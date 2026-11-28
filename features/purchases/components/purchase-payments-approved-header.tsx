@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import { PurchaseApprovedHeader, type ApprovedPurchasePage, type PapCountryRow, type PapStageRow } from "@/components/purchase-ui/purchase-approved-header";
-import { countryLabel } from "@/lib/purchase-ui/country-name";
+import { countryLabel, normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { fmtInt, fmtMoney, fmtPct, unitFor, valueIn } from "@/lib/purchase-ui/money-unit";
 
@@ -26,7 +26,7 @@ export function ordersToPayRows(orders: readonly any[]): PayRow[] {
     const credit = n(o.credit_amount);
     const due = o.remaining_due === null || o.remaining_due === undefined ? Math.max(0, total - advance - remainingPaid - credit) : Math.max(0, n(o.remaining_due));
     return {
-      country: String(o.countryName || o.country_name || o.countries?.name || "—"),
+      country: normalizeCanonicalCountryName(o.countryName || o.country_name || o.countries?.name, "—"),
       currency: String(o.currency_code || o.purchase_currency || "USD").toUpperCase(),
       total, advance, remainingPaid, credit, due,
       settled: o.payment_status === "completed" || due <= 0.01,
@@ -44,7 +44,7 @@ export function reportsToPayRows(reports: readonly any[]): PayRow[] {
     const hasDue = [r.remaining_due, r.remainingDue, r.remainingBalance].find((v) => v !== null && v !== undefined && !Number.isNaN(Number(v)));
     const due = hasDue !== undefined ? Math.max(0, n(hasDue)) : Math.max(0, total - advance - remainingPaid - credit);
     return {
-      country: String(r.countryName || "—"),
+      country: normalizeCanonicalCountryName(r.countryName, "—"),
       currency: String(r.currency || r.form_data?.form?.currencyType || "USD").toUpperCase(),
       total, advance, remainingPaid, credit, due,
       settled: due <= 0.01 && total > 0,
