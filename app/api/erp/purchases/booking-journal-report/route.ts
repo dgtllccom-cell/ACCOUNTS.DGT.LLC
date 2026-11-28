@@ -9,6 +9,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { ensurePurchaseSchemaAndEnums } from "@/lib/services/purchase-table-manager";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { trustedTranslationMap } from "@/lib/i18n/localize-records";
+import { normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
 
 const querySchema = z.object({
   /** one bill by its id (the Transfer Verification screen); without it the newest bills are listed */
@@ -130,7 +131,8 @@ function normalizeOrder(row: any) {
 
   const finalBranchName = form.branchName ?? form.purchaseAccountBranch ?? form.salesAccountBranch ?? row.country_branches?.name ?? row.city_branches?.name ?? "-";
   const finalBranchCode = form.branchCode ?? row.country_branches?.code ?? row.city_branches?.code ?? extractedBranchCode ?? "-";
-  const finalCountryName = form.branchCountry ?? form.countryName ?? form.destinationCountry ?? form.originCountry ?? row.countries?.name ?? "-";
+  const rawCountryCandidate = row.countries?.name || form.branchCountry || form.countryName || form.destinationCountry || form.originCountry || "-";
+  const finalCountryName = normalizeCanonicalCountryName(rawCountryCandidate, "-");
   const finalCountryCode = form.countryCode ?? row.countries?.iso2 ?? extractedCountryCode ?? "-";
 
   return {
