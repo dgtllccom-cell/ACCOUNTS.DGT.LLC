@@ -3484,7 +3484,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       const urlOrderNo = urlParamPurchaseOrderNo || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("purchaseOrderNo") || "" : "");
       if (urlOrderNo && !entryClosedRef.current) {
         const match = rows.find((r) => r.purchase_order_no === urlOrderNo || r.id === urlOrderNo);
-        if (match) setSelectedId(match.id);
+        if (match) {
+          if (!selectedId && activeMode === "credit") setModalTab("payments");
+          setSelectedId(match.id);
+        }
       }
     } catch (err) {
       setOrders([]);

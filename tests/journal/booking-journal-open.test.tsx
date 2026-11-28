@@ -21,6 +21,7 @@ const order = {
 };
 const loading = { id: "22222222-2222-4222-8222-222222222222", purchase_order_id: order.id, loading_record_no: "LOAD-1", loaded_quantity: 2250, net_weight: 22500, gross_weight: 22725, loading_status: "loaded" };
 const due = { id: order.id, billNo: order.purchase_order_no, currency: "USD", exchangeRate: 3.67, loadings: [{ id: loading.id, loadingNo: "LOAD-1", quantity: 2250, netWeightKg: 22500, grossWeightKg: 22725, value: 115875, advanceAllocated: 11587.5, paid: 0, outstanding: 104287.5 }] };
+let fixtureOrder = order;
 let localRecords: any[] = [];
 let dueFailure = false;
 let batches = due.loadings;
@@ -33,7 +34,7 @@ const ledgers = [
 beforeEach(() => {
   configure({ asyncUtilTimeout: 10000 });
   window.history.replaceState({}, "", "/dashboard/journal/purchase-order-payment/remaining");
-  localRecords = []; dueFailure = false; batches = due.loadings; postedPayload = null; permitFixturePayment = false;
+  fixtureOrder = order; localRecords = []; dueFailure = false; batches = due.loadings; postedPayload = null; permitFixturePayment = false;
   vi.stubGlobal("React", React);
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -51,7 +52,7 @@ beforeEach(() => {
     else if (input.includes("loading-records")) data = { records: [loading] };
     else if (input.includes("local-purchase")) data = { purchases: localRecords };
     else if (input.includes("/payments")) data = { payments: [] };
-    else if (input.includes("orders?")) data = { orders: [order] };
+    else if (input.includes("orders?")) data = { orders: [fixtureOrder] };
     else if (input.includes("auth/session")) data = { id: "user", isSuperAdmin: true, scopes: { isSuperAdmin: true } };
     else if (input.includes("countries")) data = { countries: [] };
     else if (input.includes("ledgers")) data = { ledgers: permitFixturePayment ? ledgers : [] };
@@ -183,3 +184,18 @@ it("keeps the typed original allocation and separately submits divided local ten
     currencyCode: "AED", exchangeRate: 4, kind: "remaining", typeDetails: { loadingRecordId: loading.id },
   }));
 });
+
+it.each([["credit", "Credit", "Credit Payment"], ["endorsement", "Endorsement", "Endorsement Payment"], ["advance", "Cash", "Advance Payment"]] as const)(
+  "opens the Purchase Roznamcha entry for %s without posting",
+  async (mode, source, label) => {
+    fixtureOrder = { ...order, advance_paid: 0, form_data: { ...order.form_data, form: { ...order.form_data.form, paymentType: source, advancePercent: source === "Endorsement" ? 10 : 0 } } };
+    window.history.replaceState({}, "", `/dashboard/journal/purchase-order-payment/${mode}?purchaseOrderNo=${order.purchase_order_no}${source === "Cash" ? "&presetType=cash" : ""}`);
+    render(<PurchaseOrderPaymentJournal mode={mode} paymentPage />);
+    const trigger = mode === "credit" ? await screen.findByRole("button", { name: "Add Payment Entry" }) : await screen.findByTestId("ppe-new-payment");
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "New Roznamcha Entry" });
+    expect(dialog.textContent).toContain(label);
+    expect(dialog.textContent).toContain(order.purchase_order_no);
+    expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
+  }
+);
