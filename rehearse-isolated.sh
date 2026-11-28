@@ -14,8 +14,9 @@ exec > >(tee -a "$LOG") 2>&1
 NAME=dgt-reset-rehearsal-$TS
 PORT=55432
 DUMP=/root/backups/prod-rehearsal-source-$TS.dump
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -f /tmp/rehearsal.env /tmp/rh-*.txt; echo "container removed"; }
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -f /tmp/rehearsal.env /tmp/rh-*.txt /tmp/rh-undo.json /tmp/rh-restore.err; echo "container removed"; }
 trap cleanup EXIT
+rm -f /tmp/rh-undo.json   # a leftover undo file from an earlier run would make the tool refuse (on purpose)
 step() { echo; echo "=== $*"; }
 die() { echo "STOP: $*"; exit 1; }
 
@@ -67,7 +68,8 @@ T=(node reset_entries.mjs --env /tmp/rehearsal.env --expect-ref rehearsal)
 step "5/8  the reset tool on the copy: plan, dry-run, apply"
 echo "--- plan";    "${T[@]}" --mode plan 2>&1 | grep -E 'FAILED|"verdict"|"unclassifiedNonEmptyTables"|"serialRowsToReset"' -A2
 echo "--- dry-run"; "${T[@]}" --mode dry-run --actor-id "$ACTOR" 2>&1 | grep -E 'FAILED|"verdict"|"postChecks"' -A7
-echo "--- apply";   "${T[@]}" --mode apply --actor-id "$ACTOR" --undo-file /tmp/rh-undo.json 2>&1 | grep -E 'FAILED|"committed"|"undoBytes"|"postChecks"|"logTableGrowth"|"translationRowsAddedByTriggers"' -A7
+echo "--- apply";   "${T[@]}" --mode apply --actor-id "$ACTOR" --undo-file /tmp/rh-undo.json 2>&1 | grep -E 'FAILED|REFUSING|ANOMALY|rror|"committed"|"undoBytes"|"postChecks"|"logTableGrowth"|"translationRowsAddedByTriggers"' -A7
+[ "$("${CP[@]}" -c 'select count(*) from public.enterprise_accounts')" = "0" ] || die "the reset did not run on the copy (see the lines above) - nothing to compare"
 
 step "6/8  the copy after the reset"
 "${CP[@]}" -c "$COUNTSQL" > /tmp/rh-counts-after.txt
@@ -88,7 +90,7 @@ rollback;
 SQL
 
 step "7/8  undo on the copy: every deleted row comes back"
-"${T[@]}" --mode undo --actor-id "$ACTOR" --undo-file /tmp/rh-undo.json 2>&1 | grep -E 'FAILED|"committed"|ANOMALY'
+"${T[@]}" --mode undo --actor-id "$ACTOR" --undo-file /tmp/rh-undo.json 2>&1 | grep -E 'FAILED|REFUSING|ANOMALY|rror|"committed"|"restored"|derivedTables|translationRowsAdded' -A3 | head -40
 fingerprints > /tmp/rh-fp-after.txt
 "${CP[@]}" -c "$COUNTSQL" > /tmp/rh-counts-undo.txt
 echo "row-by-row fingerprints of the 21 cleared tables, before reset vs after undo:"
