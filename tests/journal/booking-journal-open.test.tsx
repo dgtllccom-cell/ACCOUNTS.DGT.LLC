@@ -95,6 +95,7 @@ it("shows multiple payable loadings and opens the entry form after a delayed bat
 });
 
 it("opens the Sales-style Roznamcha dialog for a payable Purchase loading and switches Cash/Bank without posting", async () => {
+  permitFixturePayment = true;
   render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
   openNewEntry(within((await screen.findByText(order.purchase_order_no)).closest("tr")!));
   fireEvent.click(await screen.findByTestId("ppe-new-payment"));
@@ -106,8 +107,10 @@ it("opens the Sales-style Roznamcha dialog for a payable Purchase loading and sw
   const channel = controls.find(node => node instanceof HTMLSelectElement && Array.from(node.options).some(o => o.value === "business")) as HTMLSelectElement;
   expect(book).toBeTruthy();
   expect(channel).toBeTruthy();
+  await waitFor(() => expect(channel.value).toBe("cash"));
   fireEvent.change(channel, { target: { value: "bank" } });
   expect(book.value).toBe("Bank Book No.");
+  expect(channel.value).toBe("bank");
   fireEvent.change(book, { target: { value: "Cash Book No." } });
   expect(channel.value).toBe("cash");
   expect(within(dialog).getByText("Reference", { exact: true })).toBeTruthy();
@@ -189,7 +192,7 @@ it.each([["credit", "Credit", "Credit Payment"], ["endorsement", "Endorsement", 
   "opens the Purchase Roznamcha entry for %s without posting",
   async (mode, source, label) => {
     fixtureOrder = { ...order, advance_paid: 0, form_data: { ...order.form_data, form: { ...order.form_data.form, paymentType: source, advancePercent: source === "Endorsement" ? 10 : 0 } } };
-    window.history.replaceState({}, "", `/dashboard/journal/purchase-order-payment/${mode}?purchaseOrderNo=${order.purchase_order_no}${source === "Cash" ? "&presetType=cash" : ""}`);
+    window.history.replaceState({}, "", `/dashboard/journal/purchase-order-payment/${mode}?purchaseOrderNo=${order.purchase_order_no}${source === "Cash" ? "&paymentType=cash" : ""}`);
     render(<PurchaseOrderPaymentJournal mode={mode} paymentPage />);
     const trigger = mode === "credit" ? await screen.findByRole("button", { name: "Add Payment Entry" }) : await screen.findByTestId("ppe-new-payment");
     fireEvent.click(trigger);

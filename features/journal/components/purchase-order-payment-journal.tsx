@@ -3339,7 +3339,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       if (params.get("fromLoading") === "true") setFromLoadingParam(true);
       // Local Purchase Payment action: preset the source (cash / bank / invoice / transfer) for the bill's saved condition.
       const presetType = params.get("paymentType");
-      if (presetType === "cash" || presetType === "bank" || presetType === "invoice" || presetType === "transfer") setPaymentType(presetType);
+      if (presetType === "cash" || presetType === "bank" || presetType === "invoice" || presetType === "transfer") {
+        setPaymentType(presetType);
+        if (presetType === "bank") setRoznamchaType("Bank Book No.");
+      }
     }
   }, []);
 
@@ -4420,7 +4423,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
   // Set default paymentSourceLedgerId and sync Category & Type once cashLedger is loaded
   useEffect(() => {
-    if (cashLedger && !paymentSourceLedgerId) {
+    if (cashLedger && !paymentSourceLedgerId && !paymentType) {
       setPaymentSourceLedgerId(ledgerId(cashLedger) || "");
       const name = ledgerName(cashLedger).toLowerCase();
       const code = ledgerCode(cashLedger).toLowerCase();
@@ -4429,14 +4432,14 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         setRoznamchaType("Cash Book No.");
       } else {
         setPaymentType("bank");
-        setRoznamchaType("Roznamcha Book No.");
+        setRoznamchaType("Bank Book No.");
       }
     }
-  }, [cashLedger, paymentSourceLedgerId]);
+  }, [cashLedger, paymentSourceLedgerId, paymentType]);
 
   const selectedSourceLedger = useMemo(() => {
-    return ledgers.find((l) => ledgerId(l) === paymentSourceLedgerId) || cashLedger || null;
-  }, [ledgers, paymentSourceLedgerId, cashLedger]);
+    return ledgers.find((l) => ledgerId(l) === paymentSourceLedgerId) || (!paymentType ? cashLedger : null) || null;
+  }, [ledgers, paymentSourceLedgerId, cashLedger, paymentType]);
 
   const sourceBalanceText = useMemo(() => {
     if (!selectedSourceLedger) return "-";
@@ -4796,8 +4799,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   }, [docMode, selectedId]);
 
   const canSave = useMemo(() => {
-    return Boolean(activeMode !== "final" && paymentType && amount > 0 && !overLimit);
-  }, [activeMode, paymentType, amount, overLimit]);
+    return Boolean(activeMode !== "final" && paymentType && paymentSourceLedgerId && amount > 0 && !overLimit);
+  }, [activeMode, paymentType, paymentSourceLedgerId, amount, overLimit]);
 
   // Dynamic double entry preview values
   const selectedDebitLedger = useMemo(() => {
@@ -6910,7 +6913,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                             onValueChange={(val) => {
                               setPaymentSourceLedgerId(val);
                               const led = ledgers.find((l) => ledgerId(l) === val);
-                              if (led) {
+                              if (led && (!paymentType || paymentType === "cash" || paymentType === "bank")) {
                                 const name = ledgerName(led).toLowerCase();
                                 const code = ledgerCode(led).toLowerCase();
                                 if (name.includes("cash") || code.includes("cash")) {
