@@ -100,7 +100,6 @@ export function BookingLedgerTransferDialog(props: {
           {tr("LEDGER TRANSFER PREVIEW")}
           {preview?.billNo ? <span className="ms-2 font-mono text-blue-700">{preview.billNo}</span> : null}
         </div>
-        <p className="mt-1 text-[11px] text-slate-500">{tr("LEDGER TRANSFER DOES NOT CHANGE LOADING. USE LOADING TRANSFER AFTER THIS.")}</p>
 
         {loading && <div className="mt-4 text-sm text-slate-500">…</div>}
         {error && <div className="mt-4 rounded-md bg-red-50 border border-red-200 p-2 text-xs text-red-700">{error}</div>}

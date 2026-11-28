@@ -2376,7 +2376,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
   const isSuperAdmin = Boolean(apiSession?.isSuperAdmin || apiSession?.roles?.includes("super_admin"));
   const isCountryAdmin = !isSuperAdmin && Boolean(apiSession?.roles?.some(r => r === "country_admin" || r === "country_user") || apiScope?.type === "country");
   const isBranchUser = !isSuperAdmin && !isCountryAdmin;
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams?.get("purchaseOrderNo") || searchParams?.get("q") || "");
   const [status, setStatus] = useState<"all" | LoadingStatus>("all");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
