@@ -141,7 +141,8 @@ export class CustomersRepository {
     if (viaPg !== null) {
       candidates = viaPg;
     } else {
-      const supabase = createSupabaseAdminClient();
+      // The generated Supabase types predate the person_code column.
+      const supabase = createSupabaseAdminClient() as any;
       let query = supabase.from("customers")
         .select("id, customer_name, person_code, father_name, mobile, email")
         .is("deleted_at", null)
