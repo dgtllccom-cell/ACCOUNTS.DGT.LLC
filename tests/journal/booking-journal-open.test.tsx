@@ -21,6 +21,7 @@ const order = {
 };
 const loading = { id: "22222222-2222-4222-8222-222222222222", purchase_order_id: order.id, loading_record_no: "LOAD-1", loaded_quantity: 2250, net_weight: 22500, gross_weight: 22725, loading_status: "loaded" };
 const due = { id: order.id, billNo: order.purchase_order_no, currency: "USD", exchangeRate: 3.67, loadings: [{ id: loading.id, loadingNo: "LOAD-1", quantity: 2250, netWeightKg: 22500, grossWeightKg: 22725, value: 115875, advanceAllocated: 11587.5, paid: 0, outstanding: 104287.5 }] };
+let fixtureOrder = order;
 let localRecords: any[] = [];
 let dueFailure = false;
 let batches = due.loadings;
@@ -33,7 +34,7 @@ const ledgers = [
 beforeEach(() => {
   configure({ asyncUtilTimeout: 10000 });
   window.history.replaceState({}, "", "/dashboard/journal/purchase-order-payment/remaining");
-  localRecords = []; dueFailure = false; batches = due.loadings; postedPayload = null; permitFixturePayment = false;
+  fixtureOrder = order; localRecords = []; dueFailure = false; batches = due.loadings; postedPayload = null; permitFixturePayment = false;
   vi.stubGlobal("React", React);
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -51,7 +52,7 @@ beforeEach(() => {
     else if (input.includes("loading-records")) data = { records: [loading] };
     else if (input.includes("local-purchase")) data = { purchases: localRecords };
     else if (input.includes("/payments")) data = { payments: [] };
-    else if (input.includes("orders?")) data = { orders: [order] };
+    else if (input.includes("orders?")) data = { orders: [fixtureOrder] };
     else if (input.includes("auth/session")) data = { id: "user", isSuperAdmin: true, scopes: { isSuperAdmin: true } };
     else if (input.includes("countries")) data = { countries: [] };
     else if (input.includes("ledgers")) data = { ledgers: permitFixturePayment ? ledgers : [] };
@@ -90,6 +91,32 @@ it("shows multiple payable loadings and opens the entry form after a delayed bat
   expect(summary.textContent).toContain("1,000");
   fireEvent.click(screen.getByTestId("ppe-new-payment"));
   await waitFor(() => expect(screen.getByTestId("ppe-entry-slot").childElementCount).toBeGreaterThan(0));
+  expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
+});
+
+it("opens the Sales-style Roznamcha dialog for a payable Purchase loading and switches Cash/Bank without posting", async () => {
+  permitFixturePayment = true;
+  render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
+  openNewEntry(within((await screen.findByText(order.purchase_order_no)).closest("tr")!));
+  fireEvent.click(await screen.findByTestId("ppe-new-payment"));
+  const dialog = await screen.findByRole("dialog", { name: "New Roznamcha Entry" });
+  expect(dialog.textContent).toContain(order.purchase_order_no);
+  expect(dialog.textContent).toContain("Remaining Payment");
+  const controls = within(dialog).getAllByRole("combobox");
+  const book = controls.find(node => node instanceof HTMLSelectElement && Array.from(node.options).some(o => o.value === "Cash Book No.")) as HTMLSelectElement;
+  const channel = controls.find(node => node instanceof HTMLSelectElement && Array.from(node.options).some(o => o.value === "business")) as HTMLSelectElement;
+  expect(book).toBeTruthy();
+  expect(channel).toBeTruthy();
+  await waitFor(() => expect(channel.value).toBe("cash"));
+  fireEvent.change(channel, { target: { value: "bank" } });
+  expect(book.value).toBe("Bank Book No.");
+  expect(channel.value).toBe("bank");
+  fireEvent.change(book, { target: { value: "Cash Book No." } });
+  expect(channel.value).toBe("cash");
+  expect(within(dialog).getByText("Reference", { exact: true })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog", { name: "New Roznamcha Entry" })).toBeNull();
+  expect(screen.getByTestId("ppe-selected-loading-summary")).toBeTruthy();
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });
 
@@ -160,3 +187,18 @@ it("keeps the typed original allocation and separately submits divided local ten
     currencyCode: "AED", exchangeRate: 4, kind: "remaining", typeDetails: { loadingRecordId: loading.id },
   }));
 });
+
+it.each([["credit", "Credit", "Credit Payment"], ["endorsement", "Endorsement", "Endorsement Payment"], ["advance", "Cash", "Advance Payment"]] as const)(
+  "opens the Purchase Roznamcha entry for %s without posting",
+  async (mode, source, label) => {
+    fixtureOrder = { ...order, advance_paid: 0, form_data: { ...order.form_data, form: { ...order.form_data.form, paymentType: source, advancePercent: source === "Endorsement" ? 10 : 0 } } };
+    window.history.replaceState({}, "", `/dashboard/journal/purchase-order-payment/${mode}?purchaseOrderNo=${order.purchase_order_no}${source === "Cash" ? "&paymentType=cash" : ""}`);
+    render(<PurchaseOrderPaymentJournal mode={mode} paymentPage />);
+    const trigger = mode === "credit" ? await screen.findByRole("button", { name: "Add Payment Entry" }) : await screen.findByTestId("ppe-new-payment");
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "New Roznamcha Entry" });
+    expect(dialog.textContent).toContain(label);
+    expect(dialog.textContent).toContain(order.purchase_order_no);
+    expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
+  }
+);
