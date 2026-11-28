@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { postalCodeAfterCityChange } from "@/features/locations/address-postal-code";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { Building2, Save, X, RefreshCcw, CheckCircle2, User, MapPin, Phone, FileText, Info, Paperclip, Send, ArrowLeft, Camera, Upload, ChevronRight, Eye, Bookmark } from "lucide-react";
+import { Building2, Save, X, RefreshCcw, CheckCircle2, User, MapPin, Phone, FileText, Info, Paperclip, Send, ArrowLeft, Camera, Upload, ChevronRight, Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,9 +23,10 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLabel } from "./translations";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
-import { nameMatches } from "@/lib/utils/person-duplicate-match";
 import { PersonDuplicateWarningModal, type PersonDuplicateCandidate } from "@/components/erp/person-duplicate-warning-modal";
 import { VoiceFormFill } from "@/components/voice-form-fill";
+import { CustomerProfileSheet } from "./customer-profile-sheet";
+import { customerDocumentTypes, type CustomerDocument } from "@/lib/utils/customer-document-files";
 
 type CustomerRow = {
   id: string;
@@ -91,9 +92,6 @@ export function CustomerForm({
   const [dupSearchedName, setDupSearchedName] = useState("");
   const [pendingPayload, setPendingPayload] = useState<Record<string, unknown> | null>(null);
 
-  // DB customers local cache to read details if editing
-  const [savedCompanies, setSavedCompanies] = useState<CustomerRow[]>([]);
-
   // Wizard Step
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
 
@@ -102,12 +100,15 @@ export function CustomerForm({
   const [firstName, setFirstName] = useState(initialName?.trim().split(/\s+/)[0] || "");
   const [lastName, setLastName] = useState(initialName?.trim().split(/\s+/).slice(1).join(" ") || "");
   const [fatherName, setFatherName] = useState("");
+  const [publicName, setPublicName] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [passportPicture, setPassportPicture] = useState("");
 
   const [assignedCountryId, setAssignedCountryId] = useState(initialCountryId || "");
   const [addressEdited, setAddressEdited] = useState(false);
   const [savedAddressNames, setSavedAddressNames] = useState<string[]>([]);
+  const [manualAddressNames, setManualAddressNames] = useState({ country: "", state: "", city: "" });
   const [location, setLocation] = useState<LocationHierarchyValue>({
     countryId: "",
     stateProvinceId: "",
@@ -125,6 +126,8 @@ export function CustomerForm({
   const [address, setAddress] = useState("");
   const [cityCode, setCityCode] = useState("");
   const autoCityCode = useRef("");
+  const [locationCityCode, setLocationCityCode] = useState("");
+  const autoLocationCityCode = useRef("");
 
   // Dynamic Contacts List
   const [contacts, setContacts] = useState<Array<{ type: string; value: string }>>([
@@ -132,26 +135,16 @@ export function CustomerForm({
   ]);
 
   // Dynamic Documents List
-  const [documents, setDocuments] = useState<Array<{ type: string; number: string; upload: string }>>([
+  const [documents, setDocuments] = useState<CustomerDocument[]>([
     { type: "CNIC", number: "", upload: "" }
   ]);
 
+  const [readingDocument, setReadingDocument] = useState(false);
+  const [documentFileError, setDocumentFileError] = useState("");
   const [status, setStatus] = useState("Active");
   const [remarks, setRemarks] = useState("");
 
 
-
-  // Retrieve existing customer list to search edit candidate
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await apiGet<{ customers: CustomerRow[] }>("/api/erp/customers?limit=250");
-        setSavedCompanies(res.customers ?? []);
-      } catch {
-        // Fallback
-      }
-    })();
-  }, []);
 
   // Overlay AI-extracted values from the reviewed draft (runs after any
   // existing-record load so the user reviews AI values on top of the record).
@@ -196,13 +189,15 @@ export function CustomerForm({
         // Some legacy records used the assigned country for their address. Use it
         // only when saved geography indicates a legacy address, not for a new blank address.
         let notesCountry = "";
+        let hasManualAddress = false;
         try {
           const legacyMeta = typeof c.notes === "string" ? JSON.parse(c.notes) : c.notes;
           if (legacyMeta && typeof legacyMeta === "object" && typeof legacyMeta.country === "string") {
             notesCountry = legacyMeta.country.trim();
+            hasManualAddress = Boolean(legacyMeta.manualAddressNames);
           }
         } catch { /* Plain-text notes carry no address country. */ }
-        const hasLegacyPlace = Boolean(c.state_province_id || c.district_id || c.city_id || c.area_location_id || notesCountry);
+        const hasLegacyPlace = !hasManualAddress && Boolean(c.state_province_id || c.district_id || c.city_id || c.area_location_id || notesCountry);
         const names = [c.address_country_name || notesCountry || (hasLegacyPlace ? c.country_name : "") || "", c.state_province_name || "", c.district_name || "", c.city_name || "", ""];
         setSavedAddressNames(names);
         setLocation({
@@ -222,7 +217,15 @@ export function CustomerForm({
             if (parsed && typeof parsed === "object") {
               const fallbacks = [parsed.country, parsed.stateProvince, parsed.district, parsed.city, parsed.areaName];
               setSavedAddressNames(names.map((label, index) => label || String(fallbacks[index] ?? "")));
+              setManualAddressNames({
+                country: c.address_country_id ? "" : String(parsed.country || ""),
+                state: c.state_province_id ? "" : String(parsed.stateProvince || ""),
+                city: c.city_id ? "" : String(parsed.city || ""),
+              });
+              setPublicName(parsed.publicName || "");
+              setDateOfBirth(parsed.dateOfBirth || "");
               if (parsed.customerType) setCustomerType(parsed.customerType);
+              setLocationCityCode(parsed.locationCityCode || "");
               if (parsed.cityCode) {
                 autoCityCode.current = "";
                 setCityCode(parsed.cityCode);
@@ -292,10 +295,10 @@ export function CustomerForm({
     })();
   }, [effectiveCustomerId, lang]);
 
-  const country = locationMeta.country?.name ?? (!addressEdited ? savedAddressNames[0] || "" : "");
-  const stateName = locationMeta.state?.name ?? (!addressEdited ? savedAddressNames[1] || "" : "");
+  const country = locationMeta.country?.name || (!location.countryId && manualAddressNames.country.trim()) || (!addressEdited ? savedAddressNames[0] || "" : "");
+  const stateName = locationMeta.state?.name || (!location.stateProvinceId && manualAddressNames.state.trim()) || (!addressEdited ? savedAddressNames[1] || "" : "");
   const districtName = locationMeta.district?.name ?? (!addressEdited ? savedAddressNames[2] || "" : "");
-  const city = locationMeta.city?.name ?? (!addressEdited ? savedAddressNames[3] || "" : "");
+  const city = locationMeta.city?.name || (!location.cityId && manualAddressNames.city.trim()) || (!addressEdited ? savedAddressNames[3] || "" : "");
   const areaName = locationMeta.area?.name ?? (!addressEdited ? savedAddressNames[4] || "" : "");
 
   const isBusiness = customerType === "Corporate / Business Company" || customerType === "Business";
@@ -326,6 +329,7 @@ export function CustomerForm({
 
   // Submit/Save
   const submitForm = async () => {
+    if (readingDocument) return;
     if (!ready) {
       setMessage(getLabel("completeRequiredFieldsMsg", lang));
       return;
@@ -339,13 +343,17 @@ export function CustomerForm({
       firstName,
       lastName,
       fatherName: isBusiness ? "" : fatherName,
+      publicName: publicName.trim(),
+      dateOfBirth: isBusiness ? "" : dateOfBirth,
       businessName: isBusiness ? businessName : "",
       country,
       stateProvince: stateName,
       district: districtName,
       city,
+      manualAddressNames,
       areaName,
       cityCode,
+      locationCityCode,
       contacts: contacts.map(c => ({
         type: c.type.startsWith("Custom: ") ? c.type.slice(8).trim() || "Custom" : c.type,
         value: c.value
@@ -353,7 +361,10 @@ export function CustomerForm({
       documents: documents.map(d => ({
         type: d.type.startsWith("Custom: ") ? d.type.slice(8).trim() || "Custom" : d.type,
         number: d.number,
-        upload: d.upload
+        upload: d.upload,
+        uploadName: d.uploadName,
+        issue: d.issue || "",
+        expiry: d.expiry || ""
       })),
       status,
       remarks
@@ -407,17 +418,10 @@ export function CustomerForm({
         qp.set("q", resolvedCustomerName);
         qp.set("limit", "10");
         qp.set("lang", lang);
-        const res = await apiGet<{ customers: CustomerRow[] }>(`/api/erp/customers?${qp.toString()}`);
-        const matches = (res.customers ?? []).filter((c) => nameMatches(c.customer_name, resolvedCustomerName));
-        if (matches.length > 0) {
-          setDupCandidates(matches.map((c) => ({
-            id: c.id,
-            personCode: c.person_code,
-            name: c.customer_name,
-            fatherName: c.father_name,
-            mobile: (c as any).mobile,
-            email: (c as any).email
-          })));
+        qp.set("duplicateCheck", "true");
+        const { customers } = await apiGet<{ customers: PersonDuplicateCandidate[] }>(`/api/erp/customers?${qp.toString()}`);
+        if (customers.length) {
+          setDupCandidates(customers);
           setDupSearchedName(resolvedCustomerName);
           setPendingPayload(payload);
           setSaving(false);
@@ -676,7 +680,7 @@ export function CustomerForm({
                   <Button
                     type="button"
                     onClick={submitForm}
-                    disabled={!ready || saving}
+                    disabled={!ready || saving || readingDocument}
                     size="sm"
                     className="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-xs shrink-0 gap-1.5"
                   >
@@ -744,6 +748,19 @@ export function CustomerForm({
                         placeholder={getLabel("fatherName", lang)}
                         className={`bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 text-xs h-11 rounded-xl ${isRtl ? "pr-9" : "pl-9"}`}
                       />
+                    </div>
+                  </div>
+                )}
+
+                {!isBusiness && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="customer-public-name">{getLabel("publicName", lang)}</Label>
+                      <Input id="customer-public-name" value={publicName} onChange={(event) => setPublicName(event.target.value)} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="customer-birth-date">{getLabel("dateOfBirth", lang)}</Label>
+                      <Input id="customer-birth-date" type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} />
                     </div>
                   </div>
                 )}
@@ -856,21 +873,58 @@ export function CustomerForm({
                     value={location}
                     onChange={(next, meta) => {
                       setAddressEdited(true);
+                      if (next.countryId !== location.countryId) {
+                        setManualAddressNames({ country: "", state: "", city: "" });
+                      } else if (next.stateProvinceId !== location.stateProvinceId) {
+                        setManualAddressNames((previous) => ({ ...previous, state: "", city: "" }));
+                      }
                       if (next.cityId !== location.cityId) {
-                        const code = postalCodeAfterCityChange(cityCode, autoCityCode.current, meta.city?.zip_code);
-                        autoCityCode.current = code.suggestion;
-                        setCityCode(code.value);
+                        const postal = postalCodeAfterCityChange(cityCode, autoCityCode.current, meta.city?.zip_code);
+                        autoCityCode.current = postal.suggestion;
+                        setCityCode(postal.value);
+                        const nextCode = meta.city?.code || "";
+                        if (!locationCityCode || locationCityCode === autoLocationCityCode.current) setLocationCityCode(nextCode);
+                        autoLocationCityCode.current = nextCode;
                       }
                       setLocation(next);
                       setLocationMeta(meta);
                     }}
-                    showDistrict={false}
+                    refreshFromMaster
+                    showDistrict
                     showArea={true}
                   />
+                  {(!location.countryId || !location.stateProvinceId || !location.cityId) && (
+                    <details className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700">
+                      <summary className="cursor-pointer text-xs font-semibold">{getLabel("manualAddressNames", lang)}</summary>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                        {([
+                          ["country", location.countryId, "country"],
+                          ["state", location.stateProvinceId, "stateProvince"],
+                          ["city", location.cityId, "city"],
+                        ] as const).filter(([, id]) => !id).map(([key, , label]) => (
+                          <div key={key} className="space-y-1">
+                            <Label htmlFor={`customer-address-${key}`}>{getLabel(label, lang)}</Label>
+                            <Input
+                              id={`customer-address-${key}`}
+                              value={manualAddressNames[key]}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                setManualAddressNames((previous) => ({ ...previous, [key]: value }));
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{getLabel("cityCode", lang)}</Label>
-                      <Input value={cityCode} onChange={(e) => { autoCityCode.current = ""; setCityCode(e.target.value); }} placeholder={getLabel("cityZipCodePlaceholder", lang)} className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 text-xs h-10 rounded-xl font-mono" />
+                      <Label htmlFor="customer-city-code">{getLabel("cityCode", lang)}</Label>
+                      <Input id="customer-city-code" value={locationCityCode} onChange={(event) => { autoLocationCityCode.current = ""; setLocationCityCode(event.target.value); }} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="customer-postal-code">{getLabel("postalCode", lang)}</Label>
+                      <Input id="customer-postal-code" value={cityCode} onChange={(event) => { autoCityCode.current = ""; setCityCode(event.target.value); }} />
                     </div>
                   </div>
                   <div className="space-y-1.5">
@@ -1031,13 +1085,14 @@ export function CustomerForm({
                 </Button>
               </div>
               <CardContent className="p-5 space-y-4">
+                {documentFileError && <p role="alert" className="text-xs text-rose-700">{documentFileError}</p>}
                 {documents.map((doc, idx) => {
                   const isCustom = !["CNIC", "Passport", "National ID", "Trade License"].includes(doc.type);
                   return (
                     <div key={idx} className="border-b pb-4 last:border-b-0 last:pb-0 space-y-3">
                       <div className="flex justify-between items-center">
                         <span className="text-xs font-bold text-slate-500">Document #{idx + 1}</span>
-                        {documents.length > 1 && (
+                        {documents.length > 1 && !readingDocument && (
                           <Button
                             type="button"
                             variant="ghost"
@@ -1091,6 +1146,24 @@ export function CustomerForm({
                         </div>
                       </div>
 
+                      <div className="grid grid-cols-2 gap-3">
+                        {(["issue", "expiry"] as const).map((field) => (
+                          <div key={field} className="min-w-0 space-y-1">
+                            <Label htmlFor={`customer-document-${idx}-${field}`}>{getLabel(field === "issue" ? "idIssueDate" : "idExpiryDate", lang)}</Label>
+                            <Input
+                              id={`customer-document-${idx}-${field}`}
+                              type="date"
+                              value={doc[field] || ""}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                setDocuments((previous) => previous.map((entry, index) => index === idx ? { ...entry, [field]: value } : entry));
+                              }}
+                              className="h-9 text-xs"
+                            />
+                          </div>
+                        ))}
+                      </div>
+
                       {isCustom && (
                         <div className="w-full space-y-1 border-l-2 border-teal-500/30 pl-2">
                           <Label className="text-[11px] font-bold text-teal-700">{getLabel("typeCustomDocumentLabelName", lang)}</Label>
@@ -1115,18 +1188,30 @@ export function CustomerForm({
                             <span>{getLabel("attach", lang)}</span>
                             <Input
                               type="file"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) {
-                                  const updated = [...documents];
-                                  updated[idx].upload = file.name;
-                                  setDocuments(updated);
+                              accept={customerDocumentTypes.join(",")}
+                              disabled={readingDocument}
+                              onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                if (!file) return;
+                                if (!customerDocumentTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
+                                  setDocumentFileError(getLabel("invalidDocumentFile", lang));
+                                  return;
                                 }
+                                setDocumentFileError("");
+                                setReadingDocument(true);
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  const upload = String(reader.result || "");
+                                  setDocuments((previous) => previous.map((entry, index) => index === idx ? { ...entry, upload, uploadName: file.name } : entry));
+                                };
+                                reader.onerror = () => setDocumentFileError(getLabel("invalidDocumentFile", lang));
+                                reader.onloadend = () => setReadingDocument(false);
+                                reader.readAsDataURL(file);
                               }}
                               className="hidden"
                             />
                           </Label>
-                          {doc.upload && <span className="text-[11px] font-mono text-slate-500 bg-slate-50 px-2 py-1.5 rounded border truncate max-w-[200px]">{doc.upload}</span>}
+                          {doc.upload && <span className="text-[11px] font-mono text-slate-500 bg-slate-50 px-2 py-1.5 rounded border truncate max-w-[200px]">{doc.uploadName || doc.upload}</span>}
                         </div>
                       </div>
                     </div>
@@ -1268,7 +1353,7 @@ export function CustomerForm({
                 <Button
                   type="button"
                   onClick={submitForm}
-                  disabled={!ready || saving}
+                  disabled={!ready || saving || readingDocument}
                   className="rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium shadow-sm h-10 px-5 gap-2"
                 >
                   <Save className="h-4 w-4" />
@@ -1285,143 +1370,14 @@ export function CustomerForm({
           ) : null}
         </div>
 
-        {/* Right Preview Panel matching Screenshot 3 */}
-        <aside className="lg:col-span-5 xl:col-span-5 h-fit rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs xl:sticky xl:top-24">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5 mb-5">
-            <div className="flex items-center gap-2">
-              <Eye className="h-4.5 w-4.5 text-blue-600" />
-              <h2 className="font-bold text-slate-900 dark:text-slate-100 text-sm">{getLabel("livePreview", lang)}</h2>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap">
-              <Eye className="h-3 w-3" />
-              <span>{getLabel("draftPreview", lang)}</span>
-            </span>
-          </div>
-
-          <div className="space-y-5">
-            {/* Avatar & Customer Name/Type matching Screenshot 3 */}
-            <div className="flex items-center gap-4">
-              <div className="h-20 w-20 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 overflow-hidden">
-                {passportPicture ? (
-                  <img src={passportPicture} alt={getLabel("passportSizePicture", lang)} className="h-full w-full object-cover" />
-                ) : (
-                  <User className="h-10 w-10 text-slate-300 dark:text-slate-600" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  {getLabel("customerName", lang)}
-                </p>
-                <p className="text-base font-black text-slate-900 dark:text-slate-100 truncate">
-                  {isBusiness
-                    ? (businessName || getLabel("newBusiness", lang))
-                    : (firstName || lastName ? `${firstName} ${lastName}`.trim() : getLabel("newCustomer", lang))}
-                </p>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">
-                  {getLabel("customerType", lang)}
-                </p>
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
-                  {customerType}
-                </p>
-              </div>
-            </div>
-
-
-
-            {/* Location Section */}
-            <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
-              <div className="flex items-center justify-between mb-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                  <span>{getLabel("location", lang)}</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(2)}
-                  className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline"
-                >
-                  {getLabel("editBtn", lang)}
-                </button>
-              </div>
-              <p className="text-xs text-slate-700 dark:text-slate-300 font-semibold">
-                {previewLocation !== "-" ? previewLocation : "-"}
-              </p>
-              {address && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                  {address}
-                </p>
-              )}
-            </div>
-
-            {/* Contacts Section */}
-            <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
-              <div className="flex items-center justify-between mb-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <Phone className="h-3.5 w-3.5 text-slate-400" />
-                  <span>{getLabel("contacts", lang)} ({contacts.filter(c => c.value.trim()).length})</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(3)}
-                  className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline"
-                >
-                  {getLabel("editBtn", lang)}
-                </button>
-              </div>
-              {contacts.filter(c => c.value.trim()).length > 0 ? (
-                <div className="space-y-1.5">
-                  {contacts.filter(c => c.value.trim()).map((c, idx) => {
-                    const label = c.type.startsWith("Custom: ") ? c.type.slice(8) : c.type;
-                    return (
-                      <div key={idx} className="flex justify-between items-center text-xs">
-                        <span className="text-slate-500 font-semibold">{label}:</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200 font-mono" dir="ltr">{c.value}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 dark:text-slate-500 italic">
-                  {getLabel("noContactsEntered", lang)}
-                </p>
-              )}
-            </div>
-
-            {/* Documents Section */}
-            <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
-              <div className="flex items-center justify-between mb-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <FileText className="h-3.5 w-3.5 text-slate-400" />
-                  <span>{getLabel("documents", lang)} ({documents.filter(d => d.number.trim()).length})</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(3)}
-                  className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline"
-                >
-                  {getLabel("editBtn", lang)}
-                </button>
-              </div>
-              {documents.filter(d => d.number.trim()).length > 0 ? (
-                <div className="space-y-1.5">
-                  {documents.filter(d => d.number.trim()).map((d, idx) => {
-                    const label = d.type.startsWith("Custom: ") ? d.type.slice(8) : d.type;
-                    return (
-                      <div key={idx} className="flex justify-between items-center text-xs">
-                        <span className="text-slate-500 font-semibold">{label}:</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200 font-mono" dir="ltr">{d.number}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 dark:text-slate-500 italic">
-                  {getLabel("noDocumentsEntered", lang)}
-                </p>
-              )}
-            </div>
-          </div>
-        </aside>
+        <CustomerProfileSheet
+          lang={lang}
+          profile={{
+            photo: passportPicture, firstName, lastName, fatherName, publicName, dateOfBirth,
+            customerType, businessName: isBusiness ? businessName : undefined,
+            country, state: stateName, city, cityCode: locationCityCode || locationMeta.city?.code || "", address, contacts, documents,
+          }}
+        />
       </div>
 
       {dupCandidates.length > 0 ? (

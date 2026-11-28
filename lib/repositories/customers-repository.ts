@@ -1,6 +1,7 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { allocateFormSerials } from "@/lib/services/form-serials";
 import { withLocalPg, withReadPg, getDbUrl } from "@/lib/db/local-postgres";
+import { nameMatches } from "@/lib/utils/person-duplicate-match";
 import { searchRecordIdsByTranslation } from "@/lib/i18n/localize-records";
 import { isAuthorizedNameTranslation } from "@/lib/i18n/customer-name";
 
@@ -122,6 +123,46 @@ function cleanQuery(value: string) {
 }
 
 export class CustomersRepository {
+  async findDuplicateCandidates(name: string, countryId: string | null) {
+    const normalizedName = cleanQuery(name);
+    if (!normalizedName) return [];
+    const pattern = `%${normalizedName.replace(/[\\%_]/g, "\\$&")}%`;
+    type Candidate = Pick<CustomerRow, "id" | "customer_name" | "person_code" | "father_name" | "mobile" | "email">;
+    const viaPg = await withReadPg((sql) => sql<Candidate[]>`
+      SELECT id, customer_name, person_code, father_name, mobile, email
+      FROM public.customers
+      WHERE deleted_at IS NULL
+        AND customer_name ILIKE ${pattern}
+        AND (${countryId ? sql`country_id = ${countryId}::uuid` : sql`true`})
+      ORDER BY customer_name, id
+      LIMIT 10
+    `);
+    let candidates: Candidate[];
+    if (viaPg !== null) {
+      candidates = viaPg;
+    } else {
+      // The generated Supabase types predate the person_code column.
+      const supabase = createSupabaseAdminClient() as any;
+      let query = supabase.from("customers")
+        .select("id, customer_name, person_code, father_name, mobile, email")
+        .is("deleted_at", null)
+        .ilike("customer_name", pattern)
+        .order("customer_name").order("id");
+      if (countryId) query = query.eq("country_id", countryId);
+      const { data, error } = await query.limit(10);
+      if (error) throw error;
+      candidates = (data ?? []) as Candidate[];
+    }
+    return candidates.filter((candidate) => nameMatches(candidate.customer_name, name)).map((candidate) => ({
+      id: candidate.id,
+      personCode: candidate.person_code,
+      name: candidate.customer_name,
+      fatherName: candidate.father_name,
+      mobile: candidate.mobile,
+      email: candidate.email,
+    }));
+  }
+
   // `customers` has scoped RLS (customers_scope_read) and this app's Supabase client is not
   // guaranteed to carry a real service-role key that bypasses RLS on its own — confirmed live:
   // list search silently returned an empty array and getById threw "Cannot coerce the result
@@ -183,7 +224,13 @@ export class CustomersRepository {
           comps.linked_companies,
           COALESCE(brs.branches_count, 0) as branches_count,
           brs.linked_branches
-        FROM public.customers c
+        FROM ${q ? sql`public.customers` : sql`(
+          SELECT * FROM public.customers
+          WHERE deleted_at IS NULL
+            AND (${input.countryId ? sql`country_id = ${input.countryId}::uuid` : sql`true`})
+          ORDER BY customer_name, id
+          LIMIT ${limit}
+        )`} c
         LEFT JOIN LATERAL (
           SELECT 
             rt.english_text,
@@ -303,7 +350,7 @@ export class CustomersRepository {
                 })`
               : sql`true`
           })
-        ORDER BY c.customer_name ASC
+        ORDER BY c.customer_name, c.id
         LIMIT ${limit}
       `;
       return { customers: (rows as unknown as CustomerRow[]).map(withNameAuthorization), limit };
