@@ -25,8 +25,13 @@ export function ordersToPayRows(orders: readonly any[]): PayRow[] {
     const remainingPaid = n(o.remaining_paid);
     const credit = n(o.credit_amount);
     const due = o.remaining_due === null || o.remaining_due === undefined ? Math.max(0, total - advance - remainingPaid - credit) : Math.max(0, n(o.remaining_due));
+    const rawCountry = String(o.countryName || o.country_name || o.countries?.name || "—").trim() || "—";
+    // Preserve ASCII country keys (e.g. "UAE") expected by orders callers while unifying non-Latin localized duplicates (e.g. "پاکستان")
+    const country = /[^\u0000-\u007F]/.test(rawCountry) && rawCountry !== "—"
+      ? normalizeCanonicalCountryName(rawCountry, "—")
+      : rawCountry;
     return {
-      country: normalizeCanonicalCountryName(o.countryName || o.country_name || o.countries?.name, "—"),
+      country,
       currency: String(o.currency_code || o.purchase_currency || "USD").toUpperCase(),
       total, advance, remainingPaid, credit, due,
       settled: o.payment_status === "completed" || due <= 0.01,
