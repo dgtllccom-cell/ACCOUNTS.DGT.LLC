@@ -93,6 +93,29 @@ it("shows multiple payable loadings and opens the entry form after a delayed bat
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });
 
+it("opens the Sales-style Roznamcha dialog for a payable Purchase loading and switches Cash/Bank without posting", async () => {
+  render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
+  openNewEntry(within((await screen.findByText(order.purchase_order_no)).closest("tr")!));
+  fireEvent.click(await screen.findByTestId("ppe-new-payment"));
+  const dialog = await screen.findByRole("dialog", { name: "New Roznamcha Entry" });
+  expect(dialog.textContent).toContain(order.purchase_order_no);
+  expect(dialog.textContent).toContain("Remaining Payment");
+  const controls = within(dialog).getAllByRole("combobox");
+  const book = controls.find(node => node instanceof HTMLSelectElement && Array.from(node.options).some(o => o.value === "Cash Book No.")) as HTMLSelectElement;
+  const channel = controls.find(node => node instanceof HTMLSelectElement && Array.from(node.options).some(o => o.value === "business")) as HTMLSelectElement;
+  expect(book).toBeTruthy();
+  expect(channel).toBeTruthy();
+  fireEvent.change(channel, { target: { value: "bank" } });
+  expect(book.value).toBe("Bank Book No.");
+  fireEvent.change(book, { target: { value: "Cash Book No." } });
+  expect(channel.value).toBe("cash");
+  expect(within(dialog).getByText("Reference", { exact: true })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog", { name: "New Roznamcha Entry" })).toBeNull();
+  expect(screen.getByTestId("ppe-selected-loading-summary")).toBeTruthy();
+  expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
+});
+
 it("shows a failed per-order loading request and retries without posting", async () => {
   dueFailure = true;
   render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
