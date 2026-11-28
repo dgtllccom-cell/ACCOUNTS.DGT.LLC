@@ -82,7 +82,7 @@ echo "database sequences:"; for s in goods_transfer_seq purchase_lot_seq busines
 echo "first numbers the app functions would issue now (inside a transaction that is rolled back):"
 "${CP[@]}" <<'SQL'
 begin;
-select 'first ERP account number  : '||(allocate_4level_serials('account',(select id from countries where iso2='AE' and deleted_at is null limit 1),(select id from city_branches where code='ARE-AEDU-001'),'ACC'))::text;
+select 'first ERP account number  : '||(allocate_4level_serials('account',(select id::text from countries where iso2='AE' and deleted_at is null limit 1),(select id::text from city_branches where code='ARE-AEDU-001'),'ACC'))::text;
 select 'first Roznamcha/LP-JRN no.: '||next_transaction_serial('global','global','LP-JRN');
 rollback;
 SQL
@@ -91,7 +91,7 @@ step "7/8  undo on the copy: every deleted row comes back"
 "${T[@]}" --mode undo --actor-id "$ACTOR" --undo-file /tmp/rh-undo.json 2>&1 | grep -E 'FAILED|"committed"|ANOMALY'
 fingerprints > /tmp/rh-fp-after.txt
 "${CP[@]}" -c "$COUNTSQL" > /tmp/rh-counts-undo.txt
-echo "row-by-row fingerprints of the 20 cleared tables, before reset vs after undo:"
+echo "row-by-row fingerprints of the 21 cleared tables, before reset vs after undo:"
 if diff -q /tmp/rh-fp-before.txt /tmp/rh-fp-after.txt >/dev/null; then echo "IDENTICAL - every row is back exactly"; else echo "DIFFERENT:"; diff /tmp/rh-fp-before.txt /tmp/rh-fp-after.txt | head; fi
 echo "row counts before reset vs after undo (log tables may differ):"; diff /tmp/rh-counts-copy.txt /tmp/rh-counts-undo.txt | grep -E '^[<>]' | head -8; echo "(end)"
 

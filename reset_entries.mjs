@@ -142,7 +142,8 @@ async function run() {
     if (MODE === 'undo') {
       const undo = JSON.parse(fs.readFileSync(UNDO_FILE, 'utf8'));
       if (undo.target !== EXPECT_REF) fail('undo file was made for another database');
-      const tables = undo.order.filter((t) => existing.has(t));
+      // restore parents first: the undo file lists tables in DELETE order (children first), so it is walked backwards
+      const tables = [...undo.order].reverse().filter((t) => existing.has(t));
       const before = await allCounts(tx);
       for (const t of tables) if (before[t] !== 0) fail(`undo: ${t} is not empty (${before[t]} rows) - nothing restored`);
       for (const t of tables) {
