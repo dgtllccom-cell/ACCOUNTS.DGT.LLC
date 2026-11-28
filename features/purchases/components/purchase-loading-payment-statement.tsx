@@ -30,10 +30,12 @@ import {
   X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { cn } from "@/lib/utils";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import { normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
 
 export interface PurchaseLoadingPaymentStatementProps {
   records: any[];
@@ -86,12 +88,12 @@ export function PurchaseLoadingPaymentStatement({
 }: PurchaseLoadingPaymentStatementProps) {
   const tt = (key: string, fb: string) => t((activeLang || "en") as any, key as any, fb);
   const label = (head: string) => translateHeader(activeLang, head);
+  const isRtl = ["ur", "ar", "fa", "ps"].includes(activeLang);
 
   // ── Search & Filter State ──
   const [searchTerm, setSearchTerm] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
-  const [activeMenuPo, setActiveMenuPo] = useState<string | null>(null);
   const [viewModalRecord, setViewModalRecord] = useState<any | null>(null);
 
   // Draft filter state (changes only applied on "Apply Filters")
@@ -250,7 +252,7 @@ export function PurchaseLoadingPaymentStatement({
       const billDate = String(form.orderDate || poRow.order_date || poRow.created_at || "—").slice(0, 10);
       const gate = primaryRecord.loading_location || form.loadingPort || payload.loadingPort || payload.loadingLocation || "Main Port Gate";
 
-      const countryName = primaryRecord.countries?.name || form.branchCountry || "—";
+      const countryName = normalizeCanonicalCountryName(primaryRecord.countries?.name || form.branchCountry, "—");
       const countryCode = primaryRecord.countries?.iso2 || form.countryCode || "—";
       const countryDisplay = countryCode !== "—" ? `${countryCode} - ${countryName}` : countryName;
 
@@ -977,102 +979,95 @@ export function PurchaseLoadingPaymentStatement({
                         </span>
                       </td>
 
-                      {/* 11. Actions (Three-Dot Menu) */}
-                      <td className="py-3 px-2.5 text-center whitespace-nowrap relative">
+                      {/* 11. Actions (Three-Dot Menu — Portaled to Viewport to Prevent Clipping) */}
+                      <td className="py-3 px-2.5 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1">
                           <button
                             type="button"
                             onClick={() => setViewModalRecord(r)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
                             title={label("VIEW FULL DETAILS")}
                           >
                             <Eye className="h-4 w-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setActiveMenuPo(activeMenuPo === r.poNo ? null : r.poNo)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                            title={label("MORE ACTIONS")}
+                          <ViewportActionMenu
+                            ariaLabel={label("MORE ACTIONS")}
+                            buttonTitle={label("MORE ACTIONS")}
+                            align={isRtl ? "left" : "right"}
+                            buttonClassName="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                            menuClassName="w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+                            trigger={<MoreVertical className="h-4 w-4" />}
                           >
-                            <MoreVertical className="h-4 w-4" />
-                          </button>
+                            {(close) => (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => { setViewModalRecord(r); close(); }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                >
+                                  <Eye className="h-3.5 w-3.5 text-blue-600" />
+                                  {label("VIEW DETAILS")}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (onEditRecord && r.primaryRecord) onEditRecord(r.primaryRecord);
+                                    close();
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                >
+                                  <Pencil className="h-3.5 w-3.5 text-amber-600" />
+                                  {label("EDIT LOADING")}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => { window.print(); close(); }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                >
+                                  <Printer className="h-3.5 w-3.5 text-slate-600" />
+                                  {label("PRINT RECORD")}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => { handleExportCsv(); close(); }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                >
+                                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                                  {label("DOWNLOAD STATEMENT")}
+                                </button>
+
+                                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    window.open(`/dashboard/journal/purchase-order-payment/remaining`, "_blank");
+                                    close();
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                >
+                                  <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
+                                  {label("VIEW PAYMENT HISTORY")}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    window.open(`/dashboard/purchase/purchase-transit-lane`, "_blank");
+                                    close();
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                >
+                                  <Truck className="h-3.5 w-3.5 text-blue-600" />
+                                  {label("VIEW LOADING HISTORY")}
+                                </button>
+                              </>
+                            )}
+                          </ViewportActionMenu>
                         </div>
-
-                        {/* Action Popover Menu */}
-                        {activeMenuPo === r.poNo && (
-                          <>
-                            <div
-                              className="fixed inset-0 z-40"
-                              onClick={() => setActiveMenuPo(null)}
-                            />
-                            <div className="absolute right-2 top-10 z-50 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 text-left">
-                              <button
-                                type="button"
-                                onClick={() => { setViewModalRecord(r); setActiveMenuPo(null); }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                <Eye className="h-3.5 w-3.5 text-blue-600" />
-                                {label("VIEW DETAILS")}
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (onEditRecord && r.primaryRecord) onEditRecord(r.primaryRecord);
-                                  setActiveMenuPo(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                <Pencil className="h-3.5 w-3.5 text-amber-600" />
-                                {label("EDIT LOADING")}
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => { window.print(); setActiveMenuPo(null); }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                <Printer className="h-3.5 w-3.5 text-slate-600" />
-                                {label("PRINT RECORD")}
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => { handleExportCsv(); setActiveMenuPo(null); }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                <Download className="h-3.5 w-3.5 text-emerald-600" />
-                                {label("DOWNLOAD STATEMENT")}
-                              </button>
-
-                              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  window.open(`/dashboard/journal/purchase-order-payment/remaining`, "_blank");
-                                  setActiveMenuPo(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
-                                {label("VIEW PAYMENT HISTORY")}
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  window.open(`/dashboard/purchase/purchase-transit-lane`, "_blank");
-                                  setActiveMenuPo(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                <Truck className="h-3.5 w-3.5 text-blue-600" />
-                                {label("VIEW LOADING HISTORY")}
-                              </button>
-                            </div>
-                          </>
-                        )}
                       </td>
                     </tr>
                   );
