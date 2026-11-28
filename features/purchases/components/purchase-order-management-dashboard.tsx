@@ -63,11 +63,7 @@ import type { MultilingualText } from "@/lib/i18n/multilingual-translator";
 import { resolveVerifiedTranslation, translationPendingLabel } from "@/lib/i18n/purchase-order-translations";
 import { RecordTranslationCorrectionDialog } from "@/features/translations/components/record-translation-correction-dialog";
 import { AddExpenseBillButton } from "@/features/expenses/components/add-expense-bill-button";
-import {
-  buildPurchaseBookingPaymentEntryUrl,
-  buildPurchaseBookingTransferUrl,
-} from "@/lib/services/purchase-booking-transfer-routing";
-import { resolveLoadingEligibility } from "@/lib/services/purchase-calculation-service";
+import { buildPurchaseBookingTransferUrl } from "@/lib/services/purchase-booking-transfer-routing";
 import { Th } from "@/components/ui/translated-th";
 
 type PurchaseReport = {
@@ -1770,11 +1766,11 @@ export function PurchaseOrderManagementDashboard() {
 
       // setIsDrawerOpen(false);
       await loadReports();
-      // Redirect to the bill's active Purchase Payment journal directly after successful transfer
+      // Redirect to Purchase Transfer Payment screen directly after successful transfer
       const orderNo = itemToTransfer.purchaseBookingOrderNumber || itemToTransfer.purchase_order_no || itemToTransfer.purchaseOrderNo || "";
       window.location.href = transferPayload.data?.destinationPath
         ? `${transferPayload.data.destinationPath}?purchaseOrderNo=${encodeURIComponent(orderNo)}`
-        : buildPurchaseBookingPaymentEntryUrl(itemToTransfer, orderNo);
+        : buildPurchaseBookingTransferUrl(paymentType, orderNo);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Error transferring booking.");
     } finally {
@@ -2470,34 +2466,10 @@ export function PurchaseOrderManagementDashboard() {
                             <button
                               type="button"
                               onClick={() => {
-                                router.push(buildPurchaseBookingPaymentEntryUrl(row, purchaseCode !== "-" ? purchaseCode : ""));
-                              }}
-                              className="inline-flex h-7 px-2 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 transition shadow-sm text-emerald-700 text-[11px] font-bold dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 uppercase tracking-wider whitespace-nowrap"
-                              title={tr("PAYMENT ENTRY")}
-                            >
-                              <WalletCards className="h-3.5 w-3.5 mr-1" />
-                              {tr("PAYMENT ENTRY")}
-                            </button>
-                            {isPosted && resolveLoadingEligibility(row as any).eligible && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  router.push(`/dashboard/purchase/purchase-loading-records?purchaseOrderNo=${encodeURIComponent(purchaseCode !== "-" ? purchaseCode : "")}`);
-                                }}
-                                className="inline-flex h-7 px-2 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 transition shadow-sm text-sky-700 text-[11px] font-bold dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300 uppercase tracking-wider whitespace-nowrap"
-                                title={tr("Loading")}
-                              >
-                                <Ship className="h-3.5 w-3.5 mr-1" />
-                                {tr("Loading")}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
                                 setSelectedId(row.id);
                                 setIsDrawerOpen(true);
                               }}
-                              className="inline-flex h-7 px-2 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition shadow-sm text-slate-700 text-[11px] font-bold dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap"
+                              className="inline-flex h-7 px-2 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition shadow-sm text-slate-700 text-[11px] font-bold dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 uppercase tracking-wider"
                               title={tr("View Booking")}
                             >
                               <Eye className="h-3.5 w-3.5 mr-1" />
@@ -2655,8 +2627,8 @@ export function PurchaseOrderManagementDashboard() {
               <Button
                 type="button"
                 onClick={() => {
-                  window.location.href = buildPurchaseBookingPaymentEntryUrl(
-                    selected,
+                  window.location.href = buildPurchaseBookingTransferUrl(
+                    selected.form_data?.form?.paymentType || (selected as any).paymentType,
                     selected.purchaseBookingOrderNumber || (selected as any).purchase_order_no || (selected as any).purchaseOrderNo || ""
                   );
                 }}
@@ -2664,21 +2636,6 @@ export function PurchaseOrderManagementDashboard() {
               >
                 {tr("Transfer to Payment")} →
               </Button>
-
-              {Boolean(selected.status === "Posted" || (selected as any).ledgerPostingStatus === "Posted" || (selected as any).ledger_posting_status === "posted") &&
-                resolveLoadingEligibility(selected as any).eligible && (
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      const poNo = selected.purchaseBookingOrderNumber || (selected as any).purchase_order_no || "";
-                      router.push(`/dashboard/purchase/purchase-loading-records?purchaseOrderNo=${encodeURIComponent(poNo)}`);
-                    }}
-                    className="h-8 bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] uppercase px-3 shadow-sm border-none flex items-center gap-1.5"
-                  >
-                    <Ship className="h-3.5 w-3.5" />
-                    {tr("Loading")} →
-                  </Button>
-                )}
 
               {/* More Actions Dropdown */}
               <div className="relative">

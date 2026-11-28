@@ -1,17 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { NextConfig } from "next";
-
-const isCrossDriveNodeModulesJunction = (() => {
-  if (process.platform !== "win32") return false;
-  try {
-    const cwd = process.cwd();
-    const realNm = fs.realpathSync(path.join(cwd, "node_modules"));
-    return path.parse(realNm).root.toLowerCase() !== path.parse(cwd).root.toLowerCase();
-  } catch {
-    return false;
-  }
-})();
 
 const nextConfig: NextConfig = {
   ...(process.env.BUILD_STANDALONE === "true" ? { output: "standalone" } : {}),
@@ -72,6 +59,11 @@ const nextConfig: NextConfig = {
       {
         source: "/dashboard/journal/purchase-order-payment",
         destination: "/dashboard/journal/purchase-order-payment/advance",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/journal/purchase-order-payment/credit",
+        destination: "/dashboard/journal/purchase-order-payment/remaining",
         permanent: false,
       },
       {
@@ -304,8 +296,8 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Cache-Control",
-            value: process.env.NODE_ENV === "production"
-              ? "public, max-age=31536000, immutable"
+            value: process.env.NODE_ENV === "production" 
+              ? "public, max-age=31536000, immutable" 
               : "no-store, no-cache, must-revalidate",
           },
         ],
@@ -340,19 +332,6 @@ const nextConfig: NextConfig = {
     ...({ middlewareClientMaxBodySize: "100mb" } as Record<string, unknown>),
   },
   webpack: (config, { dev }) => {
-    // When node_modules is a Windows junction pointing to another drive (e.g. B:\ -> D:\),
-    // keep module & loader resolution on the workspace drive so relative client paths succeed.
-    if (isCrossDriveNodeModulesJunction) {
-      config.resolve = {
-        ...config.resolve,
-        symlinks: false,
-      };
-      config.resolveLoader = {
-        ...config.resolveLoader,
-        symlinks: false,
-      };
-    }
-
     // Extend Webpack chunk loading timeout from default 12s to 60s to prevent script timeout errors
     config.output = {
       ...config.output,

@@ -44,10 +44,6 @@ import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view
 import { OpenFullBillModal } from "@/components/invoices/open-full-bill-modal";
 import { PurchaseOrderWizard } from "@/features/purchases/components/purchase-order-wizard.jsx";
 import { BookingLedgerTransferDialog } from "@/features/purchases/components/booking-ledger-transfer-dialog";
-import {
-  buildPurchaseBookingPaymentEntryUrl,
-  resolvePurchaseBookingPaymentEntryDestination,
-} from "@/lib/services/purchase-booking-transfer-routing";
 
 interface PurchaseBookingGlobalRegisterViewProps {
   session: any;
@@ -495,29 +491,15 @@ export function PurchaseBookingGlobalRegisterView({
 
   const formatPaymentAction = (r: any) => {
     const form = r.form_data?.form || {};
-    const rawMode = String(
-      form.paymentType ||
-      form.paymentCondition ||
-      r.payment_type ||
-      r.paymentType ||
-      r.payment_mode ||
-      form.paymentMode ||
-      form.purchaseType ||
-      ""
-    ).trim();
-    const dest = resolvePurchaseBookingPaymentEntryDestination(r);
-    const advPct = Number(form.endorsementPercent || form.advancePercentage || form.advancePercent || 0);
-    const pMode = dest.flow === "remaining" && advPct > 0
-      ? "Remaining"
-      : rawMode.toLowerCase().includes("credit") ? "Credit"
-      : rawMode.toLowerCase().includes("endorsement") ? "Endorsement"
-      : rawMode.toLowerCase().includes("advance") ? "Advance"
+    const rawMode = String(r.payment_mode || form.paymentMode || form.paymentType || r.paymentType || form.purchaseType || "").trim();
+    const pMode = rawMode.toLowerCase().includes("credit") ? "Credit"
       : rawMode.toLowerCase().includes("cash") ? "Cash"
+      : rawMode.toLowerCase().includes("advance") ? "Advance"
       : rawMode.toLowerCase().includes("bank") ? "Bank"
       : rawMode ? rawMode.charAt(0).toUpperCase() + rawMode.slice(1)
-      : advPct > 0 ? "Advance"
       : "Invoice";
 
+    const advPct = Number(form.advancePercentage || form.advancePercent || 0);
     const creditDays = form.creditDays || form.creditPeriod;
     const terms = String(r.payment_terms || form.purchaseTerms || form.creditTerms || form.termsAndConditions || "").trim();
 
@@ -1360,11 +1342,11 @@ export function PurchaseBookingGlobalRegisterView({
 
                               <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-                              {/* 3. Payment Entry — routes dynamically to Credit, Advance, Endorsement, Remaining, or History */}
+                              {/* 3. Payment Entry */}
                               <button
                                 type="button"
                                 onClick={() => {
-                                  router.push(buildPurchaseBookingPaymentEntryUrl(r, billNo));
+                                  router.push(`/dashboard/journal/purchase-order-payment/advance?purchaseOrderNo=${encodeURIComponent(billNo)}`);
                                   close();
                                 }}
                                 className="w-full px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-2 cursor-pointer"
@@ -1373,7 +1355,7 @@ export function PurchaseBookingGlobalRegisterView({
                                 <span>{tr("PAYMENT ENTRY")}</span>
                               </button>
 
-                              {/* 4. Ledger Transfer: the DR/CR posting, previewed then confirmed. Once posted it cannot be posted again. */}
+                              {/* 4a. Ledger Transfer: the DR/CR posting, previewed then confirmed. Once posted it cannot be posted again. */}
                               <button
                                 type="button"
                                 disabled={isTransferred}
@@ -1386,6 +1368,19 @@ export function PurchaseBookingGlobalRegisterView({
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                                 <span>{isTransferred ? tr("LEDGER POSTED") : tr("LEDGER TRANSFER")}</span>
+                              </button>
+
+                              {/* 4b. Loading Transfer: moves the bill to the loading lane. Separate from Ledger Transfer. */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  router.push(`/dashboard/purchase/purchase-transit-lane?purchaseOrderNo=${encodeURIComponent(billNo)}`);
+                                  close();
+                                }}
+                                className="w-full px-2.5 py-1.5 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold flex items-center gap-2 cursor-pointer"
+                              >
+                                <ArrowRight className="h-3.5 w-3.5 text-blue-600" />
+                                <span>{tr("LOADING TRANSFER")}</span>
                               </button>
 
                               <div className="my-1 border-t border-slate-100 dark:border-slate-800" />

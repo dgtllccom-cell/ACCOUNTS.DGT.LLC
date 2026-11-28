@@ -9,35 +9,8 @@
  *   node scripts/dev-single.cjs
  */
 
-const fs = require("node:fs");
 const path = require("node:path");
 const net = require("node:net");
-const { spawn } = require("node:child_process");
-
-function hasCrossDriveNodeModules(projectDir) {
-  if (process.platform !== "win32") return false;
-  try {
-    const nmPath = path.join(projectDir, "node_modules");
-    if (!fs.existsSync(nmPath)) return false;
-    const realNm = fs.realpathSync(nmPath);
-    return path.parse(realNm).root.toLowerCase() !== path.parse(projectDir).root.toLowerCase();
-  } catch {
-    return false;
-  }
-}
-
-if (hasCrossDriveNodeModules(process.cwd()) && !process.execArgv.includes("--preserve-symlinks")) {
-  const child = spawn(
-    process.execPath,
-    [...process.execArgv, "--preserve-symlinks", "--preserve-symlinks-main", __filename, ...process.argv.slice(2)],
-    { stdio: "inherit", env: process.env },
-  );
-  child.on("exit", (code, signal) => {
-    if (signal) process.kill(process.pid, signal);
-    process.exit(code ?? 0);
-  });
-  return;
-}
 
 async function isPortFree(hostname, port) {
   return await new Promise((resolve, reject) => {
@@ -71,13 +44,13 @@ async function main() {
     console.warn("[dev-single] Failed to load env config:", err?.message || err);
   }
 
+  const fs = require("node:fs");
   const nextDir = path.join(dir, ".next");
-  // Purge only when KEEP_NEXT_CACHE != "1" AND valid manifests exist.
+  // Purge only when KEEP_NEXT_CACHE != "1" AND no valid prerender-manifest exists.
   // Preserving the cache avoids the webpack chunk hash invalidation cascade that
   // breaks all lazy-compiled routes after the first _not-found/_error recompile.
   const prerenderManifest = path.join(nextDir, "prerender-manifest.json");
-  const routesManifest = path.join(nextDir, "routes-manifest.json");
-  const hasValidCache = fs.existsSync(nextDir) && fs.existsSync(prerenderManifest) && fs.existsSync(routesManifest);
+  const hasValidCache = fs.existsSync(nextDir) && fs.existsSync(prerenderManifest);
   if (process.env.KEEP_NEXT_CACHE !== "1" && !hasValidCache && fs.existsSync(nextDir)) {
     try {
       fs.rmSync(nextDir, { recursive: true, force: true });
