@@ -99,7 +99,6 @@ export function LocationHierarchySelect({
   showDistrict = true,
   showCity = true,
   allowManageLink = true,
-  refreshFromMaster = false,
   disabled = false
 }: {
   value: LocationHierarchyValue;
@@ -111,8 +110,6 @@ export function LocationHierarchySelect({
   showDistrict?: boolean;
   showCity?: boolean;
   allowManageLink?: boolean;
-  /** Bypass cached geography and let a form reload changes made in Location Management. */
-  refreshFromMaster?: boolean;
   disabled?: boolean;
 }) {
   // useActiveLanguage() is "en" during SSR and on the first client render, then switches — reading document.documentElement.lang here
@@ -133,12 +130,6 @@ export function LocationHierarchySelect({
   const [loadingDistricts, setLoadingDistricts] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
   const [loadingAreas, setLoadingAreas] = useState(false);
-
-  const [refreshIndex, setRefreshIndex] = useState(0);
-  const [failedLevels, setFailedLevels] = useState<Record<string, boolean>>({});
-  function markLookup(level: string, failed: boolean) {
-    setFailedLevels((previous) => previous[level] === failed ? previous : { ...previous, [level]: failed });
-  }
 
   const [openCreateType, setOpenCreateType] = useState<"country" | "state" | "district" | "city" | "area" | null>(null);
 
@@ -198,10 +189,10 @@ export function LocationHierarchySelect({
     (async () => {
       setLoadingCountries(true);
       try {
-        const rows = await listCountries({ all: true, lang: activeLang, fresh: refreshFromMaster });
-        if (!cancelled) { setCountries(rows); markLookup("country", false); }
+        const rows = await listCountries({ all: true });
+        if (!cancelled) setCountries(rows);
       } catch {
-        if (!cancelled) { setCountries([]); markLookup("country", true); }
+        if (!cancelled) setCountries([]);
       } finally {
         if (!cancelled) setLoadingCountries(false);
       }
@@ -209,59 +200,76 @@ export function LocationHierarchySelect({
     return () => {
       cancelled = true;
     };
-  }, [activeLang, refreshFromMaster, refreshIndex]);
+  }, []);
 
-  // 2. States are scoped to the selected master country.
+  // 2. Parallel fetch for States and initial Districts when Country changes
   useEffect(() => {
     let cancelled = false;
-    if (!showState || !value.countryId) {
+    if (!value.countryId) {
       setStates([]);
-      setLoadingStates(false);
-      return;
-    }
-
-    setLoadingStates(true);
-    listStates({ countryId: value.countryId, lang: activeLang, fresh: refreshFromMaster })
-      .then((rows) => {
-        if (!cancelled) { setStates(rows); markLookup("state", false); }
-      })
-      .catch(() => {
-        if (!cancelled) { setStates([]); markLookup("state", true); }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingStates(false);
-      });
-
-    return () => { cancelled = true; };
-  }, [value.countryId, showState, activeLang, refreshFromMaster, refreshIndex]);
-
-  // 3. A district is optional; narrow the catalog to the state when selected.
-  useEffect(() => {
-    let cancelled = false;
-    if (!showDistrict || (!value.countryId && !value.stateProvinceId)) {
       setDistricts([]);
+      setLoadingStates(false);
       setLoadingDistricts(false);
       return;
     }
 
+    if (showState) {
+      setLoadingStates(true);
+      listStates({ countryId: value.countryId })
+        .then((rows) => {
+          if (!cancelled) setStates(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setStates([]);
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingStates(false);
+        });
+    }
+
+    if (showDistrict && !value.stateProvinceId) {
+      setLoadingDistricts(true);
+      listDistricts({ countryId: value.countryId })
+        .then((rows) => {
+          if (!cancelled) setDistricts(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setDistricts([]);
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingDistricts(false);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [value.countryId, showState, showDistrict]);
+
+  // 3. Fast fetch districts when specific State/Province is selected
+  useEffect(() => {
+    let cancelled = false;
+    if (!showDistrict || !value.stateProvinceId) return;
+
     setLoadingDistricts(true);
     listDistricts({
       countryId: value.countryId || undefined,
-      stateProvinceId: value.stateProvinceId || undefined,
-      lang: activeLang, fresh: refreshFromMaster
+      stateProvinceId: value.stateProvinceId
     })
       .then((rows) => {
-        if (!cancelled) { setDistricts(rows); markLookup("district", false); }
+        if (!cancelled) setDistricts(rows);
       })
       .catch(() => {
-        if (!cancelled) { setDistricts([]); markLookup("district", true); }
+        if (!cancelled) setDistricts([]);
       })
       .finally(() => {
         if (!cancelled) setLoadingDistricts(false);
       });
 
-    return () => { cancelled = true; };
-  }, [value.stateProvinceId, value.countryId, showDistrict, activeLang, refreshFromMaster, refreshIndex]);
+    return () => {
+      cancelled = true;
+    };
+  }, [value.stateProvinceId, value.countryId, showDistrict]);
 
   // 4. Fast fetch cities when country, state, or district changes
   useEffect(() => {
@@ -276,14 +284,13 @@ export function LocationHierarchySelect({
     listCities({
       countryId: value.countryId,
       stateProvinceId: value.stateProvinceId || null,
-      districtId: value.districtId || null,
-      lang: activeLang, fresh: refreshFromMaster
+      districtId: value.districtId || null
     })
       .then((rows) => {
-        if (!cancelled) { setCities(rows); markLookup("city", false); }
+        if (!cancelled) setCities(rows);
       })
       .catch(() => {
-        if (!cancelled) { setCities([]); markLookup("city", true); }
+        if (!cancelled) setCities([]);
       })
       .finally(() => {
         if (!cancelled) setLoadingCities(false);
@@ -292,7 +299,7 @@ export function LocationHierarchySelect({
     return () => {
       cancelled = true;
     };
-  }, [value.countryId, value.stateProvinceId, value.districtId, showCity, activeLang, refreshFromMaster, refreshIndex]);
+  }, [value.countryId, value.stateProvinceId, value.districtId, showCity]);
 
   // 5. Fetch areas when city changes
   useEffect(() => {
@@ -304,12 +311,12 @@ export function LocationHierarchySelect({
     }
 
     setLoadingAreas(true);
-    listAreas({ cityId: value.cityId, fresh: refreshFromMaster })
+    listAreas({ cityId: value.cityId })
       .then((rows) => {
-        if (!cancelled) { setAreas(rows); markLookup("area", false); }
+        if (!cancelled) setAreas(rows);
       })
       .catch(() => {
-        if (!cancelled) { setAreas([]); markLookup("area", true); }
+        if (!cancelled) setAreas([]);
       })
       .finally(() => {
         if (!cancelled) setLoadingAreas(false);
@@ -318,7 +325,7 @@ export function LocationHierarchySelect({
     return () => {
       cancelled = true;
     };
-  }, [showArea, value.cityId, refreshFromMaster, refreshIndex]);
+  }, [showArea, value.cityId]);
 
   const meta: LocationHierarchyMeta = {
     country: selectedCountry,
@@ -352,17 +359,6 @@ export function LocationHierarchySelect({
 
   return (
     <div className="space-y-3">
-      {refreshFromMaster && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {(failedLevels.country || (value.countryId && ((showState && failedLevels.state) || (showDistrict && failedLevels.district) || (showCity && failedLevels.city))) || (showArea && value.cityId && failedLevels.area)) && (
-            <p role="alert" className="text-xs text-red-600 dark:text-red-400">{t(activeLang, "locmaster.err_load", "Unable to load locations")}</p>
-          )}
-          <Button type="button" variant="outline" size="sm" disabled={disabled || loadingCountries || loadingStates || loadingDistricts || loadingCities || loadingAreas}
-            onClick={() => setRefreshIndex((index) => index + 1)}>
-            {t(activeLang, "common.refresh", "Refresh")}
-          </Button>
-        </div>
-      )}
       {firstRowItems.length > 0 ? (
         <div className={firstRowGridClass}>
           {showCountry && (
