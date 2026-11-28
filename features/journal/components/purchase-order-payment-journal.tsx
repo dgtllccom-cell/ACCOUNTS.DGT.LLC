@@ -3036,7 +3036,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const chooseEntryMethod = (method: typeof paymentType, syncBook = true) => {
     if (method !== paymentType) {
       // Do not send a previous bank's reference or keep its funding ledger when switching to Cash.
-      setTypeDetails(previous => previous.condition ? { condition: previous.condition } : {});
+      setTypeDetails((previous): Record<string, string> => previous.condition ? { condition: previous.condition } : {});
       setPaymentSourceLedgerId("");
     }
     setPaymentType(method);
