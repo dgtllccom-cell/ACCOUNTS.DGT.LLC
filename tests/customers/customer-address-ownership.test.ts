@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api/response";
 import { NextRequest } from "next/server";
-import { POST } from "@/app/api/erp/customers/route";
+import { GET, POST } from "@/app/api/erp/customers/route";
 import { PATCH } from "@/app/api/erp/customers/[id]/route";
 import { CustomersService } from "@/lib/services/customers-service";
+import { customerNotesWithoutScans } from "@/lib/utils/customer-document-files";
 
 const { repository, validate, authorize, session } = vi.hoisted(() => ({
   repository: {
     getById: vi.fn(), getContacts: vi.fn(), getRegistrations: vi.fn(),
     create: vi.fn(), update: vi.fn(), insertContacts: vi.fn(), insertRegistrations: vi.fn(),
+    search: vi.fn(), findDuplicateCandidates: vi.fn(),
   },
   validate: vi.fn(),
   authorize: vi.fn(),
@@ -43,6 +45,30 @@ beforeEach(() => {
 });
 
 describe("Customer physical address vs assigned ERP country", () => {
+  it("checks duplicates without loading the full register", async () => {
+    const existing = { id: "existing", name: "Fixture" };
+    repository.findDuplicateCandidates.mockResolvedValue([existing]);
+    const result = await GET(new NextRequest("http://localhost/api/erp/customers?duplicateCheck=true&q=Fixture"));
+    expect((await result.json()).data.customers).toEqual([existing]);
+    expect(authorize).toHaveBeenCalledWith(session, expect.objectContaining({ resource: "customers", action: "read" }));
+    expect(repository.findDuplicateCandidates).toHaveBeenCalledWith("Fixture", null);
+    expect(repository.search).not.toHaveBeenCalled();
+  });
+
+  it("returns a lookup error rather than treating an unavailable register as empty", async () => {
+    repository.findDuplicateCandidates.mockRejectedValue(new ApiClientError("Customer lookup unavailable", { status: 503 }));
+    const result = await GET(new NextRequest("http://localhost/api/erp/customers?duplicateCheck=true&q=Fixture"));
+    expect(result.status).toBe(503);
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it("redacts customer scans from summary notes while keeping document metadata", () => {
+    const metadata = { type: "Passport", number: "TEST", uploadName: "id.pdf", issue: "2026-01-01" };
+    const notes = JSON.stringify({ documents: [{ ...metadata, upload: "data:application/pdf;base64,eA==" }] });
+    expect(JSON.parse(customerNotesWithoutScans(notes)!)).toEqual({ documents: [{ ...metadata, upload: "id.pdf" }] });
+    expect(customerNotesWithoutScans("Plain-text notes")).toBe("Plain-text notes");
+  });
+
   it("authorizes the selected operational country/branch and validates a different address country", async () => {
     const result = await POST(request("POST", { countryId: uae, cityBranchId: alRas, addressCountryId: india, cityId: mumbai, customerName: "Fixture" }));
     expect(result.status).toBe(201);

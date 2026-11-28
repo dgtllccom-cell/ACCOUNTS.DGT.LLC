@@ -1,3 +1,4 @@
+import { customerNotesWithoutScans } from "@/lib/utils/customer-document-files";
 import { customersRepository } from "@/lib/repositories/customers-repository";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateMasterRecord } from "@/lib/services/translation-trigger-service";
@@ -31,7 +32,8 @@ export type CustomerInput = {
 
 export class CustomersService {
   async search(input: { query?: string | null; countryId?: string | null; limit?: number }) {
-    return await customersRepository.search(input);
+    const result = await customersRepository.search(input);
+    return { ...result, customers: result.customers.map((customer) => ({ ...customer, notes: customerNotesWithoutScans(customer.notes) })) };
   }
 
   async getById(id: string) {
@@ -98,7 +100,7 @@ export class CustomersService {
       countryId: current?.country_id ?? input.countryId,
       cityBranchId: null,
       beforeData: null,
-      afterData: current ?? null
+      afterData: current ? { ...current, notes: customerNotesWithoutScans(current.notes) } : null
     });
     return customerId;
   }
@@ -156,8 +158,8 @@ export class CustomersService {
       actorId: actorId ?? null,
       countryId: after?.country_id ?? before?.country_id ?? null,
       cityBranchId: null,
-      beforeData: before ?? null,
-      afterData: after ?? null
+      beforeData: before ? { ...before, notes: customerNotesWithoutScans(before.notes) } : null,
+      afterData: after ? { ...after, notes: customerNotesWithoutScans(after.notes) } : null
     });
 
     if (
@@ -197,7 +199,7 @@ export class CustomersService {
       actorId: actorId ?? null,
       countryId: before?.country_id ?? null,
       cityBranchId: null,
-      beforeData: before ?? null,
+      beforeData: before ? { ...before, notes: customerNotesWithoutScans(before.notes) } : null,
       afterData: { deleted_at: new Date().toISOString() }
     });
   }
