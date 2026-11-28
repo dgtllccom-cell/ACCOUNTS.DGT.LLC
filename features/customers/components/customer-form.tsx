@@ -889,7 +889,8 @@ export function CustomerForm({
                       setLocation(next);
                       setLocationMeta(meta);
                     }}
-                    showDistrict={false}
+                    refreshFromMaster
+                    showDistrict
                     showArea={true}
                   />
                   {(!location.countryId || !location.stateProvinceId || !location.cityId) && (

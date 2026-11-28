@@ -88,7 +88,7 @@ function getClientLang(): string {
   }
 }
 
-export async function listCountries(params?: { q?: string; withBranchesOnly?: boolean; all?: boolean; lang?: string }) {
+export async function listCountries(params?: { q?: string; withBranchesOnly?: boolean; all?: boolean; lang?: string; fresh?: boolean }) {
   const lang = params?.lang || getClientLang();
   const qp = new URLSearchParams();
   if (params?.q) qp.set("q", params.q);
@@ -96,7 +96,7 @@ export async function listCountries(params?: { q?: string; withBranchesOnly?: bo
   if (params?.all) qp.set("all", "true");
   if (lang) qp.set("lang", lang);
   const cacheKey = `countries:${lang}:${qp.toString()}`;
-  const cached = getCached<LocationCountry[]>(cacheKey);
+  const cached = params?.fresh ? null : getCached<LocationCountry[]>(cacheKey);
   if (cached) return cached;
 
   const res = await apiGet<{ countries: LocationCountry[] }>(`/api/erp/locations/countries?${qp.toString()}`);
@@ -105,14 +105,14 @@ export async function listCountries(params?: { q?: string; withBranchesOnly?: bo
   return countries;
 }
 
-export async function listStates(params: { countryId: string; q?: string; lang?: string }) {
+export async function listStates(params: { countryId: string; q?: string; lang?: string; fresh?: boolean }) {
   if (!params.countryId) return [];
   const lang = params?.lang || getClientLang();
   const qp = new URLSearchParams({ countryId: params.countryId });
   if (params.q) qp.set("q", params.q);
   if (lang) qp.set("lang", lang);
   const cacheKey = `states:${lang}:${qp.toString()}`;
-  const cached = getCached<LocationState[]>(cacheKey);
+  const cached = params?.fresh ? null : getCached<LocationState[]>(cacheKey);
   if (cached) return cached;
 
   const res = await apiGet<{ states: LocationState[] }>(`/api/erp/locations/states?${qp.toString()}`);
@@ -121,7 +121,7 @@ export async function listStates(params: { countryId: string; q?: string; lang?:
   return states;
 }
 
-export async function listDistricts(params: { countryId?: string; stateProvinceId?: string; q?: string; lang?: string }) {
+export async function listDistricts(params: { countryId?: string; stateProvinceId?: string; q?: string; lang?: string; fresh?: boolean }) {
   if (!params.countryId && !params.stateProvinceId) return [];
   const lang = params?.lang || getClientLang();
   const qp = new URLSearchParams();
@@ -130,7 +130,7 @@ export async function listDistricts(params: { countryId?: string; stateProvinceI
   if (params.q) qp.set("q", params.q);
   if (lang) qp.set("lang", lang);
   const cacheKey = `districts:${lang}:${qp.toString()}`;
-  const cached = getCached<LocationDistrict[]>(cacheKey);
+  const cached = params?.fresh ? null : getCached<LocationDistrict[]>(cacheKey);
   if (cached) return cached;
 
   const res = await apiGet<{ districts: LocationDistrict[] }>(`/api/erp/locations/districts?${qp.toString()}`);
@@ -139,7 +139,7 @@ export async function listDistricts(params: { countryId?: string; stateProvinceI
   return districts;
 }
 
-export async function listCities(params: { countryId: string; stateProvinceId?: string | null; districtId?: string | null; q?: string; lang?: string }) {
+export async function listCities(params: { countryId: string; stateProvinceId?: string | null; districtId?: string | null; q?: string; lang?: string; fresh?: boolean }) {
   if (!params.countryId) return [];
   const lang = params?.lang || getClientLang();
   const qp = new URLSearchParams({ countryId: params.countryId });
@@ -148,7 +148,7 @@ export async function listCities(params: { countryId: string; stateProvinceId?: 
   if (params.q) qp.set("q", params.q);
   if (lang) qp.set("lang", lang);
   const cacheKey = `cities:${lang}:${qp.toString()}`;
-  const cached = getCached<LocationCity[]>(cacheKey);
+  const cached = params?.fresh ? null : getCached<LocationCity[]>(cacheKey);
   if (cached) return cached;
 
   const res = await apiGet<{ cities: LocationCity[] }>(`/api/erp/locations/cities?${qp.toString()}`);
@@ -157,12 +157,12 @@ export async function listCities(params: { countryId: string; stateProvinceId?: 
   return cities;
 }
 
-export async function listAreas(params: { cityId: string; q?: string }) {
+export async function listAreas(params: { cityId: string; q?: string; fresh?: boolean }) {
   if (!params.cityId) return [];
   const qp = new URLSearchParams({ cityId: params.cityId });
   if (params.q) qp.set("q", params.q);
   const cacheKey = `areas:${qp.toString()}`;
-  const cached = getCached<LocationArea[]>(cacheKey);
+  const cached = params.fresh ? null : getCached<LocationArea[]>(cacheKey);
   if (cached) return cached;
 
   const res = await apiGet<{ areas: LocationArea[] }>(`/api/erp/locations/areas?${qp.toString()}`);
