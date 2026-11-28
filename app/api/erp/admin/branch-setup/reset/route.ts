@@ -3,6 +3,7 @@ import { ErpAuthError, requireErpSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { locationsRepository } from "@/lib/repositories/locations-repository";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
+import { getAppEnvironment } from "@/lib/env/environment";
 
 type SeedCity = {
   name: string;
@@ -264,6 +265,10 @@ async function detachBranchScopedRows(
 }
 
 export async function POST() {
+  // This route deletes ledger lines and detaches branch data and re-seeds sample branches: it is a testing tool and must not exist in Production.
+  if (getAppEnvironment() === "production") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   try {
     const session = await requireErpSession();
     if (!session.isSuperAdmin) {

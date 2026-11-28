@@ -5455,7 +5455,7 @@ export function CustomerOrderManagementView() {
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("customer", "Customer")}</span>
                           <span className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]">
-                            {selectedCustomerInfo?.customer_name || formData.customer_name || "Sample Customer"}
+                            {selectedCustomerInfo?.customer_name || formData.customer_name || "—"}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
@@ -9177,7 +9177,7 @@ function Step1BookingCustomer({
                 </span>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                    {formData.customer_name || selectedCustomer?.customer_name || selectedAccount?.name || "Sample Customer"}
+                    {formData.customer_name || selectedCustomer?.customer_name || selectedAccount?.name || "—"}
                   </h3>
                   <p className="font-mono text-slate-500">
                     {selectedAccount?.code || selectedCustomer?.person_code || "CUS-001"}
