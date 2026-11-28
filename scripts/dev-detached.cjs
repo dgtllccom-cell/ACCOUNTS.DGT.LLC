@@ -49,6 +49,16 @@ const nodeArgs = [];
 if (maxOldSpaceMb && /^\d+$/.test(maxOldSpaceMb)) {
   nodeArgs.push(`--max-old-space-size=${maxOldSpaceMb}`);
 }
+if (process.platform === "win32") {
+  try {
+    const realNm = fs.realpathSync(path.join(cwd, "node_modules"));
+    if (path.parse(realNm).root.toLowerCase() !== path.parse(cwd).root.toLowerCase()) {
+      nodeArgs.push("--preserve-symlinks", "--preserve-symlinks-main");
+    }
+  } catch {
+    // ignore
+  }
+}
 nodeArgs.push(scriptPath);
 
 const child = spawn(process.execPath, nodeArgs, {
