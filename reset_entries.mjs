@@ -120,9 +120,10 @@ const insertRows = async (tx, t, rows) => {
   const cols = await tx.unsafe(`select column_name, is_generated, is_identity, identity_generation from information_schema.columns where table_schema='public' and table_name=$1 order by ordinal_position`, [t]);
   const use = cols.filter((c) => c.is_generated !== 'ALWAYS').map((c) => '"' + c.column_name + '"');
   const override = cols.some((c) => c.is_identity === 'YES' && c.identity_generation === 'ALWAYS') ? ' overriding system value' : '';
+  // rows are kept as the raw JSON text PostgreSQL produced (no JavaScript round trip, so timestamps keep their microseconds and numbers/jsonb keep their exact text);
   // batches keep every statement short (the testing database has a statement timeout); all batches share one transaction
   for (let i = 0; i < rows.length; i += CHUNK) {
-    await tx.unsafe(`insert into public.${t} (${use.join(',')})${override} select ${use.join(',')} from jsonb_populate_recordset(null::public.${t}, $1::jsonb)`, [tx.json(rows.slice(i, i + CHUNK))]);
+    await tx.unsafe(`insert into public.${t} (${use.join(',')})${override} select ${use.join(',')} from jsonb_populate_recordset(null::public.${t}, $1::text::jsonb)`, ['[' + rows.slice(i, i + CHUNK).join(',') + ']']);
   }
 };
 
@@ -164,7 +165,7 @@ async function run() {
       // translation rows: triggers enrol their own (pending) copies for every restored record; those are removed and the exact saved rows put back
       for (const tt of TRANSLATION_TABLES) {
         for (const t of tables) {
-          const rids = (undo.tables[t] || []).map((r) => r.id).filter(Boolean);
+          const rids = (undo.ids?.[t] || []).filter(Boolean);
           for (let i = 0; i < rids.length; i += CHUNK) await tx.unsafe(`delete from public.${tt} where record_table = $1 and record_id = any($2::uuid[])`, [t, rids.slice(i, i + CHUNK)]);
         }
         await insertRows(tx, tt, undo.translations[tt] || []);
@@ -268,10 +269,12 @@ async function run() {
 
     // ================================================================ undo file (written before the first delete)
     const undo = { createdAt: new Date().toISOString(), target: EXPECT_REF, order, tables: {}, translations: {}, serials: [], pgSequences: pgSeqs };
-    for (const t of order) undo.tables[t] = await tx.unsafe(`select * from public.${t}`);
+    const rawRows = async (q, params = []) => (await tx.unsafe(`select to_jsonb(x)::text as j from (${q}) x`, params)).map((r) => r.j);
+    undo.ids = ids;
+    for (const t of order) undo.tables[t] = await rawRows(`select * from public.${t}`);
     for (const tt of TRANSLATION_TABLES) {
       const keep = [];
-      for (const t of order) { if (!ids[t].length) continue; keep.push(...await tx.unsafe(`select * from public.${tt} where record_table = $1 and record_id = any($2::uuid[])`, [t, ids[t]])); }
+      for (const t of order) { if (!ids[t].length) continue; keep.push(...await rawRows(`select * from public.${tt} where record_table = $1 and record_id = any($2::uuid[])`, [t, ids[t]])); }
       undo.translations[tt] = keep;
     }
     undo.serials = serials;

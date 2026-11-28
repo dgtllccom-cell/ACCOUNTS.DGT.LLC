@@ -14,7 +14,7 @@ exec > >(tee -a "$LOG") 2>&1
 NAME=dgt-reset-rehearsal-$TS
 PORT=55432
 DUMP=/root/backups/prod-rehearsal-source-$TS.dump
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -f /tmp/rehearsal.env /tmp/rh-*.txt /tmp/rh-undo.json /tmp/rh-restore.err; echo "container removed"; }
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf /tmp/rehearsal.env /tmp/rh-*.txt /tmp/rh-undo.json /tmp/rh-restore.err /tmp/rh-snap-before /tmp/rh-snap-after; echo "container removed"; }
 trap cleanup EXIT
 rm -f /tmp/rh-undo.json   # a leftover undo file from an earlier run would make the tool refuse (on purpose)
 step() { echo; echo "=== $*"; }
@@ -27,6 +27,7 @@ CP=(psql -h 127.0.0.1 -p "$PORT" -U postgres -d postgres -X -q -A -t -v ON_ERROR
 
 CLEARED="lot_movements lot_stock goods_transfers purchase_lots purchase_order_payments purchase_order_items sales_order_payments sales_order_items roznamcha_reversals roznamcha_lines ledger_balances bill_expenses sales_orders purchase_orders local_purchases roznamcha_entries enterprise_account_history ledgers enterprise_accounts public_document_links idempotency_keys"
 COUNTSQL="select table_name||'|'||(xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I', table_name), false, true, '')))[1]::text from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by 1"
+snap() { mkdir -p "$1"; for t in $CLEARED; do "${CP[@]}" -c "select to_jsonb(x)::text from public.$t x order by 1" > "$1/$t.txt"; done; }
 fingerprints() { for t in $CLEARED; do printf '%s|' "$t"; "${CP[@]}" -c "select coalesce(md5(string_agg(to_jsonb(x)::text, '~' order by to_jsonb(x)::text)),'(empty)') from public.$t x"; done; }
 
 step "1/8  fresh backup of Production (read-only on Production) - same recipe as the live backup"
@@ -61,6 +62,7 @@ echo "tables with different row counts (live app may have written a log row mean
 diff /tmp/rh-counts-prod.txt /tmp/rh-counts-copy.txt | grep -E '^[<>]' | head -12 || true
 echo "(end of differences)"
 fingerprints > /tmp/rh-fp-before.txt
+snap /tmp/rh-snap-before
 
 printf 'DATABASE_URL=postgresql://postgres:rehearsal@127.0.0.1:%s/postgres\n' "$PORT" > /tmp/rehearsal.env
 T=(node reset_entries.mjs --env /tmp/rehearsal.env --expect-ref rehearsal)
@@ -92,9 +94,10 @@ SQL
 step "7/8  undo on the copy: every deleted row comes back"
 "${T[@]}" --mode undo --actor-id "$ACTOR" --undo-file /tmp/rh-undo.json 2>&1 | grep -E 'FAILED|REFUSING|ANOMALY|rror|"committed"|"restored"|derivedTables|translationRowsAdded' -A3 | head -40
 fingerprints > /tmp/rh-fp-after.txt
+snap /tmp/rh-snap-after
 "${CP[@]}" -c "$COUNTSQL" > /tmp/rh-counts-undo.txt
 echo "row-by-row fingerprints of the 21 cleared tables, before reset vs after undo:"
-if diff -q /tmp/rh-fp-before.txt /tmp/rh-fp-after.txt >/dev/null; then echo "IDENTICAL - every row is back exactly"; else echo "DIFFERENT:"; diff /tmp/rh-fp-before.txt /tmp/rh-fp-after.txt | head; fi
+if diff -q /tmp/rh-fp-before.txt /tmp/rh-fp-after.txt >/dev/null; then echo "IDENTICAL - every row is back exactly"; else echo "DIFFERENT:"; diff /tmp/rh-fp-before.txt /tmp/rh-fp-after.txt | head -24; for t in $CLEARED; do cmp -s "/tmp/rh-snap-before/$t.txt" "/tmp/rh-snap-after/$t.txt" || { echo "--- $t: first differing row (before / after)"; diff "/tmp/rh-snap-before/$t.txt" "/tmp/rh-snap-after/$t.txt" | head -4 | cut -c1-700; }; done; fi
 echo "row counts before reset vs after undo (log tables may differ):"; diff /tmp/rh-counts-copy.txt /tmp/rh-counts-undo.txt | grep -E '^[<>]' | head -8; echo "(end)"
 
 step "8/8  verdict"
