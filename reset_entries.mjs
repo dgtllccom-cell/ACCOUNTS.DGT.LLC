@@ -155,6 +155,8 @@ async function run() {
       // rows that triggers re-created on their own are replaced by the exact saved rows
       for (const t of tables) {
         if (!DERIVED.has(t)) continue;
+        // the rows a trigger created on its own carry their own (pending) translation rows: those go with them
+        for (const tt of TRANSLATION_TABLES) await tx.unsafe(`delete from public.${tt} where record_table = $1 and record_id in (select id from public.${t})`, [t]);
         await tx.unsafe(`delete from public.${t}`);
         const rows = undo.tables[t] || [];
         await insertRows(tx, t, rows);
