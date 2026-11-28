@@ -3487,10 +3487,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       const urlOrderNo = urlParamPurchaseOrderNo || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("purchaseOrderNo") || "" : "");
       if (urlOrderNo && !entryClosedRef.current) {
         const match = rows.find((r) => r.purchase_order_no === urlOrderNo || r.id === urlOrderNo);
-        if (match) {
-          if (!selectedId && activeMode === "credit") setModalTab("payments");
-          setSelectedId(match.id);
-        }
+        // Enter the Payments tab for a new link, but do not reset a draft
+        // when data refreshes for the bill that is already open.
+        if (match && match.id !== selectedId) selectOrder(match.id, "payments");
       }
     } catch (err) {
       setOrders([]);
@@ -3666,9 +3665,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         // A Local Purchase remaining payment is not tied to a loaded container (the payment route applies that rule to
         // purchase orders only), so every posted local bill with a balance is listed here.
         const isLocalPurchaseRow = (row as any).order_type === "local_purchase";
+        const isDirectTargetOrder = Boolean(urlPurchaseOrderNo) && row.purchase_order_no === urlPurchaseOrderNo;
         const hasContainerMovement = isLocalPurchaseRow || (isAdvanceBillInRemaining
-          ? (loadedQty || hasLoadingRecord || isUrlLoadingScope)
-          : (hasTransferStatus || hasTransferAudit || hasLoadingRecord || isUrlLoadingScope || isInvoiceBill));
+          ? (loadedQty || hasLoadingRecord || isUrlLoadingScope || (isDirectTargetOrder && isAdvanceCleared))
+          : (hasTransferStatus || hasTransferAudit || hasLoadingRecord || isUrlLoadingScope || isInvoiceBill || isDirectTargetOrder));
 
         if (!hasContainerMovement && !isUrlLoadingScope) return false;
 
