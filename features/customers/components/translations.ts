@@ -1,6 +1,38 @@
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 
 export const customerTranslations: Record<string, Record<SupportedLanguage, string>> = {
+  manualAddressNames: {
+    en: "Enter address names manually", ur: "پتے کے نام دستی طور پر درج کریں", ar: "أدخل أسماء العنوان يدويًا",
+    fa: "نام‌های نشانی را دستی وارد کنید", ps: "د پتې نومونه په لاس ولیکئ"
+  },
+  postalCode: {
+    en: "Postal Code", ur: "پوسٹل کوڈ", ar: "الرمز البريدي", fa: "کد پستی", ps: "پوستي کوډ"
+  },
+  customerProfile: {
+    en: "Customer Profile", ur: "کسٹمر پروفائل", ar: "ملف العميل", fa: "نمایه مشتری", ps: "د پیرودونکي پېژندنه"
+  },
+  publicName: {
+    en: "Public Name", ur: "معروف نام", ar: "الاسم المتداول", fa: "نام شناخته‌شده", ps: "مشهور نوم"
+  },
+  dateOfBirth: {
+    en: "Date of Birth", ur: "تاریخ پیدائش", ar: "تاريخ الميلاد", fa: "تاریخ تولد", ps: "د زېږېدو نېټه"
+  },
+  idIssueDate: {
+    en: "Issue Date", ur: "تاریخ اجرا", ar: "تاريخ الإصدار", fa: "تاریخ صدور", ps: "د صادرېدو نېټه"
+  },
+  idExpiryDate: {
+    en: "Expiry Date", ur: "میعاد ختم ہونے کی تاریخ", ar: "تاريخ الانتهاء", fa: "تاریخ انقضا", ps: "د پای نېټه"
+  },
+  identificationDocument: {
+    en: "Identification Document", ur: "شناختی دستاویز", ar: "وثيقة الهوية", fa: "مدرک شناسایی", ps: "د پېژندنې سند"
+  },
+  invalidDocumentFile: {
+    en: "Choose a PDF, JPEG, PNG, or WebP file up to 2 MB.",
+    ur: "۲ ایم بی تک کی PDF، JPEG، PNG یا WebP فائل منتخب کریں۔",
+    ar: "اختر ملف PDF أو JPEG أو PNG أو WebP بحجم لا يتجاوز 2 ميغابايت.",
+    fa: "فایل PDF، JPEG، PNG یا WebP با حجم حداکثر ۲ مگابایت انتخاب کنید.",
+    ps: "تر ۲ مېګابایټو پورې PDF، JPEG، PNG یا WebP فایل وټاکئ."
+  },
   // Page titles & navigation
   customersTitle: {
     en: "Customer Management",
