@@ -864,7 +864,8 @@ export function CustomerForm({
                       setLocation(next);
                       setLocationMeta(meta);
                     }}
-                    showDistrict={false}
+                    refreshFromMaster
+                    showDistrict
                     showArea={true}
                   />
                   <div className="grid gap-3 grid-cols-2">
