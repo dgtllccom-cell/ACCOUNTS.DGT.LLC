@@ -9,7 +9,6 @@
 
 import type { MasterProfileConfig } from "@/lib/reports/open-master-profile-report-window";
 import type { DocumentBranding } from "@/lib/reports/resolve-document-branding";
-import { getLabel } from "@/features/customers/components/translations";
 import {
   makeT, pushRow, section, relatedTable, compact, money, fmtDate, fmtDateTime,
   metaCells, brandingConfig, type Lang,
@@ -19,12 +18,6 @@ export type CustomerProfileRecord = {
   id: string;
   customer_name: string;
   customer_number?: string | null;
-  firstName?: string | null;
-  lastName?: string | null;
-  publicName?: string | null;
-  dateOfBirth?: string | null;
-  cityCode?: string | null;
-  photoUrl?: string | null;
   company_name?: string | null;
   contact_person?: string | null;
   father_name?: string | null;
@@ -70,14 +63,10 @@ export function buildCustomerProfileConfig(
   const sections = compact([
     section(tt("pdoc.sec_identity", "Identity"), (rows) => {
       pushRow(rows, tt("pdoc.customer_name", "Customer Name"), r.customer_name);
-      pushRow(rows, tt("pdoc.first_name", "First Name"), r.firstName);
-      pushRow(rows, tt("pdoc.last_name", "Last Name"), r.lastName);
-      pushRow(rows, getLabel("publicName", lang), r.publicName);
       pushRow(rows, tt("pdoc.customer_code", "Customer Code"), r.customer_number);
       pushRow(rows, tt("pdoc.company_name", "Company Name"), r.company_name);
       pushRow(rows, tt("pdoc.contact_person", "Contact Person"), r.contact_person);
       pushRow(rows, tt("pdoc.father_name", "Father / Guardian Name"), r.father_name);
-      pushRow(rows, getLabel("dateOfBirth", lang), fmtDate(r.dateOfBirth));
       pushRow(rows, tt("pdoc.customer_type", "Customer Type"), r.customer_type);
       pushRow(rows, tt("pdoc.status", "Status"), r.is_active === false ? tt("pdoc.inactive", "Inactive") : tt("pdoc.active", "Active"));
     }),
@@ -91,18 +80,14 @@ export function buildCustomerProfileConfig(
       pushRow(rows, tt("pdoc.phone", "Phone"), r.mobile);
       pushRow(rows, tt("pdoc.whatsapp", "WhatsApp"), r.whatsapp);
       pushRow(rows, tt("pdoc.email", "Email"), r.email);
-      for (const c of contacts) {
-        if ([r.mobile, r.whatsapp, r.email].includes(c.value)) continue;
-        pushRow(rows, c.type || tt("pdoc.contact", "Contact"), c.value);
-      }
+      for (const c of contacts) pushRow(rows, (c.type || tt("pdoc.contact", "Contact")) as string, c.value);
     }),
     section(tt("pdoc.sec_location", "Location & Branch"), (rows) => {
+      pushRow(rows, tt("pdoc.address", "Address"), r.address);
       pushRow(rows, tt("pdoc.country", "Country"), r.address_country_name ?? (r.country_name || branding.countryName));
       pushRow(rows, tt("pdoc.state_province", "State / Province"), r.state_province_name);
       pushRow(rows, tt("pdoc.district", "District"), r.district_name);
       pushRow(rows, tt("pdoc.city", "City"), r.city_name);
-      pushRow(rows, getLabel("cityCode", lang), r.cityCode);
-      pushRow(rows, getLabel("fullAddress", lang), r.address);
       pushRow(rows, tt("pdoc.branch", "Branch"), r.branch_name || branding.branchName);
     }),
     section(tt("pdoc.sec_relationship", "Business Relationship"), (rows) => {
@@ -144,7 +129,6 @@ export function buildCustomerProfileConfig(
     overviewLabel: tt("pdoc.customer_overview", "Customer Profile Overview"),
     reportTypeLabel: tt("pdoc.customer_report_title", "Customer Master Profile"),
     name: r.customer_name,
-    photoUrl: r.photoUrl,
     status: r.is_active === false ? tt("pdoc.inactive", "Inactive") : tt("pdoc.active", "Active"),
     reportIdPrefix: "CUST",
     reportIdValue: r.customer_number || (r.id ? r.id.slice(0, 8).toUpperCase() : ""),

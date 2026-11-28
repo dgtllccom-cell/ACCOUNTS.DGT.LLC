@@ -11,7 +11,6 @@ import { apiGet } from "@/lib/api/client";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { getLabel } from "./translations";
-import { hasCustomerDocumentFile, type CustomerDocument } from "@/lib/utils/customer-document-files";
 import { Th } from "@/components/ui/translated-th";
 import { t } from "@/lib/i18n/ui";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
@@ -31,7 +30,6 @@ type CustomerRow = {
   first_name: string | null;
   last_name: string | null;
   father_name: string | null;
-  photo_url?: string | null;
   person_code: string | null;
   company_name: string | null;
   contact_person: string | null;
@@ -96,17 +94,14 @@ export function CustomerProfile({
       customerType: customer.company_name ? "Business" : "Male",
       firstName: customer.customer_name.split(" ")[0] || customer.customer_name,
       lastName: customer.customer_name.split(" ").slice(1).join(" ") || "",
-      fatherName: customer.father_name || "",
-      publicName: "",
-      dateOfBirth: "",
-      locationCityCode: "",
+      fatherName: customer.father_name || customer.contact_person || "",
       customerAccountNumber: "",
       country: "",
       stateProvince: "",
       city: "",
       cityCode: "-",
       contacts: [] as Array<{ type: string; value: string }>,
-      documents: [] as CustomerDocument[],
+      documents: [] as Array<{ type: string; number: string; upload: string }>,
       status: "Active",
       remarks: customer.notes || "",
       accountName: "",
@@ -131,7 +126,7 @@ export function CustomerProfile({
       try {
         const parsed = JSON.parse(customer.notes);
         if (parsed && typeof parsed === "object") {
-          meta = { ...meta, remarks: "", ...parsed };
+          meta = { ...meta, ...parsed };
         }
       } catch {
         // Fallback
@@ -217,13 +212,7 @@ export function CustomerProfile({
       record: {
         id: c.id,
         customer_name: c.customer_name,
-        customer_number: c.person_code || m.customerAccountNumber,
-        firstName: c.first_name || m.firstName,
-        lastName: c.last_name || m.lastName,
-        publicName: m.publicName,
-        dateOfBirth: m.dateOfBirth,
-        cityCode: m.locationCityCode,
-        photoUrl: c.photo_url || m.photoUrl,
+        customer_number: c.customer_number,
         company_name: c.company_name || m.companyName,
         contact_person: c.contact_person,
         father_name: c.father_name || m.fatherName,
@@ -235,12 +224,12 @@ export function CustomerProfile({
         created_at: c.created_at,
         updated_at: c.updated_at,
         created_by_name: c.created_by_name,
-        notes: m.remarks,
+        notes: c.notes,
         mobile: c.mobile,
         whatsapp: c.whatsapp,
         email: c.email,
         address: c.address || m.companyAddress,
-        state_province_name: c.state_province_name || m.stateProvince,
+        state_province_name: c.state_province_name,
         district_name: c.district_name,
         city_name: c.city_name || m.city,
         country_name: c.country_name || m.country,
@@ -286,16 +275,22 @@ export function CustomerProfile({
     }
   };
 
+  // Download Simulated Scanned Document Scan File
   const handleDownloadScan = () => {
-    const doc = parsedMeta.documents.find(hasCustomerDocumentFile);
-    if (!doc) {
+    const doc = parsedMeta.documents[0];
+    if (doc && doc.upload) {
+      const blob = new Blob(["Simulated Document Scan Content for " + doc.type + "\nNumber: " + doc.number], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = doc.upload;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } else {
       alert(getLabel("noDocumentFilesUploadedMsg", lang));
-      return;
     }
-    const link = document.createElement("a");
-    link.href = doc.upload;
-    link.download = doc.uploadName || doc.type;
-    link.click();
   };
 
   const hasCompanyDetails = Boolean(
@@ -530,8 +525,6 @@ export function CustomerProfile({
                     <tr>
                       <Th className="px-3 py-1.5">{getLabel("typeLabel", lang)}</Th>
                       <Th className="px-3 py-1.5 font-mono">{getLabel("numberLabel", lang)}</Th>
-                      <Th className="px-3 py-1.5">{getLabel("idIssueDate", lang)}</Th>
-                      <Th className="px-3 py-1.5">{getLabel("idExpiryDate", lang)}</Th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -539,8 +532,6 @@ export function CustomerProfile({
                       <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-850/50">
                         <td className="px-3 py-1.5 font-bold text-slate-700 dark:text-slate-300">{doc.type}</td>
                         <td className="px-3 py-1.5 font-mono text-slate-900 dark:text-slate-100">{doc.number || "-"}</td>
-                        <td className="px-3 py-1.5" dir="ltr">{doc.issue || "—"}</td>
-                        <td className="px-3 py-1.5" dir="ltr">{doc.expiry || "—"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -877,8 +868,6 @@ export function CustomerProfile({
                       <Th className="px-4 py-2">#</Th>
                       <Th className="px-4 py-2">{getLabel("documentType", lang)}</Th>
                       <Th className="px-4 py-2 font-mono">{getLabel("numberLabel", lang)}</Th>
-                      <Th className="px-4 py-2">{getLabel("idIssueDate", lang)}</Th>
-                      <Th className="px-4 py-2">{getLabel("idExpiryDate", lang)}</Th>
                       <Th className="px-4 py-2">{getLabel("scanAttachmentReference", lang)}</Th>
                     </tr>
                   </thead>
@@ -888,23 +877,38 @@ export function CustomerProfile({
                         <td className="px-4 py-2 text-slate-400 font-medium">{idx + 1}</td>
                         <td className="px-4 py-2 font-bold text-slate-700">{doc.type}</td>
                         <td className="px-4 py-2 font-mono text-slate-900">{doc.number || "-"}</td>
-                        <td className="px-4 py-2" dir="ltr">{doc.issue || "—"}</td>
-                        <td className="px-4 py-2" dir="ltr">{doc.expiry || "—"}</td>
                         <td className="px-4 py-2">
-                          {hasCustomerDocumentFile(doc) ? (
-                            <a href={doc.upload} download={doc.uploadName || doc.type} className="inline-flex items-center gap-1 text-teal-700 underline">
-                              <DownloadActionIcon className="h-3 w-3" />
-                              {doc.uploadName || getLabel("downloadScan", lang)}
-                            </a>
+                          {doc.upload ? (
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono text-[11px] text-slate-500">{doc.upload}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const blob = new Blob(["Simulated Scan Content for " + doc.type], { type: "text/plain" });
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement("a");
+                                  a.href = url;
+                                  a.download = doc.upload;
+                                  document.body.appendChild(a);
+                                  a.click();
+                                  document.body.removeChild(a);
+                                  URL.revokeObjectURL(url);
+                                }}
+                                className="text-[11px] text-teal-600 font-bold hover:underline cursor-pointer flex items-center gap-0.5 ml-2"
+                              >
+                                <DownloadActionIcon className="h-2.5 w-2.5" />
+                                {getLabel("downloadScan", lang)}
+                              </button>
+                            </div>
                           ) : (
-                            <span className="text-xs text-slate-500">{doc.upload || getLabel("noScanUpload", lang)}</span>
+                            <span className="text-slate-400 italic text-[11px]">{getLabel("noScanUpload", lang)}</span>
                           )}
                         </td>
                       </tr>
                     ))}
                     {parsedMeta.documents.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-6 text-center italic text-slate-400">{getLabel("noDocumentsRegistered", lang)}</td>
+                        <td colSpan={4} className="px-4 py-6 text-center italic text-slate-400">{getLabel("noDocumentsRegistered", lang)}</td>
                       </tr>
                     )}
                   </tbody>

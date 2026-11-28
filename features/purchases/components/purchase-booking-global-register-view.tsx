@@ -48,7 +48,6 @@ import {
   buildPurchaseBookingPaymentEntryUrl,
   resolvePurchaseBookingPaymentEntryDestination,
 } from "@/lib/services/purchase-booking-transfer-routing";
-import { normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
 
 interface PurchaseBookingGlobalRegisterViewProps {
   session: any;
@@ -165,11 +164,7 @@ export function PurchaseBookingGlobalRegisterView({
       const res = await fetch("/api/erp/purchases/booking-journal-report?limit=1500", { cache: "no-store" });
       const json = await res.json();
       if (json.ok && json.data) {
-        const normalizedReports = (json.data.reports || []).map((r: any) => ({
-          ...r,
-          countryName: normalizeCanonicalCountryName(r.countryName, "-"),
-        }));
-        setReports(normalizedReports);
+        setReports(json.data.reports || []);
         if (json.data.usdRates) setUsdRates(json.data.usdRates);
       }
     } catch (err) {
@@ -205,9 +200,10 @@ export function PurchaseBookingGlobalRegisterView({
     };
   }, [reports]);
 
-  // Rows filtered by all criteria except country (keeps all countries clickable in the Country card)
-  const baseRowsWithoutCountry = useMemo(() => {
+  // Filtered rows
+  const filteredRows = useMemo(() => {
     return reports.filter((r) => {
+      if (filterCountry !== "all" && r.countryName !== filterCountry) return false;
       if (filterBranch !== "all" && r.branchName !== filterBranch) return false;
       if (filterSupplier !== "all" && r.supplierName !== filterSupplier) return false;
       if (filterStatus !== "all" && String(r.status).toLowerCase() !== filterStatus.toLowerCase()) return false;
@@ -234,13 +230,7 @@ export function PurchaseBookingGlobalRegisterView({
       }
       return true;
     });
-  }, [reports, filterBranch, filterSupplier, filterStatus, filterDateFrom, filterDateTo, searchQuery]);
-
-  // Filtered rows
-  const filteredRows = useMemo(() => {
-    if (filterCountry === "all") return baseRowsWithoutCountry;
-    return baseRowsWithoutCountry.filter((r) => r.countryName === filterCountry);
-  }, [baseRowsWithoutCountry, filterCountry]);
+  }, [reports, filterCountry, filterBranch, filterSupplier, filterStatus, filterDateFrom, filterDateTo, searchQuery]);
 
   // Card 1: Purchase Booking Summary. Amounts are kept per currency: nothing is converted,
   // so no exchange rate is needed and a PKR amount is never labelled as USD.
@@ -316,20 +306,21 @@ export function PurchaseBookingGlobalRegisterView({
 
   // Defined before the first render-time use (countryMetrics below runs during render).
   const shortenCountry = (c: string) => {
-    const canon = normalizeCanonicalCountryName(c, "—");
-    if (canon === "United Arab Emirates") return "UAE";
-    return canon;
+    if (!c) return "—";
+    const s = String(c).trim();
+    if (s.toLowerCase().includes("united arab emirates") || s.toLowerCase() === "emirates") return "UAE";
+    return s;
   };
 
   // Card 3: Country Wise breakdown (Final Currency Wise)
   const countryMetrics = useMemo(() => {
-    const map = new Map<string, { country: string; canonicalCountry: string; currency: string; bills: number; purchaseAmount: number; paidAmount: number }>();
+    const map = new Map<string, { country: string; currency: string; bills: number; purchaseAmount: number; paidAmount: number }>();
 
-    baseRowsWithoutCountry.forEach((r) => {
-      const canonicalCountry = normalizeCanonicalCountryName(r.countryName || r.form_data?.form?.destinationCountry || "United Arab Emirates", "United Arab Emirates");
-      const country = shortenCountry(canonicalCountry);
+    filteredRows.forEach((r) => {
+      const rawCountry = String(r.countryName || r.form_data?.form?.destinationCountry || "UAE").trim();
+      const country = shortenCountry(rawCountry);
       const exRate = Number(r.exchange_rate || r.form_data?.form?.exchangeRate || 1);
-      const finalCurr = String(r.finalCurrency || r.form_data?.form?.secondaryCurrency?.split(" ")?.[0] || (canonicalCountry === "Pakistan" ? "PKR" : canonicalCountry === "Afghanistan" ? "AFN" : canonicalCountry === "Iran" ? "IRR" : canonicalCountry === "China" ? "CNY" : "AED")).toUpperCase();
+      const finalCurr = String(r.finalCurrency || r.form_data?.form?.secondaryCurrency?.split(" ")?.[0] || (country.includes("Pakistan") ? "PKR" : country.includes("Afghanistan") ? "AFN" : country.includes("Iran") ? "IRR" : country.includes("China") ? "CNY" : "AED")).toUpperCase();
 
       const purchPC = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
       const paidPC = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
@@ -337,9 +328,8 @@ export function PurchaseBookingGlobalRegisterView({
       const purchFC = r.finalAmount ? Number(r.finalAmount) : purchPC * exRate;
       const paidFC = paidPC * exRate;
 
-      const entry = map.get(canonicalCountry) || {
+      const entry = map.get(country) || {
         country,
-        canonicalCountry,
         currency: finalCurr,
         bills: 0,
         purchaseAmount: 0,
@@ -349,12 +339,12 @@ export function PurchaseBookingGlobalRegisterView({
       entry.bills += 1;
       entry.purchaseAmount += purchFC;
       entry.paidAmount += paidFC;
-      map.set(canonicalCountry, entry);
+      map.set(country, entry);
     });
 
     // Sort by bills descending
     return Array.from(map.values()).sort((a, b) => b.bills - a.bills);
-  }, [baseRowsWithoutCountry]);
+  }, [filteredRows]);
 
   // Overall totals for bottom table footer
   const tableTotals = useMemo(() => {
@@ -369,7 +359,7 @@ export function PurchaseBookingGlobalRegisterView({
     filteredRows.forEach((r) => {
       const form = r.form_data?.form || {};
       const exRate = Number(r.exchange_rate ?? form.exchangeRate ?? 1);
-      const fxOperator = billFxOperator(r.form_data);
+                  const fxOperator = billFxOperator(r.form_data);
       const purchAmt = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
       const finalAmt = r.finalAmount == null ? toBaseAmount(purchAmt, exRate, fxOperator) : Number(r.finalAmount);
       const paidPC = Number(r.advance_paid || form.advancePaid || 0) + Number(r.remaining_paid || form.remainingPaid || 0);
@@ -520,13 +510,13 @@ export function PurchaseBookingGlobalRegisterView({
     const pMode = dest.flow === "remaining" && advPct > 0
       ? "Remaining"
       : rawMode.toLowerCase().includes("credit") ? "Credit"
-        : rawMode.toLowerCase().includes("endorsement") ? "Endorsement"
-          : rawMode.toLowerCase().includes("advance") ? "Advance"
-            : rawMode.toLowerCase().includes("cash") ? "Cash"
-              : rawMode.toLowerCase().includes("bank") ? "Bank"
-                : rawMode ? rawMode.charAt(0).toUpperCase() + rawMode.slice(1)
-                  : advPct > 0 ? "Advance"
-                    : "Invoice";
+      : rawMode.toLowerCase().includes("endorsement") ? "Endorsement"
+      : rawMode.toLowerCase().includes("advance") ? "Advance"
+      : rawMode.toLowerCase().includes("cash") ? "Cash"
+      : rawMode.toLowerCase().includes("bank") ? "Bank"
+      : rawMode ? rawMode.charAt(0).toUpperCase() + rawMode.slice(1)
+      : advPct > 0 ? "Advance"
+      : "Invoice";
 
     const creditDays = form.creditDays || form.creditPeriod;
     const terms = String(r.payment_terms || form.purchaseTerms || form.creditTerms || form.termsAndConditions || "").trim();
@@ -599,7 +589,7 @@ export function PurchaseBookingGlobalRegisterView({
       const form = r.form_data?.form || {};
       const goods0 = r.form_data?.goodsEntries?.[0] || {};
       const exRate = Number(r.exchange_rate ?? form.exchangeRate ?? 1);
-      const fxOperator = billFxOperator(r.form_data);
+                  const fxOperator = billFxOperator(r.form_data);
       const purchAmt = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
       const finalAmt = r.finalAmount == null ? toBaseAmount(purchAmt, exRate, fxOperator) : Number(r.finalAmount);
 
@@ -678,7 +668,7 @@ export function PurchaseBookingGlobalRegisterView({
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} data-page-chrome="true" className={cn("w-full space-y-3 p-2 sm:p-3 text-slate-900 dark:text-slate-100", isFullScreen && "fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-slate-950 p-4")}>
-
+      
       {/* ── 1. Consolidated Top Control Bar ("White Patti") ── */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {/* Left: Back button + Icon + Title + Super Admin View badge + Breadcrumb */}
@@ -1019,21 +1009,12 @@ export function PurchaseBookingGlobalRegisterView({
           <div className="lg:col-span-5 rounded-xl border border-emerald-200/90 bg-gradient-to-b from-[#f7fdf9] to-white p-3.5 shadow-xs dark:border-emerald-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2">
                   <span className="text-emerald-500 text-base">🏛️</span>
                   <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 truncate">
                     {tr("Country Wise Purchase Booking (Final Currency Wise)")}
                   </h3>
                 </div>
-                {filterCountry !== "all" && (
-                  <button
-                    type="button"
-                    onClick={() => setFilterCountry("all")}
-                    className="shrink-0 rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900 hover:bg-emerald-200 cursor-pointer"
-                  >
-                    {tr("All Countries")} ×
-                  </button>
-                )}
               </div>
 
               <div className="overflow-x-auto">
@@ -1056,29 +1037,19 @@ export function PurchaseBookingGlobalRegisterView({
                         </td>
                       </tr>
                     ) : (
-                      countryMetrics.slice(0, 5).map((c, i) => {
-                        const isActive = filterCountry === c.canonicalCountry;
-                        return (
-                          <tr
-                            key={c.canonicalCountry}
-                            onClick={() => setFilterCountry(isActive ? "all" : c.canonicalCountry)}
-                            className={cn(
-                              "cursor-pointer transition-colors hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50",
-                              isActive && "bg-emerald-100/90 font-black text-emerald-950 dark:bg-emerald-900/40 dark:text-emerald-100"
-                            )}
-                          >
-                            <td className="py-1 text-center text-slate-500">{i + 1}</td>
-                            <td className="py-1 text-start">
-                              <span className="mr-1">{getCountryFlag(c.canonicalCountry)}</span>
-                              <span className="font-bold">{tr(c.country)}</span>
-                            </td>
-                            <td className="py-1 text-center font-mono font-bold text-slate-600 dark:text-slate-400">{c.currency}</td>
-                            <td className="py-1 text-end font-mono font-bold">{c.bills}</td>
-                            <td className="py-1 text-end font-mono font-bold text-slate-900 dark:text-slate-100">{fmt(c.purchaseAmount)}</td>
-                            <td className="py-1 text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">{fmt(c.paidAmount)}</td>
-                          </tr>
-                        );
-                      })
+                      countryMetrics.slice(0, 5).map((c, i) => (
+                        <tr key={c.country}>
+                          <td className="py-1 text-center text-slate-500">{i + 1}</td>
+                          <td className="py-1 text-start">
+                            <span className="mr-1">{getCountryFlag(c.country)}</span>
+                            <span className="font-bold">{c.country}</span>
+                          </td>
+                          <td className="py-1 text-center font-mono font-bold text-slate-600 dark:text-slate-400">{c.currency}</td>
+                          <td className="py-1 text-end font-mono font-bold">{c.bills}</td>
+                          <td className="py-1 text-end font-mono font-bold text-slate-900 dark:text-slate-100">{fmt(c.purchaseAmount)}</td>
+                          <td className="py-1 text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">{fmt(c.paidAmount)}</td>
+                        </tr>
+                      ))
                     )}
                   </tbody>
                 </table>
@@ -1091,7 +1062,7 @@ export function PurchaseBookingGlobalRegisterView({
 
       {/* ── 4. Main Purchase Booking List Table ── */}
       <div className="rounded-xl border border-slate-200/90 bg-white shadow-xs overflow-hidden dark:border-slate-800 dark:bg-slate-900">
-
+        
         {/* Table Banner Header Bar */}
         <div className="flex items-center justify-between bg-blue-800 px-4 py-2.5 text-white">
           <div className="flex items-center gap-2.5">
@@ -1450,7 +1421,7 @@ export function PurchaseBookingGlobalRegisterView({
       {filterModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 space-y-4">
-
+            
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-150 pb-3 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -1470,7 +1441,7 @@ export function PurchaseBookingGlobalRegisterView({
 
             {/* Modal Fields Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
-
+              
               {/* Date Range */}
               <div className="space-y-1">
                 <label className="font-bold text-slate-600 dark:text-slate-400 uppercase text-[10px]">

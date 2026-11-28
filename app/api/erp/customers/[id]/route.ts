@@ -8,7 +8,6 @@ import { customersService } from "@/lib/services/customers-service";
 import { normalizeLanguage } from "@/lib/services/enterprise-multilingual-service";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields, localizeJoinedNames, wantsRawRecord } from "@/lib/i18n/localize-records";
-import { customerNotesWithoutScans } from "@/lib/utils/customer-document-files";
 import { resolveCustomerName } from "@/lib/i18n/customer-name";
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -101,7 +100,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       action: "customer.update.api",
       entityTable: "customers",
       entityId: id,
-      after: { ...body, ...(body.notes !== undefined ? { notes: customerNotesWithoutScans(body.notes) } : {}) }
+      after: body
     });
 
     return apiOk({ ok: true });
