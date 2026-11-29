@@ -125,7 +125,8 @@ it("shows the bill's Remaining entries while the running balance still accounts 
   fireEvent.click(screen.getByTestId("ppe-tab-payments"));
   const rows = screen.getAllByTestId("ppe-payment-row");
   expect(rows).toHaveLength(1);
-  expect(within(rows[0]).getByText("REM-ONE")).toBeTruthy();
+  expect(within(rows[0]).getAllByText("REM-ONE").length).toBeGreaterThan(0);
   expect(screen.queryByText("ADV-ONE")).toBeNull();
-  expect(within(rows[0]).getByTestId("ppe-remaining-after").textContent).toBe("700.00");
+  // Balance column shows AED (base currency): 700 USD × 3.67 = 2,569.00
+  expect(within(rows[0]).getByTestId("ppe-remaining-after").textContent).toBe("2,569.00");
 });
