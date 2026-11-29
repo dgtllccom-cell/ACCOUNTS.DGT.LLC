@@ -316,8 +316,8 @@ function SummaryCard({
         <Icon className="h-5 w-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[12px] font-bold uppercase tracking-wide text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{label}</span>
-        <span className="block text-[18px] font-black leading-tight tabular-nums text-slate-900 [overflow-wrap:anywhere] dark:text-slate-50" dir="ltr">
+        <span className="block truncate text-[12px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</span>
+        <span className="block truncate text-[18px] font-black tabular-nums text-slate-900 dark:text-slate-50" dir="ltr">
           {value}
         </span>
         <span className="block text-[12px] font-semibold text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{sub}</span>
