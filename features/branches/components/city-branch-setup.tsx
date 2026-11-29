@@ -1438,14 +1438,6 @@ function CityBranchSetupContent() {
       return;
     }
 
-    if (!permissionTemplate || !permissionGrants.length) {
-      setBanner({
-        type: "error",
-        message: t(lang, "cbs.select_template_permission_msg")
-      });
-      return;
-    }
-
     if (parentPermissionGrants?.length && permissionGrants.some((permission) => !parentPermissionGrants.includes(permission))) {
       setBanner({
         type: "error",
@@ -1695,7 +1687,7 @@ function CityBranchSetupContent() {
           }}
           onSendBackForEdit={() => setActiveStep(1)}
           onRequestChanges={(note) => {
-            alert(`Change request sent for City Branch:\n${note || "Please review and revise requested branch details."}`);
+            setBanner({ type: "success", message: note || t(lang, "cbs.change_request_sent", "Change request sent for City Branch.") });
           }}
           onViewSummary={viewReport}
           onPrint={printReport}
@@ -2402,10 +2394,10 @@ function CityBranchSetupContent() {
                             });
                             const data = await res.json();
                             if (!res.ok) throw new Error(data?.error || "Connection failed.");
-                            alert(t(lang, "cbs.email_ready_alert").replace("{0}", branchName || t(lang, "cbs.branch_fallback")));
+                            setBanner({ type: "success", message: t(lang, "cbs.email_ready_alert", "Email server connected successfully.").replace("{0}", branchName || t(lang, "cbs.branch_fallback", "Branch")) });
                             setSmtpStatus("Ready");
                           } catch (err: any) {
-                            alert(t(lang, "cbs.smtp_auth_failed_alert").replace("{0}", err.message || "Invalid credentials."));
+                            setBanner({ type: "error", message: t(lang, "cbs.smtp_auth_failed_alert", "SMTP connection failed: {0}").replace("{0}", err.message || "Invalid credentials.") });
                             setSmtpStatus("Connection Failed");
                           } finally {
                             setTestingEmail(false);
@@ -2478,7 +2470,7 @@ function CityBranchSetupContent() {
                         onClick={() => {
                           setTestingWhatsapp(true);
                           setTimeout(() => {
-                            alert(t(lang, "cbs.whatsapp_verified_alert"));
+                            setBanner({ type: "success", message: t(lang, "cbs.whatsapp_verified_alert", "WhatsApp connection verified successfully.") });
                             setWhatsappStatus("Ready");
                             setTestingWhatsapp(false);
                           }, 600);

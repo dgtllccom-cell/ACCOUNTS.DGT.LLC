@@ -57,7 +57,10 @@ export const createCountryBranchSchema = z.object({
   cityId: optionalUuidSchema,
   address: z.string().trim().max(500).optional(),
   phone: z.string().trim().max(50).optional(),
-  email: z.string().trim().email("Branch email is required").max(255),
+  email: z.preprocess(
+    (val) => (val === "" || val === undefined ? undefined : val),
+    z.string().trim().email().max(255).optional()
+  ),
   whatsappNumber: z.string().trim().max(50).optional(),
   companyId: optionalUuidSchema,
   ownerName: z.string().trim().max(120).optional(),
@@ -66,7 +69,7 @@ export const createCountryBranchSchema = z.object({
   contacts: z.array(contactRowSchema).max(50).optional(),
   documents: z.array(documentRowSchema).max(50).optional(),
   permissionTemplate: permissionTemplateSchema,
-  permissionGrants: z.array(permissionKeySchema).min(1, "At least one permission is required").max(100),
+  permissionGrants: z.array(permissionKeySchema).max(100).optional(),
   operationalDomain: z.enum(["business", "shipping"]).default("business"),
   parentCountryBranchId: optionalUuidSchema
 });
@@ -85,7 +88,10 @@ export const createCityBranchSchema = z.object({
   currencyCode: currencySchema,
   address: z.string().trim().max(500).optional(),
   phone: z.string().trim().max(50).optional(),
-  email: z.string().trim().email("Branch email is required").max(255),
+  email: z.preprocess(
+    (val) => (val === "" || val === undefined ? undefined : val),
+    z.string().trim().email().max(255).optional()
+  ),
   whatsappNumber: z.string().trim().max(50).optional(),
   companyId: optionalUuidSchema,
   ownerName: z.string().trim().max(120).optional(),
@@ -94,7 +100,7 @@ export const createCityBranchSchema = z.object({
   contacts: z.array(contactRowSchema).max(50).optional(),
   documents: z.array(documentRowSchema).max(50).optional(),
   permissionTemplate: permissionTemplateSchema,
-  permissionGrants: z.array(permissionKeySchema).min(1, "At least one permission is required").max(100),
+  permissionGrants: z.array(permissionKeySchema).max(100).optional(),
   emailPrefix: z.string().trim().max(100).optional(),
   emailServerSettings: z.object({
     mailServerName: z.string().trim().max(100).optional(),
@@ -131,7 +137,10 @@ export const createSuperAdminBranchSchema = z.object({
   currencyCode: currencySchema.optional(),
   address: z.string().trim().max(500).optional(),
   phone: z.string().trim().max(50).optional(),
-  email: z.string().trim().email("Email is required").max(255),
+  email: z.preprocess(
+    (val) => (val === "" || val === undefined ? undefined : val),
+    z.string().trim().email().max(255).optional()
+  ),
   whatsappNumber: z.string().trim().max(50).optional(),
   ownerName: z.string().trim().max(120).optional(),
   ownerCustomerId: optionalUuidSchema,

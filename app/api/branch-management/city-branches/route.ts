@@ -269,7 +269,7 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
-    const permissionGrants = constrainToParentPermissions(mainBranch.permission_grants, parsed.data.permissionGrants);
+    const permissionGrants = constrainToParentPermissions(mainBranch.permission_grants, parsed.data.permissionGrants ?? []);
 
     const normCode = parsed.data.code.trim().toUpperCase();
     const normName = parsed.data.name.trim();
@@ -371,7 +371,7 @@ export async function POST(request: Request) {
       area_location_id: parsed.data.areaLocationId ?? null,
       address: parsed.data.address?.trim() ? parsed.data.address.trim() : null,
       phone: parsed.data.phone?.trim() ? parsed.data.phone.trim() : null,
-      email: parsed.data.email.trim().toLowerCase(),
+      email: parsed.data.email ? parsed.data.email.trim().toLowerCase() : `${normCode.toLowerCase()}@dgt.llc`,
       whatsapp_number: parsed.data.whatsappNumber?.trim() || null,
       company_id: parsed.data.companyId ?? null,
       owner_name: parsed.data.ownerName?.trim() ? parsed.data.ownerName.trim() : null,
@@ -456,15 +456,17 @@ export async function POST(request: Request) {
       smtpPass: encryptedSmtpPass
     } : {};
 
-    await linkEmailAccount({
-      countryId: parsed.data.countryId,
-      countryBranchId: parsed.data.countryBranchId,
-      cityBranchId: insertedId,
-      scope: "city_branch",
-      displayName: parsed.data.name.trim(),
-      emailAddress: parsed.data.email,
-      settings: emailSettings
-    });
+    if (parsed.data.email) {
+      await linkEmailAccount({
+        countryId: parsed.data.countryId,
+        countryBranchId: parsed.data.countryBranchId,
+        cityBranchId: insertedId,
+        scope: "city_branch",
+        displayName: parsed.data.name.trim(),
+        emailAddress: parsed.data.email,
+        settings: emailSettings
+      });
+    }
 
     if (parsed.data.whatsappConfig?.whatsappNumber && parsed.data.whatsappConfig?.phoneNumberId) {
       const encryptedAccessToken = parsed.data.whatsappConfig.accessToken
@@ -633,7 +635,7 @@ export async function PUT(request: Request) {
       }, { status: 400 });
     }
 
-    const permissionGrants = constrainToParentPermissions(mainBranch.permission_grants, parsed.data.permissionGrants);
+    const permissionGrants = constrainToParentPermissions(mainBranch.permission_grants, parsed.data.permissionGrants ?? []);
 
     const normCode = parsed.data.code.trim().toUpperCase();
     const normName = parsed.data.name.trim();
@@ -718,7 +720,7 @@ export async function PUT(request: Request) {
       area_location_id: parsed.data.areaLocationId ?? null,
       address: parsed.data.address?.trim() ? parsed.data.address.trim() : null,
       phone: parsed.data.phone?.trim() ? parsed.data.phone.trim() : null,
-      email: parsed.data.email.trim().toLowerCase(),
+      email: parsed.data.email ? parsed.data.email.trim().toLowerCase() : `${normCode.toLowerCase()}@dgt.llc`,
       whatsapp_number: parsed.data.whatsappNumber?.trim() || null,
       company_id: parsed.data.companyId ?? null,
       owner_name: parsed.data.ownerName?.trim() ? parsed.data.ownerName.trim() : null,
@@ -810,15 +812,17 @@ export async function PUT(request: Request) {
       smtpPass: encryptedSmtpPass
     } : {};
 
-    await linkEmailAccount({
-      countryId: parsed.data.countryId,
-      countryBranchId: parsed.data.countryBranchId,
-      cityBranchId: id,
-      scope: "city_branch",
-      displayName: parsed.data.name.trim(),
-      emailAddress: parsed.data.email,
-      settings: emailSettings
-    });
+    if (parsed.data.email) {
+      await linkEmailAccount({
+        countryId: parsed.data.countryId,
+        countryBranchId: parsed.data.countryBranchId,
+        cityBranchId: id,
+        scope: "city_branch",
+        displayName: parsed.data.name.trim(),
+        emailAddress: parsed.data.email,
+        settings: emailSettings
+      });
+    }
 
     if (parsed.data.whatsappConfig?.whatsappNumber && parsed.data.whatsappConfig?.phoneNumberId) {
       const encryptedAccessToken = parsed.data.whatsappConfig.accessToken
