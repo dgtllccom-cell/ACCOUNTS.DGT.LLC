@@ -36,9 +36,6 @@ import {
   Grid
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
-import { t } from "@/lib/i18n/ui";
-import { normalizeSupportedLanguage } from "@/lib/i18n/languages";
-import { bookingCountryKey, bookingCountryTotals, MISSING_BOOKING_COUNTRY } from "@/lib/purchase-ui/booking-country-totals";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { cn } from "@/lib/utils";
 import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
@@ -67,7 +64,6 @@ export function PurchaseBookingGlobalRegisterView({
   const lang = propLang || activeLang || "en";
   const tr = useCallback((key: string) => translateHeader(lang, key), [lang]);
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
-  const unknownCountry = t(normalizeSupportedLanguage(lang), "acct.agrv_unknown_country", "Unknown Country");
 
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -190,7 +186,7 @@ export function PurchaseBookingGlobalRegisterView({
     const statuses = new Set<string>();
 
     reports.forEach((r) => {
-      countries.add(bookingCountryKey(r.countryName));
+      if (r.countryName && r.countryName !== "-") countries.add(r.countryName);
       if (r.branchName && r.branchName !== "-") branches.add(r.branchName);
       if (r.supplierName && r.supplierName !== "-") suppliers.add(r.supplierName);
       if (r.status && r.status !== "-") statuses.add(r.status);
@@ -207,7 +203,7 @@ export function PurchaseBookingGlobalRegisterView({
   // Filtered rows
   const filteredRows = useMemo(() => {
     return reports.filter((r) => {
-      if (filterCountry !== "all" && bookingCountryKey(r.countryName) !== filterCountry) return false;
+      if (filterCountry !== "all" && r.countryName !== filterCountry) return false;
       if (filterBranch !== "all" && r.branchName !== filterBranch) return false;
       if (filterSupplier !== "all" && r.supplierName !== filterSupplier) return false;
       if (filterStatus !== "all" && String(r.status).toLowerCase() !== filterStatus.toLowerCase()) return false;
@@ -316,8 +312,39 @@ export function PurchaseBookingGlobalRegisterView({
     return s;
   };
 
-  // Keep each final currency separate and use the same country key as the register filter.
-  const countryMetrics = useMemo(() => bookingCountryTotals(filteredRows), [filteredRows]);
+  // Card 3: Country Wise breakdown (Final Currency Wise)
+  const countryMetrics = useMemo(() => {
+    const map = new Map<string, { country: string; currency: string; bills: number; purchaseAmount: number; paidAmount: number }>();
+
+    filteredRows.forEach((r) => {
+      const rawCountry = String(r.countryName || r.form_data?.form?.destinationCountry || "UAE").trim();
+      const country = shortenCountry(rawCountry);
+      const exRate = Number(r.exchange_rate || r.form_data?.form?.exchangeRate || 1);
+      const finalCurr = String(r.finalCurrency || r.form_data?.form?.secondaryCurrency?.split(" ")?.[0] || (country.includes("Pakistan") ? "PKR" : country.includes("Afghanistan") ? "AFN" : country.includes("Iran") ? "IRR" : country.includes("China") ? "CNY" : "AED")).toUpperCase();
+
+      const purchPC = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
+      const paidPC = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
+
+      const purchFC = r.finalAmount ? Number(r.finalAmount) : purchPC * exRate;
+      const paidFC = paidPC * exRate;
+
+      const entry = map.get(country) || {
+        country,
+        currency: finalCurr,
+        bills: 0,
+        purchaseAmount: 0,
+        paidAmount: 0,
+      };
+
+      entry.bills += 1;
+      entry.purchaseAmount += purchFC;
+      entry.paidAmount += paidFC;
+      map.set(country, entry);
+    });
+
+    // Sort by bills descending
+    return Array.from(map.values()).sort((a, b) => b.bills - a.bills);
+  }, [filteredRows]);
 
   // Overall totals for bottom table footer
   const tableTotals = useMemo(() => {
@@ -990,7 +1017,7 @@ export function PurchaseBookingGlobalRegisterView({
                 </div>
               </div>
 
-              <div className="max-h-64 overflow-auto">
+              <div className="overflow-x-auto">
                 <table className="w-full text-xs mt-1 border-collapse whitespace-nowrap">
                   <thead>
                     <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-emerald-100 dark:border-emerald-900/40">
@@ -1010,17 +1037,17 @@ export function PurchaseBookingGlobalRegisterView({
                         </td>
                       </tr>
                     ) : (
-                      countryMetrics.map((c, i) => (
-                        <tr key={c.key}>
+                      countryMetrics.slice(0, 5).map((c, i) => (
+                        <tr key={c.country}>
                           <td className="py-1 text-center text-slate-500">{i + 1}</td>
                           <td className="py-1 text-start">
                             <span className="mr-1">{getCountryFlag(c.country)}</span>
-                            <span className="font-bold">{c.country === MISSING_BOOKING_COUNTRY ? unknownCountry : shortenCountry(c.country)}</span>
+                            <span className="font-bold">{c.country}</span>
                           </td>
-                          <td className="py-1 text-center font-mono font-bold text-slate-600 dark:text-slate-400">{c.currency ?? "—"}</td>
+                          <td className="py-1 text-center font-mono font-bold text-slate-600 dark:text-slate-400">{c.currency}</td>
                           <td className="py-1 text-end font-mono font-bold">{c.bills}</td>
-                          <td className="py-1 text-end font-mono font-bold text-slate-900 dark:text-slate-100">{c.purchaseAmount === null ? "—" : fmt(c.purchaseAmount)}</td>
-                          <td className="py-1 text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">{c.paidAmount === null ? "—" : fmt(c.paidAmount)}</td>
+                          <td className="py-1 text-end font-mono font-bold text-slate-900 dark:text-slate-100">{fmt(c.purchaseAmount)}</td>
+                          <td className="py-1 text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">{fmt(c.paidAmount)}</td>
                         </tr>
                       ))
                     )}
@@ -1450,7 +1477,7 @@ export function PurchaseBookingGlobalRegisterView({
                   >
                     <option value="all">{tr("All Countries")}</option>
                     {filterOptions.countries.map((c) => (
-                      <option key={c} value={c}>{c === MISSING_BOOKING_COUNTRY ? unknownCountry : c}</option>
+                      <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
                 </div>
