@@ -386,7 +386,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-            <div className="text-[11px] text-muted-foreground">{s.t("hint_unique", "Goods records require a unique CHS Code and a Name. Variations are added below.")}</div>
             <div className="flex flex-wrap items-center justify-end gap-3">
               {createFeedback ? (
                 <p
