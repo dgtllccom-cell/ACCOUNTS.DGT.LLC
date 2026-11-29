@@ -143,7 +143,8 @@ describe("master rule: ONE granted permission never unlocks a module, country, b
     for (const token of TOKENS) {
       it(`${domain} login holding only ${token}: every menu entry is mapped to that token`, () => {
         const hrefs = visibleMenuHrefsFor(["staff_user"], [token], { operationalDomains: [domain], canViewFinancials: true });
-        const stray = hrefs.filter((h) => h.split("?")[0] !== "/dashboard" && !grants(token, h));
+        const sharedPaths = ["/dashboard", "/dashboard/settings/locations", "/dashboard/settings/ports"];
+        const stray = hrefs.filter((h) => !sharedPaths.includes(h.split("?")[0]) && !grants(token, h));
         expect(stray, `${domain}/${token} also got ${stray.join(", ")}`).toEqual([]);
       });
     }
@@ -155,5 +156,22 @@ describe("master rule: ONE granted permission never unlocks a module, country, b
     expect(can("shipping_records:read", "business", "/dashboard/logistics")).toBe(false);
     expect(can("shipping_records:read", "shipping", "/dashboard/logistics")).toBe(true);
     expect(can("purchases:read", "business", "/dashboard/purchase/new-purchase-booking-order")).toBe(true);
+  });
+});
+
+describe("Shared location settings and the administrator ledger", () => {
+  it("allows both location masters to a normal user in either domain", () => {
+    for (const domain of ["business", "shipping"]) {
+      for (const pathname of ["/dashboard/settings/locations", "/dashboard/settings/ports"]) {
+        expect(evaluateRouteAccess({ pathname, roles: ["staff_user"], permissions: [], operationalDomains: [domain] }).allowed).toBe(true);
+      }
+    }
+  });
+
+  it("rejects direct administrator ledger access even with saved report grants", () => {
+    const pathname = "/dashboard/ledger/super-admin";
+    const permissions = ["*:*", "route:" + pathname];
+    expect(evaluateRouteAccess({ pathname, roles: ["country_admin"], permissions }).allowed).toBe(false);
+    expect(evaluateRouteAccess({ pathname, roles: ["super_admin"], permissions: [] }).allowed).toBe(true);
   });
 });
