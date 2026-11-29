@@ -111,6 +111,14 @@ export type EntryGoodsInput = {
   amount: number;
   /** local-currency amount of the line (0 when unknown → derived from the order rate) */
   finalAmount: number;
+  /** optional enrichment fields shown in the redesigned document view */
+  brand?: string | null;
+  lotNo?: string | null;
+  size?: string | null;
+  origin?: string | null;
+  grossKg?: number | null;
+  /** unit price in purchase currency (amount / qty) */
+  unitPrice?: number | null;
 };
 
 export type EntryPaymentInput = {
