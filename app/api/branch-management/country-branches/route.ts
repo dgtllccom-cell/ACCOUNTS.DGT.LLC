@@ -178,7 +178,7 @@ export async function POST(request: Request) {
     }
 
     const supabase = createSupabaseAdminClient() as any;
-    validatePermissionGroups(parsed.data.permissionGrants);
+    if (parsed.data.permissionGrants?.length) validatePermissionGroups(parsed.data.permissionGrants);
 
     const { data: country, error: countryError } = await supabase
       .from("countries")
@@ -230,7 +230,7 @@ export async function POST(request: Request) {
       city_id: parsed.data.cityId ?? null,
       address: parsed.data.address?.trim() ? parsed.data.address.trim() : null,
       phone: parsed.data.phone?.trim() ? parsed.data.phone.trim() : null,
-      email: parsed.data.email.trim().toLowerCase(),
+      email: parsed.data.email ? parsed.data.email.trim().toLowerCase() : `${parsed.data.code.trim().toLowerCase()}@dgt.llc`,
       whatsapp_number: parsed.data.whatsappNumber?.trim() || null,
       company_id: parsed.data.companyId ?? null,
       owner_name: parsed.data.ownerName?.trim() ? parsed.data.ownerName.trim() : null,
@@ -239,7 +239,7 @@ export async function POST(request: Request) {
       contacts: parsed.data.contacts ?? [],
       documents: parsed.data.documents ?? [],
       permission_template: parsed.data.permissionTemplate ?? null,
-      permission_grants: parsed.data.permissionGrants,
+      permission_grants: parsed.data.permissionGrants ?? [],
       created_by: isUuid(session.userId) ? session.userId : null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
@@ -315,7 +315,7 @@ export async function POST(request: Request) {
       countryBranchId: insertedId,
       scope: "country_branch",
       displayName: parsed.data.name.trim(),
-      emailAddress: parsed.data.email
+      emailAddress: parsed.data.email ?? undefined
     });
 
     await auditApiAction(request as any, {
@@ -386,7 +386,7 @@ export async function PUT(request: Request) {
     }
 
     const supabase = createSupabaseAdminClient() as any;
-    validatePermissionGroups(parsed.data.permissionGrants);
+    if (parsed.data.permissionGrants?.length) validatePermissionGroups(parsed.data.permissionGrants);
 
     const { data: country, error: countryError } = await supabase
       .from("countries")
@@ -433,7 +433,7 @@ export async function PUT(request: Request) {
       city_id: parsed.data.cityId ?? null,
       address: parsed.data.address?.trim() ? parsed.data.address.trim() : null,
       phone: parsed.data.phone?.trim() ? parsed.data.phone.trim() : null,
-      email: parsed.data.email.trim().toLowerCase(),
+      email: parsed.data.email ? parsed.data.email.trim().toLowerCase() : `${parsed.data.code.trim().toLowerCase()}@dgt.llc`,
       whatsapp_number: parsed.data.whatsappNumber?.trim() || null,
       company_id: parsed.data.companyId ?? null,
       owner_name: parsed.data.ownerName?.trim() ? parsed.data.ownerName.trim() : null,
@@ -442,7 +442,7 @@ export async function PUT(request: Request) {
       contacts: parsed.data.contacts ?? [],
       documents: parsed.data.documents ?? [],
       permission_template: parsed.data.permissionTemplate ?? null,
-      permission_grants: parsed.data.permissionGrants,
+      permission_grants: parsed.data.permissionGrants ?? [],
       updated_at: new Date().toISOString()
     };
 
@@ -511,7 +511,7 @@ export async function PUT(request: Request) {
       countryBranchId: id,
       scope: "country_branch",
       displayName: parsed.data.name.trim(),
-      emailAddress: parsed.data.email
+      emailAddress: parsed.data.email ?? undefined
     });
 
     await auditApiAction(request as any, {

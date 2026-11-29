@@ -1438,14 +1438,6 @@ function CityBranchSetupContent() {
       return;
     }
 
-    if (!permissionTemplate || !permissionGrants.length) {
-      setBanner({
-        type: "error",
-        message: t(lang, "cbs.select_template_permission_msg")
-      });
-      return;
-    }
-
     if (parentPermissionGrants?.length && permissionGrants.some((permission) => !parentPermissionGrants.includes(permission))) {
       setBanner({
         type: "error",
