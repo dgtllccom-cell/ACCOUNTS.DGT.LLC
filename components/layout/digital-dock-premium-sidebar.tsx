@@ -409,7 +409,6 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Free Country Shipping Claims"), href: "/dashboard/inter-country-transfers?category=shipping_line", icon: ArrowRightLeft },
           { label: nt("Shipping Account Access"), href: "/dashboard/shipping-line/account-access", icon: Wallet },
           { label: nt("Shipping Account Approvals"), href: "/dashboard/shipping-line/account-approvals", icon: ShieldCheck },
-          { label: nt("Shipping Accounts Setup"), href: "/dashboard/accounts/setup?domain=shipping", icon: BookOpen },
         ],
       },
       { label: nt("Clearing Workspace"), href: "/dashboard/clearing-agent/clearing-workspace", icon: FileCheck2 },
@@ -993,13 +992,12 @@ function filterByRolesAndPermissions<T extends { key?: string; roles?: string[];
           if (isBranchAdmin) {
             const adminKids: any[] = [
               { label: nt("Branch User Registration"), href: "/dashboard/new-entry/users/registration?scope=branch", icon: UserPlus },
-              { label: nt("Branch Account Setup"), href: "/dashboard/accounts/setup?domain=shipping&scope=branch", icon: BookOpen },
               { label: nt("User Permission Management"), href: "/dashboard/branch-management/permissions", icon: ShieldCheck },
             ].filter((k) => isPermitted(k as any)); // offered only when the route gate lets this login in (no dead links)
             return {
               ...it,
               defaultOpen: false,
-              children: [...adminKids, ...kids.filter((k: any) => !["/dashboard/new-entry/users/registration", "/dashboard/accounts/setup"].includes(k.href))]
+              children: [...adminKids, ...kids.filter((k: any) => k.href !== "/dashboard/new-entry/users/registration")]
             };
           }
           return kids.length > 0 ? { ...it, defaultOpen: false, children: kids } : null;
