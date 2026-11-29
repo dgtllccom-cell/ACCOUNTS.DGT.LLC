@@ -43,7 +43,31 @@ export async function linkEmailAccount(options: {
     .is("deleted_at", null)
     .maybeSingle();
 
-  const payload = {
+  // Merge settings: read existing first so a save without a password field
+  // does not wipe a previously saved SMTP password.
+  let existingSettings: Record<string, any> = {};
+  if (existing?.id) {
+    const { data: existingRow } = await supabase
+      .from("erp_email_accounts")
+      .select("settings, smtp_host, smtp_port, imap_host, imap_port, smtp_password_encrypted, imap_password_encrypted")
+      .eq("id", existing.id)
+      .maybeSingle();
+    existingSettings = existingRow?.settings || {};
+  }
+  const mergedSettings = { ...existingSettings, ...(options.settings || {}) };
+  // If new settings omit smtpPass, keep the previous value so the password is not lost.
+  if (!options.settings?.smtpPass && existingSettings.smtpPass) {
+    mergedSettings.smtpPass = existingSettings.smtpPass;
+  }
+
+  // Mirror flattened SMTP/IMAP columns from merged settings for fast resolution.
+  const smtpColumnPayload: Record<string, any> = {};
+  if (mergedSettings.smtpHost) smtpColumnPayload.smtp_host = mergedSettings.smtpHost;
+  if (mergedSettings.smtpPort) smtpColumnPayload.smtp_port = Number(mergedSettings.smtpPort);
+  if (mergedSettings.imapHost) smtpColumnPayload.imap_host = mergedSettings.imapHost;
+  if (mergedSettings.imapPort) smtpColumnPayload.imap_port = Number(mergedSettings.imapPort);
+
+  const payload: Record<string, any> = {
     country_id: options.countryId,
     country_branch_id: options.countryBranchId || null,
     city_branch_id: options.cityBranchId || null,
@@ -55,23 +79,36 @@ export async function linkEmailAccount(options: {
     cc_super_admin: true,
     cc_country_admin: true,
     is_active: options.isActive !== false,
-    settings: options.settings || {},
+    settings: mergedSettings,
+    ...smtpColumnPayload,
     updated_at: new Date().toISOString()
   };
 
-  if (existing?.id) {
-    const { error: updateError } = await supabase
-      .from("erp_email_accounts")
-      .update(payload)
-      .eq("id", existing.id);
-    if (updateError) throw new Error(updateError.message);
-  } else {
-    const { error: insertError } = await supabase
-      .from("erp_email_accounts")
-      .insert({
-        ...payload,
-        created_at: new Date().toISOString()
-      });
-    if (insertError) throw new Error(insertError.message);
+  async function upsert(withColumns: boolean) {
+    const finalPayload = withColumns ? payload : { ...payload };
+    if (!withColumns) {
+      delete finalPayload.smtp_host;
+      delete finalPayload.smtp_port;
+      delete finalPayload.imap_host;
+      delete finalPayload.imap_port;
+    }
+    if (existing?.id) {
+      const { error } = await supabase.from("erp_email_accounts").update(finalPayload).eq("id", existing.id);
+      if (error) throw error;
+    } else {
+      const { error } = await supabase.from("erp_email_accounts").insert({ ...finalPayload, created_at: new Date().toISOString() });
+      if (error) throw error;
+    }
+  }
+
+  try {
+    await upsert(true);
+  } catch (err: any) {
+    // smtp_host/port/imap_host/port columns may not exist on older schema — retry without them.
+    if (/column|does not exist/i.test(err?.message || "")) {
+      await upsert(false);
+    } else {
+      throw new Error(err?.message || String(err));
+    }
   }
 }
