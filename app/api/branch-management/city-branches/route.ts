@@ -447,11 +447,8 @@ export async function POST(request: Request) {
     }).catch(() => {});
 
     // Link/Upsert central email account
-    const rawSmtpPass = parsed.data.emailServerSettings?.smtpPass;
-    // Strip spaces from Gmail App Passwords (16-char code entered with spaces)
-    const normalizedSmtpPass = rawSmtpPass ? rawSmtpPass.replace(/\s/g, "") : rawSmtpPass;
-    const encryptedSmtpPass = normalizedSmtpPass
-      ? encrypt(normalizedSmtpPass)
+    const encryptedSmtpPass = parsed.data.emailServerSettings?.smtpPass
+      ? encrypt(parsed.data.emailServerSettings.smtpPass)
       : undefined;
 
     const emailSettings = parsed.data.emailServerSettings ? {
@@ -806,10 +803,8 @@ export async function PUT(request: Request) {
     }).catch(() => {});
 
     // Link/Upsert central email account
-    const rawSmtpPassPut = parsed.data.emailServerSettings?.smtpPass;
-    const normalizedSmtpPassPut = rawSmtpPassPut ? rawSmtpPassPut.replace(/\s/g, "") : rawSmtpPassPut;
-    const encryptedSmtpPass = normalizedSmtpPassPut
-      ? encrypt(normalizedSmtpPassPut)
+    const encryptedSmtpPass = parsed.data.emailServerSettings?.smtpPass
+      ? encrypt(parsed.data.emailServerSettings.smtpPass)
       : undefined;
 
     const emailSettings = parsed.data.emailServerSettings ? {

@@ -284,12 +284,12 @@ function CityBranchSetupContent() {
   const reviewFeedbackRef = useRef<HTMLDivElement | null>(null);
 
   const [emailPrefix, setEmailPrefix] = useState("");
-  const [emailServerName, setEmailServerName] = useState("DGT Mail (Titan)");
+  const [emailServerName, setEmailServerName] = useState("Local IP Server (UPS Linked)");
   const [localIp, setLocalIp] = useState("192.168.1.50");
   const [publicIp, setPublicIp] = useState("182.50.32.14");
-  const [smtpHost, setSmtpHost] = useState("smtp.titan.email");
+  const [smtpHost, setSmtpHost] = useState("smtp.gmail.com");
   const [smtpPort, setSmtpPort] = useState("465");
-  const [imapHost, setImapHost] = useState("imap.titan.email");
+  const [imapHost, setImapHost] = useState("imap.gmail.com");
   const [imapPort, setImapPort] = useState("993");
   const [sslSecure, setSslSecure] = useState(true);
   const [smtpUser, setSmtpUser] = useState("");
@@ -974,13 +974,7 @@ function CityBranchSetupContent() {
           if (data.config.smtpPort) setSmtpPort(String(data.config.smtpPort));
           if (data.config.smtpSecure !== undefined) setSslSecure(data.config.smtpSecure);
           if (data.config.smtpUser) setSmtpUser(data.config.smtpUser);
-          // Detect server type from loaded host to show correct preset in dropdown
-          const loadedHost = data.config.smtpHost || "";
-          if (loadedHost.includes("titan")) setEmailServerName("DGT Mail (Titan)");
-          else if (loadedHost.includes("gmail")) setEmailServerName("Google Workspace Cloud Server");
-          else if (loadedHost.includes("office365") || loadedHost.includes("outlook")) setEmailServerName("Microsoft Office 365 Cloud Server");
-          // Status: "Ready" only if a password is already saved
-          setSmtpStatus(data.config.hasPassword ? "Ready" : "Not Configured");
+          setSmtpStatus("Ready");
         }
       } catch (err) {
         console.error("Failed to load email config for edit:", err);
@@ -2311,59 +2305,46 @@ function CityBranchSetupContent() {
                       <select
                         className={selectClassName()}
                         value={emailServerName}
-                        onChange={(e) => {
-                          const srv = e.target.value;
-                          setEmailServerName(srv);
-                          if (srv === "DGT Mail (Titan)") {
-                            setSmtpHost("smtp.titan.email"); setSmtpPort("465"); setImapHost("imap.titan.email"); setImapPort("993"); setSslSecure(true);
-                          } else if (srv === "Google Workspace Cloud Server") {
-                            setSmtpHost("smtp.gmail.com"); setSmtpPort("587"); setImapHost("imap.gmail.com"); setImapPort("993"); setSslSecure(false);
-                          } else if (srv === "Microsoft Office 365 Cloud Server") {
-                            setSmtpHost("smtp.office365.com"); setSmtpPort("587"); setImapHost("outlook.office365.com"); setImapPort("993"); setSslSecure(false);
-                          }
-                        }}
+                        onChange={(e) => setEmailServerName(e.target.value)}
                       >
-                        <option value="DGT Mail (Titan)">{t(lang, "cbs.email_server_titan", "DGT Mail (Titan)")}</option>
+                        <option value="Local IP Server (UPS Linked)">{t(lang, "cbs.email_server_local")}</option>
                         <option value="Google Workspace Cloud Server">{t(lang, "cbs.email_server_google")}</option>
                         <option value="Microsoft Office 365 Cloud Server">{t(lang, "cbs.email_server_o365")}</option>
-                        <option value="Local IP Server (UPS Linked)">{t(lang, "cbs.email_server_local")}</option>
                       </select>
                     </div>
 
-                    <div className="grid gap-2 grid-cols-2 pt-2 border-t text-[11px] space-y-1">
-                      {emailServerName.includes("Local IP") && (
-                        <>
-                          <div className="col-span-2 space-y-1">
-                            <Label className="text-[11px] text-slate-500">{t(lang, "cbs.local_ip_address")}</Label>
-                            <Input value={localIp} onChange={(e) => setLocalIp(e.target.value)} className="h-8 text-xs" />
-                          </div>
-                          <div className="col-span-2 space-y-1">
-                            <Label className="text-[11px] text-slate-500">{t(lang, "cbs.public_ip_address")}</Label>
-                            <Input value={publicIp} onChange={(e) => setPublicIp(e.target.value)} className="h-8 text-xs" />
-                          </div>
-                        </>
-                      )}
-                      <div className="space-y-1">
-                        <Label className="text-[11px] text-slate-500">{t(lang, "cbs.smtp_host")}</Label>
-                        <Input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} className="h-8 text-xs" />
+                    {emailServerName.includes("Local IP") && (
+                      <div className="grid gap-2 grid-cols-2 pt-2 border-t text-[11px] space-y-1">
+                        <div className="col-span-2 space-y-1">
+                          <Label className="text-[11px] text-slate-500">{t(lang, "cbs.local_ip_address")}</Label>
+                          <Input value={localIp} onChange={(e) => setLocalIp(e.target.value)} className="h-8 text-xs" />
+                        </div>
+                        <div className="col-span-2 space-y-1">
+                          <Label className="text-[11px] text-slate-500">{t(lang, "cbs.public_ip_address")}</Label>
+                          <Input value={publicIp} onChange={(e) => setPublicIp(e.target.value)} className="h-8 text-xs" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-slate-500">{t(lang, "cbs.smtp_host")}</Label>
+                          <Input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} className="h-8 text-xs" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-slate-500">{t(lang, "cbs.smtp_port")}</Label>
+                          <Input value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} className="h-8 text-xs" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-slate-500">{t(lang, "cbs.imap_host")}</Label>
+                          <Input value={imapHost} onChange={(e) => setImapHost(e.target.value)} className="h-8 text-xs" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-slate-500">{t(lang, "cbs.imap_port")}</Label>
+                          <Input value={imapPort} onChange={(e) => setImapPort(e.target.value)} className="h-8 text-xs" />
+                        </div>
+                        <div className="col-span-2 flex items-center gap-2 pt-1.5">
+                          <input type="checkbox" checked={sslSecure} onChange={(e) => setSslSecure(e.target.checked)} id="ssl-checkbox" />
+                          <Label htmlFor="ssl-checkbox" className="text-[11px] text-slate-600">{t(lang, "cbs.ssl_tls")}</Label>
+                        </div>
                       </div>
-                      <div className="space-y-1">
-                        <Label className="text-[11px] text-slate-500">{t(lang, "cbs.smtp_port")}</Label>
-                        <Input value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} className="h-8 text-xs" />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-[11px] text-slate-500">{t(lang, "cbs.imap_host")}</Label>
-                        <Input value={imapHost} onChange={(e) => setImapHost(e.target.value)} className="h-8 text-xs" />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-[11px] text-slate-500">{t(lang, "cbs.imap_port")}</Label>
-                        <Input value={imapPort} onChange={(e) => setImapPort(e.target.value)} className="h-8 text-xs" />
-                      </div>
-                      <div className="col-span-2 flex items-center gap-2 pt-1.5">
-                        <input type="checkbox" checked={sslSecure} onChange={(e) => setSslSecure(e.target.checked)} id="ssl-checkbox" />
-                        <Label htmlFor="ssl-checkbox" className="text-[11px] text-slate-600">{t(lang, "cbs.ssl_tls")}</Label>
-                      </div>
-                    </div>
+                    )}
 
                     <div className="grid gap-2 grid-cols-2 pt-2 border-t">
                       <div className="space-y-1">
@@ -2375,16 +2356,6 @@ function CityBranchSetupContent() {
                         <Input type="password" value={smtpPass} onChange={(e) => setSmtpPass(e.target.value)} placeholder="••••••••••••" className="h-8 text-xs" />
                       </div>
                     </div>
-                    {emailServerName.includes("Google") && (
-                      <p className="text-[10px] text-amber-700 bg-amber-50 rounded px-2 py-1 border border-amber-100">
-                        {t(lang, "cbs.gmail_app_password_hint", "Gmail: use an App Password (Google Account → Security → 2-Step Verification → App Passwords). Do not use your regular Gmail password.")}
-                      </p>
-                    )}
-                    {emailServerName.includes("Titan") && (
-                      <p className="text-[10px] text-sky-700 bg-sky-50 rounded px-2 py-1 border border-sky-100">
-                        {t(lang, "cbs.titan_password_hint", "Titan: use your Titan Mail password. If the connection fails, check that the email and password match your Titan control panel.")}
-                      </p>
-                    )}
 
                     <div className="pt-2 border-t flex items-center justify-between">
                       <div className="text-[11px] font-bold text-slate-500">
