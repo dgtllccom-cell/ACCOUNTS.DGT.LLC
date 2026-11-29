@@ -8,7 +8,6 @@ import { customersService } from "@/lib/services/customers-service";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields, localizeJoinedNames } from "@/lib/i18n/localize-records";
 import { isTruckTrial } from "@/lib/permissions/truck-trial";
-import { customersRepository } from "@/lib/repositories/customers-repository";
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,6 +25,7 @@ export async function GET(request: NextRequest) {
     const allCountries = request.nextUrl.searchParams.get("allCountries") === "true" || request.nextUrl.searchParams.get("all") === "true";
     const filterByCountry = request.nextUrl.searchParams.get("filterByCountry");
     const limit = request.nextUrl.searchParams.get("limit");
+    const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
 
     // Enforce session scope only when not searching globally or reusing across ERP:
     // Person/Customer Master is a global authoritative entity that must be searchable and reusable across countries/branches.
@@ -41,14 +41,6 @@ export async function GET(request: NextRequest) {
       authorizeApiScope(session, { resource: "customers", action: "read", countryId });
     }
 
-    if (request.nextUrl.searchParams.get("duplicateCheck") === "true") {
-      if (!query?.trim() || query.length > 300) {
-        throw new ApiClientError("A customer name is required for duplicate checking.", { status: 400 });
-      }
-      return apiOk({ customers: await customersRepository.findDuplicateCandidates(query, countryId) });
-    }
-
-    const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
     const result = await customersService.search({
       query,
       countryId,
