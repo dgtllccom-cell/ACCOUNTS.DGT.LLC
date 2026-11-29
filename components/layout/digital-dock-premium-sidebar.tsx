@@ -486,6 +486,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         label: nt("KYC Reports"),
         icon: FileText,
         children: [
+          { label: nt("KYC Reports"), href: "/dashboard/kyc-reports", icon: FileText },
           { label: nt("Employees KYC Report"), href: "/dashboard/general-office/employee-kyc?tab=report", icon: FileText },
         ],
       },
@@ -641,6 +642,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("Account Types Setup"), href: "/dashboard/settings/account-type", icon: BookOpen },
       { label: nt("Account Categories"), href: "/dashboard/settings/account-categories", icon: BookOpen },
       { label: nt("Locations & Cities"), href: "/dashboard/settings/locations", icon: Globe2 },
+      { label: nt("Loading & Receiving"), href: "/dashboard/settings/ports", icon: Truck },
       { label: nt("Country Tax & Currency"), href: "/dashboard/settings/tax", icon: Landmark },
       { label: nt("Email Accounts"), href: "/dashboard/settings/email-accounts", icon: Mail },
       { label: nt("ERP Translations & Languages"), href: "/dashboard/settings/translations", icon: Globe },
@@ -793,7 +795,7 @@ export interface DigitalDockPremiumSidebarProps {
   canViewFinancials?: boolean;
 }
 
-import { ROUTE_PERMISSION_MAP, evaluateRouteAccess } from "@/lib/navigation/route-policy";
+import { ROUTE_PERMISSION_MAP, SHARED_LOCATION_ROUTES, evaluateRouteAccess } from "@/lib/navigation/route-policy";
 import { MENU_ROLE_ALIASES } from "@/lib/permissions/enterprise-roles";
 export { ROUTE_PERMISSION_MAP };
 
@@ -904,6 +906,7 @@ function filterByRolesAndPermissions<T extends { key?: string; roles?: string[];
       canViewFinancials: shippingContext?.canViewFinancials ?? null,
     });
     if (!routeDecision.allowed) return false;
+    if (SHARED_LOCATION_ROUTES.includes(cleanHref)) return true;
 
     // Direct route permission: route:/dashboard/...
     if (userPermissions.has(`route:${cleanHref}`) || userPermissions.has(`route:${rawHref}`)) {
@@ -1013,11 +1016,9 @@ function filterByRolesAndPermissions<T extends { key?: string; roles?: string[];
           const hasRoznamcha =
             userPermissions.has("roznamcha:read") ||
             userPermissions.has("roznamcha:*");
-          if (!hasRoznamcha) return null;
-          // In Shipping Line user menu, Expenses submenu (all 3 options) is removed
-          const allowedHrefs = new Set([
-            "/dashboard/roznamcha/cash-entry"
-          ]);
+          const allowedHrefs = new Set<string>();
+          if (hasRoznamcha) allowedHrefs.add("/dashboard/roznamcha/cash-entry");
+          if (shippingContext?.canViewFinancials === true) allowedHrefs.add("/dashboard/clearing-agent/other-expenses");
           const kids = filterTree((it.children || []).filter((c: any) => allowedHrefs.has(c.href)));
           return kids.length > 0 ? { ...it, defaultOpen: false, children: kids } : null;
         }
@@ -1060,6 +1061,7 @@ function filterByRolesAndPermissions<T extends { key?: string; roles?: string[];
             "/dashboard/settings",
             "/dashboard/settings/dashboard-settings",
             "/dashboard/settings/locations",
+            "/dashboard/settings/ports",
             "/dashboard/settings/management/goods",
             "/dashboard/settings/management/chs-products",
             "/dashboard/settings/management",
@@ -1108,6 +1110,7 @@ function DigitalDockPremiumSidebarContent({
   const lang = useActiveLanguage();
   const tr = (s: string) => s === "Sales Transfer Payment"
     ? tUi(lang, "nav.sales_transfer_payment")
+    : s === "Loading & Receiving" ? tUi(lang, "pbrep.step3")
     : s === "Sales Loading" ? tUi(lang, "nav.sales_loading") : translateHeader(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);
