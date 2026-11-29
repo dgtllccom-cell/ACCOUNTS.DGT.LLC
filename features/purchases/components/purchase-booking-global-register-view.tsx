@@ -36,6 +36,9 @@ import {
   Grid
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { t } from "@/lib/i18n/ui";
+import { normalizeSupportedLanguage } from "@/lib/i18n/languages";
+import { bookingCountryKey, bookingCountryTotals, MISSING_BOOKING_COUNTRY } from "@/lib/purchase-ui/booking-country-totals";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { cn } from "@/lib/utils";
 import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
@@ -65,6 +68,7 @@ export function PurchaseBookingGlobalRegisterView({
   const lang = propLang || activeLang || "en";
   const tr = useCallback((key: string) => translateHeader(lang, key), [lang]);
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
+  const unknownCountry = t(normalizeSupportedLanguage(lang), "acct.agrv_unknown_country", "Unknown Country");
 
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -191,7 +195,7 @@ export function PurchaseBookingGlobalRegisterView({
     const statuses = new Set<string>();
 
     reports.forEach((r) => {
-      if (r.countryName && r.countryName !== "-") countries.add(r.countryName);
+      countries.add(bookingCountryKey(r.countryName));
       if (r.branchName && r.branchName !== "-") branches.add(r.branchName);
       if (r.supplierName && r.supplierName !== "-") suppliers.add(r.supplierName);
       if (r.status && r.status !== "-") statuses.add(r.status);
@@ -239,7 +243,7 @@ export function PurchaseBookingGlobalRegisterView({
   // Filtered rows
   const filteredRows = useMemo(() => {
     if (filterCountry === "all") return baseRowsWithoutCountry;
-    return baseRowsWithoutCountry.filter((r) => r.countryName === filterCountry);
+    return baseRowsWithoutCountry.filter((r) => bookingCountryKey(r.countryName) === filterCountry);
   }, [baseRowsWithoutCountry, filterCountry]);
 
   // Card 1: Purchase Booking Summary. Amounts are kept per currency: nothing is converted,
@@ -321,40 +325,8 @@ export function PurchaseBookingGlobalRegisterView({
     return canon;
   };
 
-  // Card 3: Country Wise breakdown (Final Currency Wise)
-  const countryMetrics = useMemo(() => {
-    const map = new Map<string, { country: string; canonicalCountry: string; currency: string; bills: number; purchaseAmount: number; paidAmount: number }>();
-
-    baseRowsWithoutCountry.forEach((r) => {
-      const canonicalCountry = normalizeCanonicalCountryName(r.countryName || r.form_data?.form?.destinationCountry || "United Arab Emirates", "United Arab Emirates");
-      const country = shortenCountry(canonicalCountry);
-      const exRate = Number(r.exchange_rate || r.form_data?.form?.exchangeRate || 1);
-      const finalCurr = String(r.finalCurrency || r.form_data?.form?.secondaryCurrency?.split(" ")?.[0] || (canonicalCountry === "Pakistan" ? "PKR" : canonicalCountry === "Afghanistan" ? "AFN" : canonicalCountry === "Iran" ? "IRR" : canonicalCountry === "China" ? "CNY" : "AED")).toUpperCase();
-
-      const purchPC = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
-      const paidPC = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
-
-      const purchFC = r.finalAmount ? Number(r.finalAmount) : purchPC * exRate;
-      const paidFC = paidPC * exRate;
-
-      const entry = map.get(canonicalCountry) || {
-        country,
-        canonicalCountry,
-        currency: finalCurr,
-        bills: 0,
-        purchaseAmount: 0,
-        paidAmount: 0,
-      };
-
-      entry.bills += 1;
-      entry.purchaseAmount += purchFC;
-      entry.paidAmount += paidFC;
-      map.set(canonicalCountry, entry);
-    });
-
-    // Sort by bills descending
-    return Array.from(map.values()).sort((a, b) => b.bills - a.bills);
-  }, [baseRowsWithoutCountry]);
+  // Keep each final currency separate and use the same country key as the register filter.
+  const countryMetrics = useMemo(() => bookingCountryTotals(baseRowsWithoutCountry), [baseRowsWithoutCountry]);
 
   // Overall totals for bottom table footer
   const tableTotals = useMemo(() => {
@@ -1036,7 +1008,7 @@ export function PurchaseBookingGlobalRegisterView({
                 )}
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="max-h-64 overflow-auto">
                 <table className="w-full text-xs mt-1 border-collapse whitespace-nowrap">
                   <thead>
                     <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-emerald-100 dark:border-emerald-900/40">
@@ -1056,12 +1028,12 @@ export function PurchaseBookingGlobalRegisterView({
                         </td>
                       </tr>
                     ) : (
-                      countryMetrics.slice(0, 5).map((c, i) => {
-                        const isActive = filterCountry === c.canonicalCountry;
+                      countryMetrics.map((c, i) => {
+                        const isActive = filterCountry === c.country;
                         return (
                           <tr
-                            key={c.canonicalCountry}
-                            onClick={() => setFilterCountry(isActive ? "all" : c.canonicalCountry)}
+                            key={c.key}
+                            onClick={() => setFilterCountry(isActive ? "all" : c.country)}
                             className={cn(
                               "cursor-pointer transition-colors hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50",
                               isActive && "bg-emerald-100/90 font-black text-emerald-950 dark:bg-emerald-900/40 dark:text-emerald-100"
@@ -1069,13 +1041,13 @@ export function PurchaseBookingGlobalRegisterView({
                           >
                             <td className="py-1 text-center text-slate-500">{i + 1}</td>
                             <td className="py-1 text-start">
-                              <span className="mr-1">{getCountryFlag(c.canonicalCountry)}</span>
-                              <span className="font-bold">{tr(c.country)}</span>
+                              <span className="mr-1">{getCountryFlag(c.country)}</span>
+                              <span className="font-bold">{c.country === MISSING_BOOKING_COUNTRY ? unknownCountry : tr(shortenCountry(c.country))}</span>
                             </td>
-                            <td className="py-1 text-center font-mono font-bold text-slate-600 dark:text-slate-400">{c.currency}</td>
+                            <td className="py-1 text-center font-mono font-bold text-slate-600 dark:text-slate-400">{c.currency ?? "—"}</td>
                             <td className="py-1 text-end font-mono font-bold">{c.bills}</td>
-                            <td className="py-1 text-end font-mono font-bold text-slate-900 dark:text-slate-100">{fmt(c.purchaseAmount)}</td>
-                            <td className="py-1 text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">{fmt(c.paidAmount)}</td>
+                            <td className="py-1 text-end font-mono font-bold text-slate-900 dark:text-slate-100">{c.purchaseAmount === null ? "—" : fmt(c.purchaseAmount)}</td>
+                            <td className="py-1 text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">{c.paidAmount === null ? "—" : fmt(c.paidAmount)}</td>
                           </tr>
                         );
                       })
@@ -1506,7 +1478,7 @@ export function PurchaseBookingGlobalRegisterView({
                   >
                     <option value="all">{tr("All Countries")}</option>
                     {filterOptions.countries.map((c) => (
-                      <option key={c} value={c}>{c}</option>
+                      <option key={c} value={c}>{c === MISSING_BOOKING_COUNTRY ? unknownCountry : c}</option>
                     ))}
                   </select>
                 </div>
