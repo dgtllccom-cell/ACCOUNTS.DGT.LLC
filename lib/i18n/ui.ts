@@ -1323,10 +1323,6 @@ export type UiKey =
   | "nav.purchase_order_payment_remaining"
   | "nav.purchase_order_payment_charges"
   | "nav.purchase_order_payment_history"
-  | "nav.purchase_booking_payments"
-  | "nav.local_purchase_payments"
-  | "nav.sales_booking_payments"
-  | "nav.local_sales_payments"
   | "nav.sales_transfer_payment"
   | "nav.sales_loading"
   | "sales_loading.actions"
@@ -17368,11 +17364,6 @@ const en: Dict = {
   "nav.purchase_order_payment_remaining": "Remaining Payment",
   "nav.purchase_order_payment_charges": "Credit Payment",
   "nav.purchase_order_payment_history": "Payment History",
-  "nav.purchase_order_payment_endorsement": "Endorsement Payment",
-  "nav.purchase_booking_payments": "Purchase Booking",
-  "nav.local_purchase_payments": "Local Purchase",
-  "nav.sales_booking_payments": "Booking Sales",
-  "nav.local_sales_payments": "Local Sales",
   "nav.sales_transfer_payment": "Sales Transfer Payment",
   "nav.sales_loading": "Sales Loading",
   "sales_loading.actions": "Actions",
@@ -46113,11 +46104,6 @@ const ur: Dict = {
   "nav.purchase_order_payment_remaining": "بقایا پیمنٹ",
   "nav.purchase_order_payment_charges": "کریڈٹ پیمنٹ",
   "nav.purchase_order_payment_history": "پیمنٹ ہسٹری",
-  "nav.purchase_order_payment_endorsement": "اینڈورسمنٹ پیمنٹ",
-  "nav.purchase_booking_payments": "پرچیز بکنگ",
-  "nav.local_purchase_payments": "لوکل پرچیز",
-  "nav.sales_booking_payments": "بکنگ سیلز",
-  "nav.local_sales_payments": "لوکل سیلز",
   "nav.sales_transfer_payment": "سیلز ٹرانسفر پیمنٹ",
   "nav.sales_loading": "سیلز لوڈنگ",
   "sales_loading.actions": "کارروائیاں",
@@ -73335,11 +73321,6 @@ const ar: Dict = {
   "nav.purchase_order_payment_remaining": "الدفع المتبقي",
   "nav.purchase_order_payment_charges": "الدفع الآجل",
   "nav.purchase_order_payment_history": "سجل المدفوعات",
-  "nav.purchase_order_payment_endorsement": "دفع الكمبيالة",
-  "nav.purchase_booking_payments": "حجز الشراء",
-  "nav.local_purchase_payments": "الشراء المحلي",
-  "nav.sales_booking_payments": "حجز المبيعات",
-  "nav.local_sales_payments": "المبيعات المحلية",
   "nav.sales_transfer_payment": "دفع حوالة المبيعات",
   "nav.sales_loading": "تحميل المبيعات",
   "sales_loading.actions": "الإجراءات",
@@ -100613,11 +100594,6 @@ const fa: Dict = {
   "nav.purchase_order_payment_remaining": "مابقی پرداخت",
   "nav.purchase_order_payment_charges": "پرداخت اعتباری",
   "nav.purchase_order_payment_history": "تاریخچه پرداخت",
-  "nav.purchase_order_payment_endorsement": "پرداخت ظهرنویسی",
-  "nav.purchase_booking_payments": "رزرو خرید",
-  "nav.local_purchase_payments": "خرید محلی",
-  "nav.sales_booking_payments": "رزرو فروش",
-  "nav.local_sales_payments": "فروش محلی",
   "nav.sales_transfer_payment": "انتقال پرداخت فروش",
   "nav.sales_loading": "بارگیری فروش",
   "sales_loading.actions": "عملیات",
@@ -127872,11 +127848,6 @@ const ps: Dict = {
   "nav.purchase_order_payment_remaining": "پاتې تادیه",
   "nav.purchase_order_payment_charges": "اعتباري تادیه",
   "nav.purchase_order_payment_history": "د تادیې تاریخ",
-  "nav.purchase_order_payment_endorsement": "د تایید تادیه",
-  "nav.purchase_booking_payments": "د اخیستلو بکنګ",
-  "nav.local_purchase_payments": "محلي اخیستل",
-  "nav.sales_booking_payments": "د پلور بکنګ",
-  "nav.local_sales_payments": "محلي پلور",
   "nav.sales_transfer_payment": "د پلور د تادیې لیږد",
   "nav.sales_loading": "د پلور بارول",
   "sales_loading.actions": "کړنې",
