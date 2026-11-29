@@ -174,6 +174,13 @@ export const customerTranslations: Record<string, Record<SupportedLanguage, stri
     fa: "کد شهر",
     ps: "د ښار کوډ"
   },
+  postalCode: {
+    en: "Postal / ZIP Code",
+    ur: "پوسٹل / زپ کوڈ",
+    ar: "الرمز البريدي",
+    fa: "کد پستی",
+    ps: "پوسټال / زیپ کوډ"
+  },
   fullAddress: {
     en: "Full Address",
     ur: "مکمل پتہ",

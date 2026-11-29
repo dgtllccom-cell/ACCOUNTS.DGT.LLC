@@ -9,7 +9,7 @@ import { validateManualTranslationInput } from "@/lib/i18n/verified-record-trans
 import { suggestLatinName } from "@/lib/i18n/transliteration";
 import { vocabularyFor } from "@/lib/i18n/table-values";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { z } from "zod";
 import { auditApiAction } from "@/lib/api/audit";
 
@@ -247,7 +247,11 @@ export async function GET(request: NextRequest) {
     const q = searchParams.get("q")?.trim() ?? "";
     const moduleFilter = searchParams.get("module")?.trim() ?? "";
     const missingOnly = searchParams.get("missingOnly") === "true";
-    const limit = Math.min(Number(searchParams.get("limit") || 200), 500);
+    const requestedLimit = Number(searchParams.get("limit") ?? 200);
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 500) : 200;
+    const requestedOffset = Number(searchParams.get("offset") ?? 0);
+    const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 && requestedOffset <= Number.MAX_SAFE_INTEGER - limit
+      ? requestedOffset : 0;
 
     if (searchParams.get("review") === "true") {
       const needLangParam = (searchParams.get("needLang") || "en") as SupportedLanguage;
@@ -323,7 +327,7 @@ export async function GET(request: NextRequest) {
 
     // Prefer direct-Postgres (works without a privileged Supabase key); fall back to admin.
     const term = q ? q.replace(/[%_]/g, "") : "";
-    const viaPgRows = await withLocalPg(async (sql) => {
+    const viaPgRows = await withReadPg(async (sql) => {
       const like = `%${term}%`;
       const rows = await sql`
         select rt.* from record_translations rt
@@ -334,19 +338,30 @@ export async function GET(request: NextRequest) {
           ${moduleFilter ? sql`and rt.record_table = ${moduleFilter}` : sql``}
           ${term ? sql`and (rt.original_text ilike ${like} or rt.field_name ilike ${like} or rt.english_text ilike ${like}
             or rt.urdu_text ilike ${like} or rt.pashto_text ilike ${like} or rt.persian_text ilike ${like} or rt.arabic_text ilike ${like})` : sql``}
-        order by rt.updated_at desc
-        limit ${limit}`;
+          ${missingOnly ? sql`and (
+            rt.translation_status in ('pending', 'needs_review')
+            or coalesce(btrim(rt.english_text), '') = ''
+            or coalesce(btrim(rt.urdu_text), '') = ''
+            or coalesce(btrim(rt.pashto_text), '') = ''
+            or coalesce(btrim(rt.persian_text), '') = ''
+            or coalesce(btrim(rt.arabic_text), '') = ''
+            or (rt.original_text <> '' and rt.urdu_text = rt.original_text and rt.pashto_text = rt.original_text
+              and rt.persian_text = rt.original_text and rt.arabic_text = rt.original_text)
+          )` : sql``}
+        order by rt.updated_at desc nulls last, rt.id
+        limit ${limit + 1} offset ${offset}`;
       return rows as any[];
     });
 
-    let queryBuilder: any = null;
+    let rows = viaPgRows ?? [];
     if (viaPgRows === null) {
       const admin = createSupabaseAdminClient() as any;
-      queryBuilder = admin
+      let queryBuilder = admin
         .from("record_translations")
         .select("*")
         .is("deleted_at", null)
-        .order("updated_at", { ascending: false });
+        .order("updated_at", { ascending: false, nullsFirst: false })
+        .order("id");
 
       if (moduleFilter) {
         queryBuilder = queryBuilder.eq("record_table", moduleFilter);
@@ -357,43 +372,38 @@ export async function GET(request: NextRequest) {
           `original_text.ilike.%${term}%,record_id.ilike.%${term}%,field_name.ilike.%${term}%,english_text.ilike.%${term}%,urdu_text.ilike.%${term}%,pashto_text.ilike.%${term}%,persian_text.ilike.%${term}%,arabic_text.ilike.%${term}%`
         );
       }
-    }
-
-    let rows: any[];
-    if (viaPgRows !== null) {
-      rows = viaPgRows;
-    } else {
-      const { data, error } = await queryBuilder.limit(limit);
-      if (error) throw new Error(error.message);
-      rows = data ?? [];
-    }
-
-    let records = rows ?? [];
-
-    if (missingOnly) {
-      records = records.filter((r: any) => {
-        const isFallback =
-          Boolean(r.original_text) &&
-          r.urdu_text === r.original_text &&
-          r.arabic_text === r.original_text &&
-          r.persian_text === r.original_text &&
-          r.pashto_text === r.original_text;
-
-        return (
-          r.translation_status === "pending" ||
-          r.translation_status === "needs_review" ||
-          isFallback ||
-          !r.english_text?.trim() ||
-          !r.urdu_text?.trim() ||
-          !r.pashto_text?.trim() ||
-          !r.persian_text?.trim() ||
-          !r.arabic_text?.trim()
-        );
-      });
+      if (!missingOnly) {
+        const { data, error } = await queryBuilder.range(offset, offset + limit);
+        if (error) throw new Error(error.message);
+        rows = data ?? [];
+      } else {
+        // PostgREST can't compare two columns in a filter. Count matching rows
+        // while scanning bounded batches so the offset applies to matches.
+        const batchSize = 500;
+        let skipped = 0;
+        for (let start = 0; rows.length <= limit; start += batchSize) {
+          const { data, error } = await queryBuilder.range(start, start + batchSize - 1);
+          if (error) throw new Error(error.message);
+          const batch = data ?? [];
+          for (const row of batch) {
+            const missing = row.translation_status === "pending" || row.translation_status === "needs_review"
+              || [row.english_text, row.urdu_text, row.pashto_text, row.persian_text, row.arabic_text].some((value) => !value?.trim())
+              || (row.original_text && [row.urdu_text, row.pashto_text, row.persian_text, row.arabic_text].every((value) => value === row.original_text));
+            if (!missing) continue;
+            if (skipped < offset) {
+              skipped++;
+              continue;
+            }
+            rows.push(row);
+            if (rows.length > limit) break;
+          }
+          if (batch.length < batchSize) break;
+        }
+      }
     }
 
     // Map to normalized response objects
-    const mapped = records.map((r: any) => ({
+    const mapped = rows.slice(0, limit).map((r: any) => ({
       id: r.id,
       translationKey: r.record_id || r.field_name,
       recordTable: r.record_table,
@@ -412,7 +422,8 @@ export async function GET(request: NextRequest) {
 
     return apiOk({
       translations: mapped,
-      total: mapped.length
+      total: mapped.length,
+      hasMore: rows.length > limit
     });
   } catch (error) {
     return handleApiError(error);
@@ -447,22 +458,24 @@ export async function POST(request: NextRequest) {
     }
     const body = translationSaveSchema.parse(rawBody);
 
-    const { recordId, fieldName } = normalizeTranslationKey({
-      recordTable: body.recordTable,
-      recordId: body.recordId,
-      fieldName: body.fieldName,
-      englishText: body.englishText,
-      originalText: body.originalText
-    });
-    const english = body.englishText || body.originalText;
+    const { recordId, fieldName } = body.id && UUID_RE.test(body.recordId)
+      ? { recordId: body.recordId, fieldName: body.fieldName }
+      : normalizeTranslationKey(body);
+    const existing = body.id ? await selectTranslationRow(body.recordTable, recordId, fieldName) : null;
+    if (body.id && existing?.id !== body.id) {
+      return apiError("NOT_FOUND", "Translation row no longer exists", 404);
+    }
+    const originalText = existing?.original_text ?? body.originalText;
+    const originalLanguageCode = existing?.original_language_code ?? body.originalLanguageCode;
+    const english = body.englishText || (originalLanguageCode === "en" ? originalText : null);
 
     // Manual translator save is authoritative: store the values verbatim as approved.
     await saveTranslation({
       recordTable: body.recordTable,
       recordId,
       fieldName,
-      originalText: body.originalText,
-      originalLanguageCode: body.originalLanguageCode,
+      originalText,
+      originalLanguageCode,
       english,
       urdu: body.urduText || null,
       pashto: body.pashtoText || null,
@@ -514,20 +527,22 @@ export async function PUT(request: NextRequest) {
 
     for (const item of items) {
       try {
-        const { recordId, fieldName } = normalizeTranslationKey({
-          recordTable: item.recordTable,
-          recordId: item.recordId,
-          fieldName: item.fieldName,
-          englishText: item.englishText,
-          originalText: item.originalText
-        });
+        const candidate = item.id && UUID_RE.test(item.recordId)
+          ? await selectTranslationRow(item.recordTable, item.recordId, item.fieldName)
+          : null;
+        const existing = candidate?.id === item.id ? candidate : null;
+        const { recordId, fieldName } = existing
+          ? { recordId: item.recordId, fieldName: item.fieldName }
+          : normalizeTranslationKey(item);
+        const originalText = existing?.original_text ?? item.originalText;
+        const originalLanguageCode = existing?.original_language_code ?? item.originalLanguageCode;
         await saveTranslation({
           recordTable: item.recordTable,
           recordId,
           fieldName,
-          originalText: item.originalText,
-          originalLanguageCode: item.originalLanguageCode,
-          english: item.englishText || item.originalText,
+          originalText,
+          originalLanguageCode,
+          english: item.englishText || (originalLanguageCode === "en" ? originalText : null),
           urdu: item.urduText || null,
           pashto: item.pashtoText || null,
           persian: item.persianText || null,
