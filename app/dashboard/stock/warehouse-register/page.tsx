@@ -2,8 +2,6 @@
 
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Boxes, Hourglass, ShoppingCart, Truck, Warehouse } from "lucide-react";
-import { stockToneClasses } from "@/components/reports/stock-summary-card";
 import { SavedText } from "@/components/i18n/saved-text";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
@@ -37,24 +35,20 @@ const CATEGORY_TONE: Record<DestinationCategory, "blue" | "amber" | "rose" | "em
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 3 });
 const DASH = "—";
 
-const KPI_ICON = { blue: ShoppingCart, amber: Truck, rose: Hourglass, emerald: Warehouse, slate: Boxes } as const;
-const KPI_TONE = { blue: "blue", amber: "amber", rose: "rose", emerald: "emerald", slate: "slate" } as const;
-
-/** Top KPI card: icon, label and "value unit" — same look as the other Stock pages (components/reports/stock-summary-card). */
 function Kpi({ label, value, unit, tone }: { label: string; value: string; unit: string; tone: "blue" | "amber" | "rose" | "emerald" | "slate" }) {
-  const c = stockToneClasses(KPI_TONE[tone]);
-  const Icon = KPI_ICON[tone];
+  const tones = {
+    slate: "border-slate-200 bg-slate-50",
+    blue: "border-blue-200 bg-blue-50",
+    amber: "border-amber-200 bg-amber-50",
+    rose: "border-rose-200 bg-rose-50",
+    emerald: "border-emerald-200 bg-emerald-50",
+  } as const;
   return (
-    <div className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 shadow-xs ${c.card}`}>
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${c.icon}`}>
-        <Icon className="h-4 w-4" />
-      </span>
-      <div className="min-w-0">
-        <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{label}:</span>
-        <span className="flex flex-wrap items-baseline gap-1">
-          <span className={`font-mono text-lg font-black leading-tight ${c.value}`} dir="ltr">{value}</span>
-          {unit && <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">{unit}</span>}
-        </span>
+    <div className={`rounded-xl border px-3 py-2.5 shadow-sm ${tones[tone]}`}>
+      <div className="text-[10px] font-bold uppercase text-slate-600">{label}</div>
+      <div className="mt-0.5 flex items-baseline gap-1">
+        <span className="font-mono text-lg font-black text-black">{value}</span>
+        {unit && <span className="text-[10px] font-bold uppercase text-slate-600">{unit}</span>}
       </div>
     </div>
   );

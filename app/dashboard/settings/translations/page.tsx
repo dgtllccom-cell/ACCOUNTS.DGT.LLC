@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Search, Plus, Download, Upload, Filter, Globe2, CheckCircle2, AlertCircle, RefreshCw, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,15 +35,6 @@ type TranslationItem = {
   updatedAt?: string;
 };
 
-const PAGE_SIZE = 200;
-const MISSING_LABELS = {
-  en: { on: "Showing Missing Translations", off: "Show Missing Translations", cell: "Missing" },
-  ur: { on: "نامکمل تراجم دکھائے جا رہے ہیں", off: "نامکمل تراجم دکھائیں", cell: "ترجمہ موجود نہیں" },
-  ar: { on: "عرض الترجمات الناقصة", off: "إظهار الترجمات الناقصة", cell: "الترجمة مفقودة" },
-  fa: { on: "نمایش ترجمه‌های ناقص", off: "ترجمه‌های ناقص را نشان دهید", cell: "ترجمه موجود نیست" },
-  ps: { on: "نیمګړې ژباړې ښودل کېږي", off: "نیمګړې ژباړې وښایئ", cell: "ژباړه نشته" }
-};
-
 const MODULE_OPTIONS = [
   { en: "All Modules", key: "trm.mod_all", value: "" },
   { en: "System & UI Dictionary", key: "trm.mod_system", value: "system_dictionary" },
@@ -64,18 +55,12 @@ const MODULE_OPTIONS = [
 
 export default function TranslationsManagementPage() {
   const lang = useActiveLanguage();
-  const missingLabels = MISSING_LABELS[lang];
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [translations, setTranslations] = useState<TranslationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [selectedModule, setSelectedModule] = useState("");
   const [missingOnly, setMissingOnly] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const listRequest = useRef<AbortController | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   // the review queue (saved names / text waiting for an approved translation) opens first; the full list stays one tab away
@@ -98,52 +83,36 @@ export default function TranslationsManagementPage() {
   });
   const [isPending, startTransition] = useTransition();
 
-  const loadPage = async (start: number, signal?: AbortSignal) => {
-    const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(start) });
-    if (appliedSearch) params.set("q", appliedSearch);
-    if (selectedModule) params.set("module", selectedModule);
-    if (missingOnly) params.set("missingOnly", "true");
-
-    const res = await fetch(`/api/erp/translations/management?${params}`, { signal });
-    const payload = await res.json();
-    if (!res.ok || !payload.ok || !Array.isArray(payload.data?.translations)) {
-      throw new Error(payload.error?.message || tt("trm.err_load", "Failed to load local translations"));
-    }
-    return { translations: payload.data.translations as TranslationItem[], hasMore: payload.data.hasMore === true };
-  };
-
-  const fetchTranslations = async (start = 0) => {
-    listRequest.current?.abort();
-    const controller = new AbortController();
-    listRequest.current = controller;
+  const fetchTranslations = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const page = await loadPage(start, controller.signal);
-      if (controller.signal.aborted) return;
-      setTranslations(page.translations);
-      setOffset(start);
-      setHasMore(page.hasMore);
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      setTranslations([]);
-      setHasMore(false);
-      setErrorMsg(err instanceof Error ? err.message : tt("trm.err_network", "Network error loading translations"));
+      const params = new URLSearchParams();
+      if (searchQuery) params.set("q", searchQuery);
+      if (selectedModule) params.set("module", selectedModule);
+      if (missingOnly) params.set("missingOnly", "true");
+
+      const res = await fetch(`/api/erp/translations/management?${params.toString()}`);
+      const payload = await res.json();
+      if (payload.ok && payload.data?.translations) {
+        setTranslations(payload.data.translations);
+      } else {
+        setErrorMsg(payload.error?.message || tt("trm.err_load","Failed to load local translations"));
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || tt("trm.err_network","Network error loading translations"));
     } finally {
-      if (!controller.signal.aborted) setLoading(false);
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (tab === "all") void fetchTranslations();
-    return () => listRequest.current?.abort();
-  }, [tab, selectedModule, missingOnly, appliedSearch]);
+    fetchTranslations();
+  }, [selectedModule, missingOnly]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const query = searchQuery.trim();
-    if (query === appliedSearch) void fetchTranslations();
-    else setAppliedSearch(query);
+    fetchTranslations();
   };
 
   const handleOpenAddModal = () => {
@@ -187,7 +156,7 @@ export default function TranslationsManagementPage() {
           fieldName: activeItem.fieldName || "name",
           originalText: activeItem.originalText,
           originalLanguageCode: activeItem.originalLanguageCode || "en",
-          englishText: activeItem.englishText,
+          englishText: activeItem.englishText || activeItem.originalText,
           urduText: activeItem.urduText || "",
           pashtoText: activeItem.pashtoText || "",
           persianText: activeItem.persianText || "",
@@ -214,44 +183,39 @@ export default function TranslationsManagementPage() {
     });
   };
 
-  const handleExport = async (format: "json" | "csv") => {
-    setExporting(true);
-    setErrorMsg(null);
-    try {
-      const items: TranslationItem[] = [];
-      let more = true;
-      for (let start = 0; more; start += PAGE_SIZE) {
-        const page = await loadPage(start);
-        items.push(...page.translations);
-        more = page.hasMore;
-      }
+  // Export JSON
+  const handleExportJson = () => {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(translations, null, 2));
+    const downloadAnchor = document.createElement("a");
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", `erp-translations-local-${new Date().toISOString().slice(0, 10)}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
 
-      let blob: Blob;
-      if (format === "csv") {
-        const headers = ["ID", "Module", "Key", "Original Text", "English", "Urdu", "Pashto", "Farsi/Persian", "Arabic"];
-        const rows = items.map((item) => [
-          item.id || "", item.recordTable, item.translationKey, item.originalText, item.englishText,
-          item.urduText, item.pashtoText, item.persianText, item.arabicText
-        ]);
-        const csv = [headers, ...rows].map((row) => row.map((field) => `"${(field || "").replace(/"/g, '""')}"`).join(",")).join("\n");
-        blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
-      } else {
-        blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
-      }
+  // Export CSV
+  const handleExportCsv = () => {
+    const headers = ["ID", "Module", "Key", "Original Text", "English", "Urdu", "Pashto", "Farsi/Persian", "Arabic"];
+    const rows = translations.map((t) => [
+      t.id || "",
+      t.recordTable,
+      t.translationKey,
+      `"${(t.originalText || "").replace(/"/g, '""')}"`,
+      `"${(t.englishText || "").replace(/"/g, '""')}"`,
+      `"${(t.urduText || "").replace(/"/g, '""')}"`,
+      `"${(t.pashtoText || "").replace(/"/g, '""')}"`,
+      `"${(t.persianText || "").replace(/"/g, '""')}"`,
+      `"${(t.arabicText || "").replace(/"/g, '""')}"`
+    ]);
 
-      const address = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = address;
-      anchor.download = `erp-translations-local-${new Date().toISOString().slice(0, 10)}.${format}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(address), 1000);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : tt("trm.err_network", "Network error loading translations"));
-    } finally {
-      setExporting(false);
-    }
+    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const downloadAnchor = document.createElement("a");
+    downloadAnchor.setAttribute("href", encodeURI(csvContent));
+    downloadAnchor.setAttribute("download", `erp-translations-local-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
   };
 
   // Import JSON File
@@ -302,10 +266,10 @@ export default function TranslationsManagementPage() {
           <Button onClick={handleOpenAddModal} className="flex items-center gap-2 bg-blue-600 text-white shadow-sm hover:bg-blue-700">
             <Plus className="h-4 w-4" /> {tt("trm.add_key","Add Translation Key")}
           </Button>
-          <Button variant="outline" onClick={() => handleExport("json")} disabled={exporting} className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExportJson} className="flex items-center gap-2">
             <Download className="h-4 w-4" /> {tt("trm.export_json","Export JSON")}
           </Button>
-          <Button variant="outline" onClick={() => handleExport("csv")} disabled={exporting} className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExportCsv} className="flex items-center gap-2">
             <FileText className="h-4 w-4" /> {tt("trm.export_csv","Export CSV")}
           </Button>
           <label className="cursor-pointer">
@@ -380,7 +344,6 @@ export default function TranslationsManagementPage() {
 
             <button
               type="button"
-              aria-pressed={missingOnly}
               onClick={() => setMissingOnly(!missingOnly)}
               className={`px-3 py-2 text-xs font-semibold rounded-md border transition-colors ${
                 missingOnly
@@ -388,7 +351,7 @@ export default function TranslationsManagementPage() {
                   : "bg-background text-muted-foreground border-border hover:bg-muted"
               }`}
             >
-              {missingOnly ? missingLabels.on : missingLabels.off}
+              {missingOnly ? "✓ Filtered: Missing Translations Only" : "Show Missing Only"}
             </button>
 
             <Button type="submit" variant="secondary" className="flex items-center gap-2">
@@ -442,16 +405,16 @@ export default function TranslationsManagementPage() {
                       </td>
                       <td className="p-3 font-medium text-foreground">{item.englishText || item.originalText}</td>
                       <td className={`p-3 font-naskh ${isMissingUr ? "text-amber-500/80 italic text-xs" : ""}`}>
-                        {isMissingUr ? missingLabels.cell : item.urduText}
+                        {item.urduText || "[Missing Urdu]"}
                       </td>
                       <td className={`p-3 font-naskh ${isMissingPs ? "text-amber-500/80 italic text-xs" : ""}`}>
-                        {isMissingPs ? missingLabels.cell : item.pashtoText}
+                        {item.pashtoText || "[Missing Pashto]"}
                       </td>
                       <td className={`p-3 font-naskh ${isMissingFa ? "text-amber-500/80 italic text-xs" : ""}`}>
-                        {isMissingFa ? missingLabels.cell : item.persianText}
+                        {item.persianText || "[Missing Farsi]"}
                       </td>
                       <td className={`p-3 font-naskh ${isMissingAr ? "text-amber-500/80 italic text-xs" : ""}`}>
-                        {isMissingAr ? missingLabels.cell : item.arabicText}
+                        {item.arabicText || "[Missing Arabic]"}
                       </td>
                       <td className="p-3 text-right">
                         <Button variant="ghost" size="sm" onClick={() => handleOpenEditModal(item)}>
@@ -466,16 +429,6 @@ export default function TranslationsManagementPage() {
           </table>
         </div>
       </div>
-      {(offset > 0 || hasMore) && (
-        <div className="flex items-center justify-end gap-2">
-          <Button variant="outline" disabled={loading || offset === 0} onClick={() => fetchTranslations(offset - PAGE_SIZE)}>
-            {tt("common.previous_page", "Previous page")}
-          </Button>
-          <Button variant="outline" disabled={loading || !hasMore} onClick={() => fetchTranslations(offset + PAGE_SIZE)}>
-            {tt("common.next_page", "Next page")}
-          </Button>
-        </div>
-      )}
       </>}
 
       {/* Add / Edit Translation Modal */}
@@ -494,7 +447,6 @@ export default function TranslationsManagementPage() {
                 <Label htmlFor="moduleName">{tt("trm.module_table","Module / Table")}</Label>
                 <select
                   id="moduleName"
-                  disabled={Boolean(activeItem.id)}
                   value={activeItem.recordTable}
                   onChange={(e) => setActiveItem({ ...activeItem, recordTable: e.target.value })}
                   className="w-full h-10 mt-1.5 rounded-md border bg-background px-3 text-sm"
@@ -512,7 +464,6 @@ export default function TranslationsManagementPage() {
                 <Input
                   id="translationKey"
                   placeholder={tt("trm.key_ph","e.g. nav.dashboard or custom_key")}
-                  readOnly={Boolean(activeItem.id)}
                   value={activeItem.recordId}
                   onChange={(e) => setActiveItem({ ...activeItem, recordId: e.target.value })}
                   className="mt-1.5"
@@ -524,8 +475,6 @@ export default function TranslationsManagementPage() {
                 <Input
                   id="originalText"
                   placeholder={tt("trm.original_ph","Enter original term or phrase")}
-                  readOnly={Boolean(activeItem.id)}
-                  dir="auto"
                   value={activeItem.originalText}
                   onChange={(e) => setActiveItem({ ...activeItem, originalText: e.target.value })}
                   className="mt-1.5"

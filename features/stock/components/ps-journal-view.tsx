@@ -26,7 +26,6 @@ import {
 } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import { SavedText } from "@/components/i18n/saved-text";
-import { StockSummaryCard, UnitQtyChips } from "@/components/reports/stock-summary-card";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
@@ -85,8 +84,6 @@ const fmtQtyPlain = (qty: number, unit: string) => {
 export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }) {
   const s = useErpScreen("psj", langProp);
   const th = (label: string) => translateHeader(s.lang, label);
-  // unit codes (BAG, BOX, CARTON …) in the selected language when the dictionary knows them
-  const unitLabel = (unit: string) => translateHeader(s.lang, unit);
   const [data, setData] = useState<PsJournalListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -750,46 +747,137 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
         className={`grid grid-cols-1 gap-2.5 ${showPlaceCard ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}
         data-testid="psj-summary-cards"
       >
-        {/* Card 1: Total Purchase Bills (Green) · Card 2: Total Sales Bills (Red) · Card 3: Remaining Stock (Blue) */}
-        <StockSummaryCard
-          tone="emerald"
-          icon={ShoppingCart}
-          title={s.t("card_purchase_bills", "Total Purchase Bills")}
-          badge={`${s.t("lbl_bills", "Bills")}: ${cards?.purchase.bills ?? 0}`}
-          qtyLabel={s.t("lbl_qty", "Qty")}
-          qty={<UnitQtyChips tone="emerald" qtyByUnit={cards?.purchase.qtyByUnit} unitLabel={unitLabel} />}
-          lines={[
-            { label: s.t("lbl_gross_wt_kg", "Gross Wt (Kg)"), value: fmtNum(cards?.purchase.grossKg ?? 0) },
-            { label: s.t("lbl_net_wt_kg", "Net Wt (Kg)"), value: fmtNum(cards?.purchase.netKg ?? 0) },
-          ]}
-          testId="psj-card-purchase"
-        />
-        <StockSummaryCard
-          tone="rose"
-          icon={ShoppingCart}
-          title={s.t("card_sales_bills", "Total Sales Bills")}
-          badge={`${s.t("lbl_bills", "Bills")}: ${cards?.sales.bills ?? 0}`}
-          qtyLabel={s.t("lbl_qty", "Qty")}
-          qty={<UnitQtyChips tone="rose" qtyByUnit={cards?.sales.qtyByUnit} unitLabel={unitLabel} />}
-          lines={[
-            { label: s.t("lbl_gross_wt_kg", "Gross Wt (Kg)"), value: fmtNum(cards?.sales.grossKg ?? 0) },
-            { label: s.t("lbl_net_wt_kg", "Net Wt (Kg)"), value: fmtNum(cards?.sales.netKg ?? 0) },
-          ]}
-          testId="psj-card-sales"
-        />
-        <StockSummaryCard
-          tone="blue"
-          icon={Boxes}
-          title={s.t("card_remaining_stock", "Remaining Stock")}
-          badge={`${s.t("lbl_lots", "Lots")}: ${cards?.balance.lots ?? 0}`}
-          qtyLabel={s.t("lbl_qty", "Qty")}
-          qty={<UnitQtyChips tone="blue" qtyByUnit={cards?.balance.qtyByUnit} unitLabel={unitLabel} />}
-          lines={[
-            { label: s.t("lbl_gross_wt_kg", "Gross Wt (Kg)"), value: fmtNum(cards?.balance.grossKg ?? 0), negative: (cards?.balance.grossKg ?? 0) < 0 },
-            { label: s.t("lbl_net_wt_kg", "Net Wt (Kg)"), value: fmtNum(cards?.balance.netKg ?? 0), negative: (cards?.balance.netKg ?? 0) < 0 },
-          ]}
-          testId="psj-card-balance"
-        />
+        {/* Card 1: Total Purchase Bills (Green) */}
+        <section className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/50 p-2.5 shadow-xs dark:border-emerald-900/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900">
+          <div className="flex items-center justify-between gap-2 border-b border-emerald-200/70 pb-1.5 dark:border-emerald-900/50">
+            <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300">
+              <ShoppingCart className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <h2 className="text-xs font-black">{s.t("card_purchase_bills", "Total Purchase Bills")}</h2>
+            </div>
+            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-black text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-200">
+              {s.t("lbl_bills", "Bills")}: {cards?.purchase.bills ?? 0}
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
+              <span className="mt-0.5 block font-mono text-xs font-black text-emerald-700 sm:text-sm dark:text-emerald-300" dir="ltr">
+                {formatUnitQty(cards?.purchase.qtyByUnit)}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">
+                {s.t("lbl_gross_wt_kg", "Gross Wt (Kg)")}
+              </span>
+              <span className="mt-0.5 block font-mono text-xs font-black text-emerald-800 sm:text-sm dark:text-emerald-200" dir="ltr">
+                {fmtNum(cards?.purchase.grossKg ?? 0)}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">
+                {s.t("lbl_net_wt_kg", "Net Wt (Kg)")}
+              </span>
+              <span className="mt-0.5 block font-mono text-xs font-black text-emerald-800 sm:text-sm dark:text-emerald-200" dir="ltr">
+                {fmtNum(cards?.purchase.netKg ?? 0)}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Card 2: Total Sales Bills (Red) */}
+        <section className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50/90 via-white to-rose-50/50 p-2.5 shadow-xs dark:border-rose-900/60 dark:from-rose-950/30 dark:via-slate-900 dark:to-slate-900">
+          <div className="flex items-center justify-between gap-2 border-b border-rose-200/70 pb-1.5 dark:border-rose-900/50">
+            <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
+              <ShoppingCart className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <h2 className="text-xs font-black">{s.t("card_sales_bills", "Total Sales Bills")}</h2>
+            </div>
+            <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-black text-rose-900 dark:bg-rose-900/60 dark:text-rose-200">
+              {s.t("lbl_bills", "Bills")}: {cards?.sales.bills ?? 0}
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
+              <span className="mt-0.5 block font-mono text-xs font-black text-rose-700 sm:text-sm dark:text-rose-300" dir="ltr">
+                {formatUnitQty(cards?.sales.qtyByUnit)}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">
+                {s.t("lbl_gross_wt_kg", "Gross Wt (Kg)")}
+              </span>
+              <span className="mt-0.5 block font-mono text-xs font-black text-rose-800 sm:text-sm dark:text-rose-200" dir="ltr">
+                {fmtNum(cards?.sales.grossKg ?? 0)}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">
+                {s.t("lbl_net_wt_kg", "Net Wt (Kg)")}
+              </span>
+              <span className="mt-0.5 block font-mono text-xs font-black text-rose-800 sm:text-sm dark:text-rose-200" dir="ltr">
+                {fmtNum(cards?.sales.netKg ?? 0)}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Card 3: Remaining Stock / Balance (Blue) */}
+        <section className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/50 p-2.5 shadow-xs dark:border-blue-900/60 dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900">
+          <div className="flex items-center justify-between gap-2 border-b border-blue-200/70 pb-1.5 dark:border-blue-900/50">
+            <div className="flex items-center gap-1.5 text-blue-800 dark:text-blue-300">
+              <Boxes className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <h2 className="text-xs font-black">{s.t("card_remaining_stock", "Remaining Stock")}</h2>
+            </div>
+            <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-black text-blue-900 dark:bg-blue-900/60 dark:text-blue-200">
+              {s.t("lbl_lots", "Lots")}: {cards?.balance.lots ?? 0}
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
+              <span
+                className={`mt-0.5 block font-mono text-xs font-black sm:text-sm ${
+                  hasNegativeUnit(cards?.balance.qtyByUnit)
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-blue-800 dark:text-blue-300"
+                }`}
+                dir="ltr"
+              >
+                {formatUnitQty(cards?.balance.qtyByUnit)}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">
+                {s.t("lbl_gross_wt_kg", "Gross Wt (Kg)")}
+              </span>
+              <span
+                className={`mt-0.5 block font-mono text-xs font-black sm:text-sm ${
+                  (cards?.balance.grossKg ?? 0) < 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-blue-900 dark:text-blue-200"
+                }`}
+                dir="ltr"
+              >
+                {fmtNum(cards?.balance.grossKg ?? 0)}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[9.5px] font-bold uppercase text-slate-500">
+                {s.t("lbl_net_wt_kg", "Net Wt (Kg)")}
+              </span>
+              <span
+                className={`mt-0.5 block font-mono text-xs font-black sm:text-sm ${
+                  (cards?.balance.netKg ?? 0) < 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-blue-900 dark:text-blue-200"
+                }`}
+                dir="ltr"
+              >
+                {fmtNum(cards?.balance.netKg ?? 0)}
+              </span>
+            </div>
+          </div>
+        </section>
 
         {/* Card 4: Clickable Country Stock Report (Super Admin) / Branch Stock Report (Country Admin) */}
         {showPlaceCard && (
@@ -833,64 +921,83 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
               </button>
             </div>
 
-            {/* No sideways scroll: each country / branch is one clickable item whose quantities wrap inside the card */}
-            <ul className="mt-2 max-h-[150px] min-w-0 space-y-1.5 overflow-y-auto overflow-x-hidden pe-0.5" role="list">
-              {placeCardRows.map((r) => {
-                const selected = isCountryCard
-                  ? Boolean(r.countryId && filters.countryId === r.countryId)
-                  : Boolean(r.branchId && filters.branchId?.replace(/^(city:|main:)/, "") === r.branchId);
-                const place = isCountryCard ? r.countryName : r.branchName;
-                return (
-                  <li key={r.key}>
-                    <button
-                      type="button"
-                      data-testid="psj-country-card-row"
-                      aria-pressed={selected}
-                      onClick={() => {
-                        if (isCountryCard) {
-                          if (!r.countryId) return;
-                          setFilters((prev) => ({
-                            ...prev,
-                            countryId: prev.countryId === r.countryId ? undefined : (r.countryId ?? undefined),
-                            branchId: undefined,
-                          }));
-                        } else {
-                          if (!r.branchId) return;
-                          const nextVal = `city:${r.branchId}`;
-                          setFilters((prev) => ({
-                            ...prev,
-                            branchId:
-                              prev.branchId?.replace(/^(city:|main:)/, "") === r.branchId ? undefined : nextVal,
-                          }));
-                        }
-                        setPage(1);
-                      }}
-                      className={`w-full min-w-0 rounded-lg border px-2 py-1.5 text-start transition ${
-                        selected
-                          ? "border-indigo-400 bg-indigo-50 ring-2 ring-indigo-400/25 dark:border-indigo-600 dark:bg-indigo-950/50"
-                          : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
-                      }`}
-                    >
-                      <span className="block text-[11px] font-black text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100">
-                        <SavedText value={place} lang={s.lang} kind="name" fallback="—" />
-                      </span>
-                      <span className="mt-1 flex flex-col gap-1 text-[10px]">
-                        {([
-                          ["col_p_qty", "P Qty", r.pQtyByUnit, "emerald", "text-emerald-700 dark:text-emerald-300"],
-                          ["col_s_qty", "S Qty", r.sQtyByUnit, "rose", "text-rose-700 dark:text-rose-300"],
-                          ["col_bal_qty", "Bal Qty", r.balQtyByUnit, "blue", "text-blue-700 dark:text-blue-300"],
-                        ] as const).map(([key, fallback, qty, tone, color]) => (
-                          <span key={key} className="flex min-w-0 items-start gap-1.5">
-                            <span className={`w-14 shrink-0 pt-0.5 font-bold ${color}`}>{s.t(key, fallback)}:</span>
-                            <UnitQtyChips tone={tone} qtyByUnit={qty} unitLabel={unitLabel} />
-                          </span>
-                        ))}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="mt-1.5 max-h-[96px] overflow-y-auto">
+              <table className="w-full border-collapse text-[10px]">
+                <thead>
+                  <tr className="divide-x divide-slate-200 border-b border-slate-200 bg-slate-100/90 text-[9px] font-black uppercase text-slate-600 dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    <th className="px-1.5 py-1 text-start">
+                      {isCountryCard ? s.t("f_country", "Country") : s.t("f_branch", "Branch")}
+                    </th>
+                    <th className="px-1.5 py-1 text-end text-emerald-800 dark:text-emerald-300">
+                      {s.t("col_p_qty", "P Qty")}
+                    </th>
+                    <th className="px-1.5 py-1 text-end text-rose-800 dark:text-rose-300">
+                      {s.t("col_s_qty", "S Qty")}
+                    </th>
+                    <th className="px-1.5 py-1 text-end text-blue-800 dark:text-blue-300">
+                      {s.t("col_bal_qty", "Bal Qty")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {placeCardRows.map((r) => {
+                    const selected = isCountryCard
+                      ? Boolean(r.countryId && filters.countryId === r.countryId)
+                      : Boolean(r.branchId && filters.branchId?.replace(/^(city:|main:)/, "") === r.branchId);
+                    return (
+                      <tr
+                        key={r.key}
+                        data-testid="psj-country-card-row"
+                        onClick={() => {
+                          if (isCountryCard) {
+                            if (!r.countryId) return;
+                            setFilters((prev) => ({
+                              ...prev,
+                              countryId: prev.countryId === r.countryId ? undefined : (r.countryId ?? undefined),
+                              branchId: undefined,
+                            }));
+                          } else {
+                            if (!r.branchId) return;
+                            const nextVal = `city:${r.branchId}`;
+                            setFilters((prev) => ({
+                              ...prev,
+                              branchId:
+                                prev.branchId?.replace(/^(city:|main:)/, "") === r.branchId ? undefined : nextVal,
+                            }));
+                          }
+                          setPage(1);
+                        }}
+                        className={`cursor-pointer divide-x divide-slate-200 transition dark:divide-slate-800 ${
+                          selected
+                            ? "bg-indigo-100/90 font-black text-indigo-950 dark:bg-indigo-900/50 dark:text-white"
+                            : "hover:bg-indigo-50/60 dark:hover:bg-slate-800/60"
+                        }`}
+                      >
+                        <td className="max-w-[110px] truncate px-1.5 py-1 font-bold">
+                          {isCountryCard ? r.countryName : r.branchName}
+                        </td>
+                        <td className="whitespace-nowrap px-1.5 py-1 text-end font-mono font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">
+                          {formatUnitQty(r.pQtyByUnit)}
+                        </td>
+                        <td className="whitespace-nowrap px-1.5 py-1 text-end font-mono font-bold text-rose-700 dark:text-rose-300" dir="ltr">
+                          {formatUnitQty(r.sQtyByUnit)}
+                        </td>
+                        <td
+                          className={`whitespace-nowrap px-1.5 py-1 text-end font-mono font-black ${
+                            hasNegativeUnit(r.balQtyByUnit)
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-blue-700 dark:text-blue-300"
+                          }`}
+                          dir="ltr"
+                        >
+                          {formatUnitQty(r.balQtyByUnit)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </section>
         )}
       </div>
