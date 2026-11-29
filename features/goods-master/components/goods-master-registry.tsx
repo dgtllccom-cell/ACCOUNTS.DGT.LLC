@@ -209,8 +209,6 @@ export function GoodsMasterRegistry() {
     chsCode: "",
     category: "Dry Fruits",
     description: "",
-    originCountry: "",
-    originCountryId: "",
     isActive: true,
   });
 
@@ -385,8 +383,6 @@ export function GoodsMasterRegistry() {
       category: "Dry Fruits",
       description: "",
       // No default origin: the registry note says origin is chosen per transaction, not locked to the master.
-      originCountry: "",
-      originCountryId: "",
       isActive: true,
     });
     setIsMasterModalOpen(true);
@@ -402,8 +398,6 @@ export function GoodsMasterRegistry() {
       chsCode: item.chs_code,
       category: item.category || "Dry Fruits",
       description: item.extra_details || "",
-      originCountry: item.origin_country || "",
-      originCountryId: item.origin_country_id || "",
       isActive: item.is_active,
     });
     loadGoodsParameters(item);
@@ -444,8 +438,6 @@ export function GoodsMasterRegistry() {
           name: masterForm.name.trim(),
           chsCode: masterForm.chsCode.trim().toUpperCase(),
           category: masterForm.category.trim() || null,
-          originCountry: masterForm.originCountry.trim() || null,
-          originCountryId: masterForm.originCountryId || null,
           extraDetails: masterForm.description.trim() || null,
           isActive: masterForm.isActive,
         });
@@ -457,7 +449,6 @@ export function GoodsMasterRegistry() {
           name: masterForm.name.trim(),
           chs_code: masterForm.chsCode.trim().toUpperCase(),
           category: masterForm.category.trim(),
-          origin_country: masterForm.originCountry.trim(),
           extra_details: masterForm.description.trim(),
           is_active: masterForm.isActive,
         };
@@ -470,8 +461,6 @@ export function GoodsMasterRegistry() {
           name: masterForm.name.trim(),
           chsCode: masterForm.chsCode.trim().toUpperCase(),
           category: masterForm.category.trim() || "Dry Fruits",
-          originCountry: masterForm.originCountry.trim() || null,
-          originCountryId: masterForm.originCountryId || null,
           extraDetails: masterForm.description.trim() || null,
           isActive: masterForm.isActive,
         });
@@ -484,8 +473,8 @@ export function GoodsMasterRegistry() {
           name: masterForm.name.trim(),
           chs_code: masterForm.chsCode.trim().toUpperCase(),
           category: masterForm.category.trim(),
-          origin_country: masterForm.originCountry.trim(),
-          origin_country_id: masterForm.originCountryId || null,
+          origin_country: "",
+          origin_country_id: null,
           is_active: true,
           created_at: new Date().toISOString(),
           variations: [],
