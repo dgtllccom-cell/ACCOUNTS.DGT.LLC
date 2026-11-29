@@ -33,22 +33,22 @@ export const VALUE_TRANSLATIONS: Record<string, Row> = {
   "IN TRANSIT (EXPORT)": { ur: "ٹرانزٹ میں (برآمد)", ar: "قيد النقل (تصدير)", fa: "در حال ترانزیت (صادرات)", ps: "په لېږد کې (صادرات)" },
   "IN TRANSIT": { ur: "ٹرانزٹ میں", ar: "قيد النقل", fa: "در حال ترانزیت", ps: "په لېږد کې" },
   "DISPATCHED": { ur: "روانہ کر دیا گیا", ar: "تم الشحن", fa: "ارسال شد", ps: "لېږل شوی" },
-  "ADVANCE PAYMENT": { ur: "ایڈوانس ادائیگی", ar: "دفعة مقدمة", fa: "پیش‌پرداخت", ps: "پیشکي تادیه" },
+  "ADVANCE PAYMENT": { ur: "پیشگی ادائیگی", ar: "الدفعة المقدمة", fa: "پیش‌پرداخت", ps: "مخکینۍ تادیه" },
   "BY SEA": { ur: "بذریعہ سمندر", ar: "عن طريق البحر", fa: "از طریق دریا", ps: "د سمندر له لارې" },
   "UNPAID": { ur: "غیر ادا شدہ", ar: "غير مدفوع", fa: "پرداخت‌نشده", ps: "نه تادیه شوی" },
   "STANDARD": { ur: "معیاری", ar: "قياسي", fa: "استاندارد", ps: "معیاري" },
   "DOCUMENTATION": { ur: "دستاویزات", ar: "التوثيق", fa: "مستندسازی", ps: "اسنادونه" },
-  "DELIVERED": { ur: "پہنچا دیا گیا", ar: "تم التسليم", fa: "تحویل شد", ps: "سل شوی" },
-  "DELIVERED / COMPLETED": { ur: "پہنچا دیا / مکمل", ar: "تم التسليم / مكتمل", fa: "تحویل شد / تکمیل", ps: "سل شوی / بشپړ" },
-  "CUSTOMS CLEARANCE": { ur: "کسٹمز کلیئرنس", ar: "التخليص الجمركي", fa: "ترخیص گمرکی", ps: "ګمرکي پاکول" },
+  "DELIVERED": { ur: "پہنچا دیا گیا", ar: "تم التسليم", fa: "تحویل شد", ps: "سپارل شوی" },
+  "DELIVERED / COMPLETED": { ur: "پہنچا دیا گیا / مکمل", ar: "تم التسليم / مكتمل", fa: "تحویل شد / تکمیل شد", ps: "سپارل شوی / بشپړ شوی" },
+  "CUSTOMS CLEARANCE": { ur: "کسٹمز کلیئرنس", ar: "التخليص الجمركي", fa: "ترخیص گمرکی", ps: "ګمرکي تصفیه" },
   "BOOKING CREATED": { ur: "بکنگ بن گئی", ar: "تم إنشاء الحجز", fa: "رزرو ایجاد شد", ps: "بکنګ جوړ شو" },
   "ACCEPTED": { ur: "قبول شدہ", ar: "مقبول", fa: "پذیرفته شد", ps: "منل شوی" },
-  "INVOICE PAYMENT": { ur: "انوائس ادائیگی", ar: "دفع الفاتورة", fa: "پرداخت فاکتور", ps: "د رسید تادیه" },
+  "INVOICE PAYMENT": { ur: "انوائس کی ادائیگی", ar: "دفع الفاتورة", fa: "پرداخت فاکتور", ps: "د بل تادیه" },
 
   // ── Next-step labels (badges) ────────────────────────────────────────────
-  "INVOICE PAYMENT HUA": { ur: "انوائس ادائیگی ہو گئی", ar: "تم دفع الفاتورة", fa: "پرداخت فاکتور انجام شد", ps: "د رسید تادیه وشوه" },
-  "INVOICE PAYMENT PENDING": { ur: "انوائس ادائیگی باقی", ar: "دفع الفاتورة معلق", fa: "پرداخت فاکتور در انتظار", ps: "د رسید تادیه پاتې" },
-  "REMAINING PAYMENT": { ur: "باقی ادائیگی", ar: "الدفعة المتبقية", fa: "پرداخت باقی‌مانده", ps: "پاتې تادیه" },
+  "INVOICE PAID": { ur: "انوائس ادا ہو گئی", ar: "تم دفع الفاتورة", fa: "فاکتور پرداخت شد", ps: "د بل پیسې ورکړل شوې" },
+  "INVOICE PAYMENT PENDING": { ur: "انوائس کی ادائیگی زیرِ التوا ہے", ar: "دفع الفاتورة قيد الانتظار", fa: "در انتظار پرداخت فاکتور", ps: "د بل تادیه پاتې ده" },
+  "REMAINING PAYMENT": { ur: "بقیہ ادائیگی", ar: "الدفعة المتبقية", fa: "پرداخت باقی‌مانده", ps: "پاتې تادیه" },
   "DISPATCH": { ur: "روانگی", ar: "الإرسال", fa: "ارسال", ps: "لېږل" },
 
   // ── Shipment types ───────────────────────────────────────────────────────
@@ -60,10 +60,10 @@ export const VALUE_TRANSLATIONS: Record<string, Row> = {
   "WAREHOUSE STAFF": { ur: "گودام عملہ", ar: "موظفو المستودع", fa: "کارکنان انبار", ps: "د ګودام کارکوونکي" },
   "LOADER OPERATOR": { ur: "لوڈر آپریٹر", ar: "مشغل التحميل", fa: "اپراتور بارگیری", ps: "د بارولو چلوونکی" },
   "LOGISTICS TEAM": { ur: "لاجسٹکس ٹیم", ar: "فريق اللوجستيات", fa: "تیم لجستیک", ps: "د لوژستیک ټیم" },
-  "EXPORT DEPT": { ur: "برآمد شعبہ", ar: "قسم التصدير", fa: "بخش صادرات", ps: "د صادراتو څانګه" },
-  "CLEARING AGENT": { ur: "کلیئرنگ ایجنٹ", ar: "وكيل التخليص", fa: "نماینده ترخیص", ps: "د پاکولو ایجنټ" },
+  "EXPORT DEPT": { ur: "شعبۂ برآمدات", ar: "قسم التصدير", fa: "بخش صادرات", ps: "د صادراتو څانګه" },
+  "CLEARING AGENT": { ur: "کسٹمز کلیئرنگ ایجنٹ", ar: "مخلص جمركي", fa: "کارگزار ترخیص گمرکی", ps: "د ګمرکي تصفیې استازی" },
   "CUSTOMS AGENT": { ur: "کسٹمز ایجنٹ", ar: "وكيل الجمارك", fa: "نماینده گمرک", ps: "د ګمرک ایجنټ" },
-  "DELIVERY TEAM": { ur: "ڈیلیوری ٹیم", ar: "فريق التسليم", fa: "تیم تحویل", ps: "د سلولو ټیم" },
+  "DELIVERY TEAM": { ur: "ڈیلیوری ٹیم", ar: "فريق التسليم", fa: "تیم تحویل", ps: "د سپارلو ډله" },
   "ACCOUNTANT A/C": { ur: "اکاؤنٹنٹ", ar: "المحاسب", fa: "حسابدار", ps: "محاسب" },
   "SUPER ADMIN": { ur: "سپر ایڈمن", ar: "المشرف العام", fa: "مدیر ارشد", ps: "سوپر اډمین" },
   "SUPER ADMIN WORKSPACE": { ur: "سپر ایڈمن ورک اسپیس", ar: "مساحة عمل المشرف العام", fa: "فضای کاری مدیر ارشد", ps: "د سوپر اډمین کاري ځای" },
@@ -77,7 +77,7 @@ export const VALUE_TRANSLATIONS: Record<string, Row> = {
   // ── Quantity units & common trade brands ─────────────────────────────────
   "BAGS": { ur: "تھیلے", ar: "أكياس", fa: "کیسه‌ها", ps: "بوجۍ" },
   "BAG": { ur: "تھیلا", ar: "كيس", fa: "کیسه", ps: "بوجۍ" },
-  "BOX": { ur: "بوکس", ar: "بوکس", fa: "بوکس", ps: "بوکس" },
+  "BOX": { ur: "ڈبہ", ar: "صندوق", fa: "جعبه", ps: "بکس" },
   "BOXES": { ur: "ڈبے", ar: "صناديق", fa: "جعبه‌ها", ps: "بکسونه" },
   "CARTON": { ur: "کارٹن", ar: "كرتون", fa: "کارتن", ps: "کارتن" },
   "CARTONS": { ur: "کارٹن", ar: "كراتين", fa: "کارتن‌ها", ps: "کارتنونه" },
@@ -155,13 +155,13 @@ export const VALUE_TRANSLATIONS: Record<string, Row> = {
   "CR": { ur: "جمع", ar: "دائن", fa: "بستانکار", ps: "جمع" },
   "ACTIVE": { ur: "فعال", ar: "نشط", fa: "فعال", ps: "فعال" },
   "INACTIVE": { ur: "غیر فعال", ar: "غير نشط", fa: "غیرفعال", ps: "غیرفعال" },
-  "RECEIVABLE": { ur: "قابل وصول", ar: "مستحق القبض", fa: "دریافتنی", ps: "د ترلاسه وړ" },
+  "RECEIVABLE": { ur: "قابل وصول", ar: "مستحق القبض", fa: "دریافتنی", ps: "د ترلاسه کولو وړ" },
   "PAYABLE": { ur: "قابل ادائیگی", ar: "مستحق الدفع", fa: "پرداختنی", ps: "د ورکړې وړ" },
   "NORMAL ACCOUNT": { ur: "عام اکاؤنٹ", ar: "حساب عادي", fa: "حساب عادی", ps: "عادي حساب" },
   "CENTRAL ACCOUNT": { ur: "مرکزی اکاؤنٹ", ar: "حساب مركزي", fa: "حساب مرکزی", ps: "مرکزي حساب" },
   "ROZNAMCHA": { ur: "روزنامچہ", ar: "دفتر اليومية", fa: "روزنامچه", ps: "روزنامچه" },
-  "OPENING BALANCE": { ur: "ابتدائی بیلنس", ar: "الرصيد الافتتاحي", fa: "مانده اولیه", ps: "پرانستی بیلانس" },
-  "CLOSING BALANCE": { ur: "اختتامی بیلنس", ar: "الرصيد الختامي", fa: "مانده پایانی", ps: "پای بیلانس" },
+  "OPENING BALANCE": { ur: "ابتدائی بیلنس", ar: "الرصيد الافتتاحي", fa: "مانده اول دوره", ps: "پیلنی بیلانس" },
+  "CLOSING BALANCE": { ur: "اختتامی بیلنس", ar: "الرصيد الختامي", fa: "مانده پایان دوره", ps: "وروستی بیلانس" },
   "OVERDUE": { ur: "زائد المیعاد", ar: "متأخر", fa: "سررسیدگذشته", ps: "له نېټې تېر" },
   "GENERAL": { ur: "عام", ar: "عام", fa: "عمومی", ps: "عمومي" },
   "ZERO": { ur: "صفر", ar: "صفر", fa: "صفر", ps: "صفر" },
@@ -197,7 +197,8 @@ export function translateValue(
   lang: SupportedLanguage | string | null | undefined,
   value: string | null | undefined
 ): string {
-  const original = value ?? "";
+  const rawValue = value ?? "";
+  const original = normalize(rawValue) === "INVOICE PAYMENT HUA" ? "Invoice Paid" : rawValue;
   if (!original.trim()) return original;
   const code = (lang || "en") as string;
   // A value saved in Urdu / Pashto / Persian / Arabic (a status, type or term typed or picked in that language) is looked up in the
