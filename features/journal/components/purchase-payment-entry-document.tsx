@@ -287,7 +287,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
             <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
             {tt("btn_back", "Back to Register")}
           </button>
-          <button type="button" onClick={p.onNewPayment} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-800 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <button type="button" data-testid="ppe-new-payment" onClick={p.onNewPayment} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-800 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
             <Plus className="h-3.5 w-3.5" aria-hidden />
             {tt("btn_new_payment", "New Payment")}
           </button>
@@ -398,6 +398,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
             key={tab.key}
             type="button"
             role="tab"
+            data-testid={`ppe-tab-${tab.key}`}
             aria-selected={activeTab === tab.key}
             onClick={() => setActiveTab(tab.key)}
             className={cn(

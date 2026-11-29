@@ -456,15 +456,17 @@ export async function POST(request: Request) {
       smtpPass: encryptedSmtpPass
     } : {};
 
-    await linkEmailAccount({
-      countryId: parsed.data.countryId,
-      countryBranchId: parsed.data.countryBranchId,
-      cityBranchId: insertedId,
-      scope: "city_branch",
-      displayName: parsed.data.name.trim(),
-      emailAddress: parsed.data.email ?? undefined,
-      settings: emailSettings
-    });
+    if (parsed.data.email) {
+      await linkEmailAccount({
+        countryId: parsed.data.countryId,
+        countryBranchId: parsed.data.countryBranchId,
+        cityBranchId: insertedId,
+        scope: "city_branch",
+        displayName: parsed.data.name.trim(),
+        emailAddress: parsed.data.email,
+        settings: emailSettings
+      });
+    }
 
     if (parsed.data.whatsappConfig?.whatsappNumber && parsed.data.whatsappConfig?.phoneNumberId) {
       const encryptedAccessToken = parsed.data.whatsappConfig.accessToken
@@ -810,15 +812,17 @@ export async function PUT(request: Request) {
       smtpPass: encryptedSmtpPass
     } : {};
 
-    await linkEmailAccount({
-      countryId: parsed.data.countryId,
-      countryBranchId: parsed.data.countryBranchId,
-      cityBranchId: id,
-      scope: "city_branch",
-      displayName: parsed.data.name.trim(),
-      emailAddress: parsed.data.email ?? undefined,
-      settings: emailSettings
-    });
+    if (parsed.data.email) {
+      await linkEmailAccount({
+        countryId: parsed.data.countryId,
+        countryBranchId: parsed.data.countryBranchId,
+        cityBranchId: id,
+        scope: "city_branch",
+        displayName: parsed.data.name.trim(),
+        emailAddress: parsed.data.email,
+        settings: emailSettings
+      });
+    }
 
     if (parsed.data.whatsappConfig?.whatsappNumber && parsed.data.whatsappConfig?.phoneNumberId) {
       const encryptedAccessToken = parsed.data.whatsappConfig.accessToken

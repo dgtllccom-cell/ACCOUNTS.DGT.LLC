@@ -310,13 +310,15 @@ export async function POST(request: Request) {
     }).catch(() => {});
 
     // Link/Upsert central email account
-    await linkEmailAccount({
-      countryId: parsed.data.countryId,
-      countryBranchId: insertedId,
-      scope: "country_branch",
-      displayName: parsed.data.name.trim(),
-      emailAddress: parsed.data.email ?? undefined
-    });
+    if (parsed.data.email) {
+      await linkEmailAccount({
+        countryId: parsed.data.countryId,
+        countryBranchId: insertedId,
+        scope: "country_branch",
+        displayName: parsed.data.name.trim(),
+        emailAddress: parsed.data.email
+      });
+    }
 
     await auditApiAction(request as any, {
       action: "country_branches.create.api",
@@ -506,13 +508,15 @@ export async function PUT(request: Request) {
     }
 
     // Link/Upsert central email account
-    await linkEmailAccount({
-      countryId: parsed.data.countryId,
-      countryBranchId: id,
-      scope: "country_branch",
-      displayName: parsed.data.name.trim(),
-      emailAddress: parsed.data.email ?? undefined
-    });
+    if (parsed.data.email) {
+      await linkEmailAccount({
+        countryId: parsed.data.countryId,
+        countryBranchId: id,
+        scope: "country_branch",
+        displayName: parsed.data.name.trim(),
+        emailAddress: parsed.data.email
+      });
+    }
 
     await auditApiAction(request as any, {
       action: "country_branches.update.api",
