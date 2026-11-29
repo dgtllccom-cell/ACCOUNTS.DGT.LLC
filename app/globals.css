@@ -365,19 +365,18 @@ body {
 
 /* ── Enterprise SaaS Typography & Font Engine (Zoho / Stripe Quality) ── */
 /* ONE place for the per-language font: every RTL rule below reads var(--font-arabic).
-   Urdu: Jameel Noori Nastaleeq when installed on the device (the usual Urdu font in Pakistan), else the open-licence
-   Noto Nastaliq Urdu web font. Arabic: Cairo. Farsi: Vazirmatn. Pashto: Noto Sans Arabic (complete Pashto letters
-   ټ ډ ړ ږ ښ ګ ڼ ې ۍ). All web fonts are requested once in app/layout.tsx; a browser downloads only the face it uses. */
+   Urdu: Inter first (digits/amounts/codes render like EN), then Jameel Noori Nastaleeq for Nastaliq prose.
+   Arabic: Cairo. Farsi: Vazirmatn. Pashto: Noto Sans Arabic (complete Pashto letters ټ ډ ړ ږ ښ ګ ڼ ې ۍ).
+   --font-urdu-ui: Inter-first stack for inputs/tables/nav so amounts stay in Latin digits on Urdu pages. */
 :root {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-arabic: "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-urdu-ui: "Inter", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
 }
-html:lang(ur) { --font-arabic: "Jameel Noori Nastaleeq", "Jameel Noori Nastaleeq Kasheeda", "Noto Nastaliq Urdu", "Noto Sans Arabic", "Segoe UI", Tahoma, serif; }
-html:lang(ar) { --font-arabic: "Cairo", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
-html:lang(fa) { --font-arabic: "Vazirmatn", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
-html:lang(ps) { --font-arabic: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
-/* Nastaleeq is a tall, sloping script: give its lines room so stacked letters do not touch the next line. */
-html:lang(ur) body { line-height: 1.8; }
+html:lang(ur) { --font-arabic: "Inter", "Jameel Noori Nastaleeq", "Jameel Noori Nastaleeq Kasheeda", "Noto Nastaliq Urdu", "Noto Sans Arabic", serif; }
+html:lang(ar) { --font-arabic: "Inter", "Cairo", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+html:lang(fa) { --font-arabic: "Inter", "Vazirmatn", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+html:lang(ps) { --font-arabic: "Inter", "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
 
 html {
   font-family: var(--font-sans);
@@ -405,17 +404,59 @@ html[dir="rtl"],
 }
 
 html[dir="rtl"] body,
-html[dir="rtl"] input,
-html[dir="rtl"] textarea,
-html[dir="rtl"] select,
-html[dir="rtl"] button,
-html[dir="rtl"] table,
-html[dir="rtl"] th,
-html[dir="rtl"] td,
 html[dir="rtl"] span,
-html[dir="rtl"] p,
 html[dir="rtl"] div {
   font-family: var(--font-arabic);
+}
+
+/* Urdu prose: Nastaleeq for content text (tall script needs room) */
+html:lang(ur) p,
+html:lang(ur) label,
+html:lang(ur) li,
+html:lang(ur) h1,
+html:lang(ur) h2,
+html:lang(ur) h3,
+html:lang(ur) h4,
+html:lang(ur) h5,
+html:lang(ur) h6 {
+  font-family: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "Noto Sans Arabic", serif;
+  line-height: 1.9;
+}
+
+/* Urdu UI chrome: Inter-first so amounts, codes and English words render like the EN UI */
+html:lang(ur) input,
+html:lang(ur) select,
+html:lang(ur) textarea,
+html:lang(ur) button,
+html:lang(ur) table,
+html:lang(ur) th,
+html:lang(ur) td,
+html:lang(ur) nav,
+html:lang(ur) aside,
+html:lang(ur) .badge,
+html:lang(ur) [role="button"],
+html:lang(ur) [role="tab"],
+html:lang(ur) [role="menuitem"],
+html:lang(ur) [role="option"],
+html:lang(ur) [role="combobox"],
+html:lang(ur) .text-xs {
+  font-family: var(--font-urdu-ui);
+}
+
+/* RTL table cells: tabular-nums so amounts align in columns */
+html[dir="rtl"] td,
+html[dir="rtl"] th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* RTL typed inputs stay LTR for email/URL/tel/password/number */
+html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="url"],
+html[dir="rtl"] input[type="tel"],
+html[dir="rtl"] input[type="password"],
+html[dir="rtl"] input[type="number"] {
+  direction: ltr;
+  text-align: start;
 }
 
 /* ── Optimized SaaS Display Scaling for 13-inch and Compact Laptops (1024px – 1440px) ── */
@@ -438,11 +479,6 @@ html[dir="rtl"] div {
     font-size: 15px;
   }
 }
-
-/* Urdu (Nastaleeq) has a small x-height: the same px size reads about 2px smaller than Latin, so Urdu gets ~7% more at every breakpoint. */
-@media screen and (min-width: 1024px) and (max-width: 1440px) { html:lang(ur) { font-size: 14.5px; } }
-@media screen and (min-width: 1441px) { html:lang(ur) { font-size: 16px; } }
-@media screen and (max-width: 1023px) { html:lang(ur) { font-size: 16px; } }
 
 .erp-report-shell {
   background: white;
