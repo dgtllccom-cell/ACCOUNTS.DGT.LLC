@@ -2570,10 +2570,11 @@ function emptyReviewedReceipt(orderId = "") {
     bank: { id: "", label: "", account: "", mode: "" } };
 }
 
-export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoiceReceipt }: {
+export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoiceReceipt, initialSource = "all" }: {
   mode?: PaymentMode;
   receiptQueue?: SalesReceiptQueue;
   invoiceReceipt?: { orderId: string; invoiceId: string };
+  initialSource?: "all" | "sales_booking" | "local_sales";
 }) {
   const router = useRouter();
   const activeMode: PaymentMode = mode === "charges" ? "credit" : mode;
@@ -2601,7 +2602,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       document.getElementById("ledger-cash-entry-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 250);
   };
-  const [sourceFilter, setSourceFilter] = useState<"all" | "sales_booking" | "local_sales">("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "sales_booking" | "local_sales">(initialSource);
   const [query, setQuery] = useState("");
   const [draftFilter, setDraftFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");

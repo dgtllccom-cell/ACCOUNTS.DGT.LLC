@@ -272,28 +272,66 @@ export const sidebarTree: SidebarNode[] = [
         roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"],
         children: [
           {
-            key: "purchase-order-payment-advance",
-            labelKey: "nav.purchase_order_payment_advance",
-            href: "/dashboard/journal/purchase-order-payment/advance" as Route,
-            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+            key: "purchase-booking-payments",
+            labelKey: "nav.purchase_booking_payments",
+            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"],
+            children: [
+              {
+                key: "purchase-booking-payment-advance",
+                labelKey: "nav.purchase_order_payment_advance",
+                href: "/dashboard/journal/purchase-order-payment/advance?source=booking" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "purchase-booking-payment-remaining",
+                labelKey: "nav.purchase_order_payment_remaining",
+                href: "/dashboard/journal/purchase-order-payment/remaining?source=booking" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "purchase-booking-payment-charges",
+                labelKey: "nav.purchase_order_payment_charges",
+                href: "/dashboard/journal/purchase-order-payment/charges?source=booking" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "purchase-booking-payment-history",
+                labelKey: "nav.purchase_order_payment_history",
+                href: "/dashboard/journal/purchase-order-payment/history?source=booking" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              }
+            ]
           },
           {
-            key: "purchase-order-payment-remaining",
-            labelKey: "nav.purchase_order_payment_remaining",
-            href: "/dashboard/journal/purchase-order-payment/remaining" as Route,
-            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
-          },
-          {
-            key: "purchase-order-payment-charges",
-            labelKey: "nav.purchase_order_payment_charges",
-            href: "/dashboard/journal/purchase-order-payment/charges" as Route,
-            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
-          },
-          {
-            key: "purchase-order-payment-history",
-            labelKey: "nav.purchase_order_payment_history",
-            href: "/dashboard/journal/purchase-order-payment/history" as Route,
-            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+            key: "local-purchase-payments",
+            labelKey: "nav.local_purchase_payments",
+            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"],
+            children: [
+              {
+                key: "local-purchase-payment-advance",
+                labelKey: "nav.purchase_order_payment_advance",
+                href: "/dashboard/journal/purchase-order-payment/advance?source=local" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "local-purchase-payment-remaining",
+                labelKey: "nav.purchase_order_payment_remaining",
+                href: "/dashboard/journal/purchase-order-payment/remaining?source=local" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "local-purchase-payment-charges",
+                labelKey: "nav.purchase_order_payment_charges",
+                href: "/dashboard/journal/purchase-order-payment/charges?source=local" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "local-purchase-payment-history",
+                labelKey: "nav.purchase_order_payment_history",
+                href: "/dashboard/journal/purchase-order-payment/history?source=local" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              }
+            ]
           }
         ]
       },
@@ -304,28 +342,66 @@ export const sidebarTree: SidebarNode[] = [
         roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"],
         children: [
           {
-            key: "sales-order-payment-advance",
-            labelKey: "nav.sales_order_payment_advance",
-            href: "/dashboard/journal/sales-order-payment/advance" as Route,
-            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+            key: "sales-booking-payments",
+            labelKey: "nav.sales_booking_payments",
+            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"],
+            children: [
+              {
+                key: "sales-booking-payment-advance",
+                labelKey: "nav.sales_order_payment_advance",
+                href: "/dashboard/journal/sales-order-payment/advance?source=booking" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "sales-booking-payment-remaining",
+                labelKey: "nav.sales_order_payment_remaining",
+                href: "/dashboard/journal/sales-order-payment/remaining?source=booking" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "sales-booking-payment-charges",
+                labelKey: "nav.sales_order_payment_charges",
+                href: "/dashboard/journal/sales-order-payment/charges?source=booking" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "sales-booking-payment-history",
+                labelKey: "nav.sales_order_payment_history",
+                href: "/dashboard/journal/sales-order-payment/history?source=booking" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              }
+            ]
           },
           {
-            key: "sales-order-payment-remaining",
-            labelKey: "nav.sales_order_payment_remaining",
-            href: "/dashboard/journal/sales-order-payment/remaining" as Route,
-            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
-          },
-          {
-            key: "sales-order-payment-charges",
-            labelKey: "nav.sales_order_payment_charges",
-            href: "/dashboard/journal/sales-order-payment/charges" as Route,
-            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
-          },
-          {
-            key: "sales-order-payment-history",
-            labelKey: "nav.sales_order_payment_history",
-            href: "/dashboard/journal/sales-order-payment/history" as Route,
-            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+            key: "local-sales-payments",
+            labelKey: "nav.local_sales_payments",
+            roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"],
+            children: [
+              {
+                key: "local-sales-payment-advance",
+                labelKey: "nav.sales_order_payment_advance",
+                href: "/dashboard/journal/sales-order-payment/advance?source=local" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "local-sales-payment-remaining",
+                labelKey: "nav.sales_order_payment_remaining",
+                href: "/dashboard/journal/sales-order-payment/remaining?source=local" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "local-sales-payment-charges",
+                labelKey: "nav.sales_order_payment_charges",
+                href: "/dashboard/journal/sales-order-payment/charges?source=local" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              },
+              {
+                key: "local-sales-payment-history",
+                labelKey: "nav.sales_order_payment_history",
+                href: "/dashboard/journal/sales-order-payment/history?source=local" as Route,
+                roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant", "cashier"]
+              }
+            ]
           }
         ]
       },

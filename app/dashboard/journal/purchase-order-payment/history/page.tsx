@@ -5,12 +5,18 @@ import { t } from "@/lib/i18n/ui";
 
 export const metadata = { title: "Journal — Purchase Order Payment — History" };
 
+function parseSource(source?: string): "all" | "purchase_booking" | "local_purchase" {
+  if (source === "booking") return "purchase_booking";
+  if (source === "local") return "local_purchase";
+  return "all";
+}
 
-export default async function PurchaseOrderPaymentHistoryPage() {
+export default async function PurchaseOrderPaymentHistoryPage({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
   const lang = await getRequestLanguage();
+  const params = await searchParams;
   return (
     <Suspense fallback={<div className="p-6 text-xs font-semibold text-slate-500">{t(lang, "pojp.loading_history", "Loading Payment History Journal...")}</div>}>
-      <PurchaseOrderPaymentJournal mode="history" paymentPage />
+      <PurchaseOrderPaymentJournal mode="history" paymentPage initialSource={parseSource(params.source)} />
     </Suspense>
   );
 }
