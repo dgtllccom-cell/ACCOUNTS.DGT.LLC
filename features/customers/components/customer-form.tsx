@@ -125,6 +125,8 @@ export function CustomerForm({
   const [address, setAddress] = useState("");
   const [cityCode, setCityCode] = useState("");
   const autoCityCode = useRef("");
+  const [postalCode, setPostalCode] = useState("");
+  const autoPostalCode = useRef("");
 
   // Dynamic Contacts List
   const [contacts, setContacts] = useState<Array<{ type: string; value: string }>>([
@@ -226,6 +228,10 @@ export function CustomerForm({
               if (parsed.cityCode) {
                 autoCityCode.current = "";
                 setCityCode(parsed.cityCode);
+              }
+              if (parsed.postalCode) {
+                autoPostalCode.current = "";
+                setPostalCode(parsed.postalCode);
               }
               if (parsed.status) setStatus(parsed.status);
               if (parsed.remarks) setRemarks(parsed.remarks);
@@ -346,6 +352,7 @@ export function CustomerForm({
       city,
       areaName,
       cityCode,
+      postalCode,
       contacts: contacts.map(c => ({
         type: c.type.startsWith("Custom: ") ? c.type.slice(8).trim() || "Custom" : c.type,
         value: c.value
@@ -857,9 +864,9 @@ export function CustomerForm({
                     onChange={(next, meta) => {
                       setAddressEdited(true);
                       if (next.cityId !== location.cityId) {
-                        const code = postalCodeAfterCityChange(cityCode, autoCityCode.current, meta.city?.zip_code);
-                        autoCityCode.current = code.suggestion;
-                        setCityCode(code.value);
+                        const postal = postalCodeAfterCityChange(postalCode, autoPostalCode.current, meta.city?.zip_code);
+                        autoPostalCode.current = postal.suggestion;
+                        setPostalCode(postal.value);
                       }
                       setLocation(next);
                       setLocationMeta(meta);
@@ -870,7 +877,11 @@ export function CustomerForm({
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{getLabel("cityCode", lang)}</Label>
-                      <Input value={cityCode} onChange={(e) => { autoCityCode.current = ""; setCityCode(e.target.value); }} placeholder={getLabel("cityZipCodePlaceholder", lang)} className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 text-xs h-10 rounded-xl font-mono" />
+                      <Input value={cityCode} onChange={(e) => { autoCityCode.current = ""; setCityCode(e.target.value); }} placeholder={getLabel("cityCode", lang)} className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 text-xs h-10 rounded-xl font-mono" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{getLabel("postalCode", lang)}</Label>
+                      <Input value={postalCode} onChange={(e) => { autoPostalCode.current = ""; setPostalCode(e.target.value); }} placeholder={getLabel("cityZipCodePlaceholder", lang)} className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 text-xs h-10 rounded-xl font-mono" />
                     </div>
                   </div>
                   <div className="space-y-1.5">
@@ -1195,6 +1206,12 @@ export function CustomerForm({
                           <div className="flex justify-between">
                             <span className="text-slate-500">{getLabel("cityCode", lang)}:</span>
                             <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">{cityCode}</span>
+                          </div>
+                        )}
+                        {postalCode && (
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">{getLabel("postalCode", lang)}:</span>
+                            <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">{postalCode}</span>
                           </div>
                         )}
                         <div className="flex justify-between">
