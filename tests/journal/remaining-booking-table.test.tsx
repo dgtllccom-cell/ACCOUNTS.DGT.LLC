@@ -122,9 +122,11 @@ it("shows the bill's Remaining entries while the running balance still accounts 
   const model = buildPaymentEntryModel({ mode: "remaining", contractTotal: 1000, contractTotalLocal: 3670, rate: 3.67, percent: 20, endorsementOrder: false, goods: [],
     payments: payments.map(p => ({ id: p.id, kind: p.kind, amountPurchase: p.amtUSD, amountLocal: p.amtAED, date: p.entry_date })), totalPaid: 300, balance: 700 });
   render(<PurchasePaymentEntryDocument lang="en" isRtl={false} mode="remaining" model={model} limit={null} purchaseCurrency="USD" baseCurrency="AED" rate={3.67} percent={20} endorsementOrder={false} orderNo="PO-ONE" branchName="" countryName="" purchaseAccount="" paymentDate="2026-11-04" supplier={{ accountNo: "", name: "", country: "", contact: "" }} contract={{ no: "", date: "", goods: "", origin: "" }} payments={payments} ledgerLabel={() => ""} saving={false} saveDisabled={false} onBack={vi.fn()} onPrint={vi.fn()} onSave={vi.fn()} onNewPayment={vi.fn()} onEdit={vi.fn()} onLimitChange={vi.fn()} />);
+  fireEvent.click(screen.getByTestId("ppe-tab-payments"));
   const rows = screen.getAllByTestId("ppe-payment-row");
   expect(rows).toHaveLength(1);
-  expect(within(rows[0]).getByText("REM-ONE")).toBeTruthy();
+  expect(within(rows[0]).getAllByText("REM-ONE").length).toBeGreaterThan(0);
   expect(screen.queryByText("ADV-ONE")).toBeNull();
-  expect(within(rows[0]).getByTestId("ppe-remaining-after").textContent).toBe("700.00");
+  // Balance column shows AED (base currency): 700 USD × 3.67 = 2,569.00
+  expect(within(rows[0]).getByTestId("ppe-remaining-after").textContent).toBe("2,569.00");
 });

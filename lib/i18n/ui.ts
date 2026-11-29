@@ -565,6 +565,7 @@ export type UiKey =
   | "health.nt_tsc"
   | "health.ntx_tsc"
   | "cbs.back_to_edit"
+  | "cbs.change_request_sent"
   | "cnbs.step9_review_title"
   | "cnbs.step9_review_desc"
   | "cnbs.existing_branch_alert_title"
@@ -13117,6 +13118,54 @@ export type UiKey =
   | "ppe.still_required"
   | "ppe.paid_of_contract"
   | "ppe.view_cr"
+  | "ppe.report_title_advance"
+  | "ppe.report_title_remaining"
+  | "ppe.report_title_endorsement"
+  | "ppe.badge_booking"
+  | "ppe.btn_new"
+  | "ppe.btn_payment_logs"
+  | "ppe.tab_overview"
+  | "ppe.tab_goods_manifest"
+  | "ppe.tab_goods_details"
+  | "ppe.tab_payments_ledger"
+  | "ppe.tab_transport"
+  | "ppe.f_register_no"
+  | "ppe.f_type"
+  | "ppe.f_account"
+  | "ppe.f_supplier_label"
+  | "ppe.f_credit_liability"
+  | "ppe.f_paid_amount"
+  | "ppe.f_remaining_bal"
+  | "ppe.f_goods_label"
+  | "ppe.f_brand"
+  | "ppe.f_qty_label"
+  | "ppe.f_net_wt"
+  | "ppe.f_total_amount"
+  | "ppe.f_advance_paid_card"
+  | "ppe.f_remaining_card"
+  | "ppe.f_paid_pct"
+  | "ppe.card_goods_loading"
+  | "ppe.col_brand"
+  | "ppe.col_lot_no"
+  | "ppe.col_size"
+  | "ppe.col_gross_wt"
+  | "ppe.col_unit_price"
+  | "ppe.col_serial_no"
+  | "ppe.col_entry_type"
+  | "ppe.col_entry_no"
+  | "ppe.col_dr_amount"
+  | "ppe.col_final_payment"
+  | "ppe.col_balance"
+  | "ppe.col_loading_no"
+  | "ppe.col_truck_no"
+  | "ppe.col_loaded_qty"
+  | "ppe.col_view"
+  | "ppe.truck_loading_title"
+  | "ppe.no_loading_records"
+  | "ppe.goods_title_advance_v2"
+  | "ppe.goods_title_remaining_v2"
+  | "ppe.entries_title_advance_v2"
+  | "ppe.entries_title_remaining_v2"
   | "pjt.exchange_rate"
   | "pjt.payment_amount_usd"
   | "pjt.post_endorsement_payment"
@@ -33299,6 +33348,7 @@ const en: Dict = {
   "crm.menu_shipping_due": "Shipping / Clearing Due",
   "crm.menu_customers": "Customer Follow-up",
   "cbs.back_to_edit": "Back to Edit",
+  "cbs.change_request_sent": "Change request sent for City Branch.",
   "cnbs.step9_review_title": "Country Main Branch — Final Review & Live Preview",
   "cnbs.step9_review_desc": "Please verify all corporate details and branch specifications before confirming. Only 1 Main Branch is permitted per country.",
   "cnbs.existing_branch_alert_title": "Country Main Branch Already Exists",
@@ -40346,6 +40396,54 @@ const en: Dict = {
   "psum.percent": "Payment Percentage",
   "ppe.breakdown_title": "Payment breakdown",
   "ppe.col_remaining_after": "Remaining after payment",
+  "ppe.report_title_advance": "Advance Payment Report",
+  "ppe.report_title_remaining": "Payment Entry Report",
+  "ppe.report_title_endorsement": "Endorsement Payment Report",
+  "ppe.badge_booking": "Booking",
+  "ppe.btn_new": "New",
+  "ppe.btn_payment_logs": "Payment Logs",
+  "ppe.tab_overview": "Overview & Accounts",
+  "ppe.tab_goods_manifest": "Goods Manifest",
+  "ppe.tab_goods_details": "Goods Details",
+  "ppe.tab_payments_ledger": "Payments & Ledger",
+  "ppe.tab_transport": "Transport & Batches",
+  "ppe.f_register_no": "Register No.",
+  "ppe.f_type": "Type",
+  "ppe.f_account": "Account",
+  "ppe.f_supplier_label": "Supplier",
+  "ppe.f_credit_liability": "Credit Liability",
+  "ppe.f_paid_amount": "Paid Amount",
+  "ppe.f_remaining_bal": "Remaining Bal.",
+  "ppe.f_goods_label": "Goods",
+  "ppe.f_brand": "Brand",
+  "ppe.f_qty_label": "Qty",
+  "ppe.f_net_wt": "Net Wt.",
+  "ppe.f_total_amount": "Total Amount",
+  "ppe.f_advance_paid_card": "Advance Paid",
+  "ppe.f_remaining_card": "Remaining",
+  "ppe.f_paid_pct": "Paid %",
+  "ppe.card_goods_loading": "Goods & Loading",
+  "ppe.col_brand": "Brand",
+  "ppe.col_lot_no": "Lot No.",
+  "ppe.col_size": "Size",
+  "ppe.col_gross_wt": "Gross Wt. (KG)",
+  "ppe.col_unit_price": "Unit Price",
+  "ppe.col_serial_no": "Serial No.",
+  "ppe.col_entry_type": "Entry Type",
+  "ppe.col_entry_no": "Entry No.",
+  "ppe.col_dr_amount": "DR Amount",
+  "ppe.col_final_payment": "Final Payment",
+  "ppe.col_balance": "Balance",
+  "ppe.col_loading_no": "Loading No.",
+  "ppe.col_truck_no": "Truck No.",
+  "ppe.col_loaded_qty": "Loaded Qty",
+  "ppe.col_view": "View",
+  "ppe.truck_loading_title": "Truck Loading Details",
+  "ppe.no_loading_records": "No loading records found.",
+  "ppe.goods_title_advance_v2": "Goods Details (Advance)",
+  "ppe.goods_title_remaining_v2": "Goods Details (Booking)",
+  "ppe.entries_title_advance_v2": "Advance Payment History",
+  "ppe.entries_title_remaining_v2": "Payment Entry History (Booking)",
   "rc.subtitle": "Saved records for your role and scope. Nothing here can be edited.",
   "rc.hdr.domain": "Domain",
   "rc.hdr.user": "User",
@@ -60373,6 +60471,7 @@ const ur: Dict = {
   "crm.menu_shipping_due": "شپنگ / کلیئرنگ واجب",
   "crm.menu_customers": "کسٹمر فالو اپ",
   "cbs.back_to_edit": "ترمیم پر واپس",
+  "cbs.change_request_sent": "سٹی برانچ کے لیے تبدیلی کی درخواست بھیج دی گئی۔",
   "cnbs.step9_review_title": "ملکی مین برانچ — حتمی جائزہ اور لائیو پیش نظارہ",
   "cnbs.step9_review_desc": "تصدیق سے پہلے تمام کارپوریٹ تفصیلات اور برانچ کی خصوصیات کی تصدیق کریں۔ فی ملک صرف 1 مین برانچ کی اجازت ہے۔",
   "cnbs.existing_branch_alert_title": "ملکی مین برانچ پہلے سے موجود ہے",
@@ -67556,6 +67655,23 @@ const ur: Dict = {
   "psum.percent": "ادائیگی کا فیصد",
   "ppe.breakdown_title": "ادائیگی کی تفصیل",
   "ppe.col_remaining_after": "ادائیگی کے بعد باقی",
+  "ppe.report_title_advance": "ایڈوانس ادائیگی رپورٹ",
+  "ppe.report_title_remaining": "ادائیگی اندراج رپورٹ",
+  "ppe.report_title_endorsement": "توثیق ادائیگی رپورٹ",
+  "ppe.tab_overview": "جائزہ اور اکاؤنٹس",
+  "ppe.tab_goods_manifest": "اشیاء مینی فیسٹ",
+  "ppe.tab_goods_details": "اشیاء کی تفصیل",
+  "ppe.tab_payments_ledger": "ادائیگیاں اور لیجر",
+  "ppe.tab_transport": "نقل و حمل اور بیچ",
+  "ppe.card_goods_loading": "اشیاء اور لوڈنگ",
+  "ppe.col_gross_wt": "خالص وزن (کلوگرام)",
+  "ppe.col_truck_no": "ٹرک نمبر",
+  "ppe.truck_loading_title": "ٹرک لوڈنگ تفصیلات",
+  "ppe.no_loading_records": "کوئی لوڈنگ ریکارڈ نہیں ملا۔",
+  "ppe.goods_title_advance_v2": "اشیاء کی تفصیل (ایڈوانس)",
+  "ppe.goods_title_remaining_v2": "اشیاء کی تفصیل (بکنگ)",
+  "ppe.entries_title_advance_v2": "ایڈوانس ادائیگی تاریخ",
+  "ppe.entries_title_remaining_v2": "ادائیگی اندراج تاریخ (بکنگ)",
   "rc.subtitle": "آپ کے کردار اور دائرۂ اختیار کے محفوظ شدہ ریکارڈ۔ یہاں کچھ بھی تبدیل نہیں کیا جا سکتا۔",
   "rc.hdr.domain": "شعبہ",
   "rc.hdr.user": "صارف",
@@ -67950,6 +68066,37 @@ const ur: Dict = {
   "cowm.warehouse_modal_desc": "وہ گودام سہولت ترتیب دیں جہاں کارگو ذخیرہ یا ڈیلیور ہوتا ہے۔",
   "cowm.warehouse_remarks": "ہینڈلنگ ہدایات / گیٹ انٹری نوٹس",
   "cowm.warehouse_remarks_ph": "مثلاً وزن پل ضروری، برتھ پر آف لوڈنگ کرین",
+  "ppe.badge_booking": "بوکینگ",
+  "ppe.btn_new": "نیو",
+  "ppe.btn_payment_logs": "پایمینت لوگس",
+  "ppe.f_register_no": "ریگیستر نو.",
+  "ppe.f_type": "تیپی",
+  "ppe.f_account": "اکاؤنٹ",
+  "ppe.f_supplier_label": "سپلائر",
+  "ppe.f_credit_liability": "کریدیت لیابیلیتی",
+  "ppe.f_paid_amount": "ادائیگی رقم",
+  "ppe.f_remaining_bal": "ریماینینگ کے ساتھل.",
+  "ppe.f_goods_label": "مال",
+  "ppe.f_brand": "براند",
+  "ppe.f_qty_label": "مقدار",
+  "ppe.f_net_wt": "نیت وت.",
+  "ppe.f_total_amount": "رقم",
+  "ppe.f_advance_paid_card": "ایڈوانس ادائیگی",
+  "ppe.f_remaining_card": "باقی",
+  "ppe.f_paid_pct": "ادائیگی %",
+  "ppe.col_brand": "براند",
+  "ppe.col_lot_no": "لوت نو.",
+  "ppe.col_size": "سیزی",
+  "ppe.col_unit_price": "ریٹ",
+  "ppe.col_serial_no": "سریال نو.",
+  "ppe.col_entry_type": "ینتری تیپی",
+  "ppe.col_entry_no": "ینتری نو.",
+  "ppe.col_dr_amount": "ڈیبٹ رقم",
+  "ppe.col_final_payment": "حمکملی ادائیگی",
+  "ppe.col_balance": "بیلنس",
+  "ppe.col_loading_no": "لوادینگ نو.",
+  "ppe.col_loaded_qty": "لوادید قتی",
+  "ppe.col_view": "وایو",
 };
 
 const ar: Dict = {
@@ -87533,6 +87680,7 @@ const ar: Dict = {
   "crm.menu_shipping_due": "الشحن / التخليص المستحق",
   "crm.menu_customers": "متابعة العملاء",
   "cbs.back_to_edit": "العودة إلى التعديل",
+  "cbs.change_request_sent": "تم إرسال طلب التغيير للفرع المدني.",
   "cnbs.step9_review_title": "الفرع الرئيسي للدولة — المراجعة النهائية والمعاينة المباشرة",
   "cnbs.step9_review_desc": "يرجى التحقق من جميع تفاصيل الشركة ومواصفات الفرع قبل التأكيد. يُسمح بفرع رئيسي واحد فقط لكل دولة.",
   "cnbs.existing_branch_alert_title": "الفرع الرئيسي للدولة موجود بالفعل",
@@ -94767,6 +94915,23 @@ const ar: Dict = {
   "psum.percent": "نسبة الدفع",
   "ppe.breakdown_title": "تفاصيل الدفعات",
   "ppe.col_remaining_after": "المتبقي بعد الدفعة",
+  "ppe.report_title_advance": "تقرير الدفع المسبق",
+  "ppe.report_title_remaining": "تقرير إدخال الدفعة",
+  "ppe.report_title_endorsement": "تقرير دفعة التأييد",
+  "ppe.tab_overview": "نظرة عامة والحسابات",
+  "ppe.tab_goods_manifest": "بيان البضائع",
+  "ppe.tab_goods_details": "تفاصيل البضائع",
+  "ppe.tab_payments_ledger": "المدفوعات والسجل",
+  "ppe.tab_transport": "النقل والدفعات",
+  "ppe.card_goods_loading": "البضائع والتحميل",
+  "ppe.col_gross_wt": "الوزن الإجمالي (كغ)",
+  "ppe.col_truck_no": "رقم الشاحنة",
+  "ppe.truck_loading_title": "تفاصيل تحميل الشاحنة",
+  "ppe.no_loading_records": "لم يتم العثور على سجلات التحميل.",
+  "ppe.goods_title_advance_v2": "تفاصيل البضائع (المسبق)",
+  "ppe.goods_title_remaining_v2": "تفاصيل البضائع (الحجز)",
+  "ppe.entries_title_advance_v2": "سجل الدفعات المسبقة",
+  "ppe.entries_title_remaining_v2": "سجل إدخال الدفعة (الحجز)",
   "rc.subtitle": "السجلات المحفوظة حسب دورك ونطاقك. لا يمكن تعديل أي شيء هنا.",
   "rc.hdr.domain": "المجال",
   "rc.hdr.user": "المستخدم",
@@ -95161,6 +95326,37 @@ const ar: Dict = {
   "cowm.warehouse_modal_desc": "اضبط منشأة المستودع التي يُخزَّن فيها الشحن أو يُسلَّم إليها.",
   "cowm.warehouse_remarks": "تعليمات المناولة / ملاحظات دخول البوابة",
   "cowm.warehouse_remarks_ph": "مثلاً الميزان الجسري مطلوب، رافعة التفريغ عند الرصيف",
+  "ppe.badge_booking": "بوکینج",
+  "ppe.btn_new": "نیو",
+  "ppe.btn_payment_logs": "معیمینت لوجس",
+  "ppe.f_register_no": "ریجیستر نو.",
+  "ppe.f_type": "تیبی",
+  "ppe.f_account": "حساب",
+  "ppe.f_supplier_label": "المورد",
+  "ppe.f_credit_liability": "کریدیت لیابیلیتی",
+  "ppe.f_paid_amount": "الدفع المبلغ",
+  "ppe.f_remaining_bal": "ریماینینج معل.",
+  "ppe.f_goods_label": "البضائع",
+  "ppe.f_brand": "براند",
+  "ppe.f_qty_label": "الكمية",
+  "ppe.f_net_wt": "نیت وت.",
+  "ppe.f_total_amount": "المبلغ",
+  "ppe.f_advance_paid_card": "دفعة مقدمة الدفع",
+  "ppe.f_remaining_card": "المتبقي",
+  "ppe.f_paid_pct": "الدفع %",
+  "ppe.col_brand": "براند",
+  "ppe.col_lot_no": "لوت نو.",
+  "ppe.col_size": "سیزی",
+  "ppe.col_unit_price": "السعر",
+  "ppe.col_serial_no": "سریال نو.",
+  "ppe.col_entry_type": "ینتری تیبی",
+  "ppe.col_entry_no": "ینتری نو.",
+  "ppe.col_dr_amount": "مدين المبلغ",
+  "ppe.col_final_payment": "الدفعة النهائية",
+  "ppe.col_balance": "الرصيد",
+  "ppe.col_loading_no": "لوادینج نو.",
+  "ppe.col_loaded_qty": "لوادید قتی",
+  "ppe.col_view": "وایو",
 };
 
 const fa: Dict = {
@@ -114743,6 +114939,7 @@ const fa: Dict = {
   "crm.menu_shipping_due": "حمل / ترخیص سررسید",
   "crm.menu_customers": "پیگیری مشتری",
   "cbs.back_to_edit": "بازگشت به ویرایش",
+  "cbs.change_request_sent": "درخواست تغییر برای شعبه شهری ارسال شد.",
   "cnbs.step9_review_title": "شعبه اصلی کشور — بازبینی نهایی و پیش‌نمایش زنده",
   "cnbs.step9_review_desc": "لطفاً پیش از تأیید، همه جزئیات شرکتی و مشخصات شعبه را بررسی کنید. فقط ۱ شعبه اصلی برای هر کشور مجاز است.",
   "cnbs.existing_branch_alert_title": "شعبه اصلی کشور از قبل وجود دارد",
@@ -121977,6 +122174,23 @@ const fa: Dict = {
   "psum.percent": "درصد پرداخت",
   "ppe.breakdown_title": "جزئیات پرداخت‌ها",
   "ppe.col_remaining_after": "مانده پس از پرداخت",
+  "ppe.report_title_advance": "گزارش پرداخت پیشرفت",
+  "ppe.report_title_remaining": "گزارش ثبت پرداخت",
+  "ppe.report_title_endorsement": "گزارش پرداخت تأیید",
+  "ppe.tab_overview": "نمای کلی و حساب‌ها",
+  "ppe.tab_goods_manifest": "مانیفست کالاها",
+  "ppe.tab_goods_details": "جزئیات کالاها",
+  "ppe.tab_payments_ledger": "پرداخت‌ها و دفتر کل",
+  "ppe.tab_transport": "حمل و نقل و دسته‌ها",
+  "ppe.card_goods_loading": "کالاها و بارگیری",
+  "ppe.col_gross_wt": "وزن ناخالص (کگ)",
+  "ppe.col_truck_no": "شماره کامیون",
+  "ppe.truck_loading_title": "جزئیات بارگیری کامیون",
+  "ppe.no_loading_records": "هیچ رکورد بارگیری یافت نشد.",
+  "ppe.goods_title_advance_v2": "جزئیات کالاها (پیشرفت)",
+  "ppe.goods_title_remaining_v2": "جزئیات کالاها (بوکینگ)",
+  "ppe.entries_title_advance_v2": "تاریخچه پرداخت پیشرفت",
+  "ppe.entries_title_remaining_v2": "تاریخچه ثبت پرداخت (بوکینگ)",
   "rc.subtitle": "رکوردهای ذخیره‌شده مطابق نقش و محدوده شما. در اینجا هیچ چیز قابل ویرایش نیست.",
   "rc.hdr.domain": "حوزه",
   "rc.hdr.user": "کاربر",
@@ -122371,6 +122585,37 @@ const fa: Dict = {
   "cowm.warehouse_modal_desc": "مرکز انباری را که بار در آن ذخیره یا تحویل می‌شود تنظیم کنید.",
   "cowm.warehouse_remarks": "دستورالعمل جابه‌جایی / یادداشت ورود دروازه",
   "cowm.warehouse_remarks_ph": "مثلاً باسکول لازم است، جرثقیل تخلیه در اسکله",
+  "ppe.badge_booking": "بوکینگ",
+  "ppe.btn_new": "نیو",
+  "ppe.btn_payment_logs": "پایمینت لوگس",
+  "ppe.f_register_no": "ریگیستر نو.",
+  "ppe.f_type": "تیپی",
+  "ppe.f_account": "حساب",
+  "ppe.f_supplier_label": "تأمین‌کننده",
+  "ppe.f_credit_liability": "کریدیت لیابیلیتی",
+  "ppe.f_paid_amount": "پرداخت مبلغ",
+  "ppe.f_remaining_bal": "ریماینینگ بال.",
+  "ppe.f_goods_label": "کالا",
+  "ppe.f_brand": "براند",
+  "ppe.f_qty_label": "مقدار",
+  "ppe.f_net_wt": "نیت وت.",
+  "ppe.f_total_amount": "مبلغ",
+  "ppe.f_advance_paid_card": "پیش‌پرداخت پرداخت",
+  "ppe.f_remaining_card": "باقی‌مانده",
+  "ppe.f_paid_pct": "پرداخت %",
+  "ppe.col_brand": "براند",
+  "ppe.col_lot_no": "لوت نو.",
+  "ppe.col_size": "سیزی",
+  "ppe.col_unit_price": "نرخ",
+  "ppe.col_serial_no": "سریال نو.",
+  "ppe.col_entry_type": "ینتری تیپی",
+  "ppe.col_entry_no": "ینتری نو.",
+  "ppe.col_dr_amount": "بدهکار مبلغ",
+  "ppe.col_final_payment": "پرداخت نهایی",
+  "ppe.col_balance": "مانده",
+  "ppe.col_loading_no": "لوادینگ نو.",
+  "ppe.col_loaded_qty": "لوادید قتی",
+  "ppe.col_view": "وایو",
 };
 
 const ps: Dict = {
@@ -141951,6 +142196,7 @@ const ps: Dict = {
   "crm.menu_shipping_due": "د بار وړلو / ترخیص نیټه",
   "crm.menu_customers": "د پیرودونکي تعقیب",
   "cbs.back_to_edit": "سمون ته بیرته",
+  "cbs.change_request_sent": "د ښار پر شاخ د بدلون غوښتنه واستول شوه.",
   "cnbs.step9_review_title": "د هیواد اصلي څانګه — وروستۍ کتنه او ژوندۍ مخکتنه",
   "cnbs.step9_review_desc": "له تاییدولو مخکې د ټولو شرکتي جزئیاتو او د څانګې مشخصاتو تایید وکړئ. په هر هیواد کې یوازې 1 اصلي څانګه اجازه لري.",
   "cnbs.existing_branch_alert_title": "د هیواد اصلي څانګه دمخه شتون لري",
@@ -149194,6 +149440,23 @@ const ps: Dict = {
   "psum.percent": "د تادیې سلنه",
   "ppe.breakdown_title": "د تادیاتو تفصیل",
   "ppe.col_remaining_after": "له تادیې وروسته پاتې",
+  "ppe.report_title_advance": "د مخکني تادیې راپور",
+  "ppe.report_title_remaining": "د تادیې ثبت راپور",
+  "ppe.report_title_endorsement": "د تصویب تادیې راپور",
+  "ppe.tab_overview": "لنډیز او حسابونه",
+  "ppe.tab_goods_manifest": "د مالونو مانیفسټ",
+  "ppe.tab_goods_details": "د مالونو تفصیل",
+  "ppe.tab_payments_ledger": "تادیې او لیجر",
+  "ppe.tab_transport": "لیږدول او ډلې",
+  "ppe.card_goods_loading": "مالونه او لوډول",
+  "ppe.col_gross_wt": "ټول وزن (کلو)",
+  "ppe.col_truck_no": "د ټرک شمیره",
+  "ppe.truck_loading_title": "د ټرک لوډولو تفصیل",
+  "ppe.no_loading_records": "د لوډولو ریکارډونه ونه موندل شول.",
+  "ppe.goods_title_advance_v2": "د مالونو تفصیل (مخکنی)",
+  "ppe.goods_title_remaining_v2": "د مالونو تفصیل (بکنګ)",
+  "ppe.entries_title_advance_v2": "د مخکني تادیې تاریخ",
+  "ppe.entries_title_remaining_v2": "د تادیې ثبت تاریخ (بکنګ)",
   "rc.subtitle": "ستاسو د رول او حدود لپاره خوندي شوي ریکارډونه. دلته هیڅ شی نشي بدلیدلی.",
   "rc.hdr.domain": "برخه",
   "rc.hdr.user": "کارن",
@@ -149588,6 +149851,37 @@ const ps: Dict = {
   "cowm.warehouse_modal_desc": "هغه ګودام تسهیلات تنظیم کړئ چېرته چې بار زېرمه یا تسلیمېږي.",
   "cowm.warehouse_remarks": "د اداره کولو لارښوونې / د دروازې د ننوتلو یادښتونه",
   "cowm.warehouse_remarks_ph": "لکه تله ضروري ده، په بندر کې د خالي کولو کرین",
+  "ppe.badge_booking": "بوکینگ",
+  "ppe.btn_new": "نیو",
+  "ppe.btn_payment_logs": "پایمینت لوگس",
+  "ppe.f_register_no": "ریگیستر نو.",
+  "ppe.f_type": "تیپی",
+  "ppe.f_account": "حساب",
+  "ppe.f_supplier_label": "عرضه کوونکی",
+  "ppe.f_credit_liability": "کریدیت لیابیلیتی",
+  "ppe.f_paid_amount": "تادیه مقدار",
+  "ppe.f_remaining_bal": "ریماینینگ سرهل.",
+  "ppe.f_goods_label": "توکي",
+  "ppe.f_brand": "براند",
+  "ppe.f_qty_label": "مقدار",
+  "ppe.f_net_wt": "نیت وت.",
+  "ppe.f_total_amount": "مقدار",
+  "ppe.f_advance_paid_card": "وړاندې تادیه تادیه",
+  "ppe.f_remaining_card": "پاتې",
+  "ppe.f_paid_pct": "تادیه %",
+  "ppe.col_brand": "براند",
+  "ppe.col_lot_no": "لوت نو.",
+  "ppe.col_size": "سیزی",
+  "ppe.col_unit_price": "نرخ",
+  "ppe.col_serial_no": "سریال نو.",
+  "ppe.col_entry_type": "ینتری تیپی",
+  "ppe.col_entry_no": "ینتری نو.",
+  "ppe.col_dr_amount": "ډیبیټ مقدار",
+  "ppe.col_final_payment": "وروستۍ تادیه",
+  "ppe.col_balance": "بیلانس",
+  "ppe.col_loading_no": "لوادینگ نو.",
+  "ppe.col_loaded_qty": "لوادید قتی",
+  "ppe.col_view": "وایو",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
