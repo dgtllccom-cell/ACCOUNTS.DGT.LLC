@@ -6,6 +6,7 @@ vi.mock("@/lib/repositories/goods-repository", () => {
   return {
     goodsRepository: {
       checkChsCodeExists: vi.fn(),
+      search: vi.fn(async () => ({ goods: [], limit: 250 })),
       create: vi.fn(),
       createVariation: vi.fn(),
       getById: vi.fn(async () => ({ id: "mocked-goods-id", variations: [{ id: "mocked-variation-id" }] }))
@@ -82,6 +83,25 @@ describe("Goods variations service layer", () => {
       originalLanguageCode: "en",
       createdBy: "actor-123"
     });
+  });
+
+  it("allows two different products to share a six-digit HS code", async () => {
+    vi.mocked(goodsRepository.checkChsCodeExists).mockClear();
+    vi.mocked(goodsRepository.create).mockResolvedValueOnce("matpe").mockResolvedValueOnce("mung");
+
+    await expect(goodsService.create({ chsCode: "071331", goodsName: "Black Matpe", originalLanguage: "en" })).resolves.toBe("matpe");
+    await expect(goodsService.create({ chsCode: "071331", goodsName: "Green Mung Beans", originalLanguage: "en" })).resolves.toBe("mung");
+    expect(goodsRepository.checkChsCodeExists).not.toHaveBeenCalled();
+  });
+
+  it("rejects an existing name even if the HS code is different", async () => {
+    vi.mocked(goodsRepository.search).mockResolvedValueOnce({
+      goods: [{ id: "pistachio", goods_name: "pistachio kernel" }] as Awaited<ReturnType<typeof goodsRepository.search>>["goods"],
+      limit: 250
+    });
+
+    await expect(goodsService.create({ chsCode: "080252", goodsName: "Pistachio Kernel", originalLanguage: "en" }))
+      .rejects.toMatchObject({ code: "GOODS_NAME_DUPLICATE" });
   });
 
   it("creates variations successfully", async () => {
