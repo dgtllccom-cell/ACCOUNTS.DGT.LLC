@@ -31,7 +31,7 @@ export type PurchasePageTopLabels = Partial<{
 }>;
 
 export function PurchasePageTop({
-  lang, title, superAdmin, breadcrumb, rows, rates, reports, search, onSearch, filterCount, onOpenFilters,
+  lang, title, superAdmin, breadcrumb, rows, countryRows, selectedCountry, onSelectCountry, rates, reports, search, onSearch, filterCount, onOpenFilters,
   onReset, onRefresh, onApply, loading, menu, labels, searchPlaceholder, advancedOnly = false, icon: Icon = ShoppingCart,
 }: {
   lang: string;
@@ -39,6 +39,10 @@ export function PurchasePageTop({
   superAdmin: boolean;
   breadcrumb: string[];
   rows: PayRow[];
+  /** Optional unfiltered-by-country-card rows so all countries remain visible & clickable when a country filter is active */
+  countryRows?: PayRow[];
+  selectedCountry?: string | null;
+  onSelectCountry?: (country: string | null) => void;
   rates?: Record<string, number>;
   reports: PurchaseReportLink[];
   search: string;
@@ -61,6 +65,7 @@ export function PurchasePageTop({
   const t = (label: string) => translateHeader(lang, label);
   const [reportsOpen, setReportsOpen] = useState(false);
   const m = computePayTotals(rows, rates);
+  const countriesList = countryRows ? computePayTotals(countryRows, rates).countries : m.countries;
   const completed = rows.filter((r) => r.settled).length;
   const partial = rows.filter((r) => !r.settled && r.advance + r.remainingPaid + r.credit > 0.005).length;
   const pending = rows.filter((r) => !r.settled && r.advance + r.remainingPaid + r.credit <= 0.005).length;
@@ -157,8 +162,19 @@ export function PurchasePageTop({
         </section>
 
         <section className="rounded-xl border border-emerald-200 bg-gradient-to-b from-emerald-50 to-white p-3 shadow-sm">
-          <h2 className="mb-2 text-xs font-black uppercase tracking-wide text-emerald-900">{labels?.countryTitle ?? t("Country Wise Purchase Booking")}</h2>
-          {m.countries.length === 0 ? (
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-black uppercase tracking-wide text-emerald-900">{labels?.countryTitle ?? t("Country Wise Purchase Booking")}</h2>
+            {onSelectCountry && selectedCountry ? (
+              <button
+                type="button"
+                onClick={() => onSelectCountry(null)}
+                className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900 hover:bg-emerald-200 cursor-pointer"
+              >
+                {t("All Countries")} ×
+              </button>
+            ) : null}
+          </div>
+          {countriesList.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-400">{t("No records found.")}</p>
           ) : (
             <table className="w-full text-xs">
@@ -166,14 +182,22 @@ export function PurchasePageTop({
                 <tr><th className="text-start py-1">#</th><th className="text-start py-1">{t("Country")}</th><th className="text-end py-1">{t("Bills")}</th><th className="text-end py-1">{labels?.countryAmount ?? t("Purchase Amount")}</th></tr>
               </thead>
               <tbody className="font-semibold text-slate-800">
-                {m.countries.map((c, i) => (
-                  <tr key={c.name} className="border-t border-emerald-100">
-                    <td className="py-1">{i + 1}</td>
-                    <td className="py-1">{c.name}</td>
-                    <td className="py-1 text-end font-mono">{fmtInt(c.count)}</td>
-                    <td className="py-1 text-end font-mono">{c.text}</td>
-                  </tr>
-                ))}
+                {countriesList.map((c, i) => {
+                  const clickable = Boolean(onSelectCountry && c.name !== "—");
+                  const isActive = Boolean(selectedCountry && selectedCountry === c.name);
+                  return (
+                    <tr
+                      key={c.name}
+                      onClick={clickable ? () => onSelectCountry?.(isActive ? null : c.name) : undefined}
+                      className={`border-t border-emerald-100 ${clickable ? "cursor-pointer transition-colors hover:bg-emerald-100/70" : ""} ${isActive ? "bg-emerald-100/90 font-black text-emerald-950" : ""}`}
+                    >
+                      <td className="py-1 ps-1">{i + 1}</td>
+                      <td className="py-1">{t(c.name)}</td>
+                      <td className="py-1 text-end font-mono">{fmtInt(c.count)}</td>
+                      <td className="py-1 pe-1 text-end font-mono">{c.text}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

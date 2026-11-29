@@ -10,6 +10,7 @@ import "@/components/purchase-ui/purchase-table-skin.css";
 import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
 import { reportsToPayRows } from "./purchase-payments-approved-header";
 import { PurchasePageTop } from "@/components/purchase-ui/purchase-page-top";
+import { normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
 import {
   BadgeDollarSign,
   Boxes,
@@ -1685,10 +1686,10 @@ export function PurchaseOrderManagementDashboard() {
   const allowedBranchId = session?.scopes?.cityBranchIds?.[0] || session?.scopes?.countryBranchIds?.[0] || null;
 
   const lockedCountryName = useMemo(() => {
-    if (session?.scopes?.countryNames?.[0]) return session.scopes.countryNames[0];
+    if (session?.scopes?.countryNames?.[0]) return normalizeCanonicalCountryName(session.scopes.countryNames[0], "") || null;
     if (isSuperAdmin || !allowedCountryId) return null;
     const match = reports.find((r: any) => r.workflow?.countryId === allowedCountryId);
-    return match?.countryName || null;
+    return match?.countryName ? (normalizeCanonicalCountryName(match.countryName, "") || null) : null;
   }, [reports, allowedCountryId, isSuperAdmin, session]);
 
   const localCurrencyLabel = useMemo(() => {
@@ -1726,7 +1727,10 @@ export function PurchaseOrderManagementDashboard() {
         return;
       }
       const payload = body.data as ApiPayload;
-      const rows = payload?.reports || [];
+      const rows = (payload?.reports || []).map((r: any) => ({
+        ...r,
+        countryName: normalizeCanonicalCountryName(r.countryName, "-"),
+      }));
 
       // Sort reports descending so that the newest created PO appears at the top
       const sortedRows = [...rows].sort((a, b) => {
@@ -1812,7 +1816,7 @@ export function PurchaseOrderManagementDashboard() {
     dateRanges: ["Today", "This Week", "This Month", "This Quarter", "This Year"]
   }), [reports, lockedCountryName]);
 
-  const filtered = useMemo(() => {
+  const baseFiltered = useMemo(() => {
     const needle = searchText.trim().toLowerCase();
     return reports.filter((row) => {
       if (needle && ![
@@ -1841,7 +1845,6 @@ export function PurchaseOrderManagementDashboard() {
         ...makeContainers(row).map(c => c.containerNo),
         ...makeContainers(row).map(c => (c as any).blNo)
       ].some((value) => String(value ?? "").toLowerCase().includes(needle))) return false;
-      if (selectedCountryForSummary && row.countryName !== selectedCountryForSummary) return false;
       if (lockedCountryName && row.countryName !== lockedCountryName) return false;
       if (lockedBranchName && row.branchName !== lockedBranchName && row.cityBranchId) return false;
       if (!lockedCountryName && filters.country !== "all" && row.countryName !== filters.country) return false;
@@ -1873,6 +1876,11 @@ export function PurchaseOrderManagementDashboard() {
       return new Date(b.createdAt || b.bookingDate || b.purchaseDate || 0).getTime() - new Date(a.createdAt || a.bookingDate || a.purchaseDate || 0).getTime();
     });
   }, [activeTab, filters, reports, searchText, lockedCountryName, lockedBranchName]);
+
+  const filtered = useMemo(() => {
+    if (!selectedCountryForSummary) return baseFiltered;
+    return baseFiltered.filter((row) => row.countryName === selectedCountryForSummary);
+  }, [baseFiltered, selectedCountryForSummary]);
 
   const countryGroups = useMemo(() => {
     const groups: Array<{ country: string; rows: any[] }> = [];
@@ -1939,6 +1947,7 @@ export function PurchaseOrderManagementDashboard() {
 
   function resetFilters() {
     setSearchText("");
+    setSelectedCountryForSummary(null);
     setFilters({ country: lockedCountryName || "all", branch: lockedBranchName || "all", supplier: "all", poStatus: "all", paymentStatus: "all", shipmentStatus: "all", containerStatus: "all", dateRange: "all" });
   }
 
@@ -2044,6 +2053,9 @@ export function PurchaseOrderManagementDashboard() {
         superAdmin={isSuperAdmin}
         breadcrumb={[tr("Dashboard"), tr("Purchase & Trade"), tr("Purchase Booking")]}
         rows={reportsToPayRows(filtered)}
+        countryRows={reportsToPayRows(baseFiltered)}
+        selectedCountry={selectedCountryForSummary}
+        onSelectCountry={setSelectedCountryForSummary}
         rates={usdRates}
         reports={[
           { label: tr("Purchase Booking"), href: "/dashboard/purchase/purchase-order" },
@@ -2053,7 +2065,7 @@ export function PurchaseOrderManagementDashboard() {
         ]}
         search={searchText}
         onSearch={setSearchText}
-        filterCount={Object.values(filters).filter((v) => v && v !== "all").length}
+        filterCount={Object.values(filters).filter((v) => v && v !== "all").length + (selectedCountryForSummary ? 1 : 0)}
         onOpenFilters={() => setFiltersOpen(true)}
         onReset={resetFilters}
         onRefresh={() => void loadReports()}
@@ -2206,10 +2218,8 @@ export function PurchaseOrderManagementDashboard() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-850">
                 {countryGroups.map((group, groupIndex) => {
                   const countryName = group.country;
-                  const displayCountryName = group.rows[0]
-                    ? localizedReportValue(group.rows[0], "countryName", activeLang, countryName)
-                    : countryName;
-                  const isExpanded = expandedTableCountries[countryName] ?? (!isSuperAdmin || countryGroups.length === 1 || !!lockedCountryName);
+                  const displayCountryName = translateHeader(activeLang, countryName);
+                  const isExpanded = expandedTableCountries[countryName] ?? true;
 
                   // Calculate totals for master row
                   const groupTotalPurch = group.rows.reduce((sum, r) => sum + Number(r.purchaseAmount || r.totalPurchaseAmount || 0), 0);
@@ -2271,7 +2281,7 @@ export function PurchaseOrderManagementDashboard() {
                   const rawDate = row.bookingDate || row.purchaseDate || row.createdAt;
                   const bookingDateVal = rawDate ? new Date(rawDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : "-";
                   const branchName = localizedReportValue(row, "branchName", activeLang, row.branchName || "-");
-                  const countryName = localizedReportValue(row, "countryName", activeLang, row.countryName || "-");
+                  const countryName = translateHeader(activeLang, row.countryName || "-");
                   const userName = row.audit?.userName || "-";
 
                   // Product
@@ -2453,56 +2463,73 @@ export function PurchaseOrderManagementDashboard() {
                             <DocumentAttachmentIcon entityId={row.id} entityType="purchase" />
                           </div>
                         </td>
-                        <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-1">
-                            {(!isPosted || isSuperAdmin || isCountryAdmin) && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(row.id)}&purchaseOrderNo=${encodeURIComponent(row.purchaseBookingOrderNumber || "")}`);
-                                }}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition shadow-sm text-blue-600 dark:border-slate-800 dark:bg-slate-950 dark:text-blue-400"
-                                title={tr("Edit Booking")}
-                              >
-                                <Edit3 className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                router.push(buildPurchaseBookingPaymentEntryUrl(row, purchaseCode !== "-" ? purchaseCode : ""));
-                              }}
-                              className="inline-flex h-7 px-2 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 transition shadow-sm text-emerald-700 text-[11px] font-bold dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 uppercase tracking-wider whitespace-nowrap"
-                              title={tr("PAYMENT ENTRY")}
+                        <td className="px-2 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center">
+                            <ViewportActionMenu
+                              ariaLabel={tr("Actions")}
+                              buttonTitle={tr("Actions")}
+                              align={isRtl ? "left" : "right"}
+                              buttonClassName="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                              menuClassName="w-52 rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+                              trigger={<MoreVertical className="h-4 w-4" />}
                             >
-                              <WalletCards className="h-3.5 w-3.5 mr-1" />
-                              {tr("PAYMENT ENTRY")}
-                            </button>
-                            {isPosted && resolveLoadingEligibility(row as any).eligible && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  router.push(`/dashboard/purchase/purchase-loading-records?purchaseOrderNo=${encodeURIComponent(purchaseCode !== "-" ? purchaseCode : "")}`);
-                                }}
-                                className="inline-flex h-7 px-2 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 transition shadow-sm text-sky-700 text-[11px] font-bold dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300 uppercase tracking-wider whitespace-nowrap"
-                                title={tr("Loading")}
-                              >
-                                <Ship className="h-3.5 w-3.5 mr-1" />
-                                {tr("Loading")}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedId(row.id);
-                                setIsDrawerOpen(true);
-                              }}
-                              className="inline-flex h-7 px-2 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition shadow-sm text-slate-700 text-[11px] font-bold dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap"
-                              title={tr("View Booking")}
-                            >
-                              <Eye className="h-3.5 w-3.5 mr-1" />
-                              {tr("View")}
-                            </button>
+                              {(close) => (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedId(row.id);
+                                      setIsDrawerOpen(true);
+                                      close();
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                  >
+                                    <Eye className="h-3.5 w-3.5 text-blue-600" />
+                                    {tr("View")}
+                                  </button>
+
+                                  {(!isPosted || isSuperAdmin || isCountryAdmin) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(row.id)}&purchaseOrderNo=${encodeURIComponent(row.purchaseBookingOrderNumber || "")}`);
+                                        close();
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                    >
+                                      <Edit3 className="h-3.5 w-3.5 text-amber-600" />
+                                      {tr("Edit Booking")}
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      router.push(buildPurchaseBookingPaymentEntryUrl(row, purchaseCode !== "-" ? purchaseCode : ""));
+                                      close();
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40 cursor-pointer"
+                                  >
+                                    <WalletCards className="h-3.5 w-3.5 text-emerald-600" />
+                                    {tr("PAYMENT ENTRY")}
+                                  </button>
+
+                                  {isPosted && resolveLoadingEligibility(row as any).eligible && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        router.push(`/dashboard/purchase/purchase-loading-records?purchaseOrderNo=${encodeURIComponent(purchaseCode !== "-" ? purchaseCode : "")}`);
+                                        close();
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-950/40 cursor-pointer"
+                                    >
+                                      <Ship className="h-3.5 w-3.5 text-sky-600" />
+                                      {tr("Loading")}
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </ViewportActionMenu>
                           </div>
                         </td>
                       </tr>
