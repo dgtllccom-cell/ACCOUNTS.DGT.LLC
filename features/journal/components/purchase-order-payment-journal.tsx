@@ -2809,7 +2809,7 @@ function PaymentPanelShell({ docMode, children, ...modalProps }: { docMode: bool
   return <SimpleModal {...modalProps}>{children}</SimpleModal>;
 }
 
-export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout = false, paymentPage = false, initialSource = "all" }: { mode?: PaymentMode; approvedLayout?: boolean; paymentPage?: boolean; initialSource?: "all" | "purchase_booking" | "local_purchase" }) {
+export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout = false, paymentPage = false }: { mode?: PaymentMode; approvedLayout?: boolean; paymentPage?: boolean }) {
   const router = useRouter();
   const activeMode: PaymentMode = mode === "charges" ? "credit" : mode;
   const logClientError = (msg: string) => {
@@ -2836,7 +2836,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     setModalTab(initialTab);
     setIsDoubleEntryExpanded(true);
   };
-  const [sourceFilter, setSourceFilter] = useState<"all" | "purchase_booking" | "local_purchase">(initialSource);
+  const [sourceFilter, setSourceFilter] = useState<"all" | "purchase_booking" | "local_purchase">("all");
   const [settlementFilter, setSettlementFilter] = useState<"all" | "paid" | "remaining">("all");
   const [query, setQuery] = useState("");
   const [draftFilter, setDraftFilter] = useState("");
