@@ -6,7 +6,22 @@ import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { ApiClientError } from "@/lib/api/response";
 
-/** A goods CHS code already used by another live goods record: a client error (409), not a server fault. */
+// A six-digit HS classification may be used by more than one goods record.
+function isSharedHsCode(code: string) {
+  return /^\d{6}$/.test(code);
+}
+
+async function goodsNameExists(goodsName: string, excludeId?: string) {
+  const name = goodsName.trim();
+  const normalized = name.toLowerCase();
+  const { goods } = await goodsRepository.search({ query: name, limit: 250 });
+  return goods.some((row) => row.id !== excludeId && row.goods_name.trim().toLowerCase() === normalized);
+}
+
+function duplicateGoodsNameError(goodsName: string) {
+  return new ApiClientError(`Goods name "${goodsName.trim()}" is already in use.`, { status: 409, code: "GOODS_NAME_DUPLICATE" });
+}
+
 function duplicateChsCodeError(chsCode: string) {
   return new ApiClientError(`CHS Code "${chsCode}" is already in use.`, { status: 409, code: "GOODS_CHS_DUPLICATE" });
 }
@@ -58,8 +73,10 @@ export class GoodsService {
 
   async create(input: GoodsMasterInput, actorId?: string | null) {
     const chsCode = input.chsCode?.trim() || (await nextGoodsChsCode());
-    const exists = await goodsRepository.checkChsCodeExists(chsCode);
-    if (exists) {
+    if (await goodsNameExists(input.goodsName)) {
+      throw duplicateGoodsNameError(input.goodsName);
+    }
+    if (!isSharedHsCode(chsCode) && await goodsRepository.checkChsCodeExists(chsCode)) {
       throw duplicateChsCodeError(chsCode);
     }
 
@@ -119,14 +136,16 @@ export class GoodsService {
     },
     actorId?: string | null
   ) {
-    if (input.chsCode) {
-      const exists = await goodsRepository.checkChsCodeExists(input.chsCode, id);
-      if (exists) {
-        throw duplicateChsCodeError(input.chsCode);
-      }
-    }
-
     const before = await goodsRepository.getById(id);
+    const code = input.chsCode?.trim();
+    if (code && code !== before?.chs_code && !isSharedHsCode(code) && await goodsRepository.checkChsCodeExists(code, id)) {
+      throw duplicateChsCodeError(code);
+    }
+    const name = input.goodsName?.trim();
+    if (name && name.toLowerCase() !== before?.goods_name?.trim().toLowerCase() &&
+        await goodsNameExists(name, id)) {
+      throw duplicateGoodsNameError(name);
+    }
     await goodsRepository.update(id, {
       chsCode: input.chsCode,
       goodsName: input.goodsName,
