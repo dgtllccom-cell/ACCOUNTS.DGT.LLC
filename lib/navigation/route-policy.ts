@@ -378,6 +378,9 @@ export function isDefaultDenyLogin(roles: readonly string[] | null | undefined):
 export function evaluateRouteAccess(input: RouteAccessInput): RouteDecision {
   const path = input.pathname.split("?")[0].replace(/\/+$/, "") || "/dashboard";
   const permSet = new Set<string>([...(input.permissions ?? []), ...(input.roles ?? [])]);
+  if (matchesPrefix(path, "/dashboard/ledger/super-admin") && !input.roles?.includes("super_admin")) {
+    return { allowed: false, reason: "no_permission" };
+  }
   if (permSet.has("super_admin")) return { allowed: true, reason: "super" };
   if (isClearingMenu(input) && !clearingMenuAllowsPath(path)) return { allowed: false, reason: "no_permission" };
   if (isTruckTrial(input) && !truckTrialAllowsPath(path)) return { allowed: false, reason: "no_permission" };
