@@ -91,7 +91,7 @@ it.each(["SB", "LS"] as const)("reprints the same persisted %s receipt twice via
     }] });
     return body([]);
   });
-  render(FinalPage());
+  render(await FinalPage());
   const bill = await screen.findByRole("button", { name: `S#${source}-CL` });
   fireEvent.click(bill.closest("tr")!);
   const actions = await screen.findByLabelText("Payment actions");
@@ -119,7 +119,7 @@ it.each([
       id: "persisted-fx", kind: "remaining", entry_date: "2026-11-25", amount: 73.4,
       currency_code: currency, exchange_rate: 1, status: "posted", reference_no: "QA-73",
     }] }) : body([]));
-  render(FinalPage());
+  render(await FinalPage());
   fireEvent.click((await screen.findByRole("button", { name: "S#LS-RE" })).closest("tr")!);
   const paymentRow = (await screen.findByText("Ref: QA-73")).closest("tr")!;
   expect(paymentRow.textContent).toContain(expectedOriginal);
@@ -151,7 +151,7 @@ it.each([
   fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
     ? body({ salesOrders: fixtureOrders, nextCursor: null }) : body([]));
   render(lane === "remaining" ? await RemainingPage({ searchParams: Promise.resolve({}) }) :
-    lane === "credit" ? CreditPage() : await AdvancePage({ searchParams: Promise.resolve({ payment: lane }) }));
+    lane === "credit" ? await CreditPage() : await AdvancePage({ searchParams: Promise.resolve({ payment: lane }) }));
   await screen.findByRole("button", { name: "S#SB-CENT" });
   for (const source of ["SB", "LS"]) {
     expect(screen.queryByRole("button", { name: `S#${source}-ZERO` })).toBeNull();
@@ -241,7 +241,7 @@ it("keeps a zero-balance bill visible for Final reconciliation without a payment
   const record = cents("LS", "ZERO", "Cash", false);
   fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
     ? body({ salesOrders: [record], nextCursor: null }) : body({ payments: [] }));
-  render(FinalPage());
+  render(await FinalPage());
   fireEvent.click((await screen.findByRole("button", { name: "S#LS-ZERO" })).closest("tr")!);
   expect(await screen.findByText(/No payment transactions posted yet/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /payment entry/i })).toBeNull();
