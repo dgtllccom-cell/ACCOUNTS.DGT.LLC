@@ -97,8 +97,10 @@ function normalizeOrder(row: any) {
   
   const totalGrossWeight = goods.reduce((sum: number, item: any) => sum + (Number(item.grossWeight) || (Number(item.qtyNo || 0) * Number(item.qtyKgs || 0))), 0) || Number(totals.totalGross ?? 0);
   const totalNetWeight = goods.reduce((sum: number, item: any) => sum + Number(item.netWeight ?? 0), 0) || Number(totals.totalNet ?? 0);
-  const purchaseAmount = goods.reduce((sum: number, item: any) => sum + Number(item.totalAmount ?? 0), 0) || Number(totals.grandPrimaryFinal ?? row.order_total ?? 0);
-  const finalAmount = goods.reduce((sum: number, item: any) => sum + Number(item.finalAmount ?? 0), 0) || Number(totals.grandFinal ?? row.order_total ?? 0);
+  const purchaseAmountFromGoods = goods.reduce((sum: number, item: any) => sum + Number(item.totalAmount ?? 0), 0);
+  const purchaseAmount = goods.length > 0 ? purchaseAmountFromGoods : Number(totals.grandPrimaryFinal ?? row.order_total ?? 0);
+  const finalAmountFromGoods = goods.reduce((sum: number, item: any) => sum + Number(item.finalAmount ?? 0), 0);
+  const finalAmount = goods.length > 0 ? finalAmountFromGoods : Number(totals.grandFinal ?? row.order_total ?? 0);
 
   const countryIso = String(row.countries?.iso2 || "").toUpperCase();
   const countryName = String(row.countries?.name || form.countryName || "").toUpperCase();
@@ -131,7 +133,7 @@ function normalizeOrder(row: any) {
 
   const finalBranchName = form.branchName ?? form.purchaseAccountBranch ?? form.salesAccountBranch ?? row.country_branches?.name ?? row.city_branches?.name ?? "-";
   const finalBranchCode = form.branchCode ?? row.country_branches?.code ?? row.city_branches?.code ?? extractedBranchCode ?? "-";
-  const rawCountryCandidate = row.countries?.name || form.branchCountry || form.countryName || form.destinationCountry || form.originCountry || "-";
+  const rawCountryCandidate = row.countries?.name || form.branchCountry || form.countryName || "-";
   const finalCountryName = normalizeCanonicalCountryName(rawCountryCandidate, "-");
   const finalCountryCode = form.countryCode ?? row.countries?.iso2 ?? extractedCountryCode ?? "-";
 

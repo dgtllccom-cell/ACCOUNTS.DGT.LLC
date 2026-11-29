@@ -22,7 +22,7 @@ import {
   Wallet,
   ClipboardList,
   BookOpen,
-  Globe2,
+
   Search,
   RefreshCw,
   RotateCcw,
@@ -134,48 +134,6 @@ function statusBadgeClass(status: string | null) {
   return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800";
 }
 
-function KpiCard({
-  icon,
-  tone,
-  title,
-  badge,
-  rows,
-  footer
-}: {
-  icon: React.ReactNode;
-  tone: string;
-  title: string;
-  badge?: React.ReactNode;
-  rows: { label: string; value: React.ReactNode }[];
-  footer?: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col justify-between rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs hover:shadow-md transition">
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2.5">
-            <div className={cn("flex h-8 w-8 items-center justify-center rounded-xl text-white shadow-xs", tone)}>
-              {icon}
-            </div>
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-              {title}
-            </span>
-          </div>
-          {badge}
-        </div>
-        <div className="space-y-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-          {rows.map((r) => (
-            <div key={r.label} className="flex justify-between items-center gap-2">
-              <span className="text-slate-500 dark:text-slate-400">{r.label}</span>
-              <span className="font-bold font-mono text-slate-900 dark:text-white text-right">{r.value}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-      {footer ? <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800/80">{footer}</div> : null}
-    </div>
-  );
-}
 
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   if (!value && value !== 0) return null;
@@ -545,70 +503,46 @@ export function PurchasePaymentJournalRemainingView({
         </p>
       </div>
 
-      {/* 5 KPI cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5">
-        <KpiCard
-          icon={<Users className="h-4 w-4" />}
-          tone="bg-purple-600"
-          title={tt("card_branch_user", "Branch & User Details")}
-          rows={[
-            { label: tt("col_country", "Country"), value: session?.scopes?.summary?.countryName || (session?.scopes?.isSuperAdmin ? tt("global", "Global") : "—") },
-            { label: tt("col_branch", "Branch"), value: session?.scopes?.summary?.branchDisplayName || (session?.scopes?.isSuperAdmin ? tt("global", "Global") : "—") },
-            { label: tt("col_user", "User"), value: session?.user?.fullName || session?.user?.email || "—" },
-            { label: tt("col_role", "Role"), value: session?.roles?.[0] || "—" }
-          ]}
-        />
-        <KpiCard
-          icon={<Wallet className="h-4 w-4" />}
-          tone="bg-emerald-600"
-          title={tt("card_payment_summary", "Payment Summary")}
-          rows={[
-            { label: tt("total_payments", "Total Payments"), value: kpi.totalPayments },
-            { label: tt("status_posted", "Paid"), value: kpi.paid },
-            { label: tt("status_pending", "Pending"), value: kpi.pending },
-            { label: tt("status_cancelled", "Cancelled"), value: kpi.cleared }
-          ]}
-        />
-        <KpiCard
-          icon={<ClipboardList className="h-4 w-4" />}
-          tone="bg-blue-600"
-          title={tt("card_po_summary", "Purchase Order Summary")}
-          rows={[
-            { label: tt("total_po_value", "Total PO Value"), value: `${money(kpi.totalPoValue)} ${baseCurrency}` },
-            { label: tt("paid_amount", "Paid Amount"), value: `${money(kpi.paidAmount)} ${baseCurrency}` },
-            { label: tt("balance", "Balance"), value: `${money(kpi.balanceAmount)} ${baseCurrency}` },
-            { label: tt("overdue", "Overdue"), value: kpi.overdueCount }
-          ]}
-        />
-        <KpiCard
-          icon={<BookOpen className="h-4 w-4" />}
-          tone="bg-amber-500"
-          title={tt("card_ledger_summary", "Ledger Posting Summary")}
-          rows={[
-            { label: tt("status_posted", "Posted"), value: kpi.postedCount },
-            { label: tt("status_pending", "Pending"), value: kpi.pendingCount },
-            { label: tt("debit", "Debit"), value: `${money(kpi.debitTotal)} ${baseCurrency}` },
-            { label: tt("credit", "Credit"), value: `${money(kpi.creditTotal)} ${baseCurrency}` }
-          ]}
-        />
-        {isSuperAdmin ? (
-          <KpiCard
-            icon={<Globe2 className="h-4 w-4" />}
-            tone="bg-rose-600"
-            title={tt("card_country_branch", "Country/Branch Report")}
-            badge={
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800 text-[11px] font-black uppercase tracking-wider whitespace-nowrap">
-                {tt("super_admin_only", "Super Admin Only")}
-              </span>
-            }
-            rows={[
-              { label: tt("countries", "Countries"), value: kpi.countryCount },
-              { label: tt("branches", "Branches"), value: kpi.branchCount },
-              { label: tt("active_users", "Active Users"), value: kpi.activeUserCount },
-              { label: tt("current_branch", "Current Branch"), value: session?.scopes?.summary?.branchDisplayName || (session?.scopes?.isSuperAdmin ? tt("global", "Global") : "—") }
-            ]}
-          />
-        ) : null}
+      {/* Payment Summary Table */}
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+        <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 text-xs font-black uppercase tracking-wide text-slate-700 dark:text-slate-300">
+          {tt("card_payment_summary", "Payment Summary")}
+        </div>
+        <table className="w-full border-separate border-spacing-0 text-xs">
+          <thead className="bg-slate-50 dark:bg-slate-900">
+            <tr>
+              <Th className="px-3 py-2 text-start">{tt("status", "Status")}</Th>
+              <Th className="px-3 py-2 text-end">{tt("total_payments", "Count")}</Th>
+              <Th className="px-3 py-2 text-end">{tt("amount", "Amount")} ({baseCurrency})</Th>
+              <Th className="px-3 py-2 text-start">{tt("col_branch", "Branch")}</Th>
+              <Th className="px-3 py-2 text-start">{tt("col_country", "Country")}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950">
+              <td className="px-3 py-2"><span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800">{tt("status_posted", "Posted")}</span></td>
+              <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700 dark:text-emerald-400">{kpi.paid}</td>
+              <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700 dark:text-emerald-400">{money(kpi.debitTotal)}</td>
+              <td className="px-3 py-2 text-slate-600 dark:text-slate-300" rowSpan={4}>{session?.scopes?.summary?.branchDisplayName || (session?.scopes?.isSuperAdmin ? tt("global", "Global") : "—")}</td>
+              <td className="px-3 py-2 text-slate-600 dark:text-slate-300" rowSpan={4}>{session?.scopes?.summary?.countryName || (session?.scopes?.isSuperAdmin ? tt("global", "Global") : "—")}</td>
+            </tr>
+            <tr className="border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <td className="px-3 py-2"><span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800">{tt("status_pending", "Pending")}</span></td>
+              <td className="px-3 py-2 text-end font-mono font-bold text-amber-700 dark:text-amber-400">{kpi.pending}</td>
+              <td className="px-3 py-2 text-end font-mono text-slate-500 dark:text-slate-400">—</td>
+            </tr>
+            <tr className="border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950">
+              <td className="px-3 py-2"><span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold border bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">{tt("status_cancelled", "Cancelled")}</span></td>
+              <td className="px-3 py-2 text-end font-mono font-bold text-slate-600 dark:text-slate-400">{kpi.cleared}</td>
+              <td className="px-3 py-2 text-end font-mono text-slate-500 dark:text-slate-400">—</td>
+            </tr>
+            <tr className="border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-black">
+              <td className="px-3 py-2 text-slate-700 dark:text-slate-200">{tt("total_payments", "Total")}</td>
+              <td className="px-3 py-2 text-end font-mono text-slate-900 dark:text-white">{kpi.totalPayments}</td>
+              <td className="px-3 py-2 text-end font-mono text-slate-900 dark:text-white">{money(kpi.debitTotal)}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       {/* Inline filter bar */}
