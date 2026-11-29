@@ -113,6 +113,11 @@ export async function POST(request: NextRequest) {
           updated_at     timestamptz not null default now()
         )
       `.catch(() => null); // ignore if already exists
+      // Self-heal: add column if table existed before this migration was applied
+      await sql`
+        alter table public.external_form_links
+          add column if not exists central_address boolean not null default false
+      `.catch(() => null);
 
       const [row] = await sql<any[]>`
         insert into external_form_links
