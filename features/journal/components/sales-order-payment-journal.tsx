@@ -2587,15 +2587,18 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const [orders, setOrders] = useState<PurchaseOrderRow[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [classicPaymentId, setClassicPaymentId] = useState("");
+  const scrollToOrderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (scrollToOrderTimer.current !== null) clearTimeout(scrollToOrderTimer.current);
+  }, []);
   const selectOrder = (id: string) => {
     setClassicPaymentId("");
     setReviewedReceiptInput(emptyReviewedReceipt());
     setSelectedId(id);
-    setTimeout(() => {
-      const el = document.getElementById("ledger-cash-entry-section");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+    if (scrollToOrderTimer.current !== null) clearTimeout(scrollToOrderTimer.current);
+    scrollToOrderTimer.current = setTimeout(() => {
+      scrollToOrderTimer.current = null;
+      document.getElementById("ledger-cash-entry-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 250);
   };
   const [sourceFilter, setSourceFilter] = useState<"all" | "sales_booking" | "local_sales">("all");
