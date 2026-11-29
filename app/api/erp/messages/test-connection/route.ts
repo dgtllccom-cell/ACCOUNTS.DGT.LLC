@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
       const smtpPass = settings.smtpPass || settings.password || settings.appPassword || "";
 
       smtpConfig = {
-        host: resolved?.smtpHost || settings.smtpHost || (emailAccount?.email_address?.includes("gmail") ? "smtp.gmail.com" : "smtp.office365.com"),
+        host: resolved?.smtpHost || settings.smtpHost || (emailAccount?.email_address?.includes("gmail") ? "smtp.gmail.com" : "smtp.titan.email"),
         port: Number(resolved?.smtpPort || settings.smtpPort || 465),
         secure: resolved ? resolved.smtpSecure : (settings.smtpSecure !== undefined ? settings.smtpSecure : true),
         auth: {
