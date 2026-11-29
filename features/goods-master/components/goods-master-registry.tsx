@@ -356,8 +356,7 @@ export function GoodsMasterRegistry() {
       const inBasic =
         g.name.toLowerCase().includes(q) ||
         g.chs_code.toLowerCase().includes(q) ||
-        (g.category || "").toLowerCase().includes(q) ||
-        (g.origin_country || "").toLowerCase().includes(q);
+        (g.category || "").toLowerCase().includes(q);
       const inVariants = (g.variations || []).some(
         (v) =>
           (v.brand || "").toLowerCase().includes(q) ||
