@@ -7,6 +7,7 @@ import { apiGet } from "@/lib/api/client";
 import { CustomerForm } from "@/features/customers/components/customer-form";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import { localizeName } from "@/lib/i18n/transliteration";
 import { openMasterProfileReportWindow } from "@/lib/reports/open-master-profile-report-window";
 
 export type OwnerCustomerRow = {
@@ -39,8 +40,8 @@ function toOwnerOption(
   isCompanyOwner: boolean = false,
   lang: string = "en"
 ): SearchSelectOption {
-  const customerName = row.customer_name;
-  const companyName = row.company_name;
+  const customerName = localizeName(row.customer_name, lang);
+  const companyName = row.company_name ? localizeName(row.company_name, lang) : null;
   const label = companyName ? `${customerName} (${companyName})` : customerName;
 
   let secondaryText: string | undefined = companyName || undefined;
@@ -73,7 +74,7 @@ function toOwnerOption(
     value: row.id,
     label,
     keywords,
-    primaryText: row.customer_name,
+    primaryText: customerName,
     secondaryText,
     code: row.person_code || undefined,
     branch: row.city_name || undefined,
