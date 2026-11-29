@@ -565,6 +565,7 @@ export type UiKey =
   | "health.nt_tsc"
   | "health.ntx_tsc"
   | "cbs.back_to_edit"
+  | "cbs.change_request_sent"
   | "cnbs.step9_review_title"
   | "cnbs.step9_review_desc"
   | "cnbs.existing_branch_alert_title"
@@ -33347,6 +33348,7 @@ const en: Dict = {
   "crm.menu_shipping_due": "Shipping / Clearing Due",
   "crm.menu_customers": "Customer Follow-up",
   "cbs.back_to_edit": "Back to Edit",
+  "cbs.change_request_sent": "Change request sent for City Branch.",
   "cnbs.step9_review_title": "Country Main Branch — Final Review & Live Preview",
   "cnbs.step9_review_desc": "Please verify all corporate details and branch specifications before confirming. Only 1 Main Branch is permitted per country.",
   "cnbs.existing_branch_alert_title": "Country Main Branch Already Exists",
@@ -60469,6 +60471,7 @@ const ur: Dict = {
   "crm.menu_shipping_due": "شپنگ / کلیئرنگ واجب",
   "crm.menu_customers": "کسٹمر فالو اپ",
   "cbs.back_to_edit": "ترمیم پر واپس",
+  "cbs.change_request_sent": "سٹی برانچ کے لیے تبدیلی کی درخواست بھیج دی گئی۔",
   "cnbs.step9_review_title": "ملکی مین برانچ — حتمی جائزہ اور لائیو پیش نظارہ",
   "cnbs.step9_review_desc": "تصدیق سے پہلے تمام کارپوریٹ تفصیلات اور برانچ کی خصوصیات کی تصدیق کریں۔ فی ملک صرف 1 مین برانچ کی اجازت ہے۔",
   "cnbs.existing_branch_alert_title": "ملکی مین برانچ پہلے سے موجود ہے",
@@ -87677,6 +87680,7 @@ const ar: Dict = {
   "crm.menu_shipping_due": "الشحن / التخليص المستحق",
   "crm.menu_customers": "متابعة العملاء",
   "cbs.back_to_edit": "العودة إلى التعديل",
+  "cbs.change_request_sent": "تم إرسال طلب التغيير للفرع المدني.",
   "cnbs.step9_review_title": "الفرع الرئيسي للدولة — المراجعة النهائية والمعاينة المباشرة",
   "cnbs.step9_review_desc": "يرجى التحقق من جميع تفاصيل الشركة ومواصفات الفرع قبل التأكيد. يُسمح بفرع رئيسي واحد فقط لكل دولة.",
   "cnbs.existing_branch_alert_title": "الفرع الرئيسي للدولة موجود بالفعل",
@@ -114935,6 +114939,7 @@ const fa: Dict = {
   "crm.menu_shipping_due": "حمل / ترخیص سررسید",
   "crm.menu_customers": "پیگیری مشتری",
   "cbs.back_to_edit": "بازگشت به ویرایش",
+  "cbs.change_request_sent": "درخواست تغییر برای شعبه شهری ارسال شد.",
   "cnbs.step9_review_title": "شعبه اصلی کشور — بازبینی نهایی و پیش‌نمایش زنده",
   "cnbs.step9_review_desc": "لطفاً پیش از تأیید، همه جزئیات شرکتی و مشخصات شعبه را بررسی کنید. فقط ۱ شعبه اصلی برای هر کشور مجاز است.",
   "cnbs.existing_branch_alert_title": "شعبه اصلی کشور از قبل وجود دارد",
@@ -142191,6 +142196,7 @@ const ps: Dict = {
   "crm.menu_shipping_due": "د بار وړلو / ترخیص نیټه",
   "crm.menu_customers": "د پیرودونکي تعقیب",
   "cbs.back_to_edit": "سمون ته بیرته",
+  "cbs.change_request_sent": "د ښار پر شاخ د بدلون غوښتنه واستول شوه.",
   "cnbs.step9_review_title": "د هیواد اصلي څانګه — وروستۍ کتنه او ژوندۍ مخکتنه",
   "cnbs.step9_review_desc": "له تاییدولو مخکې د ټولو شرکتي جزئیاتو او د څانګې مشخصاتو تایید وکړئ. په هر هیواد کې یوازې 1 اصلي څانګه اجازه لري.",
   "cnbs.existing_branch_alert_title": "د هیواد اصلي څانګه دمخه شتون لري",
