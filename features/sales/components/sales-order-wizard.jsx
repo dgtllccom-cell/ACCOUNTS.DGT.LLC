@@ -1762,15 +1762,20 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
           setGoodsEntries(Array.isArray(loadedGoods) ? loadedGoods : []);
 
           setReportsList(Array.isArray(rawFormData.reports) ? rawFormData.reports : []);
-          setSavedBookingSteps(Array.isArray(rawFormData.savedBookingSteps)
+          const completedSteps = Array.isArray(rawFormData.savedBookingSteps)
             ? rawFormData.savedBookingSteps.filter((step) => Number.isInteger(step) && step >= 1 && step <= 5)
-            : []);
+            : [];
+          setSavedBookingSteps(completedSteps);
           const isPosted = ["transferred", "finalized", "completed"].includes(String(soData.sales_status || "").toLowerCase())
             || ["posted", "transferred"].includes(String(soData.ledger_posting_status || "").toLowerCase())
             || rawFormData.workflow?.transferStatus === "transferred";
           setIsTransferred(isPosted);
           setTransferredData(null);
-          setActiveTab("booking");
+          // Open the first incomplete step in the persisted draft. Fully saved
+          // drafts resume at Verify, and posted orders keep their existing view.
+          const bookingTabs = ["booking", "goods", "shipping", "reports_tab", "report"];
+          const nextTab = bookingTabs.find((tab) => !completedSteps.includes(SALES_BOOKING_STEPS[tab]));
+          setActiveTab(isPosted ? "booking" : nextTab ?? "report");
           setSaveMessage(t(lang, "sales.order_loaded_success", "Sales order loaded successfully."));
         } else {
           setSaveMessage(`Sales order not found.`);
