@@ -19,7 +19,6 @@ import { Party360Modal } from "./party-360-modal";
 import { SendToCustomerModal } from "./send-to-customer-modal";
 import { CustomerAutoReplyPanel } from "./customer-auto-reply-panel";
 import { TaskHandoverModal } from "@/features/transfer-center/components/task-handover-modal";
-import type { PartyAffiliationSummary } from "@/lib/services/party-360-service";
 
 type CustomerRow = {
   id: string;
@@ -201,24 +200,19 @@ export function CustomerProfile({
     );
   }
 
-  // Customer Account Profile card (same layout as the Account View print): customer master + parsed metadata +
-  // Party 360 links (ledger accounts, banks, companies, ERP usage). Falls back to the classic master profile if the
-  // 360 summary cannot be loaded.
+  // Print only the already-authorized Customer Profile. Party 360 associations
+  // must not be exported until each linked record has its own scope check.
   const handlePrint = async () => {
     if (!customer) return;
     const c: any = customer;
     const m: any = parsedMeta || {};
     try {
-      const qp = new URLSearchParams({ customerId: c.id, lang: lang || "en" });
-      const res = await apiGet<{ summary: PartyAffiliationSummary | null }>(`/api/erp/parties/360-summary?${qp.toString()}`).catch(
-        () => ({ summary: null }),
-      );
       await openMasterProfile({
         entity: "customer",
         layout: "profile_card",
         lang,
         autoPrint: true,
-        record: { customer: c, meta: m, summary: res.summary ?? null },
+        record: { customer: c, meta: m, summary: null },
         scope: {
           countryId: c.country_id,
           countryBranchId: c.country_branch_id,
