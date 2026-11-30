@@ -83,6 +83,15 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
+      - name: Verify SSH connection to VPS
+        env:
+          VPS: ${{ vars.VPS_HOST || 'root@72.60.209.121' }}
+        run: |
+          if ! ssh -o BatchMode=yes -o ConnectTimeout=15 "$VPS" "echo 'SSH OK'; hostname; date -u" 2>&1; then
+            echo "::error::SSH connection to $VPS failed. Check VPS_SSH_KEY and VPS_KNOWN_HOSTS secrets, and that the public key is in the VPS authorized_keys (docs/production-deployment-control.md, section 'Owner one-time setup', step 3)."
+            exit 1
+          fi
+
       - name: Deploy through the gate (backup first)
         id: gate
         env:

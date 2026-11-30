@@ -112,13 +112,15 @@ export function trustedStoredTranslation(
 ): string | null {
   const raw = String(rawValue ?? row?.original_text ?? "").trim();
   if (!row || !raw) return null;
+  const goodsName = table === "goods" && field === "goods_name";
   const legal = isLegalName(table, field);
   // A legal name's stored variants belong to ONE saved spelling. A row written for another spelling of this field never applies to the
   // current saved name (the saved name is always what a screen falls back to, so this can only hide a stale variant, never invent one).
+  if (goodsName && (!row.original_text || !sameSavedText(row.original_text, raw))) return null;
   if (legal && row.original_text && !sameSavedText(row.original_text, raw)) return null;
   const proper = isProperNounField(table, field);
   let usable = isApprovedStoredTranslation(row);
-  if (!usable && !legal) usable = proper ? isTrustedPlaceTranslation(row) : usableMachineTranslation(row, raw, lang);
+  if (!usable && !legal && !goodsName) usable = proper ? isTrustedPlaceTranslation(row) : usableMachineTranslation(row, raw, lang);
   if (!usable) return null;
   const target = row[LANG_COL[lang] as keyof DictRow] as string | null | undefined;
   return genuine(target, raw, String(row.english_text || "").trim(), lang === "en");
@@ -258,6 +260,7 @@ function properNameForDisplay(raw: string, lang: SupportedLanguage): string | nu
 
 // ── system_dictionary cache (approved terms only) ──────────────────────────
 let dictCache: Map<string, DictRow> | null = null;
+let approvedGoodsDictionary = new Map<string, DictRow>();
 let dictLoadedAt = 0;
 const DICT_TTL_MS = 60_000;
 
@@ -271,6 +274,7 @@ let phraseTermsBuiltAt = 0;
 /** Call after approving/correcting a term so ERP screens pick it up immediately. */
 export function invalidateSystemDictionaryCache() {
   dictCache = null;
+  approvedGoodsDictionary = new Map();
   dictLoadedAt = 0;
   phraseTermsCache = null;
   phraseTermsBuiltAt = 0;
@@ -346,15 +350,26 @@ async function loadDictionary(sql: ReturnType<typeof postgres>): Promise<Map<str
   }
 
   const rows = await sql.unsafe(
-    `select english_text, original_text, urdu_text, arabic_text, persian_text, pashto_text
+    `select english_text, original_text, urdu_text, arabic_text, persian_text, pashto_text,
+            source::text as source, translation_status, translated_by_engine, corrected_by, original_language_code
      from record_translations
      where record_table = 'system_dictionary' and deleted_at is null
        and coalesce(translation_status,'') <> 'needs_review'`
   ).catch(() => [] as any[]);
+  const approved = new Map<string, DictRow>();
+  const ambiguous = new Set<string>();
   for (const r of rows as any[]) {
     const key = String(r.english_text || r.original_text || "").trim().toLowerCase();
     if (key) map.set(key, r);
+    if (r.original_language_code !== "en" || !r.english_text?.trim() ||
+        UNRESOLVED_MACHINE_STATUSES.has(String(r.translation_status || "").toLowerCase()) ||
+        !isApprovedStoredTranslation(r)) continue;
+    const canonical = r.english_text.trim().toLowerCase();
+    if (approved.has(canonical)) ambiguous.add(canonical);
+    approved.set(canonical, r);
   }
+  for (const key of ambiguous) approved.delete(key);
+  approvedGoodsDictionary = approved;
   // the same approved rows answer a term SAVED in another language (vocabulary index in table-values.ts)
   registerApprovedVocabulary((rows as any[]).map((r) => ({
     en: String(r.english_text || r.original_text || "").trim(), ur: r.urdu_text ?? undefined, ar: r.arabic_text ?? undefined,
@@ -446,7 +461,8 @@ function genuine(target: string | null | undefined, raw: string, english: string
 export async function lookupApprovedDictionary(
   table: string,
   rawValue: string | null | undefined,
-  lang: SupportedLanguage
+  lang: SupportedLanguage,
+  options?: { reviewedGoodsOnly?: boolean }
 ): Promise<string | null> {
   const raw = (rawValue || "").trim();
   if (!raw || PROPER_NAME_TABLES.has(table)) return null;
@@ -462,7 +478,7 @@ export async function lookupApprovedDictionary(
       /* shared process-lifetime pool — deliberately not closed */ void 0;
     }
   }
-  const d = dict.get(raw.toLowerCase());
+  const d = (options?.reviewedGoodsOnly ? approvedGoodsDictionary : dict).get(raw.toLowerCase());
   if (!d) return null;
   const targetCol = LANG_COL[lang] || "english_text";
   return genuine(d[targetCol as keyof DictRow] as string, raw, (d.english_text || "").trim(), lang === "en");
@@ -509,6 +525,11 @@ function resolveSavedValue(ctx: ResolveContext, field: string, rawValue: string,
   const proper = isProperNounField(table, field);
 
   const stored = trustedStoredTranslation(table, field, rawValue, trans, lang);
+  if (table === "goods" && field === "goods_name") {
+    const reviewed = dict ? approvedGoodsDictionary.get(rawValue.toLowerCase()) : undefined;
+    return (reviewed && genuine(reviewed[targetCol as keyof DictRow] as string, rawValue, reviewed.english_text ?? "", isEn))
+      || stored || null;
+  }
   if (stored) return stored;
 
   if (table === "countries" && field === "name" && !isEn) {

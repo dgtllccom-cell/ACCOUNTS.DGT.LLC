@@ -142,13 +142,14 @@ export class GoodsService {
       throw duplicateChsCodeError(code);
     }
     const name = input.goodsName?.trim();
-    if (name && name.toLowerCase() !== before?.goods_name?.trim().toLowerCase() &&
-        await goodsNameExists(name, id)) {
-      throw duplicateGoodsNameError(name);
+    const changedName = name && name !== before?.goods_name?.trim() ? name : undefined;
+    if (changedName && changedName.toLowerCase() !== before?.goods_name?.trim().toLowerCase() &&
+        await goodsNameExists(changedName, id)) {
+      throw duplicateGoodsNameError(changedName);
     }
     await goodsRepository.update(id, {
       chsCode: input.chsCode,
-      goodsName: input.goodsName,
+      goodsName: changedName,
       originCountryId: input.originCountryId,
       isActive: input.isActive,
       minStockLevel: input.minStockLevel,
@@ -168,10 +169,10 @@ export class GoodsService {
       afterData: after ?? null
     });
 
-    if (input.goodsName) {
+    if (changedName) {
       await this.upsertMasterTranslations(
         id,
-        input.goodsName,
+        changedName,
         input.originalLanguage || "en",
         actorId ?? null
       );
