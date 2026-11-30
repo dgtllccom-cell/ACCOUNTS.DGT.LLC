@@ -34,6 +34,8 @@ export type AccountProfileRecord = {
   branchName?: string;
   branchCode?: string;
   cityName?: string;
+  fullAddress?: string | null;
+  contacts?: Array<{ type: string; value: string }>;
   companyName?: string;
   companyCode?: string;
   companyOwner?: string;
@@ -87,6 +89,16 @@ export function buildAccountProfileConfig(
       pushRow(rows, tt("pdoc.branch_code", "Branch Code"), r.branchCode);
       pushRow(rows, tt("pdoc.branch_serial", "Branch Serial"), r.branchSerialNumber);
       pushRow(rows, tt("pdoc.city", "City"), r.cityName);
+    }),
+    section(tt("pdoc.sec_contact", "Contact Details"), (rows) => {
+      pushRow(rows, tt("pdoc.address", "Address"), r.fullAddress);
+      for (const contact of r.contacts ?? []) {
+        const type = contact.type.trim();
+        const label = /^custom:\s*$/i.test(type) && /^https?:\/\//i.test(contact.value)
+          ? tt("pdoc.website", "Website")
+          : type.replace(/^custom:\s*/i, "") || tt("pdoc.sec_contact", "Contact Details");
+        pushRow(rows, label, contact.value);
+      }
     }),
     section(tt("pdoc.sec_financial", "Currency & Balances"), (rows) => {
       pushRow(rows, tt("pdoc.currency", "Currency"), currency);

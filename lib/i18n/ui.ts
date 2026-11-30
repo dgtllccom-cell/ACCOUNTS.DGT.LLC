@@ -3829,6 +3829,8 @@ export type UiKey =
   | "extform.receiptRef"
   | "extform.submittedOn"
   | "extform.printReceipt"
+  | "extform.shareWhatsappBtn"
+  | "extform.shareWhatsappMsg"
   | "extform.submitAnother"
   | "extform.errorInvalid"
   | "extform.loading"
@@ -25840,6 +25842,7 @@ const en: Dict = {
   "pdoc.phone": "Phone",
   "pdoc.whatsapp": "WhatsApp",
   "pdoc.email": "Email",
+  "pdoc.website": "Website",
   "pdoc.branch": "Branch",
   "pdoc.sec_relationship": "Business Relationship",
   "pdoc.relationship": "Relationship",
@@ -32141,6 +32144,10 @@ const en: Dict = {
   "extform.submittedOn": "Submitted On",
 
   "extform.printReceipt": "Print / Save Receipt",
+
+  "extform.shareWhatsappBtn": "Share via WhatsApp",
+
+  "extform.shareWhatsappMsg": "Form submitted",
 
   "extform.submitAnother": "Submit Another Form",
 
@@ -53281,6 +53288,7 @@ const ur: Dict = {
   "pdoc.phone": "فون",
   "pdoc.whatsapp": "واٹس ایپ",
   "pdoc.email": "ای میل",
+  "pdoc.website": "ویب سائٹ",
   "pdoc.branch": "برانچ",
   "pdoc.sec_relationship": "کاروباری تعلق",
   "pdoc.relationship": "تعلق",
@@ -59283,6 +59291,10 @@ const ur: Dict = {
   "extform.submittedOn": "جمع کرنے کی تاریخ",
 
   "extform.printReceipt": "رسید پرنٹ / محفوظ کریں",
+
+  "extform.shareWhatsappBtn": "واٹس ایپ پر شیئر کریں",
+
+  "extform.shareWhatsappMsg": "فارم جمع کر لیا گیا",
 
   "extform.submitAnother": "دوسرا فارم جمع کروائیں",
 
@@ -80509,6 +80521,7 @@ const ar: Dict = {
   "pdoc.phone": "الهاتف",
   "pdoc.whatsapp": "واتساب",
   "pdoc.email": "البريد الإلكتروني",
+  "pdoc.website": "الموقع الإلكتروني",
   "pdoc.branch": "الفرع",
   "pdoc.sec_relationship": "العلاقة التجارية",
   "pdoc.relationship": "العلاقة",
@@ -86511,6 +86524,10 @@ const ar: Dict = {
   "extform.submittedOn": "تاريخ التقديم",
 
   "extform.printReceipt": "طباعة / حفظ الإيصال",
+
+  "extform.shareWhatsappBtn": "مشاركة عبر واتساب",
+
+  "extform.shareWhatsappMsg": "تم استلام النموذج",
 
   "extform.submitAnother": "تقديم نموذج آخر",
 
@@ -107787,6 +107804,7 @@ const fa: Dict = {
   "pdoc.phone": "تلفن",
   "pdoc.whatsapp": "واتساپ",
   "pdoc.email": "ایمیل",
+  "pdoc.website": "وب‌سایت",
   "pdoc.branch": "شعبه",
   "pdoc.sec_relationship": "رابطه تجاری",
   "pdoc.relationship": "رابطه",
@@ -113789,6 +113807,10 @@ const fa: Dict = {
   "extform.submittedOn": "تاریخ ارسال",
 
   "extform.printReceipt": "چاپ / ذخیره رسید",
+
+  "extform.shareWhatsappBtn": "اشتراک از طریق واتساپ",
+
+  "extform.shareWhatsappMsg": "فرم تأیید شد",
 
   "extform.submitAnother": "ارسال فرم دیگر",
 
@@ -135063,6 +135085,7 @@ const ps: Dict = {
   "pdoc.phone": "تلیفون",
   "pdoc.whatsapp": "واټساپ",
   "pdoc.email": "بریښنالیک",
+  "pdoc.website": "ویبپاڼه",
   "pdoc.branch": "څانګه",
   "pdoc.sec_relationship": "سوداګریزه اړیکه",
   "pdoc.relationship": "اړیکه",
@@ -141065,6 +141088,10 @@ const ps: Dict = {
   "extform.submittedOn": "د سپارلو نېټه",
 
   "extform.printReceipt": "رسید چاپ / خوندي کړئ",
+
+  "extform.shareWhatsappBtn": "د واټساپ له لارې شریکول",
+
+  "extform.shareWhatsappMsg": "فورم تایید شو",
 
   "extform.submitAnother": "بل فورم وسپارئ",
 
