@@ -434,7 +434,7 @@ export function DgtMailManagementView() {
                           setFormErrors(newErrors);
                         }
                       }}
-                      placeholder="Enter password..."
+                      placeholder={s.t("auth.password", "Password")}
                       className={`w-full pl-3.5 pr-10 py-2.5 rounded-lg bg-white dark:bg-slate-900 border text-xs font-mono outline-none focus:ring-2 ${
                         formErrors.imapPassword
                           ? 'border-red-400 focus:ring-red-600'

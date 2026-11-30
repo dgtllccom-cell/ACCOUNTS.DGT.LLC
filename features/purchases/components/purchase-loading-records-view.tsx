@@ -1311,7 +1311,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                                 <input
                                   value={driverName}
                                   onChange={(e) => setDriverName(e.target.value)}
-                                  placeholder="Driver name"
+                                  placeholder={tt("plr.driver_name", "Driver Name")}
                                   className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
                               </label>
@@ -1428,7 +1428,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                             <input
                               value={transportRemarksInput}
                               onChange={(e) => setTransportRemarksInput(e.target.value)}
-                              placeholder="Optional transport notes..."
+                              placeholder={tt("plr.transport_remarks", "Transport Remarks")}
                               className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                             />
                           </label>

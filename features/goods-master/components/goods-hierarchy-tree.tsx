@@ -778,7 +778,7 @@ export function GoodsHierarchyTree({ goods, onRefresh }: GoodsHierarchyTreeProps
                 </label>
                 <textarea
                   rows={4}
-                  placeholder="Moisture: max 5%&#10;Foreign Material: max 0.05%&#10;Kernel Yield: 50%&#10;Packaging: 25kg PP Bags"
+                  placeholder={t(lang, "goodsm.quality_details", "Quality / Extra Details")}
                   value={editingVariation.extraDetailsText}
                   onChange={(e) =>
                     setEditingVariation({
@@ -931,7 +931,7 @@ export function GoodsHierarchyTree({ goods, onRefresh }: GoodsHierarchyTreeProps
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Moisture: max 5%&#10;Foreign Material: max 0.05%&#10;Kernel Yield: 50%&#10;Packaging: 25kg PP Bags"
+                  placeholder={t(lang, "goodsm.quality_details", "Quality / Extra Details")}
                   value={comboForm.detailLines}
                   onChange={(e) => setComboForm({ ...comboForm, detailLines: e.target.value })}
                   className="w-full text-xs p-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-[#059669] font-mono"

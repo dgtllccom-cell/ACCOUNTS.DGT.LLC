@@ -1222,7 +1222,7 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
                             type="text"
                             value={newUnit}
                             onChange={(e) => setNewUnit(e.target.value)}
-                            placeholder="Unit, Container, Ton..."
+                            placeholder={tt("cbill.unit", "Unit")}
                             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800"
                           />
                         </div>
