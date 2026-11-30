@@ -4537,8 +4537,15 @@ export function LocalPurchaseView({
         cityBranches={cityBranches}
         session={session}
         onNewPurchase={() => {
-          setIsFormOpen(true)
           setEditingPurchaseId(null);
+          if (isGlobalUser) {
+            setScopeCountryId(selectedCountryId);
+            setScopeBranchId(selectedBranchId);
+            setScopeCityBranchId(selectedCityBranchId);
+            setIsScopeModalOpen(true);
+            return;
+          }
+          setIsFormOpen(true);
           setDraftItems([]);
           resetItemFields();
           setCurrentStep(1);
@@ -4653,7 +4660,9 @@ export function LocalPurchaseView({
                 onClick={() => {
                   if (scopeCountryId) setSelectedCountryId(scopeCountryId);
                   if (scopeBranchId) setSelectedBranchId(scopeBranchId);
-                  if (scopeCityBranchId) setSelectedCityBranchId(scopeCityBranchId);
+                  setSelectedCityBranchId(scopeCityBranchId);
+                  setDraftItems([]);
+                  resetItemFields();
                   setIsScopeModalOpen(false);
                   setEditingPurchaseId(null);
                   setIsFormOpen(true);
