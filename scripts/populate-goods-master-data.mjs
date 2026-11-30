@@ -21,6 +21,20 @@ if (!dbUrl) {
   process.exit(1);
 }
 
+// Legacy fixture loader updates Goods Master records; it is not a dictionary import.
+const testingRef = "csesvyxxjivnkkozgopt";
+let testingTarget = false;
+try {
+  const db = new URL(dbUrl);
+  testingTarget =
+    ["postgres:", "postgresql:"].includes(db.protocol) && db.pathname === "/postgres" &&
+    ((db.hostname === `db.${testingRef}.supabase.co` && db.username === "postgres") ||
+      (/^[a-z0-9-]+\.pooler\.supabase\.com$/.test(db.hostname) && db.username === `postgres.${testingRef}`));
+} catch { /* fail closed */ }
+if (!testingTarget || !process.argv.includes("--testing-fixtures")) {
+  console.error("STOP: legacy Goods Master fixture loader requires the dedicated TESTING database and --testing-fixtures.");
+  process.exit(1);
+}
 const sql = postgres(dbUrl, { max: 2, prepare: false });
 
 export const GOODS_DATA = [

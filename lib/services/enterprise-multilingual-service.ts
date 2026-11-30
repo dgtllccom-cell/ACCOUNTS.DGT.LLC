@@ -304,8 +304,29 @@ export async function saveVerifiedEnterpriseRecordTranslations(
   const results: Array<{ fieldName: string; status: "complete" | "pending" | "needs_review"; missingLanguages: SupportedLanguage[]; translations: VerifiedTranslationMap }> = [];
   for (const field of input.fields.filter((item) => typeof item.value === "string" && item.value.trim())) {
     const originalText = String(field.value).trim();
-    const { autoTranslate5Languages } = await import("@/lib/i18n/multilingual-translator");
     const originalLanguage = originalLanguageFor(originalText, input.originalLanguage);
+    if ((input.source ?? "auto") === "auto" && input.recordTable === "goods" && field.fieldName === "goods_name") {
+      const translations: VerifiedTranslationMap = { [originalLanguage]: originalText };
+      if (originalLanguage === "en") {
+        for (const lng of LANG_KEYS) {
+          if (lng === "en") continue;
+          const term = await lookupApprovedDictionary("goods", originalText, lng, { reviewedGoodsOnly: true });
+          if (term) translations[lng] = term;
+        }
+      }
+      const missingLanguages = LANG_KEYS.filter((lng) => !translations[lng]);
+      const status = missingLanguages.length ? "needs_review" : "complete";
+      await upsertRecordTranslationRpc({
+        recordTable: "goods", recordId: input.recordId, fieldName: "goods_name",
+        originalText, originalLanguageCode: originalLanguage,
+        english: translations.en ?? null, urdu: translations.ur ?? null, arabic: translations.ar ?? null,
+        persian: translations.fa ?? null, pashto: translations.ps ?? null,
+        languageTexts: translations, source: "auto", status, engine: "local_dictionary", actorId: null,
+      }, db);
+      results.push({ fieldName: field.fieldName, status, missingLanguages, translations });
+      continue;
+    }
+    const { autoTranslate5Languages } = await import("@/lib/i18n/multilingual-translator");
 
     const verified = await buildVerifiedTranslationSet({
       value: originalText,
