@@ -4657,9 +4657,10 @@ export function LocalPurchaseView({
               </Button>
               <Button
                 type="button"
+                disabled={!scopeCountryId || !scopeBranchId || (scopeCityBranches.length > 0 && !scopeCityBranches.some((branch) => branch.id === scopeCityBranchId))}
                 onClick={() => {
-                  if (scopeCountryId) setSelectedCountryId(scopeCountryId);
-                  if (scopeBranchId) setSelectedBranchId(scopeBranchId);
+                  setSelectedCountryId(scopeCountryId);
+                  setSelectedBranchId(scopeBranchId);
                   setSelectedCityBranchId(scopeCityBranchId);
                   setDraftItems([]);
                   resetItemFields();
