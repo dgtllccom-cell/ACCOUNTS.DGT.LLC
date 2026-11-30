@@ -12,7 +12,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Loader2, Printer } from "lucide-react";
-import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
+import { A4DocumentViewer, A4_PAGE_WIDTH_PX } from "@/components/ui/a4-document-viewer";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -124,7 +124,10 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
         // a purchase invoice's supplier is the Cr party — never our own purchase office (often saved in supplierName)
         const savedSupplier = source === "local_purchase" ? record?.supplier_name : (record?.form_data?.form?.supplierName ?? record?.supplier_name);
         const supplier = source === "sales_order" ? "" : purchaseSupplierName(accounts, savedSupplier);
-        const overrides: any = {
+        const overrides: MapOptions["overrides"] = source === "purchase_order" ? {
+          seller: { accountCode: accounts.credit.code, accountName: accounts.credit.name },
+          buyer: { accountCode: accounts.debit.code, accountName: accounts.debit.name },
+        } : {
           seller: {
             ...(supplier ? { name: supplier } : {}),
             accountCode: source === "sales_order" ? accounts.credit.code : accounts.credit.code || accounts.debit.code,
@@ -136,6 +139,9 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
           },
         };
         const input = mapRecordToInvoice(source, record, { docType: type, lang, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, overrides });
+        if (source === "purchase_order" && input.seller && !input.seller.name) {
+          input.seller.name = accounts.credit.name || undefined;
+        }
         const flags: InvoiceTemplateFlags = { ...DEFAULT_TEMPLATE_FLAGS, showLogo: def.showLogo, showBankDetails: def.showBankDetails, showTerms: def.showTerms };
         let colorId: string | null = null;
         try { colorId = normalizeTemplateColor(window.localStorage.getItem("erp_color")); } catch { /* default colour */ }
@@ -223,7 +229,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
           sandbox="allow-same-origin"
           onLoad={fitHeight}
           className="block w-full border-0 bg-white"
-          style={{ height }}
+          style={{ width: A4_PAGE_WIDTH_PX, height }}
           data-testid="invoice-document-frame"
         />
         </>
