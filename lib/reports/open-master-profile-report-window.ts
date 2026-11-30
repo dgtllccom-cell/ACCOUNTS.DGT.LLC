@@ -102,7 +102,12 @@ export type ProfileCardConfig = {
   sectionTitles: { account: string; branch: string; customer: string; personal: string; contact: string; business: string; banks: string };
   signatures: string[];
   signatureHint: string;
+  /** Optional side-by-side list tables rendered under Bank Accounts (e.g. ERP Connections, Attached Documents).
+   *  Titles/columns already translated; cells are real data. Omitted -> layout unchanged. */
+  extraTables?: ProfileCardTable[];
 };
+
+export type ProfileCardTable = { title: string; columns: string[]; rows: Array<Array<string | null | undefined>> };
 
 export type MasterProfileConfig = {
   lang?: string;
@@ -572,6 +577,25 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
     .map((s) => `<div>${escapeHtml(s)}</div>`)
     .join("") || `<div>${DASH}</div>`;
 
+  const extraTables = (pc.extraTables || []).filter((tbl) => tbl && tbl.columns.length);
+  const extraTablesHtml = extraTables.length
+    ? `<div class="pc-extra" style="grid-template-columns: repeat(${Math.min(extraTables.length, 2)}, minmax(0, 1fr));">${extraTables
+        .map(
+          (tbl) => `<div class="pc-banksec">
+            <div class="pc-card-h">${escapeHtml(tbl.title)}</div>
+            <table class="pc-banks">
+              <thead><tr>${tbl.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>
+              <tbody>${
+                tbl.rows.length
+                  ? tbl.rows.map((row) => `<tr>${row.map((cell) => `<td>${v(cell)}</td>`).join("")}</tr>`).join("")
+                  : `<tr><td colspan="${tbl.columns.length}" class="pc-none">${DASH}</td></tr>`
+              }</tbody>
+            </table>
+          </div>`,
+        )
+        .join("")}</div>`
+    : "";
+
   const signatures = pc.signatures
     .map(
       (label) => `<div class="pc-sig">
@@ -648,6 +672,7 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
       .pc-banks td { font-size: 8px; padding: 4px 6px; border-bottom: 1px solid #e3eaf3; vertical-align: top; word-break: break-word; }
       .pc-num { direction: ltr; text-align: start; font-variant-numeric: tabular-nums; }
       .pc-none { color: #64748b; font-weight: 700; }
+      .pc-extra { display: grid; gap: 8px; align-items: start; }
       /* bottom: activities | remarks */
       .pc-bottom { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
       .pc-bottom .pc-card-h { display: flex; align-items: center; }
@@ -715,6 +740,8 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
           <tbody>${bankRows}</tbody>
         </table>
       </div>
+
+      ${extraTablesHtml}
 
       <div class="pc-bottom">
         <div class="pc-card">
