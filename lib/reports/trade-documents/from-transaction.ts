@@ -10,6 +10,7 @@
  *    to confirm, not filled with placeholders.
  */
 
+import { billAccounts } from "@/lib/purchases/bill-accounts";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
 import { countryTaxTerms } from "@/lib/tax/country-tax-terms";
 import type { DocumentBranding } from "@/lib/reports/resolve-document-branding";
@@ -119,6 +120,11 @@ export type MapOptions = {
   configuredTaxName?: string | null;
 };
 
+function companyField(value: unknown): string | undefined {
+  const text = String(value ?? "").trim();
+  return text && !/^(?:[-—]+|n\/?a|none)$/i.test(text) ? text : undefined;
+}
+
 function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions): TradeDocumentInput {
   const fd = rec.form_data || rec.formData || {};
   const form: AnyRec = fd.form || fd || {};
@@ -141,7 +147,17 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   const supplier = pick(form, "supplierName", "supplier_name") || rec.companies?.name || pick(rec, "supplier_name");
   const customer = pick(form, "customerName", "customer_name", "buyerName") || pick(rec, "customer_name");
   const isSales = kind === "sales";
-  const seller: TradeParty = {
+  const accounts = isSales ? null : billAccounts("purchase_order", rec);
+  const sellerCompany = companyField(form.salesCompanyName);
+  const seller: TradeParty = accounts ? {
+    name: sellerCompany || accounts.credit.name || undefined,
+    accountCode: accounts.credit.code || undefined,
+    accountName: accounts.credit.name || undefined,
+    address: sellerCompany ? companyField(form.salesCompanyAddress) : undefined,
+    phone: sellerCompany ? companyField(form.salesCompanyPhone) : undefined,
+    email: sellerCompany ? companyField(form.salesCompanyEmail) : undefined,
+    taxId: sellerCompany ? companyField(form.salesCompanyTaxId || form.salesCompanyTrn) : undefined,
+  } : {
     // A sale is issued by the selling company chosen on the booking; branding is the fallback.
     name: (isSales ? (pick(form, "salesCompanyName") || companyNameOrNull(opts.branding)) : supplier) || undefined,
     accountCode: isSales ? pick(form, "salesAccountNo") : (pick(form, "purchaseAccountNo") || pick(rec, "purchase_account_number")),
@@ -152,7 +168,18 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
     taxId: isSales ? opts.branding.taxNumber : pick(form, "supplierTaxId", "supplierTrn"),
     country: isSales ? opts.branding.countryName : pick(form, "loadingCountry", "supplierCountry"),
   };
-  const buyer: TradeParty = {
+  const buyerCompany = companyField(form.purchaseCompanyName);
+  const buyerBranding = buyerCompany && buyerCompany !== companyNameOrNull(opts.branding) ? null : opts.branding;
+  const buyer: TradeParty = accounts ? {
+    name: companyField(form.purchaseCompanyName) || companyNameOrNull(opts.branding) || accounts.debit.name || undefined,
+    accountCode: accounts.debit.code || undefined,
+    accountName: accounts.debit.name || undefined,
+    address: companyField(form.purchaseCompanyAddress) || buyerBranding?.address,
+    phone: companyField(form.purchaseCompanyPhone) || buyerBranding?.phone,
+    email: companyField(form.purchaseCompanyEmail) || buyerBranding?.email,
+    taxId: companyField(form.purchaseCompanyTaxId || form.purchaseCompanyTrn) || buyerBranding?.taxNumber,
+    country: opts.branding.countryName,
+  } : {
     name: (isSales ? customer : (pick(form, "salesAccountName", "customerName") || companyNameOrNull(opts.branding))) || undefined,
     accountCode: isSales ? pick(form, "customerAccountNo") : (pick(form, "salesAccountNo") || pick(rec, "sales_account_number")),
     accountName: isSales ? customer : (pick(form, "salesAccountName") || pick(rec, "sales_account_name") || pick(form, "customerName")),
