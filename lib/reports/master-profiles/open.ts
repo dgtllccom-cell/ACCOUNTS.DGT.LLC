@@ -11,6 +11,7 @@
 
 import { openMasterProfileReportWindow, buildMasterProfileReportHtml, type MasterProfileConfig } from "@/lib/reports/open-master-profile-report-window";
 import { resolveDocumentBranding, type BrandingScope } from "@/lib/reports/resolve-document-branding";
+import { apiGet } from "@/lib/api/client";
 import type { Lang } from "./shared";
 import { buildAccountProfileConfig, type AccountProfileRecord } from "./build-account-profile";
 import { buildAccountProfileCardConfig, type AccountProfileCardRecord } from "./build-account-profile-card";
@@ -36,9 +37,23 @@ async function resolveConfig(args: OpenArgs): Promise<MasterProfileConfig> {
   let config: MasterProfileConfig;
   switch (args.entity) {
     case "account":
-      config = args.layout === "profile_card"
-        ? buildAccountProfileCardConfig(args.record as AccountProfileCardRecord, branding, args.lang)
-        : buildAccountProfileConfig(args.record as AccountProfileRecord, branding, args.lang);
+      if (args.layout === "profile_card") {
+        config = buildAccountProfileCardConfig(args.record, branding, args.lang);
+      } else {
+        const record = args.record;
+        const response = record.accountId
+          ? await apiGet<{ account: {
+              full_address?: string | null;
+              account_address?: string | null;
+              contacts?: AccountProfileRecord["contacts"];
+            } }>(`/api/erp/accounting/accounts/${encodeURIComponent(record.accountId)}?language=${encodeURIComponent(args.lang)}`).catch(() => null)
+          : null;
+        config = buildAccountProfileConfig({
+          ...record,
+          fullAddress: response?.account?.full_address || response?.account?.account_address || record.fullAddress,
+          contacts: response?.account?.contacts ?? record.contacts,
+        }, branding, args.lang);
+      }
       break;
     case "company":
       config = buildCompanyProfileConfig(args.record, branding, args.lang);
