@@ -61,6 +61,25 @@ export type UiKey =
   | "acctprof.b_name"
   | "acctprof.b_iban"
   | "acctprof.b_branch"
+  | "acctprof.f_customer_type"
+  | "acctprof.f_national_id"
+  | "acctprof.f_whatsapp"
+  | "acctprof.f_owner"
+  | "acctprof.f_city_country"
+  | "acctprof.sec_erp"
+  | "acctprof.e_module"
+  | "acctprof.e_records"
+  | "acctprof.e_last_used"
+  | "acctprof.e_companies"
+  | "acctprof.e_employees"
+  | "acctprof.e_warehouses"
+  | "acctprof.e_trucks"
+  | "acctprof.e_clearing"
+  | "acctprof.e_accounts"
+  | "acctprof.e_transactions"
+  | "acctprof.sec_documents"
+  | "acctprof.d_type"
+  | "acctprof.d_number"
   | "lp.queue_transfer"
   | "lp.print_invoice"
   | "lp.review_transfer"
@@ -1323,10 +1342,6 @@ export type UiKey =
   | "nav.purchase_order_payment_remaining"
   | "nav.purchase_order_payment_charges"
   | "nav.purchase_order_payment_history"
-  | "nav.purchase_booking_payments"
-  | "nav.local_purchase_payments"
-  | "nav.sales_booking_payments"
-  | "nav.local_sales_payments"
   | "nav.sales_transfer_payment"
   | "nav.sales_loading"
   | "sales_loading.actions"
@@ -3814,6 +3829,8 @@ export type UiKey =
   | "extform.receiptRef"
   | "extform.submittedOn"
   | "extform.printReceipt"
+  | "extform.shareWhatsappBtn"
+  | "extform.shareWhatsappMsg"
   | "extform.submitAnother"
   | "extform.errorInvalid"
   | "extform.loading"
@@ -17368,11 +17385,6 @@ const en: Dict = {
   "nav.purchase_order_payment_remaining": "Remaining Payment",
   "nav.purchase_order_payment_charges": "Credit Payment",
   "nav.purchase_order_payment_history": "Payment History",
-  "nav.purchase_order_payment_endorsement": "Endorsement Payment",
-  "nav.purchase_booking_payments": "Purchase Booking",
-  "nav.local_purchase_payments": "Local Purchase",
-  "nav.sales_booking_payments": "Booking Sales",
-  "nav.local_sales_payments": "Local Sales",
   "nav.sales_transfer_payment": "Sales Transfer Payment",
   "nav.sales_loading": "Sales Loading",
   "sales_loading.actions": "Actions",
@@ -25719,6 +25731,25 @@ const en: Dict = {
   "acctprof.b_name": "Bank Name",
   "acctprof.b_iban": "Account No. (IBAN)",
   "acctprof.b_branch": "Branch",
+  "acctprof.f_customer_type": "Customer Type",
+  "acctprof.f_national_id": "National ID / CNIC",
+  "acctprof.f_whatsapp": "WhatsApp",
+  "acctprof.f_owner": "Owner",
+  "acctprof.f_city_country": "City / Country",
+  "acctprof.sec_erp": "ERP Connections / Usage",
+  "acctprof.e_module": "Module (ERP)",
+  "acctprof.e_records": "Records",
+  "acctprof.e_last_used": "Last Used",
+  "acctprof.e_companies": "Companies",
+  "acctprof.e_employees": "Employees",
+  "acctprof.e_warehouses": "Warehouses",
+  "acctprof.e_trucks": "Trucks",
+  "acctprof.e_clearing": "Clearing Agents",
+  "acctprof.e_accounts": "Ledger Accounts",
+  "acctprof.e_transactions": "Ledger Transactions",
+  "acctprof.sec_documents": "Attached Documents",
+  "acctprof.d_type": "Document Type",
+  "acctprof.d_number": "Number / Ref.",
   "pdoc.sec_identity": "Identity",
   "pdoc.account_name": "Account Name",
   "pdoc.account_code": "Account Code",
@@ -32116,6 +32147,10 @@ const en: Dict = {
   "extform.submittedOn": "Submitted On",
 
   "extform.printReceipt": "Print / Save Receipt",
+
+  "extform.shareWhatsappBtn": "Share via WhatsApp",
+
+  "extform.shareWhatsappMsg": "Form submitted",
 
   "extform.submitAnother": "Submit Another Form",
 
@@ -46113,11 +46148,6 @@ const ur: Dict = {
   "nav.purchase_order_payment_remaining": "بقایا پیمنٹ",
   "nav.purchase_order_payment_charges": "کریڈٹ پیمنٹ",
   "nav.purchase_order_payment_history": "پیمنٹ ہسٹری",
-  "nav.purchase_order_payment_endorsement": "اینڈورسمنٹ پیمنٹ",
-  "nav.purchase_booking_payments": "پرچیز بکنگ",
-  "nav.local_purchase_payments": "لوکل پرچیز",
-  "nav.sales_booking_payments": "بکنگ سیلز",
-  "nav.local_sales_payments": "لوکل سیلز",
   "nav.sales_transfer_payment": "سیلز ٹرانسفر پیمنٹ",
   "nav.sales_loading": "سیلز لوڈنگ",
   "sales_loading.actions": "کارروائیاں",
@@ -53149,6 +53179,25 @@ const ur: Dict = {
   "acctprof.b_name": "بینک کا نام",
   "acctprof.b_iban": "اکاؤنٹ نمبر (IBAN)",
   "acctprof.b_branch": "برانچ",
+  "acctprof.f_customer_type": "کسٹمر کی قسم",
+  "acctprof.f_national_id": "قومی شناختی کارڈ",
+  "acctprof.f_whatsapp": "واٹس ایپ",
+  "acctprof.f_owner": "مالک",
+  "acctprof.f_city_country": "شہر / ملک",
+  "acctprof.sec_erp": "ای آر پی روابط / استعمال",
+  "acctprof.e_module": "ماڈیول (ای آر پی)",
+  "acctprof.e_records": "ریکارڈز",
+  "acctprof.e_last_used": "آخری استعمال",
+  "acctprof.e_companies": "کمپنیاں",
+  "acctprof.e_employees": "ملازمین",
+  "acctprof.e_warehouses": "گودام",
+  "acctprof.e_trucks": "ٹرک",
+  "acctprof.e_clearing": "کلیئرنگ ایجنٹس",
+  "acctprof.e_accounts": "لیجر اکاؤنٹس",
+  "acctprof.e_transactions": "لیجر اندراجات",
+  "acctprof.sec_documents": "منسلک دستاویزات",
+  "acctprof.d_type": "دستاویز کی قسم",
+  "acctprof.d_number": "نمبر / حوالہ",
   "pdoc.sec_identity": "شناخت",
   "pdoc.account_name": "اکاؤنٹ کا نام",
   "pdoc.account_code": "اکاؤنٹ کوڈ",
@@ -59247,6 +59296,10 @@ const ur: Dict = {
   "extform.submittedOn": "جمع کرنے کی تاریخ",
 
   "extform.printReceipt": "رسید پرنٹ / محفوظ کریں",
+
+  "extform.shareWhatsappBtn": "واٹس ایپ پر شیئر کریں",
+
+  "extform.shareWhatsappMsg": "فارم جمع کر لیا گیا",
 
   "extform.submitAnother": "دوسرا فارم جمع کروائیں",
 
@@ -73335,11 +73388,6 @@ const ar: Dict = {
   "nav.purchase_order_payment_remaining": "الدفع المتبقي",
   "nav.purchase_order_payment_charges": "الدفع الآجل",
   "nav.purchase_order_payment_history": "سجل المدفوعات",
-  "nav.purchase_order_payment_endorsement": "دفع الكمبيالة",
-  "nav.purchase_booking_payments": "حجز الشراء",
-  "nav.local_purchase_payments": "الشراء المحلي",
-  "nav.sales_booking_payments": "حجز المبيعات",
-  "nav.local_sales_payments": "المبيعات المحلية",
   "nav.sales_transfer_payment": "دفع حوالة المبيعات",
   "nav.sales_loading": "تحميل المبيعات",
   "sales_loading.actions": "الإجراءات",
@@ -80366,6 +80414,25 @@ const ar: Dict = {
   "acctprof.b_name": "اسم البنك",
   "acctprof.b_iban": "رقم الحساب (IBAN)",
   "acctprof.b_branch": "الفرع",
+  "acctprof.f_customer_type": "نوع العميل",
+  "acctprof.f_national_id": "الهوية الوطنية",
+  "acctprof.f_whatsapp": "واتساب",
+  "acctprof.f_owner": "المالك",
+  "acctprof.f_city_country": "المدينة / الدولة",
+  "acctprof.sec_erp": "روابط / استخدام النظام",
+  "acctprof.e_module": "الوحدة (النظام)",
+  "acctprof.e_records": "السجلات",
+  "acctprof.e_last_used": "آخر استخدام",
+  "acctprof.e_companies": "الشركات",
+  "acctprof.e_employees": "الموظفون",
+  "acctprof.e_warehouses": "المستودعات",
+  "acctprof.e_trucks": "الشاحنات",
+  "acctprof.e_clearing": "وكلاء التخليص",
+  "acctprof.e_accounts": "حسابات الأستاذ",
+  "acctprof.e_transactions": "قيود الأستاذ",
+  "acctprof.sec_documents": "المستندات المرفقة",
+  "acctprof.d_type": "نوع المستند",
+  "acctprof.d_number": "الرقم / المرجع",
   "pdoc.sec_identity": "الهوية",
   "pdoc.account_name": "اسم الحساب",
   "pdoc.account_code": "رمز الحساب",
@@ -86464,6 +86531,10 @@ const ar: Dict = {
   "extform.submittedOn": "تاريخ التقديم",
 
   "extform.printReceipt": "طباعة / حفظ الإيصال",
+
+  "extform.shareWhatsappBtn": "مشاركة عبر واتساب",
+
+  "extform.shareWhatsappMsg": "تم استلام النموذج",
 
   "extform.submitAnother": "تقديم نموذج آخر",
 
@@ -100613,11 +100684,6 @@ const fa: Dict = {
   "nav.purchase_order_payment_remaining": "مابقی پرداخت",
   "nav.purchase_order_payment_charges": "پرداخت اعتباری",
   "nav.purchase_order_payment_history": "تاریخچه پرداخت",
-  "nav.purchase_order_payment_endorsement": "پرداخت ظهرنویسی",
-  "nav.purchase_booking_payments": "رزرو خرید",
-  "nav.local_purchase_payments": "خرید محلی",
-  "nav.sales_booking_payments": "رزرو فروش",
-  "nav.local_sales_payments": "فروش محلی",
   "nav.sales_transfer_payment": "انتقال پرداخت فروش",
   "nav.sales_loading": "بارگیری فروش",
   "sales_loading.actions": "عملیات",
@@ -107633,6 +107699,25 @@ const fa: Dict = {
   "acctprof.b_name": "نام بانک",
   "acctprof.b_iban": "شماره حساب (IBAN)",
   "acctprof.b_branch": "شعبه",
+  "acctprof.f_customer_type": "نوع مشتری",
+  "acctprof.f_national_id": "کارت ملی",
+  "acctprof.f_whatsapp": "واتساپ",
+  "acctprof.f_owner": "مالک",
+  "acctprof.f_city_country": "شهر / کشور",
+  "acctprof.sec_erp": "ارتباطات / کاربرد ERP",
+  "acctprof.e_module": "ماژول (ERP)",
+  "acctprof.e_records": "رکوردها",
+  "acctprof.e_last_used": "آخرین استفاده",
+  "acctprof.e_companies": "شرکت‌ها",
+  "acctprof.e_employees": "کارمندان",
+  "acctprof.e_warehouses": "انبارها",
+  "acctprof.e_trucks": "کامیون‌ها",
+  "acctprof.e_clearing": "نمایندگان ترخیص",
+  "acctprof.e_accounts": "حساب‌های دفتر کل",
+  "acctprof.e_transactions": "تراکنش‌های دفتر کل",
+  "acctprof.sec_documents": "اسناد پیوست",
+  "acctprof.d_type": "نوع سند",
+  "acctprof.d_number": "شماره / مرجع",
   "pdoc.sec_identity": "هویت",
   "pdoc.account_name": "نام حساب",
   "pdoc.account_code": "کد حساب",
@@ -113731,6 +113816,10 @@ const fa: Dict = {
   "extform.submittedOn": "تاریخ ارسال",
 
   "extform.printReceipt": "چاپ / ذخیره رسید",
+
+  "extform.shareWhatsappBtn": "اشتراک از طریق واتساپ",
+
+  "extform.shareWhatsappMsg": "فرم تأیید شد",
 
   "extform.submitAnother": "ارسال فرم دیگر",
 
@@ -127872,11 +127961,6 @@ const ps: Dict = {
   "nav.purchase_order_payment_remaining": "پاتې تادیه",
   "nav.purchase_order_payment_charges": "اعتباري تادیه",
   "nav.purchase_order_payment_history": "د تادیې تاریخ",
-  "nav.purchase_order_payment_endorsement": "د تایید تادیه",
-  "nav.purchase_booking_payments": "د اخیستلو بکنګ",
-  "nav.local_purchase_payments": "محلي اخیستل",
-  "nav.sales_booking_payments": "د پلور بکنګ",
-  "nav.local_sales_payments": "محلي پلور",
   "nav.sales_transfer_payment": "د پلور د تادیې لیږد",
   "nav.sales_loading": "د پلور بارول",
   "sales_loading.actions": "کړنې",
@@ -134898,6 +134982,25 @@ const ps: Dict = {
   "acctprof.b_name": "د بانک نوم",
   "acctprof.b_iban": "د حساب شمیره (IBAN)",
   "acctprof.b_branch": "څانګه",
+  "acctprof.f_customer_type": "د پیرودونکي ډول",
+  "acctprof.f_national_id": "ملي تذکره",
+  "acctprof.f_whatsapp": "واټساپ",
+  "acctprof.f_owner": "مالک",
+  "acctprof.f_city_country": "ښار / هېواد",
+  "acctprof.sec_erp": "د ERP اړیکې / کارونه",
+  "acctprof.e_module": "ماډیول (ERP)",
+  "acctprof.e_records": "ریکارډونه",
+  "acctprof.e_last_used": "وروستی کارونه",
+  "acctprof.e_companies": "شرکتونه",
+  "acctprof.e_employees": "کارکوونکي",
+  "acctprof.e_warehouses": "ګودامونه",
+  "acctprof.e_trucks": "لارۍ",
+  "acctprof.e_clearing": "د ترخیص استازي",
+  "acctprof.e_accounts": "د لیجر حسابونه",
+  "acctprof.e_transactions": "د لیجر راکړې ورکړې",
+  "acctprof.sec_documents": "ضمیمه اسناد",
+  "acctprof.d_type": "د سند ډول",
+  "acctprof.d_number": "شمېره / حواله",
   "pdoc.sec_identity": "پېژندنه",
   "pdoc.account_name": "د حساب نوم",
   "pdoc.account_code": "د حساب کوډ",
@@ -140996,6 +141099,10 @@ const ps: Dict = {
   "extform.submittedOn": "د سپارلو نېټه",
 
   "extform.printReceipt": "رسید چاپ / خوندي کړئ",
+
+  "extform.shareWhatsappBtn": "د واټساپ له لارې شریکول",
+
+  "extform.shareWhatsappMsg": "فورم تایید شو",
 
   "extform.submitAnother": "بل فورم وسپارئ",
 

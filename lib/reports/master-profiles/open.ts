@@ -16,6 +16,7 @@ import { buildAccountProfileConfig, type AccountProfileRecord } from "./build-ac
 import { buildAccountProfileCardConfig, type AccountProfileCardRecord } from "./build-account-profile-card";
 import { buildCompanyProfileConfig, type CompanyProfileRecord } from "./build-company-profile";
 import { buildCustomerProfileConfig, type CustomerProfileRecord } from "./build-customer-profile";
+import { buildCustomerProfileCardConfig, type CustomerProfileCardRecord } from "./build-customer-profile-card";
 import { buildEmployeeProfileConfig, type EmployeeProfileRecord } from "./build-employee-profile";
 
 export type MasterProfileEntity = "account" | "company" | "customer" | "employee";
@@ -25,6 +26,7 @@ type OpenArgs =
   | { entity: "account"; record: AccountProfileCardRecord; layout: "profile_card"; scope?: BrandingScope; lang: Lang; autoPrint?: boolean }
   | { entity: "company"; record: CompanyProfileRecord; layout?: undefined; scope?: BrandingScope; lang: Lang; autoPrint?: boolean }
   | { entity: "customer"; record: CustomerProfileRecord; layout?: undefined; scope?: BrandingScope; lang: Lang; autoPrint?: boolean }
+  | { entity: "customer"; record: CustomerProfileCardRecord; layout: "profile_card"; scope?: BrandingScope; lang: Lang; autoPrint?: boolean }
   | { entity: "employee"; record: EmployeeProfileRecord; layout?: undefined; scope?: BrandingScope; lang: Lang; autoPrint?: boolean };
 
 async function resolveConfig(args: OpenArgs): Promise<MasterProfileConfig> {
@@ -42,7 +44,9 @@ async function resolveConfig(args: OpenArgs): Promise<MasterProfileConfig> {
       config = buildCompanyProfileConfig(args.record, branding, args.lang);
       break;
     case "customer":
-      config = buildCustomerProfileConfig(args.record, branding, args.lang);
+      config = args.layout === "profile_card"
+        ? buildCustomerProfileCardConfig(args.record as CustomerProfileCardRecord, branding, args.lang)
+        : buildCustomerProfileConfig(args.record as CustomerProfileRecord, branding, args.lang);
       break;
     case "employee":
       config = buildEmployeeProfileConfig(args.record, branding, args.lang);

@@ -200,11 +200,31 @@ export function CustomerProfile({
     );
   }
 
-  // Dedicated A4 customer profile via the shared master-profile engine (real record data only).
-  const handlePrint = () => {
+  // Print only the already-authorized Customer Profile. Party 360 associations
+  // must not be exported until each linked record has its own scope check.
+  const handlePrint = async () => {
     if (!customer) return;
     const c: any = customer;
     const m: any = parsedMeta || {};
+    try {
+      await openMasterProfile({
+        entity: "customer",
+        layout: "profile_card",
+        lang,
+        autoPrint: true,
+        record: { customer: c, meta: m, summary: null },
+        scope: {
+          countryId: c.country_id,
+          countryBranchId: c.country_branch_id,
+          cityBranchId: c.city_branch_id,
+          countryName: c.country_name || m.country,
+          branchName: m.branchName,
+        },
+      });
+      return;
+    } catch {
+      // fall through to the classic customer master profile
+    }
     void openMasterProfile({
       entity: "customer",
       lang,
