@@ -890,6 +890,8 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
   const [purchaseCompanySelectOpen, setPurchaseCompanySelectOpen] = useState(false);
   const [salesCompanySelectOpen, setSalesCompanySelectOpen] = useState(false);
   const [dbCompanies, setDbCompanies] = useState([]);
+  const [purchaseCompanyBanks, setPurchaseCompanyBanks] = useState([]);
+  const [salesCompanyBanks, setSalesCompanyBanks] = useState([]);
 
   // Account Creation Modal States
   const [createAccountModalOpen, setCreateAccountModalOpen] = useState(false);
@@ -934,6 +936,24 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
   const [newGoodForm, setNewGoodForm] = useState({ goodsName: "", chsCode: "", size: "", brand: "", originCountryId: "" });
   const [newGoodLoading, setNewGoodLoading] = useState(false);
   const [newGoodError, setNewGoodError] = useState("");
+
+  // Fetch bank accounts for purchase company
+  useEffect(() => {
+    if (!form.purchaseCompanyId) { setPurchaseCompanyBanks([]); return; }
+    fetch(`/api/erp/companies/${form.purchaseCompanyId}/bank-accounts`)
+      .then(r => r.json())
+      .then(d => setPurchaseCompanyBanks(d?.banks || d?.data?.banks || []))
+      .catch(() => setPurchaseCompanyBanks([]));
+  }, [form.purchaseCompanyId]);
+
+  // Fetch bank accounts for sales company
+  useEffect(() => {
+    if (!form.salesCompanyId) { setSalesCompanyBanks([]); return; }
+    fetch(`/api/erp/companies/${form.salesCompanyId}/bank-accounts`)
+      .then(r => r.json())
+      .then(d => setSalesCompanyBanks(d?.banks || d?.data?.banks || []))
+      .catch(() => setSalesCompanyBanks([]));
+  }, [form.salesCompanyId]);
 
   const renderGlobalInfoCards = (fullWidth = false) => {
     // Determine logged-in user's branch details
@@ -1084,11 +1104,11 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
       purchaseCompanyPhone: pComp.phone || pComp.mobile || "—",
       purchaseCompanyWebsite: pComp.website || "—",
       purchaseCompanyAddress: pComp.address || pComp.registeredAddress || "—",
-      purchaseBankName: pComp.bank_name || pComp.bankName || pAcc.bankName || "—",
-      purchaseBankAccountName: pComp.bank_account_name || pComp.bankAccountName || "—",
-      purchaseBankAccountNo: pComp.bank_account_no || pComp.bankAccountNo || "—",
-      purchaseIban: pComp.iban || pComp.ibanNo || "—",
-      purchaseSwiftCode: pComp.swift_code || pComp.swiftCode || "—",
+      purchaseBankName: (purchaseCompanyBanks[0]?.bankName || purchaseCompanyBanks[0]?.bank_name || pComp.bank_name || pComp.bankName || pAcc.bankName) || "",
+      purchaseBankAccountName: (purchaseCompanyBanks[0]?.accountTitle || purchaseCompanyBanks[0]?.account_title || pComp.bank_account_name || pComp.bankAccountName) || "",
+      purchaseBankAccountNo: (purchaseCompanyBanks[0]?.accountNumber || purchaseCompanyBanks[0]?.account_number || pComp.bank_account_no || pComp.bankAccountNo) || "",
+      purchaseIban: (purchaseCompanyBanks[0]?.iban || purchaseCompanyBanks[0]?.iban_number || pComp.iban || pComp.ibanNo) || "",
+      purchaseSwiftCode: (purchaseCompanyBanks[0]?.swiftBic || purchaseCompanyBanks[0]?.swift_bic || pComp.swift_code || pComp.swiftCode) || "",
       purchaseCurrencyLabel: pComp.currency || (form.purchaseCurrency ? `${form.purchaseCurrency} - ${form.purchaseCurrency === "AED" ? "UAE Dirham" : form.purchaseCurrency === "USD" ? "US Dollar" : form.purchaseCurrency}` : "—"),
       purchaseCity: accountCity(pAcc),
       purchaseBusinessName: pComp.business_name || pComp.trade_name || "",
@@ -1114,11 +1134,11 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
       salesCompanyPhone: sComp.phone || sComp.mobile || "—",
       salesCompanyWebsite: sComp.website || "—",
       salesCompanyAddress: sComp.address || sComp.registeredAddress || "—",
-      salesBankName: sComp.bank_name || sComp.bankName || sAcc.bankName || "—",
-      salesBankAccountName: sComp.bank_account_name || sComp.bankAccountName || "—",
-      salesBankAccountNo: sComp.bank_account_no || sComp.bankAccountNo || "—",
-      salesIban: sComp.iban || sComp.ibanNo || "—",
-      salesSwiftCode: sComp.swift_code || sComp.swiftCode || "—",
+      salesBankName: (salesCompanyBanks[0]?.bankName || salesCompanyBanks[0]?.bank_name || sComp.bank_name || sComp.bankName || sAcc.bankName) || "",
+      salesBankAccountName: (salesCompanyBanks[0]?.accountTitle || salesCompanyBanks[0]?.account_title || sComp.bank_account_name || sComp.bankAccountName) || "",
+      salesBankAccountNo: (salesCompanyBanks[0]?.accountNumber || salesCompanyBanks[0]?.account_number || sComp.bank_account_no || sComp.bankAccountNo) || "",
+      salesIban: (salesCompanyBanks[0]?.iban || salesCompanyBanks[0]?.iban_number || sComp.iban || sComp.ibanNo) || "",
+      salesSwiftCode: (salesCompanyBanks[0]?.swiftBic || salesCompanyBanks[0]?.swift_bic || sComp.swift_code || sComp.swiftCode) || "",
       salesCurrencyLabel: sComp.currency || (form.purchaseCurrency ? `${form.purchaseCurrency} - ${form.purchaseCurrency === "AED" ? "UAE Dirham" : form.purchaseCurrency === "USD" ? "US Dollar" : form.purchaseCurrency}` : "—"),
       salesCurrencyCode: form.purchaseCurrency || "—",
       // Opens the selected account's own profile (existing Account Ledger View); disabled when no account is selected.
@@ -1204,7 +1224,7 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
     }
     async function initCompanies() {
       try {
-        const response = await fetch("/api/erp/companies?limit=100");
+        const response = await fetch("/api/erp/companies?limit=500");
         const res = await response.json();
         const companiesData = res?.data?.companies || res?.companies;
         if (!cancelled && companiesData) {
