@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { goodsService } from "@/lib/services/goods-service";
+import { translateMasterRecord } from "@/lib/services/translation-trigger-service";
+import { trustedStoredTranslation } from "@/lib/i18n/localize-records";
 import { goodsRepository } from "@/lib/repositories/goods-repository";
 
 vi.mock("@/lib/repositories/goods-repository", () => {
@@ -9,6 +11,7 @@ vi.mock("@/lib/repositories/goods-repository", () => {
       search: vi.fn(async () => ({ goods: [], limit: 250 })),
       create: vi.fn(),
       createVariation: vi.fn(),
+      update: vi.fn(),
       getById: vi.fn(async () => ({ id: "mocked-goods-id", variations: [{ id: "mocked-variation-id" }] }))
     }
   };
@@ -123,5 +126,28 @@ describe("Goods variations service layer", () => {
       brand: "Brand A",
       createdBy: "actor-123"
     });
+  });
+});
+
+describe("Goods name protection", () => {
+  it("does not rewrite the name or the translations on a threshold-only edit", async () => {
+    vi.mocked(translateMasterRecord).mockClear();
+    const saved = { id: "walnut", goods_name: "Walnut Kernel" } as Awaited<ReturnType<typeof goodsRepository.getById>>;
+    vi.mocked(goodsRepository.getById).mockResolvedValueOnce(saved).mockResolvedValueOnce(saved);
+    await goodsService.update("walnut", { goodsName: " Walnut Kernel ", minStockLevel: 5 }, "actor");
+    expect(goodsRepository.update).toHaveBeenLastCalledWith("walnut", expect.objectContaining({ goodsName: undefined, minStockLevel: 5 }));
+    expect(translateMasterRecord).not.toHaveBeenCalled();
+  });
+
+  it("rejects guessed and stale translations of a goods name", () => {
+    const row = {
+      original_text: "Walnut Kernel", english_text: "Walnut Kernel",
+      arabic_text: "لب الجوز", urdu_text: "اخروٹ کی گری", persian_text: "مغز گردو", pashto_text: "د غوزانو مغز",
+      translation_status: "complete", source: "auto", translated_by_engine: "machine_translation",
+    };
+    expect(trustedStoredTranslation("goods", "goods_name", "Walnut Kernel", row, "ur")).toBeNull();
+    const reviewed = { ...row, source: "manual" };
+    expect(trustedStoredTranslation("goods", "goods_name", "Walnut In Shell", reviewed, "ur")).toBeNull();
+    expect(trustedStoredTranslation("goods", "goods_name", "Walnut Kernel", reviewed, "ur")).toBe(row.urdu_text);
   });
 });

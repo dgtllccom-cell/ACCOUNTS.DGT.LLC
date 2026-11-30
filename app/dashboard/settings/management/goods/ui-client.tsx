@@ -29,6 +29,7 @@ type GoodsRecord = {
   id: string;
   chs_code: string;
   goods_name: string;
+  goods_name_original: string;
   is_active: boolean;
   min_stock_level?: number | null;
   reorder_level?: number | null;
@@ -109,7 +110,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
   useEffect(() => {
     const timer = setTimeout(() => void refresh({ q }), 180);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, refresh]);
 
   async function createGoods() {
     setCreateFeedback(null);
@@ -164,8 +165,9 @@ export default function GoodsManagementClient({ session }: { session: { preferre
     try {
       await apiPatch(`/api/erp/goods/${editRow.id}`, {
         chsCode: next.chsCode,
-        goodsName: next.goodsName,
-        originalLanguage: "en",
+        ...(next.goodsName.trim() !== editRow.goods_name.trim()
+          ? { goodsName: next.goodsName.trim(), originalLanguage: "en" }
+          : {}),
         minStockLevel: next.minStockLevel.trim() === "" ? null : Number(next.minStockLevel),
         reorderLevel: next.reorderLevel.trim() === "" ? null : Number(next.reorderLevel),
         barcode: next.barcode.trim() || null,
@@ -446,7 +448,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
                               <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => setViewRow(r)} aria-label={s.t("view", "View")}>
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => { setEditError(null); setEditRow(r); }} aria-label={s.t("edit", "Edit")}>
+                              <Button type="button" variant="outline" size="icon" className="h-8 w-8" disabled={!r.goods_name_original} onClick={() => { setEditError(null); setEditRow({ ...r, goods_name: r.goods_name_original }); }} aria-label={s.t("edit", "Edit")}>
                                 <Pencil className="h-4 w-4" />
                               </Button>
                               <Button type="button" variant="outline" size="icon" className="h-8 w-8 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => void deleteRow(r)} disabled={busy} aria-label={s.t("delete", "Delete")}>

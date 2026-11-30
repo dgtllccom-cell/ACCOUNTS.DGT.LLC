@@ -57,6 +57,9 @@ export type GoodsRecord = {
   id: string;
   chs_code: string;
   name: string;
+  name_original?: string;
+  category_original?: string;
+  extra_details_original?: string;
   category: string;
   brand?: string;
   sizes?: string;
@@ -194,6 +197,7 @@ export function GoodsMasterRegistry() {
   const [activeModalGoods, setActiveModalGoods] = useState<GoodsRecord | null>(null);
   const [savingMasterSection1, setSavingMasterSection1] = useState(false);
   const saveInFlight = useRef(false);
+  const originalMasterForm = useRef<{ name: string; category: string; description: string } | null>(null);
   const [masterFeedback, setMasterFeedback] = useState<{ type: "error" | "success" | "status"; message: string } | null>(null);
   useEffect(() => {
     if (!savingMasterSection1) return;
@@ -372,6 +376,7 @@ export function GoodsMasterRegistry() {
   // Open Master Add / Edit Goods Dialog (The 6-Step Workflow)
   // =========================================================================
   function openAddGoodsModal() {
+    originalMasterForm.current = null;
     setMasterFeedback(null);
     setActiveModalGoods(null);
     setMasterSection1Saved(false);
@@ -392,11 +397,17 @@ export function GoodsMasterRegistry() {
     setActiveModalGoods(item);
     setMasterSection1Saved(true);
     setMasterModalTab(1);
+    const canonical = item.name_original === undefined ? null : {
+      name: item.name_original,
+      category: item.category_original ?? "",
+      description: item.extra_details_original ?? "",
+    };
+    originalMasterForm.current = canonical;
     setMasterForm({
-      name: item.name,
+      name: canonical?.name ?? item.name,
       chsCode: item.chs_code,
-      category: item.category || "Dry Fruits",
-      description: item.extra_details || "",
+      category: canonical?.category ?? item.category,
+      description: canonical?.description ?? item.extra_details ?? "",
       isActive: item.is_active,
     });
     loadGoodsParameters(item);
@@ -432,14 +443,19 @@ export function GoodsMasterRegistry() {
     setSavingMasterSection1(true);
     try {
       if (activeModalGoods) {
-        // Update existing goods item
+        const original = originalMasterForm.current;
+        // Without canonical text (for example after a rolling upgrade), never submit localized display values.
+        const name = masterForm.name.trim();
+        const category = masterForm.category.trim();
+        const description = masterForm.description.trim();
         await apiPatch(`/api/erp/goods-master/${activeModalGoods.id}`, {
-          name: masterForm.name.trim(),
+          ...(original && name !== original.name.trim() ? { name, originalLanguage: "en" } : {}),
+          ...(original && category !== original.category.trim() ? { category: category || null } : {}),
+          ...(original && description !== original.description.trim() ? { extraDetails: description || null } : {}),
           chsCode: masterForm.chsCode.trim().toUpperCase(),
-          category: masterForm.category.trim() || null,
-          extraDetails: masterForm.description.trim() || null,
           isActive: masterForm.isActive,
         });
+        if (original) originalMasterForm.current = { name, category, description };
 
         // Confirm the save immediately: the list refresh below can take several seconds on a slow connection.
         setMasterFeedback({ type: "success", message: goodsRegistryText(lang, "saved") });
@@ -462,6 +478,7 @@ export function GoodsMasterRegistry() {
           category: masterForm.category.trim() || "Dry Fruits",
           extraDetails: masterForm.description.trim() || null,
           isActive: masterForm.isActive,
+          originalLanguage: "en",
         });
 
         const newId = res?.id;
@@ -477,6 +494,11 @@ export function GoodsMasterRegistry() {
           is_active: true,
           created_at: new Date().toISOString(),
           variations: [],
+        };
+        originalMasterForm.current = {
+          name: masterForm.name.trim(),
+          category: masterForm.category.trim() || "Dry Fruits",
+          description: masterForm.description.trim(),
         };
         setActiveModalGoods(newGood);
         setMasterSection1Saved(true);
