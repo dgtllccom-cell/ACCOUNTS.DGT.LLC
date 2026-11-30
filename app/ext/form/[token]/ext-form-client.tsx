@@ -54,7 +54,8 @@ import {
   ShieldCheck,
   ChevronDown,
   RotateCcw,
-  Calendar
+  Calendar,
+  Share2
 } from "lucide-react";
 
 // ─── 5-Language Dictionary ────────────────────────────────────────────────────
@@ -160,6 +161,8 @@ const dictEn: Record<string, string> = {
   "frontSideReady": "Front Side (Ready)",
   "backSideReady": "Back Side (Ready)",
   "downloadSlipBtn": "Download Application Slip (PDF)",
+  "shareWhatsappBtn": "Share via WhatsApp",
+  "shareWhatsappMsg": "Form submitted",
   "printSlipBtn": "Print Application Sheet",
   "appSlipHeading": "Official Registration & Verification Sheet",
   "appSlipSub": "Please review and download your complete verification application before final submission.",
@@ -1158,6 +1161,31 @@ export function ExtFormClient({ token }: { token: string }) {
       dir={dir}
       className="min-h-screen w-full bg-[#f8fafc] text-slate-900 font-sans flex flex-col items-center justify-start py-6 px-3 sm:px-6"
     >
+      {/* A4 Print Styles — receipt only */}
+      <style>{`
+        @media print {
+          @page { size: A4 portrait; margin: 1.2cm 1.5cm; }
+          body * { visibility: hidden; }
+          #ext-submit-print-area, #ext-submit-print-area * { visibility: visible; }
+          #ext-submit-print-area {
+            position: fixed;
+            inset: 0;
+            padding: 1cm 1.5cm;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+          }
+          #ext-print-receipt-card {
+            border: 1pt solid #334155 !important;
+            border-style: solid !important;
+            border-radius: 4pt !important;
+            background: white !important;
+            box-shadow: none !important;
+          }
+          .print\\:hidden { display: none !important; }
+        }
+      `}</style>
+
       {/* Hidden File Inputs for Photo Upload */}
       <input
         ref={photoInputRef}
@@ -2822,7 +2850,7 @@ export function ExtFormClient({ token }: { token: string }) {
             STEP 4 COMPLETE: OFFICIAL DIGITAL RECEIPT & CONFIRMATION SCREEN
         ════════════════════════════════════════════════════════════════════════ */}
         {submitted && (
-          <div className="space-y-6 animate-in zoom-in-95 duration-400">
+          <div id="ext-submit-print-area" className="space-y-6 animate-in zoom-in-95 duration-400">
             {/* Success Banner */}
             <div className="text-center space-y-2">
               <div className="h-16 w-16 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center border border-emerald-200 shadow-sm">
@@ -2837,7 +2865,7 @@ export function ExtFormClient({ token }: { token: string }) {
             </div>
 
             {/* Official Digital Receipt Card */}
-            <div className="border-2 border-dashed border-indigo-200 bg-slate-50/70 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xs">
+            <div id="ext-print-receipt-card" className="border-2 border-dashed border-indigo-200 bg-slate-50/70 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xs">
               <div className="flex items-center justify-between border-b border-indigo-100 pb-3">
                 <div className="flex items-center gap-2">
                   <Shield className="h-5 w-5 text-indigo-600" />
@@ -2969,7 +2997,7 @@ export function ExtFormClient({ token }: { token: string }) {
               </div>
             </div>
 
-            {/* Print / Download Receipt Buttons */}
+            {/* Print / Download / WhatsApp Receipt Buttons */}
             <div className="flex flex-col sm:flex-row items-center gap-3 pt-2 print:hidden">
               <button
                 type="button"
@@ -2987,6 +3015,20 @@ export function ExtFormClient({ token }: { token: string }) {
                 <Printer size={15} />
                 <span>{t("printReceipt", lang)}</span>
               </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  `${t("shareWhatsappMsg", lang)}: ${firstName} ${lastName}`.trim() +
+                  `\n${t("submittedOn", lang)}: ${submittedTimestamp}` +
+                  `\n${t("receiptRef", lang)}: ${token.slice(0, 20)}` +
+                  `\n\n${typeof window !== "undefined" ? window.location.href : ""}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto py-3.5 px-5 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs sm:text-sm shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-all"
+              >
+                <Share2 size={15} />
+                <span>{t("shareWhatsappBtn", lang)}</span>
+              </a>
             </div>
           </div>
         )}

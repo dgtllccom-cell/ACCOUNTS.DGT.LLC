@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Eye, Pencil, Plus, Printer, QrCode as QrIcon, Save, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api/client";
-import { listCountries } from "@/features/locations/location-api";
 import { listGoods, type GoodsListRow } from "@/features/inventory/goods-api";
 import { Th } from "@/components/ui/translated-th";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -30,13 +29,12 @@ type GoodsRecord = {
   id: string;
   chs_code: string;
   goods_name: string;
-  origin_country_id: string | null;
+  goods_name_original: string;
   is_active: boolean;
   min_stock_level?: number | null;
   reorder_level?: number | null;
   barcode?: string | null;
   barcode_type?: string | null;
-  total_origins: number;
   total_sizes: number;
   total_brands: number;
   variations: GoodsVariation[];
@@ -47,15 +45,10 @@ type S = ReturnType<typeof useErpScreen>;
 const EMPTY_FORM = {
   goodsName: "",
   chsCode: "",
-  originCountryId: "",
   minStockLevel: "",
   reorderLevel: "",
   barcode: "",
   barcodeType: "CODE128",
-  size: "",
-  brand: "",
-  variety: "",
-  extraDetails: "",
 };
 
 function BarcodePreview({ s, value, type }: { s: S; value: string; type: string }) {
@@ -71,7 +64,6 @@ function BarcodePreview({ s, value, type }: { s: S; value: string; type: string 
 
 export default function GoodsManagementClient({ session }: { session: { preferredLanguage?: string | null } }) {
   const s = useErpScreen("goodsm", session?.preferredLanguage ?? undefined);
-  const [countries, setCountries] = useState<Array<{ id: string; name: string; currency_code: string }>>([]);
   const [rows, setRows] = useState<GoodsRecord[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,12 +92,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
     return s.t("err_save_generic", "Could not save goods. Please try again.");
   }
 
-  useEffect(() => {
-    listCountries()
-      .then((res) => setCountries(res as any))
-      .catch(() => setCountries([]));
-  }, []);
-
   const refresh = useCallback(
     async (opts?: { q?: string }) => {
       setBusy(true);
@@ -124,7 +110,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
   useEffect(() => {
     const timer = setTimeout(() => void refresh({ q }), 180);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, refresh]);
 
   async function createGoods() {
     setCreateFeedback(null);
@@ -136,35 +122,20 @@ export default function GoodsManagementClient({ session }: { session: { preferre
       setCreateFeedback({ type: "error", text: s.t("err_name_short", "Goods Name must be at least 2 characters.") });
       return;
     }
-    const hasVariation = form.size.trim() || form.brand.trim() || form.variety.trim() || form.extraDetails.trim();
-    if (hasVariation && (!form.size.trim() || !form.brand.trim())) {
-      setCreateFeedback({ type: "error", text: s.t("err_size_brand", "To add a variation, both Size and Brand are required.") });
-      return;
-    }
     setBusy(true);
     try {
       await apiPost("/api/erp/goods", {
         chsCode: form.chsCode,
         goodsName: form.goodsName,
         originalLanguage: "en",
-        // Origin belongs to the goods record (goods.origin_country_id); variations have no origin column.
-        originCountryId: form.originCountryId || null,
         minStockLevel: form.minStockLevel.trim() === "" ? null : Number(form.minStockLevel),
         reorderLevel: form.reorderLevel.trim() === "" ? null : Number(form.reorderLevel),
         barcode: form.barcode.trim() || null,
         barcodeType: form.barcodeType || "CODE128",
-        initialVariation: hasVariation
-          ? {
-              size: form.size.trim(),
-              brand: form.brand.trim(),
-              variety: form.variety.trim() || null,
-              extraDetails: form.extraDetails.trim() || null,
-            }
-          : null,
       });
       setForm({ ...EMPTY_FORM });
       await refresh({ q });
-      setCreateFeedback({ type: "success", text: s.t("ok_saved", "Goods Master record and initial variation saved successfully.") });
+      setCreateFeedback({ type: "success", text: s.tGlobal("ci.saved", "Saved to the ERP") });
     } catch (e: unknown) {
       setCreateFeedback({ type: "error", text: saveErrorText(e, form.chsCode) });
     } finally {
@@ -175,7 +146,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
   async function saveEditMaster(next: {
     goodsName: string;
     chsCode: string;
-    originCountryId: string;
     minStockLevel: string;
     reorderLevel: string;
     barcode: string;
@@ -195,10 +165,9 @@ export default function GoodsManagementClient({ session }: { session: { preferre
     try {
       await apiPatch(`/api/erp/goods/${editRow.id}`, {
         chsCode: next.chsCode,
-        goodsName: next.goodsName,
-        originalLanguage: "en",
-        // Was silently dropped before: the edit modal's origin selection never reached the server.
-        originCountryId: next.originCountryId || null,
+        ...(next.goodsName.trim() !== editRow.goods_name.trim()
+          ? { goodsName: next.goodsName.trim(), originalLanguage: "en" }
+          : {}),
         minStockLevel: next.minStockLevel.trim() === "" ? null : Number(next.minStockLevel),
         reorderLevel: next.reorderLevel.trim() === "" ? null : Number(next.reorderLevel),
         barcode: next.barcode.trim() || null,
@@ -305,12 +274,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
     setExpandedRows(next);
   }
 
-  const originNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of countries) map.set(c.id, c.name);
-    return map;
-  }, [countries]);
-
   const inp = "h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none transition focus:border-primary";
   const inpSm = "h-8 rounded-md border border-input bg-background px-2.5 text-xs outline-none transition focus:border-primary";
 
@@ -341,7 +304,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
       {/* Creation form */}
       <Card className="border-border bg-card">
         <CardContent className="p-4">
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2">
             <label className="grid gap-1">
               <span className="text-xs text-muted-foreground font-semibold">{s.t("chs_code", "CHS Code")}</span>
               <input value={form.chsCode} onChange={(e) => setForm((v) => ({ ...v, chsCode: e.target.value }))} className={inp} placeholder={s.t("ph_chs", "e.g. 0802.12.00")} />
@@ -349,17 +312,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
             <label className="grid gap-1">
               <span className="text-xs text-muted-foreground font-semibold">{s.t("goods_name", "Goods Name")}</span>
               <input value={form.goodsName} onChange={(e) => setForm((v) => ({ ...v, goodsName: e.target.value }))} className={inp} placeholder={s.t("ph_name", "e.g. Almonds")} />
-            </label>
-            <label className="grid gap-1">
-              <span className="text-xs text-muted-foreground font-semibold">{s.t("origin_country", "Origin Country")}</span>
-              <select value={form.originCountryId} onChange={(e) => setForm((v) => ({ ...v, originCountryId: e.target.value }))} className={inp}>
-                <option value="">{s.t("select_origin", "Select origin country")}</option>
-                {countries.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
             </label>
           </div>
 
@@ -396,30 +348,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
             <BarcodePreview s={s} value={form.barcode} type={form.barcodeType} />
           </div>
 
-          <div className="mt-3 border-t pt-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{s.t("initial_variation", "Initial Variation (Optional)")}</span>
-            <div className="mt-1.5 grid gap-2.5 md:grid-cols-4">
-              <label className="grid gap-1">
-                <span className="text-[11px] text-muted-foreground font-semibold">{s.t("size", "Size")}</span>
-                <input value={form.size} onChange={(e) => setForm((v) => ({ ...v, size: e.target.value }))} className={inpSm} placeholder={s.t("ph_size", "e.g. 18/20")} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] text-muted-foreground font-semibold">{s.t("brand", "Brand")}</span>
-                <input value={form.brand} onChange={(e) => setForm((v) => ({ ...v, brand: e.target.value }))} className={inpSm} placeholder={s.t("ph_brand", "e.g. Digital LLC")} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] text-muted-foreground font-semibold">{s.t("variety", "Variety")}</span>
-                <input value={form.variety} onChange={(e) => setForm((v) => ({ ...v, variety: e.target.value }))} className={inpSm} placeholder={s.t("ph_variety", "e.g. Nonpareil")} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] text-muted-foreground font-semibold">{s.t("extra_details", "Extra Details / Specs")}</span>
-                <input value={form.extraDetails} onChange={(e) => setForm((v) => ({ ...v, extraDetails: e.target.value }))} className={inpSm} placeholder={s.t("ph_extra", "e.g. Soft Shell")} />
-              </label>
-            </div>
-          </div>
-
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-            <div className="text-[11px] text-muted-foreground">{s.t("hint_unique", "Goods records require a unique CHS Code and a Name. Variations are added below.")}</div>
             <div className="flex flex-wrap items-center justify-end gap-3">
               {createFeedback ? (
                 <p
@@ -465,7 +394,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
                   <Th className="w-10 px-3 py-3"></Th>
                   <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("chs_code", "CHS Code")}</Th>
                   <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("goods_name", "Goods Name")}</Th>
-                  <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("origin_country", "Origin Country")}</Th>
                   <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("barcode", "Barcode")}</Th>
                   <Th className="px-3 py-3 text-center font-semibold uppercase tracking-wider">{s.t("col_total_sizes", "Total Sizes")}</Th>
                   <Th className="px-3 py-3 text-center font-semibold uppercase tracking-wider">{s.t("col_total_brands", "Total Brands")}</Th>
@@ -486,7 +414,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
                           </td>
                           <td className="px-3 py-3 font-semibold text-foreground">{r.chs_code}</td>
                           <td className="px-3 py-3 text-foreground">{r.goods_name}</td>
-                          <td className="px-3 py-3 text-foreground">{r.origin_country_id ? originNameById.get(r.origin_country_id) ?? "-" : s.t("global", "Global")}</td>
                           <td className="px-3 py-3 font-mono text-xs">
                             {r.barcode ? (
                               <span className="inline-flex items-center gap-1">
@@ -521,7 +448,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
                               <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => setViewRow(r)} aria-label={s.t("view", "View")}>
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => { setEditError(null); setEditRow(r); }} aria-label={s.t("edit", "Edit")}>
+                              <Button type="button" variant="outline" size="icon" className="h-8 w-8" disabled={!r.goods_name_original} onClick={() => { setEditError(null); setEditRow({ ...r, goods_name: r.goods_name_original }); }} aria-label={s.t("edit", "Edit")}>
                                 <Pencil className="h-4 w-4" />
                               </Button>
                               <Button type="button" variant="outline" size="icon" className="h-8 w-8 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => void deleteRow(r)} disabled={busy} aria-label={s.t("delete", "Delete")}>
@@ -533,7 +460,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
 
                         {isExpanded ? (
                           <tr className="bg-muted/20">
-                            <td colSpan={8} className="px-6 py-4">
+                            <td colSpan={7} className="px-6 py-4">
                               <div className="rounded-lg border border-border/80 bg-background p-3 shadow-inner">
                                 <div className="flex items-center justify-between border-b pb-2 mb-2">
                                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{s.t("variations_list", "Variations List")}</span>
@@ -589,7 +516,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
                   })
                 ) : (
                   <tr>
-                    <td colSpan={8} className="px-3 py-12 text-center text-sm text-muted-foreground font-semibold">
+                    <td colSpan={7} className="px-3 py-12 text-center text-sm text-muted-foreground font-semibold">
                       {s.t("no_goods", "No goods master records found.")}
                     </td>
                   </tr>
@@ -607,7 +534,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
               {[
                 [s.t("chs_code", "CHS Code"), viewRow.chs_code],
                 [s.t("goods_name", "Goods Name"), viewRow.goods_name],
-                [s.t("origin_country", "Origin Country"), viewRow.origin_country_id ? originNameById.get(viewRow.origin_country_id) ?? "-" : s.t("global", "Global")],
                 [s.t("barcode", "Barcode"), viewRow.barcode || "-"],
                 [s.t("min_stock", "Minimum Stock Level"), viewRow.min_stock_level ?? "-"],
                 [s.t("reorder_level", "Re-order Level"), viewRow.reorder_level ?? "-"],
@@ -638,7 +564,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
         </SimpleModal>
       ) : null}
 
-      {editRow ? <EditMasterModal s={s} row={editRow} countries={countries} onClose={() => setEditRow(null)} onSave={saveEditMaster} busy={busy} error={editError} /> : null}
+      {editRow ? <EditMasterModal s={s} row={editRow} onClose={() => setEditRow(null)} onSave={saveEditMaster} busy={busy} error={editError} /> : null}
 
       {addVarGoods ? (
         <VariationModal s={s} title={s.t("add_variation_for", "Add Variation for {name}").replace("{name}", addVarGoods.goods_name)} onClose={() => setAddVarGoods(null)} onSave={handleAddVariation} busy={busy} error={varError} />
@@ -670,22 +596,19 @@ function EditMasterModal({
   onClose,
   onSave,
   busy,
-  countries,
   error,
 }: {
   s: S;
   row: GoodsRecord;
   onClose: () => void;
-  onSave: (next: { goodsName: string; chsCode: string; originCountryId: string; minStockLevel: string; reorderLevel: string; barcode: string; barcodeType: string }) => void;
+  onSave: (next: { goodsName: string; chsCode: string; minStockLevel: string; reorderLevel: string; barcode: string; barcodeType: string }) => void;
   busy: boolean;
-  countries: Array<{ id: string; name: string }>;
   error?: string | null;
 }) {
   const inp = "h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none transition focus:border-primary";
   const [draft, setDraft] = useState({
     goodsName: row.goods_name ?? "",
     chsCode: row.chs_code ?? "",
-    originCountryId: row.origin_country_id ?? "",
     minStockLevel: row.min_stock_level == null ? "" : String(row.min_stock_level),
     reorderLevel: row.reorder_level == null ? "" : String(row.reorder_level),
     barcode: row.barcode ?? "",
@@ -702,17 +625,6 @@ function EditMasterModal({
         <label className="grid gap-1">
           <span className="text-xs text-muted-foreground font-semibold">{s.t("goods_name", "Goods Name")}</span>
           <input value={draft.goodsName} onChange={(e) => setDraft((d) => ({ ...d, goodsName: e.target.value }))} className={inp} />
-        </label>
-        <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground font-semibold">{s.t("origin_country", "Origin Country")}</span>
-          <select value={draft.originCountryId} onChange={(e) => setDraft((d) => ({ ...d, originCountryId: e.target.value }))} className={inp}>
-            <option value="">{s.t("select_origin", "Select origin country")}</option>
-            {countries.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1">

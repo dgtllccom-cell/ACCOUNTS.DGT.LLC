@@ -11,11 +11,13 @@
 
 import { openMasterProfileReportWindow, buildMasterProfileReportHtml, type MasterProfileConfig } from "@/lib/reports/open-master-profile-report-window";
 import { resolveDocumentBranding, type BrandingScope } from "@/lib/reports/resolve-document-branding";
+import { apiGet } from "@/lib/api/client";
 import type { Lang } from "./shared";
 import { buildAccountProfileConfig, type AccountProfileRecord } from "./build-account-profile";
 import { buildAccountProfileCardConfig, type AccountProfileCardRecord } from "./build-account-profile-card";
 import { buildCompanyProfileConfig, type CompanyProfileRecord } from "./build-company-profile";
 import { buildCustomerProfileConfig, type CustomerProfileRecord } from "./build-customer-profile";
+import { buildCustomerProfileCardConfig, type CustomerProfileCardRecord } from "./build-customer-profile-card";
 import { buildEmployeeProfileConfig, type EmployeeProfileRecord } from "./build-employee-profile";
 
 export type MasterProfileEntity = "account" | "company" | "customer" | "employee";
@@ -25,6 +27,7 @@ type OpenArgs =
   | { entity: "account"; record: AccountProfileCardRecord; layout: "profile_card"; scope?: BrandingScope; lang: Lang; autoPrint?: boolean }
   | { entity: "company"; record: CompanyProfileRecord; layout?: undefined; scope?: BrandingScope; lang: Lang; autoPrint?: boolean }
   | { entity: "customer"; record: CustomerProfileRecord; layout?: undefined; scope?: BrandingScope; lang: Lang; autoPrint?: boolean }
+  | { entity: "customer"; record: CustomerProfileCardRecord; layout: "profile_card"; scope?: BrandingScope; lang: Lang; autoPrint?: boolean }
   | { entity: "employee"; record: EmployeeProfileRecord; layout?: undefined; scope?: BrandingScope; lang: Lang; autoPrint?: boolean };
 
 async function resolveConfig(args: OpenArgs): Promise<MasterProfileConfig> {
@@ -34,15 +37,31 @@ async function resolveConfig(args: OpenArgs): Promise<MasterProfileConfig> {
   let config: MasterProfileConfig;
   switch (args.entity) {
     case "account":
-      config = args.layout === "profile_card"
-        ? buildAccountProfileCardConfig(args.record as AccountProfileCardRecord, branding, args.lang)
-        : buildAccountProfileConfig(args.record as AccountProfileRecord, branding, args.lang);
+      if (args.layout === "profile_card") {
+        config = buildAccountProfileCardConfig(args.record, branding, args.lang);
+      } else {
+        const record = args.record;
+        const response = record.accountId
+          ? await apiGet<{ account: {
+              full_address?: string | null;
+              account_address?: string | null;
+              contacts?: AccountProfileRecord["contacts"];
+            } }>(`/api/erp/accounting/accounts/${encodeURIComponent(record.accountId)}?language=${encodeURIComponent(args.lang)}`).catch(() => null)
+          : null;
+        config = buildAccountProfileConfig({
+          ...record,
+          fullAddress: response?.account?.full_address || response?.account?.account_address || record.fullAddress,
+          contacts: response?.account?.contacts ?? record.contacts,
+        }, branding, args.lang);
+      }
       break;
     case "company":
       config = buildCompanyProfileConfig(args.record, branding, args.lang);
       break;
     case "customer":
-      config = buildCustomerProfileConfig(args.record, branding, args.lang);
+      config = args.layout === "profile_card"
+        ? buildCustomerProfileCardConfig(args.record as CustomerProfileCardRecord, branding, args.lang)
+        : buildCustomerProfileConfig(args.record as CustomerProfileRecord, branding, args.lang);
       break;
     case "employee":
       config = buildEmployeeProfileConfig(args.record, branding, args.lang);

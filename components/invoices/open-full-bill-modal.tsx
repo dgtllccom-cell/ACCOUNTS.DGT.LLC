@@ -15,6 +15,7 @@ import type { SupportedLanguage as LanguageCode } from "@/lib/i18n/languages";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
 import { openPurchaseBookingOrderPrintReport } from "@/lib/reports/open-purchase-booking-print-report";
 import { cn } from "@/lib/utils";
+import { billAccounts } from "@/lib/purchases/bill-accounts";
 import { Th } from "@/components/ui/translated-th";
 
 export interface OpenFullBillModalProps {
@@ -134,10 +135,15 @@ export function OpenFullBillModal({
   const exchangeRate = Number(order.exchange_rate || form.exchangeRate || 3.6725) || 1;
 
   // Seller & Buyer
-  const supplierName = String(order.supplierName || form.purchaseAccountName || form.supplierName || form.partyName || "M/S ARYAN GLOBAL COMMODITIES FZE");
-  const purchaseAccountNo = String(order.purchaseAccountNumber || form.purchaseAccountNo || "AEG-ALMIN-001");
-  const buyerName = String(order.buyerName || form.salesAccountName || form.customerName || "—");
-  const salesAccountNo = String(order.salesAccountNumber || form.salesAccountNo || "AEG-ALMIN-001");
+  const { debit, credit } = billAccounts("purchase_order", order);
+  const purchaseAccountNo = debit.code || String(order.purchaseAccountNumber || "—");
+  const salesAccountNo = credit.code || String(order.salesAccountNumber || "—");
+  const purchaseAccountName = debit.name || String(order.purchaseAccountName || "—");
+  const salesAccountName = credit.name || String(order.salesAccountName || "—");
+  const supplierName = credit.name || salesAccountNo;
+  const buyerName = form.purchaseCompanyName && form.purchaseCompanyName !== "—"
+    ? String(form.purchaseCompanyName)
+    : purchaseAccountName;
 
   // Totals
   const totalPurchaseFC = goodsEntries.reduce((sum: number, g: any) => sum + Number(g.totalAmount || g.finalAmount || (Number(g.qtyNo || 0) * Number(g.coursePrice || 0)) || 0), 0) || Number(order.totalPurchaseAmount || order.order_total || 0);
@@ -223,7 +229,7 @@ export function OpenFullBillModal({
       userName,
       roznamchaNo: rznNo,
       narration: c.narration,
-      drAccount: supplierName,
+      drAccount: purchaseAccountName,
       drAmount: c.amountFC,
       crAccount: "Bank - Dubai",
       crAmount: c.amountFC,
@@ -242,8 +248,8 @@ export function OpenFullBillModal({
       date: c.date,
       voucherNo: c.voucherNo,
       type: "Payment / Endorsement",
-      drAccount: supplierName,
-      crAccount: buyerName,
+      drAccount: purchaseAccountName,
+      crAccount: salesAccountName,
       drAmount: c.amountFC,
       crAmount: c.amountFC,
       exchangeRate: c.exchangeRate,
@@ -278,9 +284,9 @@ export function OpenFullBillModal({
         supplierName,
         buyerName,
         purchaseAccountNo,
-        purchaseAccountName: supplierName,
+        purchaseAccountName,
         salesAccountNo,
-        salesAccountName: buyerName,
+        salesAccountName,
         countryName,
         branchName,
         shippingMode: form.shippingMode || "By Sea",
@@ -451,7 +457,7 @@ export function OpenFullBillModal({
                 {t("DEBIT ACCOUNT (DR)")}
               </div>
               <div className="mt-2 text-sm font-black text-slate-900 dark:text-slate-100 line-clamp-1">
-                {supplierName}
+                {purchaseAccountName} · {purchaseAccountNo}
               </div>
               <div className="mt-0.5 text-[11px] font-bold text-slate-400">
                 LAST ACT: {dateFormatted}
@@ -471,7 +477,7 @@ export function OpenFullBillModal({
                 {t("CREDIT ACCOUNT (CR)")}
               </div>
               <div className="mt-2 text-sm font-black text-slate-900 dark:text-slate-100 line-clamp-1">
-                {buyerName}
+                {salesAccountName} · {salesAccountNo}
               </div>
               <div className="mt-0.5 text-[11px] font-bold text-slate-400">
                 LAST ACT: {dateFormatted}

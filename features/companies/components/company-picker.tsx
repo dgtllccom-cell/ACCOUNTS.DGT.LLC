@@ -49,8 +49,8 @@ function toOption(row: CompanyRow, lang: SupportedLanguage = "en"): SearchSelect
     value: row.id,
     label,
     keywords,
-    primaryText: name,
-    secondaryText: ownerName || legalName || undefined,
+    primaryText: label,
+    secondaryText: ownerName || undefined,
     code: row.company_code || undefined,
     branch: row.city_name || undefined,
     country: row.country_name || undefined

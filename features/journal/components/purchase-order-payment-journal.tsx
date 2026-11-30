@@ -57,6 +57,7 @@ import {
   Info,
   Landmark,
   Lock,
+  Minus,
   MoreVertical,
   Paperclip,
   Plus,
@@ -94,7 +95,6 @@ import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { openPurchaseA4ReportWindow, type PurchaseReportData } from "@/lib/reports/open-purchase-a4-report-window";
 import { PaymentEditModal } from "./payment-edit-modal";
 import { VoiceDictateButton } from "@/components/voice-dictate-button";
-import { RoznamchaEntryDialog } from "@/features/roznamcha/components/roznamcha-entry-dialog";
 import { TransferDetailsSection } from "@/features/roznamcha/components/transfer-details-section";
 import { FinalPaymentReconciliation } from "./final-payment-reconciliation";
 import { finalPaymentReconciliation } from "@/lib/journal/final-payment-reconciliation";
@@ -2804,10 +2804,6 @@ function getPurchaseOrderTableHeader(h: string, currentLanguage: LanguageCode): 
 }
 
 /** In-page container for the Endorsement / Advance / Remaining payment document (used instead of the modal for those three modes). */
-function InlinePurchaseEntry({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
-}
-
 function PaymentPanelShell({ docMode, children, ...modalProps }: { docMode: boolean; children?: React.ReactNode; title: string; onClose: () => void; maxWidth?: string; className?: string }) {
   if (docMode) return <div id="ledger-cash-entry-section" tabIndex={-1} data-testid="payment-entry-shell" className="w-full bg-slate-50 dark:bg-slate-950">{children}</div>;
   return <SimpleModal {...modalProps}>{children}</SimpleModal>;
@@ -2837,7 +2833,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     setSelectedOrderPayments([]);
     setPaymentError("");
     setSelectedId(id);
-    setEntryInDialog(false);
     setModalTab(initialTab);
     setIsDoubleEntryExpanded(true);
   };
@@ -3033,27 +3028,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [finalPayment, setFinalPayment] = useState("");
   const [remarks, setRemarks] = useState("");
   const [typeDetails, setTypeDetails] = useState<Record<string, string>>({});
-  const chooseEntryMethod = (method: typeof paymentType, syncBook = true) => {
-    if (method !== paymentType) {
-      // Do not send a previous bank's reference or keep its funding ledger when switching to Cash.
-      setTypeDetails((previous): Record<string, string> => previous.condition ? { condition: previous.condition } : {});
-      setPaymentSourceLedgerId("");
-    }
-    setPaymentType(method);
-    if (syncBook && method === "cash") setRoznamchaType("Cash Book No.");
-    if (syncBook && method === "bank") setRoznamchaType("Bank Book No.");
-  };
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [pageSize, setPageSize] = useState(10);
   const [pageIndex, setPageIndex] = useState(0);
   const [isDoubleEntryExpanded, setIsDoubleEntryExpanded] = useState<boolean>(true);
-  const [entryInDialog, setEntryInDialog] = useState(false);
-  const showEntryDialog = () => {
-    setIsDoubleEntryExpanded(true);
-    setEntryInDialog(true);
-  };
-  const EntryFormShell = entryInDialog ? RoznamchaEntryDialog : InlinePurchaseEntry;
-
   // Container state moved below 'selected' declaration to prevent ReferenceError
 
   // Local cache for Bank/Method quick add
@@ -3339,17 +3317,13 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       if (params.get("fromLoading") === "true") setFromLoadingParam(true);
       // Local Purchase Payment action: preset the source (cash / bank / invoice / transfer) for the bill's saved condition.
       const presetType = params.get("paymentType");
-      if (presetType === "cash" || presetType === "bank" || presetType === "invoice" || presetType === "transfer") {
-        setPaymentType(presetType);
-        if (presetType === "bank") setRoznamchaType("Bank Book No.");
-      }
+      if (presetType === "cash" || presetType === "bank" || presetType === "invoice" || presetType === "transfer") setPaymentType(presetType);
     }
   }, []);
 
   const returnToPaymentRegister = () => {
     entryClosedRef.current = true;
     pendingLoadingPick.current = null;
-    setEntryInDialog(false);
     setUrlParamPurchaseOrderNo("");
     setFromLoadingParam(false);
     setSelectedLoadingRecord(null);
@@ -3487,9 +3461,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       const urlOrderNo = urlParamPurchaseOrderNo || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("purchaseOrderNo") || "" : "");
       if (urlOrderNo && !entryClosedRef.current) {
         const match = rows.find((r) => r.purchase_order_no === urlOrderNo || r.id === urlOrderNo);
-        // Enter the Payments tab for a new link, but do not reset a draft
-        // when data refreshes for the bill that is already open.
-        if (match && match.id !== selectedId) selectOrder(match.id, "payments");
+        if (match) selectOrder(match.id, "payments");
       }
     } catch (err) {
       setOrders([]);
@@ -4423,7 +4395,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
   // Set default paymentSourceLedgerId and sync Category & Type once cashLedger is loaded
   useEffect(() => {
-    if (cashLedger && !paymentSourceLedgerId && !paymentType) {
+    if (cashLedger && !paymentSourceLedgerId) {
       setPaymentSourceLedgerId(ledgerId(cashLedger) || "");
       const name = ledgerName(cashLedger).toLowerCase();
       const code = ledgerCode(cashLedger).toLowerCase();
@@ -4432,14 +4404,14 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         setRoznamchaType("Cash Book No.");
       } else {
         setPaymentType("bank");
-        setRoznamchaType("Bank Book No.");
+        setRoznamchaType("Roznamcha Book No.");
       }
     }
-  }, [cashLedger, paymentSourceLedgerId, paymentType]);
+  }, [cashLedger, paymentSourceLedgerId]);
 
   const selectedSourceLedger = useMemo(() => {
-    return ledgers.find((l) => ledgerId(l) === paymentSourceLedgerId) || (!paymentType ? cashLedger : null) || null;
-  }, [ledgers, paymentSourceLedgerId, cashLedger, paymentType]);
+    return ledgers.find((l) => ledgerId(l) === paymentSourceLedgerId) || cashLedger || null;
+  }, [ledgers, paymentSourceLedgerId, cashLedger]);
 
   const sourceBalanceText = useMemo(() => {
     if (!selectedSourceLedger) return "-";
@@ -4799,8 +4771,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   }, [docMode, selectedId]);
 
   const canSave = useMemo(() => {
-    return Boolean(activeMode !== "final" && paymentType && paymentSourceLedgerId && amount > 0 && !overLimit);
-  }, [activeMode, paymentType, paymentSourceLedgerId, amount, overLimit]);
+    return Boolean(activeMode !== "final" && paymentType && amount > 0 && !overLimit);
+  }, [activeMode, paymentType, amount, overLimit]);
 
   // Dynamic double entry preview values
   const selectedDebitLedger = useMemo(() => {
@@ -6016,7 +5988,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                     if (canSave && !processingPayment) void handleProcessPayment();
                     else document.getElementById("ppe-entry-slot")?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
-                  onNewPayment={showEntryDialog}
+                  onNewPayment={() => {
+                    setIsDoubleEntryExpanded(true);
+                    requestAnimationFrame(() => document.getElementById("ppe-entry-slot")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                  }}
                   onEdit={(pay) => setEditingPayment({ payment: pay, row: selected })}
                   onLimitChange={setOverLimit}
                 />
@@ -6866,25 +6841,17 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
                     <button
                       type="button"
-                      onClick={showEntryDialog}
+                      onClick={() => setIsDoubleEntryExpanded(!isDoubleEntryExpanded)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>{translateHeader(currentLanguage, "Add Payment Entry")}</span>
+                      {isDoubleEntryExpanded ? <Minus className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                      <span>{isDoubleEntryExpanded ? translateHeader(currentLanguage, "Collapse Entry Form") : translateHeader(currentLanguage, "Add Payment Entry")}</span>
                     </button>
                   </div>
 
                   {/* Form Inputs Grid (Only shown when + Add Payment Entry is expanded) */}
                   {isDoubleEntryExpanded && (
-                    <EntryFormShell
-                      title={translateHeader(currentLanguage, "New Roznamcha Entry")}
-                      description={`${translateHeader(currentLanguage, modeLabels[activeMode])} · ${selected.purchase_order_no || ""}`}
-                      closeLabel={translateHeader(currentLanguage, "Close")}
-                      onClose={() => setEntryInDialog(false)}
-                      busy={processingPayment}
-                    >
                     <div className="space-y-4 animate-in fade-in duration-200">
-                      {entryInDialog && paymentError && <p role="alert" className="mt-2 text-sm text-red-700">{paymentError}</p>}
                       {/* 1. ACCOUNTS DISPLAY & SELECTION: DR (AUTO-ASSIGNED) & CR (USER-SELECTED) */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50">
                         <FieldBlock label={t("dr_account_label", currentLanguage)} required>
@@ -6913,15 +6880,15 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                             onValueChange={(val) => {
                               setPaymentSourceLedgerId(val);
                               const led = ledgers.find((l) => ledgerId(l) === val);
-                              if (led && (!paymentType || paymentType === "cash" || paymentType === "bank")) {
+                              if (led) {
                                 const name = ledgerName(led).toLowerCase();
                                 const code = ledgerCode(led).toLowerCase();
                                 if (name.includes("cash") || code.includes("cash")) {
-                                  chooseEntryMethod("cash");
-                                  setPaymentSourceLedgerId(val);
+                                  setPaymentType("cash");
+                                  setRoznamchaType("Cash Book No.");
                                 } else {
-                                  chooseEntryMethod("bank");
-                                  setPaymentSourceLedgerId(val);
+                                  setPaymentType("bank");
+                                  setRoznamchaType("Bank Book No.");
                                 }
                               }
                             }}
@@ -6935,12 +6902,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                           <select
                             className="flex h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus-visible:outline-none"
                             value={roznamchaType}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              setRoznamchaType(value);
-                              if (value === "Cash Book No.") chooseEntryMethod("cash", false);
-                              if (value === "Bank Book No.") chooseEntryMethod("bank", false);
-                            }}
+                            onChange={(e) => setRoznamchaType(e.target.value)}
                           >
                             <option value="Cash Book No.">{t("cash_book_no", currentLanguage)}</option>
                             <option value="Roznamcha Book No.">{t("roznamcha_book_no", currentLanguage)}</option>
@@ -6967,7 +6929,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                           <select
                             className="flex h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus-visible:outline-none"
                             value={paymentType}
-                            onChange={(e) => chooseEntryMethod(e.target.value as typeof paymentType)}
+                            onChange={(e) => setPaymentType(e.target.value as any)}
                           >
                             <option value="">{translateHeader(currentLanguage, "- Select Type -")}</option>
                             <option value="bank">{translateHeader(currentLanguage, "Bank Transfer / TT")}</option>
@@ -6978,11 +6940,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                         </FieldBlock>
                       </div>
 
-                      {paymentType === "cash" && (
-                        <FieldBlock label={translateHeader(currentLanguage, "Reference")}>
-                          <Input value={typeDetails.refNo || ""} onChange={event => setTypeDetails(previous => ({ ...previous, refNo: event.target.value }))} />
-                        </FieldBlock>
-                      )}
                       {/* Dynamic Bank / Method Details */}
                       {paymentType === "bank" && (
                         <TransferDetailsSection
@@ -7331,7 +7288,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                         );
                       })()}
                     </div>
-                    </EntryFormShell>
                   )}
 
                   {paymentSuccess && (

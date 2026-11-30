@@ -124,9 +124,10 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
   const companyLines = [br.address, br.phone ? `TEL: ${br.phone}` : null, br.email, br.website, br.taxNumber ? `${TAXID}: ${br.taxNumber}` : null]
     .filter(isReal).map((x) => `<div>${esc(String(x))}</div>`).join("");
   const stamp = isReal(br.stampUrl) ? `<img class="stamp" src="${esc(br.stampUrl)}" alt="" />` : `<div class="stamp-empty">COMPANY STAMP</div>`;
-  const shipperName = seller.name || companyName;
-  const shipperAddress = seller.address || br.address;
-  const shipperEmail = seller.email || br.email;
+  const isPurchaseInvoice = input.docType === "purchase_invoice";
+  const shipperName = seller.name || (isPurchaseInvoice ? seller.accountName : companyName);
+  const shipperAddress = isPurchaseInvoice ? seller.address : seller.address || br.address;
+  const shipperEmail = isPurchaseInvoice ? seller.email : seller.email || br.email;
 
   // one A4 sheet at least; taller content (long goods lists, Urdu / Arabic / Persian / Pashto lines) grows the sheet
   // instead of squeezing the goods table under the totals
@@ -210,10 +211,12 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
         </tr>
         <tr>
           <td style="width:50%">
-            <div class="sec">Shipper:</div>
+            <div class="sec">${isPurchaseInvoice ? "Seller:" : "Shipper:"}</div>
             <div class="v"><b>${dash(shipperName)}</b></div>
             ${seller.accountCode || seller.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">A/C: ${esc([seller.accountCode, seller.accountName && seller.accountName !== shipperName ? seller.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
             ${isReal(shipperAddress) ? `<div class="v">${esc(shipperAddress)}</div>` : ""}
+            ${isPurchaseInvoice && isReal(seller.phone) ? `<div class="v">TEL: ${esc(seller.phone)}</div>` : ""}
+            ${isPurchaseInvoice && isReal(seller.taxId) ? `<div class="v">${TAXID}: ${esc(seller.taxId)}</div>` : ""}
             ${isReal(shipperEmail) ? `<div class="v">EMAIL: ${esc(shipperEmail)}</div>` : ""}
           </td>
           <td colspan="2" style="padding:0">
@@ -225,7 +228,7 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
         </tr>
         <tr>
           <td style="width:50%">
-            <div class="sec">Consignee (Notify Party):</div>
+            <div class="sec">${isPurchaseInvoice ? "Buyer:" : "Consignee (Notify Party):"}</div>
             <div class="v"><b>${dash(buyer.name)}</b></div>
             ${buyer.accountCode || buyer.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">A/C: ${esc([buyer.accountCode, buyer.accountName && buyer.accountName !== buyer.name ? buyer.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
             ${isReal(buyer.address) ? `<div class="v">${esc(buyer.address)}</div>` : ""}
