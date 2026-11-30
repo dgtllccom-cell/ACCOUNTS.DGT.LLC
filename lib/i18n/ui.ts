@@ -3829,6 +3829,8 @@ export type UiKey =
   | "extform.receiptRef"
   | "extform.submittedOn"
   | "extform.printReceipt"
+  | "extform.shareWhatsappBtn"
+  | "extform.shareWhatsappMsg"
   | "extform.submitAnother"
   | "extform.errorInvalid"
   | "extform.loading"
@@ -32146,6 +32148,10 @@ const en: Dict = {
 
   "extform.printReceipt": "Print / Save Receipt",
 
+  "extform.shareWhatsappBtn": "Share via WhatsApp",
+
+  "extform.shareWhatsappMsg": "Form submitted",
+
   "extform.submitAnother": "Submit Another Form",
 
   "extform.errorInvalid": "Invalid or Expired Link",
@@ -59290,6 +59296,10 @@ const ur: Dict = {
   "extform.submittedOn": "جمع کرنے کی تاریخ",
 
   "extform.printReceipt": "رسید پرنٹ / محفوظ کریں",
+
+  "extform.shareWhatsappBtn": "واٹس ایپ پر شیئر کریں",
+
+  "extform.shareWhatsappMsg": "فارم جمع کر لیا گیا",
 
   "extform.submitAnother": "دوسرا فارم جمع کروائیں",
 
@@ -86521,6 +86531,10 @@ const ar: Dict = {
   "extform.submittedOn": "تاريخ التقديم",
 
   "extform.printReceipt": "طباعة / حفظ الإيصال",
+
+  "extform.shareWhatsappBtn": "مشاركة عبر واتساب",
+
+  "extform.shareWhatsappMsg": "تم استلام النموذج",
 
   "extform.submitAnother": "تقديم نموذج آخر",
 
@@ -113803,6 +113817,10 @@ const fa: Dict = {
 
   "extform.printReceipt": "چاپ / ذخیره رسید",
 
+  "extform.shareWhatsappBtn": "اشتراک از طریق واتساپ",
+
+  "extform.shareWhatsappMsg": "فرم تأیید شد",
+
   "extform.submitAnother": "ارسال فرم دیگر",
 
   "extform.errorInvalid": "لینک نامعتبر یا منقضی شده است",
@@ -141081,6 +141099,10 @@ const ps: Dict = {
   "extform.submittedOn": "د سپارلو نېټه",
 
   "extform.printReceipt": "رسید چاپ / خوندي کړئ",
+
+  "extform.shareWhatsappBtn": "د واټساپ له لارې شریکول",
+
+  "extform.shareWhatsappMsg": "فورم تایید شو",
 
   "extform.submitAnother": "بل فورم وسپارئ",
 
