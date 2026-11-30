@@ -48,10 +48,6 @@ const EMPTY_FORM = {
   reorderLevel: "",
   barcode: "",
   barcodeType: "CODE128",
-  size: "",
-  brand: "",
-  variety: "",
-  extraDetails: "",
 };
 
 function BarcodePreview({ s, value, type }: { s: S; value: string; type: string }) {
@@ -125,11 +121,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
       setCreateFeedback({ type: "error", text: s.t("err_name_short", "Goods Name must be at least 2 characters.") });
       return;
     }
-    const hasVariation = form.size.trim() || form.brand.trim() || form.variety.trim() || form.extraDetails.trim();
-    if (hasVariation && (!form.size.trim() || !form.brand.trim())) {
-      setCreateFeedback({ type: "error", text: s.t("err_size_brand", "To add a variation, both Size and Brand are required.") });
-      return;
-    }
     setBusy(true);
     try {
       await apiPost("/api/erp/goods", {
@@ -140,18 +131,10 @@ export default function GoodsManagementClient({ session }: { session: { preferre
         reorderLevel: form.reorderLevel.trim() === "" ? null : Number(form.reorderLevel),
         barcode: form.barcode.trim() || null,
         barcodeType: form.barcodeType || "CODE128",
-        initialVariation: hasVariation
-          ? {
-              size: form.size.trim(),
-              brand: form.brand.trim(),
-              variety: form.variety.trim() || null,
-              extraDetails: form.extraDetails.trim() || null,
-            }
-          : null,
       });
       setForm({ ...EMPTY_FORM });
       await refresh({ q });
-      setCreateFeedback({ type: "success", text: s.t("ok_saved", "Goods Master record and initial variation saved successfully.") });
+      setCreateFeedback({ type: "success", text: s.tGlobal("ci.saved", "Saved to the ERP") });
     } catch (e: unknown) {
       setCreateFeedback({ type: "error", text: saveErrorText(e, form.chsCode) });
     } finally {
@@ -361,28 +344,6 @@ export default function GoodsManagementClient({ session }: { session: { preferre
             </div>
             <p className="mt-1 text-[11px] text-muted-foreground">{s.t("stock_hint", "Leave blank to never flag this product as low stock.")}</p>
             <BarcodePreview s={s} value={form.barcode} type={form.barcodeType} />
-          </div>
-
-          <div className="mt-3 border-t pt-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{s.t("initial_variation", "Initial Variation (Optional)")}</span>
-            <div className="mt-1.5 grid gap-2.5 md:grid-cols-4">
-              <label className="grid gap-1">
-                <span className="text-[11px] text-muted-foreground font-semibold">{s.t("size", "Size")}</span>
-                <input value={form.size} onChange={(e) => setForm((v) => ({ ...v, size: e.target.value }))} className={inpSm} placeholder={s.t("ph_size", "e.g. 18/20")} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] text-muted-foreground font-semibold">{s.t("brand", "Brand")}</span>
-                <input value={form.brand} onChange={(e) => setForm((v) => ({ ...v, brand: e.target.value }))} className={inpSm} placeholder={s.t("ph_brand", "e.g. Digital LLC")} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] text-muted-foreground font-semibold">{s.t("variety", "Variety")}</span>
-                <input value={form.variety} onChange={(e) => setForm((v) => ({ ...v, variety: e.target.value }))} className={inpSm} placeholder={s.t("ph_variety", "e.g. Nonpareil")} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] text-muted-foreground font-semibold">{s.t("extra_details", "Extra Details / Specs")}</span>
-                <input value={form.extraDetails} onChange={(e) => setForm((v) => ({ ...v, extraDetails: e.target.value }))} className={inpSm} placeholder={s.t("ph_extra", "e.g. Soft Shell")} />
-              </label>
-            </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
