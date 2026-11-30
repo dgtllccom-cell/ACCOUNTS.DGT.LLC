@@ -251,7 +251,7 @@ export function MobileLoadingView({ langProp }: { langProp?: SupportedLanguage }
               <input
                 value={driverName}
                 onChange={(e) => setDriverName(e.target.value)}
-                placeholder="Driver full name"
+                placeholder={s.t("driver_name", "Driver Name")}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-900"
               />
             </label>
@@ -260,7 +260,7 @@ export function MobileLoadingView({ langProp }: { langProp?: SupportedLanguage }
               <input
                 value={driverMobile}
                 onChange={(e) => setDriverMobile(e.target.value)}
-                placeholder="Phone number"
+                placeholder={s.t("driver_mobile", "Driver Mobile")}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-900"
               />
             </label>
@@ -283,7 +283,7 @@ export function MobileLoadingView({ langProp }: { langProp?: SupportedLanguage }
               <input
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                placeholder="Bags, Tons, Cartons"
+                placeholder={s.t("unit", "Unit")}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-900"
               />
             </label>
@@ -306,7 +306,7 @@ export function MobileLoadingView({ langProp }: { langProp?: SupportedLanguage }
               <input
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
-                placeholder="City or Warehouse"
+                placeholder={s.t("destination", "Destination")}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-900"
               />
             </label>
@@ -318,7 +318,7 @@ export function MobileLoadingView({ langProp }: { langProp?: SupportedLanguage }
               rows={2}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
-              placeholder="Seal intact, tarpaulin tied, cargo verified…"
+              placeholder={s.t("remarks", "Inspection Remarks")}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-900"
             />
           </label>

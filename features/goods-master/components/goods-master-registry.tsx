@@ -1314,7 +1314,7 @@ export function GoodsMasterRegistry() {
 
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Add Variety Name (e.g. IMPAX)..."
+                      placeholder={t("Add Variety Name...")}
                       value={inlineNewParam[`${activeModalGoods.id}_variety`] || ""}
                       onChange={(e) =>
                         setInlineNewParam((prev) => ({
@@ -1401,7 +1401,7 @@ export function GoodsMasterRegistry() {
 
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Add Size / Grade (e.g. 18-20)..."
+                      placeholder={t("Add Size / Grade...")}
                       value={inlineNewParam[`${activeModalGoods.id}_size`] || ""}
                       onChange={(e) =>
                         setInlineNewParam((prev) => ({
@@ -1488,7 +1488,7 @@ export function GoodsMasterRegistry() {
 
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Add Brand Name (e.g. DGT LLC)..."
+                      placeholder={t("Add Brand Name...")}
                       value={inlineNewParam[`${activeModalGoods.id}_brand`] || ""}
                       onChange={(e) =>
                         setInlineNewParam((prev) => ({
@@ -2019,7 +2019,7 @@ export function GoodsMasterRegistry() {
                 className="flex gap-2 items-center bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-200 dark:border-slate-700"
               >
                 <Input
-                  placeholder="Add new preset entry..."
+                  placeholder={t("Add new preset entry...")}
                   value={newParamValue}
                   onChange={(e) => setNewParamValue(e.target.value)}
                   className="bg-white dark:bg-slate-900 h-9 text-xs"

@@ -886,11 +886,11 @@ export function TransportPaymentBookingWorkspace() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold">Narration / Notes</Label>
+                  <Label className="text-xs font-bold">{translateHeader(activeLang, "Narration / Notes")}</Label>
                   <Input
                     value={narration}
                     onChange={(e) => setNarration(e.target.value)}
-                    placeholder="Optional notes"
+                    placeholder={translateHeader(activeLang, "Optional notes")}
                     className="h-9"
                   />
                 </div>

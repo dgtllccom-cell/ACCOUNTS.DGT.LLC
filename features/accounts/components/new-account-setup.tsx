@@ -4289,7 +4289,7 @@ export function NewAccountSetup({
                   id="catDesc"
                   value={catFormDesc}
                   onChange={(e) => setCatFormDesc(e.target.value)}
-                  placeholder="Optional description"
+                  placeholder={t(lang, "common.description", "Description")}
                   className="h-9 text-sm"
                 />
               </div>
