@@ -550,8 +550,8 @@ export async function POST(request: NextRequest) {
 
     const ledgerPostingStatus = body.ledgerPostingStatus || "unposted";
 
-    const purchaseCurrency = body.purchaseCurrency || "USD";
-    const paymentCurrency = body.paymentCurrency || purchaseCurrency;
+    const purchaseCurrency = body.purchaseCurrency || body.currencyCode || "USD";
+    const paymentCurrency = body.paymentCurrency || body.paymentCurrencyCode || purchaseCurrency;
 
     const payload = {
       country_id: effective.countryId,
