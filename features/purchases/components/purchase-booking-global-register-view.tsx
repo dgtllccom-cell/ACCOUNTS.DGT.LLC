@@ -33,7 +33,8 @@ import {
   BookOpen,
   Scale,
   CreditCard,
-  Grid
+  Grid,
+  Send
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
@@ -1374,7 +1375,20 @@ export function PurchaseBookingGlobalRegisterView({
                                 <span>{tr("PAYMENT ENTRY")}</span>
                               </button>
 
-                              {/* 4. Ledger Transfer: the DR/CR posting, previewed then confirmed. Once posted it cannot be posted again. */}
+                              {/* 4. Transfer Status — view full bill with transfer/account info */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFullBillRow(r);
+                                  close();
+                                }}
+                                className="w-full px-2.5 py-1.5 rounded-lg hover:bg-purple-50 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-semibold flex items-center gap-2 cursor-pointer"
+                              >
+                                <Send className="h-3.5 w-3.5 text-purple-600" />
+                                <span>{tr("Transfer Status")}</span>
+                              </button>
+
+                              {/* 5. Ledger Transfer: the DR/CR posting, previewed then confirmed. Once posted it cannot be posted again. */}
                               <button
                                 type="button"
                                 disabled={isTransferred}
