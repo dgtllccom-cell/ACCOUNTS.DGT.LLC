@@ -461,24 +461,37 @@ export function LocalPurchaseGlobalRegisterView({
   // Status Badge Component
   const renderStatusBadge = (r: any) => {
     const state = localPurchasePaymentState(r);
-    if (state === "Paid") {
-      return (
-        <span className="inline-block px-3 py-1 rounded-md text-[11px] font-bold bg-[#dcfce7] text-[#15803d]">
-          {tr("Paid")}
-        </span>
-      );
-    }
-    if (state === "Partial") {
-      return (
-        <span className="inline-block px-3 py-1 rounded-md text-[11px] font-bold bg-[#fef3c7] text-[#b45309]">
-          {tr("Partial")}
-        </span>
-      );
-    }
-    return (
-      <span className="inline-block px-3 py-1 rounded-md text-[11px] font-bold bg-[#ffedd5] text-[#c2410c]">
+    const isTransferredToLedger = !!(r.transferred_at || r.journal_entry_id || r.roznamcha_entry_id || String(r.status || "").toLowerCase() === "posted");
+
+    const payBadge = state === "Paid" ? (
+      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-[#dcfce7] text-[#15803d]">
+        {tr("Paid")}
+      </span>
+    ) : state === "Partial" ? (
+      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-[#fef3c7] text-[#b45309]">
+        {tr("Partial")}
+      </span>
+    ) : (
+      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-[#ffedd5] text-[#c2410c]">
         {tr("Pending")}
       </span>
+    );
+
+    const transferBadge = isTransferredToLedger ? (
+      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 dark:bg-slate-700 text-white dark:text-slate-100 mt-1">
+        ✓ {tr("Transferred")}
+      </span>
+    ) : (
+      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 mt-1">
+        ✗ {tr("Not Transferred")}
+      </span>
+    );
+
+    return (
+      <div className="flex flex-col items-center gap-0.5">
+        {payBadge}
+        {transferBadge}
+      </div>
     );
   };
 
