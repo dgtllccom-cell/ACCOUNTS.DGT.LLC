@@ -4445,6 +4445,12 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
                 userRole={(session?.roles && session.roles[0]) || form.userRole || ""}
                 activeStep="reports_tab"
                 onStepChange={(step) => setActiveTab(step)}
+                hideStepIndicator
+                onRemarkSaved={(orderId, updatedAt, savedForm) => {
+                  if (orderId !== savedOrderId) return;
+                  setSavedOrderVersion(updatedAt);
+                  setForm((prev) => ({ ...prev, ...savedForm }));
+                }}
                 onSave={() => handleSavePurchaseOrder(false)}
                 onUpdate={savedOrderId ? () => handleSavePurchaseOrder(false) : undefined}
                 onNext={() => setActiveTab("report")}

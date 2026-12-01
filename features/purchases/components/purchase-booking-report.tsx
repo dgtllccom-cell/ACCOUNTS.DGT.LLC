@@ -672,6 +672,8 @@ export interface PurchaseBookingReportScreenProps {
   userRole?: string | null;
   activeStep?: BookingWizardStep;
   onStepChange?: (step: BookingWizardStep) => void;
+  hideStepIndicator?: boolean;
+  onRemarkSaved?: (orderId: string, updatedAt: string, form: AnyRec) => void;
   onSave?: () => void;
   onUpdate?: () => void;
   onNext?: () => void;
@@ -692,6 +694,8 @@ export function PurchaseBookingReportScreen({
   userRole,
   activeStep = "reports_tab",
   onStepChange,
+  hideStepIndicator = false,
+  onRemarkSaved,
   onSave,
   onUpdate,
   onNext,
@@ -759,8 +763,11 @@ export function PurchaseBookingReportScreen({
     });
     const payload = await res.json().catch(() => ({}));
     if (!res.ok || payload?.ok === false) throw new Error("save failed");
-    setRecord((current) => current?.id === fresh.id ? { ...fresh, updated_at: payload?.data?.updated_at ?? fresh.updated_at, form_data: remarkPatchBody(fresh, kind, value).formData } : current);
-  }, [orderId, doFetch, load]);
+    const updated = await load();
+    if (!updated) throw new Error("load failed");
+    setRecord((current) => current?.id === fresh.id ? updated : current);
+    onRemarkSaved?.(orderId, updated.updated_at || "", updated.form_data?.form || {});
+  }, [orderId, doFetch, load, lang, onRemarkSaved]);
 
   const steps: { id: BookingWizardStep; label: string }[] = [
     { id: "booking", label: t(lang, "pbrep.step1", "Bill & Accounts") },
@@ -818,7 +825,7 @@ export function PurchaseBookingReportScreen({
       </div>
 
       {/* step indicator (the wizard's own five tabs) */}
-      <ol className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900 print:hidden" data-testid="report-steps">
+      {!hideStepIndicator && <ol className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900 print:hidden" data-testid="report-steps">
         {steps.map((s, i) => (
           <li key={s.id} className="flex min-w-0 shrink-0 items-center gap-1 sm:flex-1">
             <button
@@ -833,7 +840,7 @@ export function PurchaseBookingReportScreen({
             {i < steps.length - 1 && <span aria-hidden="true" className="hidden h-px flex-1 bg-slate-200 sm:block dark:bg-slate-700" />}
           </li>
         ))}
-      </ol>
+      </ol>}
 
       {orderId && !source && (loading || !loadError) ? (
         <div className="flex items-center justify-center gap-2 p-12 text-sm font-semibold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "common.loading", "Loading...")}</div>
