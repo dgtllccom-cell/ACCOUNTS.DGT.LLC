@@ -14,7 +14,7 @@ import { rethrowIfNextControlFlow } from "@/lib/api/response";
 
 export const dynamic = "force-dynamic";
 
-const VALID_FORM_TYPES = ["customer", "employee", "company", "agent"] as const;
+const VALID_FORM_TYPES = ["customer", "employee", "company", "agent", "account_kyc"] as const;
 const VALID_EXPIRY_HOURS = [24, 48, 72, 168, 336, 720, 0] as const; // 0 = never
 
 function ok(data: unknown, status = 200) {
@@ -90,6 +90,12 @@ export async function POST(request: NextRequest) {
         : null;
 
     const centralAddress = (formType === "customer" || formType === "employee") && session.countryIds.length === 1;
+
+    // account_kyc requires accountId
+    if (formType === "account_kyc" && !body.accountId) {
+      return err("accountId is required for account_kyc form type", 400);
+    }
+
     const link = await withLocalPg(async (sql) => {
       // Ensure table exists (idempotent — migration may not have run yet)
       await sql`
@@ -113,22 +119,42 @@ export async function POST(request: NextRequest) {
           updated_at     timestamptz not null default now()
         )
       `.catch(() => null); // ignore if already exists
-      // Self-heal: add column if table existed before this migration was applied
+      // Self-heal: add columns if table existed before migration was applied
       await sql`
         alter table public.external_form_links
           add column if not exists central_address boolean not null default false
       `.catch(() => null);
+      await sql`
+        alter table public.external_form_links
+          add column if not exists account_id uuid
+      `.catch(() => null);
+      await sql`
+        alter table public.external_form_links
+          add column if not exists kyc_sections jsonb
+            default '["company","bank","customer","warehouse","contract"]'::jsonb
+      `.catch(() => null);
+      await sql`
+        alter table public.external_form_links
+          add column if not exists submitted_sections jsonb default '{}'::jsonb
+      `.catch(() => null);
+
+      const kycSections = formType === "account_kyc"
+        ? (body.kycSections ?? ["company", "bank", "customer", "warehouse", "contract"])
+        : null;
 
       const [row] = await sql<any[]>`
         insert into external_form_links
           (form_type, status, created_by, created_by_name,
-           country_id, country_branch_id, city_branch_id, expires_at, notes, central_address)
+           country_id, country_branch_id, city_branch_id, expires_at, notes, central_address,
+           account_id, kyc_sections)
         values (
           ${formType}, 'active', ${session.userId}, ${(session as any).fullName ?? session.userId},
           ${session.countryIds?.[0] ?? null},
           ${session.countryBranchIds?.[0] ?? null},
           ${session.cityBranchIds?.[0] ?? null},
-          ${expiresAt}, ${body.notes ?? null}, ${centralAddress}
+          ${expiresAt}, ${body.notes ?? null}, ${centralAddress},
+          ${body.accountId ?? null},
+          ${kycSections ? JSON.stringify(kycSections) : null}
         )
         returning *
       `;
@@ -139,7 +165,9 @@ export async function POST(request: NextRequest) {
     const forwardedHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || request.nextUrl.host;
     const proto = request.headers.get("x-forwarded-proto") || (request.url.startsWith("https") ? "https" : "http");
     const host = `${proto}://${forwardedHost}`;
-    const publicUrl = `${host}/ext/form/${link.token}`;
+    const publicUrl = formType === "account_kyc"
+      ? `${host}/ext/kyc/${link.token}`
+      : `${host}/ext/form/${link.token}`;
 
     return ok({ link, publicUrl }, 201);
   } catch (e: any) {
