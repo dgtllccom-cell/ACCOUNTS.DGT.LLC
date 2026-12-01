@@ -338,7 +338,15 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
       >
         <Field label={t(lang, "pbrep.account_no", "Account No.")} value={a.code} mono />
         <Field label={t(lang, "pbrep.account_name", "Account Name")} value={a.name} />
+        <div className="mt-2 mb-1 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60">
+          <span className={`text-[10px] font-black uppercase tracking-widest ${kind === "purchase" ? "text-orange-500 dark:text-orange-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+            {t(lang, "pbr.company_details", "Company Details")}
+          </span>
+        </div>
         <Field label={t(lang, "pbrep.company", "Company")} value={a.company} />
+        {a.address ? <Field label={t(lang, "pbr.address", "Address")} value={a.address} /> : null}
+        {a.phone ? <Field label={t(lang, "pbr.phone", "Phone")} value={a.phone} /> : null}
+        {a.fax && kind === "sales" ? <Field label={t(lang, "pbr.fax", "Fax")} value={a.fax} /> : null}
       </Card>
     );
   };

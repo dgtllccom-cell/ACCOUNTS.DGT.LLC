@@ -50,6 +50,9 @@ export interface BookingReportAccount {
   code: string;
   name: string;
   company: string;
+  address: string;
+  phone: string;
+  fax: string;
 }
 
 export interface BookingReportData {
@@ -238,8 +241,22 @@ export function buildPurchaseBookingReport(
       userName: first(form.userName, opts.userName),
       userRole: first(form.userRole, opts.userRole),
     },
-    purchaseAccount: { code: accounts.debit.code, name: accounts.debit.name, company: first(form.purchaseCompanyName) },
-    salesAccount: { code: accounts.credit.code, name: accounts.credit.name, company: first(form.salesCompanyName) },
+    purchaseAccount: {
+      code: accounts.debit.code,
+      name: accounts.debit.name,
+      company: first(form.purchaseCompanyName),
+      address: first(form.purchaseCompanyAddress),
+      phone: first(form.purchaseCompanyPhone),
+      fax: first(form.purchaseCompanyFax),
+    },
+    salesAccount: {
+      code: accounts.credit.code,
+      name: accounts.credit.name,
+      company: first(form.salesCompanyName),
+      address: first(form.salesCompanyAddress, form.salesAccountAddress),
+      phone: first(form.salesCompanyPhone, form.salesAccountMobile, form.salesAccountWhatsapp),
+      fax: first(form.salesCompanyFax),
+    },
     seller: {
       name: accounts.credit.name,
       company: first(form.salesCompanyName),
