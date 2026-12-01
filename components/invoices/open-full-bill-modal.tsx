@@ -1094,61 +1094,80 @@ export function OpenFullBillModal({
 
           {/* ── BOTTOM 4 KPI SUMMARY BAR ────────────────────────── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">{t("TOTAL PURCHASE (BILL AMOUNT)")}</span>
-              <div className="mt-1 text-lg font-black font-mono text-slate-900 dark:text-slate-100">
-                {totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+            {/* Total Purchase */}
+            <div className="rounded-2xl border border-blue-200 bg-blue-50 dark:border-blue-900/40 dark:bg-blue-950/20 p-4 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 start-0 w-1 h-full rounded-s-2xl bg-blue-500" />
+              <span className="block text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 ps-2">{t("TOTAL PURCHASE (BILL AMOUNT)")}</span>
+              <div className="mt-1.5 text-xl font-black font-mono text-slate-900 dark:text-slate-100 ps-2">
+                {totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-sm font-bold text-slate-500">{currency}</span>
               </div>
-              <div className="text-[11px] font-mono text-slate-400">
+              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 ps-2">
                 {localCurrency} {totalPurchaseLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">{t("TOTAL PAID")}</span>
-              <div className="mt-1 text-lg font-black font-mono text-emerald-600 dark:text-emerald-400">
-                {totalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+            {/* Total Paid */}
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900/40 dark:bg-emerald-950/20 p-4 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 start-0 w-1 h-full rounded-s-2xl bg-emerald-500" />
+              <span className="block text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 ps-2">{t("TOTAL PAID")}</span>
+              <div className="mt-1.5 text-xl font-black font-mono text-emerald-700 dark:text-emerald-400 ps-2">
+                {totalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-sm font-bold text-emerald-500/70">{currency}</span>
               </div>
-              <div className="text-[11px] font-mono text-emerald-600/70">
+              <div className="text-[11px] font-mono text-emerald-600/70 dark:text-emerald-500/70 ps-2">
                 {localCurrency} {totalPaidLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">{t("TOTAL REMAINING")}</span>
-              <div className="mt-1 text-lg font-black font-mono text-red-600 dark:text-red-400">
-                {remainingFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+            {/* Total Remaining */}
+            <div className="rounded-2xl border border-red-200 bg-red-50 dark:border-red-900/40 dark:bg-red-950/20 p-4 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 start-0 w-1 h-full rounded-s-2xl bg-red-500" />
+              <span className="block text-[11px] font-black uppercase tracking-wider text-red-600 dark:text-red-400 ps-2">{t("TOTAL REMAINING")}</span>
+              <div className="mt-1.5 text-xl font-black font-mono text-red-700 dark:text-red-400 ps-2">
+                {remainingFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-sm font-bold text-red-500/70">{currency}</span>
               </div>
-              <div className="text-[11px] font-mono text-red-600/70">
+              <div className="text-[11px] font-mono text-red-600/70 dark:text-red-500/70 ps-2">
                 {localCurrency} {remainingLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">{t("STATUS")}</span>
-              <div className="mt-1">
+            {/* Status */}
+            <div className={cn(
+              "rounded-2xl border p-4 shadow-sm flex flex-col justify-between relative overflow-hidden",
+              isCompleted ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800/50 dark:bg-emerald-950/20"
+                : isPartiallyPaid ? "border-amber-300 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-950/20"
+                : "border-red-300 bg-red-50 dark:border-red-800/50 dark:bg-red-950/20"
+            )}>
+              <div className={cn("absolute top-0 start-0 w-1 h-full rounded-s-2xl",
+                isCompleted ? "bg-emerald-500" : isPartiallyPaid ? "bg-amber-500" : "bg-red-500"
+              )} />
+              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 ps-2">{t("STATUS")}</span>
+              <div className="mt-2 ps-2">
                 <span className={cn(
-                  "inline-block px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border shadow-sm",
-                  isCompleted 
-                    ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
+                  "inline-block px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm",
+                  isCompleted
+                    ? "bg-emerald-600 text-white"
                     : isPartiallyPaid
-                    ? "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300"
-                    : "bg-red-100 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300"
+                    ? "bg-amber-500 text-white"
+                    : "bg-red-600 text-white"
                 )}>
                   {statusBadge}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400 mt-1">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 ps-2">
                 {dateFormatted}
               </div>
             </div>
           </div>
 
           {/* ── TRANSPORT & LOGISTICS DETAILS ───────────────────── */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400 mb-3">
-              {t("TRANSPORT & LOGISTICS DETAILS")}
-            </span>
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
+              <div className="w-1 h-5 rounded-full bg-cyan-500 shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                {t("TRANSPORT & LOGISTICS DETAILS")}
+              </span>
+            </div>
+            <div className="p-4">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
               <div>
                 <span className="block text-[11px] font-bold text-slate-400">{t("Loading Country")}</span>
@@ -1170,6 +1189,7 @@ export function OpenFullBillModal({
                 <span className="block text-[11px] font-bold text-slate-400">{t("Payment / Insurance Condition")}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">{form.paymentType || "Advance Payment"}</span>
               </div>
+            </div>
             </div>
           </div>
 
