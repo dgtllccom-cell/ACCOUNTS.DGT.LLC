@@ -6343,6 +6343,7 @@ export type UiKey =
   | "bank.account_title_label"
   | "bank.iban_label"
   | "bank.branch_label"
+  | "bank.bank_name_label" | "bank.account_title"
   | "bank.add_another_bank"
   | "bank.add_new_type_modal_title"
   | "bank.enter_new_type"
@@ -6550,6 +6551,7 @@ export type UiKey =
   | "whf.settings_master_forms" | "whf.master_form_label" | "whf.ready_to_save"
   | "whf.step1_tab" | "whf.step2_tab" | "whf.step3_tab" | "whf.name_placeholder"
   | "whf.address_placeholder" | "whf.add_contract_contact" | "whf.custom_option"
+  | "whf.capacity_label"
   | "whf.custom_type_option" | "whf.reference_placeholder" | "whf.save_warehouse"
   | "urf.new_entry" | "urf.title" | "urf.subtitle" | "urf.complete_registration"
   | "urf.personal_info" | "urf.gender" | "urf.select_gender" | "urf.first_name" | "urf.last_name"
@@ -7482,6 +7484,7 @@ export type UiKey =
   | "common.total_records" | "common.pending"
   | "common.registration_date" | "common.save_and_new" | "common.list_view" | "common.phone"
   | "common.address" | "common.mobile" | "common.contact" | "common.home"
+  | "common.full_name" | "common.father_name" | "common.notes"
   | "common.serial_numbers" | "common.error"
   // Super Admin Reports Hub (sarh.*)
   | "sarh.title" | "sarh.badge" | "sarh.tagline" | "sarh.subtitle"
@@ -11829,6 +11832,7 @@ export type UiKey =
   | "com.edit_customer_address"
   | "com.no_customer_selected_desc"
   | "com.phone_label"
+  | "com.legal_name" | "com.business_type"
   | "com.whatsapp_label"
   | "com.code_label"
   | "com.ship_types_report"
@@ -16468,6 +16472,8 @@ const en: Dict = {
   "bank.account_title_label": "Account Title",
   "bank.iban_label": "IBAN",
   "bank.branch_label": "Branch",
+  "bank.bank_name_label": "Bank Name",
+  "bank.account_title": "Account Title",
   "bank.add_another_bank": "+ Add Another Bank",
   "bank.add_new_type_modal_title": "Add New Type",
   "bank.enter_new_type": "Enter new type",
@@ -16773,6 +16779,7 @@ const en: Dict = {
   "whf.step2_tab": "2. Location & Contact",
   "whf.step3_tab": "3. Review & Save",
   "whf.name_placeholder": "Enter warehouse name",
+  "whf.capacity_label": "Capacity",
   "whf.address_placeholder": "Enter full address or street",
   "whf.add_contract_contact": "+ Add Contract/Contact",
   "whf.custom_option": "Custom",
@@ -21656,6 +21663,9 @@ const en: Dict = {
   "common.phone": "Phone",
   "common.address": "Address",
   "common.mobile": "Mobile",
+  "common.full_name": "Full Name",
+  "common.father_name": "Father Name",
+  "common.notes": "Notes",
   "common.contact": "Contact",
   "common.home": "Home",
   "common.serial_numbers": "Serial Numbers",
@@ -37213,6 +37223,8 @@ const en: Dict = {
   "com.edit_customer_address": "Edit Customer Address",
   "com.no_customer_selected_desc": "Select a customer to view complete address and contact details",
   "com.phone_label": "Phone:",
+  "com.legal_name": "Legal Name",
+  "com.business_type": "Business Type",
   "com.whatsapp_label": "WhatsApp:",
   "com.code_label": "Code:",
   "com.ship_types_report": "SHIP TYPES REPORT",
@@ -45219,6 +45231,8 @@ const ur: Dict = {
   "bank.account_title_label": "اکاؤنٹ ٹائٹل",
   "bank.iban_label": "آئی بین",
   "bank.branch_label": "برانچ",
+  "bank.bank_name_label": "بینک کا نام",
+  "bank.account_title": "اکاؤنٹ ٹائٹل",
   "bank.add_another_bank": "+ ایک اور بینک شامل کریں",
   "bank.add_new_type_modal_title": "نئی قسم شامل کریں",
   "bank.enter_new_type": "نئی قسم درج کریں",
@@ -45506,6 +45520,7 @@ const ur: Dict = {
   "whf.step2_tab": "2۔ مقام اور رابطہ",
   "whf.step3_tab": "3۔ جائزہ اور محفوظ کریں",
   "whf.name_placeholder": "گودام کا نام درج کریں",
+  "whf.capacity_label": "گنجائش",
   "whf.address_placeholder": "مکمل پتہ یا سڑک درج کریں",
   "whf.add_contract_contact": "+ معاہدہ/رابطہ شامل کریں",
   "whf.custom_option": "حسب ضرورت",
@@ -49148,6 +49163,9 @@ const ur: Dict = {
   "common.phone": "فون",
   "common.address": "پتہ",
   "common.mobile": "موبائل",
+  "common.full_name": "پورا نام",
+  "common.father_name": "والد کا نام",
+  "common.notes": "نوٹس",
   "common.contact": "رابطہ",
   "common.home": "ہوم",
   "common.serial_numbers": "سیریل نمبرز",
@@ -64530,6 +64548,8 @@ const ur: Dict = {
   "com.edit_customer_address": "کسٹمر کا پتہ تبدیل کریں",
   "com.no_customer_selected_desc": "مکمل پتہ اور رابطے کی تفصیلات دیکھنے کے لیے کسٹمر منتخب کریں",
   "com.phone_label": "فون:",
+  "com.legal_name": "قانونی نام",
+  "com.business_type": "کاروبار کی قسم",
   "com.whatsapp_label": "واٹس ایپ:",
   "com.code_label": "کوڈ:",
   "com.ship_types_report": "شپمنٹ اقسام رپورٹ",
@@ -72490,6 +72510,8 @@ const ar: Dict = {
   "bank.account_title_label": "عنوان الحساب",
   "bank.iban_label": "آيبان",
   "bank.branch_label": "الفرع",
+  "bank.bank_name_label": "اسم البنك",
+  "bank.account_title": "عنوان الحساب",
   "bank.add_another_bank": "+ إضافة بنك آخر",
   "bank.add_new_type_modal_title": "إضافة نوع جديد",
   "bank.enter_new_type": "أدخل نوعًا جديدًا",
@@ -72777,6 +72799,7 @@ const ar: Dict = {
   "whf.step2_tab": "2. الموقع والاتصال",
   "whf.step3_tab": "3. المراجعة والحفظ",
   "whf.name_placeholder": "أدخل اسم المستودع",
+  "whf.capacity_label": "السعة",
   "whf.address_placeholder": "أدخل العنوان الكامل أو الشارع",
   "whf.add_contract_contact": "+ إضافة عقد/جهة اتصال",
   "whf.custom_option": "مخصص",
@@ -76427,6 +76450,9 @@ const ar: Dict = {
   "common.phone": "الهاتف",
   "common.address": "العنوان",
   "common.mobile": "الجوال",
+  "common.full_name": "الاسم الكامل",
+  "common.father_name": "اسم الأب",
+  "common.notes": "ملاحظات",
   "common.contact": "جهة الاتصال",
   "common.home": "الرئيسية",
   "common.serial_numbers": "الأرقام التسلسلية",
@@ -91848,6 +91874,8 @@ const ar: Dict = {
   "com.edit_customer_address": "تعديل عنوان العميل",
   "com.no_customer_selected_desc": "اختر عميلًا لعرض العنوان الكامل وتفاصيل الاتصال",
   "com.phone_label": "الهاتف:",
+  "com.legal_name": "الاسم القانوني",
+  "com.business_type": "نوع النشاط التجاري",
   "com.whatsapp_label": "واتساب:",
   "com.code_label": "الرمز:",
   "com.ship_types_report": "تقرير أنواع الشحن",
@@ -99808,6 +99836,8 @@ const fa: Dict = {
   "bank.account_title_label": "عنوان حساب",
   "bank.iban_label": "آیبان",
   "bank.branch_label": "شعبه",
+  "bank.bank_name_label": "نام بانک",
+  "bank.account_title": "عنوان حساب",
   "bank.add_another_bank": "+ افزودن بانک دیگر",
   "bank.add_new_type_modal_title": "افزودن نوع جدید",
   "bank.enter_new_type": "نوع جدید را وارد کنید",
@@ -100095,6 +100125,7 @@ const fa: Dict = {
   "whf.step2_tab": "2. موقعیت و تماس",
   "whf.step3_tab": "3. بازبینی و ذخیره",
   "whf.name_placeholder": "نام انبار را وارد کنید",
+  "whf.capacity_label": "ظرفیت",
   "whf.address_placeholder": "آدرس کامل یا خیابان را وارد کنید",
   "whf.add_contract_contact": "+ افزودن قرارداد/تماس",
   "whf.custom_option": "سفارشی",
@@ -103744,6 +103775,9 @@ const fa: Dict = {
   "common.phone": "تلفن",
   "common.address": "آدرس",
   "common.mobile": "موبایل",
+  "common.full_name": "نام کامل",
+  "common.father_name": "نام پدر",
+  "common.notes": "یادداشت‌ها",
   "common.contact": "تماس",
   "common.home": "خانه",
   "common.serial_numbers": "شماره‌های سریال",
@@ -119165,6 +119199,8 @@ const fa: Dict = {
   "com.edit_customer_address": "ویرایش نشانی مشتری",
   "com.no_customer_selected_desc": "برای مشاهده نشانی کامل و اطلاعات تماس، یک مشتری انتخاب کنید",
   "com.phone_label": "تلفن:",
+  "com.legal_name": "نام قانونی",
+  "com.business_type": "نوع کسب‌وکار",
   "com.whatsapp_label": "واتس‌اپ:",
   "com.code_label": "کد:",
   "com.ship_types_report": "گزارش انواع حمل",
@@ -127120,6 +127156,8 @@ const ps: Dict = {
   "bank.account_title_label": "د حساب سرلیک",
   "bank.iban_label": "آی بي اې این",
   "bank.branch_label": "څانګه",
+  "bank.bank_name_label": "د بانک نوم",
+  "bank.account_title": "د حساب سرلیک",
   "bank.add_another_bank": "+ بل بانک اضافه کړئ",
   "bank.add_new_type_modal_title": "نوی ډول اضافه کړئ",
   "bank.enter_new_type": "نوی ډول دننه کړئ",
@@ -127407,6 +127445,7 @@ const ps: Dict = {
   "whf.step2_tab": "2. ځای او اړیکه",
   "whf.step3_tab": "3. بیاکتنه او خوندي کول",
   "whf.name_placeholder": "د ګودام نوم ولیکئ",
+  "whf.capacity_label": "ظرفیت",
   "whf.address_placeholder": "بشپړه پته یا سړک ولیکئ",
   "whf.add_contract_contact": "+ تړون/اړیکه اضافه کول",
   "whf.custom_option": "دودیز",
@@ -131068,6 +131107,9 @@ const ps: Dict = {
   "common.phone": "ټیلیفون",
   "common.address": "پته",
   "common.mobile": "موبایل",
+  "common.full_name": "بشپړ نوم",
+  "common.father_name": "د پلار نوم",
+  "common.notes": "یادښتونه",
   "common.contact": "اړیکه",
   "common.home": "کور",
   "common.serial_numbers": "د سیریل شمېرې",
@@ -146489,6 +146531,8 @@ const ps: Dict = {
   "com.edit_customer_address": "د پیرودونکي پته سمول",
   "com.no_customer_selected_desc": "د بشپړ پتې او اړیکو جزئیاتو لیدلو لپاره پیرودونکی وټاکئ",
   "com.phone_label": "تلیفون:",
+  "com.legal_name": "قانوني نوم",
+  "com.business_type": "د سوداګرۍ ډول",
   "com.whatsapp_label": "واټساپ:",
   "com.code_label": "کوډ:",
   "com.ship_types_report": "د لېږد ډولونو راپور",
