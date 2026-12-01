@@ -102,12 +102,7 @@ export default async function LocalPurchaseTransferPaymentPage() {
     companyList = companyRes.data || [];
 
     const allowedCountryIds = new Set(branches.map((b: any) => String(b.country_id || "")));
-    countriesList = session.isSuperAdmin
-      ? allCountries
-      : allCountries.filter(
-          (c: any) =>
-            session.countryIds?.includes(String(c.id)) || allowedCountryIds.has(String(c.id))
-        );
+    countriesList = allCountries.filter((c: any) => allowedCountryIds.has(String(c.id)));
 
     const lang = await getRequestLanguage();
     if (goodsList.length > 0) {
