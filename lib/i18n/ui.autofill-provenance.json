@@ -13854,5 +13854,133 @@
     "engine": "glossary",
     "confidence": 0.97,
     "at": "2026-12-01T20:26:25.410Z"
+  },
+  {
+    "key": "lp_transfer.col_loading_status",
+    "lang": "ur",
+    "value": "لوڈنگ حیثیت",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.col_loading_status",
+    "lang": "ar",
+    "value": "التحميل الحالة",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.col_loading_status",
+    "lang": "fa",
+    "value": "بارگیری وضعیت",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.col_loading_status",
+    "lang": "ps",
+    "value": "بار کول حالت",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_transferred",
+    "lang": "ur",
+    "value": "ین لوادینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_transferred",
+    "lang": "ar",
+    "value": "ین لوادینج",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_transferred",
+    "lang": "fa",
+    "value": "ین لوادینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_transferred",
+    "lang": "ps",
+    "value": "ین لوادینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_partial",
+    "lang": "ur",
+    "value": "پرتیاللی لوادید",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_partial",
+    "lang": "ar",
+    "value": "برتیاللی لوادید",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_partial",
+    "lang": "fa",
+    "value": "پرتیاللی لوادید",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_partial",
+    "lang": "ps",
+    "value": "پرتیاللی لوادید",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_fully",
+    "lang": "ur",
+    "value": "فوللی لوادید",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_fully",
+    "lang": "ar",
+    "value": "فوللی لوادید",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_fully",
+    "lang": "fa",
+    "value": "فوللی لوادید",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "lp_transfer.loading_fully",
+    "lang": "ps",
+    "value": "فوللی لوادید",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:48:09.412Z"
   }
 ]
