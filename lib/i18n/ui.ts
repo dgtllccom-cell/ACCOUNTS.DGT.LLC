@@ -6132,6 +6132,7 @@ export type UiKey =
   | "pb_register.status_draft"
   | "pb_register.status_accepted"
   | "pb_register.status_transferred" | "pb_register.status_no_pending" | "pb_register.status_yes_transferred"
+  | "pb_register.transfer_payment" | "pb_register.transfer_badge"
   | "pb_register.status_completed"
   | "pb_register.search_placeholder"
   | "pb_register.reset_refresh"
@@ -16258,6 +16259,8 @@ const en: Dict = {
   "pb_register.status_transferred": "Transferred",
   "pb_register.status_no_pending": "NO (PENDING)",
   "pb_register.status_yes_transferred": "YES (TRANSFERRED)",
+  "pb_register.transfer_payment": "Transfer Payment",
+  "pb_register.transfer_badge": "TRANSFER",
   "pb_register.status_completed": "Completed",
   "sales.sbjr_title": "Sales Booking Journal Report",
   "sales.sbjr_subtitle": "Master Sales Register & Country Scope Overview",
@@ -68405,6 +68408,8 @@ const ur: Dict = {
   "war.col_date": "تاریخ اور وقت",
   "war.empty_movements": "کوئی نقل و حرکت نہیں ملی۔",
   "war.err_load": "لوڈ نہیں ہو سکا",
+  "pb_register.transfer_payment": "ترانسفر پایمینت",
+  "pb_register.transfer_badge": "ترانسفر",
 };
 
 const ar: Dict = {
@@ -95802,6 +95807,8 @@ const ar: Dict = {
   "war.col_date": "التاريخ والوقت",
   "war.empty_movements": "لا توجد حركات.",
   "war.err_load": "فشل التحميل",
+  "pb_register.transfer_payment": "ترانسفر معیمینت",
+  "pb_register.transfer_badge": "ترانسفر",
 };
 
 const fa: Dict = {
@@ -123198,6 +123205,8 @@ const fa: Dict = {
   "war.col_date": "تاریخ و زمان",
   "war.empty_movements": "هیچ حرکتی یافت نشد.",
   "war.err_load": "بارگذاری ناموفق بود",
+  "pb_register.transfer_payment": "ترانسفر پایمینت",
+  "pb_register.transfer_badge": "ترانسفر",
 };
 
 const ps: Dict = {
@@ -150601,6 +150610,8 @@ const ps: Dict = {
   "war.col_date": "نیټه او وخت",
   "war.empty_movements": "هیڅ خوځښت ونه موندل شو.",
   "war.err_load": "لوډول ناکام شو",
+  "pb_register.transfer_payment": "ترانسفر پایمینت",
+  "pb_register.transfer_badge": "ترانسفر",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

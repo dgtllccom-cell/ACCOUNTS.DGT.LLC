@@ -13726,5 +13726,69 @@
     "engine": "local-phrase",
     "confidence": 0.6,
     "at": "2026-12-01T11:02:39.323Z"
+  },
+  {
+    "key": "pb_register.transfer_payment",
+    "lang": "ur",
+    "value": "ترانسفر پایمینت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:12:00.390Z"
+  },
+  {
+    "key": "pb_register.transfer_payment",
+    "lang": "ar",
+    "value": "ترانسفر معیمینت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:12:00.390Z"
+  },
+  {
+    "key": "pb_register.transfer_payment",
+    "lang": "fa",
+    "value": "ترانسفر پایمینت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:12:00.390Z"
+  },
+  {
+    "key": "pb_register.transfer_payment",
+    "lang": "ps",
+    "value": "ترانسفر پایمینت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:12:00.390Z"
+  },
+  {
+    "key": "pb_register.transfer_badge",
+    "lang": "ur",
+    "value": "ترانسفر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:12:00.390Z"
+  },
+  {
+    "key": "pb_register.transfer_badge",
+    "lang": "ar",
+    "value": "ترانسفر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:12:00.390Z"
+  },
+  {
+    "key": "pb_register.transfer_badge",
+    "lang": "fa",
+    "value": "ترانسفر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:12:00.390Z"
+  },
+  {
+    "key": "pb_register.transfer_badge",
+    "lang": "ps",
+    "value": "ترانسفر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:12:00.390Z"
   }
 ]
