@@ -125,19 +125,19 @@ export function resolvePurchaseBookingPaymentEntryDestination(
   const goods = Array.isArray(rawFormData?.goodsEntries) ? rawFormData.goodsEntries : [];
 
   // Authoritative payment condition precedence: paymentType / paymentCondition BEFORE paymentMode (Cash/Bank settlement method).
+  // Use || to skip empty strings (not just null/undefined), matching the display logic in formatPaymentAction.
   const rawCondition = String(
-    form.paymentType ??
-    form.paymentCondition ??
-    form.payment_condition ??
-    form.paymentTerms ??
-    form.payment_type ??
-    order.payment_condition ??
-    order.payment_type ??
-    order.paymentType ??
-    form.paymentMode ??
-    form.payment_mode ??
-    order.payment_mode ??
-    form.purchaseType ??
+    form.paymentType ||
+    form.paymentCondition ||
+    form.payment_condition ||
+    form.paymentTerms ||
+    form.payment_type ||
+    order.payment_condition ||
+    order.payment_type ||
+    order.paymentType ||
+    form.paymentMode ||
+    form.payment_mode ||
+    order.payment_mode ||
     ""
   ).trim().toLowerCase();
 

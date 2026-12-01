@@ -136,8 +136,15 @@ export function OpenFullBillModal({
   const localCurrency = String(form.secondaryCurrency?.split(" ")[0] || "AED").toUpperCase();
   const exchangeRate = Number(order.exchange_rate || form.exchangeRate || 3.6725) || 1;
 
+  // Detect Local Purchase (LP) vs Purchase Booking (PO)
+  const isLocalPurchase = !!(order.goods_name || order.quantity_kgs || order.purchase_account_no || order.journal_entry_id || order.transferred_at) && !order.form_data?.form?.purchaseContractNo;
+  const lpTransferred = !!(order.transferred_at || order.journal_entry_id || order.roznamcha_entry_id || String(order.status || "").toLowerCase() === "posted");
+  const lpJournalRef = String(order.journal_entry_id || "");
+  const lpRoznamchaRef = String(order.roznamcha_entry_id || "");
+  const lpTransferredAt = order.transferred_at ? new Date(order.transferred_at).toLocaleDateString("en-GB") : "";
+
   // Seller & Buyer
-  const { debit, credit } = billAccounts("purchase_order", order);
+  const { debit, credit } = billAccounts(isLocalPurchase ? "local_purchase" : "purchase_order", order);
   const purchaseAccountNo = debit.code || String(order.purchaseAccountNumber || "—");
   const salesAccountNo = credit.code || String(order.salesAccountNumber || "—");
   const purchaseAccountName = debit.name || String(order.purchaseAccountName || "—");
@@ -418,6 +425,53 @@ export function OpenFullBillModal({
             </div>
           </div>
         </div>
+
+        {/* ── Transfer Status Panel (Local Purchase only) ────────── */}
+        {isLocalPurchase && (
+          <div className={`mx-6 mt-3 mb-0 rounded-xl border-2 p-4 ${lpTransferred ? "border-slate-800 bg-slate-950 dark:bg-slate-900" : "border-rose-400 bg-rose-50 dark:bg-rose-950/50"}`}>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex-1">
+                <div className={`text-[11px] font-black uppercase tracking-widest mb-1 ${lpTransferred ? "text-slate-400" : "text-rose-500"}`}>
+                  {t("TRANSFER STATUS")}
+                </div>
+                <div className={`text-lg font-black ${lpTransferred ? "text-white" : "text-rose-700 dark:text-rose-300"}`}>
+                  {lpTransferred ? `✓ ${t("Transferred to Ledger")}` : `✗ ${t("Not Yet Transferred")}`}
+                </div>
+                {lpTransferred && (
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    {lpTransferredAt && <span>{t("Date")}: {lpTransferredAt}</span>}
+                    {lpJournalRef && <span className="ms-3">{t("Journal")}: <span className="font-mono text-purple-400">{lpJournalRef.slice(0, 12)}</span></span>}
+                    {lpRoznamchaRef && <span className="ms-3">{t("Roznamcha")}: <span className="font-mono text-purple-400">{lpRoznamchaRef.slice(0, 12)}</span></span>}
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-3 flex-wrap">
+                <div className={`rounded-xl px-4 py-3 text-center min-w-[120px] ${lpTransferred ? "bg-slate-800/80 border border-slate-700" : "bg-white/80 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-700"}`}>
+                  <div className={`text-[10px] font-bold uppercase mb-1 ${lpTransferred ? "text-slate-400" : "text-rose-400"}`}>
+                    DR {t("Account")}
+                  </div>
+                  <div className={`text-xs font-black font-mono ${lpTransferred ? "text-white" : "text-rose-800 dark:text-rose-200"}`}>
+                    {purchaseAccountNo || "—"}
+                  </div>
+                  <div className={`text-[10px] mt-0.5 truncate max-w-[130px] ${lpTransferred ? "text-slate-400" : "text-rose-600 dark:text-rose-300"}`}>
+                    {purchaseAccountName}
+                  </div>
+                </div>
+                <div className={`rounded-xl px-4 py-3 text-center min-w-[120px] ${lpTransferred ? "bg-slate-800/80 border border-slate-700" : "bg-white/80 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-700"}`}>
+                  <div className={`text-[10px] font-bold uppercase mb-1 ${lpTransferred ? "text-slate-400" : "text-rose-400"}`}>
+                    CR {t("Account")}
+                  </div>
+                  <div className={`text-xs font-black font-mono ${lpTransferred ? "text-white" : "text-rose-800 dark:text-rose-200"}`}>
+                    {salesAccountNo || "—"}
+                  </div>
+                  <div className={`text-[10px] mt-0.5 truncate max-w-[130px] ${lpTransferred ? "text-slate-400" : "text-rose-600 dark:text-rose-300"}`}>
+                    {salesAccountName}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── MAIN CONTENT CONTAINER ────────────────────────────── */}
         <div className="p-6 space-y-6">

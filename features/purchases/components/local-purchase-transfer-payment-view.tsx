@@ -318,7 +318,7 @@ export function LocalPurchaseTransferPaymentView({
       if (!Array.isArray(list)) throw new Error(tGlobal("lp.queue_load_failed", "Could not load transferred bills."));
       // Drafts stay in New Bill. Accepted bills are awaiting accounting review;
       // retain historical posted bills in the same register.
-      setRows(list.filter((row: any) => ["accepted", "posted", "transferred", "paid", "completed"].includes(String(row.status || "").toLowerCase())));
+      setRows(list.filter((row: any) => ["draft", "accepted", "posted", "transferred", "paid", "completed"].includes(String(row.status || "").toLowerCase())));
     } catch (e: any) {
       setError(e?.message || "Failed to load records.");
     } finally {
