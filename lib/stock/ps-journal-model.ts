@@ -601,6 +601,133 @@ export function buildJournalBookingStockView(allChunks: PsStockChunk[], filters:
 }
 
 /**
+ * Builds Journal Local Purchase Stock view — same shape as booking stock but sourced from local_purchase chunks.
+ */
+export function buildJournalLocalPurchaseStockView(allChunks: PsStockChunk[], filters: PsAdvancedFilters) {
+  const lpChunks = allChunks.filter((c) => c.sourceKind === "local_purchase");
+  const filtered = applyPsStockFilters(lpChunks, filters);
+
+  const pBills = new Set<string>();
+  const sBills = new Set<string>();
+  const pQtyByUnit: UnitQty = {};
+  const sQtyByUnit: UnitQty = {};
+  const remQtyByUnit: UnitQty = {};
+  let pGrossKg = 0;
+  let pNetKg = 0;
+  let sGrossKg = 0;
+  let sNetKg = 0;
+  let remGrossKg = 0;
+  let remNetKg = 0;
+
+  const rows: BookingStockSideBySideRow[] = filtered.map((ch) => {
+    if (ch.purchaseBillId) pBills.add(ch.purchaseBillId);
+    else if (ch.purchaseBillNo && ch.purchaseBillNo !== "—") pBills.add(ch.purchaseBillNo);
+
+    for (const s of ch.sales) {
+      const key = s.salesOrderId || s.salesBillNo;
+      if (key && key !== "—") sBills.add(key);
+    }
+
+    const sold = chunkSoldTotals(ch);
+    const rem = chunkRemainingTotals(ch);
+    const unit = normalizeStockUnit(ch.unit);
+
+    addUnitQty(pQtyByUnit, unit, ch.purchasedQty);
+    addUnitQty(sQtyByUnit, unit, sold.qty);
+    addUnitQty(remQtyByUnit, unit, rem.qty);
+
+    pGrossKg = q4(pGrossKg + ch.purchasedGrossKg);
+    pNetKg = q4(pNetKg + ch.purchasedNetKg);
+    sGrossKg = q4(sGrossKg + sold.grossKg);
+    sNetKg = q4(sNetKg + sold.netKg);
+    remGrossKg = q4(remGrossKg + rem.grossKg);
+    remNetKg = q4(remNetKg + rem.netKg);
+
+    const uniqueSaleBills = [...new Set(ch.sales.map((s) => s.salesBillNo).filter(Boolean))];
+    const salesBillDisplay =
+      uniqueSaleBills.length === 0
+        ? "—"
+        : uniqueSaleBills.length === 1
+          ? uniqueSaleBills[0]
+          : `${uniqueSaleBills[0]} (+${uniqueSaleBills.length - 1})`;
+
+    const status = classifyStockStatus({
+      purchasedQty: ch.purchasedQty,
+      soldQty: sold.qty,
+      remainingQty: rem.qty,
+      inTransitQty: ch.inTransitQty,
+      notLoaded: ch.notLoaded,
+    });
+
+    return {
+      rowId: ch.chunkId,
+      purchaseBillId: ch.purchaseBillId || ch.chunkId,
+      purchaseBillNo: ch.purchaseBillNo || "—",
+      manualBillNo: ch.manualBillNo,
+      purchaseDate: ch.purchaseDate,
+      countryId: ch.countryId,
+      countryName: ch.countryName || "—",
+      branchId: ch.branchId,
+      branchName: ch.branchName || "—",
+      warehouseName: ch.warehouseName || "—",
+      lotName: ch.lotName || "—",
+      blNo: ch.blNo || "—",
+      containerNo: ch.containerNo || "—",
+      goodsName: ch.goodsName || "—",
+      brand: ch.brand || "",
+      size: ch.size || "",
+      origin: ch.origin || "—",
+      unit,
+      pQty: ch.purchasedQty,
+      pGrossKg: ch.purchasedGrossKg,
+      pNetKg: ch.purchasedNetKg,
+      salesBillDisplay,
+      salesCount: ch.sales.length,
+      salesItems: ch.sales,
+      sQty: sold.qty,
+      sGrossKg: sold.grossKg,
+      sNetKg: sold.netKg,
+      transferredQty: ch.transferredQty,
+      adjustedQty: ch.adjustedQty,
+      remQty: rem.qty,
+      remGrossKg: rem.grossKg,
+      remNetKg: rem.netKg,
+      hasNegativeBalance: rem.qty < -EPS || rem.netKg < -EPS,
+      status,
+    };
+  });
+
+  const activeLotCount = new Set(rows.map((r) => r.lotName !== "—" ? r.lotName : r.rowId)).size;
+
+  return {
+    cards: {
+      purchase: {
+        bills: pBills.size,
+        lots: activeLotCount,
+        qtyByUnit: pQtyByUnit,
+        grossKg: pGrossKg,
+        netKg: pNetKg,
+      } satisfies PsCardSummary,
+      sales: {
+        bills: sBills.size,
+        lots: activeLotCount,
+        qtyByUnit: sQtyByUnit,
+        grossKg: sGrossKg,
+        netKg: sNetKg,
+      } satisfies PsCardSummary,
+      remaining: {
+        bills: pBills.size,
+        lots: activeLotCount,
+        qtyByUnit: remQtyByUnit,
+        grossKg: remGrossKg,
+        netKg: remNetKg,
+      } satisfies PsCardSummary,
+    },
+    rows,
+  };
+}
+
+/**
  * Builds the P/S Journal — Purchase & Sales view (Issue #263: /dashboard/stock/ps-journal):
  *   - 3 upper summary cards (Total Purchase Bills, Total Sales Bills, Remaining Stock)
  *   - Country Wise & Branch Wise Summary tables
