@@ -408,7 +408,7 @@ export function OpenFullBillModal({
         </div>
 
         {/* ── MAIN CONTENT CONTAINER ────────────────────────────── */}
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-6">
           
           {/* Dark summary banner */}
           <div className="rounded-2xl bg-slate-950 dark:bg-slate-900 p-5 text-white shadow-md border border-slate-800">
@@ -448,43 +448,65 @@ export function OpenFullBillModal({
 
           {/* ── 4 TOP KPI CARDS ─────────────────────────────────── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Card 1: DEBIT ACCOUNT (DR) */}
-            <div className="relative overflow-hidden rounded-2xl border border-blue-200 bg-white p-4 shadow-sm dark:border-blue-900/40 dark:bg-slate-900">
-              <div className="absolute right-3 bottom-2 text-6xl font-black text-blue-50 dark:text-blue-950/40 select-none pointer-events-none">
-                DR
+            {/* Card 1: DEBIT ACCOUNT (DR) — orange */}
+            <div className="relative overflow-hidden rounded-2xl border border-orange-300 bg-white shadow-sm dark:border-orange-800/50 dark:bg-slate-900 flex flex-col">
+              {/* header band */}
+              <div className="bg-orange-500 px-4 py-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="shrink-0 inline-flex items-center justify-center h-6 w-6 rounded-full bg-white/20 text-white text-[11px] font-black">3</span>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-white truncate">{t("DEBIT ACCOUNT (DR)")}</span>
+                </div>
+                <span className="shrink-0 px-2 py-0.5 rounded bg-white text-orange-700 text-[10px] font-black uppercase tracking-wider border border-orange-200">DR</span>
               </div>
-              <div className="text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                {t("DEBIT ACCOUNT (DR)")}
-              </div>
-              <div className="mt-2 text-sm font-black text-slate-900 dark:text-slate-100 line-clamp-1">
-                {purchaseAccountName} · {purchaseAccountNo}
-              </div>
-              <div className="mt-0.5 text-[11px] font-bold text-slate-400">
-                LAST ACT: {dateFormatted}
-              </div>
-              <div className="mt-3 space-y-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 pt-2">
-                <div>{t("All Raw")} ({branchCode})</div>
-                <div className="font-mono font-bold text-slate-900 dark:text-slate-100">{currency}</div>
+              <div className="p-4 flex-1">
+                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t("Account No.")}</div>
+                <div className="mt-0.5 font-mono font-black text-slate-900 dark:text-slate-100 text-sm">{purchaseAccountNo}</div>
+                <div className="mt-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t("Account Name")}</div>
+                <div className="mt-0.5 font-bold text-slate-800 dark:text-slate-200 text-sm line-clamp-2">{purchaseAccountName}</div>
+                <div className="mt-3 pt-2.5 border-t border-orange-100 dark:border-orange-900/30">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-orange-600 dark:text-orange-400 mb-1.5">{t("Company Details")}</div>
+                  <div className="space-y-1 text-[11px]">
+                    <div className="flex items-start gap-1.5">
+                      <span className="text-slate-400 font-semibold w-14 shrink-0">{t("Branch")}</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{branchCode}</span>
+                    </div>
+                    <div className="flex items-start gap-1.5">
+                      <span className="text-slate-400 font-semibold w-14 shrink-0">{t("Currency")}</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{currency}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Card 2: CREDIT ACCOUNT (CR) */}
-            <div className="relative overflow-hidden rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm dark:border-emerald-900/40 dark:bg-slate-900">
-              <div className="absolute right-3 bottom-2 text-6xl font-black text-emerald-50 dark:text-emerald-950/40 select-none pointer-events-none">
-                CR
+            {/* Card 2: CREDIT ACCOUNT (CR) — green */}
+            <div className="relative overflow-hidden rounded-2xl border border-emerald-300 bg-white shadow-sm dark:border-emerald-800/50 dark:bg-slate-900 flex flex-col">
+              {/* header band */}
+              <div className="bg-emerald-600 px-4 py-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="shrink-0 inline-flex items-center justify-center h-6 w-6 rounded-full bg-white/20 text-white text-[11px] font-black">4</span>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-white truncate">{t("CREDIT ACCOUNT (CR)")}</span>
+                </div>
+                <span className="shrink-0 px-2 py-0.5 rounded bg-white text-emerald-700 text-[10px] font-black uppercase tracking-wider border border-emerald-200">CR</span>
               </div>
-              <div className="text-[11px] font-black uppercase tracking-wider text-red-600 dark:text-red-400">
-                {t("CREDIT ACCOUNT (CR)")}
-              </div>
-              <div className="mt-2 text-sm font-black text-slate-900 dark:text-slate-100 line-clamp-1">
-                {salesAccountName} · {salesAccountNo}
-              </div>
-              <div className="mt-0.5 text-[11px] font-bold text-slate-400">
-                LAST ACT: {dateFormatted}
-              </div>
-              <div className="mt-3 space-y-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 pt-2">
-                <div>{t("All Raw")} ({branchCode})</div>
-                <div className="font-mono font-bold text-slate-900 dark:text-slate-100">{currency}</div>
+              <div className="p-4 flex-1">
+                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t("Account No.")}</div>
+                <div className="mt-0.5 font-mono font-black text-slate-900 dark:text-slate-100 text-sm">{salesAccountNo}</div>
+                <div className="mt-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t("Account Name")}</div>
+                <div className="mt-0.5 font-bold text-slate-800 dark:text-slate-200 text-sm line-clamp-2">{salesAccountName}</div>
+                <div className="mt-3 pt-2.5 border-t border-emerald-100 dark:border-emerald-900/30">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1.5">{t("Company Details")}</div>
+                  <div className="space-y-1 text-[11px]">
+                    <div className="flex items-start gap-1.5">
+                      <span className="text-slate-400 font-semibold w-14 shrink-0">{t("Branch")}</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{branchCode}</span>
+                    </div>
+                    <div className="flex items-start gap-1.5">
+                      <span className="text-slate-400 font-semibold w-14 shrink-0">{t("Currency")}</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{currency}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -550,27 +572,30 @@ export function OpenFullBillModal({
           </div>
 
           {/* ── TABS NAVIGATION ROW ─────────────────────────────── */}
-          <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 overflow-x-auto pb-1 text-xs">
-            {tabs.map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setActiveTab(tab)}
-                className={cn(
-                  "shrink-0 px-3.5 py-2 font-bold whitespace-nowrap rounded-t-lg transition border-b-2",
-                  activeTab === tab
-                    ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400 bg-white dark:bg-slate-900 shadow-sm"
-                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                )}
-              >
-                {t(tab)}
-              </button>
-            ))}
+          <div className="sticky top-[89px] z-30 -mx-6 px-6 py-2 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-0.5 overflow-x-auto text-xs">
+              {tabs.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className={cn(
+                    "shrink-0 px-4 py-2 font-bold whitespace-nowrap rounded-lg transition",
+                    activeTab === tab
+                      ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-700"
+                      : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {t(tab)}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* ── TAB 1: PURCHASE INVOICE DETAILS ─────────────────── */}
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900">
-            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800">
+            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
+              <div className="w-1 h-5 rounded-full bg-blue-500 shrink-0" />
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 {t("PURCHASE INVOICE DETAILS")}
               </span>
@@ -614,7 +639,8 @@ export function OpenFullBillModal({
 
           {/* ── TAB 2: GOODS & WEIGHTS DETAILS ──────────────────── */}
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900">
-            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800">
+            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
+              <div className="w-1 h-5 rounded-full bg-violet-500 shrink-0" />
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 {t("GOODS & WEIGHTS DETAILS")}
               </span>
@@ -643,7 +669,7 @@ export function OpenFullBillModal({
                     const finalAmt = Number(g.finalAmount || (total * exchangeRate) || total);
 
                     return (
-                      <tr key={index} className="border-b last:border-b-0 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                      <tr key={index} className={cn("border-b last:border-b-0 transition", index % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/60 dark:bg-slate-800/20", "hover:bg-blue-50/40 dark:hover:bg-blue-950/20")}>
                         <td className="px-3 py-2 text-center font-bold text-slate-400">{index + 1}</td>
                         <td className="px-4 py-2 font-bold text-slate-800 dark:text-slate-200">
                           {g.goodsName || g.productName || "—"}
@@ -857,10 +883,13 @@ export function OpenFullBillModal({
 
           {/* ── ROZNAMCHA (CASH) ENTRIES AGAINST THIS PURCHASE ──── */}
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900">
-            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                {t("ROZNAMCHA (CASH) ENTRIES AGAINST THIS PURCHASE")}
-              </span>
+            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-1 h-5 rounded-full bg-purple-500 shrink-0" />
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  {t("ROZNAMCHA (CASH) ENTRIES AGAINST THIS PURCHASE")}
+                </span>
+              </div>
               <button
                 type="button"
                 className="px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300 text-[11px] font-black uppercase transition border border-blue-200 dark:border-blue-800"
@@ -963,7 +992,8 @@ export function OpenFullBillModal({
 
           {/* ── ENDORSEMENT / PAYMENT HISTORY ───────────────────── */}
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900">
-            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800">
+            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
+              <div className="w-1 h-5 rounded-full bg-amber-500 shrink-0" />
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 {t("ENDORSEMENT / PAYMENT HISTORY")}
               </span>
@@ -1064,61 +1094,80 @@ export function OpenFullBillModal({
 
           {/* ── BOTTOM 4 KPI SUMMARY BAR ────────────────────────── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">{t("TOTAL PURCHASE (BILL AMOUNT)")}</span>
-              <div className="mt-1 text-lg font-black font-mono text-slate-900 dark:text-slate-100">
-                {totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+            {/* Total Purchase */}
+            <div className="rounded-2xl border border-blue-200 bg-blue-50 dark:border-blue-900/40 dark:bg-blue-950/20 p-4 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 start-0 w-1 h-full rounded-s-2xl bg-blue-500" />
+              <span className="block text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 ps-2">{t("TOTAL PURCHASE (BILL AMOUNT)")}</span>
+              <div className="mt-1.5 text-xl font-black font-mono text-slate-900 dark:text-slate-100 ps-2">
+                {totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-sm font-bold text-slate-500">{currency}</span>
               </div>
-              <div className="text-[11px] font-mono text-slate-400">
+              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 ps-2">
                 {localCurrency} {totalPurchaseLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">{t("TOTAL PAID")}</span>
-              <div className="mt-1 text-lg font-black font-mono text-emerald-600 dark:text-emerald-400">
-                {totalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+            {/* Total Paid */}
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900/40 dark:bg-emerald-950/20 p-4 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 start-0 w-1 h-full rounded-s-2xl bg-emerald-500" />
+              <span className="block text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 ps-2">{t("TOTAL PAID")}</span>
+              <div className="mt-1.5 text-xl font-black font-mono text-emerald-700 dark:text-emerald-400 ps-2">
+                {totalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-sm font-bold text-emerald-500/70">{currency}</span>
               </div>
-              <div className="text-[11px] font-mono text-emerald-600/70">
+              <div className="text-[11px] font-mono text-emerald-600/70 dark:text-emerald-500/70 ps-2">
                 {localCurrency} {totalPaidLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">{t("TOTAL REMAINING")}</span>
-              <div className="mt-1 text-lg font-black font-mono text-red-600 dark:text-red-400">
-                {remainingFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+            {/* Total Remaining */}
+            <div className="rounded-2xl border border-red-200 bg-red-50 dark:border-red-900/40 dark:bg-red-950/20 p-4 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 start-0 w-1 h-full rounded-s-2xl bg-red-500" />
+              <span className="block text-[11px] font-black uppercase tracking-wider text-red-600 dark:text-red-400 ps-2">{t("TOTAL REMAINING")}</span>
+              <div className="mt-1.5 text-xl font-black font-mono text-red-700 dark:text-red-400 ps-2">
+                {remainingFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-sm font-bold text-red-500/70">{currency}</span>
               </div>
-              <div className="text-[11px] font-mono text-red-600/70">
+              <div className="text-[11px] font-mono text-red-600/70 dark:text-red-500/70 ps-2">
                 {localCurrency} {remainingLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">{t("STATUS")}</span>
-              <div className="mt-1">
+            {/* Status */}
+            <div className={cn(
+              "rounded-2xl border p-4 shadow-sm flex flex-col justify-between relative overflow-hidden",
+              isCompleted ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800/50 dark:bg-emerald-950/20"
+                : isPartiallyPaid ? "border-amber-300 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-950/20"
+                : "border-red-300 bg-red-50 dark:border-red-800/50 dark:bg-red-950/20"
+            )}>
+              <div className={cn("absolute top-0 start-0 w-1 h-full rounded-s-2xl",
+                isCompleted ? "bg-emerald-500" : isPartiallyPaid ? "bg-amber-500" : "bg-red-500"
+              )} />
+              <span className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 ps-2">{t("STATUS")}</span>
+              <div className="mt-2 ps-2">
                 <span className={cn(
-                  "inline-block px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border shadow-sm",
-                  isCompleted 
-                    ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
+                  "inline-block px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm",
+                  isCompleted
+                    ? "bg-emerald-600 text-white"
                     : isPartiallyPaid
-                    ? "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300"
-                    : "bg-red-100 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300"
+                    ? "bg-amber-500 text-white"
+                    : "bg-red-600 text-white"
                 )}>
                   {statusBadge}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400 mt-1">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 ps-2">
                 {dateFormatted}
               </div>
             </div>
           </div>
 
           {/* ── TRANSPORT & LOGISTICS DETAILS ───────────────────── */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400 mb-3">
-              {t("TRANSPORT & LOGISTICS DETAILS")}
-            </span>
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
+              <div className="w-1 h-5 rounded-full bg-cyan-500 shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                {t("TRANSPORT & LOGISTICS DETAILS")}
+              </span>
+            </div>
+            <div className="p-4">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
               <div>
                 <span className="block text-[11px] font-bold text-slate-400">{t("Loading Country")}</span>
@@ -1140,6 +1189,7 @@ export function OpenFullBillModal({
                 <span className="block text-[11px] font-bold text-slate-400">{t("Payment / Insurance Condition")}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">{form.paymentType || "Advance Payment"}</span>
               </div>
+            </div>
             </div>
           </div>
 

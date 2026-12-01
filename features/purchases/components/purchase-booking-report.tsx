@@ -82,15 +82,15 @@ type Tone = keyof typeof TONES;
 
 function Card({ tone, icon, title, extra, children, testId }: { tone: Tone; icon: React.ReactNode; title: string; extra?: React.ReactNode; children: React.ReactNode; testId?: string }) {
   return (
-    <section data-card="" data-testid={testId} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <header className={cn("flex items-center justify-between gap-2 border-b px-3 py-2", TONES[tone].head)}>
-        <h3 className="flex min-w-0 items-center gap-2 text-[11px] font-black uppercase tracking-wider">
-          <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white", TONES[tone].icon)}>{icon}</span>
+    <section data-card="" data-testid={testId} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 print:rounded-lg print:shadow-none">
+      <header className={cn("flex items-center justify-between gap-2 border-b px-3 py-2 print:px-2 print:py-0.5", TONES[tone].head)}>
+        <h3 className="flex min-w-0 items-center gap-2 text-[11px] font-black uppercase tracking-wider print:text-[8px] print:gap-1">
+          <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white print:h-4 print:w-4 print:rounded", TONES[tone].icon)}>{icon}</span>
           <span className="truncate">{title}</span>
         </h3>
         {extra}
       </header>
-      <div className="flex flex-1 flex-col gap-2 p-3">{children}</div>
+      <div className="flex flex-1 flex-col gap-2 p-3 print:gap-0.5 print:p-1.5">{children}</div>
     </section>
   );
 }
@@ -98,7 +98,7 @@ function Card({ tone, icon, title, extra, children, testId }: { tone: Tone; icon
 /** label : value row — bold label, ":" aligned, value on the end side */
 function Field({ label, value, mono, numeric, badge }: { label: string; value?: React.ReactNode; mono?: boolean; numeric?: boolean; badge?: boolean }) {
   return (
-    <div className="grid grid-cols-[minmax(0,44%)_auto_minmax(0,1fr)] items-baseline gap-x-1.5 text-[11px] leading-5">
+    <div className="grid grid-cols-[minmax(0,44%)_auto_minmax(0,1fr)] items-baseline gap-x-1.5 text-[11px] leading-5 print:text-[8px] print:leading-4">
       <span className="min-w-0 break-words font-bold text-slate-600 dark:text-slate-400">{label}</span>
       <span className="font-bold text-slate-400">:</span>
       <span
@@ -139,14 +139,14 @@ function StatusBadge({ kind, label }: { kind: string; label: string }) {
 function SelectLike({ label, value }: { label: string; value: string }) {
   return (
     <div className="block space-y-0.5">
-      <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</span>
+      <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 print:text-[7px]">{label}</span>
       <span
         data-select-like=""
         aria-label={label}
-        className="flex min-h-7 w-full items-center justify-between gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold leading-normal text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+        className="flex min-h-7 w-full items-center justify-between gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold leading-normal text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 print:min-h-5 print:text-[8px] print:py-0 print:px-1"
       >
         <span className="min-w-0 break-words">{value || DASH}</span>
-        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-400 print:hidden" />
       </span>
     </div>
   );
@@ -208,12 +208,12 @@ function RemarkBox({ kind, label, value, suggestion = "", document, editable, on
   // a saved report reads as a written note; Edit opens it again
   if (saved && !editing && editedDraft === null) {
     return (
-      <div className="mt-auto space-y-1.5 border-t border-dashed border-slate-200 pt-2 dark:border-slate-700" data-testid={`remark-card-${kind}`}>
+      <div className="mt-auto space-y-1.5 border-t border-dashed border-slate-200 pt-2 dark:border-slate-700 print:space-y-0.5 print:pt-1" data-testid={`remark-card-${kind}`}>
         {header}
-        <p className="whitespace-pre-wrap rounded-lg border border-slate-200 border-s-4 border-s-emerald-500 bg-white p-2.5 text-[12px] font-medium leading-relaxed text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <p className="whitespace-pre-wrap rounded-lg border border-slate-200 border-s-4 border-s-emerald-500 bg-white p-2.5 text-[12px] font-medium leading-relaxed text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 print:p-1 print:text-[8px] print:leading-tight">
           {value}
         </p>
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2 print:hidden">
           {state === "saved" && <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700"><CheckCircle2 className="h-3 w-3" /> {t(lang, "pbrep.remark_saved", "Saved")}</span>}
           {editable && (
             <button
@@ -232,8 +232,10 @@ function RemarkBox({ kind, label, value, suggestion = "", document, editable, on
 
   const dirty = draft.trim() !== saved;
   return (
-    <div className="mt-auto space-y-1 border-t border-dashed border-slate-200 pt-2 dark:border-slate-700">
+    <div className="mt-auto space-y-1 border-t border-dashed border-slate-200 pt-2 dark:border-slate-700 print:space-y-0.5 print:pt-1">
       <label htmlFor={`pbrep-remark-${kind}`} className="block">{header}</label>
+      {/* print-only: show the draft text directly since textarea is hidden */}
+      <p className="hidden print:block whitespace-pre-wrap border-s-2 border-slate-300 ps-2 text-[8px] leading-tight text-slate-800">{draft || DASH}</p>
       <textarea
         ref={textarea}
         id={`pbrep-remark-${kind}`}
@@ -244,14 +246,14 @@ function RemarkBox({ kind, label, value, suggestion = "", document, editable, on
         onChange={(e) => { setEditedDraft(e.currentTarget.value); setState("idle"); }}
         placeholder={t(lang, "pbrep.remark_ph", "Type remarks here…")}
         className={cn(
-          "w-full resize-y rounded-lg border p-2 text-[11px] font-medium leading-relaxed text-slate-900 outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100",
+          "w-full resize-y rounded-lg border p-2 text-[11px] font-medium leading-relaxed text-slate-900 outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 print:hidden",
           !saved && suggestion && draft === suggestion ? "border-amber-200 bg-amber-50/40" : "border-slate-200 bg-slate-50/60"
         )}
       />
       {!saved && suggestion && draft === suggestion && (
-        <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">{t(lang, "pbrep.remark_auto_hint", "Written from this bill's figures — check it, change anything, then Save.")}</p>
+        <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 print:hidden">{t(lang, "pbrep.remark_auto_hint", "Written from this bill's figures — check it, change anything, then Save.")}</p>
       )}
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-2 print:hidden">
         {state === "saved" && <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700"><CheckCircle2 className="h-3 w-3" /> {t(lang, "pbrep.remark_saved", "Saved")}</span>}
         {state === "error" && <span role="alert" className="text-[10px] font-bold text-rose-600">{t(lang, "pbrep.remark_save_failed", "Could not save. Please try again.")}</span>}
         {saved && editable && (
@@ -338,8 +340,8 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
       >
         <Field label={t(lang, "pbrep.account_no", "Account No.")} value={a.code} mono />
         <Field label={t(lang, "pbrep.account_name", "Account Name")} value={a.name} />
-        <div className="mt-2 mb-1 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60">
-          <span className={`text-[10px] font-black uppercase tracking-widest ${kind === "purchase" ? "text-orange-500 dark:text-orange-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+        <div className="mt-2 mb-1 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60 print:mt-0.5 print:mb-0 print:pt-0.5">
+          <span className={`text-[10px] font-black uppercase tracking-widest print:text-[7px] ${kind === "purchase" ? "text-orange-500 dark:text-orange-400" : "text-emerald-600 dark:text-emerald-400"}`}>
             {t(lang, "pbr.company_details", "Company Details")}
           </span>
         </div>
@@ -352,7 +354,7 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
   };
 
   return (
-    <div className={cn("space-y-3", doc && "text-slate-900")} data-testid="purchase-booking-report-body">
+    <div className={cn("space-y-3 print:space-y-1.5", doc && "text-slate-900")} data-testid="purchase-booking-report-body">
       {doc && (
         <div className="flex items-start justify-between gap-3 border-b-2 border-slate-800 pb-2">
           <div>
@@ -368,7 +370,7 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
       )}
 
       {/* Row 1 */}
-      <div className={cn("grid gap-3", doc ? "grid-cols-2" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-4")}>
+      <div className={cn("grid gap-3 print:gap-1.5", doc ? "grid-cols-2" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-4 print:grid-cols-4")}>
         <Card tone="blue" icon={<Building2 className="h-3.5 w-3.5" />} title={t(lang, "pbrep.branch_user", "Branch & User Information")} testId="card-branch">
           <Field label={t(lang, "pbrep.branch_name", "Branch Name")} value={data.branch.name} />
           <Field label={t(lang, "pbrep.branch_code", "Branch Code")} value={data.branch.code} mono />
@@ -379,7 +381,7 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
         </Card>
 
         <Card tone="purple" icon={<FileText className="h-3.5 w-3.5" />} title={t(lang, "pbrep.bill_details", "Bill Details")} testId="card-bill">
-          <div className={cn("grid gap-3", doc ? "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : "grid-cols-1 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
+          <div className={cn("grid gap-3 print:gap-1.5", doc ? "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : "grid-cols-1 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
             <div className="space-y-1">
               <Field label={t(lang, "pbrep.booking_no", "Booking No.")} value={data.bookingNo} mono />
               <div className="grid grid-cols-[minmax(0,44%)_auto_minmax(0,1fr)] items-center gap-x-1.5 text-[11px]">
@@ -420,8 +422,8 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
           <span className={cn("flex h-6 w-6 items-center justify-center rounded-md text-white", TONES.blue.icon)}><Package className="h-3.5 w-3.5" /></span>
           {t(lang, "pbrep.goods_details", "Goods Details")}
         </header>
-        <div className={doc ? "" : "overflow-x-auto"}>
-          <table className={cn("w-full border-collapse", doc ? "text-[9px] [&_td]:!px-1 [&_th]:!px-1 [&_th]:!text-[8px] [&_th]:leading-tight" : "min-w-[980px] text-[11px]")}>
+        <div className={doc ? "" : "overflow-x-auto print:overflow-visible"}>
+          <table className={cn("w-full border-collapse", doc ? "text-[9px] [&_td]:!px-1 [&_th]:!px-1 [&_th]:!text-[8px] [&_th]:leading-tight" : "min-w-[980px] text-[11px] print:min-w-0 print:text-[8px] [&_td]:print:!px-1 [&_td]:print:!py-0.5 [&_th]:print:!px-1 [&_th]:print:!py-0.5 [&_th]:print:text-[7px]")}>
             <thead>
               <tr className="bg-slate-50 text-[10px] font-black uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <th className="px-2 py-2 text-start">#</th>
@@ -478,18 +480,18 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
       </section>
 
       {/* Row 3 */}
-      <div className={cn("grid gap-3", doc ? "grid-cols-3" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3")}>
+      <div className={cn("grid gap-3 print:gap-1.5", doc ? "grid-cols-3" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3 print:grid-cols-3")}>
         <Card tone="blue" icon={<Ship className="h-3.5 w-3.5" />} title={t(lang, "pbrep.loading_receiving", "Loading & Receiving Details")} testId="card-loading">
-          <div className={cn("grid gap-3", doc ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2")}>
+          <div className={cn("grid gap-3 print:gap-1", doc ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2 print:grid-cols-2")}>
             <div className="space-y-1">
-              <div className="text-[10px] font-black uppercase tracking-wide text-sky-700">{t(lang, "pbrep.loading_head", "Loading (Export / Import)")}</div>
+              <div className="text-[10px] font-black uppercase tracking-wide text-sky-700 print:text-[7px]">{t(lang, "pbrep.loading_head", "Loading (Export / Import)")}</div>
               <Field label={t(lang, "pbrep.from_country", "From Country")} value={data.loading.fromCountry} />
               <Field label={t(lang, "pbrep.from_port", "From Port")} value={data.loading.fromPort} />
               <Field label={t(lang, "pbrep.loading_date", "Loading Date")} value={data.loading.date} mono />
               <Field label={t(lang, "pbrep.shipping_line", "Shipping Line")} value={data.loading.shippingLine} />
             </div>
             <div className="space-y-1">
-              <div className="text-[10px] font-black uppercase tracking-wide text-emerald-700">{t(lang, "pbrep.receiving_head", "Receiving (Import / Receiving)")}</div>
+              <div className="text-[10px] font-black uppercase tracking-wide text-emerald-700 print:text-[7px]">{t(lang, "pbrep.receiving_head", "Receiving (Import / Receiving)")}</div>
               <Field label={t(lang, "pbrep.to_country", "To Country")} value={data.receiving.toCountry} />
               <Field label={t(lang, "pbrep.to_port", "To Port")} value={data.receiving.toPort} />
               <Field label={t(lang, "pbrep.receiving_date", "Receiving Date")} value={data.receiving.date} mono />
@@ -525,7 +527,7 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
           <Field label={t(lang, "pbrep.total_qty", "Total Quantity")} value={<>{fmtQty(data.totals.qty)}{data.totals.unit ? <Pill>{data.totals.unit}</Pill> : null}</>} numeric />
           <Field label={t(lang, "pbrep.total_gross", "Total Gross Weight (MT)")} value={fmt(data.totals.grossMt, 3)} numeric />
           <Field label={t(lang, "pbrep.total_net", "Total Net Weight (MT)")} value={fmt(data.totals.netMt, 3)} numeric />
-          <div className="mt-1 space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2 dark:border-emerald-900 dark:bg-emerald-950/30">
+          <div className="mt-1 space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2 dark:border-emerald-900 dark:bg-emerald-950/30 print:mt-0.5 print:p-1">
             <Field label={t(lang, "pbrep.total_amount", "Total Amount")} value={<>{fmt(data.totals.amount)}<Pill>{cur}</Pill></>} numeric />
             <Field label={t(lang, "pbrep.final_amount", "Final Amount")} value={<><span className="font-black">{fmt(data.totals.finalAmount)}</span><Pill tone="green">{base}</Pill></>} numeric />
           </div>
@@ -539,7 +541,7 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
       </Card>
 
       {data.locked && data.orderId && !doc && (
-        <p role="status" data-testid="report-locked-note" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-800">
+        <p role="status" data-testid="report-locked-note" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-800 print:hidden">
           {t(lang, "pbrep.locked_note", "This bill is posted / transferred: the report is read-only. Remarks cannot be changed here because editing a posted bill reverses its posting.")}
         </p>
       )}
@@ -777,9 +779,22 @@ export function PurchaseBookingReportScreen({
   const activeIdx = Math.max(0, steps.findIndex((s) => s.id === activeStep));
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="w-full min-w-0 space-y-3" data-testid="purchase-booking-report">
+    <div dir={isRtl ? "rtl" : "ltr"} className="w-full min-w-0 space-y-3 print:space-y-1.5" data-testid="purchase-booking-report">
+      {/* @page rule injected only on print — shrinks margins to maximise usable area */}
+      <style>{`@media print { @page { size: A4; margin: 0.6cm 0.8cm; } }`}</style>
+      {/* print-only compact header */}
+      <div className="hidden print:flex print:items-center print:justify-between print:gap-3 print:border-b-2 print:border-slate-800 print:pb-1.5 print:mb-0.5">
+        <div>
+          <h1 className="text-sm font-black uppercase tracking-wide">{t(lang, "pbrep.title", "Purchase Booking Report")}</h1>
+          <p className="text-[9px] font-semibold text-slate-500">{show(data.branch.name)}</p>
+        </div>
+        <div className="text-end text-[9px]">
+          <div className="font-mono text-xs font-black" dir="ltr">{show(data.bookingNo)}</div>
+          <div className="font-semibold text-slate-500" dir="ltr">{show(data.bookingDate)}</div>
+        </div>
+      </div>
       {/* top bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <nav aria-label="breadcrumb" className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
           <span>{t(lang, "pbrep.crumb_home", "Home")}</span>
           <span aria-hidden="true">{isRtl ? "‹" : "›"}</span>
@@ -810,7 +825,7 @@ export function PurchaseBookingReportScreen({
       </div>
 
       {/* step indicator (the wizard's own five tabs) */}
-      {!hideStepIndicator && <ol className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900" data-testid="report-steps">
+      {!hideStepIndicator && <ol className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900 print:hidden" data-testid="report-steps">
         {steps.map((s, i) => (
           <li key={s.id} className="flex min-w-0 shrink-0 items-center gap-1 sm:flex-1">
             <button
@@ -834,7 +849,7 @@ export function PurchaseBookingReportScreen({
       ) : (
         <>
           {!orderId && (
-            <p className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+            <p className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 print:hidden">
               <User className="h-3.5 w-3.5" /> {t(lang, "pbrep.unsaved_note", "Not saved yet — this report shows the booking being entered. Save it to keep remarks.")}
             </p>
           )}
