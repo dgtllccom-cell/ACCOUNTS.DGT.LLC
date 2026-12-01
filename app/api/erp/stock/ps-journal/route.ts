@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const STATUS_VALUES = ["", "available", "partial", "sold_out", "negative", "in_transit", "not_loaded"] as const;
 
 const querySchema = z.object({
-  mode: z.enum(["ps_journal", "booking_stock"]).default("ps_journal"),
+  mode: z.enum(["ps_journal", "booking_stock", "local_purchase_stock"]).default("ps_journal"),
   countryId: uuidSchema.optional(),
   branchId: z.string().trim().max(80).optional(),
   warehouseId: uuidSchema.optional(),
