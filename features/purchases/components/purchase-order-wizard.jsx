@@ -1110,6 +1110,8 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
       purchaseIban: (purchaseCompanyBanks[0]?.iban || purchaseCompanyBanks[0]?.iban_number || pComp.iban || pComp.ibanNo) || "",
       purchaseSwiftCode: (purchaseCompanyBanks[0]?.swiftBic || purchaseCompanyBanks[0]?.swift_bic || pComp.swift_code || pComp.swiftCode) || "",
       purchaseCurrencyLabel: pComp.currency || (form.purchaseCurrency ? `${form.purchaseCurrency} - ${form.purchaseCurrency === "AED" ? "UAE Dirham" : form.purchaseCurrency === "USD" ? "US Dollar" : form.purchaseCurrency}` : "—"),
+      purchaseCompanyFax: pComp.fax || pComp.fax_no || pComp.faxNo || "",
+      purchaseAccountType: pAcc.accountCategory || pAcc.account_category || pAcc.type || pComp.legal_type || pComp.legalType || "",
       purchaseCity: accountCity(pAcc),
       purchaseBusinessName: pComp.business_name || pComp.trade_name || "",
 
@@ -1141,6 +1143,8 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
       salesSwiftCode: (salesCompanyBanks[0]?.swiftBic || salesCompanyBanks[0]?.swift_bic || sComp.swift_code || sComp.swiftCode) || "",
       salesCurrencyLabel: sComp.currency || (form.purchaseCurrency ? `${form.purchaseCurrency} - ${form.purchaseCurrency === "AED" ? "UAE Dirham" : form.purchaseCurrency === "USD" ? "US Dollar" : form.purchaseCurrency}` : "—"),
       salesCurrencyCode: form.purchaseCurrency || "—",
+      salesCompanyFax: sComp.fax || sComp.fax_no || sComp.faxNo || "",
+      salesAccountType: sAcc.accountCategory || sAcc.account_category || sAcc.type || sComp.legal_type || sComp.legalType || "",
       // Opens the selected account's own profile (existing Account Ledger View); disabled when no account is selected.
       onViewPurchaseAccount: pAcc.id ? () => window.open(`/dashboard/accounts/view?accountId=${encodeURIComponent(pAcc.id)}`, "_blank", "noopener") : undefined,
       onViewSalesAccount: sAcc.id ? () => window.open(`/dashboard/accounts/view?accountId=${encodeURIComponent(sAcc.id)}`, "_blank", "noopener") : undefined
@@ -4441,6 +4445,12 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
                 userRole={(session?.roles && session.roles[0]) || form.userRole || ""}
                 activeStep="reports_tab"
                 onStepChange={(step) => setActiveTab(step)}
+                hideStepIndicator
+                onRemarkSaved={(orderId, updatedAt, savedForm) => {
+                  if (orderId !== savedOrderId) return;
+                  setSavedOrderVersion(updatedAt);
+                  setForm((prev) => ({ ...prev, ...savedForm }));
+                }}
                 onSave={() => handleSavePurchaseOrder(false)}
                 onUpdate={savedOrderId ? () => handleSavePurchaseOrder(false) : undefined}
                 onNext={() => setActiveTab("report")}
