@@ -13790,5 +13790,69 @@
     "engine": "local-phrase",
     "confidence": 0.6,
     "at": "2026-12-01T20:12:00.390Z"
+  },
+  {
+    "key": "lp_register.transfer_badge",
+    "lang": "ur",
+    "value": "ترانسفر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:26:25.410Z"
+  },
+  {
+    "key": "lp_register.transfer_badge",
+    "lang": "ar",
+    "value": "ترانسفر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:26:25.410Z"
+  },
+  {
+    "key": "lp_register.transfer_badge",
+    "lang": "fa",
+    "value": "ترانسفر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:26:25.410Z"
+  },
+  {
+    "key": "lp_register.transfer_badge",
+    "lang": "ps",
+    "value": "ترانسفر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-01T20:26:25.410Z"
+  },
+  {
+    "key": "lp_register.transferred_badge",
+    "lang": "ur",
+    "value": "منتقل شدہ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-01T20:26:25.410Z"
+  },
+  {
+    "key": "lp_register.transferred_badge",
+    "lang": "ar",
+    "value": "محوّل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-01T20:26:25.410Z"
+  },
+  {
+    "key": "lp_register.transferred_badge",
+    "lang": "fa",
+    "value": "منتقل‌شده",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-01T20:26:25.410Z"
+  },
+  {
+    "key": "lp_register.transferred_badge",
+    "lang": "ps",
+    "value": "لېږدول شوی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-01T20:26:25.410Z"
   }
 ]

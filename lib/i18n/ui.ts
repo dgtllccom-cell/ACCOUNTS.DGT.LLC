@@ -6133,6 +6133,7 @@ export type UiKey =
   | "pb_register.status_accepted"
   | "pb_register.status_transferred" | "pb_register.status_no_pending" | "pb_register.status_yes_transferred"
   | "pb_register.transfer_payment" | "pb_register.transfer_badge"
+  | "lp_register.transfer_badge" | "lp_register.transferred_badge"
   | "pb_register.status_completed"
   | "pb_register.search_placeholder"
   | "pb_register.reset_refresh"
@@ -16261,6 +16262,8 @@ const en: Dict = {
   "pb_register.status_yes_transferred": "YES (TRANSFERRED)",
   "pb_register.transfer_payment": "Transfer Payment",
   "pb_register.transfer_badge": "TRANSFER",
+  "lp_register.transfer_badge": "TRANSFER",
+  "lp_register.transferred_badge": "TRANSFERRED",
   "pb_register.status_completed": "Completed",
   "sales.sbjr_title": "Sales Booking Journal Report",
   "sales.sbjr_subtitle": "Master Sales Register & Country Scope Overview",
@@ -68410,6 +68413,8 @@ const ur: Dict = {
   "war.err_load": "لوڈ نہیں ہو سکا",
   "pb_register.transfer_payment": "ترانسفر پایمینت",
   "pb_register.transfer_badge": "ترانسفر",
+  "lp_register.transfer_badge": "ترانسفر",
+  "lp_register.transferred_badge": "منتقل شدہ",
 };
 
 const ar: Dict = {
@@ -95809,6 +95814,8 @@ const ar: Dict = {
   "war.err_load": "فشل التحميل",
   "pb_register.transfer_payment": "ترانسفر معیمینت",
   "pb_register.transfer_badge": "ترانسفر",
+  "lp_register.transfer_badge": "ترانسفر",
+  "lp_register.transferred_badge": "محوّل",
 };
 
 const fa: Dict = {
@@ -123207,6 +123214,8 @@ const fa: Dict = {
   "war.err_load": "بارگذاری ناموفق بود",
   "pb_register.transfer_payment": "ترانسفر پایمینت",
   "pb_register.transfer_badge": "ترانسفر",
+  "lp_register.transfer_badge": "ترانسفر",
+  "lp_register.transferred_badge": "منتقل‌شده",
 };
 
 const ps: Dict = {
@@ -150612,6 +150621,8 @@ const ps: Dict = {
   "war.err_load": "لوډول ناکام شو",
   "pb_register.transfer_payment": "ترانسفر پایمینت",
   "pb_register.transfer_badge": "ترانسفر",
+  "lp_register.transfer_badge": "ترانسفر",
+  "lp_register.transferred_badge": "لېږدول شوی",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

@@ -478,12 +478,14 @@ export function LocalPurchaseGlobalRegisterView({
     );
 
     const transferBadge = isTransferredToLedger ? (
-      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 dark:bg-slate-700 text-white dark:text-slate-100 mt-1">
-        ✓ {tr("Transferred")}
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-950 text-white border border-slate-800 dark:bg-white dark:text-slate-950 dark:border-slate-200 mt-1">
+        <svg className="h-2.5 w-2.5 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+        {tr("lp_register.transferred_badge")}
       </span>
     ) : (
-      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 mt-1">
-        ✗ {tr("Not Transferred")}
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 mt-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
+        {tr("lp_register.transfer_badge")}
       </span>
     );
 
@@ -1256,7 +1258,13 @@ export function LocalPurchaseGlobalRegisterView({
                   const cur = purchCur;
                   const purchAmt = Number(r.purchase_cost || (r.final_cost ? Number(r.final_cost) / (Number(r.exchange_rate) || 1) : 0));
                   const finalAmt = Number(r.final_cost || (purchAmt * (Number(r.exchange_rate) || 1)));
-                  const paidAmt = Number(r.posted_paid_amount || r.paid_amount || r.advance_amount || 0);
+                  // isRowTransferred: check all ledger-posting signals
+                  const isRowTransferred = !!(r.transferred_at || r.journal_entry_id || r.roznamcha_entry_id || String(r.status || "").toLowerCase() === "posted");
+                  // Only count advance_amount toward paid if the bill is already transferred to ledger;
+                  // before transfer, only genuinely posted amounts count so the balance stays accurate.
+                  const paidAmt = isRowTransferred
+                    ? Number(r.posted_paid_amount || r.paid_amount || r.advance_amount || 0)
+                    : Number(r.posted_paid_amount || r.paid_amount || 0);
                   const balanceAmt = Math.max(0, purchAmt - paidAmt);
                   const rowKey = r.id || `row-${idx}`;
 
@@ -1471,6 +1479,7 @@ export function LocalPurchaseGlobalRegisterView({
 
                         {activeRowMenuId === r.id && (
                           <div className="absolute end-2 top-8 z-40 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 text-start animate-in fade-in-50 zoom-in-95">
+                            {/* 1. View Full Bill */}
                             <button
                               type="button"
                               onClick={() => {
@@ -1482,6 +1491,32 @@ export function LocalPurchaseGlobalRegisterView({
                             >
                               <Eye className="h-3.5 w-3.5 text-blue-600" />
                               <span>{tr("View Full Bill")}</span>
+                            </button>
+
+                            {/* 2. Transfer Payment — immediately after View Full Bill.
+                                RED when not yet transferred to ledger; BLACK ✓ when already transferred. */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveRowMenuId(null);
+                                setFullBillRow(r);
+                                setTransferRow(r);
+                              }}
+                              className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                                isRowTransferred
+                                  ? "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+                                  : "hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300"
+                              }`}
+                            >
+                              {isRowTransferred ? (
+                                <svg className="h-3.5 w-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
+                              ) : (
+                                <Send className="h-3.5 w-3.5 text-rose-600" />
+                              )}
+                              <span>{tr("Transfer Payment")}</span>
+                              {isRowTransferred && (
+                                <span className="ms-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400">✓</span>
+                              )}
                             </button>
 
                             <button
@@ -1518,19 +1553,6 @@ export function LocalPurchaseGlobalRegisterView({
                             >
                               <Truck className="h-3.5 w-3.5 text-emerald-600" />
                               <span>{tr("Loading & Goods Transfer")}</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveRowMenuId(null);
-                                setFullBillRow(r);
-                                setTransferRow(r);
-                              }}
-                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            >
-                              <Send className="h-3.5 w-3.5 text-purple-600" />
-                              <span>{tr("Transfer Payment")}</span>
                             </button>
 
                             <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
