@@ -218,7 +218,7 @@ export function openPurchaseA4ReportWindow(input: {
         <div class="session-item"><span>${translateHeader(lang, "Date")}:</span><span>${formatDate(b.bookingDate || b.purchaseDate)}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "User Name")}:</span><span>${escapeHtml(b.audit?.userName || "SUPER ADMIN")}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "Branch Code")}:</span><span>${escapeHtml(b.audit?.branchCode || "QTA-01")}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "Time")}:</span><span>10:30 AM</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "Time")}:</span><span>${stampTime}</span></div>
       </div>
     </div>
   `;
