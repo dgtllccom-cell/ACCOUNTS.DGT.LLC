@@ -355,6 +355,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("Journal Booking Stock"), href: "/dashboard/purchase/journal-booking-stock", icon: Boxes },
       { label: nt("Purchase General Stock"), href: "/dashboard/purchase/stock/journal", icon: Package },
       { label: nt("Warehouse Stock Register"), href: "/dashboard/stock/warehouse-register", icon: Warehouse, redNew: true },
+      { label: nt("Warehouse Account Register"), href: "/dashboard/stock/warehouse-account-register", icon: Warehouse, redNew: true },
     ],
   },
   {
