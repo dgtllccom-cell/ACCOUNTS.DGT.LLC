@@ -2757,8 +2757,8 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
       setTransferredData({
         purchaseOrderNo: returnedOrderNo,
         transferDate: tData.transferredAt || new Date().toISOString().slice(0, 10),
-        roznamchaSerialNo: tData.roznamchaSerialNo || tData.superAdminSerialNo || tData.countrySerialNo || "RS-POSTED",
-        payDidSerialNo: tData.payDidSerialNo || "PAY-POSTED",
+        roznamchaSerialNo: tData.posting?.roznamchaSerialNo || tData.roznamchaSerialNo || tData.superAdminSerialNo || tData.countrySerialNo || "RS-POSTED",
+        payDidSerialNo: tData.posting?.paymentSerial || tData.payDidSerialNo || String(tData.paymentId || "") || "PAY-POSTED",
         ledgerPostingStatus: "OK / Transferred",
         destinationPath: transferDestination
       });
@@ -6169,23 +6169,23 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs font-mono bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60">
                 <div>
                   <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.general_serial_no", "General Serial No:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200">{form.generalSerialNumber || `GSN-${new Date().getFullYear()}-0001`}</span>
+                  <span className="font-black text-emerald-950 dark:text-emerald-200">{transferredData?.roznamchaSerialNo || loadedBillSerials?.superAdminSerialNo || loadedBillSerials?.countrySerialNo || "—"}</span>
                 </div>
                 <div>
                   <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.roznamcha_journal_no", "Roznamcha (Journal) No:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200">{form.journalNumber || `JRN-${new Date().getFullYear()}-8821`}</span>
+                  <span className="font-black text-emerald-950 dark:text-emerald-200">{loadedBillSerials?.countrySerialNo || transferredData?.roznamchaSerialNo || "—"}</span>
                 </div>
                 <div>
                   <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.branch_roznamcha", "Branch Roznamcha:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200">{form.branchJournalNumber || `BR-JRN-402`}</span>
+                  <span className="font-black text-emerald-950 dark:text-emerald-200">{loadedBillSerials?.branchSerialNo || "—"}</span>
                 </div>
                 <div>
                   <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.cash_entry_serial", "Cash Entry Serial:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200">{form.cashEntrySerial || `CE-9921`}</span>
+                  <span className="font-black text-emerald-950 dark:text-emerald-200">{transferredData?.payDidSerialNo || "—"}</span>
                 </div>
                 <div>
                   <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.business_entry_ref", "Business Entry Ref:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200 uppercase">{form.businessEntryRef || `BUS-ENT-PURCHASE`}</span>
+                  <span className="font-black text-emerald-950 dark:text-emerald-200 uppercase">{form.purchaseOrderNo || savedOrderNo || "—"}</span>
                 </div>
               </div>
             </div>
