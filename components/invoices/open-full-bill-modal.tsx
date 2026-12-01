@@ -2,10 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { 
-  X, Printer, Eye, ArrowUpRight, ArrowDownLeft, 
-  Calendar, Building2, User, Wallet, DollarSign, FileText, CheckCircle2, AlertCircle, 
-  ChevronRight, Shield, Layers, Scale, Truck, Anchor, Package, MoreVertical, WalletCards
+import {
+  X, Printer, Eye, ArrowUpRight, ArrowDownLeft,
+  Calendar, Building2, User, Wallet, DollarSign, FileText, CheckCircle2, AlertCircle,
+  ChevronRight, Shield, Layers, Scale, Truck, Anchor, Package, MoreVertical, WalletCards, Send
 } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
@@ -26,6 +26,7 @@ export interface OpenFullBillModalProps {
   onPaymentAdded?: () => void;
   onOpenPaymentEntry?: (order: any) => void;
   lang?: LanguageCode;
+  onTransfer?: (order: any) => void;
 }
 
 export function OpenFullBillModal({
@@ -35,7 +36,8 @@ export function OpenFullBillModal({
   payments: initialPayments,
   onPaymentAdded,
   onOpenPaymentEntry,
-  lang: propLang
+  lang: propLang,
+  onTransfer,
 }: OpenFullBillModalProps) {
   const router = useRouter();
   const hookLang = useActiveLanguage();
@@ -375,6 +377,16 @@ export function OpenFullBillModal({
                 <Printer className="h-3.5 w-3.5" />
                 <span>{t("Print Full Bill Invoice (PDF)")}</span>
               </button>
+              {onTransfer && (
+                <button
+                  type="button"
+                  onClick={() => onTransfer(order)}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-sm transition"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{t("Transfer Payment")}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}

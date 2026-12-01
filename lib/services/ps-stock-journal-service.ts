@@ -34,6 +34,7 @@ import { proportional, treatmentFigures, treatmentSplit } from "@/lib/stock-bala
 import { allocateLoadings, EPS, extractPoGoodsLines, parseJsonish, q4, type LoadingFact } from "@/lib/stock-journal/model";
 import {
   buildJournalBookingStockView,
+  buildJournalLocalPurchaseStockView,
   buildPsJournalView,
   buildPsLotDetailView,
   normalizeStockUnit,
@@ -1270,7 +1271,7 @@ export async function loadCanonicalPsStockChunks(
 export async function loadPsStockJournalEndpoint(
   session: ErpSession,
   params: {
-    mode: "ps_journal" | "booking_stock";
+    mode: "ps_journal" | "booking_stock" | "local_purchase_stock";
     filters: PsAdvancedFilters;
     lotKey?: string;
     lotSearch?: string;
@@ -1314,6 +1315,27 @@ export async function loadPsStockJournalEndpoint(
     const offset = (params.page - 1) * params.limit;
     return {
       mode: "booking_stock" as const,
+      role: filterOptions.role,
+      cards: view.cards,
+      rows: view.rows.slice(offset, offset + params.limit),
+      allRowsCount: totalRecords,
+      pagination: {
+        page: params.page,
+        limit: params.limit,
+        totalRecords,
+        totalPages,
+      },
+      filterOptions,
+    };
+  }
+
+  if (params.mode === "local_purchase_stock") {
+    const view = buildJournalLocalPurchaseStockView(chunks, params.filters);
+    const totalRecords = view.rows.length;
+    const totalPages = Math.max(1, Math.ceil(totalRecords / params.limit));
+    const offset = (params.page - 1) * params.limit;
+    return {
+      mode: "local_purchase_stock" as const,
       role: filterOptions.role,
       cards: view.cards,
       rows: view.rows.slice(offset, offset + params.limit),

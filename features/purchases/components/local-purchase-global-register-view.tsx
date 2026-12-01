@@ -28,7 +28,8 @@ import {
   X,
   Edit3,
   Trash2,
-  ArrowRight
+  ArrowRight,
+  Send,
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -79,6 +80,7 @@ export function LocalPurchaseGlobalRegisterView({
   // Modals & Drawers
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [fullBillRow, setFullBillRow] = useState<any | null>(null);
+  const [transferRow, setTransferRow] = useState<any | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const selectedInvoiceScope = useMemo(() => {
     const r: any = selectedRow;
@@ -1505,6 +1507,19 @@ export function LocalPurchaseGlobalRegisterView({
                               <span>{tr("Loading & Goods Transfer")}</span>
                             </button>
 
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveRowMenuId(null);
+                                setFullBillRow(r);
+                                setTransferRow(r);
+                              }}
+                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              <Send className="h-3.5 w-3.5 text-purple-600" />
+                              <span>{tr("Transfer Payment")}</span>
+                            </button>
+
                             <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
                             <button
@@ -1651,9 +1666,14 @@ export function LocalPurchaseGlobalRegisterView({
       {fullBillRow && (
         <OpenFullBillModal
           isOpen={Boolean(fullBillRow)}
-          onClose={() => setFullBillRow(null)}
+          onClose={() => { setFullBillRow(null); setTransferRow(null); }}
           order={fullBillRow}
           payments={fullBillRow.payment_entries || []}
+          onTransfer={transferRow ? (row) => {
+            setFullBillRow(null);
+            setTransferRow(null);
+            router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${row.id}`);
+          } : undefined}
         />
       )}
 
