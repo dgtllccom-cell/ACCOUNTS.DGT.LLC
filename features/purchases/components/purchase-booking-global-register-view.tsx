@@ -1291,21 +1291,27 @@ export function PurchaseBookingGlobalRegisterView({
 
                       {/* 10. Payment / Status: Consolidated */}
                       <td className="py-2 px-2.5 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
+                        {/* Payment mode badge — amber when pending transfer, blue when transferred */}
+                        <div className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold border ${
+                          isTransferred
+                            ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
+                            : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+                        }`}>
                           <span className="font-extrabold">{pAction.mode}</span>
                           <span className="opacity-60">—</span>
                           <span>{pAction.terms}</span>
                         </div>
+                        {/* Transfer badge */}
                         <div className="mt-1">
                           {isTransferred ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-950 text-white border border-slate-800 dark:bg-white dark:text-slate-950 dark:border-slate-200 shadow-2xs">
                               <CheckCircle2 className="h-2.5 w-2.5 text-emerald-400 dark:text-emerald-600" />
-                              <span>{tr("LEDGER POSTED")}</span>
+                              <span>{tr("pb_register.status_transferred")}</span>
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 shadow-2xs">
                               <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-                              <span>{tr("LEDGER PENDING")}</span>
+                              <span>{tr("pb_register.transfer_badge")}</span>
                             </span>
                           )}
                         </div>
@@ -1360,9 +1366,36 @@ export function PurchaseBookingGlobalRegisterView({
                                 <span>{tr("View Full Bill")}</span>
                               </button>
 
+                              {/* 3. Transfer Payment — immediately after View Full Bill.
+                                  RED when not yet transferred; BLACK when already posted (view-only). */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setLedgerTransferOrderId(String(r.id));
+                                  close();
+                                }}
+                                className={`w-full px-2.5 py-1.5 rounded-lg font-semibold flex items-center gap-2 cursor-pointer ${
+                                  isTransferred
+                                    ? "hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+                                    : "hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300"
+                                }`}
+                              >
+                                {isTransferred ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                                ) : (
+                                  <Send className="h-3.5 w-3.5 text-rose-600" />
+                                )}
+                                <span>{tr("pb_register.transfer_payment")}</span>
+                                {isTransferred && (
+                                  <span className="ms-auto text-[9px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                                    ✓
+                                  </span>
+                                )}
+                              </button>
+
                               <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-                              {/* 3. Payment Entry — routes dynamically to Credit, Advance, Endorsement, Remaining, or History */}
+                              {/* 4. Payment Entry — routes dynamically to Credit, Advance, Endorsement, Remaining, or History */}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1373,34 +1406,6 @@ export function PurchaseBookingGlobalRegisterView({
                               >
                                 <CreditCard className="h-3.5 w-3.5 text-emerald-600" />
                                 <span>{tr("PAYMENT ENTRY")}</span>
-                              </button>
-
-                              {/* 4. Transfer Status — view full bill with transfer/account info */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setFullBillRow(r);
-                                  close();
-                                }}
-                                className="w-full px-2.5 py-1.5 rounded-lg hover:bg-purple-50 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-semibold flex items-center gap-2 cursor-pointer"
-                              >
-                                <Send className="h-3.5 w-3.5 text-purple-600" />
-                                <span>{tr("Transfer Status")}</span>
-                              </button>
-
-                              {/* 5. Ledger Transfer: the DR/CR posting, previewed then confirmed. Once posted it cannot be posted again. */}
-                              <button
-                                type="button"
-                                disabled={isTransferred}
-                                onClick={() => {
-                                  if (isTransferred) return;
-                                  setLedgerTransferOrderId(String(r.id));
-                                  close();
-                                }}
-                                className="w-full px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                <span>{isTransferred ? tr("LEDGER POSTED") : tr("LEDGER TRANSFER")}</span>
                               </button>
 
                               <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
@@ -1627,6 +1632,13 @@ export function PurchaseBookingGlobalRegisterView({
         onPosted={() => { void loadData(); }}
         tr={(k: string) => tr(k)}
         isRtl={isRtl}
+        currentUser={
+          session?.user?.name ||
+          session?.user?.email ||
+          session?.user?.user_metadata?.full_name ||
+          session?.user?.user_metadata?.name ||
+          undefined
+        }
       />
 
     </div>

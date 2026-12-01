@@ -250,6 +250,7 @@ export function LocalPurchaseTransferPaymentView({
   const [selectedBranchId, setSelectedBranchId] = useState<string>("all");
   const [selectedPaymentCategory, setSelectedPaymentCategory] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
+  const [selectedLoadingStatus, setSelectedLoadingStatus] = useState<string>("all");
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
 
@@ -318,7 +319,7 @@ export function LocalPurchaseTransferPaymentView({
       if (!Array.isArray(list)) throw new Error(tGlobal("lp.queue_load_failed", "Could not load transferred bills."));
       // Drafts stay in New Bill. Accepted bills are awaiting accounting review;
       // retain historical posted bills in the same register.
-      setRows(list.filter((row: any) => ["draft", "accepted", "posted", "transferred", "paid", "completed"].includes(String(row.status || "").toLowerCase())));
+      setRows(list.filter((row: any) => ["accepted", "posted", "transferred", "paid", "completed"].includes(String(row.status || "").toLowerCase())));
     } catch (e: any) {
       setError(e?.message || "Failed to load records.");
     } finally {
@@ -397,6 +398,24 @@ export function LocalPurchaseTransferPaymentView({
         _crName: r.sales_account_name || r.supplier_name || "Local Supplier",
         _crCode: r.sales_account_no || r.sales_account_code || "",
         _paymentMeta: paymentMeta,
+        ...((): { _loadingStatus: "completed" | "partial" | "transferred" | "none"; _loadingRef: string | null; _loadingDate: string | null } => {
+          const ls = String(r.loading_status || "").toLowerCase();
+          let ld: { entries?: Array<{ loadingNumber?: string; loadingDate?: string; loadedQuantity?: number }> } = {};
+          try { ld = typeof r.loading_details === "string" ? JSON.parse(r.loading_details) : (r.loading_details ?? {}); } catch { /* ignore */ }
+          const entries = Array.isArray(ld?.entries) ? ld.entries : [];
+          const hasEntries = entries.length > 0;
+          const _loadingStatus: "completed" | "partial" | "transferred" | "none" =
+            ls === "completed" || !!r.loading_completed_at ? "completed"
+            : ls === "partial" ? "partial"
+            : (!!r.loading_date || hasEntries) ? "transferred"
+            : "none";
+          const lastEntry = hasEntries ? entries[entries.length - 1] : null;
+          return {
+            _loadingStatus,
+            _loadingRef: lastEntry?.loadingNumber ?? null,
+            _loadingDate: r.loading_date ?? lastEntry?.loadingDate ?? null,
+          };
+        })(),
       };
     });
   }, [rows]);
@@ -468,6 +487,14 @@ export function LocalPurchaseTransferPaymentView({
           return false;
         }
       }
+      if (selectedLoadingStatus !== "all") {
+        const rls = r._loadingStatus ?? "none";
+        if (selectedLoadingStatus === "none" && rls !== "none") return false;
+        if (selectedLoadingStatus === "transferred" && rls !== "transferred") return false;
+        if (selectedLoadingStatus === "partial" && rls !== "partial") return false;
+        if (selectedLoadingStatus === "completed" && rls !== "completed") return false;
+        if (selectedLoadingStatus === "has_loading" && rls === "none") return false;
+      }
       if (dateFrom) {
         const d = String(r.transfer_date || r.created_at || "").slice(0, 10);
         if (d && d < dateFrom) return false;
@@ -504,6 +531,7 @@ export function LocalPurchaseTransferPaymentView({
     selectedBranchId,
     selectedPaymentCategory,
     selectedStatus,
+    selectedLoadingStatus,
     dateFrom,
     dateTo,
     searchQuery,
@@ -512,7 +540,7 @@ export function LocalPurchaseTransferPaymentView({
   // Reset pagination when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedCountryId, selectedBranchId, selectedPaymentCategory, selectedStatus, dateFrom, dateTo]);
+  }, [searchQuery, selectedCountryId, selectedBranchId, selectedPaymentCategory, selectedStatus, selectedLoadingStatus, dateFrom, dateTo]);
 
   // Scope Subtitle for the 3 top cards
   const scopeSubtitle = useMemo(() => {
@@ -563,6 +591,11 @@ export function LocalPurchaseTransferPaymentView({
     let actualPaidTotal = 0;
     let balanceTotal = 0;
 
+    let loadingNoneCount = 0;
+    let loadingTransferredCount = 0;
+    let loadingPartialCount = 0;
+    let loadingCompletedCount = 0;
+
     const suppliersSet = new Set<string>();
     const goodsSet = new Set<string>();
     const unitTotals = new Map<string, number>();
@@ -572,6 +605,12 @@ export function LocalPurchaseTransferPaymentView({
       totalFinalAmount += amt;
       actualPaidTotal += r._paymentMeta.actualPaid;
       balanceTotal += r._paymentMeta.balance;
+
+      const rls = r._loadingStatus ?? "none";
+      if (rls === "completed") loadingCompletedCount++;
+      else if (rls === "partial") loadingPartialCount++;
+      else if (rls === "transferred") loadingTransferredCount++;
+      else loadingNoneCount++;
 
       const st = String(r.status || "draft").toLowerCase();
       if (["posted", "transferred", "paid", "completed"].includes(st)) {
@@ -727,6 +766,10 @@ export function LocalPurchaseTransferPaymentView({
       totalQuantityLabel,
       countrySummaries,
       branchSummaries,
+      loadingNoneCount,
+      loadingTransferredCount,
+      loadingPartialCount,
+      loadingCompletedCount,
     };
   }, [filteredRows, enrichedRows, roleTier, countries, countryBranches, drilledCountryId]);
 
@@ -1204,6 +1247,22 @@ export function LocalPurchaseTransferPaymentView({
                     <option value="final">{tr("Final Payment")}</option>
                     <option value="credit">{tr("Credit")}</option>
                     <option value="cash">{tr("Cash")}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{tGlobal("lp_transfer.col_loading_status", "Loading Status")}</label>
+                  <select
+                    value={selectedLoadingStatus}
+                    onChange={(e) => setSelectedLoadingStatus(e.target.value)}
+                    className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold"
+                  >
+                    <option value="all">{tGlobal("lp_transfer.loading_all_statuses", "All Loading Statuses")}</option>
+                    <option value="none">{tGlobal("lp_transfer.loading_not_sent", "Not Sent to Loading")}</option>
+                    <option value="transferred">{tGlobal("lp_transfer.loading_transferred", "Transferred to Loading")}</option>
+                    <option value="partial">{tGlobal("lp_transfer.loading_partial", "Partially Loaded")}</option>
+                    <option value="completed">{tGlobal("lp_transfer.loading_fully", "Fully Loaded")}</option>
+                    <option value="has_loading">{tGlobal("lp_transfer.loading_any_activity", "Any Loading Activity")}</option>
                   </select>
                 </div>
 
@@ -1751,7 +1810,44 @@ export function LocalPurchaseTransferPaymentView({
           />
         </div>
 
-        {/* 14-Column Register Table */}
+        {/* Loading Status Summary Strip */}
+        {(dashboardMetrics.loadingTransferredCount > 0 || dashboardMetrics.loadingPartialCount > 0 || dashboardMetrics.loadingCompletedCount > 0) && (
+          <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 me-1">
+              {tGlobal("lp_transfer.col_loading_status", "Loading Status")}:
+            </span>
+            {dashboardMetrics.loadingNoneCount > 0 && (
+              <button type="button" onClick={() => setSelectedLoadingStatus(selectedLoadingStatus === "none" ? "all" : "none")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${selectedLoadingStatus === "none" ? "bg-slate-700 text-white border-slate-700" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-500"}`}>
+                <span className="h-1.5 w-1.5 rounded-full bg-slate-400 inline-block" />
+                {tGlobal("lp_transfer.loading_not_sent", "Not Sent")} · {dashboardMetrics.loadingNoneCount}
+              </button>
+            )}
+            {dashboardMetrics.loadingTransferredCount > 0 && (
+              <button type="button" onClick={() => setSelectedLoadingStatus(selectedLoadingStatus === "transferred" ? "all" : "transferred")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${selectedLoadingStatus === "transferred" ? "bg-blue-600 text-white border-blue-600" : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:border-blue-400"}`}>
+                <Truck className="h-2.5 w-2.5" />
+                {tGlobal("lp_transfer.loading_transferred", "In Transit")} · {dashboardMetrics.loadingTransferredCount}
+              </button>
+            )}
+            {dashboardMetrics.loadingPartialCount > 0 && (
+              <button type="button" onClick={() => setSelectedLoadingStatus(selectedLoadingStatus === "partial" ? "all" : "partial")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${selectedLoadingStatus === "partial" ? "bg-amber-600 text-white border-amber-600" : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:border-amber-400"}`}>
+                <span className="h-1.5 w-1.5 rounded-full bg-current inline-block" />
+                {tGlobal("lp_transfer.loading_partial", "Partial")} · {dashboardMetrics.loadingPartialCount}
+              </button>
+            )}
+            {dashboardMetrics.loadingCompletedCount > 0 && (
+              <button type="button" onClick={() => setSelectedLoadingStatus(selectedLoadingStatus === "completed" ? "all" : "completed")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${selectedLoadingStatus === "completed" ? "bg-emerald-600 text-white border-emerald-600" : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:border-emerald-400"}`}>
+                <Check className="h-2.5 w-2.5" />
+                {tGlobal("lp_transfer.loading_fully", "Loaded")} · {dashboardMetrics.loadingCompletedCount}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* 15-Column Register Table */}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[11.5px]">
             <thead>
@@ -1781,6 +1877,9 @@ export function LocalPurchaseTransferPaymentView({
                 <th className="py-2.5 px-2 text-end whitespace-nowrap uppercase tracking-wider bg-rose-50/80 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300">
                   {tr("Balance")}
                 </th>
+                <th className="py-2.5 px-2 text-center whitespace-nowrap print:hidden bg-blue-50/60 dark:bg-blue-950/20 text-blue-800 dark:text-blue-300 uppercase tracking-wider">
+                  {tGlobal("lp_transfer.col_loading_status", "Loading Status")}
+                </th>
                 <th className="py-2.5 px-1.5 text-center whitespace-nowrap print:hidden">
                   {tr("Actions")}
                 </th>
@@ -1789,19 +1888,19 @@ export function LocalPurchaseTransferPaymentView({
             <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={14} className="py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={15} className="py-12 text-center text-slate-400 font-medium">
                     {tr("Loading Local Purchase Transfer Payment Register...")}
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={14} className="py-12 text-center text-rose-600 font-semibold">
+                  <td colSpan={15} className="py-12 text-center text-rose-600 font-semibold">
                     {error}
                   </td>
                 </tr>
               ) : paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={15} className="py-12 text-center text-slate-400 font-medium">
                     {tr("No transferred purchase bills match the current filters.")}
                   </td>
                 </tr>
@@ -1967,7 +2066,53 @@ export function LocalPurchaseTransferPaymentView({
                         )}
                       </td>
 
-                      {/* 14. Actions (Three-dot menu) */}
+                      {/* 14. Loading Status */}
+                      <td className="py-2 px-2 text-center whitespace-nowrap print:hidden">
+                        {row._loadingStatus === "none" ? (
+                          <span className="text-slate-300 dark:text-slate-600 text-xs">—</span>
+                        ) : row._loadingStatus === "completed" ? (
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-black uppercase tracking-wide">
+                              <Check className="h-2.5 w-2.5" />
+                              {tGlobal("lp_transfer.loading_fully", "Fully Loaded")}
+                            </span>
+                            {row._loadingDate && (
+                              <span className="text-[9px] text-slate-400 font-mono">{String(row._loadingDate).slice(0, 10)}</span>
+                            )}
+                          </div>
+                        ) : row._loadingStatus === "partial" ? (
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9.5px] font-black uppercase tracking-wide">
+                              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 inline-block" />
+                              {tGlobal("lp_transfer.loading_partial", "Partially Loaded")}
+                            </span>
+                            {row._loadingDate && (
+                              <span className="text-[9px] text-slate-400 font-mono">{String(row._loadingDate).slice(0, 10)}</span>
+                            )}
+                          </div>
+                        ) : (
+                          /* transferred — sent to loading queue but not yet loaded */
+                          <div className="flex flex-col items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => router.push(`/dashboard/purchase/local-purchase/${row.id}/goods-transfer`)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[9.5px] font-black uppercase tracking-wide hover:bg-blue-200 dark:hover:bg-blue-900/60 cursor-pointer transition-colors"
+                              title={tGlobal("lp_transfer.loading_transferred", "Transferred to Loading")}
+                            >
+                              <Truck className="h-2.5 w-2.5" />
+                              {tGlobal("lp_transfer.loading_transferred", "In Loading")}
+                            </button>
+                            {row._loadingRef && (
+                              <span className="text-[9px] text-blue-500 dark:text-blue-400 font-mono">{row._loadingRef}</span>
+                            )}
+                            {row._loadingDate && (
+                              <span className="text-[9px] text-slate-400 font-mono">{String(row._loadingDate).slice(0, 10)}</span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* 15. Actions (Three-dot menu) */}
                       <td
                         className="py-2.5 px-1.5 text-center whitespace-nowrap relative print:hidden"
                         data-row-action-menu
