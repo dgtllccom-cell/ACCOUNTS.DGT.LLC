@@ -6575,18 +6575,18 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
         <A4DocumentViewer
           isOpen
           onClose={() => setPreviewModalOpen(false)}
-          fit="page"
+          fit="width"
           bodyClassName="!p-0"
           icon={<Printer className="h-4 w-4 text-blue-600" />}
           title={t(lang, "purchase.print_preview_title", "Print Preview")}
           actions={<Button type="button" onClick={() => { import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-a4-preview", t(lang, "purchase.print_document_btn", "Print Document"), { lang })) window.print(); }); }} className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-4 text-xs font-bold rounded shadow transition-all">{t(lang, "purchase.print_document_btn", "Print Document")}</Button>}
         >
-              <div id="wizard-a4-preview" className="w-[210mm] min-h-[297mm] mx-auto bg-white p-8 print:scale-100 print:shadow-none print:m-0 print:border-none print:p-0">
+              <div id="wizard-a4-preview" className="w-[210mm] min-h-[297mm] mx-auto bg-white p-8 print:scale-100 print:shadow-none print:m-0 print:border-none print:p-6">
 
                 {/* Header */}
-                <div className="text-center border-b-2 border-slate-800 pb-4 mb-6">
+                <div className="text-center border-b-2 border-slate-800 pb-4 mb-5">
                   <h1 className="text-2xl font-black uppercase text-slate-900 tracking-widest">{t(lang, "purchase.header_order_title", "Purchase Booking Order")}</h1>
-                  <div className="flex justify-between items-end mt-4 text-xs font-bold text-slate-700">
+                  <div className="flex justify-between items-end mt-3 text-xs font-bold text-slate-700">
                     <div className="text-left">
                       <p>{t(lang, "purchase.print_booking_date_label", "Booking Date:")} {form.purchaseDate}</p>
                       <p>{t(lang, "purchase.print_branch_paren_label", "Branch:")} {form.branchName} ({form.branchCode})</p>
@@ -6598,40 +6598,55 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
                   </div>
                 </div>
 
-                {/* Account Info */}
-                <div className="grid grid-cols-2 gap-4 mb-6 text-[11px]">
-                  <div className="border border-slate-300 p-3 rounded">
-                    <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.purchase_account_dr_badge", "Purchase Account (DR)")}</h3>
-                    <div className="grid grid-cols-[80px_1fr] gap-1">
+                {/* Account Info — orange DR / green CR */}
+                <div className="grid grid-cols-2 gap-3 mb-5 text-[11px]">
+                  {/* DR card */}
+                  <div className="rounded overflow-hidden border border-orange-300">
+                    <div className="bg-orange-500 px-3 py-2 flex items-center justify-between">
+                      <span className="font-black uppercase tracking-wider text-white text-[11px]">{t(lang, "purchase.purchase_account_dr_badge", "Purchase Account (DR)")}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-orange-700 text-[10px] font-black">DR</span>
+                    </div>
+                    <div className="p-3 grid grid-cols-[90px_1fr] gap-y-1 gap-x-2">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.f_account_code", "Account Code")}:</span><span className="font-bold">{form.purchaseAccountNo || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.f_account_name", "Account Name")}:</span><span className="font-bold">{localizeBiz(form, lang, "purchaseAccountName", form.purchaseAccountName || "N/A")}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.f_company", "Company")}:</span><span className="font-bold">{form.purchaseCompanyName || "N/A"}</span>
+                      {form.purchaseCompanyAddress && form.purchaseCompanyAddress !== "—" && (<><span className="text-slate-500 font-semibold">{t(lang, "pbr.address", "Address")}:</span><span className="font-semibold">{form.purchaseCompanyAddress}</span></>)}
+                      {form.purchaseCompanyPhone && form.purchaseCompanyPhone !== "—" && (<><span className="text-slate-500 font-semibold">{t(lang, "pbr.phone", "Phone")}:</span><span className="font-semibold">{form.purchaseCompanyPhone}</span></>)}
                     </div>
                   </div>
-                  <div className="border border-slate-300 p-3 rounded">
-                    <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.sales_account_cr_badge", "Sales Account (CR)")}</h3>
-                    <div className="grid grid-cols-[80px_1fr] gap-1">
+                  {/* CR card */}
+                  <div className="rounded overflow-hidden border border-emerald-300">
+                    <div className="bg-emerald-600 px-3 py-2 flex items-center justify-between">
+                      <span className="font-black uppercase tracking-wider text-white text-[11px]">{t(lang, "purchase.sales_account_cr_badge", "Sales Account (CR)")}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-emerald-700 text-[10px] font-black">CR</span>
+                    </div>
+                    <div className="p-3 grid grid-cols-[90px_1fr] gap-y-1 gap-x-2">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.f_account_code", "Account Code")}:</span><span className="font-bold">{form.salesAccountNo || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.f_account_name", "Account Name")}:</span><span className="font-bold">{localizeBiz(form, lang, "salesAccountName", form.salesAccountName || "N/A")}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.f_company", "Company")}:</span><span className="font-bold">{form.salesCompanyName || "N/A"}</span>
+                      {form.salesCompanyAddress && form.salesCompanyAddress !== "—" && (<><span className="text-slate-500 font-semibold">{t(lang, "pbr.address", "Address")}:</span><span className="font-semibold">{form.salesCompanyAddress}</span></>)}
+                      {form.salesCompanyPhone && form.salesCompanyPhone !== "—" && (<><span className="text-slate-500 font-semibold">{t(lang, "pbr.phone", "Phone")}:</span><span className="font-semibold">{form.salesCompanyPhone}</span></>)}
                     </div>
                   </div>
                 </div>
 
                 {/* Goods Table */}
-                <div className="mb-6">
-                  <h3 className="font-black text-xs border-b-2 border-slate-400 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.goods_details_title", "Goods Details")}</h3>
+                <div className="mb-5">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-1 h-4 rounded bg-blue-500 shrink-0" />
+                    <h3 className="font-black text-xs uppercase text-slate-800">{t(lang, "purchase.goods_details_title", "Goods Details")}</h3>
+                  </div>
                   <table className="w-full text-[11px] border-collapse border border-slate-300">
                     <thead>
-                      <tr className="bg-slate-100 border-b border-slate-300">
-                        <Th className="border-r border-slate-300 p-1.5 text-left">{t(lang, "purchase.th_hash", "#")}</Th>
-                        <Th className="border-r border-slate-300 p-1.5 text-left">{t(lang, "purchase.th_goods_name", "Goods Name")}</Th>
-                        <Th className="border-r border-slate-300 p-1.5 text-center">{t(lang, "purchase.th_hs_code", "HS Code")}</Th>
-                        <Th className="border-r border-slate-300 p-1.5 text-center">{t(lang, "purchase.th_origin", "Origin")}</Th>
-                        <Th className="border-r border-slate-300 p-1.5 text-right">{t(lang, "purchase.th_qty", "Qty")}</Th>
-                        <Th className="border-r border-slate-300 p-1.5 text-center">{t(lang, "purchase.th_unit", "Unit")}</Th>
-                        <Th className="border-r border-slate-300 p-1.5 text-right">{t(lang, "purchase.th_price_currency", "Price ({currency})").replace("{currency}", form.currencyType || "USD")}</Th>
-                        <Th className="border-r border-slate-300 p-1.5 text-center">{t(lang, "purchase.th_ex_rate", "Ex. Rate")}</Th>
+                      <tr className="bg-slate-800 text-white border-b border-slate-600">
+                        <Th className="border-r border-slate-600 p-1.5 text-left">{t(lang, "purchase.th_hash", "#")}</Th>
+                        <Th className="border-r border-slate-600 p-1.5 text-left">{t(lang, "purchase.th_goods_name", "Goods Name")}</Th>
+                        <Th className="border-r border-slate-600 p-1.5 text-center">{t(lang, "purchase.th_hs_code", "HS Code")}</Th>
+                        <Th className="border-r border-slate-600 p-1.5 text-center">{t(lang, "purchase.th_origin", "Origin")}</Th>
+                        <Th className="border-r border-slate-600 p-1.5 text-right">{t(lang, "purchase.th_qty", "Qty")}</Th>
+                        <Th className="border-r border-slate-600 p-1.5 text-center">{t(lang, "purchase.th_unit", "Unit")}</Th>
+                        <Th className="border-r border-slate-600 p-1.5 text-right">{t(lang, "purchase.th_price_currency", "Price ({currency})").replace("{currency}", form.currencyType || "USD")}</Th>
+                        <Th className="border-r border-slate-600 p-1.5 text-center">{t(lang, "purchase.th_ex_rate", "Ex. Rate")}</Th>
                         <Th className="p-1.5 text-right">{t(lang, "purchase.th_final_currency", "Final ({currency})").replace("{currency}", form.secondaryCurrency || "PKR")}</Th>
                       </tr>
                     </thead>
@@ -6640,42 +6655,45 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
                         <tr><td colSpan={9} className="p-3 text-center italic text-slate-500">{t(lang, "purchase.no_goods_entries", "No goods entries.")}</td></tr>
                       ) : (
                         goodsEntries.map((g, i) => (
-                          <tr key={i} className="border-b border-slate-200">
-                            <td className="border-r border-slate-200 p-1.5 text-center">{i + 1}</td>
-                            <td className="border-r border-slate-200 p-1.5 font-bold">{g.goodsName} {g.brand ? `(${g.brand})` : ""}</td>
-                            <td className="border-r border-slate-200 p-1.5 text-center">{g.hsCode}</td>
+                          <tr key={i} className={`border-b border-slate-200 ${i % 2 === 1 ? "bg-slate-50" : "bg-white"}`}>
+                            <td className="border-r border-slate-200 p-1.5 text-center text-slate-500">{i + 1}</td>
+                            <td className="border-r border-slate-200 p-1.5 font-bold text-slate-900">{g.goodsName} {g.brand ? `(${g.brand})` : ""}</td>
+                            <td className="border-r border-slate-200 p-1.5 text-center font-mono">{g.hsCode}</td>
                             <td className="border-r border-slate-200 p-1.5 text-center">{g.origin}</td>
                             <td className="border-r border-slate-200 p-1.5 text-right font-bold">{Number(g.qtyNo || 0).toLocaleString()}</td>
-                            <td className="border-r border-slate-200 p-1.5 text-center">{g.qtyName}</td>
-                            <td className="border-r border-slate-200 p-1.5 text-right">{g.coursePrice}</td>
-                            <td className="border-r border-slate-200 p-1.5 text-center">{g.exchangeRate}</td>
-                            <td className="p-1.5 text-right font-bold">{Number(g.finalAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td className="border-r border-slate-200 p-1.5 text-center text-slate-600">{g.qtyName}</td>
+                            <td className="border-r border-slate-200 p-1.5 text-right font-mono">{g.coursePrice}</td>
+                            <td className="border-r border-slate-200 p-1.5 text-center font-mono">{g.exchangeRate}</td>
+                            <td className="p-1.5 text-right font-bold text-emerald-700">{Number(g.finalAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                         ))
                       )}
                     </tbody>
                     <tfoot>
-                      <tr className="bg-slate-50 border-t-2 border-slate-400 font-bold">
-                        <td colSpan={4} className="p-1.5 text-right">{t(lang, "purchase.total_colon", "Total:")}</td>
-                        <td className="border-r border-slate-200 p-1.5 text-right">{Number(reportTotals.totalQty || 0).toLocaleString()}</td>
-                        <td colSpan={3} className="border-r border-slate-200 p-1.5 text-right text-[11px] text-slate-500 uppercase">{t(lang, "purchase.grand_total_colon", "Grand Total:")}</td>
-                        <td className="p-1.5 text-right">{form.secondaryCurrency || "PKR"} {Number(reportTotals.grandFinal || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <tr className="bg-slate-100 border-t-2 border-slate-500 font-bold">
+                        <td colSpan={4} className="p-1.5 text-right text-slate-600">{t(lang, "purchase.total_colon", "Total:")}</td>
+                        <td className="border-r border-slate-300 p-1.5 text-right font-black">{Number(reportTotals.totalQty || 0).toLocaleString()}</td>
+                        <td colSpan={3} className="border-r border-slate-300 p-1.5 text-right text-[11px] text-slate-500 uppercase">{t(lang, "purchase.grand_total_colon", "Grand Total:")}</td>
+                        <td className="p-1.5 text-right font-black text-emerald-700">{form.secondaryCurrency || "PKR"} {Number(reportTotals.grandFinal || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
 
                 {/* Loading Details */}
-                <div className="mb-4 border border-slate-300 rounded p-3 text-[11px]">
-                  <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.loading_transit_report", "Loading & Transit Report")}</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid grid-cols-[100px_1fr] gap-1">
+                <div className="mb-4 border border-slate-200 rounded overflow-hidden text-[11px]">
+                  <div className="flex items-center gap-2 bg-slate-50 border-b border-slate-200 px-3 py-2">
+                    <div className="w-1 h-4 rounded bg-cyan-500 shrink-0" />
+                    <h3 className="font-black uppercase text-slate-800">{t(lang, "purchase.loading_transit_report", "Loading & Transit Report")}</h3>
+                  </div>
+                  <div className="p-3 grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-[110px_1fr] gap-y-1 gap-x-2">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.shipping_mode_colon", "Shipping Mode:")}</span><span className="font-bold">{form.shippingMode ? translateOptionLabel(lang, form.shippingMode) : "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.origin_country_colon", "Origin Country:")}</span><span className="font-bold">{form.origin || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.loading_port_border_colon", "Loading Port/Border:")}</span><span className="font-bold">{form.loadingPort || form.loadingBorder || form.airportName || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.loading_date_colon", "Loading Date:")}</span><span className="font-bold">{form.loadingDate || "N/A"}</span>
                     </div>
-                    <div className="grid grid-cols-[100px_1fr] gap-1">
+                    <div className="grid grid-cols-[110px_1fr] gap-y-1 gap-x-2">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.transit_country_colon", "Transit Country:")}</span><span className="font-bold">{form.transitCountry || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.destination_country_colon", "Destination Country:")}</span><span className="font-bold">{form.receivedCountry || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.received_port_border_colon", "Received Port/Border:")}</span><span className="font-bold">{form.receivedPort || form.receivedBorder || form.receivedPortName || "N/A"}</span>
@@ -6685,15 +6703,18 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
                 </div>
 
                 {/* Payment Condition */}
-                <div className="mb-4 border border-slate-300 rounded p-3 text-[11px]">
-                  <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.payment_conditions_report", "Payment Conditions Report")}</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid grid-cols-[120px_1fr] gap-1">
+                <div className="mb-4 border border-slate-200 rounded overflow-hidden text-[11px]">
+                  <div className="flex items-center gap-2 bg-slate-50 border-b border-slate-200 px-3 py-2">
+                    <div className="w-1 h-4 rounded bg-violet-500 shrink-0" />
+                    <h3 className="font-black uppercase text-slate-800">{t(lang, "purchase.payment_conditions_report", "Payment Conditions Report")}</h3>
+                  </div>
+                  <div className="p-3 grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-[130px_1fr] gap-y-1 gap-x-2">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.payment_term_colon", "Payment Term:")}</span><span className="font-bold">{form.paymentType ? translateOptionLabel(lang, form.paymentType) : "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.advance_pct_colon", "Advance (%):")}</span><span className="font-bold">{form.advancePercent || 0}%</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.advance_payment_date_colon", "Advance Payment Date:")}</span><span className="font-bold">{form.advancePaymentDate || "N/A"}</span>
                     </div>
-                    <div className="grid grid-cols-[120px_1fr] gap-1">
+                    <div className="grid grid-cols-[130px_1fr] gap-y-1 gap-x-2">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.invoice_terms_colon", "Invoice Terms:")}</span><span className="font-bold">{form.invoicePayment || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.remaining_pct_colon", "Remaining (%):")}</span><span className="font-bold">{100 - (form.advancePercent || 0)}%</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.final_payment_date_colon", "Final Payment Date:")}</span><span className="font-bold">{form.paymentDate || "N/A"}</span>
@@ -6703,25 +6724,34 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
 
                 {/* Remarks & Narration */}
                 {form.remarks && (
-                  <div className="mb-4 border border-slate-300 rounded p-3 text-[11px]">
-                    <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.remarks_narration_title", "Remarks & Narration")}</h3>
-                    <p className="whitespace-pre-wrap font-medium text-slate-800">{localizeBiz(form, lang, "remarks", form.remarks)}</p>
+                  <div className="mb-4 border border-slate-200 rounded overflow-hidden text-[11px]">
+                    <div className="flex items-center gap-2 bg-slate-50 border-b border-slate-200 px-3 py-2">
+                      <div className="w-1 h-4 rounded bg-amber-500 shrink-0" />
+                      <h3 className="font-black uppercase text-slate-800">{t(lang, "purchase.remarks_narration_title", "Remarks & Narration")}</h3>
+                    </div>
+                    <p className="whitespace-pre-wrap font-medium text-slate-800 p-3">{localizeBiz(form, lang, "remarks", form.remarks)}</p>
                   </div>
                 )}
 
                 {/* User Remarks (Report) */}
                 {form.orderReportRemarks && (
-                  <div className="mb-4 border border-slate-300 rounded p-3 text-[11px]">
-                    <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.user_remarks_report_title", "User Remarks (Report)")}</h3>
-                    <p className="whitespace-pre-wrap font-medium text-slate-800">{localizeBiz(form, lang, "remarks", form.orderReportRemarks)}</p>
+                  <div className="mb-4 border border-slate-200 rounded overflow-hidden text-[11px]">
+                    <div className="flex items-center gap-2 bg-slate-50 border-b border-slate-200 px-3 py-2">
+                      <div className="w-1 h-4 rounded bg-amber-400 shrink-0" />
+                      <h3 className="font-black uppercase text-slate-800">{t(lang, "purchase.user_remarks_report_title", "User Remarks (Report)")}</h3>
+                    </div>
+                    <p className="whitespace-pre-wrap font-medium text-slate-800 p-3">{localizeBiz(form, lang, "remarks", form.orderReportRemarks)}</p>
                   </div>
                 )}
 
                 {/* Dynamic Reports */}
                 {reportsList.length > 0 && (
-                  <div className="mb-4 border border-slate-300 rounded p-3 text-[11px]">
-                    <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.dynamic_reports_notes_title", "Dynamic Reports & Notes")}</h3>
-                    <div className="space-y-3">
+                  <div className="mb-4 border border-slate-200 rounded overflow-hidden text-[11px]">
+                    <div className="flex items-center gap-2 bg-slate-50 border-b border-slate-200 px-3 py-2">
+                      <div className="w-1 h-4 rounded bg-blue-400 shrink-0" />
+                      <h3 className="font-black uppercase text-slate-800">{t(lang, "purchase.dynamic_reports_notes_title", "Dynamic Reports & Notes")}</h3>
+                    </div>
+                    <div className="space-y-3 p-3">
                       {reportsList.map((r, i) => (
                         <div key={r.id}>
                           <h4 className="font-bold text-slate-900 underline underline-offset-2 mb-1">{r.name}</h4>
@@ -6733,7 +6763,7 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
                 )}
 
                 {/* Signatures */}
-                <div className="mt-16 grid grid-cols-3 gap-8 text-center text-[11px] font-bold">
+                <div className="mt-10 grid grid-cols-3 gap-8 text-center text-[11px] font-bold">
                   <div>
                     <div className="border-t border-slate-400 pt-1">{t(lang, "purchase.prepared_by_label", "Prepared By")}</div>
                   </div>
