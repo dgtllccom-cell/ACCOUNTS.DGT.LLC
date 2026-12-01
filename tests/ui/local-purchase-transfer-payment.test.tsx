@@ -46,10 +46,10 @@ async function openQueued() {
 
 // each test chains several 5 s waits (WAIT); the whole test needs room for them on a loaded CI runner
 describe("Transfer Payment review", { timeout: 20000 }, () => {
-  it("reads the actual API envelope and excludes drafts", async () => {
+  it("reads the actual API envelope and includes drafts (LP bills start as draft)", async () => {
     mount();
     await screen.findByText("BILL-queued", {}, WAIT);
-    expect(screen.queryByText("BILL-draft")).toBeNull();
+    expect(screen.getByText("BILL-draft")).toBeTruthy();
     expect(screen.getByText("BILL-old")).toBeTruthy();
     expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
   });
