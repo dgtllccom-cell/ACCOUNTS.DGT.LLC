@@ -974,7 +974,7 @@ export function BranchFinalReview({
               rows={2}
               value={approvalNote}
               onChange={(e) => setApprovalNote(e.target.value)}
-              placeholder="Add any comments, notes or instructions for this approval..."
+              placeholder={translateHeader(lang, "Comments or instructions")}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 p-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>

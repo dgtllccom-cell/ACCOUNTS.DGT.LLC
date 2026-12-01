@@ -822,13 +822,10 @@ export function TruckRecreationWizard({
 
   /** Loads the registered trucks. A failed / interrupted request is retried (twice) and then reported — it is never shown as "no trucks". */
   async function loadList(attempt = 0): Promise<void> {
-    console.log("[loadList] Starting fetch attempt", attempt, "lang:", activeLang);
     setLoadingList(true);
     try {
       const res = await fetch(`/api/erp/master-data/trucks?lang=${encodeURIComponent(activeLang)}`);
-      console.log("[loadList] HTTP response status:", res.status);
       const json = await res.json().catch(() => ({}));
-      console.log("[loadList] Received trucks count:", json?.trucks?.length);
       if (!res.ok || !Array.isArray(json.trucks)) throw new Error(json?.error || `HTTP ${res.status}`);
       setRows(json.trucks);
       setLoadingList(false);

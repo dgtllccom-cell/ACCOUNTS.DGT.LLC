@@ -67,6 +67,11 @@ export interface PurchaseBookingReportData {
   purchaseBranch?: string;
   purchaseCountry?: string;
   purchaseCity?: string;
+  purchaseBankName?: string;
+  purchaseBankAccountName?: string;
+  purchaseBankAccountNo?: string;
+  purchaseIban?: string;
+  purchaseSwiftCode?: string;
 
   // Sales Account
   salesAccountName?: string;
@@ -76,6 +81,11 @@ export interface PurchaseBookingReportData {
   salesBranch?: string;
   salesCountry?: string;
   salesCity?: string;
+  salesBankName?: string;
+  salesBankAccountName?: string;
+  salesBankAccountNo?: string;
+  salesIban?: string;
+  salesSwiftCode?: string;
 
   onViewPurchaseAccount?: () => void;
   onViewSalesAccount?: () => void;
@@ -125,20 +135,30 @@ export function PurchaseBookingReportGrid({
   // Card 3 Defaults
   const purchaseAccountName = data.purchaseAccountName || "—";
   const purchaseAccountCode = data.purchaseAccountCode || "—";
-  const purchaseCompanyName = data.purchaseCompanyName || "—";
-  const purchaseBusinessName = data.purchaseBusinessName || "—";
+  const purchaseCompanyName = data.purchaseCompanyName || "";
+  const purchaseBusinessName = data.purchaseBusinessName || "";
   const purchaseCountry = data.purchaseCountry || "—";
   const purchaseCity = data.purchaseCity || "—";
   const purchaseBranch = data.purchaseBranch || "—";
+  const purchaseBankName = data.purchaseBankName || "";
+  const purchaseBankAccountName = data.purchaseBankAccountName || "";
+  const purchaseBankAccountNo = data.purchaseBankAccountNo || "";
+  const purchaseIban = data.purchaseIban || "";
+  const purchaseSwiftCode = data.purchaseSwiftCode || "";
 
   // Card 4 Defaults
   const salesAccountName = data.salesAccountName || "—";
   const salesAccountCode = data.salesAccountCode || "—";
-  const salesCompanyName = data.salesCompanyName || "—";
-  const salesBusinessName = data.salesBusinessName || "—";
+  const salesCompanyName = data.salesCompanyName || "";
+  const salesBusinessName = data.salesBusinessName || "";
   const salesCountry = data.salesCountry || "—";
   const salesCity = data.salesCity || "—";
   const salesBranch = data.salesBranch || "—";
+  const salesBankName = data.salesBankName || "";
+  const salesBankAccountName = data.salesBankAccountName || "";
+  const salesBankAccountNo = data.salesBankAccountNo || "";
+  const salesIban = data.salesIban || "";
+  const salesSwiftCode = data.salesSwiftCode || "";
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className={`w-full ${className}`}>
@@ -317,16 +337,18 @@ export function PurchaseBookingReportGrid({
               </div>
               <div className="pb-1 border-b border-slate-100 dark:border-slate-800/60">
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block uppercase tracking-wide mb-0.5">{t(lang, "pbr.company", "Company")}</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 leading-snug block text-end text-xs break-words min-w-0">
-                  {purchaseCompanyName}
+                <span className={`leading-snug block text-end text-xs break-words min-w-0 ${purchaseCompanyName ? "font-semibold text-slate-800 dark:text-slate-200" : "font-medium italic text-slate-400 dark:text-slate-500"}`}>
+                  {purchaseCompanyName || t(lang, "pbr.no_company", "No Company")}
                 </span>
               </div>
-              <div className="pb-1 border-b border-slate-100 dark:border-slate-800/60">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block uppercase tracking-wide mb-0.5">{t(lang, "pbr.business_name", "Business Name")}</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 leading-snug block text-end text-xs break-words min-w-0">
-                  {purchaseBusinessName}
-                </span>
-              </div>
+              {purchaseBusinessName ? (
+                <div className="pb-1 border-b border-slate-100 dark:border-slate-800/60">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block uppercase tracking-wide mb-0.5">{t(lang, "pbr.business_name", "Business Name")}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 leading-snug block text-end text-xs break-words min-w-0">
+                    {purchaseBusinessName}
+                  </span>
+                </div>
+              ) : null}
               <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.country", "Country")}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{purchaseCountry}</span>
@@ -335,10 +357,48 @@ export function PurchaseBookingReportGrid({
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.city", "City")}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{purchaseCity}</span>
               </div>
-              <div className="flex justify-between items-center gap-2 pt-0.5">
+              <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.branch", "Branch")}</span>
                 <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{purchaseBranch}</span>
               </div>
+              {/* Bank Details — shown only when available */}
+              {(purchaseBankName || purchaseBankAccountNo) ? (
+                <>
+                  <div className="mt-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] font-black text-purple-600 dark:text-purple-400 uppercase tracking-widest">{t(lang, "pbr.bank_details", "Bank Details")}</span>
+                  </div>
+                  {purchaseBankName ? (
+                    <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.bank_name", "Bank Name")}</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{purchaseBankName}</span>
+                    </div>
+                  ) : null}
+                  {purchaseBankAccountName ? (
+                    <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.bank_ac_name", "A/C Name")}</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{purchaseBankAccountName}</span>
+                    </div>
+                  ) : null}
+                  {purchaseBankAccountNo ? (
+                    <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.bank_account_no", "Account No.")}</span>
+                      <span className="font-mono font-bold text-purple-600 dark:text-purple-400 text-end text-xs break-words min-w-0">{purchaseBankAccountNo}</span>
+                    </div>
+                  ) : null}
+                  {purchaseIban ? (
+                    <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.iban_no", "IBAN")}</span>
+                      <span className="font-mono font-bold text-purple-600 dark:text-purple-400 text-end text-xs break-words min-w-0">{purchaseIban}</span>
+                    </div>
+                  ) : null}
+                  {purchaseSwiftCode ? (
+                    <div className="flex justify-between items-center gap-2 pt-0.5">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.swift_code", "SWIFT")}</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300 text-end text-xs break-words min-w-0">{purchaseSwiftCode}</span>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
             </div>
           </div>
 
@@ -385,16 +445,18 @@ export function PurchaseBookingReportGrid({
               </div>
               <div className="pb-1 border-b border-slate-100 dark:border-slate-800/60">
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block uppercase tracking-wide mb-0.5">{t(lang, "pbr.company", "Company")}</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 leading-snug block text-end text-xs break-words min-w-0">
-                  {salesCompanyName}
+                <span className={`leading-snug block text-end text-xs break-words min-w-0 ${salesCompanyName ? "font-semibold text-slate-800 dark:text-slate-200" : "font-medium italic text-slate-400 dark:text-slate-500"}`}>
+                  {salesCompanyName || t(lang, "pbr.no_company", "No Company")}
                 </span>
               </div>
-              <div className="pb-1 border-b border-slate-100 dark:border-slate-800/60">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block uppercase tracking-wide mb-0.5">{t(lang, "pbr.business_name", "Business Name")}</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 leading-snug block text-end text-xs break-words min-w-0">
-                  {salesBusinessName}
-                </span>
-              </div>
+              {salesBusinessName ? (
+                <div className="pb-1 border-b border-slate-100 dark:border-slate-800/60">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block uppercase tracking-wide mb-0.5">{t(lang, "pbr.business_name", "Business Name")}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 leading-snug block text-end text-xs break-words min-w-0">
+                    {salesBusinessName}
+                  </span>
+                </div>
+              ) : null}
               <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.country", "Country")}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{salesCountry}</span>
@@ -403,10 +465,48 @@ export function PurchaseBookingReportGrid({
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.city", "City")}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{salesCity}</span>
               </div>
-              <div className="flex justify-between items-center gap-2 pt-0.5">
+              <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.branch", "Branch")}</span>
                 <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{salesBranch}</span>
               </div>
+              {/* Bank Details — shown only when available */}
+              {(salesBankName || salesBankAccountNo) ? (
+                <>
+                  <div className="mt-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest">{t(lang, "pbr.bank_details", "Bank Details")}</span>
+                  </div>
+                  {salesBankName ? (
+                    <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.bank_name", "Bank Name")}</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{salesBankName}</span>
+                    </div>
+                  ) : null}
+                  {salesBankAccountName ? (
+                    <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.bank_ac_name", "A/C Name")}</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-end text-xs break-words min-w-0">{salesBankAccountName}</span>
+                    </div>
+                  ) : null}
+                  {salesBankAccountNo ? (
+                    <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.bank_account_no", "Account No.")}</span>
+                      <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-end text-xs break-words min-w-0">{salesBankAccountNo}</span>
+                    </div>
+                  ) : null}
+                  {salesIban ? (
+                    <div className="flex justify-between items-center gap-2 py-0.5 border-b border-slate-100 dark:border-slate-800/60">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.iban_no", "IBAN")}</span>
+                      <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-end text-xs break-words min-w-0">{salesIban}</span>
+                    </div>
+                  ) : null}
+                  {salesSwiftCode ? (
+                    <div className="flex justify-between items-center gap-2 pt-0.5">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t(lang, "pbr.swift_code", "SWIFT")}</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300 text-end text-xs break-words min-w-0">{salesSwiftCode}</span>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
             </div>
           </div>
 

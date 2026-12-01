@@ -412,10 +412,8 @@ export function PurchaseModuleWorkspace({
       } else if (Array.isArray(body?.orders)) {
         rows = body.orders;
       }
-      console.log("[PMW DEBUG] loadOrders rows:", rows.length, "title:", title);
       setOrders(rows);
     } catch (err) {
-      console.error("[PMW DEBUG] loadOrders error:", err);
       setOrders([]);
       setError(err instanceof Error ? err.message : t(lang, "purchase.pmw_err_load_failed", "Purchase records could not be loaded."));
     } finally {
