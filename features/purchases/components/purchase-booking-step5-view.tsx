@@ -83,7 +83,6 @@ export function PurchaseBookingStep5View({
   isTransferred,
   roznamchaDetails,
   actionHistory = [],
-  verifiedRecord,
   saving = false,
   onBackToEdit,
   onBackToRegister,
@@ -99,7 +98,6 @@ export function PurchaseBookingStep5View({
   isTransferred: boolean;
   roznamchaDetails?: RoznamchaTransferDetails | null;
   actionHistory?: StepActionHistoryItem[];
-  verifiedRecord?: { at: string; by: string } | null;
   saving?: boolean;
   onBackToEdit: () => void;
   onBackToRegister?: () => void;
@@ -126,28 +124,21 @@ export function PurchaseBookingStep5View({
 
   const cur = data.currency || "USD";
   const base = data.baseCurrency || cur;
-  const transferParts = formatDateTimeParts(roznamchaDetails?.transferAt);
+  const transferParts = formatDateTimeParts(isTransferred ? roznamchaDetails?.transferAt : null);
 
-  const drSerial = roznamchaDetails?.drRoznamchaNo || "";
-  const crSerial = roznamchaDetails?.crRoznamchaNo || "";
+  const drSerial = isTransferred ? roznamchaDetails?.drRoznamchaNo || "" : "";
+  const crSerial = isTransferred ? roznamchaDetails?.crRoznamchaNo || "" : "";
   const roznamchaHref = (serial: string) =>
     `/dashboard/roznamcha/reports/business?search=${encodeURIComponent(serial)}`;
 
   // Derive real Verified and Transferred history items
   const verifiedAudit = actionHistory.find((a) =>
-    String(a.action || "").toLowerCase().includes("verify")
+    /(?:^|[._])(?:verify|verified|verification)$/.test(String(a.action || "").toLowerCase())
   );
-  const editOrCreateAudit = [...actionHistory]
-    .reverse()
-    .find((a) => ["purchase_booking.edit", "create_purchase_order"].includes(String(a.action || "").toLowerCase()));
-  const transferAudit = actionHistory.find((a) =>
-    String(a.action || "").toLowerCase().includes("transfer")
-  );
-
-  const verifiedAtStr = verifiedRecord?.at || verifiedAudit?.createdAt || editOrCreateAudit?.createdAt || null;
-  const verifiedByStr = verifiedRecord?.by || verifiedAudit?.actorName || editOrCreateAudit?.actorName || meta.userName || "";
-  const transferredAtStr = roznamchaDetails?.transferAt || transferAudit?.createdAt || null;
-  const transferredByStr = roznamchaDetails?.transferredBy || transferAudit?.actorName || meta.userName || "";
+  const verifiedAtStr = verifiedAudit?.createdAt || null;
+  const verifiedByStr = verifiedAudit?.actorName || "";
+  const transferredAtStr = isTransferred ? roznamchaDetails?.transferAt || null : null;
+  const transferredByStr = isTransferred ? roznamchaDetails?.transferredBy || "" : "";
 
   const handlePrintContract = () => {
     const remarks = {
@@ -328,7 +319,7 @@ export function PurchaseBookingStep5View({
                 <CheckCircle2 className={cn("mt-0.5 h-4 w-4 shrink-0", verifiedAtStr ? "text-emerald-600" : "text-slate-300")} />
                 <div className="min-w-0">
                   <div className="font-bold text-slate-900 dark:text-slate-100">
-                    {t(lang, "pbrep.history_verified", "Verified")}
+                    {verifiedAtStr ? t(lang, "pbrep.history_verified", "Verified") : t(lang, "pbrep.status_pending", "Pending")}
                   </div>
                   <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400" dir="ltr">
                     {verifiedAtStr ? formatDateTimeParts(verifiedAtStr).combined : STEP_DASH}
@@ -345,7 +336,7 @@ export function PurchaseBookingStep5View({
                 <CheckCircle2 className={cn("mt-0.5 h-4 w-4 shrink-0", isTransferred ? "text-emerald-600" : "text-slate-300")} />
                 <div className="min-w-0">
                   <div className="font-bold text-slate-900 dark:text-slate-100">
-                    {t(lang, "pbrep.transferred_and_posted", "Transferred & Posted")}
+                    {isTransferred ? t(lang, "pbrep.transferred_and_posted", "Transferred & Posted") : t(lang, "pbrep.status_pending", "Pending")}
                   </div>
                   <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400" dir="ltr">
                     {transferredAtStr ? formatDateTimeParts(transferredAtStr).combined : STEP_DASH}
@@ -394,6 +385,7 @@ export function PurchaseBookingStep5View({
                   <KeyValRow label={t(lang, "pbrep.loading_date", "Loading Date")} value={safeVal(data.loading.date)} mono />
                   <KeyValRow label={t(lang, "pbrep.to_country", "To Country")} value={safeVal(data.receiving.toCountry)} />
                   <KeyValRow label={t(lang, "pbrep.to_port", "To Port")} value={safeVal(data.receiving.toPort)} />
+                  <KeyValRow label={t(lang, "pbk.receiving_date", "Receiving Date")} value={safeVal(data.receiving.date)} mono />
                 </div>
                 <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
                   <div className="mb-1 flex items-center gap-1.5 text-[11px] font-black text-amber-800 dark:text-amber-300">
@@ -417,6 +409,7 @@ export function PurchaseBookingStep5View({
               </header>
               <div className="flex flex-1 flex-col justify-between gap-2.5 p-3">
                 <div className="space-y-1">
+                  <KeyValRow label={t(lang, "pbk.payment_condition", "Payment Condition")} value={safeVal(data.paymentType)} />
                   <KeyValRow
                     label={t(lang, "pbrep.total_purchase", "Total Purchase Amount")}
                     value={
@@ -443,8 +436,8 @@ export function PurchaseBookingStep5View({
                     label={t(lang, "pbrep.advance_payment", "Advance Payment")}
                     value={
                       <span className="flex w-full items-center justify-between gap-2" dir="ltr">
-                        <span className="font-mono">{fmtStepMoney(data.payment.advanceAmount)}</span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-200">{cur}</span>
+                        <span className="font-mono">{fmtStepMoney(data.payment.advanceFinal)}</span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-200">{base}</span>
                       </span>
                     }
                   />
@@ -452,8 +445,8 @@ export function PurchaseBookingStep5View({
                     label={t(lang, "pbrep.balance_amount", "Balance Amount")}
                     value={
                       <span className="flex w-full items-center justify-between gap-2" dir="ltr">
-                        <span className="font-mono">{fmtStepMoney(data.payment.balanceAmount)}</span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-200">{cur}</span>
+                        <span className="font-mono">{fmtStepMoney(data.payment.balanceFinal)}</span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-200">{base}</span>
                       </span>
                     }
                   />
@@ -535,18 +528,27 @@ export function PurchaseBookingStep5View({
 
           {/* Bottom Full-Width Narration / Remarks */}
           <section className="overflow-hidden rounded-xl border border-sky-200/90 bg-white shadow-xs dark:border-sky-900/60 dark:bg-slate-900">
-            <header className="flex items-center gap-2 border-b border-sky-100 bg-sky-50/90 px-3 py-2 text-sky-900 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-100">
+            <header className="flex items-center gap-2 bg-gradient-to-r from-orange-600 to-amber-600 px-3 py-2 text-white">
               <span className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-white">
                 <FileText className="h-3.5 w-3.5" />
               </span>
               <h3 className="text-xs font-black tracking-wide">
-                {t(lang, "pbrep.report_remarks_narration", "Report Remarks / Narration")}
+                {t(lang, "pbrep.final_contract_report_short", "Final Contract Report")}
               </h3>
             </header>
             <div className="p-3">
               <p className="whitespace-pre-wrap text-xs font-medium leading-relaxed text-slate-800 dark:text-slate-100">
                 {narrationText || STEP_DASH}
               </p>
+            </div>
+          </section>
+          <section className="rounded-xl border border-blue-200 bg-white p-3 dark:border-blue-900/60 dark:bg-slate-900" data-testid="step5-transfer-summary">
+            <h3 className="mb-2 flex items-center gap-2 text-xs font-black"><BookOpen className="h-4 w-4 text-blue-600" />{t(lang, "pbrep.transfer_details_sub", "Transfer Details")}</h3>
+            <div className="grid gap-x-5 gap-y-1 md:grid-cols-2">
+              <KeyValRow label={t(lang, "pbrep.transfer_status", "Transfer Status")} value={isTransferred ? t(lang, "pbrep.transferred_and_posted", "Transferred & Posted") : t(lang, "pbrep.status_pending", "Pending")} />
+              <KeyValRow label={t(lang, "pbrep.transfer_date", "Transfer Date")} value={transferParts.date} mono />
+              <KeyValRow label={t(lang, "pbrep.transfer_time", "Transfer Time")} value={transferParts.time} mono />
+              <KeyValRow label={t(lang, "pbrep.transferred_by", "Transferred By")} value={safeVal(transferredByStr)} />
             </div>
           </section>
         </div>
