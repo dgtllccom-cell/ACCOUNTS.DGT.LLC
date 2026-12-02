@@ -91,6 +91,22 @@ describe("register detail views", () => {
     expect(d.quantities).toEqual({ original: 2100, loaded: 2100, transferred: 0, sold: 2100, remaining: 0 });
   });
 
+  it("a warehouse transfer names the truck / container that brought it (own loading row, else the bill's only loading)", () => {
+    const bill = { id: "b1", purchase_order_no: "PO-1", form_data: { goodsEntries: [{ goodsName: "Rice", quantity: 100, unit: "Bags" }] } };
+    const loads = [
+      { id: "l1", loading_record_no: "LD-1", loaded_quantity: "60", truck_number: "TRK-11", container_number: "MSCU1", driver_name: "Ali", driver_phone: "0300", tare_weight: "50" },
+      { id: "l2", loading_record_no: "LD-2", loaded_quantity: "40", truck_number: "TRK-22", container_number: "MSCU2", driver_name: "Khan" },
+    ];
+    const transfers = [{ id: "t1", transfer_no: "TR-1", warehouse_id: "w1", quantity: "60", loading_record_id: "l2" }, { id: "t2", transfer_no: "TR-2", quantity: "10" }];
+    const d = billDetailOf("booking", bill, loads, transfers, new Map([["w1", "Dubai Main Warehouse"]]));
+    expect(d.loads[0]).toMatchObject({ truck: "TRK-11", driverPhone: "0300", tare: 50 });
+    expect(d.transfers[0]).toMatchObject({ warehouse: "Dubai Main Warehouse", loadingNo: "LD-2", truck: "TRK-22", container: "MSCU2", driver: "Khan" });
+    // Two loadings and no link: never guess which truck.
+    expect(d.transfers[1]).toMatchObject({ loadingNo: "—", truck: "—" });
+    const one = billDetailOf("booking", bill, [loads[0]], [transfers[1]], new Map());
+    expect(one.transfers[0]).toMatchObject({ loadingNo: "LD-1", truck: "TRK-11", container: "MSCU1" });
+  });
+
   it("ignores loading entries with nothing loaded and unreadable loading_details", () => {
     expect(localLoadingEntriesOf("{bad json", "X", "Bags")).toEqual([]);
     expect(localLoadingEntriesOf({ entries: [{ loadedQuantity: 0 }] }, "X", "Bags")).toEqual([]);
