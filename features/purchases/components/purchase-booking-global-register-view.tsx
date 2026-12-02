@@ -636,11 +636,7 @@ export function PurchaseBookingGlobalRegisterView({
             >
               ← {tr("Back to Register")}
             </button>
-            <span className="hidden sm:inline-block h-4 w-px bg-slate-300 dark:bg-slate-700" />
-            <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              {idParam ? `${tr("Editing Booking Order")} (${idParam})` : tr("New Purchase Booking Order Entry")}
-            </div>
+            {/* The booking title (with its booking number) is shown by the wizard itself, above the steps. */}
           </div>
         </div>
 
