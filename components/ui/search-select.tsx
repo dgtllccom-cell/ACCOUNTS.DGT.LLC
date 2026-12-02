@@ -632,9 +632,11 @@ export function SearchSelect({
                     >
                       <span className="text-sm font-bold">+</span>
                       <span>
-                        {language === "ur"
-                          ? `نیا شخص شامل کریں: "${searchQuery.trim()}"`
-                          : `+ Create New Person: "${searchQuery.trim()}"`}
+                        {createLabel
+                          ? `${resolvedCreateLabel}: "${searchQuery.trim()}"`
+                          : language === "ur"
+                            ? `نیا شخص شامل کریں: "${searchQuery.trim()}"`
+                            : `+ Create New Person: "${searchQuery.trim()}"`}
                       </span>
                     </CommandItem>
                   </CommandGroup>

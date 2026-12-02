@@ -381,10 +381,8 @@ export function PurchaseBookingStep5View({
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
             {/* Loading Report */}
             <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-sky-200/90 bg-white shadow-xs dark:border-sky-900/60 dark:bg-slate-900">
-              <header className="flex items-center gap-2 border-b border-sky-100 bg-sky-50/90 px-3 py-2 text-sky-900 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-100">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-white">
-                  <Truck className="h-3.5 w-3.5" />
-                </span>
+              <header className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-sky-600 px-3 py-2 text-white">
+                <Truck className="h-4 w-4 shrink-0" />
                 <h3 className="truncate text-xs font-black tracking-wide">
                   {t(lang, "pbrep.loading_report", "Loading Report")}
                 </h3>
@@ -411,10 +409,8 @@ export function PurchaseBookingStep5View({
 
             {/* Payment Report */}
             <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-indigo-200/90 bg-white shadow-xs dark:border-indigo-900/60 dark:bg-slate-900">
-              <header className="flex items-center gap-2 border-b border-indigo-100 bg-indigo-50/90 px-3 py-2 text-indigo-900 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-100">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-violet-600 text-white">
-                  <Wallet className="h-3.5 w-3.5" />
-                </span>
+              <header className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-2 text-white">
+                <Wallet className="h-4 w-4 shrink-0" />
                 <h3 className="truncate text-xs font-black tracking-wide">
                   {t(lang, "pbrep.payment_report", "Payment Report")}
                 </h3>
@@ -480,10 +476,8 @@ export function PurchaseBookingStep5View({
 
             {/* Goods Report */}
             <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-emerald-200/90 bg-white shadow-xs dark:border-emerald-900/60 dark:bg-slate-900">
-              <header className="flex items-center gap-2 border-b border-emerald-100 bg-emerald-50/90 px-3 py-2 text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-100">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-600 text-white">
-                  <Package className="h-3.5 w-3.5" />
-                </span>
+              <header className="flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-green-600 px-3 py-2 text-white">
+                <Package className="h-4 w-4 shrink-0" />
                 <h3 className="truncate text-xs font-black tracking-wide">
                   {t(lang, "pbrep.goods_report", "Goods Report")}
                 </h3>

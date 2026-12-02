@@ -71,6 +71,11 @@ import { TradeDocumentCenter } from "@/features/reports/components/trade-documen
 import { openPurchaseA4ReportWindow } from "@/lib/reports/open-purchase-a4-report-window";
 import { PurchaseBookingJournalReportView } from "./purchase-booking-journal-report-view";
 import { PurchaseBookingReportGrid } from "./purchase-booking-report-grid";
+import { PurchaseBookingStepPanels, PurchaseBookingStepper, paymentConditionLabel, shipTypeLabel, priceTypeLabel } from "./purchase-booking-step-panels";
+import {
+  SHIP_TYPES, PAYMENT_CONDITIONS, DEFAULT_CONTAINER_SIZES, LEGACY_CONTAINER_SIZES, PRICE_TYPES,
+  paymentConditionKind, normalizeShipType, calculateGoodsLine, priceGoodsLine, bookingTotals, advanceSplit, distinctOptions
+} from "@/lib/purchases/booking-steps";
 import { PurchaseBookingStep4View } from "./purchase-booking-step4-view";
 import { PurchaseBookingStep5View } from "./purchase-booking-step5-view";
 import {
@@ -91,9 +96,12 @@ import { loadingReadinessNote } from "@/lib/purchases/loading-readiness";
 import { branchBusinessScopeKey, branchBusinessAccountDefaults, branchDefaultAction, preferSameAccount } from "@/lib/purchases/booking-branch-accounts";
 
 // --- Non-location constants (static values, not from master forms) ---
-const CURRENCY_OPTIONS = ["USD", "AED", "EUR", "GBP", "PKR", "AFN", "INR", "CNY", "SAR"];
-const PAYMENT_TYPES = ["Advance Payment", "Credit", "Cash", "Final Payment", "Invoice"];
-const LOADING_TYPES = ["By Sea", "By Road", "By Air"];
+const CURRENCY_OPTIONS = ["USD", "AED", "EUR", "GBP", "PKR", "AFN", "IRR", "INR", "CNY", "SAR"];
+// Stored payment values are read by posting / payment routing / loading eligibility — never rename them.
+const PAYMENT_TYPES = PAYMENT_CONDITIONS.map((c) => c.value);
+const LOADING_TYPES = [...SHIP_TYPES];
+// Send / Receive term codes (stored), labels come from the central dictionary.
+const SEND_RECEIVE_TERMS = ["send_at_origin", "receive_at_destination"];
 const CONTAINER_TYPES = ["20 FT", "40 FT", "20 FT Reefer", "40 FT Reefer", "Reefer Container", "Non Reefer", "Open Top", "Flat Rack", "LCL / Bulk"];
 
 const QTY_TYPE_OPTIONS = ["BAGS", "CARTONS", "Loose", "KGS", "Ton", "PCS", "Dozen", "Box", "Pallet"];
@@ -238,8 +246,16 @@ const DEFAULT_FORM = {
   airlineName: "",
   receivedAgentName: "",
   containerCount: 1,
-  containerSize: "40 FT",
+  containerSize: "",
+  containerName: "",
   containerNumbers: "",
+  truckName: "",
+  truckCount: 1,
+  trainName: "",
+  cargoPlaneName: "",
+  paymentCountry: "",
+  sendReceiveTerm: "",
+  endorseDate: "",
   vesselName: "",
   sealNumber: "",
 
@@ -798,13 +814,15 @@ export function PurchaseOrderWizard({
         setCountries(list);
         setAllCountries(list);
         if (list.length > 0 && !form.countryId) {
-          const hasUrlOrder = typeof window !== "undefined" && ["id", "purchaseOrderId", "purchaseId", "orderId", "purchaseOrderNo"].some((k) => Boolean(new URLSearchParams(window.location.search).get(k)));
-          if (isSuperAdmin) {
-            if (!hasUrlOrder && !savedOrderId) {
-              // Super Admin should be prompted to select Country -> Main Branch -> City Branch for new entries
-              setShowScopeModal(true);
-              setScopeConfirmed(false);
-            }
+          const openingSavedBooking = ["id", "purchaseOrderId", "purchaseId", "orderId", "purchaseOrderNo"].some((key) =>
+            Boolean(searchParams.get(key)) || (typeof window !== "undefined" && Boolean(new URLSearchParams(window.location.search).get(key)))
+          );
+          if (isSuperAdmin && (openingSavedBooking || savedOrderId)) {
+            // The saved booking supplies the scope when it loads.
+          } else if (isSuperAdmin) {
+            // Super Admin should be prompted to select Country -> Main Branch -> City Branch for new entries
+            setShowScopeModal(true);
+            setScopeConfirmed(false);
           } else {
             const first = list[0];
             setForm((p) => ({
@@ -1602,6 +1620,7 @@ export function PurchaseOrderWizard({
           translations: rawFormData.translations || poData.translations || prev.translations || null,
         }));
         setScopeConfirmed(true);
+        // The saved booking carries its own scope — never ask a Super Admin to pick one again.
         setShowScopeModal(false);
 
         if (loadedForm.purchaseAccountName || loadedForm.purchaseAccountNo) {
@@ -1944,6 +1963,241 @@ export function PurchaseOrderWizard({
   }, [goodsEntries]);
 
   const setValue = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  // ===== 3-step entry (Booking → Goods → Shipping & Payment) — see lib/purchases/booking-steps.ts =====
+  const pbkT = useCallback((key, fallback) => t(lang, `pbk.${key}`, fallback), [lang]);
+  const pbkLabelCls = "block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1";
+  const pbkFieldCls = "w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9";
+  // Goods lines re-priced with the booking's CURRENT exchange rate / method (Step 1 owns the FX).
+  const pricedGoods = useMemo(
+    () => goodsEntries.map((line) => priceGoodsLine(line, { exchangeRate: form.exchangeRate, operator: form.operator })),
+    [goodsEntries, form.exchangeRate, form.operator]
+  );
+  const stepTotals = useMemo(() => bookingTotals(pricedGoods), [pricedGoods]);
+  const currentLineCalc = calculateGoodsLine(form);
+  const [transportOptions, setTransportOptions] = useState({});
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/erp/purchases/booking-transport-options", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((json) => { if (!cancelled && json?.ok) setTransportOptions(json.data?.options || {}); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  const [stepSaving, setStepSaving] = useState(false);
+  const [stepNotice, setStepNotice] = useState("");
+  const stepSavingRef = React.useRef(false);
+
+  /** Required-field check for one step. Returns the first problem as a translated message, or "". */
+  const stepProblem = (step, draft = form, lines = goodsEntries) => {
+    const need = (label) => t(lang, "pbk.err_required", "Please fill in: {field}").replace("{field}", label);
+    if (step === "booking") {
+      if (!draft.purchaseAccountNo) return need(pbkT("purchase_account_dr", "Purchase Account (DR)"));
+      if (!draft.salesAccountNo) return need(pbkT("sales_account_cr", "Sales Account (CR)"));
+      if (!String(draft.purchaseContractNo || "").trim()) return need(pbkT("contract_no", "Contract No."));
+      if (!draft.purchaseDate) return need(pbkT("contract_date", "Contract Date"));
+      if (!draft.paymentType) return need(pbkT("payment_condition", "Payment Condition"));
+      if (!draft.sendReceiveTerm) return need(pbkT("send_receive_term", "Send / Receive Term"));
+      if (!draft.paymentCountry) return need(pbkT("payment_country", "Payment Country"));
+      const mode = normalizeShipType(draft.shippingMode);
+      if (mode === "By Sea") {
+        if (!draft.containerSize) return need(pbkT("container_size", "Container Size"));
+        if (!draft.containerName) return need(pbkT("container_name", "Container Name"));
+        if (!(Number(draft.containerCount) >= 1)) return need(pbkT("container_qty", "Container Qty"));
+      } else if (mode === "By Road") {
+        if (!draft.truckName) return need(pbkT("truck_name", "Truck Name"));
+        if (!(Number(draft.truckCount) >= 1)) return need(pbkT("truck_qty", "Truck Qty"));
+      } else if (mode === "By Air") {
+        if (!draft.cargoPlaneName) return need(pbkT("cargo_plane_name", "Cargo Plane Name"));
+      }
+      if (!draft.currencyType) return need(pbkT("purchase_currency", "Purchase Currency"));
+      if (!(Number(draft.exchangeRate) > 0)) return need(pbkT("exchange_rate", "Exchange Rate"));
+      if (!draft.secondaryCurrency) return need(pbkT("final_currency", "Final Currency"));
+      return "";
+    }
+    if (step === "goods") {
+      if (!lines.length) return t(lang, "pbk.err_no_goods", "Add at least one goods item to the list.");
+      return "";
+    }
+    if (step === "shipping") {
+      const kind = paymentConditionKind(draft.paymentType);
+      if (kind === "none") return need(pbkT("payment_condition", "Payment Condition"));
+      if (kind === "advance") {
+        const pct = Number(draft.advancePercent);
+        if (!(pct > 0 && pct <= 100)) return need(pbkT("advance_percent", "Advance %"));
+        if (!draft.advancePaymentDate) return need(pbkT("advance_payment_date", "Advance Payment Date"));
+        if (!draft.paymentDate) return need(pbkT("remaining_payment_date", "Remaining Payment Date"));
+      } else if (kind === "endorse") {
+        if (!draft.endorseDate) return need(pbkT("endorse_date", "Endorse Date"));
+        if (!draft.paymentDate) return need(pbkT("remaining_payment_date", "Remaining Payment Date"));
+      } else if (!draft.paymentDate) {
+        return need(pbkT("payment_due_date", "Payment Due Date"));
+      }
+      if (!draft.loadingCountry) return need(pbkT("loading_country", "Loading Country"));
+      if (!(draft.loadingPort || draft.loadingBorder || draft.airportName)) return need(pbkT("loading_port", "Loading Port / Border"));
+      if (!draft.loadingDate) return need(pbkT("loading_date", "Loading Date"));
+      if (!(draft.receivingCountry || draft.receivedCountry)) return need(pbkT("receiving_country", "Receiving Country"));
+      if (!(draft.receivingPort || draft.receivedPort)) return need(pbkT("receiving_port", "Receiving Port / Border"));
+      if (!draft.receivedDate) return need(pbkT("receiving_date", "Receiving Date"));
+      return "";
+    }
+    return "";
+  };
+
+  /** Validation for the goods item currently in the left-hand form (Step 2). */
+  const pendingGoodsProblem = (draft = form) => {
+    const need = (label) => t(lang, "pbk.err_required", "Please fill in: {field}").replace("{field}", label);
+    if (!String(draft.origin || "").trim()) return need(pbkT("origin_country", "Origin Country"));
+    if (!String(draft.goodsName || "").trim()) return need(pbkT("goods_name", "Goods Name"));
+    if (!draft.qtyName) return need(pbkT("qty_name", "Quantity Name"));
+    if (!(Number(draft.qtyNo) > 0)) return need(pbkT("qty_no", "Quantity No."));
+    const pt = String(draft.priceType || "P/KGs");
+    if (pt !== "P/Qty" && !(Number(draft.qtyKgs) > 0)) return need(pbkT("qty_kgs", "Weight per Quantity (KG)"));
+    if (Number(draft.emptyKgs || 0) < 0 || (Number(draft.qtyKgs) > 0 && Number(draft.emptyKgs || 0) >= Number(draft.qtyKgs))) {
+      return t(lang, "pbk.err_empty_weight", "Empty / Bardana weight must be less than the weight per quantity.");
+    }
+    if (!(Number(draft.coursePrice) > 0)) return need(pbkT("price_rate", "Price Rate"));
+    return "";
+  };
+
+  /** Build a goods line from the left-hand form (Step 2) with the automatic weight / amount calculation. */
+  const goodsLineFromForm = (draft, base = {}) => {
+    const calc = calculateGoodsLine(draft);
+    const selectedGood = dbGoods.find((g) => (g.goods_name || g.goodsName || "").trim().toUpperCase() === String(draft.goodsName || "").trim().toUpperCase());
+    const priced = priceGoodsLine({ ...calc, qtyNo: draft.qtyNo }, { exchangeRate: draft.exchangeRate, operator: draft.operator });
+    return {
+      ...base,
+      allotName: draft.allotName || "",
+      goodsId: selectedGood?.id || base.goodsId || null,
+      goodsName: draft.goodsName,
+      size: draft.size || "-",
+      brand: draft.brand || "-",
+      variety: draft.variety || "",
+      extraDetails: draft.extraDetails || "",
+      origin: draft.origin || "-",
+      hsCode: draft.hsCode || "-",
+      qualityReport: draft.qualityReport || "",
+      qtyName: draft.qtyName || "BAGS",
+      qtyNo: Number(draft.qtyNo || 0),
+      qtyKgs: Number(draft.qtyKgs || 0),
+      grossWeight: calc.grossWeight,
+      emptyKgs: Number(draft.emptyKgs || 0),
+      netWeight: calc.netWeight,
+      priceType: draft.priceType || "P/KGs",
+      divideType: draft.divideType || "D/KGs",
+      divideWeight: Number(draft.divideWeight || 1),
+      coursePrice: Number(draft.coursePrice || 0),
+      currencyType: draft.currencyType || "USD",
+      purchaseCurrency: draft.purchaseCurrency || draft.currencyType || "USD",
+      secondaryCurrency: draft.secondaryCurrency || "",
+      exchangeRate: Number(draft.exchangeRate || 1),
+      totalAmount: calc.totalAmount,
+      op: draft.operator === "/" ? "/" : "*",
+      finalAmount: priced.finalAmount
+    };
+  };
+
+  const CLEARED_GOODS_FIELDS = {
+    goodsName: "", size: "", brand: "", variety: "", extraDetails: "", hsCode: "", qtyNo: 0, qtyKgs: 0, emptyKgs: 0,
+    netWeight: "", coursePrice: 0, allotName: "", qualityReport: "", manualTotalAmount: "", manualFinalAmount: ""
+  };
+
+  /**
+   * Save the booking as a DRAFT from any step. Never transfers or posts (no ledger / payment / stock
+   * entries) — only POST /orders (new) or PATCH /orders/:id (existing). Returns true on success.
+   */
+  const saveDraftStep = async (step, { lines = goodsEntries, nextTab = null } = {}) => {
+    if (stepSavingRef.current) return false;
+    if (!validateStep1Ownership()) return false;
+    const problem = stepProblem(step, form, lines);
+    if (problem) { alert(problem); return false; }
+    stepSavingRef.current = true;
+    setStepSaving(true);
+    setSaveMessage("");
+    try {
+      const posted = isTransferred || Boolean(loadedBillSerials?.posted);
+      const nextOrderNo = savedOrderId ? String(form.purchaseOrderNo || "").trim() : "AUTO";
+      let payload = buildPurchaseOrderPayload("Pending", nextOrderNo, { entries: lines, includePending: false });
+      if (savedOrderId) {
+        if (!savedOrderVersion) throw new Error(t(lang, "purchase.booking_reload_before_edit", "Reload the saved booking before editing."));
+        // A posted booking is an accounting correction: the editor must give the reason (existing rule).
+        const editReason = posted
+          ? window.prompt(t(lang, "purchase.booking_edit_reason", "Enter the reason for this booking correction."))?.trim()
+          : `Draft saved: ${step === "booking" ? "Step 1 Booking" : step === "goods" ? "Step 2 Goods" : "Step 3 Shipping & Payment"}`;
+        if (!editReason) return false;
+        payload = { ...payload, expectedUpdatedAt: savedOrderVersion, editReason };
+        // No goods yet: save the booking header only (the server keeps the goods list empty).
+        if (!lines.length) delete payload.items;
+      } else if (["id", "purchaseOrderId", "purchaseId", "orderId", "purchaseOrderNo"].some((key) => searchParams.get(key))) {
+        throw new Error(t(lang, "purchase.booking_reload_before_edit", "Reload the saved booking before editing."));
+      }
+      const response = await fetch(savedOrderId ? `/api/erp/purchases/orders/${savedOrderId}` : "/api/erp/purchases/orders", {
+        method: savedOrderId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.ok) {
+        throw new Error(json?.error?.message || json?.error || t(lang, "purchase.wiz_err_order_save", "Purchase order failed to save."));
+      }
+      const returnedOrderId = json.data?.purchaseOrderId || savedOrderId || json.data?.id;
+      const returnedOrderNo = json.data?.purchaseOrderNo || savedOrderNo || form.purchaseOrderNo;
+      setSavedOrderId(returnedOrderId || "");
+      setSavedOrderVersion(json.data?.updatedAt || "");
+      setSavedOrderNo(returnedOrderNo || "");
+      if (returnedOrderNo) setForm((prev) => ({ ...prev, purchaseOrderNo: returnedOrderNo }));
+      setRegisterRefreshKey((key) => key + 1);
+      if (returnedOrderId && !savedOrderId) await consumeIntakeDraft(returnedOrderId);
+      setSaveMessage(t(lang, "pbk.saved_draft", "Draft saved: {no}").replace("{no}", returnedOrderNo || ""));
+      setStepNotice(t(lang, "pbk.saved_draft", "Draft saved: {no}").replace("{no}", returnedOrderNo || ""));
+      if (nextTab) {
+        setActiveTab(nextTab);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t(lang, "purchase.wiz_err_order_save", "Purchase order failed to save.");
+      setSaveMessage(msg);
+      alert(msg);
+      return false;
+    } finally {
+      stepSavingRef.current = false;
+      setStepSaving(false);
+    }
+  };
+
+  /** Step 2: put the item in the left form into the list (add, or update the row being edited). */
+  const commitPendingGoods = () => {
+    const problem = pendingGoodsProblem();
+    if (problem) { alert(problem); return null; }
+    const base = editingGoodsIndex !== null ? goodsEntries[editingGoodsIndex] || {} : {};
+    const line = goodsLineFromForm(form, base);
+    const next = editingGoodsIndex !== null
+      ? goodsEntries.map((row, idx) => (idx === editingGoodsIndex ? line : row))
+      : [...goodsEntries, line];
+    setGoodsEntries(next);
+    setEditingGoodsIndex(null);
+    setForm((prev) => ({ ...prev, ...CLEARED_GOODS_FIELDS }));
+    return next;
+  };
+  const hasPendingGoods = () => Boolean(String(form.goodsName || "").trim() || Number(form.qtyNo) > 0 || Number(form.coursePrice) > 0);
+
+  const handleStepSave = async (step, nextTab = null) => {
+    if (step === "goods" && hasPendingGoods()) {
+      const next = commitPendingGoods();
+      if (!next) return false;
+      return saveDraftStep("goods", { lines: next, nextTab });
+    }
+    return saveDraftStep(step, { nextTab });
+  };
+  const STEP_ORDER = ["booking", "goods", "shipping", "reports_tab", "report"];
+  const handleStepNext = async () => {
+    const idx = STEP_ORDER.indexOf(activeTab);
+    const nextTab = STEP_ORDER[Math.min(idx + 1, STEP_ORDER.length - 1)];
+    if (["booking", "goods", "shipping"].includes(activeTab)) return handleStepSave(activeTab, nextTab);
+    setActiveTab(nextTab);
+    return true;
+  };
 
   const handleDivideTypeChange = (e) => {
     const type = e.target.value;
@@ -2362,17 +2616,21 @@ export function PurchaseOrderWizard({
       divideType: row.divideType || "D/KGs",
       divideWeight: Number(row.divideWeight || 1),
       coursePrice: Number(row.coursePrice || 0),
-      currencyType: row.currencyType || prev.currencyType || "USD",
-      purchaseCurrency: row.purchaseCurrency || prev.purchaseCurrency || "USD",
-      secondaryCurrency: row.secondaryCurrency || prev.secondaryCurrency || "AED",
-      exchangeRate: Number(row.exchangeRate || prev.exchangeRate || 1),
-      operator: row.op || prev.operator || "*",
+      // The booking currency / FX belong to Step 1 — editing a goods row never changes them.
+      currencyType: prev.currencyType || row.currencyType || "USD",
+      purchaseCurrency: prev.purchaseCurrency || row.purchaseCurrency || "USD",
+      secondaryCurrency: prev.secondaryCurrency || row.secondaryCurrency || "AED",
+      operator: prev.operator || row.op || "*",
+      exchangeRate: Number(prev.exchangeRate || row.exchangeRate || 1),
       allotName: row.allotName || "",
-      manualTotalAmount: row.totalAmount !== undefined ? row.totalAmount : "",
-      manualFinalAmount: row.finalAmount !== undefined ? row.finalAmount : ""
+      variety: row.variety || "",
+      extraDetails: row.extraDetails || "",
+      qualityReport: row.qualityReport || "",
+      manualTotalAmount: "",
+      manualFinalAmount: ""
     }));
     setActiveTab("goods");
-    setSaveMessage(`Editing Item #${index + 1} (${row.goodsName || "Item"}). Modify values below and click "Update Item".`);
+    setSaveMessage(t(lang, "pbk.editing_item", "Editing item #{n}. Change the values and click Update Item.").replace("{n}", String(index + 1)));
   };
 
   const handleUpdateGoodsEntry = async () => {
@@ -2686,7 +2944,7 @@ export function PurchaseOrderWizard({
     }
   };
 
-  const buildPurchaseOrderPayload = (ledgerPostingStatus = "Pending", customOrderNo = null) => {
+  const buildPurchaseOrderPayload = (ledgerPostingStatus = "Pending", customOrderNo = null, { entries = goodsEntries, includePending = true } = {}) => {
     if (!savedOrderId) {
       const scope = branchBusinessScopeKey(form);
       for (const side of ["purchase", "sales"]) {
@@ -2701,9 +2959,9 @@ export function PurchaseOrderWizard({
     const usdRate = Number(form.exchangeRate || 1);
     const cleanUuid = (val) => (val && typeof val === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim()) ? val.trim() : null);
 
-    let allEntries = [...goodsEntries];
+    let allEntries = [...entries];
     const pendingGoodsName = (form.goodsName || "").trim();
-    if (pendingGoodsName && (!savedOrderId || !goodsEntries.length)) {
+    if (includePending && pendingGoodsName && (!savedOrderId || !entries.length)) {
       const calculated = calculateItemTotals(form);
       const pendingLot = {
         allotName: form.allotName || "",
@@ -2741,6 +2999,13 @@ export function PurchaseOrderWizard({
         allEntries.push(pendingLot);
       }
     }
+
+    // Converted amounts follow the booking's current exchange rate / method (set in Step 1) — the same
+    // rule the server re-applies on save (lib/purchases/booking-edit-totals.ts).
+    allEntries = allEntries.map((line) => {
+      const priced = priceGoodsLine(line, { exchangeRate: form.exchangeRate, operator: form.operator });
+      return { ...line, finalAmount: priced.finalAmount, exchangeRate: priced.exchangeRate, op: priced.op };
+    });
 
     const calculatedTotals = {
       totalGross: allEntries.reduce((sum, item) => sum + Number(item.grossWeight || 0), 0),
@@ -3762,22 +4027,38 @@ export function PurchaseOrderWizard({
 
   const headerActions = (
     <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full relative" ref={dropdownRef}>
-        {/* phones: the five steps are one swipeable row and the buttons another (they used to wrap into a block that filled the screen) */}
-        <div className="flex w-full sm:w-auto max-w-[calc(100vw-3rem)] sm:max-w-full !flex-nowrap overflow-x-auto items-center gap-0.5 bg-muted/40 p-0.5 rounded border border-border/50 sm:mr-2">
-          <button type="button" onClick={() => setActiveTab("booking")} className={`shrink-0 whitespace-nowrap py-1 px-2 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "booking" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "purchase.tab1_booking", "1 Booking")}</button>
-          <button type="button" onClick={() => { if (activeTab === "booking" && !validateStep1Ownership()) return; setActiveTab("goods"); }} className={`shrink-0 whitespace-nowrap py-1 px-2 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "goods" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "purchase.tab2_goods", "2 Goods")}</button>
-          <button type="button" onClick={() => { if (activeTab === "booking" && !validateStep1Ownership()) return; setActiveTab("shipping"); }} className={`shrink-0 whitespace-nowrap py-1 px-2 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "shipping" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "purchase.tab3_shipping_payment", "3 Shipping & Payment")}</button>
-          <button type="button" onClick={() => { if (activeTab === "booking" && !validateStep1Ownership()) return; setActiveTab("reports_tab"); }} className={`shrink-0 whitespace-nowrap py-1 px-2 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "reports_tab" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "purchase.tab4_reports", "4 Reports")}</button>
-          <button type="button" onClick={() => { if (activeTab === "booking" && !validateStep1Ownership()) return; setActiveTab("report"); }} className={`shrink-0 whitespace-nowrap py-1 px-2 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "report" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "purchase.tab5_verify", "5 Verify")}</button>
+        {/* Booking steps live in the page (PurchaseBookingStepper). Header: status + Save / Next for the current step. */}
+        <div className="flex w-full sm:w-auto max-w-[calc(100vw-3rem)] sm:max-w-full !flex-nowrap items-center gap-1.5 sm:mr-2">
+          <span
+            data-testid="pbk-status-badge"
+            className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${isTransferred || loadedBillSerials?.posted ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-amber-300 bg-amber-50 text-amber-700"}`}
+          >
+            {isTransferred || loadedBillSerials?.posted ? t(lang, "pbk.status_posted", "Posted") : t(lang, "pbk.status_draft", "Draft")}
+          </span>
+          {["booking", "goods", "shipping"].includes(activeTab) && (
+            <Button
+              type="button"
+              data-testid="pbk-header-save"
+              disabled={stepSaving}
+              onClick={() => handleStepSave(activeTab)}
+              className="flex items-center gap-1 h-8 px-3 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-sm font-bold text-[11px] rounded-lg"
+            >
+              <Save className="h-3.5 w-3.5" /> {stepSaving ? t(lang, "pbk.saving", "Saving…") : t(lang, "pbk.save", "Save")}
+            </Button>
+          )}
+          {activeTab !== "report" && (
+            <Button
+              type="button"
+              data-testid="pbk-header-next"
+              disabled={stepSaving}
+              onClick={handleStepNext}
+              className="flex items-center gap-1 h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md font-bold text-[11px] rounded-lg"
+            >
+              {t(lang, "pbk.next", "Next")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+            </Button>
+          )}
         </div>
         <div className="flex w-full sm:w-auto max-w-[calc(100vw-3rem)] sm:max-w-full !flex-nowrap sm:!flex-wrap items-center gap-1.5 overflow-x-auto sm:overflow-visible [&>*]:shrink-0">
-        <div className="flex items-center gap-2 bg-muted/50 rounded-md p-1 border border-border/50 mr-1">
-          <span className="relative flex h-2 w-2 ml-1">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-          </span>
-          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider pr-1">{t(lang, "purchase.live_badge", "Live")}</span>
-        </div>
         <div className="hidden sm:flex items-center gap-1.5 bg-background border border-input rounded-lg px-2.5 py-1 shadow-xs">
           <Search className="h-3.5 w-3.5 text-muted-foreground" />
           <input
@@ -4535,7 +4816,7 @@ export function PurchaseOrderWizard({
           </div>
         </SimpleModal>
       )}
-      {isTransferred ? (
+      {false && isTransferred ? (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5 space-y-4 animate-in fade-in duration-300">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
@@ -4619,6 +4900,35 @@ export function PurchaseOrderWizard({
             </div>
           )}
 
+          {/* Title + 5-step navigation (Booking → Goods → Shipping & Payment → Reports → Verify) */}
+          <div className="mt-2 flex flex-col gap-2">
+            {activeTab !== "reports_tab" && activeTab !== "report" && (
+              <h1 data-testid="pbk-title" className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
+                {savedOrderNo || form.purchaseOrderNo
+                  ? t(lang, "pbk.title_editing", "Editing Purchase Booking Order ({no})").replace("{no}", savedOrderNo || form.purchaseOrderNo)
+                  : t(lang, "pbk.title_new", "New Purchase Booking Order")}
+              </h1>
+            )}
+            <PurchaseBookingStepper
+              lang={lang}
+              active={activeTab}
+              completed={{
+                booking: Boolean(savedOrderId && form.paymentType && form.purchaseAccountNo),
+                goods: goodsEntries.length > 0 && Boolean(savedOrderId),
+                shipping: Boolean(savedOrderId && form.loadingDate && form.receivedDate),
+                reports_tab: Boolean(savedOrderId && (form.remarks || form.loadingReport || form.orderReportRemarks)),
+                report: Boolean(isTransferred || loadedBillSerials?.posted),
+              }}
+              onSelect={(step) => {
+                if (step === activeTab) return;
+                if (activeTab === "booking" && step !== "booking" && !validateStep1Ownership()) return;
+                setActiveTab(step);
+              }}
+            />
+            {stepNotice && ["booking", "goods", "shipping"].includes(activeTab) && (
+              <p role="status" data-testid="pbk-save-message" className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{stepNotice}</p>
+            )}
+          </div>
 
           {activeTab !== "report" && (
             activeTab === "reports_tab" ? (
@@ -4663,49 +4973,6 @@ export function PurchaseOrderWizard({
                       </div>
                     );
                   })()}
-                  {/* ================= TOP COMPANY / COUNTRY CLEARING LEDGER BANNER ================= */}
-                  <div className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5">
-                      <div className="h-12 w-12 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-                        <Building2 className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
-                            {bannerPurchaseCompany || form.purchaseAccountName || "\u2014"}
-                          </h2>
-                          <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded whitespace-nowrap">
-                            ({form.purchaseAccountNo || "\u2014"})
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                          {t(lang, "purchase.business_name_colon", "Business Name:")} {bannerPurchaseCompany || "\u2014"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-                      <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                        <span className="text-slate-400 font-semibold">{t(lang, "purchase.country", "Country")}</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">{form.branchCountry || "\u2014"}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                        <MapPin className="h-4 w-4 text-blue-500" />
-                        <span className="text-slate-400 font-semibold">{t(lang, "purchase.city", "City")}</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">{form.branchCity || "\u2014"}</span>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!bannerPurchaseAccount?.id}
-                        onClick={() => bannerPurchaseAccount?.id && window.open(`/dashboard/accounts/view?accountId=${encodeURIComponent(bannerPurchaseAccount.id)}`, "_blank", "noopener")}
-                        className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition-colors cursor-pointer"
-                      >
-                        <Building2 className="h-3.5 w-3.5 text-slate-500" />
-                        <span>{t(lang, "pbr.view_account_details", "View Account Details")}</span>
-                      </button>
-                    </div>
-                  </div>
-
                   {/* ================= MAIN 2-COLUMN WORKSPACE ================= */}
                   <div className="flex flex-col xl:flex-row gap-4 items-start w-full min-w-0">
                     {/* LEFT COLUMN: Form (Step 1 Booking or Step 2 Goods) */}
@@ -4944,7 +5211,7 @@ export function PurchaseOrderWizard({
 
                             {/* Contract No */}
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.contract_no_label", "Contract No")}</label>
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("contract_no", "Contract No.")} *</label>
                               <input
                                 type="text"
                                 value={form.purchaseContractNo || ""}
@@ -4955,7 +5222,7 @@ export function PurchaseOrderWizard({
 
                             {/* Contract / Booking Date */}
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.contract_booking_date_label", "Contract / Booking Date *")}</label>
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("contract_date", "Contract Date")} *</label>
                               <input
                                 type="date"
                                 value={form.purchaseDate || ""}
@@ -4964,159 +5231,227 @@ export function PurchaseOrderWizard({
                               />
                             </div>
 
-                            {/* Invoice / Payment Select & Ship Option (2 cols) */}
-                            <div className="grid grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.invoice_payment_select_label", "Invoice / Payment Select")}</label>
-                                <select
-                                  value={form.paymentType || ""}
-                                  onChange={(e) => setValue("paymentType", e.target.value)}
-                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9"
-                                >
-                                  <option value="">{t(lang, "common.select", "Select…")}</option>
-                                  {PAYMENT_TYPES.map((type) => (
-                                    <option key={type} value={type}>{translateOptionLabel(lang, type)}</option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div>
-                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.ship_option_label", "Ship Option")}</label>
-                                <select
-                                  value={form.shippingMode || "By Sea"}
-                                  onChange={(e) => {
-                                    const mode = e.target.value;
-                                    setValue("shippingMode", mode);
-                                    setValue("shipmentType", mode === "By Sea" ? "By Ship" : mode);
-                                  }}
-                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9"
-                                >
-                                  {LOADING_TYPES.map((type) => (
-                                    <option key={type} value={type}>{translateOptionLabel(lang, type)}</option>
-                                  ))}
-                                </select>
-                              </div>
-                            </div>
-
-                            {/* Status */}
+                            {/* Payment Condition — Step 3 inherits it (read-only there) */}
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.status_label_plain", "Status")}</label>
+                              <label className={pbkLabelCls}>{pbkT("payment_condition", "Payment Condition")} *</label>
                               <select
-                                value={form.salesStatus || "Draft"}
-                                onChange={(e) => setValue("salesStatus", e.target.value)}
-                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9"
+                                data-testid="pbk-payment-condition"
+                                value={form.paymentType || ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  // Credit never carries an advance (existing rule); other conditions keep their own fields.
+                                  setForm((prev) => ({ ...prev, paymentType: val, ...(paymentConditionKind(val) === "credit" ? { advancePercent: 0 } : {}) }));
+                                }}
+                                className={pbkFieldCls}
                               >
-                                <option value="Draft">{t(lang, "purchase.opt_draft", "Draft")}</option>
-                                <option value="Pending">{t(lang, "purchase.opt_pending", "Pending")}</option>
-                                <option value="Confirmed">{t(lang, "purchase.opt_confirmed", "Confirmed")}</option>
-                                <option value="Transferred">{t(lang, "purchase.opt_transferred", "Transferred")}</option>
+                                <option value="">{t(lang, "common.select", "Select…")}</option>
+                                {PAYMENT_TYPES.map((type) => (
+                                  <option key={type} value={type}>{paymentConditionLabel(pbkT, type)}</option>
+                                ))}
                               </select>
                             </div>
 
-                            {/* Currency & Conversion Configuration */}
-                            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-3 space-y-2.5">
-                              <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                                <ArrowRightLeft className="h-3.5 w-3.5 text-blue-600" />
-                                <span className="text-[11px] font-black uppercase tracking-wider">
-                                  {t(lang, "purchase.booking_currency_title", "Booking Currency & Conversion")}
-                                </span>
+                            {/* Send / Receive Term */}
+                            <div>
+                              <label className={pbkLabelCls}>{pbkT("send_receive_term", "Send / Receive Term")} *</label>
+                              <select
+                                data-testid="pbk-send-receive-term"
+                                value={form.sendReceiveTerm || ""}
+                                onChange={(e) => setValue("sendReceiveTerm", e.target.value)}
+                                className={pbkFieldCls}
+                              >
+                                <option value="">{t(lang, "common.select", "Select…")}</option>
+                                {SEND_RECEIVE_TERMS.map((term) => (
+                                  <option key={term} value={term}>{pbkT(`term_${term}`, term === "send_at_origin" ? "Send at Origin (Send-up)" : "Receive at Destination (Receive-up)")}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {/* Payment Country */}
+                            <div>
+                              <label className={pbkLabelCls}>{pbkT("payment_country", "Payment Country")} *</label>
+                              <SearchableSelect
+                                value={form.paymentCountry || ""}
+                                onChange={(val) => setValue("paymentCountry", val === "__ADD_NEW__" ? "" : val)}
+                                options={distinctOptions(masterCountryOptions.map((c) => c.name), [form.paymentCountry]).map((name) => ({ label: name, value: name }))}
+                                placeholder={pbkT("select_country", "Select Country")}
+                              />
+                            </div>
+
+                            {/* Ship Type + only the fields that belong to it */}
+                            <div>
+                              <label className={pbkLabelCls}>{pbkT("ship_type", "Ship Type")} *</label>
+                              <select
+                                data-testid="pbk-ship-type"
+                                value={normalizeShipType(form.shippingMode)}
+                                onChange={(e) => {
+                                  const mode = e.target.value;
+                                  setForm((prev) => ({ ...prev, shippingMode: mode, shipmentType: mode === "By Sea" ? "By Ship" : mode }));
+                                }}
+                                className={pbkFieldCls}
+                              >
+                                {LOADING_TYPES.map((type) => (
+                                  <option key={type} value={type}>{shipTypeLabel(pbkT, type)}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {normalizeShipType(form.shippingMode) === "By Sea" && (
+                              <div data-testid="pbk-transport-sea" className="rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 space-y-2.5 dark:border-amber-900/50 dark:bg-amber-950/10">
+                                <div>
+                                  <label className={pbkLabelCls}>{pbkT("container_size", "Container Size")} *</label>
+                                  <SearchableSelect
+                                    value={form.containerSize || ""}
+                                    onChange={(val) => {
+                                      if (val !== "__ADD_NEW__") return setValue("containerSize", val);
+                                      const v = window.prompt(pbkT("new_container_size", "New Container Size"))?.trim();
+                                      if (v) setValue("containerSize", v.slice(0, 80));
+                                    }}
+                                    options={distinctOptions(DEFAULT_CONTAINER_SIZES, transportOptions.containerSize, LEGACY_CONTAINER_SIZES, [form.containerSize]).map((v) => ({ label: v, value: v }))}
+                                    placeholder={pbkT("select_container_size", "Select Container Size")}
+                                    addOptionLabel={pbkT("new_container_size", "New Container Size")}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={pbkLabelCls}>{pbkT("container_name", "Container Name")} *</label>
+                                  <SearchableSelect
+                                    value={form.containerName || ""}
+                                    onChange={(val) => {
+                                      if (val !== "__ADD_NEW__") return setValue("containerName", val);
+                                      const v = window.prompt(pbkT("new_container_name", "New Container Name"))?.trim();
+                                      if (v) setValue("containerName", v.slice(0, 80));
+                                    }}
+                                    options={distinctOptions(transportOptions.containerName, [form.containerName]).map((v) => ({ label: v, value: v }))}
+                                    placeholder={pbkT("select_container_name", "Select Container Name")}
+                                    addOptionLabel={pbkT("new_container_name", "New Container Name")}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={pbkLabelCls}>{pbkT("container_qty", "Container Qty")} *</label>
+                                  <input type="number" min="1" step="1" data-testid="pbk-container-qty"
+                                    value={form.containerCount ?? ""}
+                                    onChange={(e) => setValue("containerCount", e.target.value === "" ? "" : Math.max(0, Math.floor(Number(e.target.value))))}
+                                    className={`${pbkFieldCls} font-mono`} />
+                                </div>
                               </div>
-
-                              <div className="grid grid-cols-1 gap-2 text-[11px]">
+                            )}
+                            {normalizeShipType(form.shippingMode) === "By Road" && (
+                              <div data-testid="pbk-transport-road" className="grid grid-cols-2 gap-2.5 rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 dark:border-amber-900/50 dark:bg-amber-950/10">
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                                    {t(lang, "purchase.purchase_currency", "Purchase Currency (Invoice)")}
-                                  </label>
-                                  <select
-                                    value={form.currencyType || "USD"}
-                                    onChange={(e) => {
-                                      const val = e.target.value;
-                                      setForm(prev => ({
-                                        ...prev,
-                                        currencyType: val,
-                                        purchaseCurrency: val
-                                      }));
+                                  <label className={pbkLabelCls}>{pbkT("truck_name", "Truck Name")} *</label>
+                                  <SearchableSelect
+                                    value={form.truckName || ""}
+                                    onChange={(val) => {
+                                      if (val !== "__ADD_NEW__") return setValue("truckName", val);
+                                      const v = window.prompt(pbkT("new_truck_name", "New Truck Name"))?.trim();
+                                      if (v) setValue("truckName", v.slice(0, 80));
                                     }}
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-slate-900 dark:text-slate-100 font-bold h-8 text-xs outline-none focus:border-blue-500"
+                                    options={distinctOptions(transportOptions.truckName, [form.truckName]).map((v) => ({ label: v, value: v }))}
+                                    placeholder={pbkT("select_truck_name", "Select Truck Name")}
+                                    addOptionLabel={pbkT("new_truck_name", "New Truck Name")}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={pbkLabelCls}>{pbkT("truck_qty", "Truck Qty")} *</label>
+                                  <input type="number" min="1" step="1" data-testid="pbk-truck-qty"
+                                    value={form.truckCount ?? ""}
+                                    onChange={(e) => setValue("truckCount", e.target.value === "" ? "" : Math.max(0, Math.floor(Number(e.target.value))))}
+                                    className={`${pbkFieldCls} font-mono`} />
+                                </div>
+                              </div>
+                            )}
+                            {normalizeShipType(form.shippingMode) === "By Train" && (
+                              <div data-testid="pbk-transport-train" className="rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 dark:border-amber-900/50 dark:bg-amber-950/10">
+                                <label className={pbkLabelCls}>{pbkT("train_name", "Train Name")} <span className="font-semibold text-slate-400">({pbkT("optional", "optional")})</span></label>
+                                <SearchableSelect
+                                  value={form.trainName || ""}
+                                  onChange={(val) => {
+                                    if (val !== "__ADD_NEW__") return setValue("trainName", val);
+                                    const v = window.prompt(pbkT("new_train_name", "New Train Name"))?.trim();
+                                    if (v) setValue("trainName", v.slice(0, 80));
+                                  }}
+                                  options={distinctOptions(transportOptions.trainName, [form.trainName]).map((v) => ({ label: v, value: v }))}
+                                  placeholder={pbkT("select_train_name", "Select Train Name")}
+                                  addOptionLabel={pbkT("new_train_name", "New Train Name")}
+                                />
+                              </div>
+                            )}
+                            {normalizeShipType(form.shippingMode) === "By Air" && (
+                              <div data-testid="pbk-transport-air" className="rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 dark:border-amber-900/50 dark:bg-amber-950/10">
+                                <label className={pbkLabelCls}>{pbkT("cargo_plane_name", "Cargo Plane Name")} *</label>
+                                <SearchableSelect
+                                  value={form.cargoPlaneName || ""}
+                                  onChange={(val) => {
+                                    if (val !== "__ADD_NEW__") return setValue("cargoPlaneName", val);
+                                    const v = window.prompt(pbkT("new_cargo_plane_name", "New Cargo Plane Name"))?.trim();
+                                    if (v) setValue("cargoPlaneName", v.slice(0, 80));
+                                  }}
+                                  options={distinctOptions(transportOptions.cargoPlaneName, [form.cargoPlaneName]).map((v) => ({ label: v, value: v }))}
+                                  placeholder={pbkT("select_cargo_plane_name", "Select Cargo Plane Name")}
+                                  addOptionLabel={pbkT("new_cargo_plane_name", "New Cargo Plane Name")}
+                                />
+                              </div>
+                            )}
+
+                            {/* Currency: Purchase Currency × / ÷ Exchange Rate → Final Currency */}
+                            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 space-y-2.5 dark:border-slate-800 dark:bg-slate-900/50">
+                              <div className="grid grid-cols-2 gap-2.5">
+                                <div>
+                                  <label className={pbkLabelCls}>{pbkT("purchase_currency", "Purchase Currency")} *</label>
+                                  <select
+                                    data-testid="pbk-purchase-currency"
+                                    value={form.currencyType || ""}
+                                    onChange={(e) => { const val = e.target.value; setForm((prev) => ({ ...prev, currencyType: val, purchaseCurrency: val })); }}
+                                    className={pbkFieldCls}
                                   >
-                                    {CURRENCY_OPTIONS.map(c => (
-                                      <option key={c} value={c}>{c} {c === "USD" ? "($)" : c === "AED" ? "(Dirham)" : ""}</option>
-                                    ))}
+                                    {distinctOptions(CURRENCY_OPTIONS, [form.currencyType]).map((c) => <option key={c} value={c}>{c}</option>)}
                                   </select>
                                 </div>
-
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                                    {t(lang, "purchase.final_currency", "Final / Settlement Currency")}
-                                  </label>
+                                  <label className={pbkLabelCls}>{pbkT("final_currency", "Final Currency")} *</label>
                                   <select
-                                    value={form.secondaryCurrency || "AED"}
-                                    onChange={(e) => {
-                                      const val = e.target.value;
-                                      setForm(prev => ({
-                                        ...prev,
-                                        secondaryCurrency: val,
-                                        paymentCurrency: val
-                                      }));
-                                    }}
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-slate-900 dark:text-slate-100 font-bold h-8 text-xs outline-none focus:border-blue-500"
+                                    data-testid="pbk-final-currency"
+                                    value={form.secondaryCurrency || ""}
+                                    onChange={(e) => { const val = e.target.value; setForm((prev) => ({ ...prev, secondaryCurrency: val, paymentCurrency: val })); }}
+                                    className={pbkFieldCls}
                                   >
-                                    {CURRENCY_OPTIONS.map(c => (
-                                      <option key={c} value={c}>{c} {c === "AED" ? "(Dirham)" : c === "USD" ? "($ Dollar)" : ""}</option>
-                                    ))}
+                                    <option value="">{t(lang, "common.select", "Select…")}</option>
+                                    {distinctOptions(CURRENCY_OPTIONS, [form.secondaryCurrency]).map((c) => <option key={c} value={c}>{c}</option>)}
                                   </select>
                                 </div>
-
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                                    {t(lang, "purchase.exchange_rate", "Exchange Rate")} ({form.currencyType || "USD"} → {form.secondaryCurrency || "AED"})
-                                  </label>
-                                  <div className="flex gap-1">
-                                    <input
-                                      type="number"
-                                      step="any"
-                                      value={form.exchangeRate !== undefined ? form.exchangeRate : 3.6730}
-                                      onChange={(e) => setValue("exchangeRate", Number(e.target.value))}
-                                      placeholder="3.6730"
-                                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-slate-900 dark:text-slate-100 font-mono font-bold h-8 text-xs outline-none focus:border-blue-500"
-                                    />
-                                    <select
-                                      value={form.operator || "*"}
-                                      onChange={(e) => setValue("operator", e.target.value)}
-                                      className="w-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-center text-xs font-black h-8 outline-none"
-                                    >
-                                      <option value="*">*</option>
-                                      <option value="/">/</option>
-                                    </select>
+                              </div>
+                              <div>
+                                <label className={pbkLabelCls}>
+                                  {pbkT("exchange_rate", "Exchange Rate")} * <span className="font-mono text-slate-500">({form.currencyType || "—"} → {form.secondaryCurrency || "—"})</span>
+                                </label>
+                                <div className="flex gap-1.5">
+                                  <input
+                                    type="number" step="any" min="0" data-testid="pbk-exchange-rate"
+                                    value={form.exchangeRate ?? ""}
+                                    onChange={(e) => setValue("exchangeRate", e.target.value === "" ? "" : Number(e.target.value))}
+                                    className={`${pbkFieldCls} font-mono`}
+                                  />
+                                  <div role="radiogroup" aria-label={pbkT("fx_method", "Multiply / Divide")} className="flex shrink-0 gap-1">
+                                    {[["*", pbkT("fx_multiply", "Multiply"), "×"], ["/", pbkT("fx_divide", "Divide"), "÷"]].map(([op, label, sym]) => (
+                                      <button key={op} type="button" role="radio" aria-checked={(form.operator || "*") === op} data-testid={`pbk-fx-${op === "*" ? "multiply" : "divide"}`}
+                                        onClick={() => setValue("operator", op)}
+                                        className={`h-9 rounded-lg border px-2 text-[11px] font-black ${(form.operator || "*") === op ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+                                        {sym} {label}
+                                      </button>
+                                    ))}
                                   </div>
                                 </div>
                               </div>
                             </div>
 
-                            {/* Remarks / Terms */}
-                            <div>
-                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.booking_remarks_terms_label", "Booking Remarks / Terms")}</label>
-                              <textarea
-                                rows={2}
-                                value={form.remarks || ""}
-                                onChange={(e) => setValue("remarks", e.target.value)}
-                                placeholder={t(lang, "purchase.booking_remarks_placeholder", "Write booking terms, payment notes, invoice note, or shipping instruction...")}
-                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 text-xs resize-none leading-relaxed"
-                              />
-                            </div>
-
-                            {/* Primary Next Button (Solid Orange) */}
-                            <div className="pt-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (validateStep1Ownership()) {
-                                    setActiveTab("goods");
-                                  }
-                                }}
-                                className="w-full h-10 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md shadow-orange-500/20 transition-all cursor-pointer"
-                              >
-                                <span>{t(lang, "purchase.next_word", "Next")}</span>
-                                <ArrowRight className="h-4 w-4" />
+                            <div className="pt-1 grid grid-cols-2 gap-2">
+                              <button type="button" data-testid="pbk-step1-save" disabled={stepSaving} onClick={() => handleStepSave("booking")}
+                                className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
+                                <Save className="h-4 w-4" /> {stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
+                              </button>
+                              <button type="button" data-testid="pbk-step1-next" disabled={stepSaving} onClick={() => handleStepSave("booking", "goods")}
+                                className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
+                                {pbkT("next", "Next")} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                               </button>
                             </div>
                           </div>
@@ -5140,38 +5475,17 @@ export function PurchaseOrderWizard({
                           </div>
 
                           <div className="space-y-3">
-                            {/* Manual Net KGs Input */}
-                            <div>
-                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.net_kgs_weight", "Net KGs (Weight)")}</label>
-                              <input
-                                type="number"
-                                value={form.netWeight !== undefined && form.netWeight !== "" ? form.netWeight : ""}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setValue("netWeight", val === "" ? "" : Number(val));
-                                  setValue("manualTotalAmount", "");
-                                  setValue("manualFinalAmount", "");
-                                }}
-                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 text-xs h-9 font-mono font-bold"
-                                placeholder="4990"
-                              />
-                            </div>
-
                             {/* Origin Country */}
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.f_origin_country", "Origin Country")}</label>
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("origin_country", "Origin Country")} *</label>
                               <select
+                                data-testid="pbk-origin"
                                 value={form.origin || ""}
                                 onChange={(e) => setValue("origin", e.target.value)}
                                 className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 text-xs h-9 font-semibold"
                               >
                                 <option value="">{t(lang, "purchase.select_origin", "Select Origin")}</option>
-                                {Array.from(new Set([
-                                  "United Arab Emirates", "Iran", "USA", "Vietnam", "Pakistan", "India", "Afghanistan", "China", "Turkey",
-                                  ...allCountries.map(c => c.name).filter(Boolean),
-                                  ...transitCountryOptions.map(c => c.name).filter(Boolean),
-                                  form.origin
-                                ].filter(Boolean))).sort().map(c => (
+                                {distinctOptions(masterCountryOptions.map((c) => c.name), [form.origin]).map((c) => (
                                   <option key={c} value={c}>{c}</option>
                                 ))}
                               </select>
@@ -5427,7 +5741,7 @@ export function PurchaseOrderWizard({
                             {/* Qty Name & Quantity No */}
                             <div className="grid grid-cols-2 gap-2.5">
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.qty_name_label", "Qty Name")}</label>
+                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("qty_name", "Quantity Name")} *</label>
                                 <SearchableSelect
                                   value={form.qtyName || "BAGS"}
                                   onChange={(val) => {
@@ -5447,7 +5761,7 @@ export function PurchaseOrderWizard({
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.quantity_no", "Quantity No")}</label>
+                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("qty_no", "Quantity No.")} *</label>
                                 <input
                                   type="number"
                                   value={form.qtyNo || ""}
@@ -5469,7 +5783,7 @@ export function PurchaseOrderWizard({
                             {/* 1 Qty KGS & 1 Empty KGS */}
                             <div className="grid grid-cols-2 gap-2.5">
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.qty_kgs_1", "1 Qty KGS")}</label>
+                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("qty_kgs", "Weight per Quantity (KG)")}</label>
                                 <input
                                   type="number"
                                   value={form.qtyKgs || ""}
@@ -5487,7 +5801,7 @@ export function PurchaseOrderWizard({
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.empty_kgs_1", "1 Empty KGS")}</label>
+                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("empty_kgs", "Empty / Bardana Weight per Qty (KG)")}</label>
                                 <input
                                   type="number"
                                   value={form.emptyKgs || ""}
@@ -5539,17 +5853,19 @@ export function PurchaseOrderWizard({
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.price_type", "Price Type")}</label>
                                 <select
+                                  data-testid="pbk-price-type"
                                   value={form.priceType || "P/KGs"}
                                   onChange={(e) => setValue("priceType", e.target.value)}
-                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9"
+                                  className={pbkFieldCls}
                                 >
-                                  <option value="P/KGs">{t(lang, "purchase.opt_price_per_kg", "Price / Kg")}</option>
-                                  <option value="P/LBs">{t(lang, "purchase.opt_price_per_lb", "Price / Lb")}</option>
+                                  {PRICE_TYPES.map((pt) => (
+                                    <option key={pt} value={pt}>{priceTypeLabel(pbkT, pt, translateOptionLabel(lang, form.qtyName || ""))}</option>
+                                  ))}
                                 </select>
                               </div>
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                  {t(lang, "purchase.price_rate_c1", "Price Rate (C1)")} ({form.currencyType || "USD"})
+                                  {pbkT("price_rate", "Price Rate")} ({form.currencyType || "—"}) *
                                 </label>
                                 <input
                                   type="number"
@@ -5577,128 +5893,40 @@ export function PurchaseOrderWizard({
                               />
                             </div>
 
-                            {/* PURCHASE CURRENCY & CONVERSION Box */}
-                            <div className="rounded-xl border border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-2.5">
-                              <h4 className="text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-                                {t(lang, "purchase.purchase_currency_conversion", "Purchase Currency & Conversion")}
-                              </h4>
-                              <div className="grid grid-cols-2 gap-2.5">
-                                <div>
-                                  <label className="block text-[11px] font-bold text-emerald-700 dark:text-emerald-400 mb-1">
-                                    {t(lang, "purchase.pricing_currency", "Pricing Currency")}
-                                  </label>
-                                  <select
-                                    value={form.currencyType || "USD"}
-                                    onChange={(e) => {
-                                      const val = e.target.value;
-                                      setForm(prev => ({ ...prev, currencyType: val, purchaseCurrency: val }));
-                                    }}
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-900 dark:text-slate-100 font-bold text-xs h-8 outline-none focus:border-emerald-500"
-                                  >
-                                    {CURRENCY_OPTIONS.map(c => <option key={c} value={c}>{c} {c === "USD" ? "($)" : c === "AED" ? "(Dirham)" : ""}</option>)}
-                                  </select>
+                            {/* Automatic calculation for the item in the form (read-only) */}
+                            <div data-testid="pbk-line-preview" className="grid grid-cols-4 gap-1 rounded-xl border border-emerald-200 bg-emerald-50/50 p-2 text-center text-[11px] dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                              {[
+                                [pbkT("col_gw", "G.W"), currentLineCalc.grossWeight.toLocaleString("en-US", { maximumFractionDigits: 2 })],
+                                [pbkT("col_nw", "N.W"), currentLineCalc.netWeight.toLocaleString("en-US", { maximumFractionDigits: 2 })],
+                                [pbkT("col_mt", "MT"), currentLineCalc.mt.toLocaleString("en-US", { maximumFractionDigits: 3 })],
+                                [`${pbkT("col_purchase_amount", "Purchase Amount")}`, `${currentLineCalc.totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+                              ].map(([label, value]) => (
+                                <div key={label} className="min-w-0">
+                                  <div className="truncate font-semibold text-slate-500">{label}</div>
+                                  <div className="truncate font-mono font-black text-slate-900 dark:text-slate-100">{value}</div>
                                 </div>
-                                <div>
-                                  <label className="block text-[11px] font-bold text-emerald-700 dark:text-emerald-400 mb-1">
-                                    {t(lang, "purchase.exchange_rate_to", "Exchange Rate to")} {form.secondaryCurrency || "AED"}
-                                  </label>
-                                  <div className="flex gap-1">
-                                    <input
-                                      type="number"
-                                      step="any"
-                                      value={form.exchangeRate !== undefined ? form.exchangeRate : 1}
-                                      onChange={(e) => {
-                                        setValue("exchangeRate", Number(e.target.value));
-                                        setValue("manualFinalAmount", "");
-                                      }}
-                                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-900 dark:text-slate-100 font-mono font-bold text-xs h-8 outline-none focus:border-emerald-500"
-                                    />
-                                    <select
-                                      value={form.operator || "*"}
-                                      onChange={(e) => {
-                                        setValue("operator", e.target.value);
-                                        setValue("manualFinalAmount", "");
-                                      }}
-                                      className="w-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-center text-xs font-black h-8 outline-none"
-                                    >
-                                      <option value="*">*</option>
-                                      <option value="/">/</option>
-                                    </select>
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2.5">
-                                <div>
-                                  <label className="block text-[11px] font-bold text-emerald-700 dark:text-emerald-400 mb-1">
-                                    {t(lang, "purchase.th_amount", "Amount")} ({form.currencyType || "USD"})
-                                  </label>
-                                  <input
-                                    type="number"
-                                    value={form.manualTotalAmount !== undefined && form.manualTotalAmount !== "" ? form.manualTotalAmount : currentItemTotals.totalAmount}
-                                    onChange={(e) => setValue("manualTotalAmount", e.target.value === "" ? "" : Number(e.target.value))}
-                                    placeholder={(Number(currentItemTotals?.totalAmount) || 0).toFixed(2)}
-                                    className="w-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg px-2 py-1 text-slate-900 dark:text-slate-100 font-mono font-bold text-xs h-8 outline-none focus:border-emerald-500"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-bold text-emerald-700 dark:text-emerald-400 mb-1">
-                                    {t(lang, "purchase.th_final", "Final")} ({form.secondaryCurrency || "AED"})
-                                  </label>
-                                  <input
-                                    type="number"
-                                    value={form.manualFinalAmount !== undefined && form.manualFinalAmount !== "" ? form.manualFinalAmount : currentItemTotals.finalAmount}
-                                    onChange={(e) => setValue("manualFinalAmount", e.target.value === "" ? "" : Number(e.target.value))}
-                                    placeholder={(Number(currentItemTotals?.finalAmount) || 0).toFixed(2)}
-                                    className="w-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg px-2 py-1 text-emerald-700 dark:text-emerald-400 font-mono font-black text-xs h-8 outline-none focus:border-emerald-500"
-                                  />
-                                </div>
-                              </div>
+                              ))}
                             </div>
 
-                            {/* Add / Update Item Button */}
-                            <div className="pt-2 flex gap-2">
+                            <div className="pt-1 grid grid-cols-3 gap-2">
                               {editingGoodsIndex !== null ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={handleCancelEditGoodsEntry}
-                                    className="flex-1 h-9 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
-                                  >
-                                    {t(lang, "common.cancel", "Cancel")}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={handleUpdateGoodsEntry}
-                                    className="flex-1 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-sm"
-                                  >
-                                    {t(lang, "purchase.update_item_check", "✓ Update Item")}
-                                  </button>
-                                </>
+                                <button type="button" data-testid="pbk-cancel-edit" onClick={handleCancelEditGoodsEntry}
+                                  className="h-10 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                                  {t(lang, "common.cancel", "Cancel")}
+                                </button>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={handleAddGoodsEntry}
-                                  className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1.5 cursor-pointer"
-                                >
-                                  {t(lang, "purchase.add_item_to_list", "+ Add Item to List")}
+                                <button type="button" data-testid="pbk-add-item" onClick={() => { if (commitPendingGoods()) setStepNotice(pbkT("item_added", "Item added to the list.")); }}
+                                  className="h-10 rounded-xl border border-blue-300 bg-white text-blue-700 font-black text-[11px] hover:bg-blue-50 flex items-center justify-center gap-1 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-300">
+                                  <span aria-hidden="true">⊕</span> {pbkT("add_item", "Add Item to List")}
                                 </button>
                               )}
-                            </div>
-
-                            <div className="pt-1 flex gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("booking")}
-                                className="flex-1 h-9 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                              >
-                                {t(lang, "common.back", "Back")}
+                              <button type="button" data-testid="pbk-save-item" disabled={stepSaving} onClick={() => handleStepSave("goods")}
+                                className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm disabled:opacity-60">
+                                <Save className="h-3.5 w-3.5" /> {editingGoodsIndex !== null ? pbkT("update_item", "Update Item") : pbkT("save_item", "Save Item")}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("shipping")}
-                                className="flex-1 h-9 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1 shadow-md shadow-orange-500/20 transition-all cursor-pointer"
-                              >
-                                {t(lang, "purchase.next_other_details", "Next: Other Details →")}
+                              <button type="button" data-testid="pbk-step2-next" disabled={stepSaving} onClick={() => handleStepSave("goods", "shipping")}
+                                className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm disabled:opacity-60">
+                                {pbkT("next", "Next")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                               </button>
                             </div>
                           </div>
@@ -5723,300 +5951,184 @@ export function PurchaseOrderWizard({
                           </div>
 
                           <div className="space-y-3">
-                            {/* Shipping Mode */}
-                            <div>
-                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.shipping_mode_label", "Shipping Mode")}</label>
-                              <select
-                                value={form.shippingMode || "By Sea"}
-                                onChange={(e) => {
-                                  const mode = e.target.value;
-                                  setValue("shippingMode", mode);
-                                  setValue("shipmentType", mode === "By Sea" ? "By Ship" : mode);
+                            {/* A. PAYMENT TERMS — condition comes from Step 1 (read-only here) */}
+                            {(() => {
+                              const kind = paymentConditionKind(form.paymentType);
+                              const adv = advanceSplit(stepTotals, form.advancePercent);
+                              const pc = form.currencyType || "";
+                              const fc = form.secondaryCurrency || "";
+                              const fmt = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                              const dateField = (key, label, testId) => (
+                                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-center gap-2">
+                                  <label htmlFor={`pbk-${key}`} className="text-[11px] font-bold text-slate-700 dark:text-slate-300">{label} *</label>
+                                  <input id={`pbk-${key}`} type="date" data-testid={testId} value={form[key] || ""} onChange={(e) => setValue(key, e.target.value)} className={pbkFieldCls} />
+                                </div>
+                              );
+                              return (
+                                <section data-testid="pbk-payment-terms" className="rounded-xl border border-blue-200 bg-blue-50/40 p-3 space-y-2.5 dark:border-blue-900/50 dark:bg-blue-950/10">
+                                  <h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-200">
+                                    <CreditCard className="h-4 w-4" /> {pbkT("payment_terms", "Payment Terms")}
+                                  </h4>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-black text-slate-800 dark:text-slate-100">{pbkT("payment_condition", "Payment Condition")}</span>
+                                    <span data-testid="pbk-step3-condition" className="rounded-lg border border-blue-200 bg-blue-100 px-3 py-1 text-sm font-black text-blue-900 dark:border-blue-800 dark:bg-blue-900/40 dark:text-blue-100">
+                                      {paymentConditionLabel(pbkT, form.paymentType)}
+                                    </span>
+                                  </div>
+                                  {kind === "none" && (
+                                    <p className="text-[11px] font-semibold text-amber-700">{pbkT("condition_missing", "Select the Payment Condition in Step 1 — Booking.")}</p>
+                                  )}
+                                  {kind === "advance" && (
+                                    <div data-testid="pbk-terms-advance" className="space-y-2">
+                                      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-center gap-2">
+                                        <label htmlFor="pbk-advancePercent" className="text-[11px] font-bold text-slate-700 dark:text-slate-300">{pbkT("advance_percent", "Advance %")} *</label>
+                                        <input id="pbk-advancePercent" type="number" min="0" max="100" step="any" data-testid="pbk-advance-percent"
+                                          value={form.advancePercent ?? ""}
+                                          onChange={(e) => setValue("advancePercent", e.target.value === "" ? null : Math.min(100, Math.max(0, Number(e.target.value))))}
+                                          className={`${pbkFieldCls} font-mono`} />
+                                      </div>
+                                      {dateField("advancePaymentDate", pbkT("advance_payment_date", "Advance Payment Date"), "pbk-advance-date")}
+                                      {dateField("paymentDate", pbkT("remaining_payment_date", "Remaining Payment Date"), "pbk-remaining-date")}
+                                      <dl data-testid="pbk-advance-amounts" className="grid grid-cols-2 gap-1.5 rounded-lg bg-white/70 p-2 text-[11px] dark:bg-slate-900/60">
+                                        <dt className="font-semibold text-slate-500">{pbkT("advance_amount_purchase", "Advance Amount")}</dt>
+                                        <dd className="text-end font-mono font-black">{fmt(adv.advancePurchase)} {pc}</dd>
+                                        <dt className="font-semibold text-slate-500">{pbkT("advance_amount_final", "Advance Amount (Final)")}</dt>
+                                        <dd className="text-end font-mono font-black">{fmt(adv.advanceFinal)} {fc}</dd>
+                                        <dt className="font-semibold text-slate-500">{pbkT("remaining_amount", "Remaining Amount")}</dt>
+                                        <dd className="text-end font-mono font-black">{fmt(adv.remainingPurchase)} {pc} · {fmt(adv.remainingFinal)} {fc}</dd>
+                                      </dl>
+                                    </div>
+                                  )}
+                                  {kind === "endorse" && (
+                                    <div data-testid="pbk-terms-endorse" className="space-y-2">
+                                      {dateField("endorseDate", pbkT("endorse_date", "Endorse Date"), "pbk-endorse-date")}
+                                      {dateField("paymentDate", pbkT("remaining_payment_date", "Remaining Payment Date"), "pbk-remaining-date")}
+                                    </div>
+                                  )}
+                                  {(kind === "credit" || kind === "due") && (
+                                    <div data-testid="pbk-terms-credit" className="space-y-2">
+                                      {dateField("paymentDate", pbkT("payment_due_date", "Payment Due Date"), "pbk-due-date")}
+                                    </div>
+                                  )}
+                                </section>
+                              );
+                            })()}
+
+                            {/* B. LOADING DETAILS — ports / borders follow the country and the Step 1 ship type */}
+                            <section data-testid="pbk-loading-details" className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-2 dark:border-amber-900/50 dark:bg-amber-950/10">
+                              <h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
+                                <Ship className="h-4 w-4" /> {pbkT("loading_details", "Loading Details")}
+                              </h4>
+                              <BookingRouteFields
+                                side="loading"
+                                testId="purchase-booking-loading-route"
+                                className="space-y-2"
+                                shippingMode={form.shippingMode || "By Sea"}
+                                countryLabel={`${pbkT("loading_country", "Loading Country")} *`}
+                                value={{
+                                  countryId: form.loadingCountryId || "",
+                                  countryName: form.loadingCountry || "",
+                                  locationId: form.loadingLocationId || "",
+                                  locationName: form.loadingPort || form.airportName || form.loadingBorder || ""
                                 }}
-                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-bold outline-none focus:border-blue-500 text-xs h-9"
-                              >
-                                {LOADING_TYPES.map((type) => (
-                                  <option key={type} value={type}>{translateOptionLabel(lang, type)}</option>
-                                ))}
-                              </select>
-                            </div>
-
-                            {/* Loading / Departure Section */}
-                            <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 dark:border-amber-900/50 dark:bg-amber-950/10 space-y-2.5">
-                              <div className="flex items-center gap-2 border-b border-amber-100 pb-1.5 dark:border-amber-900/40">
-                                <span className="h-2 w-2 rounded-full bg-amber-500" />
-                                <h5 className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">{t(lang, "purchase.loading_departure_title", "Loading / Departure")}</h5>
-                              </div>
-                              <div className="space-y-2">
-                                <BookingRouteFields
-                                  side="loading"
-                                  testId="purchase-booking-loading-route"
-                                  className="space-y-2"
-                                  shippingMode={form.shippingMode || "By Sea"}
-                                  countryLabel={t(lang, "purchase.loading_country_label", "1. Loading Country")}
-                                  value={{
-                                    countryId: form.loadingCountryId || "",
-                                    countryName: form.loadingCountry || form.originCountry || "",
-                                    locationId: form.loadingLocationId || "",
-                                    locationName: form.loadingPort || form.airportName || form.loadingBorder || ""
-                                  }}
-                                  onChange={(leg) => setForm((prev) => {
-                                    const mode = prev.shippingMode || "By Sea";
-                                    const countryChanged = (prev.loadingCountry || prev.originCountry || "") !== leg.countryName;
-                                    return {
-                                      ...prev,
-                                      loadingCountryId: leg.countryId,
-                                      loadingCountry: leg.countryName,
-                                      ...(countryChanged ? { originCountry: leg.countryName, origin: leg.countryName } : {}),
-                                      loadingLocationId: leg.locationId,
-                                      loadingPort: leg.locationName,
-                                      loadingLocation: leg.locationName,
-                                      ...(mode === "By Air" ? { airportName: leg.locationName } : {}),
-                                      ...(mode === "By Road" ? { loadingBorder: leg.locationName } : {})
-                                    };
-                                  })}
-                                />
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.loading_date_label", "3. Loading Date")}</label>
-                                  <input
-                                    type="date"
-                                    value={form.loadingDate || ""}
-                                    onChange={(e) => setValue("loadingDate", e.target.value)}
-                                    className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Receiving / Arrival Section */}
-                            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/10 space-y-2.5">
-                              <div className="flex items-center gap-2 border-b border-emerald-100 pb-1.5 dark:border-emerald-900/40">
-                                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                                <h5 className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">{t(lang, "purchase.receiving_arrival_title", "Receiving / Arrival")}</h5>
-                              </div>
-                              <div className="space-y-2">
-                                <BookingRouteFields
-                                  side="receiving"
-                                  testId="purchase-booking-receiving-route"
-                                  className="space-y-2"
-                                  shippingMode={form.shippingMode || "By Sea"}
-                                  countryLabel={t(lang, "purchase.receiving_country_label", "1. Receiving Country")}
-                                  value={{
-                                    countryId: form.receivedCountryId || "",
-                                    countryName: form.receivingCountry || form.destinationCountry || form.receivedCountry || "",
-                                    locationId: form.receivedLocationId || "",
-                                    locationName: form.receivingPort || form.destinationPort || form.receivedPort || ""
-                                  }}
-                                  onChange={(leg) => setForm((prev) => {
-                                    const mode = prev.shippingMode || "By Sea";
-                                    return {
-                                      ...prev,
-                                      receivedCountryId: leg.countryId,
-                                      receivingCountry: leg.countryName,
-                                      receivedCountry: leg.countryName,
-                                      destinationCountry: leg.countryName,
-                                      receivedLocationId: leg.locationId,
-                                      receivingPort: leg.locationName,
-                                      destinationPort: leg.locationName,
-                                      receivedPort: leg.locationName,
-                                      receivedPortName: leg.locationName,
-                                      ...(mode === "By Air" ? { destinationAirportName: leg.locationName } : {}),
-                                      ...(mode === "By Road" ? { receivingBorder: leg.locationName } : {})
-                                    };
-                                  })}
-                                />
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.receiving_date_label", "3. Receiving Date")}</label>
-                                  <input
-                                    type="date"
-                                    value={form.receivedDate || ""}
-                                    onChange={(e) => setValue("receivedDate", e.target.value)}
-                                    className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Destination Branch (Country-to-Country Purchase) */}
-                            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/10 space-y-2.5">
-                              <div className="flex items-center gap-2 border-b border-emerald-100 pb-1.5 dark:border-emerald-900/40">
-                                <div className="grid h-6 w-6 place-items-center rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                                  <Globe2 className="h-3.5 w-3.5" />
-                                </div>
-                                <div>
-                                  <h5 className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                                    {t(lang, "ctransfer.destination", "Destination Country / Branch")}
-                                  </h5>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                    {t(lang, "ctransfer.subtitle", "Purchase orders scoped for transfer from a source country/branch to a destination country/branch.")}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                    {t(lang, "purchase.destination_country_colon", "Destination Country:")}
-                                  </label>
-                                  <select
-                                    value={form.destCountryId || ""}
-                                    onChange={(e) => setForm(p => ({ ...p, destCountryId: e.target.value, destCountryBranchId: "", destCityBranchId: "" }))}
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
-                                  >
-                                    <option value="">{t(lang, "purchase.select_country_ellipsis", "Select Country...")}</option>
-                                    {(allCountries.length ? allCountries : countries).map((c) => (
-                                      <option key={c.id} value={c.id}>{c.name}</option>
-                                    ))}
-                                  </select>
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                    {t(lang, "common.branch", "Main Branch")}
-                                  </label>
-                                  <select
-                                    value={form.destCountryBranchId || ""}
-                                    onChange={(e) => setForm(p => ({ ...p, destCountryBranchId: e.target.value, destCityBranchId: "" }))}
-                                    disabled={!form.destCountryId}
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 disabled:opacity-50"
-                                  >
-                                    <option value="">{t(lang, "purchase.select_branch_ellipsis", "Select Branch...")}</option>
-                                    {destMainBranches.map((b) => (
-                                      <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
-                                    ))}
-                                  </select>
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                    {t(lang, "common.branch", "City Branch")}
-                                  </label>
-                                  <select
-                                    value={form.destCityBranchId || ""}
-                                    onChange={(e) => setForm(p => ({ ...p, destCityBranchId: e.target.value }))}
-                                    disabled={!form.destCountryId}
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 disabled:opacity-50"
-                                  >
-                                    <option value="">{t(lang, "purchase.select_city_branch_ellipsis", "Select City Branch...")}</option>
-                                    {destCityBranches.map((b) => (
-                                      <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
-                                    ))}
-                                  </select>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Advance & Payment Terms */}
-                            <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3 dark:border-blue-900/50 dark:bg-blue-950/10 space-y-2.5">
-                              <div className="flex items-center gap-2 border-b border-blue-100 pb-1.5 dark:border-blue-900/40">
-                                <CreditCard className="h-3.5 w-3.5 text-blue-600" />
-                                <h5 className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">{t(lang, "purchase.payment_terms_title", "Advance & Payment Terms")}</h5>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.payment_type_label", "Payment Type")}</label>
-                                  <select
-                                    value={form.paymentType || ""}
-                                    onChange={(e) => {
-                                      const val = e.target.value;
-                                      setValue("paymentType", val);
-                                      if (String(val).toLowerCase().includes("credit") || String(val).toLowerCase().includes("cash")) {
-                                        setValue("advancePercent", 0);
-                                      }
-                                    }}
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
-                                  >
-                                    <option value="">{t(lang, "common.select", "Select…")}</option>
-                                    {PAYMENT_TYPES.map((p) => <option key={p} value={p}>{translateOptionLabel(lang, p)}</option>)}
-                                  </select>
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.advance_percentage_label", "Advance %")}</label>
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    disabled={String(form.paymentType || "").toLowerCase().includes("credit") || String(form.paymentType || "").toLowerCase().includes("cash")}
-                                    value={(String(form.paymentType || "").toLowerCase().includes("credit") || String(form.paymentType || "").toLowerCase().includes("cash")) ? 0 : (form.advancePercent ?? "")}
-                                    onChange={(e) => setValue("advancePercent", e.target.value ? Number(e.target.value) : null)}
-                                    placeholder="10"
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 font-mono disabled:opacity-50 disabled:cursor-not-allowed"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.advance_payment_date_label", "Advance Date")}</label>
-                                  <input
-                                    type="date"
-                                    value={form.advancePaymentDate || ""}
-                                    onChange={(e) => setValue("advancePaymentDate", e.target.value)}
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.final_payment_date_label", "Final Payment Date")}</label>
-                                  <input
-                                    type="date"
-                                    value={form.paymentDate || ""}
-                                    onChange={(e) => setValue("paymentDate", e.target.value)}
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Transport & Container Details */}
-                            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-3 space-y-2">
-                              <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
-                                <Truck className="h-3.5 w-3.5 text-blue-600" />
-                                <span className="text-[11px] font-black uppercase tracking-wider">{t(lang, "purchase.transport_container_title", "Transport & Container")}</span>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">{t(lang, "purchase.container_numbers_label", "Container No")}</label>
-                                  <input
-                                    type="text"
-                                    value={form.containerNumbers || ""}
-                                    onChange={(e) => setValue("containerNumbers", e.target.value)}
-                                    placeholder="WHLU-982341-0"
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 font-mono uppercase"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">{t(lang, "purchase.container_size_type_label", "Size / Type")}</label>
-                                  <select
-                                    value={form.containerSize || "40 FT"}
-                                    onChange={(e) => setValue("containerSize", e.target.value)}
-                                    className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
-                                  >
-                                    {CONTAINER_TYPES.map((t2) => <option key={t2} value={t2}>{translateOptionLabel(lang, t2)}</option>)}
-                                  </select>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Remarks & Narration */}
-                            <div>
-                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.remarks_narration_title", "Remarks & Narration")}</label>
-                              <textarea
-                                rows={2}
-                                value={form.remarks || ""}
-                                onChange={(e) => setValue("remarks", e.target.value)}
-                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 resize-none leading-relaxed"
-                                placeholder={t(lang, "purchase.others_remarks_placeholder", "Add any remarks or narration here...")}
+                                onChange={(leg) => setForm((prev) => {
+                                  const mode = normalizeShipType(prev.shippingMode);
+                                  return {
+                                    ...prev,
+                                    loadingCountryId: leg.countryId,
+                                    loadingCountry: leg.countryName,
+                                    loadingLocationId: leg.locationId,
+                                    loadingPort: leg.locationName,
+                                    loadingLocation: leg.locationName,
+                                    ...(mode === "By Air" ? { airportName: leg.locationName } : {}),
+                                    ...(mode === "By Road" ? { loadingBorder: leg.locationName } : {})
+                                  };
+                                })}
                               />
-                            </div>
+                              <div>
+                                <label htmlFor="pbk-loadingDate" className={pbkLabelCls}>{pbkT("loading_date", "Loading Date")} *</label>
+                                <input id="pbk-loadingDate" type="date" data-testid="pbk-loading-date" value={form.loadingDate || ""} onChange={(e) => setValue("loadingDate", e.target.value)} className={pbkFieldCls} />
+                              </div>
+                            </section>
 
-                            <div className="pt-2 flex gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("goods")}
-                                className="flex-1 h-9 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                              >
-                                {t(lang, "purchase.back_colon_goods", "← Back: Goods")}
+                            {/* C. RECEIVING DETAILS */}
+                            <section data-testid="pbk-receiving-details" className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-2 dark:border-emerald-900/50 dark:bg-emerald-950/10">
+                              <h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-200">
+                                <MapPin className="h-4 w-4" /> {pbkT("receiving_details", "Receiving Details")}
+                              </h4>
+                              <BookingRouteFields
+                                side="receiving"
+                                testId="purchase-booking-receiving-route"
+                                className="space-y-2"
+                                shippingMode={form.shippingMode || "By Sea"}
+                                countryLabel={`${pbkT("receiving_country", "Receiving Country")} *`}
+                                value={{
+                                  countryId: form.receivedCountryId || "",
+                                  countryName: form.receivingCountry || form.destinationCountry || form.receivedCountry || "",
+                                  locationId: form.receivedLocationId || "",
+                                  locationName: form.receivingPort || form.destinationPort || form.receivedPort || ""
+                                }}
+                                onChange={(leg) => setForm((prev) => {
+                                  const mode = normalizeShipType(prev.shippingMode);
+                                  return {
+                                    ...prev,
+                                    receivedCountryId: leg.countryId,
+                                    receivingCountry: leg.countryName,
+                                    receivedCountry: leg.countryName,
+                                    destinationCountry: leg.countryName,
+                                    receivedLocationId: leg.locationId,
+                                    receivingPort: leg.locationName,
+                                    destinationPort: leg.locationName,
+                                    receivedPort: leg.locationName,
+                                    receivedPortName: leg.locationName,
+                                    ...(mode === "By Air" ? { destinationAirportName: leg.locationName } : {}),
+                                    ...(mode === "By Road" ? { receivingBorder: leg.locationName } : {})
+                                  };
+                                })}
+                              />
+                              <div>
+                                <label htmlFor="pbk-receivedDate" className={pbkLabelCls}>{pbkT("receiving_date", "Receiving Date")} *</label>
+                                <input id="pbk-receivedDate" type="date" data-testid="pbk-receiving-date" value={form.receivedDate || ""} onChange={(e) => setValue("receivedDate", e.target.value)} className={pbkFieldCls} />
+                              </div>
+                              {/* Country-to-Country purchase: optional receiving branch (kept from the previous Step 3). */}
+                              <details className="group rounded-lg border border-emerald-200 bg-white/70 dark:border-emerald-900/50 dark:bg-slate-900/50" open={Boolean(form.destCountryId)}>
+                                <summary className="cursor-pointer list-none px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 [&::-webkit-details-marker]:hidden">
+                                  {pbkT("receiving_branch_optional", "Receiving Branch (optional)")}
+                                </summary>
+                                <div className="grid grid-cols-1 gap-2 px-2.5 pb-2.5 sm:grid-cols-3">
+                                  <select aria-label={t(lang, "purchase.destination_country_colon", "Destination Country:")}
+                                    value={form.destCountryId || ""}
+                                    onChange={(e) => setForm((p) => ({ ...p, destCountryId: e.target.value, destCountryBranchId: "", destCityBranchId: "" }))}
+                                    className={pbkFieldCls}>
+                                    <option value="">{t(lang, "purchase.select_country_ellipsis", "Select Country...")}</option>
+                                    {(allCountries.length ? allCountries : countries).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                  </select>
+                                  <select aria-label={t(lang, "purchase.select_branch_ellipsis", "Select Branch...")}
+                                    value={form.destCountryBranchId || ""} disabled={!form.destCountryId}
+                                    onChange={(e) => setForm((p) => ({ ...p, destCountryBranchId: e.target.value, destCityBranchId: "" }))}
+                                    className={`${pbkFieldCls} disabled:opacity-50`}>
+                                    <option value="">{t(lang, "purchase.select_branch_ellipsis", "Select Branch...")}</option>
+                                    {destMainBranches.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}
+                                  </select>
+                                  <select aria-label={t(lang, "purchase.select_city_branch_ellipsis", "Select City Branch...")}
+                                    value={form.destCityBranchId || ""} disabled={!form.destCountryId}
+                                    onChange={(e) => setForm((p) => ({ ...p, destCityBranchId: e.target.value }))}
+                                    className={`${pbkFieldCls} disabled:opacity-50`}>
+                                    <option value="">{t(lang, "purchase.select_city_branch_ellipsis", "Select City Branch...")}</option>
+                                    {destCityBranches.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}
+                                  </select>
+                                </div>
+                              </details>
+                            </section>
+
+                            <div className="pt-1 grid grid-cols-2 gap-2">
+                              <button type="button" data-testid="pbk-step3-save" disabled={stepSaving} onClick={() => handleStepSave("shipping")}
+                                className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
+                                <Save className="h-4 w-4" /> {stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("reports_tab")}
-                                className="flex-1 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-colors"
-                              >
-                                {t(lang, "purchase.next_reports_arrow", "Next: Reports →")}
+                              <button type="button" data-testid="pbk-step3-next" disabled={stepSaving} onClick={() => handleStepSave("shipping", "reports_tab")}
+                                className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
+                                {pbkT("next", "Next")} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                               </button>
                             </div>
                           </div>
@@ -6024,262 +6136,63 @@ export function PurchaseOrderWizard({
                       )}
                     </div>
 
-                    {/* RIGHT COLUMN: 4 Report Cards (Top) + Purchase Booking Register Table (Bottom) */}
-                    <div className="flex-1 min-w-0 w-full space-y-4 overflow-hidden">
-                      {/* 4 Report Cards — shown open beside Step 1. On the other steps they are reference only, so they
-                          fold into one line (keyed per step so each step opens in its default state) and keep the
-                          Goods / Shipping form and the register close together, especially on tablets and phones. */}
-                      {activeTab === "booking" ? (
-                        renderGlobalInfoCards(false)
-                      ) : (
-                        <details key={`info-${activeTab}`} className="group w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 [&::-webkit-details-marker]:hidden">
-                            <span className="min-w-0 truncate">
-                              {t(lang, "pbr.info_panels", "Bill & Account Details")}
-                              <span className="ms-2 font-semibold normal-case tracking-normal text-slate-500 dark:text-slate-400">
-                                {form.purchaseAccountName || "\u2014"} · {form.salesAccountName || "\u2014"}
-                              </span>
-                            </span>
-                            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
-                          </summary>
-                          <div className="px-3 pb-3">{renderGlobalInfoCards(false)}</div>
-                        </details>
-                      )}
-
-                      {/* ================= PURCHASE BOOKING REGISTER CARD ================= */}
-                      <div className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3">
-                        {/* Register Header Toolbar */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-                          <div className="flex items-center gap-2.5">
-                            <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
-                              <FileSpreadsheet className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
-                                {t(lang, "purchase.booking_register_title", "Purchase Booking Register")}
-                              </h3>
-                              <p className="text-[11px] text-slate-400 font-medium">
-                                {goodsEntries.length} {t(lang, "purchase.f_total_items", "Total Items")}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-slate-700 dark:text-slate-300 font-medium text-[11px]">
-                              <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                              <span>01/08/2026 → 31/08/2026</span>
-                            </div>
-
-                            <select className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-300 outline-none">
-                              <option>{t(lang, "purchase.filter_all_branches", "Branch: All Branches")}</option>
-                            </select>
-
-                            <select className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-300 outline-none">
-                              <option>{t(lang, "purchase.filter_all_status", "Status: All Status")}</option>
-                            </select>
-
-                            <div className="relative">
-                              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2" />
-                              <input
-                                type="text"
-                                placeholder={t(lang, "purchase.search_bill_ph", "Search by Bill No, Contract No, Account…")}
-                                className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pl-8 pr-3 py-1 text-[11px] text-slate-700 dark:text-slate-300 outline-none w-48 sm:w-56 placeholder:text-slate-400"
-                              />
-                            </div>
-
-                            <button
-                              type="button"
-                              className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                            >
-                              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
-                              <span>{t(lang, "common.filters", "Filters")}</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Goods Table */}
-                        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                          <table className="w-full text-xs text-slate-800 dark:text-slate-200 border-collapse text-left whitespace-nowrap">
-                            <thead>
-                              <tr className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 font-bold uppercase tracking-wider text-[11px]">
-                                <Th className="px-3 py-2.5 text-center w-10">#</Th>
-                                <Th className="px-3 py-2.5">{t(lang, "purchase.goods_name", "GOODS NAME")}</Th>
-                                <Th className="px-3 py-2.5 text-center">{t(lang, "purchase.size_label", "SIZE")}</Th>
-                                <Th className="px-3 py-2.5 text-center">{t(lang, "purchase.brand_label", "BRAND")}</Th>
-                                <Th className="px-3 py-2.5 text-center">{t(lang, "purchase.th_hs_code", "HS CODE")}</Th>
-                                <Th className="px-3 py-2.5 text-center">{t(lang, "purchase.origin_country_lbl", "ORIGIN")}</Th>
-                                <Th className="px-3 py-2.5 text-right">{t(lang, "purchase.qty", "QTY")}</Th>
-                                <Th className="px-3 py-2.5 text-center">{t(lang, "purchase.unit_word", "UNIT")}</Th>
-                                <Th className="px-3 py-2.5 text-right">{t(lang, "purchase.col_price_ccy", "PRICE")} ({form.currencyType || "USD"})</Th>
-                                <Th className="px-3 py-2.5 text-right">{t(lang, "purchase.col_amount_ccy", "AMOUNT")} ({form.currencyType || "USD"})</Th>
-                                <Th className="px-3 py-2.5 text-center">{t(lang, "purchase.ex_rate", "EX. RATE")}</Th>
-                                <Th className="px-3 py-2.5 text-right text-emerald-700 dark:text-emerald-400 font-black bg-emerald-500/10">{t(lang, "purchase.col_final_ccy", "FINAL")} ({form.secondaryCurrency || "AED"})</Th>
-                                <Th className="px-3 py-2.5 text-center w-28">{t(lang, "purchase.th_action", "ACTION")}</Th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {goodsEntries.length === 0 ? (
-                                <tr>
-                                  <td colSpan={13} className="px-3 py-12 text-center">
-                                    <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
-                                      <div className="h-12 w-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-                                        <ShoppingCart className="h-6 w-6" />
-                                      </div>
-                                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                                        {t(lang, "purchase.no_goods_added", "No goods added yet. Add an item above to see it here.")}
-                                      </span>
-                                    </div>
-                                  </td>
-                                </tr>
-                              ) : (
-                                goodsEntries.map((row, index) => (
-                                  <tr
-                                    key={index}
-                                    className={`border-t border-slate-100 dark:border-slate-800/80 transition ${
-                                      editingGoodsIndex === index
-                                        ? "bg-amber-500/15 border-l-4 border-l-amber-500 font-bold"
-                                        : "hover:bg-blue-50/40 dark:hover:bg-blue-950/20"
-                                    }`}
-                                  >
-                                    <td className="px-3 py-2.5 text-center font-mono text-slate-400 font-bold">{index + 1}</td>
-                                    <td className="px-3 py-2.5 font-black text-slate-900 dark:text-slate-100 hover:text-blue-600 transition-colors">
-                                      <div className="flex items-center gap-1.5">
-                                        <Package className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                                        <span>{row.goodsName}</span>
-                                      </div>
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-[11px] border border-slate-200/80 dark:border-slate-700/80 whitespace-nowrap">
-                                        {row.size || "-"}
-                                      </span>
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                      <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold text-[11px] border border-blue-200/70 dark:border-blue-800/70 whitespace-nowrap">
-                                        {row.brand || "-"}
-                                      </span>
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                      <span className="px-2 py-0.5 rounded-md bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-400 font-mono font-bold text-[11px] border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                        {row.hsCode || "-"}
-                                      </span>
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] border border-emerald-200/60 dark:border-emerald-800/60 whitespace-nowrap">
-                                        {row.origin || "-"}
-                                      </span>
-                                    </td>
-                                    <td className="px-3 py-2.5 text-right font-mono font-black text-slate-900 dark:text-slate-100">{Number(row.qtyNo || 0).toLocaleString()}</td>
-                                    <td className="px-3 py-2.5 text-center">
-                                      <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 whitespace-nowrap">
-                                        {translateOptionLabel(lang, row.qtyName)}
-                                      </span>
-                                    </td>
-                                    <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-700 dark:text-slate-300">{Number(row.coursePrice || row.price || 0).toFixed(2)}</td>
-                                    <td className="px-3 py-2.5 text-right font-mono font-black text-amber-600 dark:text-amber-400">{Number(row.totalAmount || row.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                                    <td className="px-3 py-2.5 text-center font-mono text-slate-500 dark:text-slate-400">{row.op || "*"} {row.exchangeRate}</td>
-                                    <td className="px-3 py-2.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-500/10">
-                                      {Number(row.finalAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center relative" data-goods-action-menu>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setActionMenuIndex(actionMenuIndex === index ? null : index);
-                                        }}
-                                        className="h-7 w-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center shadow-2xs transition-all active:scale-95 cursor-pointer"
-                                        title={t(lang, "purchase.th_action", "Action")}
-                                      >
-                                        <MoreVertical className="h-4 w-4" />
-                                      </button>
-                                      {actionMenuIndex === index && (
-                                        <div className="absolute right-2 top-9 z-50 w-32 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 text-left animate-in fade-in zoom-in-95 duration-150">
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setActionMenuIndex(null);
-                                              handleViewGoodsEntry(index);
-                                            }}
-                                            className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                                          >
-                                            <Eye className="h-3.5 w-3.5 text-blue-500" />
-                                            <span>{t(lang, "common.view", "View")}</span>
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setActionMenuIndex(null);
-                                              handleEditGoodsEntry(index);
-                                            }}
-                                            className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                                          >
-                                            <Edit3 className="h-3.5 w-3.5 text-amber-500" />
-                                            <span>{t(lang, "common.edit", "Edit")}</span>
-                                          </button>
-                                          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setActionMenuIndex(null);
-                                              setGoodsEntries((prev) => prev.filter((_, idx) => idx !== index));
-                                            }}
-                                            className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                                          >
-                                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                                            <span>{t(lang, "common.delete", "Delete")}</span>
-                                          </button>
-                                        </div>
-                                      )}
-                                    </td>
-                                  </tr>
-                                ))
-                              )}
-                            </tbody>
-                            {goodsEntries.length > 0 && (
-                              <tfoot>
-                                <tr className="bg-slate-100/90 dark:bg-slate-800/90 border-t-2 border-slate-300 dark:border-slate-700 font-bold text-xs">
-                                  <td colSpan={6} className="px-3 py-2.5 text-right uppercase tracking-wider text-slate-700 dark:text-slate-300 font-black">
-                                    {t(lang, "purchase.totals_label", "TOTALS:")}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right font-mono font-black text-slate-900 dark:text-slate-100">
-                                    {goodsEntries.reduce((sum, g) => sum + Number(g.qtyNo || 0), 0).toLocaleString()}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-center text-[11px] text-slate-500 font-semibold">
-                                    {translateOptionLabel(lang, goodsEntries[0]?.qtyName || "ITEMS")}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right font-mono text-slate-400">-</td>
-                                  <td className="px-3 py-2.5 text-right font-mono font-black text-amber-700 dark:text-amber-400">
-                                    {goodsEntries.reduce((sum, g) => sum + Number(g.totalAmount || g.amount || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-center font-mono text-slate-400">-</td>
-                                  <td className="px-3 py-2.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-500/10">
-                                    {goodsEntries.reduce((sum, g) => sum + Number(g.finalAmount || (Number(g.totalAmount || 0) * Number(g.exchangeRate || 1))), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {form.secondaryCurrency || "AED"}
-                                  </td>
-                                  <td className="px-3 py-2.5"></td>
-                                </tr>
-                              </tfoot>
-                            )}
-                          </table>
-                        </div>
-
-                        {/* Pagination Footer */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 pt-2">
-                          <span>{t(lang, "purchase.showing_entries", "Showing {from} to {to} of {total} entries").replace("{from}", goodsEntries.length > 0 ? "1" : "0").replace("{to}", String(goodsEntries.length)).replace("{total}", String(goodsEntries.length))}</span>
-                          <div className="flex items-center gap-2">
-                            <select className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300">
-                              <option>10</option>
-                              <option>25</option>
-                              <option>50</option>
-                            </select>
-                            <div className="flex items-center gap-1">
-                              <button type="button" className="px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-300 disabled:opacity-40" disabled>«</button>
-                              <button type="button" className="px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-300 disabled:opacity-40" disabled>&lt;</button>
-                              <button type="button" className="px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-300 disabled:opacity-40" disabled>&gt;</button>
-                              <button type="button" className="px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-300 disabled:opacity-40" disabled>»</button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                    {/* RIGHT COLUMN — identical on Steps 1-3: Bill / Purchase (DR) / Sales (CR) cards, Goods Table,
+                        Loading & Receiving / Payment / Goods summary cards (features/purchases/components/purchase-booking-step-panels.tsx). */}
+                    <div className="flex-1 min-w-0 w-full">
+                      {(() => {
+                        const pAccRec = findSelectedAccount(dbAccounts, form.purchaseAccountId, form.purchaseAccountNo, form.purchaseAccountName);
+                        const sAccRec = findSelectedAccount(dbAccounts, form.salesAccountId, form.salesAccountNo, form.salesAccountName);
+                        const pComp = resolveAccountCompany(pAccRec, dbCompanies, form.purchaseCompanyId) || null;
+                        const sComp = resolveAccountCompany(sAccRec, dbCompanies, form.salesCompanyId) || null;
+                        const addressOf = (comp, acc) => (comp?.address || comp?.registeredAddress || comp?.registered_address || acc?.address || "");
+                        const viewAccount = (acc) => (acc?.id ? () => window.open(`/dashboard/accounts/view?accountId=${encodeURIComponent(acc.id)}`, "_blank", "noopener") : undefined);
+                        const sessionBranchName = isSuperAdmin ? "" : (cityBranches.find((b) => b.id === form.cityBranchId)?.name || mainBranches.find((b) => b.id === form.countryBranchId)?.name || "");
+                        const sessionBranchCode = isSuperAdmin ? "" : (cityBranches.find((b) => b.id === form.cityBranchId)?.code || mainBranches.find((b) => b.id === form.countryBranchId)?.code || "");
+                        return (
+                          <PurchaseBookingStepPanels
+                            lang={lang}
+                            bill={{
+                              branchName: form.branchName || sessionBranchName,
+                              branchCode: form.branchCode || sessionBranchCode,
+                              bookingNo: savedOrderNo || form.purchaseOrderNo || "",
+                              saved: Boolean(savedOrderId),
+                              bookingDate: form.purchaseDate,
+                              paymentCondition: form.paymentType,
+                              shipType: form.shippingMode,
+                              purchaseCurrency: form.currencyType || form.purchaseCurrency,
+                              userName: form.userName || activeSession?.user?.fullName || activeSession?.fullName || session?.fullName || "",
+                            }}
+                            purchaseAccount={{
+                              code: form.purchaseAccountNo,
+                              name: form.purchaseAccountName,
+                              company: accountCompanyName(pAccRec, pComp?.id ? pComp : null),
+                              address: addressOf(pComp, pAccRec),
+                              currency: form.purchaseAccountCurrency || pAccRec?.ledgerCurrency || "",
+                              onView: viewAccount(pAccRec),
+                            }}
+                            salesAccount={{
+                              code: form.salesAccountNo,
+                              name: form.salesAccountName,
+                              company: accountCompanyName(sAccRec, sComp?.id ? sComp : null),
+                              address: addressOf(sComp, sAccRec),
+                              currency: form.salesAccountCurrency || sAccRec?.ledgerCurrency || "",
+                              onView: viewAccount(sAccRec),
+                            }}
+                            form={form}
+                            lines={pricedGoods}
+                            totals={stepTotals}
+                            editingIndex={editingGoodsIndex}
+                            readOnly={isTransferred && !session?.scopes?.isSuperAdmin}
+                            onViewLine={handleViewGoodsEntry}
+                            onEditLine={handleEditGoodsEntry}
+                            onDeleteLine={(index) => {
+                              if (!window.confirm(t(lang, "pbk.confirm_delete_item", "Remove this goods item from the list? Click Save to keep the change."))) return;
+                              setGoodsEntries((prev) => prev.filter((_, idx) => idx !== index));
+                              if (editingGoodsIndex === index) { setEditingGoodsIndex(null); setForm((prev) => ({ ...prev, ...CLEARED_GOODS_FIELDS })); }
+                            }}
+                          />
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
