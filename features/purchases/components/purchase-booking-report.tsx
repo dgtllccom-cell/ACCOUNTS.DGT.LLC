@@ -12,7 +12,7 @@
  * nothing is invented — a missing value shows "—". Each remarks Save writes only that one form_data field through
  * PATCH /api/erp/purchases/orders/[id]. Posted / transferred bills are read-only (see bookingRemarksEditable).
  *
- * View opens the same report as a centred A4 page (A4DocumentViewer fit="page"); Print hands that page to the shared
+ * View uses a readable phone layout and a centred A4 layout on desktop; Print hands that document to the shared
  * print modal (printDomFragmentViaModal) in the active language with the right dir.
  */
 
@@ -575,7 +575,7 @@ export function PurchaseBookingReportViewer({
 }) {
   const lang = useLang(langProp);
   const [html, setHtml] = useState<string | null>(null);
-  const [height, setHeight] = useState(2260);
+  const [height, setHeight] = useState<number | undefined>();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
   const title = `${t(lang, "pbdoc.title_contract", "Purchase Contract")}${data.bookingNo ? ` — ${data.bookingNo}` : ""}`;
@@ -584,6 +584,7 @@ export function PurchaseBookingReportViewer({
     if (!isOpen) return;
     let alive = true;
     setHtml(null);
+    setHeight(undefined);
     (async () => {
       let branding: ContractBranding | null = null;
       try {
@@ -606,12 +607,13 @@ export function PurchaseBookingReportViewer({
   const fitHeight = () => {
     const doc = frameRef.current?.contentDocument;
     if (!doc?.documentElement) return;
-    const measure = () => setHeight(Math.max(1123, doc.documentElement.scrollHeight));
+    // Use body content height, not the iframe viewport floor, so rotation can also shrink it.
+    const measure = () => setHeight(Math.ceil(doc.body.getBoundingClientRect().height));
     measure();
     observerRef.current?.disconnect();
     if (typeof ResizeObserver !== "undefined") {
       observerRef.current = new ResizeObserver(measure);
-      observerRef.current.observe(doc.documentElement);
+      observerRef.current.observe(doc.body);
     }
     (doc as any).fonts?.ready?.then?.(measure).catch?.(() => {});
   };
@@ -623,7 +625,7 @@ export function PurchaseBookingReportViewer({
       onClose={onClose}
       title={title}
       icon={<FileText className="h-4 w-4 text-sky-600" />}
-      fit="page"
+      fit="fluid"
       bodyClassName="!p-0"
       testId="purchase-booking-report-view"
       actions={
@@ -632,7 +634,7 @@ export function PurchaseBookingReportViewer({
           data-testid="report-print"
           disabled={!html}
           onClick={() => { if (html) printStore.openPrint(html, title, { lang }); }}
-          className="inline-flex h-8 items-center gap-1 rounded-lg bg-sky-600 px-3 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-sky-600 sm:min-h-9 px-3 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50"
         >
           <Printer className="h-3.5 w-3.5" /> {t(lang, "common.print", "Print")}
         </button>
@@ -650,7 +652,7 @@ export function PurchaseBookingReportViewer({
           sandbox="allow-same-origin"
           onLoad={fitHeight}
           className="block w-full border-0 bg-white"
-          style={{ height }}
+          style={{ height: height ?? 1123 }}
           data-testid="purchase-booking-contract-frame"
         />
       )}
