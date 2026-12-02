@@ -10,10 +10,11 @@
  *  - Paid = ledger-verified POSTED payments only (the same rule as the Payment journal and the loading gate).
  */
 
-export type LocalPurchaseConditionCategory = "advance" | "invoice" | "final" | "credit" | "cash" | "bank" | "hawala";
+export type LocalPurchaseConditionCategory = "advance" | "endorsement" | "invoice" | "final" | "credit" | "cash" | "bank" | "hawala";
 
 export const LOCAL_PURCHASE_CONDITION_CATEGORIES: readonly LocalPurchaseConditionCategory[] = [
   "advance",
+  "endorsement",
   "invoice",
   "final",
   "credit",
@@ -28,6 +29,8 @@ export function classifyLocalPurchaseCondition(paymentMode: unknown): LocalPurch
   if (!full) return "unknown";
   const base = full.split("(")[0].trim();
   const matchers: Array<[string, LocalPurchaseConditionCategory]> = [
+    // Endorsement first: "Endorsement (Ref: …, 20% Endorsed: …)" — an endorsed (third-party) advance.
+    ["endorse", "endorsement"],
     ["advance", "advance"],
     ["invoice", "invoice"],
     ["final", "final"],
@@ -86,6 +89,19 @@ export const LOCAL_PURCHASE_PAYMENT_ROUTES: Record<LocalPurchaseConditionCategor
     optionFallback: "Advance Payment",
     destinationKey: "lp.pay_dest_advance",
     destinationFallback: "Advance Payment",
+  },
+  // Endorsed payment: the endorsed part is recorded on the Advance page (kind 'advance'), the balance on Remaining —
+  // the same split Purchase Booking uses for "Endorsement".
+  endorsement: {
+    category: "endorsement",
+    workflow: "advance_payment",
+    path: `${JOURNAL}/advance`,
+    paymentKind: "advance",
+    paymentType: null,
+    optionKey: "lp.pay_opt_endorsement",
+    optionFallback: "Endorsed Payment",
+    destinationKey: "lp.pay_dest_endorsement",
+    destinationFallback: "Endorsed Payment (Advance)",
   },
   invoice: {
     category: "invoice",
@@ -163,7 +179,7 @@ export const LOCAL_PURCHASE_PAYMENT_ROUTES: Record<LocalPurchaseConditionCategor
 export function allowedPaymentKindsForCondition(paymentMode: unknown): Array<LocalPurchasePaymentRoute["paymentKind"]> {
   const category = classifyLocalPurchaseCondition(paymentMode);
   if (category === "credit") return ["credit"];
-  if (category === "advance") return ["advance", "remaining"];
+  if (category === "advance" || category === "endorsement") return ["advance", "remaining"];
   // Unknown text reads as Cash everywhere (register, Payment action), so it is paid from the remaining page like Cash.
   return ["remaining"];
 }

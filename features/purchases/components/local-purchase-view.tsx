@@ -44,6 +44,15 @@ import { LocalPurchaseGlobalRegisterView } from "@/features/purchases/components
 import { loadingReadinessNote } from "@/lib/purchases/loading-readiness";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import "@/components/purchase-ui/purchase-table-skin.css";
+import {
+  LP_CONDITIONS, LP_FINAL_INSTRUMENTS, LP_LOADING_TYPES, conditionFromStored, parseStoredPaymentMode, resolveStoredPaymentMode, validatePaymentForm,
+  advanceAmountOf, paymentSplit, loadingFieldsFor, canonicalSerials, bookingNumberOf, postingStage, isEditableStage,
+  readReports, withReport, type LpCondition, type LpPaymentForm, type LpReportKey, type LpReports,
+} from "@/lib/purchases/local-purchase-wizard";
+import { localPurchasePaymentRoute, localPurchasePaymentHref } from "@/lib/purchases/local-purchase-payment-routing";
+import {
+  InfoCards, GoodsTable, ReportCard, ReportIcons, PostingHistoryCard, PanelCard, KV, fmtAmount, fmtQty, type BillInfo,
+} from "@/features/purchases/components/local-purchase-wizard-panels";
 
 function downloadLocalPurchasesCsv(rows: any[], lang: string) {
   const headers = [
@@ -484,7 +493,7 @@ export function LocalPurchaseView({
   // Step 3 "+ Add Charge" rows. Informational only: never posted to the ledger and never
   // allocated into landed cost unless the user explicitly ticks "Allocate to landed cost".
   const [extraCharges, setExtraCharges] = useState<{ id: string; label: string; amount: string; allocate: boolean }[]>([]);
-  const [showPostConfirm, setShowPostConfirm] = useState(false);
+  const [showPostConfirm, setShowPostConfirm] = useState<false | "review" | "post">(false);
   // Synchronous double-submit lock (React state updates are async, so a fast double click
   // could otherwise fire two POSTs before `saving` re-renders the button disabled).
   const submitLockRef = useRef(false);
@@ -579,7 +588,22 @@ export function LocalPurchaseView({
   const [lotNo, setLotNo] = useState("");
   const [supplierName, setSupplierName] = useState("");
   const [supplierPersonId, setSupplierPersonId] = useState("");
-  const [paymentMode, setPaymentMode] = useState("Cash");
+  // Payment Condition is chosen in Step 1 and carried into Step 3 / Step 4 (Credit, Advance, Final, Endorsed).
+  const [lpCondition, setLpCondition] = useState<LpCondition>("Credit");
+  const paymentMode = lpCondition === "Endorsed" ? "Endorsement" : lpCondition === "Final" ? "Final Payment" : lpCondition;
+  const setPaymentMode = (value: string) => setLpCondition(conditionFromStored(value).condition);
+  // The stored text of a reopened bill: an older Cash/Bank/Hawala condition left unchanged is saved back verbatim.
+  const [originalPayment, setOriginalPayment] = useState<{ text: string; condition: LpCondition; legacy: boolean } | null>(null);
+  const [endorsementRef, setEndorsementRef] = useState("");
+  const [endorsedBy, setEndorsedBy] = useState("");
+  const [loadingRoute, setLoadingRoute] = useState("");
+  const [lpReports, setLpReports] = useState<LpReports>(() => readReports({}));
+  // The saved database row behind the form (status, serials); null for a bill that was never saved.
+  const [savedRow, setSavedRow] = useState<any | null>(null);
+  const [verifyConfirmed, setVerifyConfirmed] = useState(false);
+  const [confirmCondition, setConfirmCondition] = useState<string>("");
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+  const [wizardNotice, setWizardNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [quantityName, setQuantityName] = useState("Bags");
   const [customQuantityName, setCustomQuantityName] = useState("");
 
@@ -746,8 +770,30 @@ export function LocalPurchaseView({
     if (!isFormOpen) {
       setDraftItems([]);
       setExtraCharges([]);
+      setSavedRow(null);
+      setLpReports(readReports({}));
+      setLpCondition("Credit");
+      setOriginalPayment(null);
+      setEndorsementRef("");
+      setEndorsedBy("");
+      setLoadingRoute("");
+      setVerifyConfirmed(false);
+      setConfirmCondition("");
+      setWizardNotice(null);
     }
   }, [isFormOpen]);
+
+  // Resume a saved bill from a link (?edit=<bill id>). Only bills already in this user's scoped register open.
+  const resumeAppliedRef = useRef(false);
+  useEffect(() => {
+    if (resumeAppliedRef.current || typeof window === "undefined" || purchases.length === 0) return;
+    const editId = new URLSearchParams(window.location.search).get("edit");
+    if (!editId) { resumeAppliedRef.current = true; return; }
+    const row = purchases.find((p: any) => String(p.id) === editId);
+    if (!row) return;
+    resumeAppliedRef.current = true;
+    loadRowIntoForm(row);
+  }, [purchases]);
 
   // Sync initialGoodsList
   useEffect(() => {
@@ -1515,7 +1561,23 @@ export function LocalPurchaseView({
     setSalesAccountNo(g("sales_account_no", "salesAccountNo"));
     setBrokerAccountNo(g("broker_account_no", "brokerAccountNo"));
     setContractNo(g("contract_no", "contractNo"));
-    setPaymentMode(g("payment_mode", "paymentMode", "Cash"));
+    {
+      const storedMode = String(g("payment_mode", "paymentMode", "") || "");
+      const cls = conditionFromStored(storedMode);
+      setLpCondition(cls.condition);
+      setOriginalPayment(storedMode ? { text: storedMode, ...cls } : null);
+      const parsed = parseStoredPaymentMode(storedMode);
+      if (parsed.creditDueDate) setCreditDueDate(parsed.creditDueDate);
+      if (parsed.advancePercent) setAdvancePercentage(parsed.advancePercent);
+      if (parsed.advanceDate) setAdvancePaymentDate(parsed.advanceDate);
+      if (parsed.remainingDate) setRemainingDueDate(parsed.remainingDate);
+      if (parsed.finalDate) setCashPaymentDate(parsed.finalDate);
+      if (parsed.finalInstrument) setCashPaymentType(parsed.finalInstrument);
+      setEndorsementRef(parsed.endorsementRef || "");
+      setEndorsedBy(parsed.endorsedBy || "");
+      const storedAdvance = Number(g("advance_amount", "advanceAmount", 0)) || 0;
+      setManualAdvanceAmount(storedAdvance > 0 && (cls.condition === "Advance" || cls.condition === "Endorsed") ? String(storedAdvance) : "");
+    }
     const sm = g("shipping_mode", "shippingMode", ld.shippingMode || "Loading");
     setShippingMode(sm);
     setShipmentType(ld.shipmentType || SHIPPING_MODE_TO_SHIPMENT_TYPE[sm] || "Loading by Truck");
@@ -1529,6 +1591,12 @@ export function LocalPurchaseView({
     setLoadingDate(g("loading_date", "loadingDate", ld.loadingDate || new Date().toISOString().slice(0, 10)));
     setTruckNo(g("truck_no", "truckNo", ld.truckNo || ""));
     setDriverName(g("driver_name", "driverName", ld.driverName || ""));
+    setLoadingRoute(String(ld.route || ""));
+    setLpReports(readReports(ld));
+    setSavedRow(row);
+    setVerifyConfirmed(false);
+    setConfirmCondition("");
+    setWizardNotice(null);
     setRemarks(row.remarks || "");
     setPurchaseCurrency(g("purchase_currency", "purchaseCurrency", "USD"));
     setExchangeRateToAed(String(g("exchange_rate", "exchangeRate", "1")));
@@ -1681,23 +1749,32 @@ export function LocalPurchaseView({
 
   // Aggregates the committed lines into the header row the existing table stores, and
   // carries the full line list / charges / loading details alongside it.
-  function buildPayload(items: any[]) {
+  // The Step 3 payment form for the condition chosen in Step 1.
+  function currentPaymentForm(): LpPaymentForm {
+    return {
+      condition: lpCondition,
+      creditDueDate,
+      advancePercent: advancePercentage,
+      advanceAmount: manualAdvanceAmount,
+      advanceDate: advancePaymentDate,
+      remainingDate: remainingDueDate,
+      finalInstrument: cashPaymentType,
+      finalDate: cashPaymentDate,
+      endorsementRef,
+      endorsedBy,
+    };
+  }
+
+  function buildPayload(items: any[], reportsOverride?: LpReports) {
     const resolvedShippingMode = shippingMode === "Custom" ? customShippingMode.trim() : shippingMode;
-    let resolvedPaymentMode = paymentMode;
-    if (paymentMode === "Advance") {
-      resolvedPaymentMode = `Advance (${advancePercentage}% Paid: ${advancePaymentDate}, Bal Due: ${remainingDueDate})`;
-    } else if (paymentMode === "Cash" || paymentMode === "Bank Transfer" || paymentMode === "Hawala / Transfer") {
-      resolvedPaymentMode = `${paymentMode} (${cashPaymentType} on ${cashPaymentDate})`;
-    } else if (paymentMode === "Credit") {
-      resolvedPaymentMode = `Credit (Due: ${creditDueDate})`;
-    }
-    const first = items[0];
+    const payForm = currentPaymentForm();
+    const resolvedPaymentMode = resolveStoredPaymentMode(payForm, originalPayment);
+    const first = items[0] || {};
     const uniq = (xs: string[]) => Array.from(new Set(xs.map(x => String(x || "").trim()).filter(x => x && x !== "-")));
     const sum = (k: string) => items.reduce((acc, i) => acc + (Number(i[k]) || 0), 0);
     const goodsFinal = sum("finalCost");
-    const advanceAmt = paymentMode === "Advance"
-      ? (manualAdvanceAmount !== "" ? Number(manualAdvanceAmount) : (goodsFinal * Number(advancePercentage || 0)) / 100)
-      : 0;
+    const isAdvanceLike = lpCondition === "Advance" || lpCondition === "Endorsed";
+    const advanceAmt = isAdvanceLike ? Math.min(advanceAmountOf(payForm, goodsFinal), goodsFinal) : 0;
     return {
       // Server resolves the branch legal company; never fall back to an arbitrary company.
       companyId: activeBranch?.companyId || activeBranch?.company_id || null,
@@ -1720,9 +1797,9 @@ export function LocalPurchaseView({
       shippingMode: resolvedShippingMode,
       originCountryId: originCountryId === "custom" ? null : (originCountryId || null),
       originCountryName: selectedOriginCountryName,
-      advancePercentage: paymentMode === "Advance" ? Number(advancePercentage || 0) : 0,
+      advancePercentage: isAdvanceLike ? Number(advancePercentage || 0) : 0,
       advanceAmount: advanceAmt,
-      remainingBalance: paymentMode === "Advance" ? Math.max(0, goodsFinal - advanceAmt) : 0,
+      remainingBalance: isAdvanceLike ? Math.max(0, goodsFinal - advanceAmt) : 0,
       warehouseName: warehouseName.trim() || null,
       warehouseId: selectedWarehouseId && selectedWarehouseId.toLowerCase() !== "custom" ? selectedWarehouseId : null,
       warehousePlotNo: warehousePlotNo.trim() || null,
@@ -1731,15 +1808,15 @@ export function LocalPurchaseView({
       truckNo: truckNo.trim() || null,
       driverName: driverName.trim() || null,
       remarks: remarks.trim() || null,
-      quantityName: first.quantityName || (quantityName === "Custom" ? customQuantityName.trim() : quantityName),
+      quantityName: first.quantityName || (quantityName === "Custom" ? customQuantityName.trim() : quantityName) || "Bags",
       quantityKgs: sum("quantityKgs"),
       totalGrossWeight: sum("totalGrossWeight"),
       emptyKgs: sum("emptyKgs"),
       netWeight: sum("netWeight"),
-      divideKgs: first.divideKgs,
+      divideKgs: Number(first.divideKgs) || 0,
       numbers: sum("numbers"),
-      rateType: first.rateType,
-      purchaseRate: first.purchaseRate,
+      rateType: first.rateType || "per_kg",
+      purchaseRate: Number(first.purchaseRate) || 0,
       purchaseCurrency: purchaseCurrency,
       exchangeRate: Number(exchangeRateToAed) || 1,
       localCurrency: purchaseCurrency,
@@ -1755,8 +1832,12 @@ export function LocalPurchaseView({
         .filter(c => c.label.trim() || Number(c.amount) > 0)
         .map(c => ({ id: c.id, label: c.label.trim(), amount: Number(c.amount) || 0, allocate: Boolean(c.allocate) })),
       loadingDetails: {
+        ...((savedRow?.loading_details && typeof savedRow.loading_details === "object") ? savedRow.loading_details : {}),
         shipmentType, shippingMode: resolvedShippingMode, truckNo: truckNo.trim(), driverName: driverName.trim(),
         loadingDate, warehouseName: warehouseName.trim(), warehousePlotNo: warehousePlotNo.trim(),
+        route: loadingRoute.trim(),
+        // Step 3 reports travel with the bill (read-only in Step 4 and after transfer).
+        reports: reportsOverride ?? lpReports,
       },
     };
   }
@@ -1925,58 +2006,111 @@ export function LocalPurchaseView({
     return true;
   }
 
-  async function handleSaveAndTransfer(e?: React.SyntheticEvent) {
-    if (e && typeof e.preventDefault === "function") e.preventDefault();
-    if (submitLockRef.current) return;
-    if (!validateBookingStep()) { setCurrentStep(1); return; }
-    if (!validatePaymentLoadingStep()) { setCurrentStep(3); return; }
-    const items = ensureLineItems();
-    if (!items) { setCurrentStep(2); return; }
-
+  // Saves the bill as a DRAFT and keeps the wizard open on the same step (Save Draft on every step and report saves).
+  // POST the first time, PATCH the same row afterwards — a retry never creates a second bill.
+  async function persistDraft(opts: { items?: any[]; reports?: LpReports; quiet?: boolean } = {}): Promise<any | null> {
+    if (submitLockRef.current) return null;
+    if (!validateBookingStep()) { setCurrentStep(1); return null; }
+    let items = opts.items;
+    if (!items) {
+      if (hasPendingLine()) {
+        const committed = addLineItem();
+        if (!committed) return null;
+        items = committed;
+      } else {
+        items = draftItems;
+      }
+    }
     submitLockRef.current = true;
     setSaving(true);
-    setShowPostConfirm(false);
     try {
-      const payload = buildPayload(items);
-
-      const isEditingDraft = Boolean(editingPurchaseId);
-      const res = await fetch(
-        isEditingDraft ? `/api/erp/purchases/local-purchase/${editingPurchaseId}` : "/api/erp/purchases/local-purchase",
-        {
-          method: isEditingDraft ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        }
-      );
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error?.message || "Failed to save purchase.");
-      const savedPurchase = data.data?.purchase || data.purchase;
-      // From here on every retry updates THIS row; a failed post step can never make the next
-      // click create a second purchase record (and a second payment/expense/journal chain).
-      if (savedPurchase?.id) setEditingPurchaseId(savedPurchase.id);
-
-      // First transfer only queues this saved bill for review. Accounting is
-      // posted exclusively from the Transfer Payment register after verification.
-      const acceptRes = await fetch("/api/erp/purchases/local-purchase/accept", {
-        method: "POST",
+      const payload = buildPayload(items, opts.reports);
+      const id = editingPurchaseId;
+      const res = await fetch(id ? `/api/erp/purchases/local-purchase/${id}` : "/api/erp/purchases/local-purchase", {
+        method: id ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purchaseId: savedPurchase.id })
+        body: JSON.stringify(payload),
       });
-      const acceptData = await acceptRes.json();
-      if (!acceptRes.ok || !acceptData.ok) {
-        throw new Error(acceptData.error?.message || t(lang, "lp.queue_failed", "Could not transfer this bill for review."));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data?.error?.message || t(lang, "lpw.save_failed", "The draft could not be saved."));
+      const row = data.data?.purchase || data.purchase;
+      if (row?.id) {
+        setEditingPurchaseId(row.id);
+        setSavedRow(row);
+        if (!id && intake.draft) await intake.consume(String(row.id)).catch(() => undefined);
       }
-
-      setIsFormOpen(false);
-      setEditingPurchaseId(null);
-      setDraftItems([]);
-      setExtraCharges([]);
-      setCurrentStep(1);
-      await loadHistory();
-      // Open the same accepted bill in the review queue; nothing has been posted yet.
-      if (savedPurchase?.id) router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${savedPurchase.id}`);
+      if (!opts.quiet) {
+        setWizardNotice({ tone: "ok", text: `${t(lang, "lpw.draft_saved", "Draft saved.")} ${bookingNumberOf(row) || ""}`.trim() });
+      }
+      return row;
     } catch (err: any) {
-      alert(err.message || t(lang, "lp.queue_failed", "Could not transfer this bill for review."));
+      setWizardNotice({ tone: "err", text: err?.message || t(lang, "lpw.save_failed", "The draft could not be saved.") });
+      return null;
+    } finally {
+      submitLockRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function saveReport(key: LpReportKey, text: string): Promise<boolean> {
+    if (savedRow && !isEditableStage(savedRow)) return false;
+    const next = withReport(lpReports, key, text, session.fullName || session.email || null);
+    const row = await persistDraft({ reports: next, quiet: true });
+    if (!row) return false;
+    setLpReports(readReports(row.loading_details ?? { reports: next }));
+    setWizardNotice({ tone: "ok", text: t(lang, "lpw.report_saved", "Report saved to this bill.") });
+    return true;
+  }
+
+  // Step 4: Transfer for Review (accept) or Transfer & Post (accept + Roznamcha/GL posting through the existing
+  // transfer route, which locks the row, refuses a second posting and requires the review flag).
+  async function transferBill(post: boolean) {
+    setShowPostConfirm(false);
+    if (!validateBookingStep()) { setCurrentStep(1); return; }
+    const items = ensureLineItems();
+    if (!items || items.length === 0) { setCurrentStep(2); return; }
+    const payErr = validatePaymentForm(currentPaymentForm(), items.reduce((a, i) => a + (Number(i.finalCost) || 0), 0));
+    if (payErr) { setWizardNotice({ tone: "err", text: t(lang, payErr.key as any, payErr.text) }); setCurrentStep(3); return; }
+    if (!verifyConfirmed || confirmCondition !== lpCondition) {
+      setWizardNotice({ tone: "err", text: t(lang, "lpw.err_confirm", "Confirm & Verify the bill and its payment condition first.") });
+      return;
+    }
+    let row: any = savedRow;
+    if (!row || isEditableStage(row)) {
+      row = await persistDraft({ items, quiet: true });
+      if (!row) return;
+    }
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setSaving(true);
+    try {
+      if (String(row.status || "").toLowerCase() === "draft") {
+        const acceptRes = await fetch("/api/erp/purchases/local-purchase/accept", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ purchaseId: row.id }),
+        });
+        const acceptData = await acceptRes.json().catch(() => ({}));
+        if (!acceptRes.ok || !acceptData.ok) throw new Error(acceptData?.error?.message || t(lang, "lp.queue_failed", "Could not transfer this bill for review."));
+        row = acceptData.data?.purchase || { ...row, status: "accepted" };
+        setSavedRow(row);
+      }
+      if (post && postingStage(row) !== "posted") {
+        const trRes = await fetch("/api/erp/purchases/local-purchase/transfer", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ purchaseId: row.id, reviewed: true }),
+        });
+        const trData = await trRes.json().catch(() => ({}));
+        if (!trRes.ok || !trData.ok) throw new Error(trData?.error?.message || t(lang, "lpw.post_failed", "Posting failed. The bill stays in review."));
+        row = trData.data?.purchase || row;
+        setSavedRow(row);
+      }
+      setWizardNotice({
+        tone: "ok",
+        text: post ? t(lang, "lpw.posted_ok", "Transferred and posted to Business Roznamcha.") : t(lang, "lpw.review_ok", "Transferred for review. Posting is pending."),
+      });
+      setHistoryRefresh((n) => n + 1);
+      void loadHistory();
+    } catch (err: any) {
+      setWizardNotice({ tone: "err", text: err?.message || t(lang, "lp.queue_failed", "Could not transfer this bill for review.") });
+      setHistoryRefresh((n) => n + 1);
     } finally {
       submitLockRef.current = false;
       setSaving(false);
@@ -2439,6 +2573,112 @@ export function LocalPurchaseView({
     return superAdminCountrySummary.find(c => normalizeCountryKey(c.country) === targetKey) || null;
   }, [activeCountryObj, superAdminCountrySummary]);
 
+
+  const LP_LOADING_TYPE_OPTIONS: readonly string[] = LP_LOADING_TYPES;
+  // ── 4-step wizard: derived display data (one place, used by every step) ──────────────────────
+  const editable = isEditableStage(savedRow);
+  const stage = postingStage(savedRow);
+  const paySplit = paymentSplit(currentPaymentForm(), combinedBillCost);
+  const loadingFields = loadingFieldsFor(shipmentType);
+  const lbl = "block text-[11px] font-bold text-slate-500 uppercase mb-1";
+  const inp = "w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold outline-none focus:border-blue-400 dark:border-slate-700 dark:bg-slate-900";
+  const condLabel = (c: string) =>
+    c === "Credit" ? t(lang, "lpw.cond_credit", "Credit")
+    : c === "Advance" ? t(lang, "lpw.cond_advance", "Advance")
+    : c === "Final" ? t(lang, "lpw.cond_final", "Final Payment")
+    : c === "Endorsed" ? t(lang, "lpw.cond_endorsed", "Endorsed Payment")
+    : c;
+  const loadingTypeLabel = (v: string) =>
+    v === "Warehouse Transfer" ? t(lang, "lp.shipment_warehouse", "Warehouse Transfer")
+    : v === "Export Shipment" ? t(lang, "lp.shipment_export", "Export Shipment")
+    : t(lang, "lp.shipment_loading", "Loading by Truck");
+  const instrumentLabel = (v: string) =>
+    v === "Cash" ? t(lang, "lpw.inst_cash", "Cash")
+    : v === "Bank Transfer" ? t(lang, "lpw.inst_bank", "Bank Transfer")
+    : v === "Cheque" ? t(lang, "lpw.inst_cheque", "Cheque")
+    : v === "Hawala" ? t(lang, "lpw.inst_hawala", "Hawala")
+    : v;
+  const paymentTypeText = lpCondition === "Final" ? instrumentLabel(cashPaymentType)
+    : lpCondition === "Credit" ? `${t(lang, "lpw.due", "Due")} ${creditDueDate || "—"}`
+    : lpCondition === "Endorsed" ? `${t(lang, "lpw.endorse_ref_short", "Ref.")} ${endorsementRef || "—"}`
+    : `${Number(advancePercentage || 0)}% ${t(lang, "lpw.upfront", "upfront")}`;
+  const billInfo: BillInfo = (() => {
+    const created = savedRow?.created_at ? new Date(savedRow.created_at) : null;
+    const status = String(savedRow?.status || "draft").toLowerCase();
+    return {
+      bookingNo: bookingNumberOf(savedRow) ?? (editingPurchaseId ? bookingNumberOf({ id: editingPurchaseId }) : null),
+      billNo: savedRow?.journal_serial_no || savedRow?.manual_bill_no || null,
+      date: (created ? created.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)),
+      time: created ? created.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "",
+      contractNo: contractNo.trim(),
+      condition: condLabel(lpCondition),
+      paymentType: paymentTypeText,
+      loadingType: loadingTypeLabel(shipmentType),
+      origin: selectedOriginCountryName || t(lang, "lp.local_branch_country", "Local (Branch Country)"),
+      countryBranch: [scopeLabels.country ? localizeCountryName(scopeLabels.country, lang) : "", activeBranch?.name || ""].filter(Boolean).join(" — "),
+      branchCode: String(activeBranch?.code || activeBranch?.branch_code || ""),
+      userName: session.fullName || session.email || "",
+      status: status === "posted" ? t(lang, "lpw.posted", "Posted") : status === "accepted" ? t(lang, "lpw.awaiting_posting", "Awaiting Posting") : t(lang, "lpw.status_draft", "Draft"),
+      statusTone: status === "posted" ? "emerald" : status === "accepted" ? "blue" : "amber",
+      serials: canonicalSerials(savedRow),
+    };
+  })();
+  const loadingRows: Array<[React.ReactNode, React.ReactNode]> = [
+    [t(lang, "lpw.loading_type", "Shipment / Loading Type"), loadingTypeLabel(shipmentType)],
+    ...(loadingFields.includes("truckNo") ? [[t(lang, "lpw.truck_no", "Truck No."), truckNo || null] as [React.ReactNode, React.ReactNode]] : []),
+    ...(loadingFields.includes("driverName") ? [[t(lang, "lpw.driver_name", "Driver Name"), driverName || null] as [React.ReactNode, React.ReactNode]] : []),
+    ...(loadingFields.includes("loadingDate") ? [[t(lang, "lpw.dispatch_date", "Loading / Dispatch Date"), loadingDate || null] as [React.ReactNode, React.ReactNode]] : []),
+    ...(loadingFields.includes("route") ? [[t(lang, "lpw.route", "Route / Destination"), loadingRoute || null] as [React.ReactNode, React.ReactNode]] : []),
+    ...(loadingFields.includes("warehouse") ? [[t(lang, "lp.wh_master", "Warehouse Master"), warehouseName || null] as [React.ReactNode, React.ReactNode]] : []),
+    ...(loadingFields.includes("transferDate") ? [[t(lang, "lpw.transfer_date", "Transfer Date"), transferDate || null] as [React.ReactNode, React.ReactNode]] : []),
+  ];
+  const paymentRows: Array<[React.ReactNode, React.ReactNode, ("blue" | "emerald" | "rose" | "amber")?]> = [
+    [t(lang, "lpw.payment_condition", "Payment Condition"), condLabel(lpCondition), "blue"],
+    [t(lang, "lpw.payment_type", "Payment Type"), paymentTypeText],
+    [t(lang, "lpw.total_amount", "Total Amount"), `${purchaseCurrency} ${fmtAmount(combinedBillCost)}`],
+    [t(lang, "lpw.due_now", "Due Now"), `${purchaseCurrency} ${fmtAmount(paySplit.upfront)}`, "emerald"],
+    [t(lang, "lpw.remaining_amount", "Remaining Amount"), `${purchaseCurrency} ${fmtAmount(paySplit.remaining)}`, "rose"],
+    ...(lpCondition === "Advance" || lpCondition === "Endorsed"
+      ? [[t(lang, "lpw.remaining_date", "Remaining Payment Date"), remainingDueDate || null] as [React.ReactNode, React.ReactNode]]
+      : lpCondition === "Credit" ? [[t(lang, "lpw.credit_due_date", "Credit Due Date"), creditDueDate || null] as [React.ReactNode, React.ReactNode]]
+      : [[t(lang, "lpw.payment_date", "Payment Date"), cashPaymentDate || null] as [React.ReactNode, React.ReactNode]]),
+  ];
+  const goodsRows: Array<[React.ReactNode, React.ReactNode, ("blue" | "emerald" | "rose" | "amber")?]> = [
+    [t(lang, "lpw.total_lines", "Goods Lines"), String(draftItems.length)],
+    [t(lang, "lpw.total_packages", "Total Packages"), fmtQty(draftItems.reduce((a, i) => a + (Number(i.quantityCount ?? i.quantityKgs) || 0), 0))],
+    [t(lang, "lpw.gross_weight", "Gross Weight"), `${fmtQty(draftItems.reduce((a, i) => a + (Number(i.totalGrossWeight) || 0), 0), 3)} kg`],
+    [t(lang, "lpw.net_weight", "Net Weight"), `${fmtQty(draftItems.reduce((a, i) => a + (Number(i.netWeight) || 0), 0), 3)} kg`, "blue"],
+    [t(lang, "lpw.final_amount", "Final Amount"), `${purchaseCurrency} ${fmtAmount(combinedBillCost)}`, "emerald"],
+  ];
+
+  // Step 2 "Edit": the line goes back into the Goods Entry form and leaves the list until it is added again.
+  function editGoodsLine(item: any) {
+    if (hasPendingLine() && !window.confirm(t(lang, "lpw.confirm_replace_line", "The goods form has an unsaved line. Replace it with the line you are editing?"))) return;
+    const known = goodsList.some((g: any) => String(g.id) === String(item.goodsId || ""));
+    if (item.goodsId && known) { setGoodsId(String(item.goodsId)); setCustomGoodsName(""); }
+    else { setGoodsId("custom"); setCustomGoodsName(String(item.goodsName || "")); }
+    setHsCode(String(item.hsCode || ""));
+    setAllotId(String(item.allotId || ""));
+    setBrand(item.brand && item.brand !== "-" ? "custom" : ""); setCustomBrand(item.brand && item.brand !== "-" ? String(item.brand) : "");
+    setSize(item.size && item.size !== "-" ? "custom" : ""); setCustomSize(item.size && item.size !== "-" ? String(item.size) : "");
+    setLotNo(String(item.lotNo || ""));
+    setChassisCode(String(item.chassisCode || ""));
+    setVariety(item.variety && item.variety !== "-" ? String(item.variety) : "");
+    setQualityDetails(item.qualityDetails && item.qualityDetails !== "-" ? String(item.qualityDetails) : "");
+    if (QUANTITY_NAMES.includes(String(item.quantityName))) { setQuantityName(String(item.quantityName)); setCustomQuantityName(""); }
+    else { setQuantityName("Custom"); setCustomQuantityName(String(item.quantityName || "")); }
+    setQuantityCount(String(item.quantityCount ?? item.quantityKgs ?? ""));
+    setWeightPerPkg(String(item.weightPerPkg ?? item.oneQtyKg ?? ""));
+    setEmptyKgs(String(item.emptyKgs ?? ""));
+    if (item.priceType) setPriceType(String(item.priceType));
+    setPurchaseRate(String(item.purchaseRate ?? ""));
+    setApplyTax(item.applyTax === "Yes" ? "Yes" : "No");
+    setTaxPercentage(String(item.taxPercentage ?? "0"));
+    setQualityReportRef(String(item.qualityReportRef || "Passed"));
+    setDraftItems(prev => prev.filter(i => i.id !== item.id));
+    setWizardNotice({ tone: "ok", text: t(lang, "lpw.line_editing", "The line is in the form. Change it and click Add Item to List.") });
+  }
+
   return (
     <div className="w-full px-3 sm:px-6 py-4 space-y-6" dir={isRtl ? "rtl" : "ltr"}>
       {/* Top Header & Navigation */}
@@ -2592,14 +2832,15 @@ export function LocalPurchaseView({
           })()}
 
           {/* 2-Column Split: Active Step Form (Left) vs Added Goods Table (Right) */}
-          <div className="grid grid-cols-1 lg:grid-cols-[440px_1fr] gap-5 items-start">
-            <Card className="border-border shadow-md rounded-2xl overflow-hidden">
-              <CardHeader className="bg-gradient-to-r from-amber-100 to-amber-200 dark:from-amber-950/40 dark:to-amber-900/30 border-b border-amber-300 dark:border-amber-800 p-3.5 flex flex-row items-center justify-between">
+          <div className={cn("grid grid-cols-1 gap-4 items-start", currentStep === 4 ? "lg:grid-cols-[270px_minmax(0,1fr)]" : "xl:grid-cols-[360px_minmax(0,1fr)]")} data-testid="lpw-layout" data-step={currentStep}>
+            <div className="min-w-0 space-y-3">
+            <Card className="border-slate-200 shadow-[0_1px_0_rgba(15,23,42,0.04),0_10px_24px_-16px_rgba(15,23,42,0.35)] rounded-2xl overflow-hidden" data-testid="lpw-left-panel">
+              <CardHeader className="bg-amber-50/80 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900 px-3.5 py-2.5 flex flex-row items-center justify-between">
                 <CardTitle className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-200 flex items-center gap-2">
                   {currentStep === 1 && <><FileText className="h-4 w-4 text-blue-600" /> {t(lang, "lp.step1_header", "STEP 1: BOOKING")}</>}
                   {currentStep === 2 && <><Package className="h-4 w-4 text-emerald-600" /> {t(lang, "lp.step2_header", "STEP 2: GOODS ENTRY")}</>}
                   {currentStep === 3 && <><CreditCard className="h-4 w-4 text-blue-600" /> {t(lang, "lp.step3_header", "STEP 3: PAYMENT & LOADING")}</>}
-                  {currentStep === 4 && <><CheckCircle2 className="h-4 w-4 text-emerald-600" /> {t(lang, "lp.step4_header", "STEP 4: VERIFY & POST")}</>}
+                  {currentStep === 4 && <><CheckCircle2 className="h-4 w-4 text-emerald-600" /> {t(lang, "lpw.step4_header", "Step 4: Verify & Transfer")}</>}
                 </CardTitle>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold text-amber-800 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-300 px-2 py-0.5 rounded border border-amber-400 dark:border-amber-700 whitespace-nowrap">
@@ -2616,7 +2857,7 @@ export function LocalPurchaseView({
                 </div>
               </CardHeader>
 
-            <CardContent className="p-5 space-y-4">
+            <CardContent className="p-3.5 sm:p-4 space-y-4">
               
               {/* STEP 1: BILL INFORMATION */}
               {currentStep === 1 && (
@@ -2831,6 +3072,49 @@ export function LocalPurchaseView({
                       </select>
                     </div>
 
+                    {/* Payment Condition — carried forward to Step 3 and Step 4 */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lpw.payment_condition_req", "Payment Condition *")}</label>
+                      <div className="grid grid-cols-2 gap-1.5" role="radiogroup" data-testid="lpw-condition">
+                        {LP_CONDITIONS.map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            role="radio"
+                            aria-checked={lpCondition === c}
+                            data-value={c}
+                            onClick={() => { setLpCondition(c); setVerifyConfirmed(false); }}
+                            className={cn(
+                              "h-8 rounded-lg border px-2 text-[11.5px] font-bold transition",
+                              lpCondition === c
+                                ? "border-teal-600 bg-teal-50 text-teal-800 shadow-[inset_0_0_0_1px_rgba(13,148,136,0.4)] dark:bg-teal-950/40 dark:text-teal-200"
+                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                            )}
+                          >
+                            {condLabel(c)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Shipment / Loading Type — carried forward to Step 3 */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lpw.loading_type_req", "Shipment / Loading Type *")}</label>
+                      <select
+                        value={shipmentType}
+                        data-testid="lpw-loading-type"
+                        onChange={e => {
+                          const nextType = e.target.value;
+                          setShipmentType(nextType);
+                          setShippingMode(SHIPMENT_TYPE_TO_SHIPPING_MODE[nextType] || "Loading");
+                        }}
+                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold outline-none"
+                      >
+                        {LP_LOADING_TYPE_OPTIONS.map(o => <option key={o} value={o}>{loadingTypeLabel(o)}</option>)}
+                      </select>
+                      <p className="mt-1 text-[10.5px] text-slate-400">{t(lang, "lpw.carry_note", "Payment Condition and Loading Type open the matching fields in Step 3.")}</p>
+                    </div>
+
                     {/* Remarks / Terms Notes */}
                     <div>
                       <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.remarks_label", "Remarks / Terms Notes")}</label>
@@ -2843,9 +3127,13 @@ export function LocalPurchaseView({
                       />
                     </div>
 
-                    <div className="flex gap-2 pt-2">
-                      <Button type="button" onClick={() => { if (!validateBookingStep()) return; setCurrentStep(2); }}
-                        className="w-full h-9 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-sm">
+                    <div className="grid grid-cols-2 gap-2 pt-2">
+                      <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} data-testid="lpw-save-draft-1"
+                        className="h-9 rounded-lg text-xs font-bold">
+                        {t(lang, "lpw.save_draft", "Save Draft")}
+                      </Button>
+                      <Button type="button" data-testid="lpw-next-2" onClick={() => { if (!validateBookingStep()) return; setCurrentStep(2); }}
+                        className="h-9 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold flex items-center justify-center gap-1">
                         {t(lang, "lp.next_goods_entry", "Next: Goods Entry")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                       </Button>
                     </div>
@@ -3211,315 +3499,195 @@ export function LocalPurchaseView({
                       />
                     </div>
 
-<div className="flex gap-2 pt-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setCurrentStep(1)}
-                      className="w-1/3 h-9 rounded-xl text-xs font-bold"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {th("Back")}
+<div className="grid grid-cols-2 gap-2 pt-2">
+                    <Button type="button" variant="outline" onClick={() => setCurrentStep(1)} className="h-9 rounded-lg text-xs font-bold">
+                      <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t(lang, "lpw.back", "Back")}
                     </Button>
-                    <Button
-                      type="button"
-                      onClick={handleAddLineItem}
-                      className="w-1/3 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-sm"
-                    >
+                    <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} className="h-9 rounded-lg text-xs font-bold" data-testid="lpw-save-draft-2">
+                      {t(lang, "lpw.save_draft", "Save Draft")}
+                    </Button>
+                    <Button type="button" onClick={handleAddLineItem} disabled={!editable} data-testid="lpw-add-item"
+                      className="h-9 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold flex items-center justify-center gap-1">
                       <Plus className="h-3.5 w-3.5" /> {t(lang, "lp.add_item_to_list", "Add Item to List")}
                     </Button>
-                    <Button
-                      type="button"
-                      onClick={() => { if (!validateGoodsStep()) return; setCurrentStep(3); }}
-                      className="w-1/3 h-9 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-sm"
-                    >
-                      {t(lang, "lp.step3_tab", "Next: Payment & Loading")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                    <Button type="button" data-testid="lpw-next-3" onClick={() => { if (!validateGoodsStep()) return; setCurrentStep(3); }}
+                      className="h-9 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold flex items-center justify-center gap-1">
+                      {t(lang, "lpw.next_payment", "Next: Payment & Loading")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                     </Button>
                   </div>
                 </div>
               )}
 
-              {/* STEP 3: PAYMENT & LOADING DETAILS */}
+              {/* STEP 3: PAYMENT & LOADING — entry forms on the left only; fields follow the Step 1 choices */}
               {currentStep === 3 && (
                 <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="border-l-2 border-blue-600 pl-2">
-                    <h4 className="text-[11px] font-black uppercase tracking-wider text-blue-600">
-                      {t(lang, "lp.step3_header", "STEP 3: PAYMENT & LOADING DETAILS")}
-                    </h4>
-                  </div>
-
-                  {/* 1. Payment Details Box */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-3 shadow-2xs">
-                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                      <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                        <CreditCard className="h-3.5 w-3.5 text-blue-600" /> {t(lang, "lp.card_payment_details", "PAYMENT DETAILS")}
+                  {/* Payment Details */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900" data-testid="lpw-payment-form" data-condition={lpCondition}>
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+                      <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-slate-700 dark:text-slate-200">
+                        <CreditCard className="h-3.5 w-3.5 text-blue-600" /> {t(lang, "lpw.payment_details", "Payment Details")}
                       </span>
-                      <span className="px-2 py-0.5 rounded text-[11px] font-black uppercase tracking-wide bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 whitespace-nowrap">
-                        {paymentMode}
-                      </span>
+                      <button type="button" onClick={() => setCurrentStep(1)} title={t(lang, "lpw.change_in_step1", "Change in Step 1")}
+                        className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
+                        {condLabel(lpCondition)}
+                      </button>
                     </div>
 
-                    {/* Mode & Paying Account */}
-                    <div className="grid grid-cols-2 gap-2.5">
+                    {lpCondition === "Credit" && (
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
-                          {t(lang, "lp.payment_condition", "Payment Condition *")}
-                        </label>
-                        <select
-                          value={paymentMode}
-                          onChange={e => setPaymentMode(e.target.value)}
-                          className="w-full h-8.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-800 outline-none"
-                        >
-                          {PAYMENT_MODES.map(pm => (
-                            <option key={pm.value} value={pm.value}>
-                              {translateOptionLabel(lang, pm.label)}
-                            </option>
-                          ))}
-                        </select>
+                        <label className={lbl}>{t(lang, "lpw.credit_due_date", "Credit Due Date *")}</label>
+                        <input type="date" value={creditDueDate} onChange={e => setCreditDueDate(e.target.value)} className={inp} data-testid="lpw-credit-due" />
+                        <p className="mt-1 text-[10.5px] text-slate-400">{t(lang, "lpw.credit_note", "Credit bills pay later. Only the due date is scheduled here.")}</p>
                       </div>
+                    )}
 
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
-                          {t(lang, "lp.paying_account", "Purchase & Supplier Ledgers")}
-                        </label>
-                        <div className="w-full h-8.5 rounded-lg border border-slate-200 bg-slate-50 dark:bg-slate-800/60 px-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          <span className="truncate">
-                            <span className="text-blue-600 dark:text-blue-400 font-bold">DR:</span> {purchaseAccountNo || "—"} &bull; <span className="text-emerald-600 dark:text-emerald-400 font-bold">CR:</span> {salesAccountNo || brokerAccountNo || "—"}
-                          </span>
-                          <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider ml-1 shrink-0">
-                            {t(lang, "lp.select_paying_account", "From Step 1")}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Compact Date Picker for Cash/Bank/Hawala/Credit */}
-                    {paymentMode !== "Advance" && (
-                      <div className="grid grid-cols-2 gap-2.5">
+                    {lpCondition === "Final" && (
+                      <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
-                            {paymentMode === "Credit" ? t(lang, "lp.due_date", "Due Date") : t(lang, "lp.payment_date", "Payment Date")}
-                          </label>
-                          <input
-                            type="date"
-                            value={cashPaymentDate}
-                            onChange={e => setCashPaymentDate(e.target.value)}
-                            className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono font-bold text-slate-800 outline-none focus:ring-1 focus:ring-blue-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
-                            {t(lang, "lp.payment_instrument", "Instrument / Type")}
-                          </label>
-                          <select
-                            value={cashPaymentType}
-                            onChange={e => setCashPaymentType(e.target.value)}
-                            className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold outline-none"
-                          >
-                            <option value="Cash">{t(lang, "lp.inst_cash", "Cash")}</option>
-                            <option value="Cheque">{t(lang, "lp.inst_cheque", "Cheque / Slip")}</option>
-                            <option value="Online Transfer">{t(lang, "lp.inst_online", "Online / RTGS")}</option>
-                            <option value="Hawala Slip">{t(lang, "lp.inst_hawala", "Hawala Voucher")}</option>
+                          <label className={lbl}>{t(lang, "lpw.final_instrument", "Payment Type *")}</label>
+                          <select value={cashPaymentType} onChange={e => setCashPaymentType(e.target.value)} className={inp} data-testid="lpw-final-instrument">
+                            {Array.from(new Set([...LP_FINAL_INSTRUMENTS, cashPaymentType].filter(Boolean))).map(v => <option key={v} value={v}>{instrumentLabel(v)}</option>)}
                           </select>
+                        </div>
+                        <div>
+                          <label className={lbl}>{t(lang, "lpw.payment_date", "Payment Date *")}</label>
+                          <input type="date" value={cashPaymentDate} onChange={e => setCashPaymentDate(e.target.value)} className={inp} data-testid="lpw-final-date" />
                         </div>
                       </div>
                     )}
 
-                    {/* Advance Configuration */}
-                    {paymentMode === "Advance" && (
+                    {(lpCondition === "Advance" || lpCondition === "Endorsed") && (
                       <div className="space-y-2">
+                        {lpCondition === "Endorsed" && (
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className={lbl}>{t(lang, "lpw.endorse_ref", "Endorsement Ref. *")}</label>
+                              <input value={endorsementRef} onChange={e => setEndorsementRef(e.target.value)} className={inp} data-testid="lpw-endorse-ref" placeholder={t(lang, "lpw.endorse_ref_ph", "Cheque / document no.")} />
+                            </div>
+                            <div>
+                              <label className={lbl}>{t(lang, "lpw.endorsed_by", "Endorsed By")}</label>
+                              <input value={endorsedBy} onChange={e => setEndorsedBy(e.target.value)} className={inp} data-testid="lpw-endorsed-by" />
+                            </div>
+                          </div>
+                        )}
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.adv_pct", "Advance %")}</label>
-                            <input
-                              type="number"
-                              step="any"
-                              value={advancePercentage}
-                              onChange={e => setAdvancePercentage(e.target.value)}
-                              className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-mono font-bold text-blue-700 outline-none"
-                            />
+                            <label className={lbl}>{lpCondition === "Endorsed" ? t(lang, "lpw.endorsed_pct", "Endorsed %") : t(lang, "lpw.advance_pct", "Advance %")}</label>
+                            <input type="number" step="any" min="0" max="100" value={advancePercentage} onChange={e => { setAdvancePercentage(e.target.value); setManualAdvanceAmount(""); }} className={inp} data-testid="lpw-advance-pct" />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.adv_amount", "Advance Amount")}</label>
-                            <input
-                              type="number"
-                              step="any"
-                              value={manualAdvanceAmount || calculatedAdvanceAmount.toFixed(2)}
-                              onChange={e => setManualAdvanceAmount(e.target.value)}
-                              className="w-full h-8 rounded-lg border border-emerald-200 bg-emerald-50/50 px-2 text-xs font-mono font-bold text-emerald-700 outline-none"
-                            />
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.adv_due_date", "Advance Due Date")}</label>
-                            <input
-                              type="date"
-                              value={advancePaymentDate}
-                              onChange={e => setAdvancePaymentDate(e.target.value)}
-                              className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-mono outline-none"
-                            />
+                            <label className={lbl}>{lpCondition === "Endorsed" ? t(lang, "lpw.endorsed_amount", "Endorsed Amount") : t(lang, "lpw.advance_amount", "Advance Amount")}</label>
+                            <input type="number" step="any" min="0" value={manualAdvanceAmount !== "" ? manualAdvanceAmount : String(paySplit.upfront)} onChange={e => setManualAdvanceAmount(e.target.value)} className={cn(inp, "text-emerald-700")} data-testid="lpw-advance-amount" />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.remaining_due_date", "Remaining Due Date")}</label>
-                            <input
-                              type="date"
-                              value={remainingDueDate}
-                              onChange={e => setRemainingDueDate(e.target.value)}
-                              className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-mono outline-none"
-                            />
+                            <label className={lbl}>{lpCondition === "Endorsed" ? t(lang, "lpw.endorse_date", "Endorsement Date *") : t(lang, "lpw.advance_date", "Advance Date *")}</label>
+                            <input type="date" value={advancePaymentDate} onChange={e => setAdvancePaymentDate(e.target.value)} className={inp} data-testid="lpw-advance-date" />
+                          </div>
+                          <div>
+                            <label className={lbl}>{t(lang, "lpw.remaining_pct", "Remaining %")}</label>
+                            <input readOnly value={`${paySplit.remainingPercent}%`} className={cn(inp, "bg-slate-50 text-slate-600")} data-testid="lpw-remaining-pct" />
+                          </div>
+                          <div>
+                            <label className={lbl}>{t(lang, "lpw.remaining_amount", "Remaining Amount")}</label>
+                            <input readOnly value={fmtAmount(paySplit.remaining)} className={cn(inp, "bg-slate-50 text-rose-600")} data-testid="lpw-remaining-amount" />
+                          </div>
+                          <div>
+                            <label className={lbl}>{t(lang, "lpw.remaining_date", "Remaining Payment Date *")}</label>
+                            <input type="date" value={remainingDueDate} onChange={e => setRemainingDueDate(e.target.value)} className={inp} data-testid="lpw-remaining-date" />
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {/* Financial Summary Box */}
-                    <div className="p-2 bg-slate-50 dark:bg-slate-800/40 rounded-lg text-[11px] space-y-1 border border-slate-100 dark:border-slate-800">
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">{t(lang, "lp.total_bill_cost", "Total Bill")}:</span>
-                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{purchaseCurrency} {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">{paymentMode === "Advance" ? t(lang, "lp.adv_amount", "Advance Amount") : t(lang, "lp.paid_amount", "Paid Amount")}:</span>
-                        <span className="font-mono font-bold text-emerald-600">
-                          {purchaseCurrency} {paymentMode === "Advance" ? calculatedAdvanceAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (paymentMode === "Credit" ? "0.00" : combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}
-                        </span>
-                      </div>
-                      <div className="flex justify-between border-t border-slate-200/60 dark:border-slate-700/60 pt-1">
-                        <span className="text-slate-500">{t(lang, "lp.remaining_amount", "Remaining Balance")}:</span>
-                        <span className="font-mono font-bold text-rose-600">
-                          {purchaseCurrency} {paymentMode === "Advance" ? remainingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (paymentMode === "Credit" ? combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00")}
-                        </span>
-                      </div>
+                    <div className="rounded-lg border border-slate-100 bg-slate-50 p-2 text-[11.5px] dark:border-slate-800 dark:bg-slate-800/40">
+                      <div className="flex justify-between"><span className="text-slate-500">{t(lang, "lpw.total_amount", "Total Amount")}</span><span className="font-mono font-bold">{purchaseCurrency} {fmtAmount(combinedBillCost)}</span></div>
+                      <div className="flex justify-between"><span className="text-slate-500">{t(lang, "lpw.due_now", "Due Now")}</span><span className="font-mono font-bold text-emerald-700">{purchaseCurrency} {fmtAmount(paySplit.upfront)}</span></div>
+                      <div className="flex justify-between border-t border-slate-200 pt-1 dark:border-slate-700"><span className="text-slate-500">{t(lang, "lpw.remaining_amount", "Remaining Amount")}</span><span className="font-mono font-bold text-rose-600">{purchaseCurrency} {fmtAmount(paySplit.remaining)}</span></div>
+                      <p className="mt-1 text-[10.5px] text-slate-400">{t(lang, "lpw.not_paid_note", "Booked schedule only. Paid amounts come from posted payments.")}</p>
                     </div>
                   </div>
 
-                  {/* 2. Loading & Transport Details Box */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-3 shadow-2xs">
-                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                      <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                        <Truck className="h-3.5 w-3.5 text-emerald-600" /> {t(lang, "lp.card_loading_details", "LOADING & TRANSPORT DETAILS")}
+                  {/* Loading Details — fields follow the Step 1 loading type */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900" data-testid="lpw-loading-form" data-type={shipmentType}>
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+                      <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-slate-700 dark:text-slate-200">
+                        <Truck className="h-3.5 w-3.5 text-emerald-600" /> {t(lang, "lpw.loading_details", "Loading Details")}
                       </span>
-                      <span className="px-2 py-0.5 rounded text-[11px] font-black uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 whitespace-nowrap">
-                        {shipmentType}
-                      </span>
+                      <button type="button" onClick={() => setCurrentStep(1)} title={t(lang, "lpw.change_in_step1", "Change in Step 1")}
+                        className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        {loadingTypeLabel(shipmentType)}
+                      </button>
                     </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.shipment_type", "Transport Mode *")}</label>
-                        <select
-                          value={shipmentType}
-                          onChange={e => {
-                            const nextType = e.target.value;
-                            setShipmentType(nextType);
-                            setShippingMode(SHIPMENT_TYPE_TO_SHIPPING_MODE[nextType] || "Loading");
-                          }}
-                          className="w-full h-8.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-blue-700 outline-none"
-                        >
-                          <option value="Loading by Truck">{t(lang, "lp.shipment_loading", "Loading by Truck")}</option>
-                          <option value="Warehouse Transfer">{t(lang, "lp.shipment_warehouse", "Warehouse Transfer")}</option>
-                          <option value="Export Shipment">{t(lang, "lp.shipment_export", "Export Shipment")}</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
-                          {t(lang, "lp.loading_date", "Loading / Dispatch Date")}
-                        </label>
-                        <input
-                          type="date"
-                          value={loadingDate}
-                          onChange={e => setLoadingDate(e.target.value)}
-                          className="w-full h-8.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-mono font-bold outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.truck_no", "Truck No.")}</label>
-                        <input
-                          type="text"
-                          value={truckNo}
-                          onChange={e => setTruckNo(e.target.value)}
-                          placeholder="e.g. TRK-8842 / DXB-55"
-                          className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-mono font-bold outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.driver_name", "Driver Name")}</label>
-                        <input
-                          type="text"
-                          value={driverName}
-                          onChange={e => setDriverName(e.target.value)}
-                          placeholder={t(lang, "lp.ph_driver", "Driver Name")}
-                          className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Warehouse Transfer Routing Details */}
-                    {shipmentType === "Warehouse Transfer" && (
-                      <div className="rounded-xl border border-purple-200 bg-purple-50/40 p-2.5 space-y-2">
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.wh_master", "Warehouse Master")}</label>
-                            <select
-                              value={selectedWarehouseId}
-                              onChange={e => {
-                                const whId = e.target.value;
-                                setSelectedWarehouseId(whId);
-                                const found = warehousesList.find(w => w.id === whId);
-                                setWarehouseName(found ? found.warehouse_name : "");
-                              }}
-                              className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-purple-700 outline-none"
-                            >
-                              <option value="">{t(lang, "lp.select_warehouse", "Select Warehouse...")}</option>
-                              {warehousesList.map(w => (
-                                <option key={w.id} value={w.id}>{w.warehouse_name}</option>
-                              ))}
-                              <option value="CUSTOM">+ Custom Warehouse</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.warehouse_plot", "Plot / Bay No.")}</label>
-                            <input
-                              value={warehousePlotNo}
-                              onChange={e => setWarehousePlotNo(e.target.value)}
-                              placeholder={t(lang, "lp.warehouse_plot", "Plot / Bay No.")}
-                              className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none"
-                            />
-                          </div>
-                        </div>
-
+                    <div className="grid grid-cols-2 gap-2">
+                      {loadingFields.includes("truckNo") && (
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.wh_account_link", "Link with Warehouse Account *")}</label>
+                          <label className={lbl}>{t(lang, "lpw.truck_no", "Truck No.")}</label>
+                          <input value={truckNo} onChange={e => setTruckNo(e.target.value)} className={cn(inp, "font-mono")} data-testid="lpw-truck-no" />
+                        </div>
+                      )}
+                      {loadingFields.includes("driverName") && (
+                        <div>
+                          <label className={lbl}>{t(lang, "lpw.driver_name", "Driver Name")}</label>
+                          <input value={driverName} onChange={e => setDriverName(e.target.value)} className={inp} data-testid="lpw-driver" />
+                        </div>
+                      )}
+                      {loadingFields.includes("loadingDate") && (
+                        <div>
+                          <label className={lbl}>{t(lang, "lpw.dispatch_date", "Loading / Dispatch Date")}</label>
+                          <input type="date" value={loadingDate} onChange={e => setLoadingDate(e.target.value)} className={inp} data-testid="lpw-loading-date" />
+                        </div>
+                      )}
+                      {loadingFields.includes("route") && (
+                        <div>
+                          <label className={lbl}>{t(lang, "lpw.route", "Route / Destination")}</label>
+                          <input value={loadingRoute} onChange={e => setLoadingRoute(e.target.value)} className={inp} data-testid="lpw-route" />
+                        </div>
+                      )}
+                      {loadingFields.includes("warehouse") && (
+                        <div className="col-span-2">
+                          <label className={lbl}>{t(lang, "lp.wh_master", "Warehouse Master")}</label>
                           <select
-                            value={warehouseAccountNo}
-                            onChange={e => setWarehouseAccountNo(e.target.value)}
-                            className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none text-purple-700 font-bold"
+                            value={selectedWarehouseId}
+                            onChange={e => {
+                              const whId = e.target.value;
+                              setSelectedWarehouseId(whId);
+                              const found = warehousesList.find(w => w.id === whId);
+                              setWarehouseName(found ? found.warehouse_name : "");
+                            }}
+                            className={inp}
+                            data-testid="lpw-warehouse"
                           >
-                            <option value="">{t(lang, "lp.wh_account_link", "Link with Warehouse Account *")}</option>
-                            {accountsList.map(acc => (
-                              <option key={acc.id} value={acc.code}>
-                                {acc.code} - {acc.name} ({acc.currency})
-                              </option>
-                            ))}
+                            <option value="">{t(lang, "lp.select_warehouse", "Select Warehouse...")}</option>
+                            {warehousesList.map(w => <option key={w.id} value={w.id}>{w.warehouse_name}</option>)}
                           </select>
                         </div>
-                      </div>
-                    )}
-
-                    {/* Export Shipment Notice */}
+                      )}
+                      {loadingFields.includes("plotNo") && (
+                        <div>
+                          <label className={lbl}>{t(lang, "lp.warehouse_plot", "Plot / Bay No.")}</label>
+                          <input value={warehousePlotNo} onChange={e => setWarehousePlotNo(e.target.value)} className={inp} />
+                        </div>
+                      )}
+                      {loadingFields.includes("transferDate") && (
+                        <div>
+                          <label className={lbl}>{t(lang, "lpw.transfer_date", "Transfer Date")}</label>
+                          <input type="date" value={transferDate} onChange={e => setTransferDate(e.target.value)} className={inp} />
+                        </div>
+                      )}
+                      {loadingFields.includes("warehouseAccount") && (
+                        <div className="col-span-2">
+                          <label className={lbl}>{t(lang, "lp.wh_account_link", "Link with Warehouse Account *")}</label>
+                          <select value={warehouseAccountNo} onChange={e => setWarehouseAccountNo(e.target.value)} className={inp}>
+                            <option value="">{t(lang, "lp.wh_account_link", "Link with Warehouse Account *")}</option>
+                            {accountsList.map(acc => <option key={acc.id} value={acc.code}>{acc.code} - {acc.name} ({acc.currency})</option>)}
+                          </select>
+                        </div>
+                      )}
+                    </div>
                     {shipmentType === "Export Shipment" && (
-                      <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-2.5 text-xs text-amber-800 space-y-1">
-                        <p className="text-[11px] font-extrabold uppercase flex items-center gap-1">
-                          <Flag className="h-3 w-3 text-amber-600" /> Export Shipment Workflow
-                        </p>
-                        <p className="text-[11px] leading-relaxed">
-                          Designated for export. Customs documents, container loading, and shipment tracking will sync with the Export Module.
-                        </p>
-                      </div>
+                      <p className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px] text-amber-800">
+                        {t(lang, "lpw.export_note", "Export shipments continue in the Export module (customs, container loading and tracking).")}
+                      </p>
                     )}
                   </div>
 
@@ -3584,950 +3752,221 @@ export function LocalPurchaseView({
                     )}
                   </div>
 
-                  {/* Navigation Buttons */}
-                  <div className="grid grid-cols-2 gap-2 pt-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setCurrentStep(2)}
-                      className="h-9 rounded-lg text-xs font-bold border-slate-200 dark:border-slate-700 hover:bg-slate-50"
-                    >
-                      &larr; {t(lang, "common.back", "Back: Goods")}
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <Button type="button" variant="outline" onClick={() => setCurrentStep(2)} className="h-9 rounded-lg text-xs font-bold">
+                      <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t(lang, "lpw.back", "Back")}
+                    </Button>
+                    <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} className="h-9 rounded-lg text-xs font-bold" data-testid="lpw-save-draft-3">
+                      {t(lang, "lpw.save_draft", "Save Draft")}
                     </Button>
                     <Button
                       type="button"
+                      data-testid="lpw-next-4"
                       onClick={() => {
-                        if (!validatePaymentLoadingStep()) return;
+                        const err = validatePaymentForm(currentPaymentForm(), combinedBillCost);
+                        if (err) { setWizardNotice({ tone: "err", text: t(lang, err.key as any, err.text) }); return; }
+                        setWizardNotice(null);
                         setCurrentStep(4);
                       }}
-                      className="h-9 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white font-extrabold uppercase text-[11px] rounded-lg shadow-sm flex items-center justify-center gap-1.5"
+                      className="h-9 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold"
                     >
-                      <span>{t(lang, "lp.queue_step", "4 Verify & Transfer")}</span>
-                      <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                      {t(lang, "lpw.next_verify", "Next: Verify")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                     </Button>
                   </div>
                 </div>
               )}
 
-              {/* STEP 4: VERIFY & POST */}
+              {/* STEP 4: VERIFY & TRANSFER — compact action panel */}
               {currentStep === 4 && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="border-l-2 border-emerald-600 pl-2">
-                    <h4 className="text-[11px] font-black uppercase tracking-wider text-emerald-600">
-                      {t(lang, "lp.step4_header", "STEP 4: VERIFY & POST")}
-                    </h4>
-                  </div>
-
-                  {/* 4 Canonical Serials Ribbon */}
-                  <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-2">
-                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> 4 Canonical Serial Numbers
-                    </p>
-                    <div className="grid grid-cols-2 gap-2 text-[11px]">
-                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                        <span className="block text-slate-400 font-bold">1. Super Admin Serial</span>
-                        <span className="font-mono font-black text-blue-700 dark:text-blue-400">
-                          {`SA-LP-2026-${String(purchases.length + 1).padStart(5, "0")}`}
-                        </span>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                        <span className="block text-slate-400 font-bold">2. Country Admin Serial</span>
-                        <span className="font-mono font-black text-emerald-700 dark:text-emerald-400">
-                          {`CA-${(scopeLabels.country || "LOC").slice(0, 3).toUpperCase()}-2026-${String(purchases.filter(p => p.country_id === activeBranch?.countryId).length + 1).padStart(5, "0")}`}
-                        </span>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                        <span className="block text-slate-400 font-bold">3. Branch Serial</span>
-                        <span className="font-mono font-black text-purple-700 dark:text-purple-400">
-                          {`BR-${(activeBranch?.code || "DXB").slice(0, 4).toUpperCase()}-2026-${String(purchases.filter(p => p.country_branch_id === selectedBranchId).length + 1).padStart(5, "0")}`}
-                        </span>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                        <span className="block text-slate-400 font-bold">4. Bill Voucher Serial</span>
-                        <span className="font-mono font-black text-amber-700 dark:text-amber-400">
-                          {contractNo || allotId ? `BILL-${contractNo || allotId}` : `BILL-${String(purchases.length + 5200)}`}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Accounting Ledger DR / CR Routing */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-2.5 shadow-2xs">
-                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                      <FileCheck className="h-3.5 w-3.5 text-emerald-600" /> Double-Entry Ledger Routing
-                    </p>
-                    <div className="space-y-1.5 text-[11px]">
-                      <div className="flex justify-between items-center p-2 rounded-lg bg-blue-50/70 border border-blue-100 dark:bg-blue-950/30 dark:border-blue-900">
-                        <div>
-                          <span className="font-black text-blue-700 dark:text-blue-300">DR (Debit): Purchase / Inventory</span>
-                          <p className="text-[11px] text-slate-500 font-mono">{purchaseAccountNo} &mdash; {selectedPurchaseAccount?.name || "Inventory Account"}</p>
-                        </div>
-                        <span className="font-mono font-black text-blue-700">{purchaseCurrency} {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      </div>
-
-                      <div className="flex justify-between items-center p-2 rounded-lg bg-emerald-50/70 border border-emerald-100 dark:bg-emerald-950/30 dark:border-emerald-900">
-                        <div>
-                          <span className="font-black text-emerald-700 dark:text-emerald-300">CR (Credit): Supplier / Payable</span>
-                          <p className="text-[11px] text-slate-500 font-mono">{salesAccountNo} &mdash; {selectedSalesAccount?.name || supplierName || "Supplier Account"}</p>
-                        </div>
-                        <span className="font-mono font-black text-emerald-700">{purchaseCurrency} {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      </div>
-
-                      <div className="flex justify-between items-center p-2 rounded-lg bg-slate-50 border border-slate-200 dark:bg-slate-800/40 dark:border-slate-700 text-[11px]">
-                        <span className="text-slate-500 font-bold">Payment Condition / Route:</span>
-                        <span className="font-black text-slate-800 dark:text-slate-200">{paymentMode} &bull; Daily Payments Integration</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* First transfer queues the bill for review without financial posting. */}
-                  <Button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => setShowPostConfirm(true)}
-                    className="w-full h-11 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black text-xs uppercase rounded-xl shadow-md flex items-center justify-center gap-2 tracking-wider"
-                  >
-                    {saving ? (
-                      <><Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "common.saving", "Saving…")}</>
-                    ) : (
-                      <>
-                        <Send className="h-4 w-4" />
-                        <span>{t(lang, "lp.queue_transfer", "Transfer for Review")}</span>
-                      </>
-                    )}
-                  </Button>
-
-                  {/* Secondary Actions */}
-                  <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="space-y-3 animate-in fade-in duration-200" data-testid="lpw-actions">
+                  {/* Mandatory payment-condition confirmation (must match the bill; no conflicting value can be posted) */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2 dark:border-slate-800 dark:bg-slate-800/40">
+                    <label className={lbl}>{t(lang, "lpw.confirm_condition", "Confirm Payment Condition *")}</label>
+                    <select
+                      value={confirmCondition}
+                      disabled={!editable && stage !== "awaiting_posting"}
+                      onChange={e => { setConfirmCondition(e.target.value); setVerifyConfirmed(false); }}
+                      className={inp}
+                      data-testid="lpw-confirm-condition"
+                    >
+                      <option value="">{t(lang, "lpw.select", "Select…")}</option>
+                      {LP_CONDITIONS.map(c => <option key={c} value={c}>{condLabel(c)}</option>)}
+                    </select>
+                    {confirmCondition && confirmCondition !== lpCondition ? (
+                      <p className="text-[11px] font-semibold text-rose-600" data-testid="lpw-confirm-mismatch">
+                        {t(lang, "lpw.confirm_mismatch", "Does not match this bill's payment condition:")} {condLabel(lpCondition)}
+                      </p>
+                    ) : null}
                     <Button
                       type="button"
-                      variant="outline"
-                      onClick={() => printDomFragmentViaModal("printable-lp-voucher", t(lang, "lp.print_voucher", "Print Voucher"))}
-                      className="h-8.5 rounded-lg text-xs font-bold border-slate-200 dark:border-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5"
+                      data-testid="lpw-confirm-verify"
+                      disabled={confirmCondition !== lpCondition || stage === "posted"}
+                      onClick={() => {
+                        const err = validatePaymentForm(currentPaymentForm(), combinedBillCost);
+                        if (err) { setWizardNotice({ tone: "err", text: t(lang, err.key as any, err.text) }); return; }
+                        if (draftItems.length === 0) { setWizardNotice({ tone: "err", text: t(lang, "lp.validation_goods_item", "Please select or enter at least one Goods Item before continuing.") }); return; }
+                        setVerifyConfirmed(true);
+                        setWizardNotice({ tone: "ok", text: t(lang, "lpw.verified_ok", "Bill verified. You can transfer it now.") });
+                      }}
+                      className={cn("h-9 w-full rounded-lg text-xs font-extrabold", verifyConfirmed ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-slate-800 hover:bg-slate-900 text-white")}
                     >
-                      <Printer className="h-3.5 w-3.5 text-slate-500" />
-                      <span>{t(lang, "lp.print_voucher", "Print Voucher")}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={saving}
-                      onClick={(e) => handleSubmit(e, { draftOnly: true })}
-                      className="h-8.5 rounded-lg text-xs font-bold border-slate-200 dark:border-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5"
-                    >
-                      <span>{t(lang, "common.save_draft", "Save as Draft")}</span>
+                      <ShieldCheck className="h-3.5 w-3.5" /> {verifyConfirmed ? t(lang, "lpw.verified", "Verified") : t(lang, "lpw.confirm_verify", "Confirm & Verify")}
                     </Button>
                   </div>
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setCurrentStep(3)}
-                    className="w-full h-8 text-[11px] font-bold text-slate-500 hover:text-slate-800"
-                  >
-                    &larr; {t(lang, "common.previous_step", "Back to Payment & Loading")}
-                  </Button>
+                  <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+                    <Button type="button" variant="outline" disabled={!editable} onClick={() => setCurrentStep(3)} className="h-9 rounded-lg text-xs font-bold justify-start" data-testid="lpw-back-edit">
+                      <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t(lang, "lpw.back_to_edit", "Back to Edit")}
+                    </Button>
+                    <Button type="button" variant="outline" disabled={!savedRow} onClick={() => savedRow && setSelectedRowForVoucher(savedRow)} className="h-9 rounded-lg text-xs font-bold justify-start" data-testid="lpw-view-voucher">
+                      <Eye className="h-3.5 w-3.5" /> {t(lang, "lpw.view_voucher", "View Voucher")}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => printDomFragmentViaModal("printable-lp-voucher", t(lang, "lp.print_voucher", "Print Voucher"))} className="h-9 rounded-lg text-xs font-bold justify-start" data-testid="lpw-print">
+                      <Printer className="h-3.5 w-3.5" /> {t(lang, "lpw.print_pdf", "Print / PDF")}
+                    </Button>
+                    <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} className="h-9 rounded-lg text-xs font-bold justify-start" data-testid="lpw-save-draft-4">
+                      <FileText className="h-3.5 w-3.5" /> {t(lang, "lpw.save_draft", "Save Draft")}
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+                    <Button
+                      type="button"
+                      data-testid="lpw-transfer-review"
+                      disabled={saving || !verifyConfirmed || stage !== "pending"}
+                      onClick={() => setShowPostConfirm("review")}
+                      className="h-10 w-full rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold"
+                    >
+                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {t(lang, "lp.queue_transfer", "Transfer for Review")}
+                    </Button>
+                    <Button
+                      type="button"
+                      data-testid="lpw-transfer-post"
+                      disabled={saving || !verifyConfirmed || stage === "posted"}
+                      onClick={() => setShowPostConfirm("post")}
+                      className="h-10 w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold"
+                    >
+                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {t(lang, "lpw.transfer_post", "Transfer & Post")}
+                    </Button>
+                    {stage !== "pending" && savedRow?.id ? (
+                      <Button type="button" variant="ghost" onClick={() => router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${savedRow.id}`)} className="h-8 w-full text-[11px] font-bold text-blue-700" data-testid="lpw-open-transfer-payment">
+                        {t(lang, "lpw.open_transfer_payment", "Open in Transfer Payment")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               )}
             </CardContent>
           </Card>
-
-          {/* Right Column: Info Grid + Dynamic Step Content */}
-          <div className="space-y-3 sticky top-4">
-            
-            {/* ── 4 INFO CARDS (Always visible on all steps at top of right column) ── */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
-              {/* Card 1: BRANCH & USER INFORMATION */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg min-h-[126px] shadow-2xs">
-                <div className="p-2 border-b border-slate-100 dark:border-slate-800 font-extrabold text-[11px] flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                  <span className="w-[17px] h-[17px] rounded bg-blue-600 text-white text-[11px] flex items-center justify-center font-black">1</span>
-                  {t(lang, "lp.branch_user_info", "BRANCH & USER INFORMATION")}
-                </div>
-                <div className="p-2 space-y-1 text-[11px]">
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.branch_name", "Branch Name")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{activeBranch?.name || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.branch_code", "Branch Code")}</span>
-                    <span className="font-mono font-bold text-right text-slate-800 dark:text-slate-100">{activeBranch?.code || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.country", "Country")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{scopeLabels.country || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.city", "City")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{scopeLabels.city || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.user_label", "User")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{session.fullName || session.email || "super admin"}</span>
-                  </div>
-                </div>
+          {currentStep === 4 ? (
+            <PostingHistoryCard
+              lang={lang}
+              purchaseId={savedRow?.id ?? null}
+              refreshKey={historyRefresh}
+              paymentHref={savedRow && stage !== "pending" ? localPurchasePaymentHref(localPurchasePaymentRoute(savedRow.payment_mode), String(bookingNumberOf(savedRow) || "")) : null}
+              loadingHref={savedRow && stage === "posted" ? `/dashboard/purchase/local-purchase-loading?billId=${savedRow.id}` : null}
+            />
+          ) : null}
+          </div>
+          {/* Right column: three information cards + the step's own content */}
+          <div className="min-w-0 space-y-3">
+            {wizardNotice ? (
+              <div role="status" data-testid="lpw-notice" data-tone={wizardNotice.tone}
+                className={cn("flex items-start justify-between gap-2 rounded-xl border px-3 py-2 text-[12px] font-semibold",
+                  wizardNotice.tone === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200")}>
+                <span>{wizardNotice.text}</span>
+                <button type="button" onClick={() => setWizardNotice(null)} aria-label={t(lang, "pa.close", "Close")}><X className="h-3.5 w-3.5" /></button>
               </div>
+            ) : null}
 
-              {/* Card 2: BILL DETAILS */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg min-h-[126px] shadow-2xs">
-                <div className="p-2 border-b border-slate-100 dark:border-slate-800 font-extrabold text-[11px] flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                  <span className="w-[17px] h-[17px] rounded bg-emerald-600 text-white text-[11px] flex items-center justify-center font-black">2</span>
-                  {t(lang, "lp.bill_details", "BILL DETAILS")}
-                </div>
-                <div className="p-2 space-y-1 text-[11px]">
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.booking_date", "Booking Date")}</span>
-                    <span className="font-mono font-bold text-right text-slate-800 dark:text-slate-100">{loadingDate || new Date().toISOString().slice(0, 10)}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.fiscal_year", "Fiscal Year")}</span>
-                    <span className="font-bold text-right text-slate-800 dark:text-slate-100">2025-26</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.status_label", "Status")}</span>
-                    <span className="font-bold text-right text-amber-600">{editingPurchaseId ? t(lang, "lp.draft_edit", "Draft (Edit)") : t(lang, "purchase.draft_badge", "Draft")}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.payment_label", "Payment")}</span>
-                    <span className="font-bold text-right text-slate-800 dark:text-slate-100">{paymentMode || "Cash"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.origin_country", "Origin Country")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{selectedOriginCountryName || "—"}</span>
-                  </div>
-                </div>
-              </div>
+            {currentStep !== 4 ? (
+              <>
+                <InfoCards lang={lang} bill={billInfo} drCode={purchaseAccountNo} drName={selectedPurchaseAccount?.name} crCode={salesAccountNo || brokerAccountNo} crName={selectedSalesAccount?.name} />
 
-              {/* Card 3: PURCHASE ACCOUNT DETAILS */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg min-h-[126px] shadow-2xs">
-                <div className="p-2 border-b border-slate-100 dark:border-slate-800 font-extrabold text-[11px] flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                  <span className="w-[17px] h-[17px] rounded bg-purple-600 text-white text-[11px] flex items-center justify-center font-black">3</span>
-                  {t(lang, "lp.purchase_account_details", "PURCHASE ACCOUNT DETAILS")}
-                </div>
-                <div className="p-2 space-y-1 text-[11px]">
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.account_name", "Account Name")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{selectedPurchaseAccount?.name || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.account_code", "Account Code")}</span>
-                    <span className="font-mono font-bold text-right text-slate-800 dark:text-slate-100">{purchaseAccountNo || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.company_label", "Company")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{selectedPurchaseAccount?.company || activeBranch?.companyName || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.country_label", "Country")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{selectedPurchaseAccount?.country || activeBranch?.countryName || "—"}</span>
-                  </div>
-                </div>
-              </div>
+                {currentStep === 1 && (
+                  <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} compact />
+                )}
 
-              {/* Card 4: SALES ACCOUNT DETAILS */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg min-h-[126px] shadow-2xs">
-                <div className="p-2 border-b border-slate-100 dark:border-slate-800 font-extrabold text-[11px] flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                  <span className="w-[17px] h-[17px] rounded bg-amber-500 text-white text-[11px] flex items-center justify-center font-black">4</span>
-                  {t(lang, "lp.sales_account_details", "SALES ACCOUNT DETAILS")}
-                </div>
-                <div className="p-2 space-y-1 text-[11px]">
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.account_name", "Account Name")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{selectedSalesAccount?.name || "—"}</span>
+                {currentStep === 2 && (
+                  <GoodsTable
+                    lang={lang}
+                    items={draftItems}
+                    currency={purchaseCurrency}
+                    onEdit={editable ? editGoodsLine : undefined}
+                    onDelete={editable ? (item) => setDraftItems(prev => prev.filter(i => i.id !== item.id)) : undefined}
+                  />
+                )}
+
+                {currentStep === 3 && (
+                  <>
+                    <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} compact />
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                      <ReportCard lang={lang} testId="lpw-report-loading" accent="blue" icon={ReportIcons.loading} title={t(lang, "lpw.report_loading", "Loading Details & Report")}
+                        rows={loadingRows} report={lpReports.loading} editable={editable} onSave={(txt) => saveReport("loading", txt)} />
+                      <ReportCard lang={lang} testId="lpw-report-payment" accent="emerald" icon={ReportIcons.payment} title={t(lang, "lpw.report_payment", "Payment Details & Report")}
+                        rows={paymentRows} report={lpReports.payment} editable={editable} onSave={(txt) => saveReport("payment", txt)} />
+                      <ReportCard lang={lang} testId="lpw-report-goods" accent="violet" icon={ReportIcons.goods} title={t(lang, "lpw.report_goods", "Goods Quantity Summary & Report")}
+                        rows={goodsRows} report={lpReports.goods} editable={editable} onSave={(txt) => saveReport("goods", txt)} />
+                    </div>
+                    <ReportCard lang={lang} testId="lpw-report-final" full accent="slate" icon={ReportIcons.final} title={t(lang, "lpw.report_final", "Final Purchase & Contract Report")}
+                      report={lpReports.final} editable={editable} onSave={(txt) => saveReport("final", txt)}
+                      placeholder={t(lang, "lpw.final_placeholder", "Write the final report, purchase narration or contract terms…")} />
+                  </>
+                )}
+              </>
+            ) : (
+              /* STEP 4 — invoice / print-preview layout: narrower and taller, every report read-only */
+              <div id="printable-lp-voucher" data-testid="lpw-invoice" className="mx-auto w-full max-w-[940px] space-y-4 rounded-2xl border border-slate-300 bg-white p-4 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.45)] sm:p-6 dark:border-slate-700 dark:bg-slate-900">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-800 pb-3 dark:border-slate-200">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-sm font-black text-white">LP</div>
+                    <div>
+                      <h2 className="text-[15px] font-black text-slate-900 dark:text-slate-50">{t(lang, "lp.voucher_title", "Local Purchase Booking Voucher")}</h2>
+                      <p className="text-[11.5px] text-slate-500">{activeBranch?.companyName || "—"} · {billInfo.countryBranch}</p>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.account_code", "Account Code")}</span>
-                    <span className="font-mono font-bold text-right text-slate-800 dark:text-slate-100">{salesAccountNo || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.company_label", "Company")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{selectedSalesAccount?.company || activeBranch?.companyName || "—"}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="text-slate-400">{t(lang, "lp.country_label", "Country")}</span>
-                    <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{selectedSalesAccount?.country || activeBranch?.countryName || "—"}</span>
+                  <div className="text-end text-[11.5px]">
+                    <div className="font-mono font-bold text-slate-800 dark:text-slate-100">{billInfo.bookingNo || "—"}</div>
+                    <div className="text-slate-500">{billInfo.date}</div>
+                    <span className="mt-1 inline-block rounded-md border border-slate-300 px-1.5 py-0.5 text-[10.5px] font-bold">{billInfo.status}</span>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            {/* ── STEP 1: CLEAN WORKSPACE ── */}
-            {currentStep === 1 && (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center text-slate-400 space-y-2 shadow-2xs">
-                <FileText className="h-8 w-8 mx-auto text-blue-500/60" />
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  {t(lang, "lp.step1_placeholder_title", "Booking Step Active")}
-                </p>
-                <p className="text-[11px] max-w-md mx-auto text-slate-400">
-                  {t(lang, "lp.step1_placeholder_desc", "Fill in the Bill & Accounts information and click 'Next: Goods Entry' to add items.")}
-                </p>
-              </div>
-            )}
-
-            {/* ── STEP 2: GOODS TABLE WITH COUNT TRACKER ── */}
-            {currentStep === 2 && (
-              <Card className="border-border shadow-md rounded-2xl overflow-hidden">
-                <CardHeader className="bg-gradient-to-r from-amber-100 to-amber-200 dark:from-amber-950/40 dark:to-amber-900/30 text-amber-900 dark:text-amber-200 p-3 flex flex-row items-center justify-between border-b border-amber-300 dark:border-amber-800">
-                  <CardTitle className="text-xs font-black uppercase tracking-wider flex items-center gap-2">
-                    <Package className="h-4 w-4 text-emerald-600" /> {t(lang, "lp.goods_table_title", "GOODS TABLE")}
-                  </CardTitle>
-                  <span className="text-[11px] font-mono font-bold bg-blue-600 text-white px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                    {draftItems.length} {t(lang, "lp.goods_entered_badge", "Goods Entered")}
-                  </span>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto max-h-[380px]">
-                    <table className="w-full text-left text-[11px] whitespace-nowrap">
-                      <thead className="bg-slate-100 text-slate-700 text-[11px] font-extrabold uppercase tracking-wider border-b border-slate-200 sticky top-0">
-                        <tr>
-                          <Th className="p-2 border-b text-center">#</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_goods_item", "Goods")}</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_size", "Size")}</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_brand", "Brand")}</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_origin", "Origin")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_packages", "QTY")}</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_unit", "Unit")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_gross_wt", "Gross Wt")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_net_wt", "Net Wt")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_rate", "Rate")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_amount", "Amount")} ({purchaseCurrency})</Th>
-                          <Th className="p-2 border-b text-center">{t(lang, "lp.col_tax_details", "Tax")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_final_amount", "Total Amount")} ({purchaseCurrency})</Th>
-                          <Th className="p-2 border-b text-center">{t(lang, "lp.col_action", "Action")}</Th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-[11px]">
-                        {draftItems.length > 0 ? (
-                          draftItems.map((item, idx) => (
-                            <tr key={item.id} className="hover:bg-slate-50">
-                              <td className="p-2 font-mono font-bold text-slate-500 text-center">{idx + 1}</td>
-                              <td className="p-2">
-                                <div className="font-bold text-slate-900">{item.goodsName}</div>
-                                {item.hsCode && <div className="text-[11px] text-slate-400 font-mono">{item.hsCode}</div>}
-                              </td>
-                              <td className="p-2 text-[11px] text-slate-600">{item.size || "-"}</td>
-                              <td className="p-2 text-[11px] text-slate-600">{item.brand || "-"}</td>
-                              <td className="p-2 text-[11px] font-semibold text-slate-600">{item.origin || "—"}</td>
-                              <td className="p-2 text-right font-mono font-bold text-slate-800">{item.quantityKgs?.toLocaleString()}</td>
-                              <td className="p-2 text-[11px] text-slate-600">{item.quantityName}</td>
-                              <td className="p-2 text-right font-mono text-slate-600">{(item.totalGrossWeight || 0).toLocaleString()} kg</td>
-                              <td className="p-2 text-right font-mono font-bold text-blue-700">{(item.netWeight || 0).toLocaleString()} kg</td>
-                              <td className="p-2 text-right font-mono">
-                                <div className="font-bold text-slate-700">{item.purchaseRate}</div>
-                                <div className="text-[11px] text-slate-400 uppercase">{(item.priceType || item.rateType || "").replace("_", " ")}</div>
-                              </td>
-                              <td className="p-2 text-right font-mono font-bold text-slate-700">
-                                {(item.purchaseCost || item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                              </td>
-                              <td className="p-2 text-center">
-                                {item.applyTax === "Yes" && Number(item.taxAmount || 0) > 0 ? (
-                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                                    {item.taxPercentage}% ({Number(item.taxAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
-                                    {t(lang, "common.no", "No")}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="p-2 text-right font-mono font-black text-emerald-600">
-                                {(item.finalCost || (item.purchaseCost || 0) + (item.taxAmount || 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                              </td>
-                              <td className="p-2 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => setDraftItems(prev => prev.filter(i => i.id !== item.id))}
-                                  className="p-1 rounded text-red-500 hover:bg-red-50 transition"
-                                  title={t(lang, "lp.remove_item", "Remove item")}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={13} className="p-6 text-center text-slate-400">
-                              {t(lang, "lp.no_goods_added_yet", "No goods added yet. Fill out the form on the left and click 'Add Item to List'.")}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Goods Bottom Summary — 4-stat compact strip */}
-                  <div className="border-t border-amber-100 bg-amber-50/30">
-                    <div className="grid grid-cols-5 divide-x divide-amber-100">
-                      <div className="px-3 py-2.5 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase mb-0.5 whitespace-nowrap font-bold tracking-wide">{t(lang, "lp.total_goods_lines", "Goods Entered")}</span>
-                        <strong className="block text-[12px] font-black text-slate-800 truncate">{draftItems.length}</strong>
-                      </div>
-                      <div className="px-3 py-2.5 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase mb-0.5 whitespace-nowrap font-bold tracking-wide">{t(lang, "lp.col_packages", "Total Qty")}</span>
-                        <strong className="block text-[12px] font-black text-slate-800 truncate">
-                          {draftItems.reduce((a, i) => a + (i.quantityKgs || 0), 0).toLocaleString()}
-                        </strong>
-                      </div>
-                      <div className="px-3 py-2.5 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase mb-0.5 whitespace-nowrap font-bold tracking-wide">{t(lang, "lp.net_weight", "Net Weight")}</span>
-                        <strong className="block text-[12px] font-black text-blue-700 truncate">
-                          {draftItems.reduce((a, i) => a + (i.netWeight || 0), 0).toLocaleString()} <span className="text-[11px] font-bold">kg</span>
-                        </strong>
-                      </div>
-                      <div className="px-3 py-2.5 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase mb-0.5 whitespace-nowrap font-bold tracking-wide">{t(lang, "lp.col_tax_amt", "Total Tax")}</span>
-                        <strong className="block text-[12px] font-black text-amber-700 truncate">
-                          {purchaseCurrency} {draftItems.reduce((a, i) => a + (i.taxAmount || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </strong>
-                      </div>
-                      <div className="px-3 py-2.5 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase mb-0.5 whitespace-nowrap font-bold tracking-wide">{t(lang, "lp.final_amount_auto", "Final Amount")}</span>
-                        <strong className="block text-[12px] font-black text-emerald-700 truncate">
-                          {purchaseCurrency} {draftItems.reduce((a, i) => a + (i.finalCost || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* ── STEP 3: GOODS REPORT TABLE + 4 BOTTOM MINI CARDS ── */}
-            {currentStep === 3 && (
-              <div className="space-y-3">
-                {/* GOODS REPORT TABLE (Yellow head matching prototype .goods-report) */}
-                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
-                  <div className="bg-[#fff3bf] border-b border-[#f2c94c] px-3 py-2 flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase text-[#6b4f00] tracking-wide">
-                      {t(lang, "lp.goods_report_head", "GOODS REPORT")}
-                    </span>
-                    <span className="text-[11px] font-bold text-[#6b4f00]">
-                      {draftItems.length} {t(lang, "lp.items_confirmed", "Items Confirmed")}
-                    </span>
-                  </div>
-                  <div className="overflow-x-auto max-h-[340px]">
-                    <table className="w-full text-left text-[11px] whitespace-nowrap">
-                      <thead className="bg-slate-50 text-slate-600 text-[11px] font-extrabold uppercase border-b border-slate-100">
-                        <tr>
-                          <Th className="p-2 border-b text-center">#</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_goods_item", "GOODS")}</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_size", "SIZE")}</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_brand", "BRAND")}</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_origin", "ORIGIN")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_packages", "QTY")}</Th>
-                          <Th className="p-2 border-b">{t(lang, "lp.col_unit", "UNIT")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_gross_wt", "GROSS WT")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_net_wt", "NET WT")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_rate", "RATE")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_amount", "AMOUNT")} ({purchaseCurrency})</Th>
-                          <Th className="p-2 border-b text-center">{t(lang, "lp.col_tax_details", "TAX")}</Th>
-                          <Th className="p-2 border-b text-right">{t(lang, "lp.col_final_amount", "TOTAL AMOUNT")} ({purchaseCurrency})</Th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-[11px]">
-                        {draftItems.length > 0 ? (
-                          draftItems.map((item, idx) => (
-                            <tr key={item.id} className="hover:bg-slate-50">
-                              <td className="p-2 font-mono font-bold text-slate-500 text-center">{idx + 1}</td>
-                              <td className="p-2 font-bold text-slate-900">{item.goodsName}</td>
-                              <td className="p-2 text-slate-600">{item.size || "-"}</td>
-                              <td className="p-2 text-slate-600">{item.brand || "-"}</td>
-                              <td className="p-2 font-semibold text-slate-600">{item.origin || "—"}</td>
-                              <td className="p-2 text-right font-mono font-bold text-slate-800">{item.quantityKgs?.toLocaleString()}</td>
-                              <td className="p-2 text-slate-600">{item.quantityName}</td>
-                              <td className="p-2 text-right font-mono text-slate-600">{(item.totalGrossWeight || 0).toLocaleString()} kg</td>
-                              <td className="p-2 text-right font-mono font-bold text-blue-700">{(item.netWeight || 0).toLocaleString()} kg</td>
-                              <td className="p-2 text-right font-mono font-bold text-slate-700">{item.purchaseRate}</td>
-                              <td className="p-2 text-right font-mono font-bold text-slate-700">
-                                {(item.purchaseCost || item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                              </td>
-                              <td className="p-2 text-center">
-                                {item.applyTax === "Yes" && Number(item.taxAmount || 0) > 0 ? (
-                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                                    {item.taxPercentage}% ({Number(item.taxAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
-                                    {t(lang, "common.no", "No")}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="p-2 text-right font-mono font-black text-emerald-600">
-                                {(item.finalCost || (item.purchaseCost || 0) + (item.taxAmount || 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                              </td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={14} className="p-3 text-center text-[11px] text-slate-400">
-                              {t(lang, "lp.no_goods_lines", "No goods lines added yet.")}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {extraCharges.length > 0 && (
-                    <div className="border-t border-slate-100 px-3 py-2 space-y-1">
-                      {extraCharges.map(c => (
-                        <div key={c.id} className="flex justify-between text-[11px]">
-                          <span className="text-slate-600">{c.label || t(lang, "lp.charge_unnamed", "Charge")}{c.allocate ? ` · ${t(lang, "lp.charge_allocate", "Add to landed cost")}` : ""}</span>
-                          <span className="font-mono font-bold text-slate-700">{purchaseCurrency} {fmtMoney(Number(c.amount) || 0)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <div className="border-t border-slate-200 bg-emerald-50/60 px-3 py-2 flex justify-between items-center">
-                    <span className="text-[11px] font-black uppercase tracking-wide text-emerald-800">{t(lang, "lp.grand_total", "Grand Total")}</span>
-                    <span className="font-mono font-black text-emerald-700 text-sm">{purchaseCurrency} {fmtMoney(grandTotalWithCharges)}</span>
-                  </div>
-
-                  {/* 4-stat totals grid */}
-                  <div className="border-t border-slate-100 bg-slate-50/60">
-                    <div className="grid grid-cols-5 divide-x divide-slate-100">
-                      <div className="px-3 py-2 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase font-bold tracking-wide">{t(lang, "lp.total_goods_lines", "Goods Items")}</span>
-                        <strong className="block text-[11px] font-black text-slate-800 truncate">{draftItems.length}</strong>
-                      </div>
-                      <div className="px-3 py-2 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase font-bold tracking-wide">{t(lang, "lp.col_packages", "Total Qty")}</span>
-                        <strong className="block text-[11px] font-black text-slate-800 truncate">
-                          {draftItems.reduce((a,i)=>a+i.quantityKgs, 0).toLocaleString()}
-                        </strong>
-                      </div>
-                      <div className="px-3 py-2 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase font-bold tracking-wide">{t(lang, "lp.net_weight", "Net Weight")}</span>
-                        <strong className="block text-[11px] font-black text-blue-700 truncate">
-                          {(draftItems.reduce((a,i)=>a+i.netWeight, 0)).toLocaleString()} kg
-                        </strong>
-                      </div>
-                      <div className="px-3 py-2 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase font-bold tracking-wide">{t(lang, "lp.col_tax_amt", "Total Tax")}</span>
-                        <strong className="block text-[11px] font-black text-amber-700 truncate">
-                          {purchaseCurrency} {(draftItems.reduce((a,i)=>a+(i.taxAmount || 0), 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </strong>
-                      </div>
-                      <div className="px-3 py-2 min-w-0">
-                        <span className="block text-[11px] text-slate-400 uppercase font-bold tracking-wide">{t(lang, "lp.final_amount_auto", "Final Amount")}</span>
-                        <strong className="block text-[11px] font-black text-emerald-600 truncate">
-                          {purchaseCurrency} {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
+                <InfoCards lang={lang} bill={billInfo} drCode={purchaseAccountNo} drName={selectedPurchaseAccount?.name} crCode={salesAccountNo || brokerAccountNo} crName={selectedSalesAccount?.name} />
+                <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} />
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <ReportCard lang={lang} testId="lpw-ro-loading" accent="blue" icon={ReportIcons.loading} title={t(lang, "lpw.report_loading_short", "Loading Report")} rows={loadingRows} report={lpReports.loading} editable={false} />
+                  <ReportCard lang={lang} testId="lpw-ro-payment" accent="emerald" icon={ReportIcons.payment} title={t(lang, "lpw.report_payment_short", "Payment Report")} rows={paymentRows} report={lpReports.payment} editable={false} />
+                  <ReportCard lang={lang} testId="lpw-ro-goods" accent="violet" icon={ReportIcons.goods} title={t(lang, "lpw.report_goods_short", "Goods Quantity Report")} rows={goodsRows} report={lpReports.goods} editable={false} />
                 </div>
+                <ReportCard lang={lang} testId="lpw-ro-final" full accent="slate" icon={ReportIcons.final} title={t(lang, "lpw.report_final", "Final Purchase & Contract Report")} report={lpReports.final} editable={false} />
 
-                {/* ── 4 BOTTOM SUMMARY MINI CARDS (matching prototype .final-four-cards) ── */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
-                  {/* Mini Card 1: LOADING DETAILS */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg min-h-[82px] shadow-2xs">
-                    <div className="p-1.5 px-2 border-b border-slate-100 dark:border-slate-800 text-[11px] font-extrabold flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                      <span className="w-[17px] h-[17px] rounded bg-blue-600 text-white text-[11px] flex items-center justify-center font-black">1</span>
-                      {t(lang, "lp.card_loading_details", "LOADING DETAILS")}
-                    </div>
-                    <div className="p-2 space-y-1 text-[11px]">
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.type_label", "Type")}</span>
-                        <span className="font-bold text-right text-slate-800 dark:text-slate-100 truncate">{shipmentType || "—"}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.next_form", "Next Form")}</span>
-                        <span className="font-bold text-right text-slate-800 dark:text-slate-100">ERP Route</span>
-                      </div>
-                    </div>
-                  </div>
+                {(extraCharges.length > 0 || landedLines.length > 0) && extraCharges.length > 0 ? (
+                  <PanelCard accent="amber" title={t(lang, "lp.landed_title", "Charges & Landed Cost")}>
+                    {extraCharges.map(c => (
+                      <KV key={c.id} label={`${c.label || t(lang, "lp.charge_unnamed", "Charge")}${c.allocate ? ` · ${t(lang, "lp.charge_allocate", "Add to landed cost")}` : ""}`} value={`${purchaseCurrency} ${fmtAmount(Number(c.amount) || 0)}`} />
+                    ))}
+                    <KV label={t(lang, "lp.grand_total", "Grand Total")} value={`${purchaseCurrency} ${fmtAmount(grandTotalWithCharges)}`} strong tone="emerald" />
+                    <p className="mt-1 text-[10.5px] text-slate-400">{t(lang, "lp.landed_note", "Landed cost is a costing view only. The posted journal below uses the goods bill amount.")}</p>
+                  </PanelCard>
+                ) : null}
 
-                  {/* Mini Card 2: PAYMENT DETAILS */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg min-h-[82px] shadow-2xs">
-                    <div className="p-1.5 px-2 border-b border-slate-100 dark:border-slate-800 text-[11px] font-extrabold flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                      <span className="w-[17px] h-[17px] rounded bg-emerald-600 text-white text-[11px] flex items-center justify-center font-black">2</span>
-                      {t(lang, "lp.card_payment_details", "PAYMENT DETAILS")}
-                    </div>
-                    <div className="p-2 space-y-1 text-[11px]">
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.condition_label", "Condition")}</span>
-                        <span className="font-bold text-right text-slate-800 dark:text-slate-100">{paymentMode || "Cash"}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.currency_label", "Currency")}</span>
-                        <span className="font-bold text-right text-slate-800 dark:text-slate-100">{purchaseCurrency || "USD"}</span>
-                      </div>
-                      {paymentMode === "Advance" && (
-                        <>
-                          <div className="grid grid-cols-2 gap-2">
-                            <span className="text-slate-400">{t(lang, "lp.adv_part", "Advance Part")} ({advancePercentage}%)</span>
-                            <span className="font-mono font-bold text-right text-emerald-600">{purchaseCurrency} {calculatedAdvanceAmount.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <span className="text-slate-400">{t(lang, "lp.rem_due", "Remaining Due")}</span>
-                            <span className="font-mono font-bold text-right text-red-600">{purchaseCurrency} {remainingBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Mini Card 3: GOODS DETAILS */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg min-h-[82px] shadow-2xs">
-                    <div className="p-1.5 px-2 border-b border-slate-100 dark:border-slate-800 text-[11px] font-extrabold flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                      <span className="w-[17px] h-[17px] rounded bg-purple-600 text-white text-[11px] flex items-center justify-center font-black">3</span>
-                      {t(lang, "lp.card_goods_details", "GOODS DETAILS")}
-                    </div>
-                    <div className="p-2 space-y-1 text-[11px]">
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.total_goods_lines", "Total Goods")}</span>
-                        <span className="font-bold text-right text-slate-800 dark:text-slate-100">{draftItems.length}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.col_packages", "Total Quantity")}</span>
-                        <span className="font-bold text-right text-slate-800 dark:text-slate-100">
-                          {draftItems.reduce((a,i)=>a+i.quantityKgs, 0).toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.total_gross_wt", "Total Gross Wt")}</span>
-                        <span className="font-bold text-right text-slate-800 dark:text-slate-100">
-                          {(draftItems.reduce((a,i)=>a+i.totalGrossWeight, 0)).toLocaleString()} kg
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.net_weight", "Total Net Wt")}</span>
-                        <span className="font-bold text-right text-blue-700">
-                          {(draftItems.reduce((a,i)=>a+i.netWeight, 0)).toLocaleString()} kg
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Mini Card 4: ORIGIN & TOTAL DETAILS */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg min-h-[82px] shadow-2xs">
-                    <div className="p-1.5 px-2 border-b border-slate-100 dark:border-slate-800 text-[11px] font-extrabold flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                      <span className="w-[17px] h-[17px] rounded bg-amber-500 text-white text-[11px] flex items-center justify-center font-black">4</span>
-                      {t(lang, "lp.card_origin_total", "ORIGIN & TOTAL DETAILS")}
-                    </div>
-                    <div className="p-2 space-y-1 text-[11px]">
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.origin_label", "Origin")}</span>
-                        <span className="font-bold text-right truncate text-slate-800 dark:text-slate-100">{selectedOriginCountryName || "Mixed"}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.price_basis", "Price Basis")}</span>
-                        <span className="font-bold text-right text-slate-800 dark:text-slate-100">{rateType?.replace('_', ' ') || "Per Kg"}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.purchase_amount", "Purchase Amount")}</span>
-                        <span className="font-mono font-bold text-right text-slate-800 dark:text-slate-100">{purchaseCurrency} {combinedBillCost.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <span className="text-slate-400">{t(lang, "lp.final_amount_auto", "Final Amount")}</span>
-                        <span className="font-mono font-black text-right text-emerald-600">{purchaseCurrency} {combinedBillCost.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-                      </div>
-                    </div>
-                  </div>
+                <div className="grid grid-cols-3 gap-4 border-t border-slate-200 pt-6 text-center text-[11px] dark:border-slate-800">
+                  <div className="border-t border-slate-300 pt-1.5"><span className="block font-bold">{session.fullName || session.email || "—"}</span><span className="text-slate-400">{t(lang, "lpw.sign_prepared", "Prepared By")}</span></div>
+                  <div className="border-t border-slate-300 pt-1.5"><span className="block font-bold">&nbsp;</span><span className="text-slate-400">{t(lang, "lpw.sign_checked", "Checked By")}</span></div>
+                  <div className="border-t border-slate-300 pt-1.5"><span className="block font-bold">&nbsp;</span><span className="text-slate-400">{t(lang, "lpw.sign_approved", "Approved By")}</span></div>
                 </div>
               </div>
             )}
 
-            {/* ── STEP 4: FULL OFFICIAL A4 ERP VOUCHER PREVIEW ── */}
-            {currentStep === 4 && (
-              <div className="space-y-4 animate-in fade-in duration-200">
-                <div id="printable-lp-voucher" className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl p-6 shadow-sm space-y-5 text-slate-800 dark:text-slate-100">
-                  {/* Voucher Header Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-slate-900 dark:border-slate-100 pb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
-                        LP
-                      </div>
-                      <div>
-                        <h2 className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-slate-50">
-                          {activeBranch?.companyName || activeBranch?.name || "—"}
-                        </h2>
-                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          {activeBranch?.name || "—"} &bull; {[scopeLabels.city, scopeLabels.country].filter(Boolean).join(", ") || "—"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 mb-1 whitespace-nowrap">
-                        READY FOR GL & ROZNAMCHA POSTING
-                      </span>
-                      <div className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300">
-                        Date: {loadingDate || cashPaymentDate || new Date().toISOString().slice(0, 10)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 4 Canonical Serials Official Strip */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 p-3">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> 4 Canonical Audit Serials
-                    </div>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
-                      <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-800">
-                        <span className="block text-[11px] uppercase font-bold text-slate-400">1. Super Admin Serial</span>
-                        <strong className="block font-mono text-blue-700 dark:text-blue-400 truncate">
-                          {`SA-LP-2026-${String(purchases.length + 1).padStart(5, "0")}`}
-                        </strong>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-800">
-                        <span className="block text-[11px] uppercase font-bold text-slate-400">2. Country Admin Serial</span>
-                        <strong className="block font-mono text-emerald-700 dark:text-emerald-400 truncate">
-                          {`CA-${(scopeLabels.country || "LOC").slice(0, 3).toUpperCase()}-2026-${String(purchases.filter(p => p.country_id === activeBranch?.countryId).length + 1).padStart(5, "0")}`}
-                        </strong>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-800">
-                        <span className="block text-[11px] uppercase font-bold text-slate-400">3. Branch Serial</span>
-                        <strong className="block font-mono text-purple-700 dark:text-purple-400 truncate">
-                          {`BR-${(activeBranch?.code || "DXB").slice(0, 4).toUpperCase()}-2026-${String(purchases.filter(p => p.country_branch_id === selectedBranchId).length + 1).padStart(5, "0")}`}
-                        </strong>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-800">
-                        <span className="block text-[11px] uppercase font-bold text-slate-400">4. Bill Voucher Serial</span>
-                        <strong className="block font-mono text-amber-700 dark:text-amber-400 truncate">
-                          {contractNo || allotId ? `BILL-${contractNo || allotId}` : `BILL-${String(purchases.length + 5200)}`}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Summary Grid: Accounts, Payment, Logistics */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-[11px] bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                    <div>
-                      <span className="block text-slate-400 font-bold uppercase text-[11px]">Purchase Account (DR)</span>
-                      <strong className="text-slate-800 dark:text-slate-100">{purchaseAccountNo || "DR-01"}</strong>
-                      <p className="text-[11px] text-slate-500 truncate">{selectedPurchaseAccount?.name || "Inventory Account"}</p>
-                    </div>
-                    <div>
-                      <span className="block text-slate-400 font-bold uppercase text-[11px]">Sales / Supplier Account (CR)</span>
-                      <strong className="text-slate-800 dark:text-slate-100">{salesAccountNo || "CR-01"}</strong>
-                      <p className="text-[11px] text-slate-500 truncate">{selectedSalesAccount?.name || supplierName || "Supplier"}</p>
-                    </div>
-                    <div>
-                      <span className="block text-slate-400 font-bold uppercase text-[11px]">Payment Condition</span>
-                      <strong className="text-blue-700 dark:text-blue-400">{paymentMode}</strong>
-                      <p className="text-[11px] text-slate-500 truncate">Source: Daily Payments</p>
-                    </div>
-                    <div>
-                      <span className="block text-slate-400 font-bold uppercase text-[11px]">{t(lang, "lp.payment_logistics_s", "Transport & Loading")}</span>
-                      <strong className="text-emerald-700 dark:text-emerald-400">{shipmentType}</strong>
-                      <p className="text-[11px] text-slate-500 truncate">{truckNo ? `Truck: ${truckNo}` : `Date: ${loadingDate}`}</p>
-                    </div>
-                  </div>
-
-                  {/* Goods Items Manifest Table */}
-                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex justify-between">
-                      <span>{t(lang, "lp.goods_manifest", "Itemized Goods Manifest")}</span>
-                      <span>{draftItems.length} Line(s)</span>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-[11px] whitespace-nowrap">
-                        <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-[11px] font-extrabold uppercase border-b border-slate-200 dark:border-slate-700">
-                          <tr>
-                            <Th className="p-2 text-center">#</Th>
-                            <Th className="p-2">Goods Item</Th>
-                            <Th className="p-2">Size</Th>
-                            <Th className="p-2">Brand</Th>
-                            <Th className="p-2">Origin</Th>
-                            <Th className="p-2 text-right">Packages</Th>
-                            <Th className="p-2 text-right">Gross Wt</Th>
-                            <Th className="p-2 text-right">Net Wt</Th>
-                            <Th className="p-2 text-right">Rate</Th>
-                            <Th className="p-2 text-right">Amount ({purchaseCurrency})</Th>
-                            <Th className="p-2 text-center">Tax</Th>
-                            <Th className="p-2 text-right">Total ({purchaseCurrency})</Th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
-                          {draftItems.length > 0 ? (
-                            draftItems.map((item, idx) => (
-                              <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                                <td className="p-2 text-center font-mono font-bold">{idx + 1}</td>
-                                <td className="p-2 font-bold text-slate-900 dark:text-slate-100">{item.goodsName}</td>
-                                <td className="p-2 text-slate-600 dark:text-slate-400">{item.size || "—"}</td>
-                                <td className="p-2 text-slate-600 dark:text-slate-400">{item.brand || "—"}</td>
-                                <td className="p-2 text-slate-600 dark:text-slate-400">{item.origin || "—"}</td>
-                                <td className="p-2 text-right font-mono font-bold">{item.quantityKgs?.toLocaleString()} {item.quantityName}</td>
-                                <td className="p-2 text-right font-mono">{(item.totalGrossWeight || 0).toLocaleString()} kg</td>
-                                <td className="p-2 text-right font-mono font-bold text-blue-700 dark:text-blue-400">{(item.netWeight || 0).toLocaleString()} kg</td>
-                                <td className="p-2 text-right font-mono">{item.purchaseRate}</td>
-                                <td className="p-2 text-right font-mono font-bold">
-                                  {(item.purchaseCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                </td>
-                                <td className="p-2 text-center">
-                                  {Number(item.taxAmount || 0) > 0 ? `${item.taxPercentage}%` : "—"}
-                                </td>
-                                <td className="p-2 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                                  {(item.finalCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            <tr>
-                              <td colSpan={14} className="p-3 text-center text-[11px] text-slate-400">
-                                {t(lang, "lp.no_goods_lines", "No goods lines added yet.")}
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                        <tfoot className="bg-slate-100 dark:bg-slate-800 text-[11px] font-black border-t-2 border-slate-300 dark:border-slate-700">
-                          <tr>
-                            <td colSpan={5} className="p-2 uppercase text-slate-600 dark:text-slate-300">Total Goods Manifest</td>
-                            <td className="p-2 text-right font-mono">
-                              {(draftItems.reduce((a,i)=>a+i.quantityKgs, 0)).toLocaleString()}
-                            </td>
-                            <td className="p-2 text-right font-mono">
-                              {(draftItems.reduce((a,i)=>a+i.totalGrossWeight, 0)).toLocaleString()} kg
-                            </td>
-                            <td className="p-2 text-right font-mono text-blue-700 dark:text-blue-400">
-                              {(draftItems.reduce((a,i)=>a+i.netWeight, 0)).toLocaleString()} kg
-                            </td>
-                            <td className="p-2 text-right">—</td>
-                            <td className="p-2 text-right font-mono">
-                              {purchaseCurrency} {(draftItems.reduce((a,i)=>a+(i.purchaseCost||0), 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </td>
-                            <td className="p-2 text-center font-mono">
-                              {purchaseCurrency} {(draftItems.reduce((a,i)=>a+(i.taxAmount||0), 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </td>
-                            <td className="p-2 text-right font-mono text-emerald-700 dark:text-emerald-400">
-                              {purchaseCurrency} {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Additional charges + landed-cost allocation (display only; posting is unchanged) */}
-                  {(extraCharges.length > 0 || landedLines.length > 0) && (
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                      <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                        {t(lang, "lp.landed_title", "Charges & Landed Cost")}
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-[11px]">
-                          <thead className="bg-slate-50 dark:bg-slate-800/60 text-[11px] font-extrabold uppercase text-slate-600 border-b border-slate-200">
-                            <tr>
-                              <Th className="p-2 text-start">{t(lang, "lp.col_goods_item", "Goods Item")}</Th>
-                              <Th className="p-2 text-end">{t(lang, "lp.landed_base", "Bill Amount")}</Th>
-                              <Th className="p-2 text-end">{t(lang, "lp.landed_alloc", "Allocated Charges")}</Th>
-                              <Th className="p-2 text-end">{t(lang, "lp.landed_cost", "Landed Cost")}</Th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {landedLines.map(l => (
-                              <tr key={l.item.id}>
-                                <td className="p-2 font-semibold">{l.item.goodsName}</td>
-                                <td className="p-2 text-end font-mono">{fmtMoney(l.base)}</td>
-                                <td className="p-2 text-end font-mono">{fmtMoney(l.alloc)}</td>
-                                <td className="p-2 text-end font-mono font-black text-emerald-700">{fmtMoney(l.landed)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                          <tfoot className="bg-slate-50 dark:bg-slate-800/60 font-black border-t border-slate-200">
-                            {extraCharges.map(c => (
-                              <tr key={c.id}>
-                                <td colSpan={3} className="p-2 font-semibold text-slate-600">{c.label || t(lang, "lp.charge_unnamed", "Charge")}{c.allocate ? ` · ${t(lang, "lp.charge_allocate", "Add to landed cost")}` : ""}</td>
-                                <td className="p-2 text-end font-mono">{fmtMoney(Number(c.amount) || 0)}</td>
-                              </tr>
-                            ))}
-                            <tr>
-                              <td colSpan={3} className="p-2 uppercase text-slate-700">{t(lang, "lp.grand_total", "Grand Total")}</td>
-                              <td className="p-2 text-end font-mono text-emerald-700">{purchaseCurrency} {fmtMoney(grandTotalWithCharges)}</td>
-                            </tr>
-                          </tfoot>
-                        </table>
-                      </div>
-                      <p className="px-3 py-2 text-[11px] text-slate-400">
-                        {t(lang, "lp.landed_note", "Landed cost is a costing view only. The posted journal below uses the goods bill amount.")}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Double-Entry Ledger Posting Table */}
-                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex justify-between">
-                      <span className="flex items-center gap-1.5"><FileText className="h-3.5 w-3.5 text-blue-600" /> Accounting Double-Entry Journal Breakdown</span>
-                      <span className="text-emerald-600">Balanced (DR = CR)</span>
-                    </div>
-                    <table className="w-full text-left text-[11px] whitespace-nowrap">
-                      <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-[11px] font-extrabold uppercase border-b border-slate-200 dark:border-slate-700">
-                        <tr>
-                          <Th className="p-2">Account Code</Th>
-                          <Th className="p-2">Account Title</Th>
-                          <Th className="p-2">Posting Type</Th>
-                          <Th className="p-2 text-right">Debit (DR) {purchaseCurrency}</Th>
-                          <Th className="p-2 text-right">Credit (CR) {purchaseCurrency}</Th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
-                        <tr>
-                          <td className="p-2 font-mono font-bold text-blue-700">{purchaseAccountNo || "DR-01"}</td>
-                          <td className="p-2 font-semibold text-slate-800 dark:text-slate-200">{selectedPurchaseAccount?.name || "Inventory / Local Purchase"}</td>
-                          <td className="p-2 font-bold text-blue-600">DEBIT (DR)</td>
-                          <td className="p-2 text-right font-mono font-black text-blue-700">
-                            {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                          <td className="p-2 text-right font-mono text-slate-400">&mdash;</td>
-                        </tr>
-                        <tr>
-                          <td className="p-2 font-mono font-bold text-emerald-700">{salesAccountNo || "CR-01"}</td>
-                          <td className="p-2 font-semibold text-slate-800 dark:text-slate-200">{selectedSalesAccount?.name || supplierName || "Accounts Payable / Supplier"}</td>
-                          <td className="p-2 font-bold text-emerald-600">CREDIT (CR)</td>
-                          <td className="p-2 text-right font-mono text-slate-400">&mdash;</td>
-                          <td className="p-2 text-right font-mono font-black text-emerald-700">
-                            {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                        </tr>
-                      </tbody>
-                      <tfoot className="bg-slate-100 dark:bg-slate-800 text-[11px] font-black border-t border-slate-300 dark:border-slate-700">
-                        <tr>
-                          <td colSpan={3} className="p-2 uppercase text-slate-600 dark:text-slate-300">Journal Balanced Totals</td>
-                          <td className="p-2 text-right font-mono text-blue-700">
-                            {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                          <td className="p-2 text-right font-mono text-emerald-700">
-                            {combinedBillCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-
-                  {/* Signatures & Official Approvals */}
-                  <div className="grid grid-cols-3 gap-6 pt-4 border-t border-slate-200 dark:border-slate-800 text-center text-[11px]">
-                    <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
-                      <span className="block font-bold text-slate-700 dark:text-slate-300">{session.fullName || session.email || "Super Admin"}</span>
-                      <span className="text-slate-400">Prepared & Verified By</span>
-                    </div>
-                    <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
-                      <span className="block font-bold text-slate-700 dark:text-slate-300">{activeBranch?.name || "Main Branch Manager"}</span>
-                      <span className="text-slate-400">Branch Approval</span>
-                    </div>
-                    <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
-                      <span className="block font-bold text-slate-700 dark:text-slate-300">Executive Director / Super Admin</span>
-                      <span className="text-slate-400">Final GL Audit Sign-off</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Close Form Button */}
-            <div className="pt-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setIsFormOpen(false)}
-                className="w-full h-8 text-slate-500 hover:text-slate-700 text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition"
-              >
+            <div className="pt-1">
+              <Button type="button" variant="ghost" onClick={() => setIsFormOpen(false)} className="w-full h-8 text-slate-500 hover:text-slate-700 text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition">
                 {t(lang, "lp.close_form", "Close Form")}
               </Button>
             </div>
           </div>
         </div>
       </form>
+
     ) : (
       <LocalPurchaseGlobalRegisterView
         purchases={purchases}
@@ -4681,9 +4120,13 @@ export function LocalPurchaseView({
       {showPostConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-3">
-            <h3 className="text-sm font-black text-slate-900 dark:text-slate-100">{t(lang, "lp.queue_title", "Transfer this bill for review?")}</h3>
+            <h3 className="text-sm font-black text-slate-900 dark:text-slate-100">
+              {showPostConfirm === "post" ? t(lang, "lpw.post_title", "Transfer & Post this bill?") : t(lang, "lp.queue_title", "Transfer this bill for review?")}
+            </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              {t(lang, "lp.queue_body", "This sends the bill to Transfer Payment for verification. Roznamcha and ledger posting happens there after review.")}
+              {showPostConfirm === "post"
+                ? t(lang, "lpw.post_body", "The bill is transferred and posted once to Business Roznamcha (DR purchase, CR supplier). It cannot be posted again.")
+                : t(lang, "lp.queue_body", "This sends the bill to Transfer Payment for verification. Roznamcha and ledger posting happens there after review.")}
             </p>
             <div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-2.5 text-xs space-y-1">
               <div className="flex justify-between"><span className="text-slate-500">{t(lang, "lp.total_goods_lines", "Goods Items")}</span><strong>{draftItems.length}</strong></div>
@@ -4693,8 +4136,8 @@ export function LocalPurchaseView({
               <Button type="button" variant="outline" onClick={() => setShowPostConfirm(false)} className="h-9 text-xs font-bold">
                 {t(lang, "common.cancel", "Cancel")}
               </Button>
-              <Button type="button" disabled={saving} onClick={() => handleSaveAndTransfer()} className="h-9 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white">
-                {t(lang, "lp.queue_confirm", "Confirm Transfer")}
+              <Button type="button" disabled={saving} data-testid="lpw-confirm-transfer" onClick={() => transferBill(showPostConfirm === "post")} className="h-9 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white">
+                {showPostConfirm === "post" ? t(lang, "lpw.confirm_post", "Confirm Transfer & Post") : t(lang, "lp.queue_confirm", "Confirm Transfer")}
               </Button>
             </div>
           </div>

@@ -1,0 +1,113 @@
+export const dynamic = "force-dynamic";
+
+import { NextRequest } from "next/server";
+import { z } from "zod";
+import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
+import { requireErpSession } from "@/lib/auth/session";
+import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { withLocalPg } from "@/lib/db/local-postgres";
+import { postingStage } from "@/lib/purchases/local-purchase-wizard";
+import { getRequestLanguage } from "@/lib/i18n/server";
+import { localizeRecordNames } from "@/lib/i18n/localize-records";
+
+/**
+ * Transfer & posting history of ONE Local Purchase bill, read from the database only (Step 4 card).
+ * Before transfer every reference is null; nothing here is invented or generated. Read-only.
+ */
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const session = await requireErpSession();
+    const { id } = await context.params;
+    z.string().uuid().parse(id);
+    const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
+
+    const out = await withLocalPg(async (sql) => {
+      const [p] = await sql`
+        select id, status, country_id, country_branch_id, city_branch_id, created_by, created_at,
+               accepted_at, accepted_by, transferred_at, roznamcha_entry_id, journal_entry_id,
+               journal_serial_no, country_serial_no, branch_serial_no, super_admin_serial, country_serial, branch_serial,
+               debit_journal_serial, credit_journal_serial, manual_bill_no, payment_mode, shipping_mode,
+               loading_status, loading_completed_at, warehouse_transfer_status, warehouse_transferred_at, export_status
+        from public.local_purchases where id = ${id}::uuid and deleted_at is null`;
+      if (!p) throw new ApiClientError("Purchase not found.", { status: 404, code: "PURCHASE_NOT_FOUND" });
+      authorizeApiScope(session, {
+        resource: "purchases", action: "read",
+        countryId: p.country_id, countryBranchId: p.country_branch_id, cityBranchId: p.city_branch_id ?? null,
+      });
+
+      const [entryRows, lineRows, journalRows, paymentRows] = await Promise.all([
+        p.roznamcha_entry_id
+          ? sql`select id, type, voucher_no, journal_no, reference_no, status, posted_at, created_by, approved_by,
+                       super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number
+                from public.roznamcha_entries where id = ${p.roznamcha_entry_id}::uuid and deleted_at is null`
+          : Promise.resolve([] as any[]),
+        p.roznamcha_entry_id
+          ? sql`select payment_entry_type, entry_serial_number, debit::float8 as debit, credit::float8 as credit, currency
+                from public.roznamcha_lines where roznamcha_entry_id = ${p.roznamcha_entry_id}::uuid order by id`
+          : Promise.resolve([] as any[]),
+        p.journal_entry_id
+          ? sql`select id, entry_no, status, posted_at from public.journal_entries where id = ${p.journal_entry_id}::uuid`
+          : Promise.resolve([] as any[]),
+        sql`select id, kind, status, amount::float8 as amount, currency_code, reference_no, roznamcha_entry_id, created_at, created_by
+            from public.purchase_order_payments
+            where local_purchase_id = ${id}::uuid and coalesce(status, '') <> 'cancelled'
+            order by created_at desc limit 5`.catch(() => [] as any[]),
+      ]);
+      const entry = entryRows[0] ?? null;
+      const journal = journalRows[0] ?? null;
+      const debitLine = lineRows.find((l: any) => String(l.payment_entry_type) === "debit" || Number(l.debit) > 0) ?? null;
+      const creditLine = lineRows.find((l: any) => String(l.payment_entry_type) === "credit" || Number(l.credit) > 0) ?? null;
+
+      const userIds = [p.created_by, p.accepted_by, entry?.created_by, entry?.approved_by, ...paymentRows.map((r: any) => r.created_by)]
+        .filter((v: unknown): v is string => typeof v === "string" && v.length > 0);
+      const rawNames: Array<{ id: string; full_name: string | null }> = userIds.length
+        ? await sql`select id, full_name from public.profiles where id = any(${userIds}::uuid[])`
+        : [];
+      // User names follow the viewer's language (approved record translations); the raw name is the fallback.
+      const names = await localizeRecordNames<any>(rawNames as any[], "profiles", "full_name", lang).catch(() => rawNames);
+      const nameOf = (uid: unknown) => (uid ? (names.find((n: any) => n.id === uid)?.full_name ?? null) : null);
+
+      const roznamchaPath = entry
+        ? `/dashboard/roznamcha/${entry.type === "super_admin" ? "super-admin" : entry.type === "country" ? "country" : "branch"}?entryId=${entry.id}`
+        : null;
+
+      return {
+        stage: postingStage(p),
+        status: p.status,
+        createdAt: p.created_at,
+        createdBy: nameOf(p.created_by),
+        transferredForReviewAt: p.accepted_at,
+        transferredBy: nameOf(p.accepted_by),
+        postedAt: entry?.posted_at ?? p.transferred_at ?? null,
+        postedBy: nameOf(entry?.approved_by) ?? nameOf(entry?.created_by),
+        bookingSerials: {
+          journal: p.journal_serial_no, country: p.country_serial_no, branch: p.branch_serial_no,
+          debit: p.debit_journal_serial, credit: p.credit_journal_serial,
+        },
+        roznamcha: entry
+          ? {
+              id: entry.id, voucherNo: entry.voucher_no, journalNo: entry.journal_no, referenceNo: entry.reference_no,
+              status: entry.status, path: roznamchaPath,
+              superAdminSerial: entry.super_admin_serial_number, countrySerial: entry.country_transaction_serial_number,
+              branchSerial: entry.branch_transaction_serial_number,
+              debitSerial: debitLine?.entry_serial_number ?? null, creditSerial: creditLine?.entry_serial_number ?? null,
+              amount: debitLine ? Number(debitLine.debit) : null, currency: debitLine?.currency ?? null,
+            }
+          : null,
+        generalLedger: journal ? { id: journal.id, entryNo: journal.entry_no, status: journal.status, postedAt: journal.posted_at } : null,
+        payments: paymentRows.map((r: any) => ({
+          id: r.id, kind: r.kind, status: r.status, amount: r.amount, currency: r.currency_code, referenceNo: r.reference_no,
+          roznamchaEntryId: r.roznamcha_entry_id, createdAt: r.created_at, createdBy: nameOf(r.created_by),
+        })),
+        loading: {
+          shippingMode: p.shipping_mode, loadingStatus: p.loading_status, loadingCompletedAt: p.loading_completed_at,
+          warehouseTransferStatus: p.warehouse_transfer_status, warehouseTransferredAt: p.warehouse_transferred_at,
+          exportStatus: p.export_status,
+        },
+      };
+    });
+    return apiOk(out);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

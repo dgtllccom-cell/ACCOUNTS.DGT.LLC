@@ -85,6 +85,10 @@ export async function POST(request: NextRequest) {
     if (purchase.status !== "draft" || purchase.roznamcha_entry_id || purchase.journal_entry_id) {
       throw new ApiClientError("Only an unposted draft can be transferred for review.", { status: 409 });
     }
+    // Older single-line bills keep their goods in the flat columns, so goods_name + amount is the rule.
+    if (!(Number(purchase.final_cost) > 0) || !String(purchase.goods_name || "").trim()) {
+      throw new ApiClientError("Add at least one goods line with an amount before transferring this bill.", { status: 409 });
+    }
 
     // Generate serial numbers using RPC or fallback
     let journalSerialNo: string;
