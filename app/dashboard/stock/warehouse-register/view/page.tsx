@@ -172,7 +172,7 @@ function ViewInner() {
                   rows={detail.loads.map((l) => [l.loadingNo, l.loadingDate, l.goodsName, fmt(l.qty), l.unit || "—", fmt(l.gross), fmt(l.net), l.container, l.truck, l.driver, l.bl, l.loadingPort, l.receivingPort, l.status, l.disposition])}
                 />
                 <div className="no-print mt-2 flex flex-wrap gap-2 text-[11px]">
-                  {detail.loads.map((l) => (
+                  {detail.loads.filter((l) => l.linkable !== false).map((l) => (
                     <Link key={l.id} href={`/dashboard/stock/warehouse-register/view?kind=loading&id=${l.id}`} className="rounded border border-amber-300 bg-amber-50 px-2 py-1 font-bold text-amber-900">
                       {t("VIEW")} · {l.loadingNo}
                     </Link>
@@ -192,12 +192,26 @@ function ViewInner() {
                   ))}
                 </div>
               </Section>
+              <Section title={t("SALES ENTRIES")}>
+                <Grid
+                  head={[t("SALES ORDER NO."), t("SALE DATE"), t("CUSTOMER"), t("GOODS NAME"), t("QTY"), t("UNIT"), t("NET WT (KG)"), t("AMOUNT"), t("CURRENCY"), t("STATUS"), t("PAYMENT STATUS")]}
+                  rows={(detail.sales ?? []).map((x) => [x.saleNo, x.date, x.customer, x.goodsName, fmt(x.qty), x.unit || "—", fmt(x.net), fmt(x.amount), x.currency, x.status, x.paymentStatus])}
+                />
+                <div className="no-print mt-2 flex flex-wrap gap-2 text-[11px]">
+                  {(detail.sales ?? []).map((x) => (
+                    <Link key={x.id} href={`/dashboard/sales/sales-order?id=${x.id}`} className="rounded border border-sky-300 bg-sky-50 px-2 py-1 font-bold text-sky-900">
+                      {t("VIEW")} · {x.saleNo}
+                    </Link>
+                  ))}
+                </div>
+              </Section>
               <Section title={t("REMAINING BALANCE")}>
                 <Fields
                   items={[
                     [t("ORIGINAL QUANTITY"), fmt(detail.quantities.original)],
                     [t("LOADED QUANTITY"), fmt(detail.quantities.loaded)],
                     [t("TRANSFERRED QUANTITY"), fmt(detail.quantities.transferred)],
+                    [t("SOLD QUANTITY"), fmt(detail.quantities.sold ?? 0)],
                     [t("REMAINING BALANCE"), fmt(detail.quantities.remaining)],
                   ]}
                 />

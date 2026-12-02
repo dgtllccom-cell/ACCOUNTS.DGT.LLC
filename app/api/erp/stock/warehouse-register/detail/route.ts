@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
                       where o.id = ${id} and o.deleted_at is null`
           : await sql`select lp.id, lp.journal_serial_no, lp.manual_bill_no, lp.supplier_name, lp.sales_account_no, lp.goods_name,
                              lp.quantity_name, lp.quantity_kgs, lp.total_gross_weight, lp.net_weight, lp.purchase_cost, lp.final_cost,
-                             lp.purchase_currency, lp.exchange_rate, lp.status, lp.payment_mode, lp.created_at,
+                             lp.purchase_currency, lp.exchange_rate, lp.status, lp.payment_mode, lp.created_at, lp.loading_details,
                              lp.country_id, lp.country_branch_id, lp.city_branch_id,
                              coalesce(c.name, '') as country_name,
                              nullif(concat_ws(' / ', nullif(cb.name, ''), nullif(coalesce(cib.name, cib.city_name), '')), '') as branch_label
@@ -57,7 +57,24 @@ export async function GET(request: NextRequest) {
         const transfers = type === "booking"
           ? await sql`select t.*, w.warehouse_name as warehouse_label from public.journal_stock_transfers t left join public.warehouses w on w.id = t.warehouse_id where t.purchase_order_id = ${id} and t.deleted_at is null order by t.transfer_date nulls last`
           : await sql`select t.*, w.warehouse_name as warehouse_label from public.journal_stock_transfers t left join public.warehouses w on w.id = t.warehouse_id where t.local_purchase_id = ${id} and t.deleted_at is null order by t.transfer_date nulls last`;
-        return { bill, loads, transfers };
+        // Sales that sold this bill's goods: the sales form names the bill (lotPurchaseId / purchase_order_id)
+        // or sells from one of the bill's lots (lotRef). Read-only; deleted orders are left out.
+        const lots = type === "local"
+          ? await sql`select lot_ref from public.purchase_lots where local_purchase_id = ${id} and lot_ref is not null`.catch(() => [] as any[])
+          : [];
+        const lotRefs = (lots as Array<{ lot_ref: string | null }>).map((l) => String(l.lot_ref || "")).filter(Boolean);
+        const sales = await sql`
+          select s.id, s.sales_order_no, s.entry_serial, s.order_date, s.created_at, s.customer_name, s.quantity, s.total_weight,
+                 s.order_total, s.currency_code, s.sales_status, s.payment_status, s.delivery_status, s.purchase_order_id, s.form_data
+          from public.sales_orders s
+          where s.deleted_at is null
+            and (
+              s.form_data->'form'->>'lotPurchaseId' = ${id}
+              ${type === "booking" ? sql`or s.purchase_order_id = ${id}::uuid` : sql``}
+              ${lotRefs.length ? sql`or s.form_data->'form'->>'lotRef' = any(${lotRefs})` : sql``}
+            )
+          order by s.order_date nulls last, s.created_at`.catch(() => [] as any[]);
+        return { bill, loads, transfers, sales, lotRefs };
       });
       if (!data) return apiError("NOT_FOUND", "Purchase record not found", 404);
       if (!recordInSessionScope(session, data.bill as never)) return apiError("NOT_FOUND", "Purchase record not found", 404);
@@ -65,7 +82,7 @@ export async function GET(request: NextRequest) {
       for (const t of data.transfers as Record<string, unknown>[]) {
         if (t.warehouse_id && t.warehouse_label) warehouseNames.set(String(t.warehouse_id), String(t.warehouse_label));
       }
-      const detail = billDetailOf(type, data.bill as Record<string, unknown>, data.loads as Record<string, unknown>[], data.transfers as Record<string, unknown>[], warehouseNames);
+      const detail = billDetailOf(type, data.bill as Record<string, unknown>, data.loads as Record<string, unknown>[], data.transfers as Record<string, unknown>[], warehouseNames, data.sales as Record<string, unknown>[], data.lotRefs);
       return apiOk({ detail });
     }
 
