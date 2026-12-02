@@ -231,7 +231,7 @@ async function saveStep1(p) { return clickSave(p, "pbk-step1-save"); }
 await p2.getByTestId("pbk-ship-type").selectOption("By Road");
 await pause(800);
 check("By Road shows truck fields only", await p2.getByTestId("pbk-transport-road").isVisible() && !(await p2.getByTestId("pbk-transport-sea").count()));
-await p2.locator('button[title="Select Truck Name"]').click();
+await p2.getByTestId("pbk-transport-road").locator("button").first().click();
 await p2.locator("[cmdk-item]:visible", { hasText: /New Truck Name/ }).click();
 await p2.getByTestId("pbk-truck-qty").fill("3");
 await p2.getByTestId("pbk-payment-condition").selectOption("Advance Payment");
@@ -266,7 +266,7 @@ await shot(p2, "en-step3-endorse-train");
 await p2.getByTestId("pbk-step-booking").click();
 await p2.getByTestId("pbk-ship-type").selectOption("By Air");
 check("By Air shows cargo plane name only", await p2.getByTestId("pbk-transport-air").isVisible());
-await p2.locator('button[title="Select Cargo Plane Name"]').click();
+await p2.getByTestId("pbk-transport-air").locator("button").first().click();
 await p2.locator("[cmdk-item]:visible", { hasText: /New Cargo Plane Name/ }).click();
 await p2.getByTestId("pbk-payment-condition").selectOption("Credit");
 check("By Air + Credit saved", /Draft saved/.test(await saveStep1(p2)));
