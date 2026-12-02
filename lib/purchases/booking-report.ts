@@ -171,8 +171,12 @@ export function buildPurchaseBookingReport(
 
   const op = billFxOperator(fd);
   const rate = num(r.exchange_rate) ?? num(form.exchangeRate) ?? num(goods[0]?.exchangeRate);
-  const currency = first(r.currency_code, r.purchase_currency, form.purchaseCurrency, form.currencyType, goods[0]?.purchaseCurrency, goods[0]?.currencyType);
-  const baseCurrency = first(r.payment_currency, form.paymentCurrency, form.secondaryCurrency, goods[0]?.secondaryCurrency);
+  // On the booking form "Purchase Currency" is form.currencyType and "Final Currency" is form.secondaryCurrency.
+  // Those win: the payment_currency column and the per-line purchaseCurrency copies have been saved stale
+  // (e.g. payment_currency USD on a USD→AED booking), which swapped currencies on prints.
+  const code = (v: unknown) => str(v).split(/\s+/)[0].toUpperCase();
+  const currency = code(first(form.currencyType, r.currency_code, r.purchase_currency, goods[0]?.currencyType, form.purchaseCurrency, goods[0]?.purchaseCurrency));
+  const baseCurrency = code(first(form.secondaryCurrency, r.payment_currency, form.paymentCurrency, goods[0]?.secondaryCurrency));
 
   const lines: BookingReportLine[] = goods.map((g, i) => {
     const qty = num(g.qtyNo ?? g.quantity);

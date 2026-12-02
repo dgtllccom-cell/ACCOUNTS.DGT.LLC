@@ -451,6 +451,12 @@ export function PurchaseOrderWizard({
   const [isFormOpen, setIsFormOpen] = useState(Boolean(startOnForm));
   const [loadedOrderRecord, setLoadedOrderRecord] = useState(null);
   const initialUrlLoadDoneRef = useRef("");
+  // A booking opened from a link (?id= / ?purchaseOrderNo=) shows "Opening…" until it is loaded,
+  // never the empty New form — on a slow phone connection that looked like the booking would not open.
+  // useSearchParams (not window) so the server render and the first client render agree: no "New" flash.
+  const [urlLoadState, setUrlLoadState] = useState(() =>
+    ["id", "purchaseOrderId", "purchaseId", "orderId", "purchaseOrderNo"].some((k) => searchParams.get(k)) ? "loading" : "idle"
+  );
 
   useEffect(() => {
     onActiveTabChange?.(activeTab);
@@ -1478,7 +1484,7 @@ export function PurchaseOrderWizard({
     return brands;
   }, [selectedDbGood, form.origin, form.size, transitCountryOptions]);
 
-  const handleSearchBookingOrder = async (searchNeedle) => {
+  const handleSearchBookingOrder = async (searchNeedle, opts = {}) => {
     const needle = String(searchNeedle || "").trim();
     if (!needle) return;
     setBookingSearchLoading(true);
@@ -1671,12 +1677,12 @@ export function PurchaseOrderWizard({
         }
         setSaveMessage(`Purchase Booking "${poNumber}" loaded successfully for editing.`);
       } else {
-        alert(`Purchase Booking "${needle}" not found. Please verify the booking number.`);
+        if (!opts.fromUrl) alert(`Purchase Booking "${needle}" not found. Please verify the booking number.`);
         setSaveMessage(`Booking "${needle}" not found.`);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Error searching booking order.";
-      alert(msg);
+      if (!opts.fromUrl) alert(msg);
       setSaveMessage(msg);
     } finally {
       setBookingSearchLoading(false);
@@ -1689,9 +1695,15 @@ export function PurchaseOrderWizard({
     if (!activeSession) return;
     const poNo = searchParams.get("purchaseOrderNo");
     const orderId = searchParams.get("id") || searchParams.get("purchaseOrderId") || searchParams.get("purchaseId") || searchParams.get("orderId");
-    if (!poNo && !orderId) return;
+    if (!poNo && !orderId) { setUrlLoadState("idle"); return; }
 
-    handleSearchBookingOrder(orderId || poNo);
+    const needle = String(orderId || poNo).trim();
+    // Already open (e.g. the language changed): refresh quietly, without the "Opening…" screen.
+    if (initialUrlLoadDoneRef.current === needle) { setUrlLoadState("done"); handleSearchBookingOrder(needle, { fromUrl: true }); return; }
+    setUrlLoadState("loading");
+    handleSearchBookingOrder(needle, { fromUrl: true }).then(() => {
+      setUrlLoadState(initialUrlLoadDoneRef.current === needle ? "done" : "failed");
+    });
   }, [
     searchParams.get("purchaseOrderNo"),
     searchParams.get("id"),
@@ -4895,13 +4907,46 @@ export function PurchaseOrderWizard({
             </div>
           )}
 
+          {(urlLoadState === "loading" || urlLoadState === "failed") && (() => {
+            const ref = searchParams.get("purchaseOrderNo") || searchParams.get("id") || searchParams.get("purchaseOrderId") || searchParams.get("purchaseId") || searchParams.get("orderId") || "";
+            const failed = urlLoadState === "failed";
+            return (
+              <div data-testid="pbk-url-open" data-state={urlLoadState} className="fixed inset-0 z-[60] flex items-center justify-center bg-white/85 p-4 backdrop-blur-sm dark:bg-slate-950/85">
+                <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                  {failed ? (
+                    <X className="mx-auto h-8 w-8 text-rose-600" />
+                  ) : (
+                    <Loader2 className="mx-auto h-8 w-8 animate-spin text-blue-600" />
+                  )}
+                  <p className="mt-3 break-words text-sm font-black text-slate-900 dark:text-slate-100">
+                    {(failed ? t(lang, "pbk.open_failed", "Booking {no} could not be opened.") : t(lang, "pbk.opening_booking", "Opening Purchase Booking {no}…")).replace("{no}", ref)}
+                  </p>
+                  {!failed && <p className="mt-1 text-xs font-semibold text-slate-500">{t(lang, "pbk.opening_hint", "Loading the saved booking — please wait, do not fill the form yet.")}</p>}
+                  {failed && saveMessage && <p className="mt-1 break-words text-xs font-semibold text-rose-700">{saveMessage}</p>}
+                  {failed && (
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button type="button" onClick={() => { setUrlLoadState("loading"); handleSearchBookingOrder(ref, { fromUrl: true }).then(() => setUrlLoadState(initialUrlLoadDoneRef.current === ref ? "done" : "failed")); }} className="min-h-[44px] rounded-xl bg-blue-600 px-4 text-sm font-black text-white">
+                        {t(lang, "pbk.open_retry", "Try again")}
+                      </button>
+                      <button type="button" onClick={() => { setUrlLoadState("idle"); if (onBackToRegister) onBackToRegister(); else router.push("/dashboard/purchase/new-purchase-booking-order"); }} className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-sm font-black text-slate-800 dark:border-slate-600 dark:text-slate-100">
+                        {t(lang, "pbk.open_back", "Back to register")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Title + 5-step navigation (Booking → Goods → Shipping & Payment → Reports → Verify) */}
           <div className="mt-2 flex flex-col gap-2">
             {activeTab !== "reports_tab" && activeTab !== "report" && (
               <h1 data-testid="pbk-title" className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
                 {savedOrderNo || form.purchaseOrderNo
                   ? t(lang, "pbk.title_editing", "Editing Purchase Booking Order ({no})").replace("{no}", savedOrderNo || form.purchaseOrderNo)
-                  : t(lang, "pbk.title_new", "New Purchase Booking Order")}
+                  : urlLoadState === "loading" || urlLoadState === "failed"
+                    ? t(lang, "pbk.opening_booking", "Opening Purchase Booking {no}…").replace("{no}", searchParams.get("purchaseOrderNo") || "")
+                    : t(lang, "pbk.title_new", "New Purchase Booking Order")}
               </h1>
             )}
             <PurchaseBookingStepper

@@ -13957,6 +13957,11 @@ export type UiKey =
   | "pbk.term_send_at_origin"
   | "pbk.title_editing"
   | "pbk.title_new"
+  | "pbk.opening_booking"
+  | "pbk.opening_hint"
+  | "pbk.open_failed"
+  | "pbk.open_retry"
+  | "pbk.open_back"
   | "pbk.total_container_qty"
   | "pbk.total_ew"
   | "pbk.total_gw"
@@ -28167,6 +28172,11 @@ const en: Dict = {
   "pbk.term_send_at_origin": "Send at Origin (Send-up)",
   "pbk.title_editing": "Editing Purchase Booking Order ({no})",
   "pbk.title_new": "New Purchase Booking Order",
+  "pbk.opening_booking": "Opening Purchase Booking {no}…",
+  "pbk.opening_hint": "Loading the saved booking — please wait, do not fill the form yet.",
+  "pbk.open_failed": "Booking {no} could not be opened.",
+  "pbk.open_retry": "Try again",
+  "pbk.open_back": "Back to register",
   "pbk.total_container_qty": "Total Container Qty",
   "pbk.total_ew": "Total E.W (KG)",
   "pbk.total_gw": "Total G.W (KG)",
@@ -56113,6 +56123,11 @@ const ur: Dict = {
   "pbk.term_send_at_origin": "اصل مقام سے روانگی (Send-up)",
   "pbk.title_editing": "خریداری بکنگ آرڈر میں ترمیم ({no})",
   "pbk.title_new": "نیا خریداری بکنگ آرڈر",
+  "pbk.opening_booking": "خریداری بکنگ {no} کھل رہی ہے…",
+  "pbk.opening_hint": "محفوظ بکنگ لوڈ ہو رہی ہے — براہ کرم انتظار کریں، ابھی فارم نہ بھریں۔",
+  "pbk.open_failed": "بکنگ {no} نہیں کھل سکی۔",
+  "pbk.open_retry": "دوبارہ کوشش کریں",
+  "pbk.open_back": "رجسٹر پر واپس",
   "pbk.total_container_qty": "کل کنٹینرز",
   "pbk.total_ew": "کل خالی وزن (کلو)",
   "pbk.total_gw": "کل مجموعی وزن (کلو)",
@@ -83859,6 +83874,11 @@ const ar: Dict = {
   "pbk.term_send_at_origin": "الإرسال من المنشأ (Send-up)",
   "pbk.title_editing": "تعديل أمر حجز الشراء ({no})",
   "pbk.title_new": "أمر حجز شراء جديد",
+  "pbk.opening_booking": "جارٍ فتح حجز الشراء {no}…",
+  "pbk.opening_hint": "يتم تحميل الحجز المحفوظ — يرجى الانتظار وعدم تعبئة النموذج بعد.",
+  "pbk.open_failed": "تعذّر فتح الحجز {no}.",
+  "pbk.open_retry": "حاول مرة أخرى",
+  "pbk.open_back": "العودة إلى السجل",
   "pbk.total_container_qty": "إجمالي الحاويات",
   "pbk.total_ew": "إجمالي وزن الفارغ (كغ)",
   "pbk.total_gw": "إجمالي الوزن الإجمالي (كغ)",
@@ -111655,6 +111675,11 @@ const fa: Dict = {
   "pbk.term_send_at_origin": "ارسال از مبدأ (Send-up)",
   "pbk.title_editing": "ویرایش سفارش رزرو خرید ({no})",
   "pbk.title_new": "سفارش رزرو خرید جدید",
+  "pbk.opening_booking": "در حال باز کردن رزرو خرید {no}…",
+  "pbk.opening_hint": "رزرو ذخیره‌شده در حال بارگذاری است — لطفاً صبر کنید و هنوز فرم را پر نکنید.",
+  "pbk.open_failed": "رزرو {no} باز نشد.",
+  "pbk.open_retry": "دوباره تلاش کنید",
+  "pbk.open_back": "بازگشت به دفتر ثبت",
   "pbk.total_container_qty": "مجموع کانتینرها",
   "pbk.total_ew": "مجموع وزن خالی (کیلو)",
   "pbk.total_gw": "مجموع وزن ناخالص (کیلو)",
@@ -139449,6 +139474,11 @@ const ps: Dict = {
   "pbk.term_send_at_origin": "له اصل ځای څخه لېږل (Send-up)",
   "pbk.title_editing": "د پېرلو بکنګ امر سمون ({no})",
   "pbk.title_new": "د پېرلو نوی بکنګ امر",
+  "pbk.opening_booking": "د پېرلو بکنګ {no} پرانیستل کېږي…",
+  "pbk.opening_hint": "خوندي بکنګ بارېږي — مهرباني وکړئ انتظار وکړئ، لا فورمه مه ډکوئ.",
+  "pbk.open_failed": "بکنګ {no} پرانیستل نشو.",
+  "pbk.open_retry": "بیا هڅه وکړئ",
+  "pbk.open_back": "راجستر ته بېرته",
   "pbk.total_container_qty": "ټول کانټینرونه",
   "pbk.total_ew": "ټول تش وزن (کیلو)",
   "pbk.total_gw": "ټول ناخالص وزن (کیلو)",
