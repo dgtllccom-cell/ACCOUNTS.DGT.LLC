@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest } from "next/server";
+import { bookingCurrencies } from "@/lib/purchases/booking-currency";
 import { z } from "zod";
 import { apiCreated, apiOk, handleApiError, apiError } from "@/lib/api/response";
 import { purchaseOrderCreateSchema, uuidSchema } from "@/lib/api/erp-validation";
@@ -550,8 +551,10 @@ export async function POST(request: NextRequest) {
 
     const ledgerPostingStatus = body.ledgerPostingStatus || "unposted";
 
-    const purchaseCurrency = body.purchaseCurrency || body.currencyCode || "USD";
-    const paymentCurrency = body.paymentCurrency || body.paymentCurrencyCode || purchaseCurrency;
+    // Currency truth = the booking form (currencyType / secondaryCurrency); body codes are the fallback.
+    const formCurrencies = bookingCurrencies({}, (body.formData as any)?.form || {});
+    const purchaseCurrency = formCurrencies.purchase || body.currencyCode || body.purchaseCurrency || "USD";
+    const paymentCurrency = ((body.formData as any)?.form?.secondaryCurrency ? formCurrencies.final : "") || body.paymentCurrencyCode || body.paymentCurrency || purchaseCurrency;
 
     const payload = {
       country_id: effective.countryId,

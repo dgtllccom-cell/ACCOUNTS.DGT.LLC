@@ -3,7 +3,7 @@
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { pl } from "@/lib/reports/print-label";
 import { openLoadingRecordsPrintReport } from "@/lib/reports/open-loading-records-print-report";
-import { openPurchaseBookingOrderPrintReport } from "@/lib/reports/open-purchase-booking-print-report";
+import { printPurchaseBookingOrderById, type BookingCurrencyMode } from "@/lib/reports/purchase-booking-order-sheet";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1713,6 +1713,16 @@ export function PurchaseBookingJournalReportView({
   const erpScope = useErpScope();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(activeLang);
   const tt = (k: string, f: string) => t(activeLang, ("pbjr." + k) as never, f);
+  // Purchase Booking Order print — reads the saved booking, scoped to the printing user (Super Admin / country / branch).
+  const printBookingSheet = (id: string, currencyMode?: BookingCurrencyMode) => {
+    void printPurchaseBookingOrderById(id, {
+      lang: activeLang,
+      currencyMode,
+      printedBy: erpScope.userName || undefined,
+      printedRole: erpScope.isSuperAdmin ? "Super Admin" : erpScope.mode === "country" ? "Country Admin" : erpScope.mode === "unknown" ? undefined : "Branch",
+      scopeLevel: erpScope.isSuperAdmin ? "global" : erpScope.mode === "country" ? "country" : "branch",
+    }).catch((e: unknown) => alert(e instanceof Error ? e.message : String(e)));
+  };
   const [brandCompany, setBrandCompany] = useState<string | null>(null);
   useEffect(() => {
     fetchBranding(null).then((b) => setBrandCompany(brandingName(b, activeLang) || null)).catch(() => {});
@@ -2972,73 +2982,20 @@ export function PurchaseBookingJournalReportView({
                             onEdit={() => {
                               router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(report.id)}&purchaseOrderNo=${encodeURIComponent(report.purchaseBookingOrderNumber)}`);
                             }}
-                            onPrint={() => {
-                              const f = report.form_data?.form || {};
-                              const goodsEntries = report.form_data?.goodsEntries || [];
-                              openPurchaseBookingOrderPrintReport({
-                                order: {
-                                  id: report.id,
-                                  systemBillNo: report.purchaseBookingOrderNumber || f.bookingNo || "-",
-                                  manualBillNo: f.salesOrderNo || f.billNo || report.purchaseContractNo,
-                                  superAdminSerialNo: (report as any).super_admin_serial_number || f.superAdminSerialNo,
-                                  countrySerialNo: (report as any).country_transaction_serial_number || f.countrySerialNo,
-                                  branchSerialNo: (report as any).branch_transaction_serial_number || f.branchSerialNo,
-                                  bookingDate: report.bookingDate || report.purchaseDate || new Date().toISOString(),
-                                  supplierName: report.supplierName || f.purchaseAccountName || "SUPPLIER ACCOUNT",
-                                  supplierContact: f.supplierContact,
-                                  buyerName: report.buyerName || f.customerName || "—",
-                                  purchaseAccountNo: report.purchaseAccountNumber || f.purchaseAccountNo || "-",
-                                  purchaseAccountName: report.purchaseAccountName || f.purchaseAccountName || "Purchase Account",
-                                  salesAccountNo: report.salesAccountNumber || f.salesAccountNo || "-",
-                                  salesAccountName: report.salesAccountName || f.salesAccountName || "Sales Account",
-                                  countryName: report.countryName || f.countryName || "UAE",
-                                  branchName: report.branchName || f.branchName || "",
-                                  shippingMode: f.shippingMode || "By Sea",
-                                  containerNumbers: f.containerNumbers || "N/A",
-                                  vesselName: f.vesselName || "N/A",
-                                  loadingCountryPort: f.loadingPort || f.loadingCountry || "N/A",
-                                  receivedCountryPort: f.receivedPort || f.receivedCountry || "N/A",
-                                  goodsItems: goodsEntries.map((g: any, idx: number) => ({
-                                    srNo: idx + 1,
-                                    goodsName: g.goodsName || report.productName || "COMMODITY GOODS",
-                                    grade: g.size || "Standard",
-                                    origin: g.origin || report.countryName || "—",
-                                    quantity: Number(g.qtyNo || report.quantity || 1),
-                                    unit: g.qtyName || report.unit || "BAGS",
-                                    grossWeight: Number(g.qtyNo * g.qtyKgs || report.totalGrossWeight || 0),
-                                    tareWeight: Number(g.emptyKgs || 0),
-                                    netWeight: Number(g.qtyNo * (g.qtyKgs - (g.emptyKgs || 0)) || report.totalNetWeight || 0),
-                                    rateKg: Number(g.coursePrice || report.purchaseRate || 0),
-                                    amountFc: Number(g.totalAmount || report.totalPurchaseAmount || 0),
-                                    currencyFc: g.purchaseCurrency || report.currency || "",
-                                    exchangeRate: Number(g.exchangeRate || f.exchangeRate || 0),
-                                    amountLc: Number(g.finalAmount || report.finalAmount || 0),
-                                    currencyLc: report.finalCurrency || ""
-                                  })),
-                                  totalPurchaseFc: Number(report.totalPurchaseAmount || 0),
-                                  currencyFc: report.currency || "",
-                                  totalPurchaseLc: Number(report.finalAmount || 0),
-                                  currencyLc: String(f.localCurrency || f.baseCurrency || ""),
-                                  advancePercent: Number(f.advancePercent || 10),
-                                  advanceAmountFc: Number(f.advanceAmountFc || 0),
-                                  advanceAmountLc: Number(f.advanceAmountLc || 0),
-                                  remainingAmountFc: Number(f.remainingAmountFc || 0),
-                                  remainingAmountLc: Number(f.remainingAmountLc || 0),
-                                  advancePaymentDate: f.advancePaymentDate,
-                                  remainingDueDate: f.paymentDate,
-                                  paymentType: f.paymentType || report.paymentStatus || "Advance Payment",
-                                  status: report.status || "Accepted",
-                                  remarks: f.orderReportRemarks || report.goodsDescription || "",
-                                  userName: report.audit?.userName || "—"
-                                },
-                                companyInfo: {
-                                  name: "",
-                                  branch: report.branchName || "",
-                                  printedBy: session?.fullName || session?.email || "—"
-                                }
-                              });
-                            }}
+                            onPrint={() => { printBookingSheet(report.id); }}
                             customItems={[
+                              {
+                                key: "print-full-currency",
+                                label: translateHeader(activeLang, "PRINT (FULL CURRENCY)"),
+                                icon: <Printer className="h-4 w-4 text-indigo-600" />,
+                                onClick: () => printBookingSheet(report.id, "full"),
+                              },
+                              {
+                                key: "print-final-currency",
+                                label: translateHeader(activeLang, "PRINT (FINAL CURRENCY)"),
+                                icon: <Printer className="h-4 w-4 text-teal-600" />,
+                                onClick: () => printBookingSheet(report.id, "final"),
+                              },
                               {
                                 key: "transfer-verification-screen",
                                 label: "Purchase Transfer Verification Screen",
@@ -3332,73 +3289,20 @@ export function PurchaseBookingJournalReportView({
                         onEdit={() => {
                           router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(report.id)}&purchaseOrderNo=${encodeURIComponent(report.purchaseBookingOrderNumber)}`);
                         }}
-                        onPrint={() => {
-                          const f = report.form_data?.form || {};
-                          const goodsEntries = report.form_data?.goodsEntries || [];
-                          openPurchaseBookingOrderPrintReport({
-                            order: {
-                              id: report.id,
-                              systemBillNo: report.purchaseBookingOrderNumber || f.bookingNo || "-",
-                              manualBillNo: f.salesOrderNo || f.billNo || report.purchaseContractNo,
-                              superAdminSerialNo: (report as any).super_admin_serial_number || f.superAdminSerialNo,
-                              countrySerialNo: (report as any).country_transaction_serial_number || f.countrySerialNo,
-                              branchSerialNo: (report as any).branch_transaction_serial_number || f.branchSerialNo,
-                              bookingDate: report.bookingDate || report.purchaseDate || new Date().toISOString(),
-                              supplierName: report.supplierName || f.purchaseAccountName || "SUPPLIER ACCOUNT",
-                              supplierContact: f.supplierContact,
-                              buyerName: report.buyerName || f.customerName || "—",
-                              purchaseAccountNo: report.purchaseAccountNumber || f.purchaseAccountNo || "-",
-                              purchaseAccountName: report.purchaseAccountName || f.purchaseAccountName || "Purchase Account",
-                              salesAccountNo: report.salesAccountNumber || f.salesAccountNo || "-",
-                              salesAccountName: report.salesAccountName || f.salesAccountName || "Sales Account",
-                              countryName: report.countryName || f.countryName || "UAE",
-                              branchName: report.branchName || f.branchName || "",
-                              shippingMode: f.shippingMode || "By Sea",
-                              containerNumbers: f.containerNumbers || "N/A",
-                              vesselName: f.vesselName || "N/A",
-                              loadingCountryPort: f.loadingPort || f.loadingCountry || "N/A",
-                              receivedCountryPort: f.receivedPort || f.receivedCountry || "N/A",
-                              goodsItems: goodsEntries.map((g: any, idx: number) => ({
-                                srNo: idx + 1,
-                                goodsName: g.goodsName || report.productName || "COMMODITY GOODS",
-                                grade: g.size || "Standard",
-                                origin: g.origin || report.countryName || "—",
-                                quantity: Number(g.qtyNo || report.quantity || 1),
-                                unit: g.qtyName || report.unit || "BAGS",
-                                grossWeight: Number(g.qtyNo * g.qtyKgs || report.totalGrossWeight || 0),
-                                tareWeight: Number(g.emptyKgs || 0),
-                                netWeight: Number(g.qtyNo * (g.qtyKgs - (g.emptyKgs || 0)) || report.totalNetWeight || 0),
-                                rateKg: Number(g.coursePrice || report.purchaseRate || 0),
-                                amountFc: Number(g.totalAmount || report.totalPurchaseAmount || 0),
-                                currencyFc: g.purchaseCurrency || report.currency || "",
-                                exchangeRate: Number(g.exchangeRate || f.exchangeRate || 0),
-                                amountLc: Number(g.finalAmount || report.finalAmount || 0),
-                                currencyLc: report.finalCurrency || ""
-                              })),
-                              totalPurchaseFc: Number(report.totalPurchaseAmount || 0),
-                              currencyFc: report.currency || "",
-                              totalPurchaseLc: Number(report.finalAmount || 0),
-                              currencyLc: String(f.localCurrency || f.baseCurrency || ""),
-                              advancePercent: Number(f.advancePercent || 10),
-                              advanceAmountFc: Number(f.advanceAmountFc || 0),
-                              advanceAmountLc: Number(f.advanceAmountLc || 0),
-                              remainingAmountFc: Number(f.remainingAmountFc || 0),
-                              remainingAmountLc: Number(f.remainingAmountLc || 0),
-                              advancePaymentDate: f.advancePaymentDate,
-                              remainingDueDate: f.paymentDate,
-                              paymentType: f.paymentType || report.paymentStatus || "Advance Payment",
-                              status: report.status || "Accepted",
-                              remarks: f.orderReportRemarks || report.goodsDescription || "",
-                              userName: report.audit?.userName || "—"
-                            },
-                            companyInfo: {
-                              name: "",
-                              branch: report.branchName || "",
-                              printedBy: session?.fullName || session?.email || "—"
-                            }
-                          });
-                        }}
+                        onPrint={() => { printBookingSheet(report.id); }}
                         customItems={[
+                          {
+                            key: "print-full-currency",
+                            label: translateHeader(activeLang, "PRINT (FULL CURRENCY)"),
+                            icon: <Printer className="h-4 w-4 text-indigo-600" />,
+                            onClick: () => printBookingSheet(report.id, "full"),
+                          },
+                          {
+                            key: "print-final-currency",
+                            label: translateHeader(activeLang, "PRINT (FINAL CURRENCY)"),
+                            icon: <Printer className="h-4 w-4 text-teal-600" />,
+                            onClick: () => printBookingSheet(report.id, "final"),
+                          },
                           {
                             key: "transfer-verification-screen",
                             label: "Purchase Transfer Verification Screen",

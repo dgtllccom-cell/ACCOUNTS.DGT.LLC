@@ -116,8 +116,9 @@ export function openPurchaseA4ReportWindow(input: {
       const rateTon = rateKg * 1000;
       const amountUsd = Number(g.totalAmount || 0);
       
-      const purchCurr = g.purchaseCurrency || b.currency || form.purchaseCurrency || form.currencyType || "USD";
-      const finalCurr = b.finalCurrency || form.purchaseAccountCurrency || form.salesAccountCurrency || "PKR";
+      // currency truth: the line/form pricing currency (currencyType) → rate → the form's final currency (secondaryCurrency)
+      const purchCurr = g.currencyType || form.currencyType || b.currency || g.purchaseCurrency || form.purchaseCurrency || "USD";
+      const finalCurr = String(form.secondaryCurrency || "").split(" ")[0] || b.finalCurrency || form.purchaseAccountCurrency || form.salesAccountCurrency || "PKR";
       const exRate = Number(g.exchangeRate || form.exchangeRate || g.rate2 || 1);
 
       let finalAmountPkr = Number(g.finalAmount || 0);
@@ -158,8 +159,8 @@ export function openPurchaseA4ReportWindow(input: {
     });
   } else {
     // Fallback if goods entries list is empty
-    const defaultPurchCurr = b.currency || form.purchaseCurrency || form.currencyType || "USD";
-    const defaultFinalCurr = b.finalCurrency || form.purchaseAccountCurrency || form.salesAccountCurrency || "PKR";
+    const defaultPurchCurr = form.currencyType || b.currency || form.purchaseCurrency || "USD";
+    const defaultFinalCurr = String(form.secondaryCurrency || "").split(" ")[0] || b.finalCurrency || form.purchaseAccountCurrency || form.salesAccountCurrency || "PKR";
     const fallbackExRate = Number(form.exchangeRate || 0);
     const fallbackAmountUsd = b.totalPurchaseAmount || 0;
 

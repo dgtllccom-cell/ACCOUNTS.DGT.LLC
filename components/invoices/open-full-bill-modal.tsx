@@ -13,7 +13,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import type { SupportedLanguage as LanguageCode } from "@/lib/i18n/languages";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
-import { openPurchaseBookingOrderPrintReport } from "@/lib/reports/open-purchase-booking-print-report";
+import { openPurchaseBookingOrderSheet } from "@/lib/reports/purchase-booking-order-sheet";
 import { cn } from "@/lib/utils";
 import { billAccounts } from "@/lib/purchases/bill-accounts";
 import { Th } from "@/components/ui/translated-th";
@@ -281,63 +281,8 @@ export function OpenFullBillModal({
   ];
 
   const handlePrint = () => {
-    openPurchaseBookingOrderPrintReport({
-      order: {
-        id: order.id,
-        systemBillNo: poNumber,
-        manualBillNo: billNumber,
-        superAdminSerialNo: order.super_admin_serial_number || form.superAdminSerialNo,
-        countrySerialNo: order.country_transaction_serial_number || form.countrySerialNo,
-        branchSerialNo: order.branch_transaction_serial_number || form.branchSerialNo,
-        bookingDate: purchaseDate,
-        supplierName,
-        buyerName,
-        purchaseAccountNo,
-        purchaseAccountName,
-        salesAccountNo,
-        salesAccountName,
-        countryName,
-        branchName,
-        shippingMode: form.shippingMode || "By Sea",
-        totalPurchaseFc: totalPurchaseFC,
-        currencyFc: currency,
-        totalPurchaseLc: totalPurchaseLC,
-        currencyLc: localCurrency,
-        advancePercent: Number(form.advancePercent || 0),
-        advanceAmountFc: totalPaidFC,
-        advanceAmountLc: totalPaidLC,
-        remainingAmountFc: remainingFC,
-        remainingAmountLc: remainingLC,
-        status: statusBadge,
-        goodsItems: goodsEntries.map((g: any, i: number) => {
-          // Same row math as the on-screen goods table, so the print matches the modal.
-          const qty = Number(g.qtyNo || g.quantity || 0);
-          const price = Number(g.coursePrice || g.unitPrice || 0);
-          const total = Number(g.totalAmount || qty * price || 0);
-          const finalAmt = Number(g.finalAmount || total * exchangeRate || total);
-          return {
-            srNo: i + 1,
-            goodsName: g.goodsName || g.productName || "—",
-            origin: form.originCountry || countryName,
-            quantity: qty,
-            unit: g.qtyName || form.qtyName || "KG",
-            grossWeight: Number(g.grossWeight || 0),
-            netWeight: Number(g.netWeight || 0),
-            rateKg: price,
-            amountFc: total,
-            currencyFc: currency,
-            exchangeRate: exchangeRate,
-            amountLc: finalAmt,
-            currencyLc: localCurrency
-          };
-        })
-      },
-      companyInfo: {
-        name: "DIGITAL DOCK ERP",
-        branch: branchName
-      },
-      lang: activeLang
-    });
+    // Same sheet as the Purchase Booking register: read from the saved booking, never re-derived here.
+    openPurchaseBookingOrderSheet(order, { lang: activeLang, orientation: "portrait" });
   };
 
   return (
