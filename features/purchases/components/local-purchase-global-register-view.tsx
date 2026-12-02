@@ -80,8 +80,10 @@ export function LocalPurchaseGlobalRegisterView({
   // Modals & Drawers
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [fullBillRow, setFullBillRow] = useState<any | null>(null);
-  const [transferRow, setTransferRow] = useState<any | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+
+  // Transfer to ledger state (accept + post Roznamcha DR/CR)
+  const [transferringId, setTransferringId] = useState<string | null>(null);
   const selectedInvoiceScope = useMemo(() => {
     const r: any = selectedRow;
     return {
@@ -506,6 +508,41 @@ export function LocalPurchaseGlobalRegisterView({
     setSearchQuery("");
   };
 
+  // Accept (draft→accepted) + Transfer (post Roznamcha DR/CR) in one action.
+  // On success refreshes the list and navigates to Transfer Payment view.
+  const handleTransferToLedger = useCallback(async (bill: any) => {
+    if (transferringId) return;
+    setTransferringId(bill.id);
+    try {
+      if (String(bill.status || "").toLowerCase() === "draft") {
+        const acceptRes = await fetch("/api/erp/purchases/local-purchase/accept", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ purchaseId: bill.id }),
+        });
+        const acceptData = await acceptRes.json();
+        if (!acceptRes.ok || !acceptData.ok) {
+          throw new Error(acceptData.error?.message || tr("lp_register.accept_failed") || "Failed to accept the bill for transfer.");
+        }
+      }
+      const transferRes = await fetch("/api/erp/purchases/local-purchase/transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purchaseId: bill.id, reviewed: true }),
+      });
+      const transferData = await transferRes.json();
+      if (!transferRes.ok || !transferData.ok) {
+        throw new Error(transferData.error?.message || tr("lp_register.transfer_failed") || "Transfer to ledger failed.");
+      }
+      onRefresh?.();
+      router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${bill.id}`);
+    } catch (err: any) {
+      alert(err?.message || tr("lp_register.transfer_error") || "Transfer failed. Please try again.");
+    } finally {
+      setTransferringId(null);
+    }
+  }, [transferringId, tr, router, onRefresh]);
+
   const handleExportCsv = () => {
     const headers = [
       "#",
@@ -611,9 +648,52 @@ export function LocalPurchaseGlobalRegisterView({
         </nav>
       </div>
 
-      {/* ── 2. Top Action Toolbar ── */}
+      {/* ── 2. Combined Nav Tabs + Action Toolbar (one row) ── */}
       <div data-print-exclude className="no-print relative flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-2 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-2">
+        {/* Left: Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] text-white px-3.5 py-1.5 text-xs font-black shadow-xs cursor-pointer"
+          >
+            <ShoppingCart className="h-3.5 w-3.5" />
+            <span>{tr("Local Purchase")}</span>
+          </button>
+
+          <a
+            href="/dashboard/purchase/local-purchase-journal-report"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-slate-500" />
+            <span>{tr("LP Journal")}</span>
+          </a>
+
+          <a
+            href="/dashboard/purchase/local-purchase-loading"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <Truck className="h-3.5 w-3.5 text-slate-500" />
+            <span>{tr("Loading")}</span>
+          </a>
+
+          <a
+            href="/dashboard/journal/purchase-order-payment/advance"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <CreditCard className="h-3.5 w-3.5 text-slate-500" />
+            <span>{tr("Payment")}</span>
+          </a>
+
+          <a
+            href="/dashboard/purchase/local-purchase-export"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <Grid className="h-3.5 w-3.5 text-slate-500" />
+            <span>{tr("More Reports")}</span>
+          </a>
+
+          <span className="text-slate-300 dark:text-slate-700 font-bold select-none">|</span>
+
           {/* Reports Dropdown Button */}
           <div className="relative" ref={reportsRef}>
             <button
@@ -963,55 +1043,6 @@ export function LocalPurchaseGlobalRegisterView({
               </span>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* ── 4. Navigation Tab Strip ── */}
-      <div data-print-exclude className="no-print flex flex-wrap items-center gap-2 pt-1">
-        <button
-          type="button"
-          className="inline-flex items-center gap-2 rounded-lg bg-[#2563eb] text-white px-4 py-2 text-xs font-black shadow-xs cursor-pointer"
-        >
-          <ShoppingCart className="h-4 w-4" />
-          <span>{tr("Local Purchase")}</span>
-        </button>
-
-        <a
-          href="/dashboard/purchase/local-purchase-journal-report"
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-        >
-          <BookOpen className="h-4 w-4 text-slate-500" />
-          <span>{tr("Local Purchase Journal")}</span>
-        </a>
-
-        <a
-          href="/dashboard/purchase/local-purchase-loading"
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-        >
-          <Truck className="h-4 w-4 text-slate-500" />
-          <span>{tr("Loading Report")}</span>
-        </a>
-
-        <div className="relative group">
-          <a
-            href="/dashboard/journal/purchase-order-payment/advance"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <CreditCard className="h-4 w-4 text-slate-500" />
-            <span>{tr("Payment Report")}</span>
-            <ChevronDown className="h-3 w-3 opacity-60" />
-          </a>
-        </div>
-
-        <div className="relative group">
-          <a
-            href="/dashboard/purchase/local-purchase-export"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <Grid className="h-4 w-4 text-slate-500" />
-            <span>{tr("More Reports")}</span>
-            <ChevronDown className="h-3 w-3 opacity-60" />
-          </a>
         </div>
       </div>
 
@@ -1494,15 +1525,19 @@ export function LocalPurchaseGlobalRegisterView({
                             </button>
 
                             {/* 2. Transfer Payment — immediately after View Full Bill.
-                                RED when not yet transferred to ledger; BLACK ✓ when already transferred. */}
+                                RED when not yet transferred to ledger; GREEN ✓ when already transferred. */}
                             <button
                               type="button"
+                              disabled={transferringId === r.id}
                               onClick={() => {
                                 setActiveRowMenuId(null);
-                                setFullBillRow(r);
-                                setTransferRow(r);
+                                if (isRowTransferred) {
+                                  router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${r.id}`);
+                                } else {
+                                  handleTransferToLedger(r);
+                                }
                               }}
-                              className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                              className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-wait ${
                                 isRowTransferred
                                   ? "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
                                   : "hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300"
@@ -1701,14 +1736,9 @@ export function LocalPurchaseGlobalRegisterView({
       {fullBillRow && (
         <OpenFullBillModal
           isOpen={Boolean(fullBillRow)}
-          onClose={() => { setFullBillRow(null); setTransferRow(null); }}
+          onClose={() => setFullBillRow(null)}
           order={fullBillRow}
           payments={fullBillRow.payment_entries || []}
-          onTransfer={transferRow ? (row) => {
-            setFullBillRow(null);
-            setTransferRow(null);
-            router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${row.id}`);
-          } : undefined}
         />
       )}
 
