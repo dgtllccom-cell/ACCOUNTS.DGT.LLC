@@ -5,12 +5,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Bold,
-  Building2,
+  BookOpen,
   CheckCircle2,
   Clock,
   Eye,
   FileText,
-  Info,
   Italic,
   Link2,
   List,
@@ -42,12 +41,18 @@ import {
 } from "@/lib/purchases/booking-report";
 import { PurchaseBookingReportViewer } from "@/features/purchases/components/purchase-booking-report";
 import {
+  KeyValRow,
+  safeVal,
+  fmtStepMoney,
+  fmtStepQty,
   StepBanner,
   StepGoodsDetailsTable,
   StepSummaryCardsGrid,
   StepTopStrip,
   type StepExtendedMeta,
 } from "@/features/purchases/components/purchase-booking-step-shared";
+
+import type { RoznamchaTransferDetails } from "./purchase-booking-step5-view";
 
 type RemarkDrafts = Record<BookingReportRemarkKind, string>;
 
@@ -61,6 +66,8 @@ export function PurchaseBookingStep4View({
   lang,
   formValues,
   brandingScope,
+  roznamchaDetails,
+  isTransferred = false,
   onUpdateFormFields,
   onSaveRemark,
   onSaveAllRemarks,
@@ -83,6 +90,8 @@ export function PurchaseBookingStep4View({
     remarks?: string;
   };
   brandingScope: BrandingScope;
+  roznamchaDetails?: RoznamchaTransferDetails | null;
+  isTransferred?: boolean;
   onUpdateFormFields: (patch: Record<string, string>) => void;
   onSaveRemark: (kind: BookingReportRemarkKind, value: string) => Promise<boolean>;
   onSaveAllRemarks: (values: RemarkDrafts) => Promise<boolean>;
@@ -319,8 +328,35 @@ export function PurchaseBookingStep4View({
     { kind: "journal", label: t(lang, "pbrep.final_contract_report_short", "Final Contract Report") },
   ];
 
-  const companyName = branding?.entityName || meta.companyFooterName || data.purchaseAccount.company || "DAMAAN GENERAL TRADING L.L.C";
-  const companySite = meta.companyFooterUrl || "www.dgt.llc";
+  const money = (value: number | null, unit: string) =>
+    value === null ? safeVal(null) : [fmtStepMoney(value), unit].filter(Boolean).join(" ");
+  const facts: Record<BookingReportRemarkKind, [string, string][]> = {
+    loading: [
+      [t(lang, "pbrep.from_country", "From Country"), data.loading.fromCountry],
+      [t(lang, "pbrep.from_port", "From Port"), data.loading.fromPort],
+      [t(lang, "pbrep.loading_date", "Loading Date"), data.loading.date],
+      [t(lang, "pbrep.to_country", "To Country"), data.receiving.toCountry],
+      [t(lang, "pbrep.to_port", "To Port"), data.receiving.toPort],
+      [t(lang, "pbk.receiving_date", "Receiving Date"), data.receiving.date],
+    ],
+    payment: [
+      [t(lang, "pbk.payment_condition", "Payment Condition"), data.paymentType],
+      [t(lang, "pbrep.total_amount", "Total Amount"), money(data.totals.amount, data.currency)],
+      [t(lang, "pbrep.exchange_rate", "Exchange Rate"), data.rateLabel],
+      [t(lang, "pbrep.final_amount", "Final Amount"), money(data.totals.finalAmount, data.baseCurrency)],
+      [t(lang, "pbrep.advance_payment", "Advance Payment"), money(data.payment.advanceFinal, data.baseCurrency)],
+      [t(lang, "pbrep.balance_amount", "Balance Amount"), money(data.payment.balanceFinal, data.baseCurrency)],
+      [t(lang, "pbrep.payment_status", "Payment Status"), data.payment.status],
+    ],
+    quantity: [
+      [t(lang, "pbrep.total_qty", "Total Quantity"), [fmtStepQty(data.totals.qty), data.totals.unit].filter(Boolean).join(" ")],
+      [t(lang, "pbrep.gross_weight_mt", "Gross Weight (MT)"), fmtStepMoney(data.totals.grossMt, 3)],
+      [t(lang, "pbrep.net_weight_mt", "Net Weight (MT)"), fmtStepMoney(data.totals.netMt, 3)],
+      [t(lang, "pbrep.total_amount", "Total Amount"), money(data.totals.amount, data.currency)],
+      [t(lang, "pbrep.final_amount", "Final Amount"), money(data.totals.finalAmount, data.baseCurrency)],
+    ],
+    journal: [],
+  };
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-3 rounded-2xl border border-slate-200/80 bg-[#edf3fb] p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4">
@@ -423,29 +459,13 @@ export function PurchaseBookingStep4View({
             </div>
           </section>
 
-          {/* Information */}
-          <section className="rounded-xl border border-sky-200/90 bg-sky-50/80 p-3 shadow-xs dark:border-sky-900/60 dark:bg-sky-950/30">
-            <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-sky-900 dark:text-sky-200">
-              <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              <span>{t(lang, "pbrep.information_title", "Information")}</span>
-            </h3>
-            <ul className="list-disc space-y-1.5 ps-4 text-[11px] font-medium leading-relaxed text-slate-700 dark:text-slate-300">
-              <li>{t(lang, "pbrep.info_bullet_1", "Write and save the reports for each card (Loading, Payment, Goods).")}</li>
-              <li>{t(lang, "pbrep.info_bullet_2", "Then complete the Final Contract & Purchase Report.")}</li>
-              <li>{t(lang, "pbrep.info_bullet_3", "All reports are required before moving to Step 5.")}</li>
-            </ul>
+          <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="flex items-center gap-2 text-xs font-black"><BookOpen className="h-4 w-4 text-blue-600" />{t(lang, "pbrep.business_roznamcha_title", "Business Roznamcha")}</h3>
+            <KeyValRow label={t(lang, "pbrep.transfer_status", "Transfer Status")} value={isTransferred ? t(lang, "pbrep.status_transferred", "Transferred") : t(lang, "pbrep.status_pending", "Pending")} />
+            <KeyValRow label={t(lang, "pbrep.dr_roznamcha_no", "DR Roznamcha No.")} value={safeVal(isTransferred ? roznamchaDetails?.drRoznamchaNo : null)} mono />
+            <KeyValRow label={t(lang, "pbrep.cr_roznamcha_no", "CR Roznamcha No.")} value={safeVal(isTransferred ? roznamchaDetails?.crRoznamchaNo : null)} mono />
+            <KeyValRow label={t(lang, "pbrep.transferred_by", "Transferred By")} value={safeVal(isTransferred ? roznamchaDetails?.transferredBy : null)} />
           </section>
-
-          {/* Company Branding Badge */}
-          <div className="flex items-center gap-2.5 rounded-xl bg-gradient-to-br from-[#0e325c] via-[#10294d] to-[#081b33] p-3 text-white shadow-sm">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10">
-              <Building2 className="h-5 w-5 text-sky-200" />
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-[11px] font-black uppercase tracking-wide">{companyName}</div>
-              <div className="truncate text-[10px] font-semibold text-sky-200/90">{companySite}</div>
-            </div>
-          </div>
         </aside>
 
         {/* Main Content Column */}
@@ -501,6 +521,9 @@ export function PurchaseBookingStep4View({
                     </div>
                   </header>
                   <div className="flex flex-1 flex-col gap-2 p-3">
+                    <div className="space-y-1 border-b border-slate-200 pb-2 dark:border-slate-800" data-testid={`step4-${card.kind}-facts`}>
+                      {facts[card.kind].map(([label, value]) => <KeyValRow key={label} label={label} value={safeVal(value)} />)}
+                    </div>
                     <div className="relative flex-1">
                       <textarea
                         ref={card.ref}
