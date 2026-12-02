@@ -12,7 +12,7 @@ export type LocalPurchasePaymentMode = "advance" | "cash" | "credit" | "invoice"
 /** Loading gate class of a saved condition. Cash, Bank and Hawala are all paid in cash, so they share one gate. */
 export function classifyLocalPurchasePaymentMode(mode: string | null | undefined): LocalPurchasePaymentMode {
   const category = classifyLocalPurchaseCondition(mode);
-  if (category === "advance") return "advance";
+  if (category === "advance" || category === "endorsement") return "advance";
   if (category === "cash" || category === "bank" || category === "hawala") return "cash";
   if (category === "credit") return "credit";
   if (category === "invoice") return "invoice";

@@ -38,7 +38,8 @@ const localPurchaseCreateSchema = z.object({
   size: z.string().nullable().optional(),
   chassisCode: z.string().nullable().optional(),
   lotNo: z.string().nullable().optional(),
-  goodsName: z.string().min(1),
+  // Empty only while a Step 1 draft has no goods line yet; accept refuses a bill without goods.
+  goodsName: z.string().trim().max(2000).default(""),
   supplierName: z.string().nullable().optional(),
   paymentMode: z.string().default("Cash"),
   shippingMode: z.string().default("Local Market"),

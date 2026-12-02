@@ -71,7 +71,7 @@ export interface LocalPurchaseTransferPaymentViewProps {
   countries?: any[];
 }
 
-type PaymentOptionCategory = "advance" | "invoice" | "credit" | "final" | "cash";
+type PaymentOptionCategory = "advance" | "endorsement" | "invoice" | "credit" | "final" | "cash";
 
 interface ResolvedPaymentMeta {
   category: PaymentOptionCategory;
@@ -169,6 +169,7 @@ const PAYMENT_PILL_CLASS: Record<PaymentOptionCategory, string> = {
   invoice: "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800",
   final: "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800",
   credit: "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800",
+  endorsement: "bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800",
   cash: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800",
 };
 

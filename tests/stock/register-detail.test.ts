@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, billDetailOf, goodsLinesOf, loadDetailOf, transferDetailOf } from "@/lib/stock/register-detail";
+import { DASH, billDetailOf, goodsLinesOf, loadDetailOf, localLoadingEntriesOf, transferDetailOf } from "@/lib/stock/register-detail";
 
 describe("register detail views", () => {
   it("builds a purchase bill from its saved goods lines, with remaining balance = original - transferred", () => {
@@ -19,7 +19,7 @@ describe("register detail views", () => {
     expect(d.salesAccount).toBe(DASH);
     expect(d.goods).toHaveLength(2);
     expect(d.goods[0]).toMatchObject({ goodsName: "Walnut", qty: 100, unit: "CARTON", gross: 1000, net: 900 });
-    expect(d.quantities).toEqual({ original: 150, loaded: 60, transferred: 20, remaining: 130 });
+    expect(d.quantities).toEqual({ original: 150, loaded: 60, transferred: 20, sold: 0, remaining: 130 });
     expect(d.transfers[0].warehouse).toBe("Dubai Main Warehouse");
     expect(d.loads[0].loadingNo).toBe("PLR-1");
   });
@@ -70,5 +70,29 @@ describe("register detail views", () => {
     expect(goodsLinesOf(text, "USD")).toMatchObject([{ goodsName: "Rice", qty: 5, unit: "BAG", currency: "USD" }]);
     expect(goodsLinesOf(null, "USD")).toEqual([]);
     expect(goodsLinesOf("not json", "USD")).toEqual([]);
+  });
+
+  it("local purchase: loading entries kept on the bill and the sale that sold its lot both appear", () => {
+    const bill = {
+      id: "lp1", journal_serial_no: "LP-JRN-00000056", created_at: "2026-12-01T00:54:32Z", goods_name: "Walnut Kernel", quantity_name: "Cartons",
+      quantity_kgs: "2100", total_gross_weight: "21525", net_weight: "21000", purchase_cost: "354000", final_cost: "354000", purchase_currency: "AED",
+      status: "posted", payment_mode: "Credit (Due: 2026-12-31)",
+      loading_details: JSON.stringify({ entries: [{ id: "e1", loadingNumber: "LD-LP-JRN-00000056-01", loadingDate: "2026-12-02", goodsName: "Walnut Kernel",
+        quantityName: "Cartons", loadedQuantity: 2100, grossWeight: 21525, netWeight: 21000, truckNo: "0000", driverName: "—", blOrContainerNo: "01", route: "Local → Warehouse" }] }),
+    };
+    const sale = { id: "s1", sales_order_no: "SO-00000002", order_date: "2026-12-02", customer_name: "SUN FOODS STAR", quantity: "2100", total_weight: "21000",
+      order_total: "36750", currency_code: "AED", sales_status: "draft", payment_status: "pending", delivery_status: "pending",
+      form_data: { form: { lotPurchaseId: "lp1", lotRef: "LOT-2612-000011" }, goodsEntries: [{ goodsName: "Walnut Kernel", quantity: 2100, qtyName: "Box", netWeight: 21000, finalAmount: 36750, lotNo: "LOT-2612-000011@Purchase location" }] } };
+    const d = billDetailOf("local", bill, [], [], new Map(), [sale], ["LOT-2612-000011"]);
+    expect(d.loads).toHaveLength(1);
+    expect(d.loads[0]).toMatchObject({ loadingNo: "LD-LP-JRN-00000056-01", qty: 2100, unit: "Cartons", truck: "0000", linkable: false });
+    expect(d.sales).toHaveLength(1);
+    expect(d.sales[0]).toMatchObject({ saleNo: "SO-00000002", customer: "SUN FOODS STAR", qty: 2100, amount: 36750, status: "draft" });
+    expect(d.quantities).toEqual({ original: 2100, loaded: 2100, transferred: 0, sold: 2100, remaining: 0 });
+  });
+
+  it("ignores loading entries with nothing loaded and unreadable loading_details", () => {
+    expect(localLoadingEntriesOf("{bad json", "X", "Bags")).toEqual([]);
+    expect(localLoadingEntriesOf({ entries: [{ loadedQuantity: 0 }] }, "X", "Bags")).toEqual([]);
   });
 });

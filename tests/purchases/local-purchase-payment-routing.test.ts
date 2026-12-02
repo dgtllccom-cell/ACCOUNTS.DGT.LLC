@@ -192,3 +192,13 @@ describe("LP-JRN-00000001 destination: a warehouse-stage bill is never listed un
     expect(resolveLocalPurchaseDestination({ ...bill, shipping_mode: "Loading" })).toBe("loading");
   });
 });
+
+describe("Endorsed condition (Local Purchase 4-step wizard)", () => {
+  it("classifies the stored Endorsement text as endorsement, not advance/credit", () => {
+    expect(classifyLocalPurchaseCondition("Endorsement (Ref: CHQ-77, 25% Endorsed: 2026-12-02, Bal Due: 2027-01-01)")).toBe("endorsement");
+  });
+  it("routes the endorsed part to the Advance page and allows advance + remaining", () => {
+    expect(LOCAL_PURCHASE_PAYMENT_ROUTES.endorsement.path).toContain("/advance");
+    expect(LOCAL_PURCHASE_PAYMENT_ROUTES.endorsement.paymentKind).toBe("advance");
+  });
+});
