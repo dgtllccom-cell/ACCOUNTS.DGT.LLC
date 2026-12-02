@@ -6134,6 +6134,7 @@ export type UiKey =
   | "pb_register.status_transferred" | "pb_register.status_no_pending" | "pb_register.status_yes_transferred"
   | "pb_register.transfer_payment" | "pb_register.transfer_badge"
   | "lp_register.transfer_badge" | "lp_register.transferred_badge"
+  | "lp_register.accept_failed" | "lp_register.transfer_failed" | "lp_register.transfer_error"
   | "lp_transfer.col_loading_status" | "lp_transfer.loading_transferred" | "lp_transfer.loading_partial" | "lp_transfer.loading_fully"
   | "lp_transfer.loading_all_statuses" | "lp_transfer.loading_not_sent" | "lp_transfer.loading_any_activity"
   | "pb_register.status_completed"
@@ -16408,6 +16409,9 @@ const en: Dict = {
   "pb_register.transfer_badge": "TRANSFER",
   "lp_register.transfer_badge": "TRANSFER",
   "lp_register.transferred_badge": "TRANSFERRED",
+  "lp_register.accept_failed": "Failed to accept bill for transfer.",
+  "lp_register.transfer_failed": "Transfer to ledger failed.",
+  "lp_register.transfer_error": "Transfer failed. Please try again.",
   "lp_transfer.col_loading_status": "Loading Status",
   "lp_transfer.loading_transferred": "In Loading",
   "lp_transfer.loading_partial": "Partially Loaded",
@@ -68846,6 +68850,9 @@ const ur: Dict = {
   "pb_register.transfer_badge": "ترانسفر",
   "lp_register.transfer_badge": "ترانسفر",
   "lp_register.transferred_badge": "منتقل شدہ",
+  "lp_register.accept_failed": "بل ٹرانسفر کے لیے قبول کرنے میں ناکامی۔",
+  "lp_register.transfer_failed": "لیجر میں ٹرانسفر ناکام ہوا۔",
+  "lp_register.transfer_error": "ٹرانسفر ناکام ہوا۔ دوبارہ کوشش کریں۔",
   "lp_transfer.col_loading_status": "لوڈنگ حیثیت",
   "lp_transfer.loading_transferred": "ین لوادینگ",
   "lp_transfer.loading_partial": "پرتیاللی لوادید",
@@ -96394,6 +96401,9 @@ const ar: Dict = {
   "pb_register.transfer_badge": "ترانسفر",
   "lp_register.transfer_badge": "ترانسفر",
   "lp_register.transferred_badge": "محوّل",
+  "lp_register.accept_failed": "فشل قبول الفاتورة للتحويل.",
+  "lp_register.transfer_failed": "فشل التحويل إلى دفتر الأستاذ.",
+  "lp_register.transfer_error": "فشل التحويل. يرجى المحاولة مرة أخرى.",
   "lp_transfer.col_loading_status": "التحميل الحالة",
   "lp_transfer.loading_transferred": "ین لوادینج",
   "lp_transfer.loading_partial": "برتیاللی لوادید",
@@ -123941,6 +123951,9 @@ const fa: Dict = {
   "pb_register.transfer_badge": "ترانسفر",
   "lp_register.transfer_badge": "ترانسفر",
   "lp_register.transferred_badge": "منتقل‌شده",
+  "lp_register.accept_failed": "پذیرش قبض برای انتقال ناموفق بود.",
+  "lp_register.transfer_failed": "انتقال به دفتر کل ناموفق بود.",
+  "lp_register.transfer_error": "انتقال ناموفق بود. لطفاً دوباره امتحان کنید.",
   "lp_transfer.col_loading_status": "بارگیری وضعیت",
   "lp_transfer.loading_transferred": "ین لوادینگ",
   "lp_transfer.loading_partial": "پرتیاللی لوادید",
@@ -151495,6 +151508,9 @@ const ps: Dict = {
   "pb_register.transfer_badge": "ترانسفر",
   "lp_register.transfer_badge": "ترانسفر",
   "lp_register.transferred_badge": "لېږدول شوی",
+  "lp_register.accept_failed": "د لېږد لپاره بل منل ونشو.",
+  "lp_register.transfer_failed": "د خزانې کتاب ته لېږد ناکام شو.",
+  "lp_register.transfer_error": "لېږد ناکام شو. بیا هڅه وکړئ.",
   "lp_transfer.col_loading_status": "بار کول حالت",
   "lp_transfer.loading_transferred": "ین لوادینگ",
   "lp_transfer.loading_partial": "پرتیاللی لوادید",
