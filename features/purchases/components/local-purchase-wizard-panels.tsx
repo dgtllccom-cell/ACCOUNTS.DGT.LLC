@@ -45,7 +45,7 @@ export function PanelCard({ title, icon, accent = "blue", right, className, chil
       <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
         <h3 className="flex min-w-0 items-center gap-2 text-[12px] font-extrabold text-slate-800 dark:text-slate-100">
           {icon ? <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg", tone[accent])}>{icon}</span> : null}
-          <span className="truncate">{title}</span>
+          <span className="min-w-0 break-words leading-tight">{title}</span>
         </h3>
         {right}
       </header>
@@ -95,7 +95,7 @@ export function SerialPopover({ lang, bookingNo, serials }: { lang: Lang; bookin
         type="button"
         aria-describedby={open ? id : undefined}
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(true)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         data-testid="lpw-booking-no"

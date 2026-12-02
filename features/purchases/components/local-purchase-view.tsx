@@ -1587,8 +1587,10 @@ export function LocalPurchaseView({
     setSelectedWarehouseId(g("warehouse_id", "warehouseId"));
     setWarehouseAccountNo(g("purchase_account_no", "purchaseAccountNo"));
     setWarehousePlotNo(g("warehouse_plot_no", "warehousePlotNo", ld.warehousePlotNo || ""));
-    setTransferDate(g("transfer_date", "transferDate", new Date().toISOString().slice(0, 10)));
-    setLoadingDate(g("loading_date", "loadingDate", ld.loadingDate || new Date().toISOString().slice(0, 10)));
+    // Date inputs need YYYY-MM-DD; the API returns timestamps for date columns.
+    const dateOnly = (v: unknown) => String(v || "").slice(0, 10);
+    setTransferDate(dateOnly(g("transfer_date", "transferDate", new Date().toISOString().slice(0, 10))));
+    setLoadingDate(dateOnly(g("loading_date", "loadingDate", ld.loadingDate || new Date().toISOString().slice(0, 10))));
     setTruckNo(g("truck_no", "truckNo", ld.truckNo || ""));
     setDriverName(g("driver_name", "driverName", ld.driverName || ""));
     setLoadingRoute(String(ld.route || ""));
@@ -2713,7 +2715,7 @@ export function LocalPurchaseView({
                     {t(lang, "lp.voucher_title", "Local Purchase Booking Voucher")}
                   </h1>
                   <span className="px-1.5 py-0.5 rounded text-[11px] font-black uppercase bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800 whitespace-nowrap">
-                    {editingPurchaseId ? t(lang, "lp.editing_draft", "EDITING DRAFT") : t(lang, "purchase.draft_badge", "DRAFT")}
+                    {stage !== "pending" ? billInfo.status : editingPurchaseId ? t(lang, "lp.editing_draft", "EDITING DRAFT") : t(lang, "purchase.draft_badge", "DRAFT")}
                   </span>
                 </div>
                 <p className="hidden md:block truncate text-[11px] font-medium text-slate-400">
@@ -2843,8 +2845,8 @@ export function LocalPurchaseView({
                   {currentStep === 4 && <><CheckCircle2 className="h-4 w-4 text-emerald-600" /> {t(lang, "lpw.step4_header", "Step 4: Verify & Transfer")}</>}
                 </CardTitle>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-amber-800 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-300 px-2 py-0.5 rounded border border-amber-400 dark:border-amber-700 whitespace-nowrap">
-                    {t(lang, "purchase.draft_badge", "DRAFT")}
+                  <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded border whitespace-nowrap", stage === "posted" ? "text-emerald-800 bg-emerald-50 border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700" : stage === "awaiting_posting" ? "text-blue-800 bg-blue-50 border-blue-400 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-700" : "text-amber-800 bg-amber-50 border-amber-400 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700")}>
+                    {stage === "pending" ? t(lang, "purchase.draft_badge", "DRAFT") : billInfo.status}
                   </span>
                   <button
                     type="button"
@@ -3922,7 +3924,7 @@ export function LocalPurchaseView({
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-sm font-black text-white">LP</div>
                     <div>
                       <h2 className="text-[15px] font-black text-slate-900 dark:text-slate-50">{t(lang, "lp.voucher_title", "Local Purchase Booking Voucher")}</h2>
-                      <p className="text-[11.5px] text-slate-500">{activeBranch?.companyName || "—"} · {billInfo.countryBranch}</p>
+                      <p className="text-[11.5px] text-slate-500">{[activeBranch?.companyName, billInfo.countryBranch].filter(Boolean).join(" · ")}</p>
                     </div>
                   </div>
                   <div className="text-end text-[11.5px]">

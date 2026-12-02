@@ -76,6 +76,7 @@ try {
   check("3 info cards shown", await p.isVisible('[data-testid="lpw-info-cards"]'));
   check("Step 1 condition carried from the saved bill (Advance)", await p.evaluate(() => { const g = document.querySelector('[data-testid="lpw-condition"]'); const c = g?.querySelector('[aria-checked="true"]'); return c?.getAttribute("data-value") === "Advance"; }));
   // Booking No hover/tap → 4 canonical serials (pending before transfer).
+  await p.hover('[data-testid="lpw-booking-no"]');
   await p.click('[data-testid="lpw-booking-no"]');
   check("Booking No shows the serial popover", await p.isVisible('[data-testid="lpw-serial-popover"]'));
   await shot("step1");
@@ -96,8 +97,9 @@ try {
   const txt = `UI loading report ${LANG} ${Date.now() % 10000}`;
   await p.fill('[data-testid="lpw-report-loading-text"]', txt);
   await p.click('[data-testid="lpw-report-loading-save"]');
-  await p.waitForTimeout(2500);
-  const [row] = await sql`select loading_details from local_purchases where id = ${id}`;
+  await p.waitForSelector('[data-testid="lpw-notice"][data-tone="ok"]', { timeout: 60000 }).catch(() => {});
+  let row = null;
+  for (let i = 0; i < 20; i++) { [row] = await sql`select loading_details from local_purchases where id = ${id}`; if (row.loading_details?.reports?.loading?.text === txt) break; await p.waitForTimeout(1000); }
   check("report saved from UI persists on the same bill", row.loading_details?.reports?.loading?.text === txt, JSON.stringify(row.loading_details?.reports || {}).slice(0, 120));
   await shot("step3"); await noPending("Step 3"); await overflow("Step 3");
 
@@ -109,8 +111,8 @@ try {
   check("conflicting condition is flagged and blocks verify", (await p.isVisible('[data-testid="lpw-confirm-mismatch"]')) && (await p.isDisabled('[data-testid="lpw-confirm-verify"]')));
   await p.selectOption('[data-testid="lpw-confirm-condition"]', "Advance");
   await p.click('[data-testid="lpw-confirm-verify"]');
-  await p.waitForTimeout(500);
-  check("Confirm & Verify unlocks Transfer & Post", !(await p.isDisabled('[data-testid="lpw-transfer-post"]')));
+  const unlocked = await p.waitForSelector('[data-testid="lpw-transfer-post"]:not([disabled])', { timeout: 10000 }).then(() => true).catch(() => false);
+  check("Confirm & Verify unlocks Transfer & Post", unlocked);
   await p.waitForSelector('[data-testid="lpw-posting-history"]', { timeout: 15000 });
   await shot("step4"); await noPending("Step 4"); await overflow("Step 4");
 
