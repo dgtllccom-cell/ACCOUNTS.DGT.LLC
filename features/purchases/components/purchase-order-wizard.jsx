@@ -450,7 +450,6 @@ export function PurchaseOrderWizard({
 
   const [isFormOpen, setIsFormOpen] = useState(Boolean(startOnForm));
   const [loadedOrderRecord, setLoadedOrderRecord] = useState(null);
-  const [verifiedRecord, setVerifiedRecord] = useState(null);
   const initialUrlLoadDoneRef = useRef("");
 
   useEffect(() => {
@@ -2933,11 +2932,7 @@ export function PurchaseOrderWizard({
   };
 
   const handleConfirmStepVerification = async () => {
-    setVerifiedRecord({
-      at: new Date().toISOString(),
-      by: form.userName || activeSession?.fullName || (activeSession?.roles && activeSession.roles[0]) || "Super Admin",
-    });
-    setSaveMessage(t(lang, "pbrep.verification_recorded", "Booking verification confirmed."));
+    setSaveMessage(t(lang, "pbrep.confirm_and_verify", "Confirm & Verify"));
     if (activeTab === "reports_tab") {
       setActiveTab("report");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -4944,6 +4939,8 @@ export function PurchaseOrderWizard({
                   remarks: form.remarks || "",
                 }}
                 brandingScope={stepBrandingScope}
+                roznamchaDetails={loadedOrderRecord?.roznamchaDetails || null}
+                isTransferred={Boolean(isTransferred || loadedBillSerials?.posted)}
                 onUpdateFormFields={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
                 onSaveRemark={(kind, value) => patchStepRemarks({ [kind]: value })}
                 onSaveAllRemarks={(all) => patchStepRemarks(all)}
@@ -4974,9 +4971,9 @@ export function PurchaseOrderWizard({
                     );
                   })()}
                   {/* ================= MAIN 2-COLUMN WORKSPACE ================= */}
-                  <div className="flex flex-col xl:flex-row gap-4 items-start w-full min-w-0">
+                  <div className="grid w-full min-w-0 items-start gap-2 rounded-xl bg-[#f2f6f7] p-2 dark:bg-slate-950 lg:grid-cols-[minmax(260px,22%)_minmax(0,1fr)]">
                     {/* LEFT COLUMN: Form (Step 1 Booking or Step 2 Goods) */}
-                    <div className="w-full xl:w-[380px] 2xl:w-[410px] shrink-0 space-y-4">
+                    <div className="min-w-0 w-full space-y-2">
                       {activeTab === "booking" && (
                         <fieldset disabled={isTransferred && !session?.scopes?.isSuperAdmin} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 w-full">
                           <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
@@ -6221,7 +6218,6 @@ export function PurchaseOrderWizard({
                 : null)
             }
             actionHistory={loadedOrderRecord?.actionHistory || []}
-            verifiedRecord={verifiedRecord}
             saving={savingOrder}
             onBackToEdit={() => {
               setActiveTab("reports_tab");

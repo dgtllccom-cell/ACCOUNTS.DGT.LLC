@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { buildPurchaseBookingReport } from "@/lib/purchases/booking-report";
 import { PurchaseBookingStep4View } from "@/features/purchases/components/purchase-booking-step4-view";
 import { PurchaseBookingStep5View } from "@/features/purchases/components/purchase-booking-step5-view";
@@ -146,7 +146,12 @@ describe("Step 4 & Step 5 Redesigned Purchase Views", () => {
     expect(screen.getByText("Business Roznamcha")).toBeTruthy();
     expect(screen.getByText("ROZ-00000008").closest("a")?.getAttribute("href")).toContain("ROZ-00000008");
     expect(screen.getByText("ROZ-00000009").closest("a")?.getAttribute("href")).toContain("ROZ-00000009");
-    expect(screen.getByText("Report Remarks / Narration")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Final Contract Report" })).toBeTruthy();
+    expect(screen.getByText("Purchase contract confirmed.")).toBeTruthy();
+    expect(screen.queryByText("Verified", { exact: true })).toBeNull();
+    const transferSummary = within(screen.getByTestId("step5-transfer-summary"));
+    expect(transferSummary.getByText("Transferred & Posted")).toBeTruthy();
+    expect(transferSummary.getByText("Super Admin (Global Group)")).toBeTruthy();
 
     const transferBtn = screen.getAllByText("Transferred & Posted")[0].closest("button") as HTMLButtonElement;
     expect(transferBtn.disabled).toBe(true);
