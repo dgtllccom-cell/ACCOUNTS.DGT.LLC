@@ -7,7 +7,7 @@
  *                                         Declaration & Acceptance · signatures
  *
  * Pure: (BookingReportData + company branding + language) → one self-contained HTML document. The same string is
- * shown in the View (iframe) and handed to the shared print modal. Only narrow screen presentation reflows; the printed layout remains A4.
+ * is rendered in either responsive View (iframe) or fixed-A4 Print/PDF mode, using the same record and layout.
  *
  * Nothing is invented: the company header comes from the branding profile (country / branch), every other value from
  * the saved bill. A missing value prints "—"; a terms row or header line with no saved value is left out.
@@ -56,7 +56,7 @@ const ICON = {
   box: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
 };
 
-function css(isRtl: boolean, lang: string) {
+function css(isRtl: boolean, lang: string, responsive: boolean) {
   const body =
     lang === "ur"
       ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', Georgia, serif"
@@ -144,7 +144,7 @@ table{border-collapse:collapse;width:100%}
 .p2 .sig td{padding:1px 8px}.p2 .stampbox{height:72px}.p2 .decl{padding:5px 14px;font-size:12px}.p2 .hdr{padding-bottom:4px}
 ${lang === "ur" ? ".p2{font-size:11.5px}.p2 .rem p{line-height:1.6}.p2 .kv td,.p2 .sig td{line-height:1.4;padding-top:1px;padding-bottom:1px}.p2 .rem h4{font-size:12px;padding:1px 10px;line-height:1.7}.p2 .rem p{min-height:30px;padding:3px 10px}.p2 .narr p{min-height:60px}.p2 .stampbox{height:64px}.p2 .decl{line-height:1.75;padding:4px 14px}.p2 .strip small{line-height:1.6}.p2 .title{padding:4px 20px}" : ""}
 @media print{html,body{background:#fff}.page{margin:0}}
-@media screen and (max-width: 800px){
+${responsive ? `@media screen and (max-width: 800px){
   html,body{background:#fff}
   .page{width:100%;min-height:0;margin:0;padding:16px 12px;overflow:visible}
   .page+.page{border-top:8px solid #e9edf3}
@@ -168,11 +168,16 @@ ${lang === "ur" ? ".p2{font-size:11.5px}.p2 .rem p{line-height:1.6}.p2 .kv td,.p
   .goods{min-width:560px}
   .kv td,.party div,.rem p,.sig td{overflow-wrap:anywhere}
   .signature-fields{flex-wrap:wrap}
-}
+}` : ""}
 `;
 }
 
-export function renderBookingContractHtml(data: BookingReportData, branding: ContractBranding | null, lang: string): string {
+export function renderBookingContractHtml(
+  data: BookingReportData,
+  branding: ContractBranding | null,
+  lang: string,
+  options: { responsive?: boolean } = {},
+): string {
   const L = (key: string, fallback: string) => t(lang, `pbdoc.${key}`, fallback);
   const isRtl = RTL.has(lang);
   const b = branding || {};
@@ -378,7 +383,7 @@ export function renderBookingContractHtml(data: BookingReportData, branding: Con
   const title = `${L("title_contract", "Purchase Contract")}${data.bookingNo ? ` — ${data.bookingNo}` : ""}`;
   return `<!doctype html>
 <html lang="${esc(lang)}" dir="${isRtl ? "rtl" : "ltr"}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${css(isRtl, lang)}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${css(isRtl, lang, options.responsive === true)}</style></head>
 <body>${page1}${page2}</body>
 </html>`;
 }

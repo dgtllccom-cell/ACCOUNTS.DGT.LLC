@@ -555,8 +555,8 @@ export type BrandingLoader = (scope: BrandingScope, lang: SupportedLanguage) => 
 
 /**
  * View = the booking as the two-page company document (page 1 Purchase Contract, page 2 Contract Report & Annexure),
- * centred A4 in the full-screen viewer. The SAME html is handed to the shared print modal, so Print / Save as PDF
- * matches the screen exactly, in the selected language and direction.
+ * with readable phone View and fixed-A4 Print/PDF. The shared print iframe uses screen CSS for PDF capture, so
+ * hand it HTML without the responsive breakpoint; both renderings use the same data, language and branding.
  */
 export function PurchaseBookingReportViewer({
   isOpen,
@@ -574,7 +574,7 @@ export function PurchaseBookingReportViewer({
   brandingLoader?: BrandingLoader;
 }) {
   const lang = useLang(langProp);
-  const [html, setHtml] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<{ preview: string; print: string } | null>(null);
   const [height, setHeight] = useState<number | undefined>();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
@@ -583,7 +583,7 @@ export function PurchaseBookingReportViewer({
   useEffect(() => {
     if (!isOpen) return;
     let alive = true;
-    setHtml(null);
+    setDocuments(null);
     setHeight(undefined);
     (async () => {
       let branding: ContractBranding | null = null;
@@ -597,8 +597,13 @@ export function PurchaseBookingReportViewer({
       const remarks = Object.fromEntries(
         (Object.keys(data.remarks) as BookingReportRemarkKind[]).map((k) => [k, data.remarks[k]?.trim() ? data.remarks[k] : drafts[k]]),
       ) as BookingReportData["remarks"];
-      const doc = renderBookingContractHtml({ ...data, remarks }, branding, lang);
-      if (alive) setHtml(doc);
+      if (alive) {
+        const report = { ...data, remarks };
+        setDocuments({
+          preview: renderBookingContractHtml(report, branding, lang, { responsive: true }),
+          print: renderBookingContractHtml(report, branding, lang),
+        });
+      }
     })();
     return () => { alive = false; };
   }, [isOpen, data, lang, scope, brandingLoader]);
@@ -606,14 +611,15 @@ export function PurchaseBookingReportViewer({
   // the frame grows to the document's height, so the viewer scrolls both pages (no inner scrollbar)
   const fitHeight = () => {
     const doc = frameRef.current?.contentDocument;
-    if (!doc?.documentElement) return;
+    const body = doc?.body;
+    if (!doc || !body) return;
     // Use body content height, not the iframe viewport floor, so rotation can also shrink it.
-    const measure = () => setHeight(Math.ceil(doc.body.getBoundingClientRect().height));
+    const measure = () => setHeight(Math.ceil(body.getBoundingClientRect().height));
     measure();
     observerRef.current?.disconnect();
     if (typeof ResizeObserver !== "undefined") {
       observerRef.current = new ResizeObserver(measure);
-      observerRef.current.observe(doc.body);
+      observerRef.current.observe(body);
     }
     (doc as any).fonts?.ready?.then?.(measure).catch?.(() => {});
   };
@@ -632,15 +638,15 @@ export function PurchaseBookingReportViewer({
         <button
           type="button"
           data-testid="report-print"
-          disabled={!html}
-          onClick={() => { if (html) printStore.openPrint(html, title, { lang }); }}
+          disabled={!documents}
+          onClick={() => { if (documents) printStore.openPrint(documents.print, title, { lang }); }}
           className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-sky-600 sm:min-h-9 px-3 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50"
         >
           <Printer className="h-3.5 w-3.5" /> {t(lang, "common.print", "Print")}
         </button>
       }
     >
-      {!html ? (
+      {!documents ? (
         <div className="flex items-center justify-center gap-2 p-16 text-sm font-semibold text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "common.loading", "Loading...")}
         </div>
@@ -648,7 +654,7 @@ export function PurchaseBookingReportViewer({
         <iframe
           ref={frameRef}
           title={title}
-          srcDoc={html}
+          srcDoc={documents.preview}
           sandbox="allow-same-origin"
           onLoad={fitHeight}
           className="block w-full border-0 bg-white"
