@@ -71,7 +71,12 @@ import { TradeDocumentCenter } from "@/features/reports/components/trade-documen
 import { openPurchaseA4ReportWindow } from "@/lib/reports/open-purchase-a4-report-window";
 import { PurchaseBookingJournalReportView } from "./purchase-booking-journal-report-view";
 import { PurchaseBookingReportGrid } from "./purchase-booking-report-grid";
-import { PurchaseBookingReportScreen } from "./purchase-booking-report";
+import { PurchaseBookingStep4View } from "./purchase-booking-step4-view";
+import { PurchaseBookingStep5View } from "./purchase-booking-step5-view";
+import {
+  buildPurchaseBookingReport,
+  BOOKING_REPORT_REMARK_FIELDS,
+} from "@/lib/purchases/booking-report";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { Th } from "@/components/ui/translated-th";
@@ -406,7 +411,13 @@ function LightStatusBadge({ status }) {
   );
 }
 
-export function PurchaseOrderWizard({ session, startOnForm = false }) {
+export function PurchaseOrderWizard({
+  session,
+  startOnForm = false,
+  onBackToRegister = null,
+  onActiveTabChange = null,
+  onOrderNoResolved = null,
+}) {
   const router = useRouter();
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
@@ -421,7 +432,14 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
   const [activeTab, setActiveTab] = useState("booking"); // "booking" | "goods" | "others" | "reports"
   const [isMounted, setIsMounted] = useState(false);
 
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(Boolean(startOnForm));
+  const [loadedOrderRecord, setLoadedOrderRecord] = useState(null);
+  const [verifiedRecord, setVerifiedRecord] = useState(null);
+  const initialUrlLoadDoneRef = useRef("");
+
+  useEffect(() => {
+    onActiveTabChange?.(activeTab);
+  }, [activeTab, onActiveTabChange]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -780,10 +798,13 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
         setCountries(list);
         setAllCountries(list);
         if (list.length > 0 && !form.countryId) {
+          const hasUrlOrder = typeof window !== "undefined" && ["id", "purchaseOrderId", "purchaseId", "orderId", "purchaseOrderNo"].some((k) => Boolean(new URLSearchParams(window.location.search).get(k)));
           if (isSuperAdmin) {
-            // Super Admin should be prompted to select Country -> Main Branch -> City Branch
-            setShowScopeModal(true);
-            setScopeConfirmed(false);
+            if (!hasUrlOrder && !savedOrderId) {
+              // Super Admin should be prompted to select Country -> Main Branch -> City Branch for new entries
+              setShowScopeModal(true);
+              setScopeConfirmed(false);
+            }
           } else {
             const first = list[0];
             setForm((p) => ({
@@ -1544,13 +1565,33 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
         const mergedCountryId = loadedForm.countryId || poData.country_id || poData.countryId || "";
         const mergedCountryBranchId = loadedForm.countryBranchId || poData.country_branch_id || poData.countryBranchId || poData.branch_id || poData.branchId || "";
         const mergedCityBranchId = loadedForm.cityBranchId || poData.city_branch_id || poData.cityBranchId || "";
+        const acctMeta = poData.accountDetails || {};
+        const pAcct = acctMeta.purchaseAccount || {};
+        const sAcct = acctMeta.salesAccount || {};
 
+        setLoadedOrderRecord(poData);
+        onOrderNoResolved?.(poNumber || "");
         setForm((prev) => ({
           ...prev,
           ...loadedForm,
           countryId: mergedCountryId,
           countryBranchId: mergedCountryBranchId,
           cityBranchId: mergedCityBranchId,
+          branchCountry: loadedForm.branchCountry || poData.country_name || prev.branchCountry,
+          parentBranch: loadedForm.parentBranch || poData.main_branch_name || prev.parentBranch,
+          branchName: loadedForm.branchName || poData.city_branch_name || poData.main_branch_name || prev.branchName,
+          branchCode: loadedForm.branchCode || poData.city_branch_code || poData.main_branch_code || prev.branchCode,
+          purchaseCompanyName: loadedForm.purchaseCompanyName || pAcct.companyName || poData.companies?.name || prev.purchaseCompanyName,
+          purchaseCompanyAddress: loadedForm.purchaseCompanyAddress || pAcct.address || prev.purchaseCompanyAddress,
+          purchaseCompanyPhone: loadedForm.purchaseCompanyPhone || pAcct.phone || prev.purchaseCompanyPhone,
+          salesCompanyName: loadedForm.salesCompanyName || sAcct.companyName || prev.salesCompanyName,
+          salesCompanyAddress: loadedForm.salesCompanyAddress || sAcct.address || prev.salesCompanyAddress,
+          salesCompanyPhone: loadedForm.salesCompanyPhone || sAcct.phone || prev.salesCompanyPhone,
+          salesCompanyFax: loadedForm.salesCompanyFax || sAcct.fax || prev.salesCompanyFax,
+          purchaseAccountCurrency: loadedForm.purchaseAccountCurrency || pAcct.currency || prev.purchaseAccountCurrency,
+          salesAccountCurrency: loadedForm.salesAccountCurrency || sAcct.currency || prev.salesAccountCurrency,
+          purchaseAccountKind: loadedForm.purchaseAccountKind || pAcct.kind || prev.purchaseAccountKind,
+          salesAccountKind: loadedForm.salesAccountKind || sAcct.kind || prev.salesAccountKind,
           purchaseOrderNo: poNumber,
           purchaseContractNo: contractNumber,
           currencyType: loadedForm.currencyType || poData.currency_code || prev.currencyType || "USD",
@@ -1561,6 +1602,7 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
           translations: rawFormData.translations || poData.translations || prev.translations || null,
         }));
         setScopeConfirmed(true);
+        setShowScopeModal(false);
 
         if (loadedForm.purchaseAccountName || loadedForm.purchaseAccountNo) {
           setPurchaseSearch(loadedForm.purchaseAccountName || loadedForm.purchaseAccountNo || "");
@@ -1575,11 +1617,40 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
           setReportsList(rawFormData.reports);
         }
 
-        setIsTransferred(false);
-        setTransferredData(null);
+        const wfObj = (rawFormData && typeof rawFormData === "object" && rawFormData.workflow) || {};
+        const orderPosted = String(poData.ledger_posting_status || "").toLowerCase() === "posted"
+          || String(poData.status || "").toLowerCase() === "transferred"
+          || String(wfObj.transferStatus || "").toLowerCase() === "transferred";
+        setIsTransferred(orderPosted);
+        if (orderPosted) {
+          const roz = poData.roznamchaDetails || {};
+          setTransferredData({
+            purchaseOrderNo: poNumber,
+            transferDate: roz.transferAt || wfObj.transferredAt || wfObj.posting?.postedAt || null,
+            roznamchaSerialNo: roz.superAdminSerialNo || wfObj.superAdminSerialNo || wfObj.roznamchaSerialNo || null,
+            payDidSerialNo: wfObj.payDidSerialNo || null,
+            ledgerPostingStatus: "OK / Transferred",
+            drRoznamchaNo: roz.drRoznamchaNo || null,
+            crRoznamchaNo: roz.crRoznamchaNo || null,
+            transferredBy: roz.transferredBy || wfObj.posting?.postedBy?.name || loadedForm.transferAudit?.userName || null,
+          });
+        } else {
+          setTransferredData(null);
+        }
+
         setIsFormOpen(true);
         setEditingGoodsIndex(null);
-        setActiveTab("booking");
+        if (initialUrlLoadDoneRef.current !== needle) {
+          initialUrlLoadDoneRef.current = needle;
+          const requestedStep = String(searchParams.get("step") || "").toLowerCase();
+          if (requestedStep === "4" || requestedStep === "reports" || requestedStep === "reports_tab") {
+            setActiveTab("reports_tab");
+          } else if (requestedStep === "5" || requestedStep === "verify" || requestedStep === "report") {
+            setActiveTab("report");
+          } else {
+            setActiveTab("booking");
+          }
+        }
         setSaveMessage(`Purchase Booking "${poNumber}" loaded successfully for editing.`);
       } else {
         alert(`Purchase Booking "${needle}" not found. Please verify the booking number.`);
@@ -2474,6 +2545,7 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
   };
 
   const validateStep1Ownership = () => {
+    if (bookingSearchLoading) return false;
     if (!form.countryId) {
       alert(t(lang, "purchase.wiz_err_country_req", "Please select a Country before proceeding."));
       return false;
@@ -2491,6 +2563,127 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
       return false;
     }
     return true;
+  };
+
+  const stepReportSource = useMemo(() => {
+    const baseRecord = loadedOrderRecord && String(loadedOrderRecord.id) === String(savedOrderId) ? loadedOrderRecord : {};
+    return {
+      ...baseRecord,
+      id: savedOrderId || baseRecord.id || "",
+      purchase_order_no: savedOrderNo || form.purchaseOrderNo || baseRecord.purchase_order_no || "",
+      purchase_contract_no: form.purchaseContractNo || baseRecord.purchase_contract_no || "",
+      currency_code: form.purchaseCurrency || form.currencyType || baseRecord.currency_code || "",
+      payment_currency: form.paymentCurrency || form.secondaryCurrency || baseRecord.payment_currency || "",
+      exchange_rate: form.exchangeRate ?? baseRecord.exchange_rate,
+      ledger_posting_status: isTransferred ? "posted" : (baseRecord.ledger_posting_status || "draft"),
+      payment_status: baseRecord.payment_status || "pending",
+      form_data: {
+        ...(baseRecord.form_data && typeof baseRecord.form_data === "object" ? baseRecord.form_data : {}),
+        form,
+        goodsEntries,
+        totals: reportTotals,
+      },
+    };
+  }, [loadedOrderRecord, savedOrderId, savedOrderNo, form, goodsEntries, reportTotals, isTransferred]);
+
+  const stepReportData = useMemo(
+    () =>
+      buildPurchaseBookingReport(stepReportSource, {
+        userName: form.userName || activeSession?.fullName || "",
+        userRole: (activeSession?.roles && activeSession.roles[0]) || form.userRole || "",
+      }),
+    [stepReportSource, form.userName, form.userRole, activeSession?.fullName, activeSession?.roles]
+  );
+
+  const stepExtendedMeta = useMemo(() => {
+    const countryObj = countries.find((c) => String(c.id) === String(form.countryId)) || transitCountryOptions.find((c) => String(c.id) === String(form.countryId));
+    const mainBr = mainBranches.find((b) => String(b.id) === String(form.countryBranchId));
+    const cityBr = cityBranches.find((b) => String(b.id) === String(form.cityBranchId));
+    return {
+      countryName: form.branchCountry || loadedOrderRecord?.country_name || countryObj?.name || "",
+      countryIso2: loadedOrderRecord?.country_iso2 || countryObj?.iso2 || "",
+      mainBranchName: form.parentBranch || loadedOrderRecord?.main_branch_name || mainBr?.name || "",
+      cityBranchName: form.branchName || loadedOrderRecord?.city_branch_name || cityBr?.name || "",
+      branchCode: form.branchCode || loadedOrderRecord?.city_branch_code || loadedOrderRecord?.main_branch_code || "",
+      userName: form.userName || activeSession?.fullName || "",
+      userRole: (activeSession?.roles && activeSession.roles[0]) || form.userRole || "",
+      department: t(lang, "pbrep.dept_purchase_sales", "Purchase & Sales"),
+      billDate: form.billDate || form.invoiceDate || form.purchaseDate || "",
+      purchaseCurrency: form.purchaseAccountCurrency || loadedOrderRecord?.accountDetails?.purchaseAccount?.currency || form.purchaseCurrency || form.currencyType || "",
+      purchaseAccountType: form.purchaseAccountKind || loadedOrderRecord?.accountDetails?.purchaseAccount?.kind || "",
+      salesCurrency: form.salesAccountCurrency || loadedOrderRecord?.accountDetails?.salesAccount?.currency || form.purchaseCurrency || form.currencyType || "",
+      salesAccountType: form.salesAccountKind || loadedOrderRecord?.accountDetails?.salesAccount?.kind || "",
+    };
+  }, [countries, transitCountryOptions, mainBranches, cityBranches, form, loadedOrderRecord, activeSession, lang]);
+
+  const stepBrandingScope = useMemo(
+    () => ({
+      countryId: form.countryId || null,
+      countryBranchId: form.countryBranchId || null,
+      cityBranchId: form.cityBranchId || null,
+      branchName: stepExtendedMeta.cityBranchName || stepExtendedMeta.mainBranchName || null,
+    }),
+    [form.countryId, form.countryBranchId, form.cityBranchId, stepExtendedMeta.cityBranchName, stepExtendedMeta.mainBranchName]
+  );
+
+  const patchStepRemarks = async (updates) => {
+    if (!savedOrderId) return false;
+    const freshRes = await fetch(`/api/erp/purchases/orders/${encodeURIComponent(savedOrderId)}?lang=${encodeURIComponent(lang)}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    const freshJson = await freshRes.json().catch(() => ({}));
+    const freshOrder = freshRes.ok && freshJson?.ok !== false ? freshJson?.data?.order : null;
+    if (!freshOrder) throw new Error(t(lang, "pbrep.remark_save_failed", "Could not save. Please try again."));
+    const editReason = window.prompt(t(lang, "purchase.booking_edit_reason", "Enter the reason for this booking correction."))?.trim();
+    if (!editReason) return false;
+
+    const baseFd = freshOrder.form_data && typeof freshOrder.form_data === "object" ? freshOrder.form_data : {};
+    const baseForm = baseFd.form && typeof baseFd.form === "object" ? baseFd.form : {};
+    const nextForm = { ...baseForm };
+    for (const [k, val] of Object.entries(updates)) {
+      if (k in BOOKING_REPORT_REMARK_FIELDS) {
+        nextForm[BOOKING_REPORT_REMARK_FIELDS[k]] = String(val ?? "");
+      }
+    }
+    const patchRes = await fetch(`/api/erp/purchases/orders/${encodeURIComponent(savedOrderId)}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        formData: { ...baseFd, form: nextForm },
+        expectedUpdatedAt: freshOrder.updated_at,
+        editReason,
+      }),
+    });
+    const patchPayload = await patchRes.json().catch(() => ({}));
+    if (!patchRes.ok || patchPayload?.ok === false) {
+      throw new Error(patchPayload?.error?.message || t(lang, "pbrep.remark_save_failed", "Could not save. Please try again."));
+    }
+    const refreshedRes = await fetch(`/api/erp/purchases/orders/${encodeURIComponent(savedOrderId)}?lang=${encodeURIComponent(lang)}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    const refreshedJson = await refreshedRes.json().catch(() => ({}));
+    const updated = refreshedRes.ok && refreshedJson?.ok !== false ? refreshedJson?.data?.order : null;
+    if (updated) {
+      setLoadedOrderRecord(updated);
+      setSavedOrderVersion(updated.updated_at || "");
+      setForm((prev) => ({ ...prev, ...(updated.form_data?.form || {}) }));
+    }
+    return true;
+  };
+
+  const handleConfirmStepVerification = async () => {
+    setVerifiedRecord({
+      at: new Date().toISOString(),
+      by: form.userName || activeSession?.fullName || (activeSession?.roles && activeSession.roles[0]) || "Super Admin",
+    });
+    setSaveMessage(t(lang, "pbrep.verification_recorded", "Booking verification confirmed."));
+    if (activeTab === "reports_tab") {
+      setActiveTab("report");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const buildPurchaseOrderPayload = (ledgerPostingStatus = "Pending", customOrderNo = null) => {
@@ -3627,7 +3820,7 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
           type="button"
           onClick={() => {
             setReportSaved(!!form.orderReportRemarks);
-            setIsTransferred(false);
+            setIsTransferred(Boolean(isTransferred || loadedBillSerials?.posted));
             setActiveTab("report");
           }}
           className="flex items-center gap-1 h-8 px-3 bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"
@@ -3726,7 +3919,7 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
               onClick={() => {
                 setViewDropdownOpen(false);
                 setReportSaved(!!form.orderReportRemarks);
-                setIsTransferred(false);
+                setIsTransferred(Boolean(isTransferred || loadedBillSerials?.posted));
                 setActiveTab("report");
               }}
               className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
@@ -4429,33 +4622,31 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
 
           {activeTab !== "report" && (
             activeTab === "reports_tab" ? (
-              <PurchaseBookingReportScreen
+              <PurchaseBookingStep4View
                 orderId={savedOrderId || null}
-                draftRecord={{
-                  purchase_order_no: savedOrderNo || form.purchaseOrderNo || "",
-                  purchase_contract_no: form.purchaseContractNo || "",
-                  currency_code: form.purchaseCurrency || form.currencyType || "",
-                  payment_currency: form.paymentCurrency || form.secondaryCurrency || "",
-                  exchange_rate: form.exchangeRate,
-                  ledger_posting_status: "draft",
-                  form_data: { form, goodsEntries, totals: reportTotals },
-                }}
+                data={stepReportData}
+                meta={stepExtendedMeta}
                 lang={lang}
-                userName={form.userName || session?.fullName || ""}
-                userRole={(session?.roles && session.roles[0]) || form.userRole || ""}
-                activeStep="reports_tab"
-                onStepChange={(step) => setActiveTab(step)}
-                hideStepIndicator
-                onRemarkSaved={(orderId, updatedAt, savedForm) => {
-                  if (orderId !== savedOrderId) return;
-                  setSavedOrderVersion(updatedAt);
-                  setForm((prev) => ({ ...prev, ...savedForm }));
+                formValues={{
+                  loadingReport: form.loadingReport || "",
+                  paymentReport: form.paymentReport || "",
+                  quantityReport: form.quantityReport || "",
+                  remarks: form.remarks || "",
                 }}
-                onSave={() => handleSavePurchaseOrder(false)}
-                onUpdate={savedOrderId ? () => handleSavePurchaseOrder(false) : undefined}
-                onNext={() => setActiveTab("report")}
+                brandingScope={stepBrandingScope}
+                onUpdateFormFields={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+                onSaveRemark={(kind, value) => patchStepRemarks({ [kind]: value })}
+                onSaveAllRemarks={(all) => patchStepRemarks(all)}
+                onSaveBooking={() => handleSavePurchaseOrder(false)}
+                onConfirmVerify={handleConfirmStepVerification}
+                onNext={() => {
+                  setActiveTab("report");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                onBackToEdit={() => setActiveTab("booking")}
+                onBackToRegister={onBackToRegister || (() => setIsFormOpen(false))}
+                onSwitchStep={(step) => setActiveTab(step)}
                 saving={savingOrder}
-                reloadToken={registerRefreshKey}
               />
             ) : (
                 <div className="w-full space-y-4 animate-in fade-in duration-200 mt-3">
@@ -6096,423 +6287,40 @@ export function PurchaseOrderWizard({ session, startOnForm = false }) {
             )}
 
       {activeTab === "report" && (
-        <div className="w-full mt-4 animate-in fade-in duration-300">
-          <div className="w-full space-y-6 print:max-w-none">
-
-            {/* Step 5 Top Header & Action Toolbar */}
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-gradient-to-r from-white via-slate-50/50 to-white dark:from-slate-900 dark:via-slate-850 dark:to-slate-900 p-5 md:p-6 shadow-md backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-600 dark:text-emerald-400 shadow-sm shadow-emerald-500/10">
-                  <CheckCircle2 className="h-6 w-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-black uppercase tracking-widest text-emerald-700 bg-emerald-100/80 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800 shadow-2xs whitespace-nowrap">{t(lang, "purchase.step5_of5", "Step 5 of 5")}</span>
-                    <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t(lang, "purchase.final_verification_label", "Final Verification")}</span>
-                  </div>
-                  <h2 className="text-xl md:text-2xl font-black uppercase tracking-tight text-slate-900 dark:text-slate-100 mt-1">{t(lang, "purchase.final_verification_title", "Purchase Booking Final Verification")}</h2>
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                    {t(lang, "purchase.final_verification_subtitle", "Inspect the complete Purchase Order Voucher, account ledger routing, goods manifest, and audit details before saving or transferring.")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setActiveTab("reports_tab")}
-                  className="font-bold text-xs h-10 px-4 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs transition-all active:scale-98"
-                >
-                  <ChevronLeft className="h-4 w-4 mr-1" /> {t(lang, "purchase.back_to_step4", "Back to Step 4")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handleOpenA4Report(true)}
-                  className="font-bold text-xs h-10 px-4 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 shadow-2xs transition-all active:scale-98"
-                >
-                  <Printer className="h-4 w-4 mr-1.5 text-blue-600 dark:text-blue-400" /> {t(lang, "purchase.print_a4_voucher", "Print A4 Voucher")}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => handleSavePurchaseOrder(false)}
-                  disabled={savingOrder}
-                  className="font-black text-xs h-10 px-6 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white shadow-[0_4px_12px_rgba(5,150,105,0.3)] hover:shadow-[0_6px_16px_rgba(5,150,105,0.4)] transition-all flex items-center gap-1.5 active:scale-98"
-                >
-                  {savingOrder ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  {savingOrder ? t(lang, "common.saving", "Saving...") : (savedOrderId ? t(lang, "purchase.update_purchase_order", "Update Purchase Order") : t(lang, "purchase.save_purchase_order", "Save Purchase Order"))}
-                </Button>
-                {!isTransferred && !loadedBillSerials?.posted && (
-                  <Button
-                    type="button"
-                    onClick={handleTransfer}
-                    disabled={savingOrder}
-                    className="font-black text-xs h-10 px-7 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white shadow-[0_4px_14px_rgba(37,99,235,0.35)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.45)] transition-all flex items-center gap-1.5 uppercase active:scale-98"
-                  >
-                    <ArrowRight className="h-4 w-4" /> {savedOrderId ? t(lang, "purchase.transfer_to_payment", "Transfer to Payment") : t(lang, "purchase.save_and_transfer_payment", "Save & Transfer to Payment")}
-                  </Button>
-                )}
-              </div>
-            </div>
-
-          {/* Transfer / Journal Status Callout Banner */}
-          {isTransferred ? (
-            <div className="bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-5 shadow-xs space-y-3">
-              <div className="flex items-center gap-2 border-b border-emerald-200/80 dark:border-emerald-800/80 pb-2.5">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-200">{t(lang, "purchase.transfer_completed_posted", "Transfer Completed & Posted")}</h4>
-              </div>
-              <p className="text-xs text-emerald-800 dark:text-emerald-300 font-medium leading-relaxed">
-                {t(lang, "purchase.transfer_completed_notice", "This Purchase Booking has been automatically transferred and posted to the business journal (Roznamcha). All associated ledger accounts and serial numbers have been logged.")}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs font-mono bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60">
-                <div>
-                  <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.general_serial_no", "General Serial No:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200">{transferredData?.roznamchaSerialNo || loadedBillSerials?.superAdminSerialNo || loadedBillSerials?.countrySerialNo || "—"}</span>
-                </div>
-                <div>
-                  <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.roznamcha_journal_no", "Roznamcha (Journal) No:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200">{loadedBillSerials?.countrySerialNo || transferredData?.roznamchaSerialNo || "—"}</span>
-                </div>
-                <div>
-                  <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.branch_roznamcha", "Branch Roznamcha:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200">{loadedBillSerials?.branchSerialNo || "—"}</span>
-                </div>
-                <div>
-                  <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.cash_entry_serial", "Cash Entry Serial:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200">{transferredData?.payDidSerialNo || "—"}</span>
-                </div>
-                <div>
-                  <span className="block text-[11px] uppercase font-sans font-bold text-emerald-700/80 dark:text-emerald-400">{t(lang, "purchase.business_entry_ref", "Business Entry Ref:")}</span>
-                  <span className="font-black text-emerald-950 dark:text-emerald-200 uppercase">{form.purchaseOrderNo || savedOrderNo || "—"}</span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
-                <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">{t(lang, "purchase.pending_transfer_status_title", "Pending Transfer Status")}</h4>
-                  <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-0.5">
-                    {t(lang, "purchase.booking_verified_ready", "This booking is verified and ready. Transfer to Payment will generate Roznamcha journal entries and update supplier/customer ledgers.")}
-                  </p>
-                </div>
-              </div>
-              <span className="px-3 py-1 bg-amber-200/60 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-[11px] font-black uppercase rounded-full border border-amber-300 dark:border-amber-700 self-start md:self-auto">
-                {t(lang, "purchase.pending_verification_badge", "Pending Verification")}
-              </span>
-            </div>
-          )}
-
-          {/* 4-Panel Structured Report Grid - Full Width 4 Columns in Step 5 */}
-          {renderGlobalInfoCards(true)}
-
-          {/* Printable Voucher Document Container */}
-          <div className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 md:p-8 shadow-sm space-y-6">
-            {/* Voucher Header Banner */}
-            <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
-              <div className="bg-slate-950 px-6 py-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <p className="text-[11px] font-black uppercase tracking-[0.28em] text-cyan-400">{form.purchaseCompanyName || form.branchName || t(lang, "purchase.damaan_business_group", "Digital Dock ERP")}</p>
-                  <h1 className="mt-1 text-2xl font-black uppercase tracking-[0.18em] text-white">{t(lang, "purchase.voucher_title", "Purchase Booking Voucher")}</h1>
-                  <p className="mt-1 text-xs font-medium text-slate-300">{t(lang, "purchase.voucher_subtitle", "Official ERP Verification, Account Routing & Goods Manifest Voucher")}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs font-bold md:min-w-[340px] text-right bg-slate-900/80 p-3 rounded-xl border border-slate-800">
-                  <span className="text-slate-400">{t(lang, "purchase.po_number", "PO Number")}:</span><span className="font-mono text-cyan-300 font-black">{form.purchaseOrderNo || "N/A"}</span>
-                  <span className="text-slate-400">{t(lang, "purchase.voucher_bill_number_label", "Bill Number:")}</span><span className="font-mono text-white">{form.billNo || "N/A"}</span>
-                  <span className="text-slate-400">{t(lang, "purchase.f_booking_date", "Booking Date")}:</span><span>{form.purchaseDate || "N/A"}</span>
-                  <span className="text-slate-400">{t(lang, "purchase.voucher_status_label", "Status:")}</span><span className={isTransferred ? "text-emerald-400 font-black" : "text-amber-400 font-black"}>{isTransferred ? t(lang, "purchase.status_transferred", "Transferred") : t(lang, "purchase.status_pending_transfer", "Pending Transfer")}</span>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-0 bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold text-slate-700 dark:text-slate-200 border-t border-slate-200 dark:border-slate-800">
-                <div className="p-3 border-r border-b md:border-b-0 border-slate-200 dark:border-slate-800"><span className="block text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-0.5">{t(lang, "purchase.voucher_country_label", "Country")}</span>{form.branchCountry || form.origin || "N/A"}</div>
-                <div className="p-3 border-r border-b md:border-b-0 border-slate-200 dark:border-slate-800"><span className="block text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-0.5">{t(lang, "purchase.voucher_branch_label", "Branch")}</span>{form.branchName || "N/A"}</div>
-                <div className="p-3 border-r border-slate-200 dark:border-slate-800"><span className="block text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-0.5">{t(lang, "purchase.voucher_branch_code_label", "Branch Code")}</span><span className="font-mono">{form.branchCode || "N/A"}</span></div>
-                <div className="p-3"><span className="block text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-0.5">{t(lang, "purchase.voucher_currency_label", "Currency")}</span><span className="font-black text-slate-900 dark:text-slate-100">{form.purchaseCurrency || form.currencyType || "N/A"}</span></div>
-              </div>
-            </div>
-
-            {/* Accounts Routing Cards (DR & CR) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 p-4 rounded-xl space-y-2">
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                  <h3 className="font-black uppercase text-slate-900 dark:text-slate-100 text-xs tracking-wider flex items-center gap-1.5">
-                    <ArrowDownLeft className="h-4 w-4 text-blue-600 dark:text-blue-400" /> {t(lang, "purchase.purchase_account_short_title", "Purchase Account")}
-                  </h3>
-                  <span className="bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 text-[11px] font-black px-2 py-0.5 rounded uppercase whitespace-nowrap">{t(lang, "purchase.dr_debit_badge", "DR (Debit)")}</span>
-                </div>
-                <div className="grid grid-cols-[100px_1fr] gap-1.5 text-xs">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold">{t(lang, "purchase.f_account_code", "Account Code")}:</span><span className="font-mono font-bold text-slate-900 dark:text-slate-100">{form.purchaseAccountNo || "N/A"}</span>
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold">{t(lang, "purchase.f_account_name", "Account Name")}:</span><span className="font-bold text-slate-900 dark:text-slate-100">{localizeBiz(form, lang, "purchaseAccountName", form.purchaseAccountName || "N/A")}</span>
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold">{t(lang, "purchase.f_company", "Company")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{form.purchaseCompanyName || "N/A"}</span>
-                </div>
-              </div>
-
-              <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 p-4 rounded-xl space-y-2">
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                  <h3 className="font-black uppercase text-slate-900 dark:text-slate-100 text-xs tracking-wider flex items-center gap-1.5">
-                    <ArrowUpRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> {t(lang, "purchase.sales_account_short_title", "Sales Account")}
-                  </h3>
-                  <span className="bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-[11px] font-black px-2 py-0.5 rounded uppercase whitespace-nowrap">{t(lang, "purchase.cr_credit_badge", "CR (Credit)")}</span>
-                </div>
-                <div className="grid grid-cols-[100px_1fr] gap-1.5 text-xs">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold">{t(lang, "purchase.f_account_code", "Account Code")}:</span><span className="font-mono font-bold text-slate-900 dark:text-slate-100">{form.salesAccountNo || "N/A"}</span>
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold">{t(lang, "purchase.f_account_name", "Account Name")}:</span><span className="font-bold text-slate-900 dark:text-slate-100">{localizeBiz(form, lang, "salesAccountName", form.salesAccountName || "N/A")}</span>
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold">{t(lang, "purchase.f_company", "Company")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{form.salesCompanyName || "N/A"}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Goods Details Table */}
-            <div className="space-y-3">
-              <h3 className="font-black text-xs border-b border-slate-200 dark:border-slate-800 pb-2.5 uppercase text-slate-900 dark:text-slate-100 flex items-center gap-2 tracking-wider">
-                <Package className="h-4 w-4 text-blue-600 dark:text-blue-400" /> {t(lang, "purchase.goods_overview_manifest", "Goods Overview Manifest")}
-              </h3>
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-xs text-left border-collapse">
-                  <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 uppercase text-[11px] tracking-wider">
-                    <tr>
-                      <Th className="p-2.5 font-bold border-r border-slate-200 dark:border-slate-700">{t(lang, "purchase.th_goods", "Goods")}</Th>
-                      <Th className="p-2.5 font-bold border-r border-slate-200 dark:border-slate-700">{t(lang, "purchase.th_brand", "Brand")}</Th>
-                      <Th className="p-2.5 font-bold border-r border-slate-200 dark:border-slate-700 text-center">{t(lang, "purchase.th_origin", "Origin")}</Th>
-                      <Th className="p-2.5 text-right font-bold border-r border-slate-200 dark:border-slate-700">{t(lang, "purchase.th_quantity", "Quantity")}</Th>
-                      <Th className="p-2.5 text-right font-bold border-r border-slate-200 dark:border-slate-700">{t(lang, "purchase.th_gross_wt", "Gross Wt")}</Th>
-                      <Th className="p-2.5 text-right font-bold border-r border-slate-200 dark:border-slate-700">{t(lang, "purchase.th_net_wt", "Net Wt")}</Th>
-                      <Th className="p-2.5 text-right font-bold border-r border-slate-200 dark:border-slate-700">{t(lang, "purchase.th_rate", "Rate")}</Th>
-                      <Th className="p-2.5 text-right font-bold border-r border-slate-200 dark:border-slate-700">{t(lang, "purchase.th_amount_currency", "Amount ({currency})").replace("{currency}", form.currencyType || "USD")}</Th>
-                      <Th className="p-2.5 text-right font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/40">{t(lang, "purchase.th_final_currency", "Final ({currency})").replace("{currency}", form.secondaryCurrency || "PKR")}</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {goodsEntries.map((row, idx) => (
-                      <tr key={idx} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/50 transition-colors">
-                        <td className="p-2.5 font-bold text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-slate-800">{row.goodsName}</td>
-                        <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">{row.brand}</td>
-                        <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 text-center text-slate-700 dark:text-slate-300">{row.origin}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-slate-900 dark:text-slate-100">{Number(row.qtyNo || 0).toLocaleString()} {translateOptionLabel(lang, row.qtyName) || ""}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono text-slate-700 dark:text-slate-300">{Number(row.grossWeight || (Number(row.qtyNo || 0) * Number(row.qtyKgs || 0)) || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-slate-800 dark:text-slate-200">{Number(row.netWeight || (Number(row.qtyNo || 0) * (Number(row.qtyKgs || 0) - Number(row.emptyKgs || 0))) || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono text-slate-700 dark:text-slate-300">{Number(row.coursePrice || row.price || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-slate-800 dark:text-slate-200">{Number(row.totalAmount || row.amount || 0).toLocaleString()}</td>
-                        <td className="p-2.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/30">
-                          {Number(row.finalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                      </tr>
-                    ))}
-                    {goodsEntries.length > 0 && (
-                      <tr className="bg-slate-50 dark:bg-slate-800/80 font-bold border-t-2 border-slate-300 dark:border-slate-700 text-xs">
-                        <td colSpan={3} className="p-2.5 text-right border-r border-slate-200 dark:border-slate-700 font-black uppercase text-slate-700 dark:text-slate-300">{t(lang, "purchase.totals_label", "TOTALS:")}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-700 font-mono font-black text-slate-900 dark:text-slate-100">{Number(reportTotals.totalQty || 0).toLocaleString()} {goodsEntries[0]?.qtyName || ""}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-700 font-mono text-slate-800 dark:text-slate-200">{Number(reportTotals.totalGross || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-700 font-mono font-black text-slate-900 dark:text-slate-100">{Number(reportTotals.totalNet || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400">-</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-700 font-mono font-black text-slate-900 dark:text-slate-100">{Number(reportTotals.grandPrimaryFinal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                        <td className="p-2.5 text-right font-mono font-black text-emerald-800 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-900/50">{Number(reportTotals.grandFinal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Ledger Routing Details Card */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
-              <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2">{t(lang, "purchase.ledger_routing_post_details", "Ledger Routing & Post Details")}</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="bg-slate-50 dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="font-bold text-blue-700 dark:text-blue-300 uppercase text-[11px] bg-blue-100 dark:bg-blue-900/60 px-2 py-0.5 rounded whitespace-nowrap">{t(lang, "purchase.purchase_account_dr_badge", "Purchase Account (DR)")}</span>
-                    <span className="text-slate-600 dark:text-slate-400 font-mono font-bold">{form.purchaseAccountNo || "N/A"}</span>
-                  </div>
-                  <div className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate" title={form.purchaseAccountName}>{localizeBiz(form, lang, "purchaseAccountName", form.purchaseAccountName || "N/A")}</div>
-                  <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>{t(lang, "purchase.branch_colon_label", "Branch:")} <strong className="text-slate-700 dark:text-slate-300">{form.purchaseAccountBranch || "-"}</strong></span>
-                    <span>{t(lang, "purchase.currency_colon_label", "Currency:")} <strong className="text-slate-700 dark:text-slate-300">{form.purchaseCurrency || form.purchaseAccountCurrency || "-"}</strong></span>
-                  </div>
-                </div>
-
-                <div className="bg-slate-50 dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="font-bold text-emerald-700 dark:text-emerald-300 uppercase text-[11px] bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 rounded whitespace-nowrap">{t(lang, "purchase.sales_account_cr_badge", "Sales Account (CR)")}</span>
-                    <span className="text-slate-600 dark:text-slate-400 font-mono font-bold">{form.salesAccountNo || "N/A"}</span>
-                  </div>
-                  <div className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate" title={form.salesAccountName}>{localizeBiz(form, lang, "salesAccountName", form.salesAccountName || "N/A")}</div>
-                  <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>{t(lang, "purchase.branch_colon_label", "Branch:")} <strong className="text-slate-700 dark:text-slate-300">{form.salesAccountBranch || "-"}</strong></span>
-                    <span>{t(lang, "purchase.currency_colon_label", "Currency:")} <strong className="text-slate-700 dark:text-slate-300">{form.salesAccountCurrency || "-"}</strong></span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* User, Branch & 4-Tier Serial Hierarchy Audit Card */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" /> {t(lang, "purchase.user_audit_serial_hierarchy", "User Audit & Branch 4-Tier Serial Hierarchy")}
-                </h4>
-                <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                  {t(lang, "purchase.system_audit_log", "SYSTEM AUDIT LOG")}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                  <span className="block text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 mb-0.5">{t(lang, "purchase.created_by_user_id", "Created By User ID")}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{form.userId || session?.userId || "USR-1001"}</span>
-                </div>
-                <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                  <span className="block text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 mb-0.5">{t(lang, "purchase.user_name_label", "User Name")}</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 uppercase">{form.userName || session?.fullName || t(lang, "purchase.pmw_super_admin", "Super Admin")}</span>
-                </div>
-                <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                  <span className="block text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 mb-0.5">{t(lang, "purchase.working_branch_label", "Working Branch")}</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate block">{form.branchName || t(lang, "purchase.card_main_branch_fallback", "Main Branch")}</span>
-                </div>
-                <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                  <span className="block text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 mb-0.5">{t(lang, "purchase.verification_date_label", "Verification Date")}</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 font-mono">{form.purchaseDate || new Date().toISOString().slice(0, 10)}</span>
-                </div>
-              </div>
-
-              {/* 4-Tier Booking Serial Numbers */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-1 text-xs">
-                <div className="bg-blue-50/60 dark:bg-blue-950/40 p-3 rounded-xl border border-blue-100 dark:border-blue-800">
-                  <span className="block text-[11px] font-black uppercase text-blue-700 dark:text-blue-300 mb-0.5">{t(lang, "purchase.tier1_super_admin_serial", "1. Super Admin Serial")}</span>
-                  <span className="font-mono font-black text-blue-950 dark:text-blue-200">{form.superAdminSerialNumber || `SA-${new Date().getFullYear()}-0082`}</span>
-                </div>
-                <div className="bg-indigo-50/60 dark:bg-indigo-950/40 p-3 rounded-xl border border-indigo-100 dark:border-indigo-800">
-                  <span className="block text-[11px] font-black uppercase text-indigo-700 dark:text-indigo-300 mb-0.5">{t(lang, "purchase.tier2_country_serial", "2. Country Serial")}</span>
-                  <span className="font-mono font-black text-indigo-950 dark:text-indigo-200">{form.countryTransactionSerialNumber || `UAE-${new Date().getFullYear()}-0042`}</span>
-                </div>
-                <div className="bg-sky-50/60 dark:bg-sky-950/40 p-3 rounded-xl border border-sky-100 dark:border-sky-800">
-                  <span className="block text-[11px] font-black uppercase text-sky-700 dark:text-sky-300 mb-0.5">{t(lang, "purchase.tier3_branch_serial", "3. Branch Serial")}</span>
-                  <span className="font-mono font-black text-sky-950 dark:text-sky-200">{form.branchTransactionSerialNumber || `ARE-MAIN-${new Date().getFullYear()}-0021`}</span>
-                </div>
-                <div className="bg-slate-100/80 dark:bg-slate-800/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                  <span className="block text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 mb-0.5">{t(lang, "purchase.tier4_city_entry_serial", "4. City / Entry Serial")}</span>
-                  <span className="font-mono font-black text-slate-900 dark:text-slate-100">{form.cashEntrySerial || form.journalNumber || `CB-${new Date().getFullYear()}-00421`}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Transfer Destination & Roznamcha Debit / Credit Serials */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-                  <ArrowRightLeft className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> {t(lang, "purchase.transfer_destination_roznamcha_serials", "Transfer Destination & Business Roznamcha Serials")}
-                </h4>
-                <span className={`text-[11px] font-mono font-black px-2 py-0.5 rounded uppercase border ${isTransferred ? "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700" : "bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700"}`}>
-                  {isTransferred ? t(lang, "purchase.transfer_locked_completed", "TRANSFER LOCKED & COMPLETED") : t(lang, "purchase.pending_transfer_badge", "PENDING TRANSFER")}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                {/* Transfer Destination & Status */}
-                <div className="bg-slate-50 dark:bg-slate-800/80 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-                  <span className="block text-[11px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider">{t(lang, "purchase.transfer_destination_module", "Transfer Destination Module")}</span>
-                  <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
-                    {isTransferred ? t(lang, "purchase.transfer_destination_completed_text", "Purchase Advance Payment Module & Business Roznamcha") : t(lang, "purchase.transfer_destination_ready_text", "Ready for Transfer to Payment Records")}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-                    <span className="block font-semibold">{t(lang, "purchase.target_route_label", "Target Route:")}</span>
-                    <code className="font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1 py-0.5 rounded font-bold">{buildPurchaseBookingTransferUrl(form.paymentType)}</code>
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>{t(lang, "purchase.transfer_timestamp_label", "Transfer Timestamp:")} </span>
-                    <strong className="font-mono text-slate-800 dark:text-slate-200">{form.transferTimestamp || (isTransferred ? new Date().toLocaleString() : t(lang, "purchase.not_transferred_yet", "Not Transferred Yet"))}</strong>
-                  </div>
-                </div>
-
-                {/* Roznamcha Debit 4 Serials */}
-                <div className="bg-blue-50/50 dark:bg-blue-950/30 p-4 rounded-xl border border-blue-200/80 dark:border-blue-800/80 space-y-2">
-                  <div className="flex justify-between items-center border-b border-blue-200/60 dark:border-blue-800/60 pb-1.5">
-                    <span className="font-black text-blue-800 dark:text-blue-200 uppercase text-[11px] tracking-wider">{t(lang, "purchase.debit_roznamcha_serials_dr", "Debit Roznamcha Serials (DR)")}</span>
-                    <span className="bg-blue-600 text-white text-[11px] font-black px-1.5 py-0.2 rounded">DR</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
-                    <div><span className="block font-sans font-bold text-slate-500 dark:text-slate-400 text-[11px]">{t(lang, "purchase.sa_serial_label", "SA SERIAL:")}</span><strong className="text-slate-900 dark:text-slate-100">{form.purchaseDrSaSerial || `DR-SA-0082`}</strong></div>
-                    <div><span className="block font-sans font-bold text-slate-500 dark:text-slate-400 text-[11px]">{t(lang, "purchase.country_serial_label", "COUNTRY SERIAL:")}</span><strong className="text-slate-900 dark:text-slate-100">{form.purchaseDrCountrySerial || `DR-UAE-0042`}</strong></div>
-                    <div><span className="block font-sans font-bold text-slate-500 dark:text-slate-400 text-[11px]">{t(lang, "purchase.branch_serial_label", "BRANCH SERIAL:")}</span><strong className="text-slate-900 dark:text-slate-100">{form.purchaseDrBranchSerial || `DR-MAIN-0021`}</strong></div>
-                    <div><span className="block font-sans font-bold text-slate-500 dark:text-slate-400 text-[11px]">{t(lang, "purchase.city_serial_label", "CITY SERIAL:")}</span><strong className="text-slate-900 dark:text-slate-100">{form.purchaseDrCitySerial || `DR-CB-00421`}</strong></div>
-                  </div>
-                </div>
-
-                {/* Roznamcha Credit 4 Serials */}
-                <div className="bg-emerald-50/50 dark:bg-emerald-950/30 p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-800/80 space-y-2">
-                  <div className="flex justify-between items-center border-b border-emerald-200/60 dark:border-emerald-800/60 pb-1.5">
-                    <span className="font-black text-emerald-800 dark:text-emerald-200 uppercase text-[11px] tracking-wider">{t(lang, "purchase.credit_roznamcha_serials_cr", "Credit Roznamcha Serials (CR)")}</span>
-                    <span className="bg-emerald-600 text-white text-[11px] font-black px-1.5 py-0.2 rounded">CR</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
-                    <div><span className="block font-sans font-bold text-slate-500 dark:text-slate-400 text-[11px]">{t(lang, "purchase.sa_serial_label", "SA SERIAL:")}</span><strong className="text-slate-900 dark:text-slate-100">{form.salesCrSaSerial || `CR-SA-0082`}</strong></div>
-                    <div><span className="block font-sans font-bold text-slate-500 dark:text-slate-400 text-[11px]">{t(lang, "purchase.country_serial_label", "COUNTRY SERIAL:")}</span><strong className="text-slate-900 dark:text-slate-100">{form.salesCrCountrySerial || `CR-UAE-0042`}</strong></div>
-                    <div><span className="block font-sans font-bold text-slate-500 dark:text-slate-400 text-[11px]">{t(lang, "purchase.branch_serial_label", "BRANCH SERIAL:")}</span><strong className="text-slate-900 dark:text-slate-100">{form.salesCrBranchSerial || `CR-MAIN-0021`}</strong></div>
-                    <div><span className="block font-sans font-bold text-slate-500 dark:text-slate-400 text-[11px]">{t(lang, "purchase.city_serial_label", "CITY SERIAL:")}</span><strong className="text-slate-900 dark:text-slate-100">{form.salesCrCitySerial || `CR-CB-00421`}</strong></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Audit Remarks Input */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-2">
-              <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2">{t(lang, "purchase.audit_final_remarks", "Audit & Final Remarks")}</h4>
-              <textarea
-                value={form.orderReportRemarks || ""}
-                onChange={(e) => handleTextChange("orderReportRemarks", e.target.value)}
-                className="w-full bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 resize-none h-24 text-xs font-medium leading-relaxed"
-                placeholder={t(lang, "purchase.audit_remarks_placeholder", "Type verification, approval, or audit remarks before saving/transferring...")}
-              />
-            </div>
-
-            {/* Saved Reports */}
-            {reportsList.length > 0 && (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
-                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2">{t(lang, "purchase.saved_custom_reports_count", "Saved Custom Reports ({count})").replace("{count}", String(reportsList.length))}</h4>
-                <div className="space-y-2.5">
-                  {reportsList.map((report) => (
-                    <div key={report.id} className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 text-xs">
-                      <div className="flex justify-between items-start mb-1">
-                        <span className="font-bold text-slate-900 dark:text-slate-100">{report.name}</span>
-                        <button type="button" onClick={() => handleDeleteReport(report.id)} className="text-red-500 hover:text-red-700 p-1">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      {report.description && <p className="text-slate-600 dark:text-slate-300 mb-1 font-medium text-[11px]">{report.description}</p>}
-                      <p className="text-slate-400 dark:text-slate-500 font-mono text-[11px]">{formatShortDate(report.createdAt)}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Step 5 Footer Action Toolbar */}
-          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setActiveTab("reports_tab")}
-              className="font-bold text-xs h-10 px-6 rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs"
-            >
-              <ChevronLeft className="h-4 w-4 mr-1.5" /> {t(lang, "purchase.back_to_step4_reports", "Back to Step 4 (Reports)")}
-            </Button>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleOpenA4Report(true)}
-                className="font-bold text-xs h-10 px-5 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 shadow-2xs"
-              >
-                <Printer className="h-4 w-4 mr-1.5 text-blue-600 dark:text-blue-400" /> {t(lang, "purchase.print_a4_voucher", "Print A4 Voucher")}
-              </Button>
-            </div>
-          </div>
+        <div className="w-full mt-2 animate-in fade-in duration-300">
+          <PurchaseBookingStep5View
+            orderId={savedOrderId || null}
+            data={stepReportData}
+            meta={stepExtendedMeta}
+            lang={lang}
+            brandingScope={stepBrandingScope}
+            isTransferred={Boolean(isTransferred || loadedBillSerials?.posted)}
+            roznamchaDetails={
+              loadedOrderRecord?.roznamchaDetails ||
+              (transferredData
+                ? {
+                    superAdminSerialNo: transferredData.roznamchaSerialNo || null,
+                    drRoznamchaNo: transferredData.drRoznamchaNo || null,
+                    crRoznamchaNo: transferredData.crRoznamchaNo || null,
+                    transferAt: transferredData.transferDate || null,
+                    transferredBy: transferredData.transferredBy || null,
+                  }
+                : null)
+            }
+            actionHistory={loadedOrderRecord?.actionHistory || []}
+            verifiedRecord={verifiedRecord}
+            saving={savingOrder}
+            onBackToEdit={() => {
+              setActiveTab("reports_tab");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onBackToRegister={onBackToRegister || (() => setIsFormOpen(false))}
+            onConfirmVerify={handleConfirmStepVerification}
+            onTransfer={handleTransfer}
+            onSwitchStep={(step) => setActiveTab(step)}
+          />
         </div>
-      </div>
-    )}
+      )}
       {viewingGoodsItem && (
         <SimpleModal
           isOpen={true}

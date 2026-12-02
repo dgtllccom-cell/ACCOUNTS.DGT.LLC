@@ -75,9 +75,16 @@ export function PurchaseBookingGlobalRegisterView({
   const searchParams = useSearchParams();
   const modeParam = searchParams.get("mode");
   const idParam = searchParams.get("id") || searchParams.get("purchaseId") || initialPurchaseId;
+  const purchaseOrderNoParam = searchParams.get("purchaseOrderNo");
 
   // Form mode vs Register mode
   const [isFormMode, setIsFormMode] = useState<boolean>(() => modeParam === "new" || Boolean(idParam));
+  const [wizardActiveTab, setWizardActiveTab] = useState<string>("booking");
+  const [loadedOrderNo, setLoadedOrderNo] = useState<string>(purchaseOrderNoParam || "");
+
+  useEffect(() => {
+    if (purchaseOrderNoParam) setLoadedOrderNo(purchaseOrderNoParam);
+  }, [purchaseOrderNoParam]);
 
   useEffect(() => {
     if (modeParam === "new" || idParam) {
@@ -621,30 +628,41 @@ export function PurchaseBookingGlobalRegisterView({
 
   // If in Form Mode (e.g. creating/editing an order)
   if (isFormMode) {
+    const isStep4Or5 = wizardActiveTab === "reports_tab" || wizardActiveTab === "report";
+    const displayOrderRef = loadedOrderNo || purchaseOrderNoParam || idParam;
+    const handleBackToRegister = () => {
+      setIsFormMode(false);
+      router.push("/dashboard/purchase/new-purchase-booking-order");
+    };
     return (
-      <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-4 p-3 sm:p-4">
-        {/* phones: the form header already has "← Register"; this bar only pushed the form further down */}
-        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setIsFormMode(false);
-                router.push("/dashboard/purchase/new-purchase-booking-order");
-              }}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-black text-slate-800 shadow-sm transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
-            >
-              ← {tr("Back to Register")}
-            </button>
-            <span className="hidden sm:inline-block h-4 w-px bg-slate-300 dark:bg-slate-700" />
-            <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              {idParam ? `${tr("Editing Booking Order")} (${idParam})` : tr("New Purchase Booking Order Entry")}
+      <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-3 p-2 sm:p-3">
+        {/* phones: the form header already has "← Register"; Step 4 & Step 5 include their own unified top strip */}
+        {!isStep4Or5 && (
+          <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleBackToRegister}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-black text-slate-800 shadow-sm transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+              >
+                ← {tr("Back to Register")}
+              </button>
+              <span className="hidden sm:inline-block h-4 w-px bg-slate-300 dark:bg-slate-700" />
+              <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                {idParam ? `${tr("Editing Booking Order")} (${displayOrderRef})` : tr("New Purchase Booking Order Entry")}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
-        <PurchaseOrderWizard session={session} startOnForm={!idParam} />
+        <PurchaseOrderWizard
+          session={session}
+          startOnForm={true}
+          onBackToRegister={handleBackToRegister}
+          onActiveTabChange={setWizardActiveTab}
+          onOrderNoResolved={setLoadedOrderNo}
+        />
       </div>
     );
   }
