@@ -7,7 +7,7 @@
  *                                         Declaration & Acceptance · signatures
  *
  * Pure: (BookingReportData + company branding + language) → one self-contained HTML document. The same string is
- * shown in the View (iframe) and handed to the shared print modal, so screen and print are identical.
+ * shown in the View (iframe) and handed to the shared print modal. Only narrow screen presentation reflows; the printed layout remains A4.
  *
  * Nothing is invented: the company header comes from the branding profile (country / branch), every other value from
  * the saved bill. A missing value prints "—"; a terms row or header line with no saved value is left out.
@@ -144,7 +144,31 @@ table{border-collapse:collapse;width:100%}
 .p2 .sig td{padding:1px 8px}.p2 .stampbox{height:72px}.p2 .decl{padding:5px 14px;font-size:12px}.p2 .hdr{padding-bottom:4px}
 ${lang === "ur" ? ".p2{font-size:11.5px}.p2 .rem p{line-height:1.6}.p2 .kv td,.p2 .sig td{line-height:1.4;padding-top:1px;padding-bottom:1px}.p2 .rem h4{font-size:12px;padding:1px 10px;line-height:1.7}.p2 .rem p{min-height:30px;padding:3px 10px}.p2 .narr p{min-height:60px}.p2 .stampbox{height:64px}.p2 .decl{line-height:1.75;padding:4px 14px}.p2 .strip small{line-height:1.6}.p2 .title{padding:4px 20px}" : ""}
 @media print{html,body{background:#fff}.page{margin:0}}
-@media screen and (max-width:820px){html,body{background:#fff}}
+@media screen and (max-width: 800px){
+  html,body{background:#fff}
+  .page{width:100%;min-height:0;margin:0;padding:16px 12px;overflow:visible}
+  .page+.page{border-top:8px solid #e9edf3}
+  .corner{width:56px;height:56px}
+  .hdr{gap:8px;padding:0 2px 8px}
+  .hdr .logo,.p2 .hdr .logo{width:54px;height:54px}
+  .co,.p2 .co{font-size:18px;overflow-wrap:anywhere}
+  .sub{font-size:13px;gap:4px}
+  .sub::before,.sub::after{width:18px}
+  .contact{font-size:11px;overflow-wrap:anywhere}
+  .title,.p2 .title{gap:8px;padding:7px 9px}
+  .title h1,.p2 .title h1{font-size:19px;white-space:normal;overflow-wrap:anywhere;letter-spacing:0}
+  .title .pg{padding-inline-start:8px;font-size:10px}
+  .grid2,.g2{grid-template-columns:minmax(0,1fr);gap:4px}
+  .strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+  .strip div{overflow-wrap:anywhere}
+  .terms .row{display:grid;grid-template-columns:26px minmax(0,1fr);gap:3px 8px}
+  .terms .row .c{display:none}
+  .terms .row .v{grid-column:2;min-width:0;overflow-wrap:anywhere}
+  .goods-scroll{overflow-x:auto;max-width:100%;overscroll-behavior-inline:contain}
+  .goods{min-width:560px}
+  .kv td,.party div,.rem p,.sig td{overflow-wrap:anywhere}
+  .signature-fields{flex-wrap:wrap}
+}
 `;
 }
 
@@ -262,7 +286,7 @@ export function renderBookingContractHtml(data: BookingReportData, branding: Con
       </div>
     </div>
     <div class="box z">${boxHead(ICON.box, L("goods_details", "Goods Details"))}
-      <table class="goods">
+      <div class="goods-scroll" tabindex="0" role="region" aria-label="${esc(L("goods_details", "Goods Details"))}"><table class="goods">
         <thead><tr>
           <th>1. ${esc(L("col_commodity", "Commodity & Specification"))}</th>
           <th>2. ${esc(L("col_quantity", "Quantity"))}</th>
@@ -276,7 +300,7 @@ export function renderBookingContractHtml(data: BookingReportData, branding: Con
           <tr class="fx"><td class="lbl" colspan="3">${esc(L("exchange_rate", "Exchange Rate"))}</td><td class="num" colspan="2" data-rate>${ltr(val(data.rateLabel))}</td></tr>
           <tr class="fx"><td class="lbl" colspan="3">${esc(L("final_amount", "Final Amount"))} ${ltr(`(${esc(base)})`)}</td><td class="num" colspan="2" data-final>${ltr(`${esc(base)} ${money(data.totals.finalAmount)}`)}</td></tr>
         </tfoot>
-      </table>
+      </table></div>
     </div>
     ${termsRows.length ? `<div class="box z">${boxHead(ICON.doc, L("terms", "Commercial Terms & Conditions"))}
       <div class="bb terms">${termsRows.map(([k, v], i) => `<div class="row"><span class="n">${i + 1}</span><span class="k">${esc(k)}</span><span class="c">:</span><span class="v">${v}</span></div>`).join("")}</div>
@@ -341,7 +365,7 @@ export function renderBookingContractHtml(data: BookingReportData, branding: Con
     <div class="g2 z">
       ${(["buyer_signature", "seller_signature"] as const).map((k) => `
       <div class="box">${boxHead(ICON.user, k === "buyer_signature" ? L("buyer_signature", "Buyer Signature & Stamp") : L("seller_signature", "Seller Signature & Stamp"))}
-        <div style="display:flex;gap:10px;padding:6px 10px;align-items:center">
+        <div class="signature-fields" style="display:flex;gap:10px;padding:6px 10px;align-items:center">
           <table class="sig" style="flex:1">
             ${[L("sig_name", "Name"), L("sig_designation", "Designation"), L("sig_date", "Date"), L("sig_stamp", "Stamp")].map((x) => `<tr><td style="width:90px">${esc(x)}</td><td style="width:10px">:</td><td><span class="ln"></span></td></tr>`).join("")}
           </table>
