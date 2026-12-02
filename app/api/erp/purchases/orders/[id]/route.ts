@@ -9,12 +9,19 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { revertOrderBookingTransfer, revertAllOrderPayments } from "@/lib/services/purchase-payment-reversal";
 import { editPurchaseBooking } from "@/lib/services/purchase-booking-edit";
 import { revalidatePath } from "next/cache";
-import { getDbUrl, withLocalPg } from "@/lib/db/local-postgres";
+import { getDbUrl, withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { trustedTranslationMap } from "@/lib/i18n/localize-records";
 
 const paramsSchema = z.object({
   id: uuidSchema
 });
+
+function parseJsonObject(value: unknown): Record<string, any> {
+  if (typeof value === "string") {
+    try { return parseJsonObject(JSON.parse(value)); } catch { return {}; }
+  }
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, any>) : {};
+}
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
@@ -22,7 +29,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const params = paramsSchema.parse(await context.params);
 
     const row = getDbUrl()
-      ? await withLocalPg(async (sql) => {
+      ? await withReadPg(async (sql) => {
           const rows = await sql`
             select
               po.id,
@@ -36,6 +43,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
               po.dest_city_branch_id,
               po.supplier_company_id,
               to_jsonb(comp.*) as companies,
+              c.name as country_name,
+              c.iso2 as country_iso2,
+              cb.name as main_branch_name,
+              cb.code as main_branch_code,
+              cyb.name as city_branch_name,
+              cyb.city_name as branch_city_name,
+              cyb.code as city_branch_code,
               po.currency_code,
               po.payment_currency,
               po.exchange_rate,
@@ -51,6 +65,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
               to_char(po.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at
             from purchase_orders po
             left join companies comp on comp.id = po.supplier_company_id
+            left join countries c on c.id = po.country_id
+            left join country_branches cb on cb.id = po.country_branch_id
+            left join city_branches cyb on cyb.id = po.city_branch_id
             where po.id = ${params.id}::uuid
               and po.deleted_at is null
             limit 1
@@ -88,37 +105,167 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       }
     });
 
-    const translationRows = getDbUrl()
-      ? await withLocalPg(async (sql) => {
-          return await sql`
+    const normalizedFormData = row && typeof row === "object"
+      ? parseJsonObject((row as any).form_data)
+      : null;
+
+    let translationRows: any[] = [];
+    let roznamchaDetails: Record<string, any> | null = null;
+    let actionHistory: any[] = [];
+    let accountDetails: { purchaseAccount: Record<string, any> | null; salesAccount: Record<string, any> | null } = {
+      purchaseAccount: null,
+      salesAccount: null,
+    };
+
+    if (getDbUrl() && row) {
+      const enriched = await withReadPg(async (sql) => {
+        const formObj = parseJsonObject(normalizedFormData?.form);
+        const purchaseAcctId = typeof formObj.purchaseAccountId === "string" && /^[0-9a-f-]{36}$/i.test(formObj.purchaseAccountId) ? formObj.purchaseAccountId : null;
+        const salesAcctId = typeof formObj.salesAccountId === "string" && /^[0-9a-f-]{36}$/i.test(formObj.salesAccountId) ? formObj.salesAccountId : null;
+        const acctIds = [purchaseAcctId, salesAcctId].filter(Boolean) as string[];
+        const acctCodes = [formObj.purchaseAccountNo, formObj.salesAccountNo].filter((v) => typeof v === "string" && v.trim()).map((v) => String(v).trim());
+
+        const [tRows, rozRows, auditRows, eaRows] = await Promise.all([
+          sql`
             select field_name, original_text, english_text, urdu_text, arabic_text, persian_text, pashto_text, translation_status, translated_by_engine, source::text as source, corrected_by, original_language_code
             from record_translations
             where record_table = 'purchase_orders'
               and record_id = ${params.id}::uuid
               and deleted_at is null
-          `;
-        })
-      : await (async () => {
-          const adminSupabase = createSupabaseAdminClient() as any;
-          const { data } = await adminSupabase
-            .from("record_translations")
-            .select("field_name, original_text, english_text, urdu_text, arabic_text, persian_text, pashto_text, translation_status, translated_by_engine, source, corrected_by, original_language_code")
-            .eq("record_table", "purchase_orders")
-            .eq("record_id", params.id)
-            .is("deleted_at", null);
-          return data || [];
-        })();
+          `.catch(() => []),
+          sql`
+            select re.id, re.journal_no, re.voucher_no, re.super_admin_serial_number, re.country_transaction_serial_number, re.branch_transaction_serial_number,
+                   re.entry_date, re.posted_at, re.created_at, re.created_by, p.full_name as created_by_name
+            from roznamcha_entries re
+            left join profiles p on p.id = re.created_by
+            where re.source_transaction_id = ${params.id}::uuid
+              and re.deleted_at is null
+            order by re.posted_at desc nulls last, re.created_at desc
+            limit 1
+          `.catch(() => []),
+          sql`
+            select al.id, al.action, al.actor_id, al.created_at, p.full_name as actor_name
+            from audit_logs al
+            left join profiles p on p.id = al.actor_id
+            where al.entity_id = ${params.id}::uuid
+            order by al.created_at asc
+            limit 20
+          `.catch(() => []),
+          (acctIds.length > 0 || acctCodes.length > 0)
+            ? sql`
+                select to_jsonb(ea.*) as acct, to_jsonb(comp.*) as comp
+                from enterprise_accounts ea
+                left join companies comp on comp.id = (ea.metadata->>'companyId')::uuid
+                where ea.deleted_at is null
+                  and (
+                    (${acctIds.length} > 0 and ea.id = any(${acctIds}::uuid[]))
+                    or (${acctCodes.length} > 0 and ea.code = any(${acctCodes}::text[]))
+                  )
+                limit 10
+              `.catch(async () => {
+                return sql`
+                  select to_jsonb(ea.*) as acct
+                  from enterprise_accounts ea
+                  where ea.deleted_at is null
+                    and (
+                      (${acctIds.length} > 0 and ea.id = any(${acctIds}::uuid[]))
+                      or (${acctCodes.length} > 0 and ea.code = any(${acctCodes}::text[]))
+                    )
+                  limit 10
+                `.catch(() => []);
+              })
+            : Promise.resolve([]),
+        ]);
+
+        let rozLines: any[] = [];
+        if (rozRows[0]?.id) {
+          rozLines = await sql`
+            select payment_entry_type, ledger_id, debit, credit, entry_serial_number, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number
+            from roznamcha_lines
+            where roznamcha_entry_id = ${rozRows[0].id}::uuid
+          `.catch(() => []);
+        }
+
+        return { tRows, rozRows, rozLines, auditRows, eaRows, formObj };
+      });
+
+      if (enriched) {
+        translationRows = enriched.tRows;
+        const rozEntry = enriched.rozRows[0];
+        const drLine = enriched.rozLines.find((l: any) => String(l.payment_entry_type || "").toLowerCase() === "debit" || Number(l.debit || 0) > 0);
+        const crLine = enriched.rozLines.find((l: any) => String(l.payment_entry_type || "").toLowerCase() === "credit" || Number(l.credit || 0) > 0);
+        const wf = parseJsonObject(normalizedFormData?.workflow);
+        const transferAudit = parseJsonObject(enriched.formObj?.transferAudit);
+
+        if (rozEntry || wf.transferStatus === "transferred") {
+          const postedAt = rozEntry?.posted_at || wf.posting?.postedAt || wf.transferredAt || transferAudit.transferDate || null;
+          roznamchaDetails = {
+            entryId: rozEntry?.id || enriched.formObj?.roznamchaEntryId || null,
+            journalNo: rozEntry?.journal_no || null,
+            voucherNo: rozEntry?.voucher_no || null,
+            superAdminSerialNo: rozEntry?.super_admin_serial_number || wf.superAdminSerialNo || wf.roznamchaSerialNo || null,
+            countrySerialNo: rozEntry?.country_transaction_serial_number || wf.countrySerialNo || null,
+            branchSerialNo: rozEntry?.branch_transaction_serial_number || wf.branchSerialNo || null,
+            drRoznamchaNo: drLine?.entry_serial_number || drLine?.super_admin_serial_number || rozEntry?.super_admin_serial_number || null,
+            crRoznamchaNo: crLine?.entry_serial_number || crLine?.super_admin_serial_number || rozEntry?.super_admin_serial_number || null,
+            drSerialNo: drLine?.super_admin_serial_number || null,
+            crSerialNo: crLine?.super_admin_serial_number || null,
+            transferAt: postedAt ? new Date(postedAt).toISOString() : null,
+            transferredBy: rozEntry?.created_by_name || wf.posting?.postedBy?.name || transferAudit.userName || wf.transferredBy || null,
+          };
+        }
+
+        actionHistory = (enriched.auditRows || []).map((a: any) => ({
+          id: a.id,
+          action: a.action,
+          actorId: a.actor_id,
+          actorName: a.actor_name || null,
+          createdAt: a.created_at ? new Date(a.created_at).toISOString() : null,
+        }));
+
+        const findAccountRow = (id: string | undefined, code: string | undefined) => {
+          const found = (enriched.eaRows || []).find((entry: any) => {
+            const ea = entry?.acct || {};
+            return (id && ea.id === id) || (code && ea.code === code);
+          });
+          if (!found) return null;
+          const ea = found.acct || {};
+          const meta = parseJsonObject(ea.metadata);
+          const comp = found.comp || {};
+          return {
+            id: ea.id || null,
+            code: ea.code || "",
+            name: ea.name || "",
+            currency: ea.currency || "",
+            kind: ea.kind || "",
+            companyName: comp.name || ea.company_name || meta.companyName || meta.company_name || "",
+            address: comp.address || ea.address || meta.address || meta.companyAddress || "",
+            phone: comp.phone || ea.phone || ea.mobile || meta.phone || meta.mobile || meta.whatsapp || "",
+            fax: comp.fax || ea.fax || meta.fax || "",
+          };
+        };
+
+        accountDetails = {
+          purchaseAccount: findAccountRow(enriched.formObj?.purchaseAccountId, enriched.formObj?.purchaseAccountNo),
+          salesAccount: findAccountRow(enriched.formObj?.salesAccountId, enriched.formObj?.salesAccountNo),
+        };
+      }
+    } else {
+      const adminSupabase = createSupabaseAdminClient() as any;
+      const { data } = await adminSupabase
+        .from("record_translations")
+        .select("field_name, original_text, english_text, urdu_text, arabic_text, persian_text, pashto_text, translation_status, translated_by_engine, source, corrected_by, original_language_code")
+        .eq("record_table", "purchase_orders")
+        .eq("record_id", params.id)
+        .is("deleted_at", null);
+      translationRows = data || [];
+    }
+
     const translations = Object.fromEntries((translationRows || []).map((translation: any) => [
       translation.field_name,
       // approved languages only (central trust rule) — a missing language shows the saved text
       trustedTranslationMap("purchase_orders", translation.field_name, translation.original_text, translation)
     ]));
-
-    const normalizedFormData = row && typeof row === "object"
-      ? (typeof (row as any).form_data === "string"
-        ? (() => { try { return JSON.parse((row as any).form_data); } catch { return (row as any).form_data; } })()
-        : (row as any).form_data)
-      : null;
 
     const normalizedRow = row && typeof row === "object" ? {
       ...(row as any),
@@ -130,6 +277,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           }
         : normalizedFormData,
       companies: (row as any).companies ?? null,
+      roznamchaDetails,
+      actionHistory,
+      accountDetails,
       translations
     } : row;
 
