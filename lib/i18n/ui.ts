@@ -6644,7 +6644,6 @@ export type UiKey =
   | "cbs.step2_title2" | "cbs.parent_limited_word" | "cbs.step8_title2"
   | "cbs.official_branch_email" | "cbs.official_email_prefix" | "cbs.email_prefix_ph" | "cbs.ai_thinking"
   | "cbs.ai_suggest" | "cbs.generated_email_label" | "cbs.email_server" | "cbs.email_server_local"
-  | "cbs.email_server_titan" | "cbs.gmail_app_password_hint" | "cbs.titan_password_hint"
   | "cbs.email_server_google" | "cbs.email_server_o365" | "cbs.local_ip_address" | "cbs.public_ip_address"
   | "cbs.smtp_host" | "cbs.smtp_port" | "cbs.imap_host" | "cbs.imap_port" | "cbs.ssl_tls"
   | "cbs.smtp_username" | "cbs.app_password" | "cbs.email_status_label" | "cbs.status_ready"
@@ -16948,9 +16947,6 @@ const en: Dict = {
   "cbs.generated_email_label": "Generated Email Address:",
   "cbs.email_server": "Email Server",
   "cbs.email_server_local": "Local IP Server (UPS Linked)",
-  "cbs.email_server_titan": "DGT Mail (Titan)",
-  "cbs.gmail_app_password_hint": "Gmail: use an App Password (Google Account → Security → 2-Step Verification → App Passwords). Do not use your regular Gmail password.",
-  "cbs.titan_password_hint": "Titan: use your Titan Mail password. If the connection fails, check that the email and password match your Titan control panel.",
   "cbs.email_server_google": "Google Workspace Cloud Server",
   "cbs.email_server_o365": "Microsoft Office 365 Cloud Server",
   "cbs.local_ip_address": "Local IP Address",
@@ -45761,9 +45757,6 @@ const ur: Dict = {
   "cbs.generated_email_label": "تیار کردہ ای میل ایڈریس:",
   "cbs.email_server": "ای میل سرور",
   "cbs.email_server_local": "لوکل آئی پی سرور (UPS منسلک)",
-  "cbs.email_server_titan": "DGT میل (Titan)",
-  "cbs.gmail_app_password_hint": "جی میل: ایپ پاس ورڈ استعمال کریں (گوگل اکاؤنٹ ← سیکیورٹی ← 2 مرحلہ تصدیق ← ایپ پاس ورڈز)۔ اپنا جی میل پاس ورڈ استعمال نہ کریں۔",
-  "cbs.titan_password_hint": "Titan: اپنا Titan میل پاس ورڈ استعمال کریں۔ اگر کنکشن ناکام ہو تو Titan کنٹرول پینل میں ای میل اور پاس ورڈ چیک کریں۔",
   "cbs.email_server_google": "گوگل ورک اسپیس کلاؤڈ سرور",
   "cbs.email_server_o365": "مائیکروسافٹ آفس 365 کلاؤڈ سرور",
   "cbs.local_ip_address": "لوکل آئی پی ایڈریس",
@@ -73122,9 +73115,6 @@ const ar: Dict = {
   "cbs.generated_email_label": "عنوان البريد الإلكتروني الذي تم إنشاؤه:",
   "cbs.email_server": "خادم البريد الإلكتروني",
   "cbs.email_server_local": "خادم IP محلي (مرتبط بـ UPS)",
-  "cbs.email_server_titan": "DGT ميل (Titan)",
-  "cbs.gmail_app_password_hint": "جيميل: استخدم كلمة مرور التطبيق (حساب Google ← الأمان ← التحقق بخطوتين ← كلمات مرور التطبيقات). لا تستخدم كلمة مرور Gmail العادية.",
-  "cbs.titan_password_hint": "Titan: استخدم كلمة مرور Titan Mail. إذا فشل الاتصال، تحقق من تطابق البريد الإلكتروني وكلمة المرور في لوحة تحكم Titan.",
   "cbs.email_server_google": "خادم Google Workspace السحابي",
   "cbs.email_server_o365": "خادم Microsoft Office 365 السحابي",
   "cbs.local_ip_address": "عنوان IP المحلي",
@@ -100530,9 +100520,6 @@ const fa: Dict = {
   "cbs.generated_email_label": "آدرس ایمیل تولید شده:",
   "cbs.email_server": "سرور ایمیل",
   "cbs.email_server_local": "سرور IP محلی (متصل به UPS)",
-  "cbs.email_server_titan": "ایمیل DGT (Titan)",
-  "cbs.gmail_app_password_hint": "جیمیل: از رمز عبور اپلیکیشن استفاده کنید (حساب Google ← امنیت ← تأیید دو مرحله‌ای ← رمزهای عبور اپلیکیشن). از رمز عبور Gmail معمولی خود استفاده نکنید.",
-  "cbs.titan_password_hint": "Titan: از رمز عبور Titan Mail خود استفاده کنید. اگر اتصال ناموفق بود، ایمیل و رمز عبور را در پنل کنترل Titan بررسی کنید.",
   "cbs.email_server_google": "سرور ابری Google Workspace",
   "cbs.email_server_o365": "سرور ابری Microsoft Office 365",
   "cbs.local_ip_address": "آدرس IP محلی",
@@ -127932,9 +127919,6 @@ const ps: Dict = {
   "cbs.generated_email_label": "جوړ شوی بریښنالیک پته:",
   "cbs.email_server": "بریښنالیک سرور",
   "cbs.email_server_local": "محلي IP سرور (UPS پورې تړلی)",
-  "cbs.email_server_titan": "DGT میل (Titan)",
-  "cbs.gmail_app_password_hint": "جی میل: د اپلیکیشن پاسورډ وکاروئ (د ګوګل حساب ← امنیت ← دوه ګامیزه تصدیق ← د اپلیکیشن پاسورډونه). خپل عادي جی میل پاسورډ مه کاروئ.",
-  "cbs.titan_password_hint": "Titan: خپل Titan میل پاسورډ وکاروئ. که چیرې اتصال ناکام شي، د Titan کنټرول پینل کې بریښنالیک او پاسورډ وګورئ.",
   "cbs.email_server_google": "Google Workspace کلاوډ سرور",
   "cbs.email_server_o365": "Microsoft Office 365 کلاوډ سرور",
   "cbs.local_ip_address": "محلي IP پته",

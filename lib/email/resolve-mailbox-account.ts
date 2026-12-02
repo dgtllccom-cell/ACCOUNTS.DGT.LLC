@@ -96,39 +96,30 @@ export async function resolveMailboxAccount(accountId: string): Promise<Resolved
     return null;
   }
 
-  // 4. Resolve host/port: mailbox-level overrides → provider → settings JSON → hardcoded Titan defaults
-  const settings = account.settings || {};
-
+  // 4. Resolve host/port: mailbox-level overrides → provider → hardcoded Titan defaults
   const imapHost =
     account.imap_host ||                              // per-mailbox override (migration 20260918)
     account.erp_email_providers?.imap_host ||         // provider-level
-    settings.imapHost ||                              // legacy settings JSON
     "imap.titan.email";                               // Titan fallback
 
   const imapPort =
     account.imap_port ||
     account.erp_email_providers?.imap_port ||
-    settings.imapPort ||
     993;
 
   const smtpHost =
     account.smtp_host ||                              // per-mailbox override
     account.erp_email_providers?.smtp_host ||         // provider-level
-    settings.smtpHost ||                              // legacy settings JSON
     "smtp.titan.email";                               // Titan fallback
 
   // Titan uses port 465 + SSL (NOT 587/STARTTLS)
   const smtpPort =
     account.smtp_port ||
     account.erp_email_providers?.smtp_port ||
-    settings.smtpPort ||
     465;
 
-  // SSL: secure=true for port 465; also honour settings.sslSecure if explicit
-  const smtpSecure = settings.sslSecure !== undefined ? Boolean(settings.sslSecure) : smtpPort === 465;
-
-  // Prefer settings.smtpUser as login when explicitly set (branch-mailbox accounts)
-  const smtpLogin = settings.smtpUser || emailAddress;
+  // SSL: secure=true for port 465
+  const smtpSecure = smtpPort === 465;
 
   return {
     id: account.id,
@@ -136,7 +127,7 @@ export async function resolveMailboxAccount(accountId: string): Promise<Resolved
     displayName: account.display_name || `${slug} Branch`,
     smtpHost,
     smtpPort,
-    smtpUser: smtpLogin,
+    smtpUser: emailAddress,
     smtpPass: smtpPass || "",
     smtpSecure,
     imapHost,
