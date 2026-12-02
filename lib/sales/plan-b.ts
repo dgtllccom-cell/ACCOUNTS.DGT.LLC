@@ -40,8 +40,15 @@ export function salesBookingReadiness(form: RecordData, rows: RecordData[], save
   const sales = Boolean(form.salesAccountId || form.salesAccountLedgerId || form.salesAccountNo);
   const totals = salesBookingTotals(form, rows);
   const goods = rows.length > 0 && totals.original.size === 1 && totals.settlement.size === 1 && rows.every(row => Number(row.qtyNo ?? row.quantity) > 0 && Number(row.totalAmount) > 0 && Number(row.finalAmount) > 0);
+  // The non-Local transfer engine handles legacy deduction only in the absence
+  // of a managed deduction. Don't allow a single booking to silently omit a line.
+  const hasManaged = rows.some(row => Boolean(row.managedLotId));
+  const hasLegacy = rows.some(row => !row.managedLotId && Boolean(row.stockLotNo || row.lotNo) &&
+    (["warehouse", "local", "in_transit"].includes(row.saleSource || row.stockSource) || /^(WH-|LP-|PLR-)/.test(row.stockLotNo || row.lotNo)));
+  const stockMixSupported = !(hasManaged && hasLegacy);
   const shipping = savedSteps.includes(3) && Boolean(form.shippingMode || form.shipmentType);
   const payment = savedSteps.includes(3) && Boolean(form.paymentType) && rate.ok;
   const review = savedSteps.includes(4);
-  return { booking, customer, sales, goods, shipping, payment, review, ready: booking && customer && sales && goods && shipping && payment && review };
+  return { booking, customer, sales, goods, shipping, payment, review, stockMixSupported,
+    ready: booking && customer && sales && goods && shipping && payment && review && stockMixSupported };
 }

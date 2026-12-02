@@ -220,6 +220,15 @@ export function SalesBookingStep1({
           </div>
         </div>
 
+        {planB && <label className="grid gap-1 text-xs font-semibold">
+          {tr("Loading Type")}
+          <select className="min-h-11 w-full rounded-lg border bg-background px-2"
+            value={form.loadingType || ""} onChange={event => setForm(previous => ({ ...previous, loadingType: event.target.value }))}>
+            <option value="">—</option>
+            {[...new Set(["Container", "Bulk Cargo", "Flatbed Truck", form.loadingType].filter(Boolean))].map(value =>
+              <option value={value} key={value}>{tr(value)}</option>)}
+          </select>
+        </label>}
         {/* Status */}
         <div className="space-y-1">
           <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">

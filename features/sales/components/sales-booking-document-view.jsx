@@ -5,6 +5,7 @@ import { Download, FileText, Mail, Printer, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { salesPlanLabel } from "./sales-booking-plan-b";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 
 function DocumentSection({ title, children, rows }) {
@@ -124,10 +125,14 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
       actionHandled.current = null;
       return;
     }
-    if (!initialAction || actionHandled.current === initialAction || !hasDocument || busy || error || !pages.current) return;
-    actionHandled.current = initialAction;
-    if (initialAction === "print") print();
-    if (initialAction === "pdf") void exportPdf();
+    if (!initialAction || !hasDocument || busy || error) return;
+    const frame = requestAnimationFrame(() => {
+      if (actionHandled.current === initialAction || !pages.current) return;
+      actionHandled.current = initialAction;
+      if (initialAction === "print") print();
+      if (initialAction === "pdf") void exportPdf();
+    });
+    return () => cancelAnimationFrame(frame);
     // The requested action must run just once after the dialog content mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialAction, hasDocument, busy, error]);
@@ -160,7 +165,8 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
                 <table className="w-full border-collapse">
                   <thead className="bg-blue-100"><tr>{["#", "Goods Name", "Specification / Grade", "Quantity", "Packing", "Unit Price", "Amount"].map(label => <th key={label} scope="col" className={cell}>{tr(label)}</th>)}</tr></thead>
                   <tbody>{goods.map((line, i) => <tr className="break-inside-avoid" key={i}>
-                    {[i + 1, line.goodsName || line.productName, [line.size, line.grade, line.hsCode].filter(Boolean).join(" / "), `${number(line.qtyNo ?? line.quantity)} ${line.qtyName || line.unit || ""}`, line.packType, money(line.coursePrice ?? line.unitPrice, sales), money(line.totalAmount, sales)].map((value, column) => <td className={cell} key={column}><bdi>{pad(value)}</bdi></td>)}
+                    {[i + 1, line.goodsName || line.productName, [line.size, line.grade, line.hsCode].filter(Boolean).join(" / "), `${number(line.qtyNo ?? line.quantity)} ${line.qtyName || line.unit || ""}`, line.packType, line.bookingPriceBasis ? `${money(line.coursePrice ?? line.unitPrice, sales)} · ${salesPlanLabel(lang, line.bookingPriceBasis === "kg" ? "Per KG" : "Per Unit")}`
+                      : money(line.coursePrice ?? line.unitPrice, sales), money(line.totalAmount, sales)].map((value, column) => <td className={cell} key={column}><bdi>{pad(value)}</bdi></td>)}
                   </tr>)}</tbody>
                   <tfoot className="bg-amber-50 font-bold"><tr><th scope="row" colSpan={3} className={cell}>{tr("Total")}</th><td className={cell}>{quantity}</td><td colSpan={3} className={cell}>{money(originalAmount, sales)}</td></tr></tfoot>
                 </table>

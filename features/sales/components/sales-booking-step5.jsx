@@ -79,6 +79,9 @@ export function SalesBookingStep5({
           <dt>{tr("Total Sales Amount")}</dt><dd className="font-semibold"><bdi>{moneyText(totals.original)}</bdi></dd>
           <dt>{tr("Final Amount")}</dt><dd className="text-sm font-bold text-emerald-200"><bdi>{moneyText(totals.settlement)}</bdi></dd>
         </dl>
+        {!completeness.stockMixSupported && !isTransferred && <p role="status" className="rounded-lg border border-amber-500 p-2 text-xs text-amber-100">
+          {tr("Separate managed and legacy stock into different bookings before transfer.")}
+        </p>}
         <div className="grid gap-2">
           <Button type="button" className="min-h-11 whitespace-normal bg-emerald-700 px-2 text-white hover:bg-emerald-600"
             disabled={savingOrder || (!isTransferred && !blocked && (!transfer || !completeness.ready))}

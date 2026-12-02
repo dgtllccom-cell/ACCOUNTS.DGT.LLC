@@ -50,6 +50,7 @@ export function SalesBookingStep2({
 }) {
   const direct = planB && form.goodsEntryMode === "direct";
   const [pickerGroup, setPickerGroup] = useState(null);
+  const [warehouseFilter, setWarehouseFilter] = useState("");
   const [stockGroup, setStockGroup] = useState(() => (STOCK_GROUPS.some((group) => group.id === form.stockGroup) ? form.stockGroup : "warehouse"));
   const [groupLots, setGroupLots] = useState({}); // { [group]: { status: "loading" | "ok" | "error", lots: [] } }
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -114,14 +115,16 @@ export function SalesBookingStep2({
   }, [stockGroup, groupLots, loadGroup, direct, planB, readOnly]);
 
   const groupState = groupLots[stockGroup] || { status: "loading", lots: [] };
+  const warehouseOptions = new Map(groupState.lots.filter(lot => lot.warehouseName)
+    .map(lot => [lot.warehouseId || lot.warehouseName, lot.warehouseName]));
   const suggestions = useMemo(() => {
     const q = productName.trim().toLowerCase();
-    const lots = groupState.lots || [];
+    const lots = (groupState.lots || []).filter(lot => !warehouseFilter || (lot.warehouseId || lot.warehouseName) === warehouseFilter);
     const hits = q
       ? lots.filter((l) => [l.goodsName, l.lotNo, l.stockRef, l.brand, l.origin, l.hsCode, l.warehouseName].filter(Boolean).join(" ").toLowerCase().includes(q))
       : lots;
     return hits.slice(0, 30);
-  }, [groupState, productName]);
+  }, [groupState, productName, warehouseFilter]);
 
   const openStock = (group) => {
     setSuggestOpen(false);
@@ -400,6 +403,16 @@ export function SalesBookingStep2({
           </select>
           <p className="text-[10px] text-slate-500 dark:text-slate-400">{stockGroup === "endorse" ? tUi(lang, "ppe.kind_endorsement", "Endorsement") : tUi(lang, `sales.stk_source_${stockGroup}_hint`, "")}</p>
         </div>}
+
+        {planB && !direct && warehouseOptions.size > 0 && <label className="grid gap-1 text-xs font-semibold">
+          {tr("Warehouse")}
+          <select className="min-h-11 w-full rounded-lg border bg-background px-2"
+            value={warehouseOptions.has(warehouseFilter) ? warehouseFilter : ""}
+            onChange={event => { setWarehouseFilter(event.target.value); clearEntry(); }}>
+            <option value="">{tr("All Warehouses")}</option>
+            {[...warehouseOptions].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>}
 
         {/* 2. ITEM NAME * — search the chosen stock (e.g. "walnut"); picking a record fills the line */}
         <div className="space-y-1">
@@ -795,6 +808,7 @@ export function SalesBookingStep2({
         onClose={() => setPickerGroup(null)}
         onConfirm={(lot, group) => {
           setStockGroup(group);
+          setWarehouseFilter("");
           handleStockSelected(lot, group);
           setPickerGroup(null);
         }}

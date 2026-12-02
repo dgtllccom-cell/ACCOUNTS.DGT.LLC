@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SalesBookingStep2 } from "@/features/sales/components/sales-booking-step2";
 import { SalesBookingStep5 } from "@/features/sales/components/sales-booking-step5.jsx";
 import { salesPlanLabel } from "@/features/sales/components/sales-booking-plan-b.jsx";
-import { salesBookingTotals, salesGoodsLineAmount, salesLotBalance } from "@/lib/sales/plan-b";
+import { salesBookingReadiness, salesBookingTotals, salesGoodsLineAmount, salesLotBalance } from "@/lib/sales/plan-b";
 
 const form = {
   salesOrderNo: "QA-SALES", salesDate: "2026-12-02", branchName: "QA", salesAccountNo: "CR-QA", customerAccountNo: "DR-QA",
@@ -93,4 +93,15 @@ it("renders the voucher with no posting side effect; incomplete and posted recor
   expect(within(screen.getByRole("dialog")).queryByRole("button", { name: /transfer \/ post/i })).toBeNull();
   expect(screen.getAllByText("QA-VR").length).toBeGreaterThan(0);
   expect(post).not.toHaveBeenCalled();
+});
+
+it("does not offer transfer when managed and legacy physical stock would not both be deducted", () => {
+  const mixed = [
+    { ...rows[0], stockLotNo: "MANAGED-QA", managedLotId: "managed-qa", saleSource: "lot" },
+    { ...rows[0], stockLotNo: "WH-QA", saleSource: "warehouse" },
+  ];
+  expect(salesBookingReadiness(form, mixed, [1, 2, 3, 4])).toMatchObject({ stockMixSupported: false, ready: false });
+  render(<SalesBookingStep5 planB useTransferReport form={form} goodsEntries={mixed} savedSteps={[1, 2, 3, 4]} onConfirmTransfer={vi.fn()} />);
+  expect(screen.getByRole("status").textContent).toMatch(/Separate managed and legacy stock/i);
+  expect((screen.getByRole("button", {name: /confirm & transfer/i}) as HTMLButtonElement).disabled).toBe(true);
 });
