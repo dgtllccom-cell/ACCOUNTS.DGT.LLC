@@ -65,14 +65,27 @@ async function resolveLedger(tx: any, term: unknown): Promise<ResolvedLedger | n
     `;
     if (byId[0]) return hydrateLedgerScope(tx, byId[0]);
 
+    // Check both account_id and enterprise_account_id for UUID lookups
     const byAccount = await tx`
       select id, code, name, account_id, enterprise_account_id, country_id, country_branch_id, city_branch_id
       from ledgers
-      where account_id = ${clean}::uuid
+      where (account_id = ${clean}::uuid or enterprise_account_id = ${clean}::uuid)
         and deleted_at is null
       limit 1;
     `;
     if (byAccount[0]) return hydrateLedgerScope(tx, byAccount[0]);
+
+    // UUID matched an enterprise account that exists but has no ledger yet
+    const entAccById = await tx`
+      select id, code, name from enterprise_accounts
+      where id = ${clean}::uuid and deleted_at is null limit 1;
+    `;
+    if (entAccById[0]) {
+      throw new Error(
+        `Account "${entAccById[0].name || entAccById[0].code}" (${entAccById[0].code}) has no ledger set up yet. ` +
+        `Set up its ledger on the Account Setup screen before transferring this bill.`
+      );
+    }
   }
 
   const byCode = await tx`
@@ -104,22 +117,27 @@ async function resolveLedger(tx: any, term: unknown): Promise<ResolvedLedger | n
   // The current ERP account picker uses enterprise_accounts. Resolve that
   // canonical account to its ledger when the legacy accounts table has no row.
   const enterpriseByCode = await tx`
-    select id
+    select id, code, name
     from enterprise_accounts
     where code = ${clean}
       and deleted_at is null
     limit 1;
   `;
-  const enterpriseAccountId = enterpriseByCode[0]?.id;
-  if (enterpriseAccountId) {
+  const enterpriseAccount = enterpriseByCode[0];
+  if (enterpriseAccount) {
     const byEnterpriseAccount = await tx`
       select id, code, name, account_id, enterprise_account_id, country_id, country_branch_id, city_branch_id
       from ledgers
-      where enterprise_account_id = ${enterpriseAccountId}::uuid
+      where enterprise_account_id = ${enterpriseAccount.id}::uuid
         and deleted_at is null
       limit 1;
     `;
     if (byEnterpriseAccount[0]) return hydrateLedgerScope(tx, byEnterpriseAccount[0]);
+    // Enterprise account found but no ledger linked — actionable error matching Purchase Booking behaviour
+    throw new Error(
+      `Account "${enterpriseAccount.name || enterpriseAccount.code}" (${enterpriseAccount.code}) has no ledger set up yet. ` +
+      `Set up its ledger on the Account Setup screen before transferring this bill.`
+    );
   }
 
   return null;
@@ -261,10 +279,21 @@ export async function POST(request: NextRequest) {
           throw new Error("Cannot post a local purchase with zero or negative amount.");
         }
 
+        if (!purchase.purchase_account_no) {
+          throw new Error("This bill has no Purchase (DR) account set. Please edit the bill and select a Purchase account before transferring.");
+        }
+        if (!purchase.sales_account_no && !purchase.broker_account_no) {
+          throw new Error("This bill has no Sales/Payable (CR) account set. Please edit the bill and select a Sales or Broker account before transferring.");
+        }
+
         const purchaseLedger = await resolveLedger(tx, purchase.purchase_account_no);
         const creditLedger = await resolveLedger(tx, purchase.sales_account_no || purchase.broker_account_no);
-        if (!purchaseLedger || !creditLedger) {
-          throw new Error("The selected Purchase (DR) and Sales/Payable (CR) ledgers must both exist before transfer.");
+        if (!purchaseLedger) {
+          throw new Error(`Purchase (DR) account "${purchase.purchase_account_no}" could not be resolved to a ledger. Verify the account exists and has a ledger on the Account Setup screen.`);
+        }
+        if (!creditLedger) {
+          const creditCode = purchase.sales_account_no || purchase.broker_account_no;
+          throw new Error(`Sales/Payable (CR) account "${creditCode}" could not be resolved to a ledger. Verify the account exists and has a ledger on the Account Setup screen.`);
         }
         assertLedgerMatchesPurchase(purchaseLedger, purchase);
         assertLedgerMatchesPurchase(creditLedger, purchase);

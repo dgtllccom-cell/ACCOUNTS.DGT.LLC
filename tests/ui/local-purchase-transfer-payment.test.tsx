@@ -34,9 +34,9 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-// The review modal re-renders its whole bill after each post; under a loaded test run that can take just over the
-// default 1 s (a CI failure at 1139 ms), so the waits after a post allow more time. The assertions are unchanged.
-const WAIT = { timeout: 5000 };
+// The review modal re-renders its whole bill after each post; under a loaded test run that can take just over
+// 5 s (a CI failure at 5294 ms), so the waits after a post allow more time. The assertions are unchanged.
+const WAIT = { timeout: 10000 };
 const mount = () => render(<LocalPurchaseTransferPaymentView session={{ isSuperAdmin: true }} />);
 async function openQueued() {
   state.highlight = "queued";

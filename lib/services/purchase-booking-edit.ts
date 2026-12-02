@@ -141,10 +141,18 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
     const editableRemarks = Object.fromEntries(Object.values(BOOKING_REPORT_REMARK_FIELDS)
       .filter((field) => typeof formPatch[field] === "string")
       .map((field) => [field, formPatch[field]]));
-    const nextForm: Row = { ...previousForm, ...(hasGoodsEdit ? formPatch : editableRemarks),
-      purchaseOrderNo: order.purchase_order_no };
     const posted = ["posted", "transferred"].includes(order.ledger_posting_status) ||
       String(previousData.workflow?.transferStatus).toLowerCase() === "transferred";
+    // Step-by-step drafting: an unposted booking that has no goods yet (Step 1 / Step 3 saved before
+    // Step 2) may save its header fields and currency on their own. Nothing is posted, so nothing
+    // downstream can depend on the totals (they stay 0 until goods are saved).
+    const savedGoods = Array.isArray(previousData.goodsEntries) ? previousData.goodsEntries : [];
+    const incomingDraftGoods = inputData.goodsEntries;
+    const headerOnlyDraft = !hasGoodsEdit && !posted && savedGoods.length === 0 &&
+      Number(order.order_total || 0) === 0 && body.formData !== undefined &&
+      (incomingDraftGoods === undefined || (Array.isArray(incomingDraftGoods) && incomingDraftGoods.length === 0));
+    const nextForm: Row = { ...previousForm, ...(hasGoodsEdit || headerOnlyDraft ? formPatch : editableRemarks),
+      purchaseOrderNo: order.purchase_order_no };
     if (posted && !canEditTransferredPurchaseBooking(session)) {
       throw new ApiClientError("Only an administrator can edit a posted booking.", { status: 403, code: "BOOKING_EDIT_FORBIDDEN" });
     }
@@ -189,7 +197,7 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
     const operator = billFxOperator({ ...previousData, ...inputData, form: nextForm });
     const fxChanged = rate !== Number(order.exchange_rate) || operator !== billFxOperator(previousData) ||
       currency !== order.currency_code || payCurrency !== order.payment_currency;
-    if (!hasGoodsEdit && (fxChanged || (body.orderTotal !== undefined && !sameMoney(body.orderTotal, order.order_total)) ||
+    if (!hasGoodsEdit && !headerOnlyDraft && (fxChanged || (body.orderTotal !== undefined && !sameMoney(body.orderTotal, order.order_total)) ||
       (incomingGoods !== undefined && !isDeepStrictEqual(incomingGoods, oldGoods)))) {
       conflict("Changes to the currency, goods or total require a complete booking save.");
     }
@@ -280,6 +288,12 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
             debit: { ...posting.debit, ...side }, credit: { ...posting.credit, ...side } };
         }
       }
+    }
+
+    if (headerOnlyDraft) {
+      Object.assign(patch, { currency_code: currency, purchase_currency: currency, payment_currency: payCurrency, exchange_rate: rate });
+      Object.assign(nextForm, { exchangeRate: rate, operator, currencyType: currency, purchaseCurrency: currency });
+      if (payCurrency) nextForm.secondaryCurrency = payCurrency;
     }
 
     // Keep the immutable booking keys and workflow supplied by the server.
