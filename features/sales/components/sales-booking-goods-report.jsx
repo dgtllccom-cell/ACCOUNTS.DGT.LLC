@@ -3,6 +3,7 @@
 import React from "react";
 import { Building2, Edit3, FileText, Package, Trash2, UserRound, Users } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { salesPlanLabel } from "./sales-booking-plan-b";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 
 export function SalesBookingSummaryCards({ form, goodsEntries = [], lang, hideRate = false }) {
@@ -70,7 +71,7 @@ export function SalesBookingSummaryCards({ form, goodsEntries = [], lang, hideRa
   );
 }
 
-export function SalesBookingGoodsReport({ form, goodsEntries, lang, onEdit, onDelete, showOrigin = false, hideRate = false }) {
+export function SalesBookingGoodsReport({ form, goodsEntries, lang, onEdit, onDelete, showOrigin = false, hideRate = false, showSummary = true, showPriceBasis = false }) {
   const currencies = getBookingCurrencies(form);
   const tr = label => translateHeader(lang, label);
   const number = (value, digits = 3) => value == null || value === "" || !Number.isFinite(Number(value))
@@ -88,7 +89,7 @@ export function SalesBookingGoodsReport({ form, goodsEntries, lang, onEdit, onDe
 
   return (
   <div className="min-w-0 space-y-3">
-    <SalesBookingSummaryCards form={form} goodsEntries={goodsEntries} lang={lang} hideRate={hideRate} />
+    {showSummary && <SalesBookingSummaryCards form={form} goodsEntries={goodsEntries} lang={lang} hideRate={hideRate} />}
 
     <section className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <h3 className="flex items-center gap-2 rounded-lg bg-blue-50 px-2.5 py-2 text-sm font-bold text-blue-950 dark:bg-blue-950 dark:text-blue-100">
@@ -101,8 +102,8 @@ export function SalesBookingGoodsReport({ form, goodsEntries, lang, onEdit, onDe
             <tr className="text-start">
               <th scope="col" className="px-2 py-2">#</th>
               {["Goods Name", "Brand", "Size", "HS Code", "Lot / Item ID", ...(showOrigin ? ["Origin"] : []), "Quantity", "Net Weight", "Gross Weight", "CBM",
-                "Unit Price", "Total Sales Amount", ...(!hideRate ? ["Exchange Rate"] : []), "Final Amount", ...(hasActions ? ["Action"] : [])].map(label => (
-                <th key={label} scope="col" className="whitespace-nowrap px-2 py-2 text-start">{tr(label)}</th>
+                "Unit Price", ...(showPriceBasis ? ["Price Basis"] : []), "Total Sales Amount", ...(!hideRate ? ["Exchange Rate"] : []), "Final Amount", ...(hasActions ? ["Action"] : [])].map(label => (
+                <th key={label} scope="col" className="whitespace-nowrap px-2 py-2 text-start">{showPriceBasis ? salesPlanLabel(lang, label) : tr(label)}</th>
               ))}
             </tr>
           </thead>
@@ -121,6 +122,7 @@ export function SalesBookingGoodsReport({ form, goodsEntries, lang, onEdit, onDe
                 <td className="whitespace-nowrap px-2 py-2"><bdi>{number(item.grossWeight)}{item.grossWeight == null ? "" : " kg"}</bdi></td>
                 <td className="whitespace-nowrap px-2 py-2"><bdi>{number(volume(item))}</bdi></td>
                 <td className="whitespace-nowrap px-2 py-2"><bdi>{amount(item.coursePrice ?? item.unitPrice, item.salesCurrency || item.currencyType || currencies.sales)}</bdi></td>
+                {showPriceBasis && <td className="whitespace-nowrap px-2 py-2">{item.bookingPriceBasis === "kg" ? salesPlanLabel(lang, "Per KG") : salesPlanLabel(lang, "Per Unit")}</td>}
                 <td className="whitespace-nowrap px-2 py-2"><bdi>{amount(item.totalAmount, item.salesCurrency || item.currencyType || currencies.sales)}</bdi></td>
                 {!hideRate && <td className="whitespace-nowrap px-2 py-2"><bdi>{rateText(item.exchangeRate, item.op || item.operator)}</bdi></td>}
                 <td className="whitespace-nowrap px-2 py-2 font-semibold"><bdi>{amount(item.finalAmount, item.secondaryCurrency || currencies.final)}</bdi></td>
@@ -140,7 +142,7 @@ export function SalesBookingGoodsReport({ form, goodsEntries, lang, onEdit, onDe
             ))}
             {goodsEntries.length === 0 && (
               <tr>
-                <td colSpan={14 + Number(showOrigin) + Number(hasActions) - Number(hideRate)} className="p-6 text-center text-slate-500">{tr("No goods entered")}</td>
+                <td colSpan={14 + Number(showOrigin) + Number(hasActions) + Number(showPriceBasis) - Number(hideRate)} className="p-6 text-center text-slate-500">{tr("No goods entered")}</td>
               </tr>
             )}
           </tbody>

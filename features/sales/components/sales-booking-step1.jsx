@@ -8,6 +8,8 @@ import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { VoiceFormFill } from "@/components/voice-form-fill";
 import { SearchSelect } from "@/components/ui/search-select";
 import { SalesBookingCurrencyFields } from "./sales-booking-currencies";
+import { salesPlanLabel, SalesPlanIdentity, SalesPlanSummaries } from "./sales-booking-plan-b";
+import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import { SalesBookingSummaryCards } from "./sales-booking-goods-report";
 
 export function SalesBookingStep1({
@@ -20,6 +22,9 @@ export function SalesBookingStep1({
   onEditItem,
   onCurrencyChange,
   currencyReadOnly = false,
+  planB = false,
+  readOnly = false,
+  onSaveDraft,
   dbAccounts = [],
   applyAccountMaster
 }) {
@@ -42,25 +47,25 @@ export function SalesBookingStep1({
     }));
   }, [dbAccounts]);
 
-  const tr = key => translateHeader(lang, key);
+  const tr = key => planB ? salesPlanLabel(lang, key) : translateHeader(lang, key);
   const number = (value, digits = 3) => Number(value ?? 0).toLocaleString(lang, {
     minimumFractionDigits: digits, maximumFractionDigits: digits,
   });
   const { sales, final, rate } = getBookingCurrencies(form);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(290px,340px)_minmax(0,1fr)] gap-3 items-start animate-in fade-in duration-200">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(260px,315px)_minmax(0,1fr)] gap-3 items-start animate-in fade-in duration-200" data-sales-plan-step={planB ? 1 : undefined}>
       {/* Booking form */}
-      <div className="lg:col-start-1 lg:row-start-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3.5">
-        <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
-          <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-blue-600" />
+      <fieldset disabled={planB && readOnly} className="lg:col-start-1 lg:row-start-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3.5">
+        <div className={planB ? "rounded-lg bg-blue-700 px-3 py-2.5 text-white" : "border-b border-slate-100 dark:border-slate-800 pb-2"}>
+          <h3 className="text-xs font-black uppercase tracking-wider flex items-center gap-2">
+            <Building2 className="w-4 h-4" aria-hidden="true" />
             {tUi(lang, "sales.booking_bill_info_title", "SALES BOOKING / BILL INFO")}
           </h3>
         </div>
 
         {/* Voice Box */}
-        <div className="rounded-xl bg-slate-950 text-white p-3 shadow-md border border-slate-800 relative overflow-hidden">
+        {!planB && <div className="rounded-xl bg-slate-950 text-white p-3 shadow-md border border-slate-800 relative overflow-hidden">
           <div className="flex items-center justify-between gap-2 mb-1">
             <div className="flex items-center gap-2">
               <span className="p-1 rounded-md bg-blue-600 text-white">
@@ -89,7 +94,7 @@ export function SalesBookingStep1({
               }))
             }
           />
-        </div>
+        </div>}
 
         {/* Customer Account (DR) * */}
         <div className="space-y-1">
@@ -162,6 +167,24 @@ export function SalesBookingStep1({
           />
         </div>
 
+        {planB && <div className="grid grid-cols-2 gap-2">
+          <label className="col-span-2 grid gap-1 text-xs font-semibold">
+            {tr("Notify Party")}
+            <input className="min-h-11 min-w-0 rounded-lg border bg-background px-2 text-xs" value={form.notifyParty || ""}
+              onChange={event => setForm(previous => ({ ...previous, notifyParty: event.target.value }))} />
+          </label>
+          <label className="grid gap-1 text-xs font-semibold">
+            {tr("Phone")}
+            <input type="tel" className="min-h-11 min-w-0 rounded-lg border bg-background px-2 text-xs" value={form.notifyPartyPhone || ""}
+              onChange={event => setForm(previous => ({ ...previous, notifyPartyPhone: event.target.value }))} />
+          </label>
+          <label className="grid gap-1 text-xs font-semibold">
+            {tr("Email")}
+            <input type="email" className="min-h-11 min-w-0 rounded-lg border bg-background px-2 text-xs" value={form.notifyPartyEmail || ""}
+              onChange={event => setForm(previous => ({ ...previous, notifyPartyEmail: event.target.value }))} />
+          </label>
+        </div>}
+
         <SalesBookingCurrencyFields form={form} lang={lang} onChange={onCurrencyChange ?? ((key, value) => setForm(previous => ({ ...previous, [key]: value })))} readOnly={currencyReadOnly} />
 
         {/* Invoice / Payment Select & Ship Option (2 inline) */}
@@ -175,12 +198,9 @@ export function SalesBookingStep1({
               onChange={(e) => setForm((p) => ({ ...p, paymentType: e.target.value }))}
               className="w-full h-9 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
             >
-              <option value="Cash">Cash</option>
-              <option value="Advance Payment">Advance Payment</option>
-              <option value="Bank Transfer">Bank Transfer</option>
-              <option value="Letter of Credit">Letter of Credit</option>
-              <option value="Cheque">Cheque</option>
-              <option value="Credit">Credit</option>
+              {["Cash", "Advance Payment", "Bank Transfer", "Letter of Credit", "Cheque", "Credit"].map(value =>
+                <option key={value} value={value}>{planB ? translateOptionLabel(lang, value) : value}</option>)}
+
             </select>
           </div>
 
@@ -193,11 +213,9 @@ export function SalesBookingStep1({
               onChange={(e) => setForm((p) => ({ ...p, shippingMode: e.target.value, shipmentType: e.target.value }))}
               className="w-full h-9 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
             >
-              <option value="By Sea">By Sea</option>
-              <option value="By Air">By Air</option>
-              <option value="By Road">By Road</option>
-              <option value="By Train">By Train</option>
-              <option value="Transit">Transit</option>
+              {["By Sea", "By Air", "By Road", "By Train", "Transit"].map(value =>
+                <option key={value} value={value}>{planB ? translateOptionLabel(lang, value) : value}</option>)}
+
             </select>
           </div>
         </div>
@@ -229,12 +247,14 @@ export function SalesBookingStep1({
             rows={2}
             value={form.remarks || ""}
             onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))}
-            placeholder="Write booking terms, payment notes, invoice note, or shipping instruction..."
+            placeholder={planB ? tr("Booking Remarks / Terms") : "Write booking terms, payment notes, invoice note, or shipping instruction..."}
             className="w-full p-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-medium resize-none"
           />
         </div>
 
-        {/* Next Button */}
+        {/* Save and Next never post. */}
+        {planB && !readOnly && <Button type="button" variant="outline" disabled={!onSaveDraft} className="w-full min-h-11"
+          onClick={onSaveDraft}>{tUi(lang, "pb.save_draft", "Save Draft")}</Button>}
         <Button
           type="button"
           onClick={onNext}
@@ -243,10 +263,10 @@ export function SalesBookingStep1({
           {tUi(lang, "sales.next_goods_entry", "NEXT: GOODS ENTRY")}
           <ChevronRight className="w-4 h-4 rtl:rotate-180" />
         </Button>
-      </div>
+      </fieldset>
 
       <div className="lg:col-start-2 lg:row-start-1 min-w-0 space-y-3">
-        <SalesBookingSummaryCards form={form} goodsEntries={goodsEntries} lang={lang} />
+        {planB ? <SalesPlanIdentity form={form} lang={lang} /> : <SalesBookingSummaryCards form={form} goodsEntries={goodsEntries} lang={lang} />}
 
         {/* Compact Goods Items Table */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
@@ -268,6 +288,7 @@ export function SalesBookingStep1({
                   <th className="p-2.5 text-end">{tr("Quantity")}</th>
                   <th className="p-2.5 text-end">{tr("Gross Weight")} (KG)</th>
                   <th className="p-2.5 text-end">{tr("Net Weight")} (KG)</th>
+                  {planB && <th className="p-2.5">{tr("Price Basis")}</th>}
                   <th className="p-2.5 text-end">{tr("Unit Price")}</th>
                   <th className="p-2.5 text-end whitespace-nowrap">{tr("Total Sales Amount")}</th>
                   <th className="p-2.5 text-end whitespace-nowrap">{tr("Exchange Rate")}</th>
@@ -287,6 +308,7 @@ export function SalesBookingStep1({
                     </td>
                     <td className="p-2.5 text-end tabular-nums">{item.grossWeight == null ? "—" : number(item.grossWeight)}</td>
                     <td className="p-2.5 text-end tabular-nums">{item.netWeight == null ? "—" : number(item.netWeight)}</td>
+                    {planB && <td className="p-2.5 whitespace-nowrap">{tr(item.bookingPriceBasis === "kg" ? "Per KG" : "Per Unit")}</td>}
                     <td className="p-2.5 text-end font-mono text-slate-600 dark:text-slate-400">
                       <bdi>{item.coursePrice == null && item.unitPrice == null ? "—" : `${item.salesCurrency || item.currencyType || sales} ${number(item.coursePrice ?? item.unitPrice, 2)}`.trim()}</bdi>
                     </td>
@@ -300,7 +322,7 @@ export function SalesBookingStep1({
                       <bdi>{item.finalAmount == null ? "—" : `${item.secondaryCurrency || final} ${number(item.finalAmount, 2)}`.trim()}</bdi>
                     </td>
                     <td className="p-2.5 text-center">
-                      <div className="flex items-center justify-center gap-1">
+                      {planB && readOnly ? "—" : <div className="flex items-center justify-center gap-1">
                         <button
                           type="button"
                           onClick={() => onEditItem && onEditItem(idx)}
@@ -317,13 +339,13 @@ export function SalesBookingStep1({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      </div>
+                      </div>}
                     </td>
                   </tr>
                 ))}
                 {goodsEntries.length === 0 && (
                   <tr>
-                    <td colSpan={12} className="p-6 text-center text-slate-400 text-xs italic">
+                    <td colSpan={planB ? 13 : 12} className="p-6 text-center text-slate-400 text-xs italic">
                       {tr("No goods entered")}
                     </td>
                   </tr>
@@ -332,6 +354,7 @@ export function SalesBookingStep1({
             </table>
           </div>
         </div>
+        {planB && <SalesPlanSummaries form={form} goodsEntries={goodsEntries} lang={lang} />}
       </div>
 
     </div>

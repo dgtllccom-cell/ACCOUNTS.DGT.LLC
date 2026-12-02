@@ -65,6 +65,7 @@ import { SalesBookingStep2 } from "./sales-booking-step2";
 import { SalesBookingStep3 } from "./sales-booking-step3";
 import { SalesBookingStep4 } from "./sales-booking-step4";
 import { SalesBookingStep5 } from "./sales-booking-step5";
+import { isHalfPostedSalesTransfer } from "./sales-booking-transfer-report";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
@@ -218,6 +219,10 @@ const DEFAULT_FORM = {
   userName: "Admin User",
   userId: "",
   paymentType: "Cash",
+  goodsEntryMode: "",
+  bookingPriceBasis: "",
+  goodsEntryRemarks: "",
+  selectedStockBalance: null,
   shipmentType: "By Sea",
   shippingMode: "By Sea",
   customerId: "CU-001",
@@ -472,6 +477,9 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   const [reportSaved, setReportSaved] = useState(false);
   const [isTransferred, setIsTransferred] = useState(false);
   const [transferredData, setTransferredData] = useState(null);
+  const [planOrderEvidence, setPlanOrderEvidence] = useState(null);
+  const [planGoodsEditIndex, setPlanGoodsEditIndex] = useState(null);
+  const planBReadOnly = useSalesBookingTransferReport && (isTransferred || isHalfPostedSalesTransfer(planOrderEvidence || {}));
   const [viewDropdownOpen, setViewDropdownOpen] = useState(false);
   const [verifyDropdownOpen, setVerifyDropdownOpen] = useState(false);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
@@ -1771,6 +1779,13 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
             || rawFormData.workflow?.transferStatus === "transferred";
           setIsTransferred(isPosted);
           setTransferredData(null);
+          setPlanOrderEvidence({
+            id: soData.id, created_at: soData.created_at, ledger_posting_status: soData.ledger_posting_status,
+            form_data: {
+              transferVerification: rawFormData.transferVerification, workflow: rawFormData.workflow,
+              lastPaymentTrace: rawFormData.lastPaymentTrace, stockDeductionAudit: rawFormData.stockDeductionAudit,
+            },
+          });
           // Open the first incomplete step in the persisted draft. Fully saved
           // drafts resume at Verify, and posted orders keep their existing view.
           const bookingTabs = ["booking", "goods", "shipping", "reports_tab", "report"];
@@ -1830,6 +1845,10 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
 
     const customerAccount = dbAccounts.find(acc => acc.accountCode === form.customerAccountNo);
     const salesAccount = dbAccounts.find(acc => acc.accountCode === form.salesAccountNo);
+    // Direct-only bookings must not enter the legacy stock fallback with a stale form-level pick.
+    const payloadForm = useSalesBookingTransferReport && goodsEntries.length > 0 && goodsEntries.every(row => !row.stockLotNo && !row.lotNo && !row.managedLotId)
+      ? { ...form, saleType: "direct", saleSource: "booking", stockLotNo: "", allotName: "", selectedLotId: "", warehouseId: "", managedLotId: "" }
+      : form;
 
     return {
       originalLanguage: ["en", "ur", "ar", "fa", "ps"].includes(document.documentElement.lang)
@@ -1871,7 +1890,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
       paymentStatus: isTransferred ? "completed" : "pending",
       deliveryStatus: "pending",
       formData: {
-        form,
+        form: payloadForm,
         totals: reportTotals,
         goodsEntries: goodsEntries,
         reports: reportsList,
@@ -1891,7 +1910,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   };
 
   const handleSaveSalesOrder = async (shouldClose = false, bookingStep = null) => {
-    if (isSubmittingRef.current || isTransferred) return false;
+    if (isSubmittingRef.current || isTransferred || planBReadOnly) return false;
     const bookingSteps = bookingStep && !savedBookingSteps.includes(bookingStep)
       ? [...savedBookingSteps, bookingStep]
       : savedBookingSteps;
@@ -1917,6 +1936,9 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
       const returnedOrderNo = payload.data?.salesOrderNo || payload.data?.order?.sales_order_no || savedOrderNo || form.salesOrderNo;
       setSavedOrderId(returnedOrderId || "");
       setSavedOrderNo(returnedOrderNo);
+      if (useSalesBookingTransferReport && payload.data?.order?.created_at) {
+        setPlanOrderEvidence(previous => ({ ...previous, id: returnedOrderId, created_at: payload.data.order.created_at }));
+      }
       setSavedBookingSteps(bookingSteps);
       if (returnedOrderNo) {
         setForm((previous) => ({
@@ -1954,7 +1976,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   };
 
   const saveAndOpenBookingStep = async (nextTab) => {
-    if (isTransferred || await saveBookingStep()) {
+    if (isTransferred || planBReadOnly || await saveBookingStep()) {
       setActiveTab(nextTab);
     }
   };
@@ -1962,7 +1984,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   const canOpenBookingStep = (tab) => {
     const targetStep = SALES_BOOKING_STEPS[tab];
     const currentStep = SALES_BOOKING_STEPS[activeTab];
-    return !savingOrder && (isTransferred || targetStep <= currentStep + 1
+    return !savingOrder && (isTransferred || planBReadOnly || targetStep <= currentStep + 1
       || Array.from({ length: targetStep - 1 }, (_, index) => index + 1)
         .every((step) => savedBookingSteps.includes(step)));
   };
@@ -1977,7 +1999,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   };
 
   const handleTransfer = async ({ stayInReport = false } = {}) => {
-    if (isSubmittingRef.current || isTransferred) return;
+    if (isSubmittingRef.current || isTransferred || planBReadOnly) return;
     isSubmittingRef.current = true;
     setSavingOrder(true);
     setSaveMessage("");
@@ -2104,6 +2126,8 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
     setSavedBookingSteps([]);
     setIsTransferred(false);
     setTransferredData(null);
+    setPlanOrderEvidence(null);
+    setPlanGoodsEditIndex(null);
     setSaveMessage(t(lang, "sales.inputs_cleared_msg", "All inputs and goods listings cleared."));
   };
 
@@ -2288,6 +2312,13 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
 
   const handleEditGoodsEntry = (index) => {
     const row = goodsEntries[index];
+    if (!row) return;
+    if (useSalesBookingTransferReport) {
+      if (planBReadOnly) return;
+      setPlanGoodsEditIndex(index);
+      setActiveTab("goods");
+      return;
+    }
     setForm((prev) => ({
       ...prev,
       goodsName: row.goodsName,
@@ -3392,7 +3423,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                     type="button"
                     onClick={() => {
                       setReportSaved(!!form.orderReportRemarks);
-                      setIsTransferred(false);
+                      if (!useSalesBookingTransferReport) setIsTransferred(false);
                       setActiveTab("report");
                     }}
                     className="flex items-center gap-1 h-7.5 px-2.5 bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md font-bold text-[11px]"
@@ -3483,7 +3514,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                         onClick={() => {
                           setViewDropdownOpen(false);
                           setReportSaved(!!form.orderReportRemarks);
-                          setIsTransferred(false);
+                          if (!useSalesBookingTransferReport) setIsTransferred(false);
                           setActiveTab("report");
                         }}
                         className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
@@ -3577,7 +3608,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   type="button"
                   onClick={() => {
                     setReportSaved(!!form.orderReportRemarks);
-                    setIsTransferred(false);
+                    if (!useSalesBookingTransferReport) setIsTransferred(false);
                     setActiveTab("report");
                   }}
                   className="flex items-center gap-1 h-7.5 px-2.5 bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md font-bold text-[11px]"
@@ -3667,7 +3698,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       onClick={() => {
                         setViewDropdownOpen(false);
                         setReportSaved(!!form.orderReportRemarks);
-                        setIsTransferred(false);
+                        if (!useSalesBookingTransferReport) setIsTransferred(false);
                         setActiveTab("report");
                       }}
                       className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
@@ -3727,7 +3758,9 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
           )}
 
           {true ? (
-            <div className="w-full max-w-[1800px] mx-auto mt-2 animate-in fade-in duration-200">
+            <div className="w-full min-w-0 max-w-[1800px] mx-auto mt-2 animate-in fade-in duration-200"
+              dir={useSalesBookingTransferReport ? (["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr") : undefined}
+              data-sales-booking-plan={useSalesBookingTransferReport ? "b" : undefined}>
               {/* Top Dark Header Bar matching approved screenshots */}
               <div className="bg-[#0b1329] text-white px-4 sm:px-5 py-3 rounded-xl flex flex-wrap items-center justify-between gap-3 sm:gap-4 shadow-lg mb-4 border border-slate-800">
                 {/* Left: Step Title & Subtitle */}
@@ -3737,11 +3770,17 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   </div>
                   <div>
                     <h1 className="text-sm sm:text-base font-black tracking-tight text-white flex items-center gap-2">
-                      {activeTab === "booking" && "Sales Booking Order - Step 1"}
-                      {activeTab === "goods" && "Sales Booking Order - Step 2 (Goods Entry)"}
-                      {(activeTab === "shipping" || activeTab === "others") && "Sales Booking Order - Step 3 (Shipping & Payment)"}
-                      {(activeTab === "review" || activeTab === "reports_tab") && "Sales Booking Order - Step 4 (Review & Finalize)"}
-                      {(activeTab === "finalize" || activeTab === "report") && "Sales Booking Order - Step 5 (Final Voucher & Transfer)"}
+                      {useSalesBookingTransferReport ? <>
+                        <span>{t(lang, "sales.booking_order_title", "Sales Booking Order")}</span>
+                        {form.salesOrderNo && <bdi className="rounded bg-white/10 px-1.5 font-mono">{form.salesOrderNo}</bdi>}
+                        <bdi className="rounded bg-white/10 px-1.5">{SALES_BOOKING_STEPS[activeTab]} / 5</bdi>
+                      </> : <>
+                        {activeTab === "booking" && "Sales Booking Order - Step 1"}
+                        {activeTab === "goods" && "Sales Booking Order - Step 2 (Goods Entry)"}
+                        {(activeTab === "shipping" || activeTab === "others") && "Sales Booking Order - Step 3 (Shipping & Payment)"}
+                        {(activeTab === "review" || activeTab === "reports_tab") && "Sales Booking Order - Step 4 (Review & Finalize)"}
+                        {(activeTab === "finalize" || activeTab === "report") && "Sales Booking Order - Step 5 (Final Voucher & Transfer)"}
+                      </>}
                     </h1>
                     {(activeTab === "review" || activeTab === "reports_tab") && (
                       <p className="text-[11px] text-slate-400 font-medium mt-0.5">
@@ -3836,13 +3875,13 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
 
                 {/* Right: Actions */}
                 <div className="flex items-center gap-2">
-                  {SALES_BOOKING_STEPS[activeTab] <= 3 && !isTransferred && (
+                  {!useSalesBookingTransferReport && SALES_BOOKING_STEPS[activeTab] <= 3 && !isTransferred && (
                     <Button type="button" disabled={savingOrder} onClick={() => saveBookingStep()} className="bg-blue-600 text-white text-xs font-bold">
                       <Save className="h-3.5 w-3.5" />
                       {t(lang, "pb.save_draft", "Save Draft")}
                     </Button>
                   )}
-                  {(activeTab === "finalize" || activeTab === "report") ? (
+                  {(activeTab === "finalize" || activeTab === "report") ? !useSalesBookingTransferReport && (
                     <>
                       <Button
                         type="button"
@@ -3949,6 +3988,10 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 </div>
               </div>
 
+              {useSalesBookingTransferReport && <style>{`
+                [data-sales-plan-step] :is(input:not([type=checkbox]):not([type=radio]),select,button) { min-height: 44px; }
+                [data-sales-plan-step] :is(input,select,textarea,button):focus-visible { outline-offset: 2px; }
+              `}</style>}
               {/* Step 1: Sales Booking / Bill Info */}
               {activeTab === "booking" && (
                 <SalesBookingStep1
@@ -3957,6 +4000,9 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   goodsEntries={goodsEntries}
                   setGoodsEntries={setGoodsEntries}
                   lang={lang}
+                  planB={useSalesBookingTransferReport}
+                  readOnly={planBReadOnly}
+                  onSaveDraft={isTransferred || planBReadOnly || savingOrder ? undefined : () => saveBookingStep()}
                   onCurrencyChange={updateBookingCurrency}
                   currencyReadOnly={isTransferred}
                   onNext={() => {
@@ -3981,6 +4027,12 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   goodsEntries={goodsEntries}
                   setGoodsEntries={setGoodsEntries}
                   lang={lang}
+                  planB={useSalesBookingTransferReport}
+                  readOnly={planBReadOnly}
+                  onSaveDraft={isTransferred || planBReadOnly || savingOrder ? undefined : () => saveBookingStep()}
+                  orderId={savedOrderId || null}
+                  initialEditIndex={planGoodsEditIndex}
+                  onInitialEdit={() => setPlanGoodsEditIndex(null)}
                   onBack={() => setActiveTab("booking")}
                   onNext={() => saveAndOpenBookingStep("shipping")}
                   availableLots={saleLots}
@@ -3997,6 +4049,10 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   goodsEntries={goodsEntries}
                   setGoodsEntries={setGoodsEntries}
                   lang={lang}
+                  planB={useSalesBookingTransferReport}
+                  readOnly={planBReadOnly}
+                  onSaveDraft={isTransferred || planBReadOnly || savingOrder ? undefined : () => saveBookingStep()}
+                  onCurrencyChange={updateBookingCurrency}
                   onBack={() => setActiveTab("goods")}
                   onNext={() => saveAndOpenBookingStep("review")}
                   onEditItem={handleEditGoodsEntry}
@@ -4015,9 +4071,15 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   setForm={setForm}
                   goodsEntries={goodsEntries}
                   lang={lang}
+                  planB={useSalesBookingTransferReport}
+                  readOnly={planBReadOnly}
+                  savedSteps={savedBookingSteps}
+                  order={planOrderEvidence || undefined}
+                  isTransferred={isTransferred}
+                  transferConfirmation={transferredData}
                   onBack={() => setActiveTab("shipping")}
                   onNext={() => saveAndOpenBookingStep("finalize")}
-                  onSaveDraft={isTransferred || savingOrder ? undefined : () => saveBookingStep()}
+                  onSaveDraft={isTransferred || planBReadOnly || savingOrder ? undefined : () => saveBookingStep()}
                   onPrint={() => {
                     import("@/lib/reports/print-dom-fragment").then((m) => {
                       if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "purchase.print_document_btn", "Print Voucher"), { lang })) {
@@ -4044,8 +4106,11 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   setForm={setForm}
                   goodsEntries={goodsEntries}
                   lang={lang}
+                  planB={useSalesBookingTransferReport}
+                  savedSteps={savedBookingSteps}
+                  order={planOrderEvidence || undefined}
                   onBack={() => setActiveTab("review")}
-                  onSaveDraft={isTransferred || savingOrder ? undefined : () => saveBookingStep()}
+                  onSaveDraft={isTransferred || planBReadOnly || savingOrder ? undefined : () => saveBookingStep()}
                   onConfirmTransfer={useSalesBookingTransferReport ? () => handleTransfer({ stayInReport: true }) : handleTransfer}
                   transferConfirmation={transferredData}
                   useTransferReport={useSalesBookingTransferReport}
