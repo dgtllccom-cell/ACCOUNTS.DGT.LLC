@@ -749,6 +749,8 @@ export function generateReportHtml(input: {
         padding: 0 !important;
         width: 100% !important;
         height: auto !important;
+        /* 100vh minimums (screen layout) overflow the page in iOS/Safari print → a blank last page */
+        min-height: 0 !important;
       }
       .no-print-toolbar, .custom-modal-overlay { display: none !important; }
       .wrap {
@@ -757,6 +759,7 @@ export function generateReportHtml(input: {
         background: #ffffff !important;
         display: block !important;
         width: 100% !important;
+        min-height: 0 !important;
       }
       .sheet-scalable-viewport {
         transform: none !important;

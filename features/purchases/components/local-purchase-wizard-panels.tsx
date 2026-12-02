@@ -9,7 +9,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Building2, CheckCircle2, Clock, FileText, Info, Landmark, Loader2, Package, Pencil, Save, ShieldCheck, Truck, User, Wallet, X,
+  ArrowRight, Building2, CheckCircle2, Clock, Eye, FileText, Info, Landmark, Loader2, Package, Pencil, Printer, Save, ShieldCheck, Truck, User, Wallet, X,
 } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -414,6 +414,8 @@ type History = {
   generalLedger: null | { id: string; entryNo: string | null; status: string | null };
   payments: Array<{ id: string; kind: string; status: string | null; amount: number; currency: string | null; referenceNo: string | null; roznamchaEntryId: string | null; createdAt: string }>;
   loading: { shippingMode: string | null; loadingStatus: string | null; warehouseTransferStatus: string | null; exportStatus: string | null };
+  createdAt?: string | null; createdBy?: string | null;
+  voucherLines?: Array<{ side: "debit" | "credit"; serial: string | null; accountCode: string | null; accountName: string | null; narration: string | null; debit: number; credit: number; currency: string | null }>;
 };
 
 function fmtDateTime(v: string | null | undefined): string | null {
@@ -491,5 +493,274 @@ export function PostingHistoryCard({ lang, purchaseId, refreshKey, paymentHref, 
         </div>
       )}
     </PanelCard>
+  );
+}
+
+
+/**
+ * Step 5 — shown once the bill is posted. Combines both owner-approved designs (2026-12-02):
+ * A "Posted & Next" (banner, progress, references, next actions) and B "Posting Record" (bill history,
+ * the Business Roznamcha voucher lines with the balance check, Paid / Remaining / Loading tiles).
+ * Everything comes from the posting-history API (DB only): posting serials, Roznamcha DR/CR, payments, loading.
+ * Nothing here posts or changes the bill; the "next" buttons open the existing payment and loading pages.
+ */
+export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, currency, conditionLabel, payable, paymentHref, loadingHref, loadingLabel, onPrint, onViewVoucher, onBackToRegister, debitAccount, creditAccount }: {
+  lang: Lang; purchaseId: string | null; refreshKey: number; billNo: string | null; amount: number; currency: string;
+  conditionLabel: string; payable: number; paymentHref: string | null; loadingHref: string | null; loadingLabel: string;
+  onPrint: () => void; onViewVoucher: (() => void) | null; onBackToRegister: () => void;
+  /** the bill's own DR / CR accounts — shown when a Roznamcha line does not carry its account */
+  debitAccount?: { code: string | null; name: string | null }; creditAccount?: { code: string | null; name: string | null };
+}) {
+  const [data, setData] = useState<History | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    if (!purchaseId) return;
+    let alive = true;
+    setError(false);
+    fetch(`/api/erp/purchases/local-purchase/${purchaseId}/posting-history?lang=${encodeURIComponent(lang)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (alive) { if (j?.ok) setData(j.data); else setError(true); } })
+      .catch(() => { if (alive) setError(true); });
+    return () => { alive = false; };
+  }, [purchaseId, refreshKey, lang]);
+
+  // Payments are summed per currency (never mixed); the open/closed check uses the bill currency only.
+  const livePayments = (data?.payments ?? []).filter((p) => !/cancel|void|reject/i.test(String(p.status || "")));
+  const paidBy = new Map<string, number>();
+  livePayments.forEach((p) => {
+    const cur = String(p.currency || currency).toUpperCase();
+    paidBy.set(cur, (paidBy.get(cur) || 0) + Number(p.amount || 0));
+  });
+  const paid = paidBy.get(currency.toUpperCase()) || 0;
+  const paidText = paidBy.size ? Array.from(paidBy.entries()).map(([cur, n]) => `${cur} ${fmtAmount(n)}`).join(" + ") : `${currency} ${fmtAmount(0)}`;
+  const otherCurrencyPaid = Array.from(paidBy.keys()).some((cur) => cur !== currency.toUpperCase());
+  const payOpen = payable > 0 && !otherCurrencyPaid && paid + 0.005 < payable;
+  const loadStatus = data ? (data.loading.warehouseTransferStatus || data.loading.loadingStatus || data.loading.exportStatus) : null;
+  const loadOpen = !loadStatus || /pending|waiting|not/i.test(loadStatus);
+  const openCount = (payOpen ? 1 : 0) + (loadOpen ? 1 : 0);
+  const posted = data?.stage === "posted";
+  const steps: Array<{ key: string; label: string; sub: string | null; done: boolean }> = [
+    { key: "booked", label: t(lang, "lpw.s5_booked", "Booked"), sub: billNo, done: true },
+    { key: "reviewed", label: t(lang, "lpw.s5_reviewed", "Reviewed"), sub: fmtDateTime(data?.transferredForReviewAt), done: Boolean(data?.transferredForReviewAt) || posted },
+    { key: "posted", label: t(lang, "lpw.posted", "Posted"), sub: fmtDateTime(data?.postedAt), done: posted },
+    { key: "next", label: t(lang, "lpw.s5_pay_load", "Pay & Load"), sub: openCount ? `${openCount} ${t(lang, "lpw.s5_open_items", "open items")}` : t(lang, "lpw.s5_all_done", "All done"), done: openCount === 0 },
+  ];
+  const ref = (label: string, value: string | null | undefined, tone?: "dr" | "cr") => (
+    <div className={cn("rounded-xl border px-3 py-2",
+      tone === "dr" ? "border-blue-200 bg-blue-50/70 dark:border-blue-900 dark:bg-blue-950/30"
+      : tone === "cr" ? "border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/30"
+      : "border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900")}>
+      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="break-all font-mono text-[12.5px] font-extrabold text-slate-900 dark:text-white">{value || "—"}</div>
+    </div>
+  );
+  const money = (n: number) => `${currency} ${fmtAmount(n)}`;
+  const lines = (data?.voucherLines ?? []).map((l) => {
+    const own = l.side === "credit" ? creditAccount : debitAccount;
+    return l.accountCode || !own?.code ? l : { ...l, accountCode: own.code, accountName: l.accountName || own.name };
+  });
+  const voucherCurrency = String(lines.find((l) => l.currency)?.currency || data?.roznamcha?.currency || currency).toUpperCase();
+  const drTotal = lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0);
+  const crTotal = lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0);
+  const balanced = lines.length > 0 && Math.abs(drTotal - crTotal) < 0.005;
+  const historyItems: Array<{ key: string; label: string; sub: string | null; done: boolean }> = [
+    { key: "draft", label: t(lang, "lpw.s5_draft_saved", "Draft saved"), sub: [fmtDateTime(data?.createdAt), data?.createdBy].filter(Boolean).join(" · ") || null, done: true },
+    { key: "review", label: t(lang, "lpw.transferred_review", "Transferred for review"), sub: [fmtDateTime(data?.transferredForReviewAt), data?.transferredBy].filter(Boolean).join(" · ") || null, done: Boolean(data?.transferredForReviewAt) || posted },
+    { key: "posted", label: t(lang, "lpw.s5_posted_roz", "Posted to Business Roznamcha"), sub: [fmtDateTime(data?.postedAt), data?.postedBy, [data?.roznamcha?.debitSerial, data?.roznamcha?.creditSerial].filter(Boolean).join(" / ")].filter(Boolean).join(" · ") || null, done: posted },
+    { key: "pay", label: t(lang, "lpw.s5_payment", "Payment"), sub: `${t(lang, "lpw.s5_paid", "Paid")} ${paidText}`, done: !payOpen && !otherCurrencyPaid },
+    { key: "load", label: t(lang, "lpw.s5_loading", "Loading"), sub: loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading"), done: !loadOpen },
+  ];
+  const btn = "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-extrabold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
+
+  return (
+    <div className="space-y-3" data-testid="lpw-step5" data-stage={data?.stage ?? (error ? "error" : "loading")}>
+      <div className={cn("flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3",
+        posted ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30" : "border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30")}>
+        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white", posted ? "bg-emerald-600" : "bg-amber-500")}>
+          {posted ? <CheckCircle2 className="h-6 w-6" /> : data || error ? <Clock className="h-6 w-6" /> : <Loader2 className="h-6 w-6 animate-spin" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-black text-slate-900 dark:text-white">
+            {posted ? t(lang, "lpw.posted_ok", "Transferred and posted to Business Roznamcha.")
+              : error ? t(lang, "lpw.history_error", "The posting history could not be loaded.")
+              : t(lang, "lpw.awaiting_posting", "Awaiting Posting")}
+          </div>
+          <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
+            <span className="font-mono font-bold">{billNo || "—"}</span>
+            {data?.postedAt ? <> · {fmtDateTime(data.postedAt)}</> : null}
+            {data?.postedBy ? <> · {data.postedBy}</> : null}
+            {posted ? <> · {t(lang, "lpw.s5_locked", "posted once, transfer locked")}</> : null}
+          </div>
+        </div>
+        <div className="text-end">
+          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.total_amount", "Total Amount")}</div>
+          <div dir="ltr" className="text-[20px] font-black tabular-nums text-slate-900 dark:text-white">{money(amount)}</div>
+          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10.5px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-200">{conditionLabel}</span>
+        </div>
+      </div>
+
+      <ol className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-950" data-testid="lpw-step5-progress">
+        {steps.map((st) => (
+          <li key={st.key} className="flex items-start gap-2" data-done={st.done ? "1" : "0"}>
+            {st.done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />}
+            <div className="min-w-0">
+              <div className="text-[12px] font-extrabold text-slate-800 dark:text-slate-100">{st.label}</div>
+              <div className="truncate text-[10.5px] text-slate-500">{st.sub || "—"}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      {/* Design B — Posting Record: bill history + the Business Roznamcha voucher exactly as posted */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <PanelCard testId="lpw-step5-history" accent="blue" icon={<Clock className="h-3.5 w-3.5" />} title={t(lang, "lpw.s5_bill_history", "Bill History")}>
+          <ol className="space-y-2.5 pt-1">
+            {historyItems.map((h) => (
+              <li key={h.key} className="flex gap-2" data-done={h.done ? "1" : "0"}>
+                <span className={cn("mt-1 h-3 w-3 shrink-0 rounded-full border-2", h.done ? "border-emerald-500 bg-emerald-500" : "border-amber-500 bg-white dark:bg-slate-950")} />
+                <div className="min-w-0">
+                  <div className="text-[12px] font-extrabold text-slate-900 dark:text-white">{h.label}</div>
+                  <div className="break-words text-[10.5px] text-slate-500">{h.sub || "—"}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {posted ? (
+            <p className="mt-2 flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+              <ShieldCheck className="h-3.5 w-3.5" /> {t(lang, "lpw.duplicate_guard", "Posted once. Transfer is locked to prevent duplicate posting.")}
+            </p>
+          ) : null}
+        </PanelCard>
+
+        <section data-testid="lpw-step5-voucher-card" className="rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_1px_0_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-slate-800 pb-2 dark:border-slate-300">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t(lang, "lpw.s5_voucher", "Business Roznamcha Voucher")}</div>
+              <div className="break-all font-mono text-[14px] font-black text-slate-900 dark:text-white">{data?.roznamcha?.voucherNo || data?.roznamcha?.journalNo || billNo || "—"}</div>
+              <div className="text-[10.5px] text-slate-500">{fmtDateTime(data?.postedAt) || "—"}</div>
+            </div>
+            {posted ? <span className="-rotate-3 rounded-lg border-2 border-emerald-700 px-2 py-0.5 text-[12px] font-black uppercase tracking-widest text-emerald-700">{t(lang, "lpw.posted", "Posted")}</span> : null}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-[11.5px]" data-testid="lpw-step5-voucher-table">
+              <thead>
+                <tr className="bg-slate-50 text-[10px] uppercase text-slate-500 dark:bg-slate-900">
+                  <th className="px-2 py-1.5 text-start">{t(lang, "lpw.s5_serial", "Serial")}</th>
+                  <th className="px-2 py-1.5 text-start">{t(lang, "lpw.s5_account", "Account")}</th>
+                  <th className="px-2 py-1.5 text-start">{t(lang, "lpw.s5_narration", "Narration")}</th>
+                  <th className="px-2 py-1.5 text-end">{t(lang, "lpw.s5_debit", "Debit")} ({voucherCurrency})</th>
+                  <th className="px-2 py-1.5 text-end">{t(lang, "lpw.s5_credit", "Credit")} ({voucherCurrency})</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.length ? lines.map((l, i) => (
+                  <tr key={i} className="border-b border-slate-100 align-top dark:border-slate-800">
+                    <td className="px-2 py-1.5 font-mono">
+                      {data?.roznamcha?.path && l.serial ? <Link href={data.roznamcha.path} className="text-blue-700 underline underline-offset-2">{l.serial}</Link> : (l.serial || "—")}
+                    </td>
+                    <td className="px-2 py-1.5"><div className="font-bold text-slate-900 dark:text-white">{l.accountCode || "—"}</div><div className="text-[10.5px] text-slate-500">{l.accountName || ""}</div></td>
+                    <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300">{l.narration || "—"}</td>
+                    <td dir="ltr" className="px-2 py-1.5 text-end font-bold tabular-nums">{l.debit ? fmtAmount(l.debit) : "—"}</td>
+                    <td dir="ltr" className="px-2 py-1.5 text-end font-bold tabular-nums">{l.credit ? fmtAmount(l.credit) : "—"}</td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan={5} className="px-2 py-3 text-center text-slate-500">{data ? t(lang, "lpw.s5_no_lines", "No voucher lines yet") : <Loader2 className="mx-auto h-4 w-4 animate-spin" />}</td></tr>
+                )}
+              </tbody>
+              {lines.length ? (
+                <tfoot>
+                  <tr className="border-t-2 border-slate-800 font-black dark:border-slate-300" data-testid="lpw-step5-balance" data-balanced={balanced ? "1" : "0"}>
+                    <td colSpan={3} className={cn("px-2 py-1.5", balanced ? "text-emerald-700" : "text-rose-700")}>{balanced ? t(lang, "lpw.s5_balanced", "Balanced") : t(lang, "lpw.s5_not_balanced", "Not balanced")}</td>
+                    <td dir="ltr" className="px-2 py-1.5 text-end tabular-nums">{fmtAmount(drTotal)}</td>
+                    <td dir="ltr" className="px-2 py-1.5 text-end tabular-nums">{fmtAmount(crTotal)}</td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="lpw-step5-tiles">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_paid", "Paid")}</div>
+          <div dir="ltr" className="text-[18px] font-black tabular-nums text-slate-900 dark:text-white">{paidText}</div>
+          <div className="text-[10.5px] text-slate-500"><span dir="ltr">/ {money(payable)}</span></div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_remaining", "Remaining")}</div>
+          <div dir="ltr" className={cn("text-[18px] font-black tabular-nums", payOpen ? "text-rose-600" : "text-emerald-700")}>{otherCurrencyPaid ? "—" : money(Math.max(0, payable - paid))}</div>
+          <div className="text-[10.5px] text-slate-500">{conditionLabel}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_loading", "Loading")}</div>
+          <div className="text-[15px] font-black text-slate-900 dark:text-white">{loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading")}</div>
+          <div className="text-[10.5px] text-slate-500">{loadingLabel}</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <PanelCard testId="lpw-step5-refs" accent="violet" icon={<Landmark className="h-3.5 w-3.5" />} title={t(lang, "lpw.s5_refs", "Posting References")}
+          right={data?.roznamcha?.path ? <Link href={data.roznamcha.path} className="text-[11px] font-bold text-blue-700 underline underline-offset-2" data-testid="lpw-step5-roz-link">{t(lang, "lpw.s5_open_roz", "Open Roznamcha entry")}</Link> : null}>
+          <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
+            {ref(t(lang, "lpw.s5_global_serial", "Global Serial"), data?.roznamcha?.superAdminSerial)}
+            {ref(t(lang, "lpw.s5_country_serial", "Country Serial"), data?.bookingSerials?.country)}
+            {ref(t(lang, "lpw.s5_branch_serial", "Branch Serial"), data?.bookingSerials?.branch)}
+            {ref(t(lang, "lpw.roz_dr_serial", "Roznamcha DR Serial"), data?.roznamcha?.debitSerial, "dr")}
+            {ref(t(lang, "lpw.roz_cr_serial", "Roznamcha CR Serial"), data?.roznamcha?.creditSerial, "cr")}
+            {ref(t(lang, "lpw.gl_reference", "General Ledger Ref."), data?.generalLedger?.entryNo || data?.roznamcha?.journalNo || data?.roznamcha?.voucherNo)}
+          </div>
+        </PanelCard>
+
+        <PanelCard testId="lpw-step5-next" accent="emerald" icon={<ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />} title={t(lang, "lpw.s5_next", "What happens next")}
+          right={<span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-bold text-amber-700">{openCount} {t(lang, "lpw.s5_open", "open")}</span>}>
+          <div className="space-y-2 pt-1">
+            <div data-testid="lpw-step5-pay" data-open={payOpen ? "1" : "0"} className={cn("flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2",
+              payOpen ? "border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30" : "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30")}>
+              <Wallet className="h-4 w-4 shrink-0 text-slate-500" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[12.5px] font-extrabold text-slate-900 dark:text-white">{t(lang, "lpw.s5_payment", "Payment")} — <span dir="ltr">{money(payable)}</span></div>
+                <div className="text-[10.5px] text-slate-500">
+                  <span dir="ltr">{t(lang, "lpw.s5_paid", "Paid")} {paidText}</span> · {otherCurrencyPaid ? t(lang, "lpw.s5_pay_check", "check the payment page") : payOpen ? t(lang, "lpw.s5_pay_open", "not fully paid yet") : t(lang, "lpw.s5_pay_done", "paid")}
+                </div>
+              </div>
+              {paymentHref ? (
+                <Link href={paymentHref} data-testid="lpw-step5-pay-btn" className={cn("inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3 text-[12px] font-extrabold",
+                  payOpen ? "bg-teal-700 text-white hover:bg-teal-800" : "border border-slate-300 text-slate-700 dark:text-slate-200")}>
+                  {payOpen ? t(lang, "lpw.s5_pay_now", "Pay now") : t(lang, "lpw.open_payment", "Open payment")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                </Link>
+              ) : null}
+            </div>
+            <div data-testid="lpw-step5-load" data-open={loadOpen ? "1" : "0"} className={cn("flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2",
+              loadOpen ? "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950" : "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30")}>
+              <Truck className="h-4 w-4 shrink-0 text-slate-500" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[12.5px] font-extrabold text-slate-900 dark:text-white">{loadingLabel}</div>
+                <div className="text-[10.5px] text-slate-500">{loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading")}</div>
+              </div>
+              {loadingHref ? (
+                <Link href={loadingHref} data-testid="lpw-step5-load-btn" className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-300 px-3 text-[12px] font-extrabold text-slate-700 hover:bg-slate-50 dark:text-slate-200">
+                  {t(lang, "lpw.s5_open_loading", "Open loading")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        </PanelCard>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onPrint} data-testid="lpw-step5-print" className={btn}>
+          <Printer className="h-4 w-4" /> {t(lang, "lpw.print_pdf", "Print / PDF")}
+        </button>
+        {onViewVoucher ? (
+          <button type="button" onClick={onViewVoucher} data-testid="lpw-step5-voucher" className={btn}>
+            <Eye className="h-4 w-4" /> {t(lang, "lpw.view_voucher", "View Voucher")}
+          </button>
+        ) : null}
+        <button type="button" onClick={onBackToRegister} data-testid="lpw-step5-register" className="ms-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-[12px] font-extrabold text-white hover:bg-blue-800">
+          {t(lang, "lpw.s5_back_register", "Back to register")}
+        </button>
+      </div>
+    </div>
   );
 }

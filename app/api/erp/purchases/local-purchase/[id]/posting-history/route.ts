@@ -42,8 +42,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
                 from public.roznamcha_entries where id = ${p.roznamcha_entry_id}::uuid and deleted_at is null`
           : Promise.resolve([] as any[]),
         p.roznamcha_entry_id
-          ? sql`select payment_entry_type, entry_serial_number, debit::float8 as debit, credit::float8 as credit, currency
-                from public.roznamcha_lines where roznamcha_entry_id = ${p.roznamcha_entry_id}::uuid order by id`
+          ? sql`select rl.payment_entry_type, rl.entry_serial_number, rl.debit::float8 as debit, rl.credit::float8 as credit, rl.currency,
+                       rl.description, coalesce(ea.code, rl.account_number) as account_code, ea.id as account_id, ea.name as account_name
+                from public.roznamcha_lines rl
+                left join public.enterprise_accounts ea on ea.id = rl.enterprise_account_id
+                where rl.roznamcha_entry_id = ${p.roznamcha_entry_id}::uuid order by rl.id`
           : Promise.resolve([] as any[]),
         p.journal_entry_id
           ? sql`select id, entry_no, status, posted_at from public.journal_entries where id = ${p.journal_entry_id}::uuid`
@@ -66,6 +69,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       // User names follow the viewer's language (approved record translations); the raw name is the fallback.
       const names = await localizeRecordNames<any>(rawNames as any[], "profiles", "full_name", lang).catch(() => rawNames);
       const nameOf = (uid: unknown) => (uid ? (names.find((n: any) => n.id === uid)?.full_name ?? null) : null);
+
+      // Voucher lines (Step 5 "Posting Record"): account names follow the viewer's language.
+      const accountRows = lineRows.filter((l: any) => l.account_id).map((l: any) => ({ id: l.account_id, name: l.account_name }));
+      const accountNames = accountRows.length
+        ? await localizeRecordNames<any>(accountRows as any[], "enterprise_accounts", "name", lang).catch(() => accountRows)
+        : [];
+      const accountNameOf = (aid: unknown, raw: unknown) => (aid ? (accountNames.find((a: any) => a.id === aid)?.name ?? raw ?? null) : (raw ?? null));
 
       const roznamchaPath = entry
         ? `/dashboard/roznamcha/${entry.type === "super_admin" ? "super-admin" : entry.type === "country" ? "country" : "branch"}?entryId=${entry.id}`
@@ -94,6 +104,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
               amount: debitLine ? Number(debitLine.debit) : null, currency: debitLine?.currency ?? null,
             }
           : null,
+        voucherLines: lineRows.map((l: any) => ({
+          side: String(l.payment_entry_type) === "credit" || (Number(l.credit) > 0 && !(Number(l.debit) > 0)) ? "credit" : "debit",
+          serial: l.entry_serial_number ?? null, accountCode: l.account_code ?? null, accountName: accountNameOf(l.account_id, l.account_name),
+          narration: l.description ?? null, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, currency: l.currency ?? null,
+        })),
         generalLedger: journal ? { id: journal.id, entryNo: journal.entry_no, status: journal.status, postedAt: journal.posted_at } : null,
         payments: paymentRows.map((r: any) => ({
           id: r.id, kind: r.kind, status: r.status, amount: r.amount, currency: r.currency_code, referenceNo: r.reference_no,

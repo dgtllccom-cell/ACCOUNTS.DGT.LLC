@@ -40,6 +40,14 @@ describe("Purchase Booking Order sheet", () => {
     expect(html).toContain("United Arab Emirates / Dubai City Branch");
   });
 
+  it("without an explicit choice the print follows the mode saved on the booking", () => {
+    const saved = { ...AE0006, form_data: { ...AE0006.form_data, form: { ...AE0006.form_data.form, printCurrencyMode: "final" } } };
+    const html = buildPurchaseBookingOrderSheetHtml(saved, { lang: "en" });
+    expect(html).toContain("FINAL CURRENCY ONLY");
+    expect(html).not.toContain("193,375.00");
+    expect(buildPurchaseBookingOrderSheetHtml(saved, { lang: "en", currencyMode: "full" })).toContain("193,375.00");
+  });
+
   it("translates the sheet labels (Urdu) and keeps the data as saved", () => {
     const html = buildPurchaseBookingOrderSheetHtml(AE0006, { lang: "ur", currencyMode: "full" });
     expect(html).toContain("مقدار کی رپورٹ");

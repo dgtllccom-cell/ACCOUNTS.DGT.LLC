@@ -1714,7 +1714,7 @@ export function PurchaseBookingJournalReportView({
   const isRtl = ["ur", "ar", "fa", "ps"].includes(activeLang);
   const tt = (k: string, f: string) => t(activeLang, ("pbjr." + k) as never, f);
   // Purchase Booking Order print — reads the saved booking, scoped to the printing user (Super Admin / country / branch).
-  const printBookingSheet = (id: string, currencyMode: BookingCurrencyMode) => {
+  const printBookingSheet = (id: string, currencyMode?: BookingCurrencyMode) => {
     void printPurchaseBookingOrderById(id, {
       lang: activeLang,
       currencyMode,
@@ -2982,8 +2982,14 @@ export function PurchaseBookingJournalReportView({
                             onEdit={() => {
                               router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(report.id)}&purchaseOrderNo=${encodeURIComponent(report.purchaseBookingOrderNumber)}`);
                             }}
-                            onPrint={() => { printBookingSheet(report.id, "full"); }}
+                            onPrint={() => { printBookingSheet(report.id); }}
                             customItems={[
+                              {
+                                key: "print-full-currency",
+                                label: translateHeader(activeLang, "PRINT (FULL CURRENCY)"),
+                                icon: <Printer className="h-4 w-4 text-indigo-600" />,
+                                onClick: () => printBookingSheet(report.id, "full"),
+                              },
                               {
                                 key: "print-final-currency",
                                 label: translateHeader(activeLang, "PRINT (FINAL CURRENCY)"),
@@ -3283,8 +3289,14 @@ export function PurchaseBookingJournalReportView({
                         onEdit={() => {
                           router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(report.id)}&purchaseOrderNo=${encodeURIComponent(report.purchaseBookingOrderNumber)}`);
                         }}
-                        onPrint={() => { printBookingSheet(report.id, "full"); }}
+                        onPrint={() => { printBookingSheet(report.id); }}
                         customItems={[
+                          {
+                            key: "print-full-currency",
+                            label: translateHeader(activeLang, "PRINT (FULL CURRENCY)"),
+                            icon: <Printer className="h-4 w-4 text-indigo-600" />,
+                            onClick: () => printBookingSheet(report.id, "full"),
+                          },
                           {
                             key: "print-final-currency",
                             label: translateHeader(activeLang, "PRINT (FINAL CURRENCY)"),
