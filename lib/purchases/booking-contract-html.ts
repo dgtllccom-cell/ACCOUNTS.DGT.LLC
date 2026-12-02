@@ -6,8 +6,7 @@
  *                                         Step 3 Payment & Settlement · Step 4 Journal Narration ·
  *                                         Declaration & Acceptance · signatures
  *
- * Pure: (BookingReportData + company branding + language) → one self-contained HTML document. The same string is
- * is rendered in either responsive View (iframe) or fixed-A4 Print/PDF mode, using the same record and layout.
+ * Pure: render the same saved record and branding as either responsive View or an exact two-page A4 document.
  *
  * Nothing is invented: the company header comes from the branding profile (country / branch), every other value from
  * the saved bill. A missing value prints "—"; a terms row or header line with no saved value is left out.
@@ -144,6 +143,7 @@ table{border-collapse:collapse;width:100%}
 .p2 .sig td{padding:1px 8px}.p2 .stampbox{height:72px}.p2 .decl{padding:5px 14px;font-size:12px}.p2 .hdr{padding-bottom:4px}
 ${lang === "ur" ? ".p2{font-size:11.5px}.p2 .rem p{line-height:1.6}.p2 .kv td,.p2 .sig td{line-height:1.4;padding-top:1px;padding-bottom:1px}.p2 .rem h4{font-size:12px;padding:1px 10px;line-height:1.7}.p2 .rem p{min-height:30px;padding:3px 10px}.p2 .narr p{min-height:60px}.p2 .stampbox{height:64px}.p2 .decl{line-height:1.75;padding:4px 14px}.p2 .strip small{line-height:1.6}.p2 .title{padding:4px 20px}" : ""}
 @media print{html,body{background:#fff}.page{margin:0}}
+@media screen{html[data-erp-fixed-a4-pages]{overflow-y:auto}}
 ${responsive ? `@media screen and (max-width: 800px){
   html,body{background:#fff}
   .page{width:100%;min-height:0;margin:0;padding:16px 12px;overflow:visible}
@@ -271,7 +271,7 @@ export function renderBookingContractHtml(
   if (quality.length) termsRows.push([L("quality_packing", "Quality & Packing"), quality.map((x) => `<bdi>${esc(x)}</bdi>`).join(" — ")]);
 
   const page1 = `
-  <section class="page" data-page="1">${corners}${watermark}
+  <section class="page" data-erp-fixed-a4-page data-page="1">${corners}${watermark}
     ${header}
     ${titleBar(L("title_contract", "Purchase Contract"), 1)}
     <div class="grid2 z">
@@ -322,7 +322,7 @@ export function renderBookingContractHtml(
   const m = (n: number | null, c: string, d = 2) => (n === null ? DASH : ltr(`${esc(c)} ${money(n, d)}`));
 
   const page2 = `
-  <section class="page p2" data-page="2">${corners}${watermark}
+  <section class="page p2" data-erp-fixed-a4-page data-page="2">${corners}${watermark}
     ${header}
     ${titleBar(L("title_annexure", "Contract Report & Annexure"), 2)}
     <div class="strip z">
@@ -382,7 +382,7 @@ export function renderBookingContractHtml(
 
   const title = `${L("title_contract", "Purchase Contract")}${data.bookingNo ? ` — ${data.bookingNo}` : ""}`;
   return `<!doctype html>
-<html lang="${esc(lang)}" dir="${isRtl ? "rtl" : "ltr"}">
+<html lang="${esc(lang)}" dir="${isRtl ? "rtl" : "ltr"}"${options.responsive ? "" : ' data-erp-fixed-a4-pages="2"'}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${css(isRtl, lang, options.responsive === true)}</style></head>
 <body>${page1}${page2}</body>
 </html>`;
