@@ -2,7 +2,9 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { SalesBookingStep2 } from "@/features/sales/components/sales-booking-step2";
+// @ts-expect-error The booking wizard uses JS components excluded from this TypeScript project.
 import { SalesBookingStep5 } from "@/features/sales/components/sales-booking-step5.jsx";
+// @ts-expect-error The booking wizard uses JS components excluded from this TypeScript project.
 import { salesPlanLabel } from "@/features/sales/components/sales-booking-plan-b.jsx";
 import { salesBookingReadiness, salesBookingTotals, salesGoodsLineAmount, salesLotBalance } from "@/lib/sales/plan-b";
 
