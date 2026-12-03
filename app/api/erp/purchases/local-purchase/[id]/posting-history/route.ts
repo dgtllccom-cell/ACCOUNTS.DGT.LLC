@@ -53,7 +53,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           : Promise.resolve([] as any[]),
         sql`select id, kind, status, amount::float8 as amount, currency_code, reference_no, roznamcha_entry_id, created_at, created_by
             from public.purchase_order_payments
-            where local_purchase_id = ${id}::uuid and coalesce(status, '') <> 'cancelled'
+            where local_purchase_id = ${id}::uuid and coalesce(status::text, '') <> 'cancelled'
             order by created_at desc limit 5`.catch(() => [] as any[]),
       ]);
       const entry = entryRows[0] ?? null;
