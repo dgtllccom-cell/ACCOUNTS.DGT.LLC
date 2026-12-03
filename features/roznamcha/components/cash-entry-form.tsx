@@ -4890,7 +4890,7 @@ export function CashEntryForm({
           3. Serial & Date Information (Highlighted Current Branch Entry Serial)
           4. Exchange Rate (USD Base) (Connected to Daily Exchange Rate module)
       ============================================================ */}
-      {showFormSection && (
+      {showFormSection && isSuperAdmin && (
         <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
 
           {/* ════════ CARD 1: SUPER ADMIN – USD POSITION ════════ */}
@@ -5314,6 +5314,167 @@ export function CashEntryForm({
             </button>
           </div>
 
+        </div>
+      )}
+
+      {/* ════════ COUNTRY ADMIN CARDS (prototype r4): Country Position + Branch-Wise Position — own currency, no USD ════════ */}
+      {showFormSection && isCountryAdmin && (
+        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
+          {/* Country Position (own currency) */}
+          <div className="xl:col-span-1 flex flex-col rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+            <div className="flex items-center gap-3 mb-3.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400">{branchCurrency}</span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.country_position", "Country Position")}{selectedCountry?.name ? ` – ${selectedCountry.name}` : ""}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.all_branches_in_country", "All branches in your country")} · {branchCurrency}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5 flex-1 items-stretch">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50/60 px-2 py-3.5 text-center dark:border-emerald-900/50 dark:bg-emerald-950/25">
+                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100/80 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-400"><ArrowUp className="h-3.5 w-3.5 stroke-[2.5]" /></span>
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("cj.totalCredit", "Total Credit")}</span>
+                <span className="mt-1 font-mono text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit)}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+              </div>
+              <div className="flex flex-col items-center justify-center rounded-xl border border-rose-100 bg-rose-50/60 px-2 py-3.5 text-center dark:border-rose-900/50 dark:bg-rose-950/25">
+                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-100/80 text-rose-600 dark:bg-rose-900/60 dark:text-rose-400"><ArrowDown className="h-3.5 w-3.5 stroke-[2.5]" /></span>
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("cj.totalDebit", "Total Debit")}</span>
+                <span className="mt-1 font-mono text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalDebit)}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+              </div>
+              <div className="flex flex-col items-center justify-center rounded-xl border border-blue-100 bg-blue-50/60 px-2 py-3.5 text-center dark:border-blue-900/50 dark:bg-blue-950/25">
+                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-400"><Equal className="h-3.5 w-3.5 stroke-[2.5]" /></span>
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("lgr.balance", "Balance")}</span>
+                <span className="mt-1 font-mono text-sm sm:text-base font-black text-blue-600 dark:text-blue-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit - recentEntriesSummary.totalDebit)}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+              </div>
+            </div>
+          </div>
+          {/* Branch-Wise Position */}
+          <div className="xl:col-span-2 flex flex-col rounded-2xl border border-purple-100 bg-gradient-to-b from-purple-50/35 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+            <div className="flex items-center gap-3 mb-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100/90 text-purple-600 shrink-0 dark:bg-purple-950 dark:text-purple-400"><Globe2 className="h-5 w-5" /></span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.branch_wise_position", "Branch-Wise Position")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.credit_debit_balance_per_branch", "Credit / Debit / Balance per branch")} · {branchCurrency}</p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800">
+                    <th className="text-start font-bold pb-1.5">{tr("lgr.branch", "Branch")}</th>
+                    <th className="text-end font-bold pb-1.5">{tr("lgr.credit", "Credit")}</th>
+                    <th className="text-end font-bold pb-1.5">{tr("lgr.debit", "Debit")}</th>
+                    <th className="text-end font-bold pb-1.5">{tr("lgr.balance", "Balance")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const row = countryPositionRows.find((c) => c.countryId === countryId) || countryPositionRows[0];
+                    const branches = (row?.branches ?? []) as Array<{ branchName: string; branchCode?: string; totalCredit: number; totalDebit: number; balance: number }>;
+                    const tot = branches.reduce((a, b) => ({ c: a.c + (b.totalCredit || 0), d: a.d + (b.totalDebit || 0), b: a.b + (b.balance || 0) }), { c: 0, d: 0, b: 0 });
+                    if (branches.length === 0) {
+                      return <tr><td colSpan={4} className="py-6 text-center text-slate-400">{t(lang, "roz2.no_branch_rows", "No branch activity for the selected day.")}</td></tr>;
+                    }
+                    return (
+                      <>
+                        {branches.map((b, k) => (
+                          <tr key={k} className="border-b border-slate-100 dark:border-slate-800/70">
+                            <td className="py-1.5 pe-2 font-bold text-slate-800 dark:text-slate-200">{b.branchCode ? <span className="font-mono text-[11px] text-slate-400 me-1">{b.branchCode}</span> : null}<bdi dir="auto">{b.branchName}</bdi></td>
+                            <td className="py-1.5 text-end font-semibold text-emerald-600 dark:text-emerald-400">{fmtAmount(b.totalCredit)}</td>
+                            <td className="py-1.5 text-end font-semibold text-rose-500">{fmtAmount(b.totalDebit)}</td>
+                            <td className="py-1.5 text-end font-black text-slate-900 dark:text-slate-100">{fmtAmount(b.balance)}</td>
+                          </tr>
+                        ))}
+                        <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-black">
+                          <td className="py-1.5 pe-2 text-slate-900 dark:text-slate-100">{t(lang, "roz2.all_branches", "All branches")}</td>
+                          <td className="py-1.5 text-end text-emerald-600 dark:text-emerald-400">{fmtAmount(tot.c)}</td>
+                          <td className="py-1.5 text-end text-rose-500">{fmtAmount(tot.d)}</td>
+                          <td className="py-1.5 text-end text-slate-900 dark:text-slate-100">{fmtAmount(tot.b)}</td>
+                        </tr>
+                      </>
+                    );
+                  })()}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════ BRANCH ADMIN CARDS (prototype r5): Branch Position + Branch Details + User Details — own currency, no USD ════════ */}
+      {showFormSection && !isSuperAdmin && !isCountryAdmin && (
+        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+          {/* Branch Position */}
+          <div className="flex flex-col rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+            <div className="flex items-center gap-3 mb-3.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400">{branchCurrency}</span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.branch_position", "Branch Position – Today")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{entryDate} · {branchCurrency}</p>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2.5 flex-1">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/25">
+                <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100/80 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-400"><ArrowUp className="h-3.5 w-3.5 stroke-[2.5]" /></span>{tr("cj.totalCredit", "Total Credit")}</span>
+                <span className="font-mono text-base font-black text-emerald-600 dark:text-emerald-400" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit)}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-3 dark:border-rose-900/50 dark:bg-rose-950/25">
+                <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-100/80 text-rose-600 dark:bg-rose-900/60 dark:text-rose-400"><ArrowDown className="h-3.5 w-3.5 stroke-[2.5]" /></span>{tr("cj.totalDebit", "Total Debit")}</span>
+                <span className="font-mono text-base font-black text-rose-600 dark:text-rose-400" dir="ltr">{fmtAmount(recentEntriesSummary.totalDebit)}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-3 dark:border-blue-900/50 dark:bg-blue-950/25">
+                <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-400"><Equal className="h-3.5 w-3.5 stroke-[2.5]" /></span>{t(lang, "roz2.balance_difference", "Balance Difference (Credit − Debit)")}</span>
+                <span className="font-mono text-base font-black text-blue-600 dark:text-blue-400" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit - recentEntriesSummary.totalDebit)}</span>
+              </div>
+            </div>
+          </div>
+          {/* Branch Details */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-3 mb-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 shrink-0 dark:bg-slate-800 dark:text-slate-300"><Globe2 className="h-5 w-5" /></span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{t(lang, "roz2.branch_details", "Branch Details")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.your_branch_info", "Your branch information")}</p>
+              </div>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_name", "Branch Name")}</span><span className="font-bold text-slate-800 dark:text-slate-200 text-end truncate"><bdi dir="auto">{(selectedCityBranch as any)?.branch_name || (selectedCityBranch as any)?.name || (selectedMainBranch as any)?.name || "—"}</bdi></span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_code", "Branch Code")}</span><span className="font-mono font-bold text-slate-700 dark:text-slate-300"><bdi dir="ltr">{(selectedCityBranch as any)?.code || (selectedMainBranch as any)?.code || "—"}</bdi></span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("lgr.country", "Country")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end"><bdi dir="auto">{selectedCountry?.name || "—"}</bdi></span></div>
+              {((selectedCityBranch as any)?.city_name) ? (
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.city", "City")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end"><bdi dir="auto">{(selectedCityBranch as any).city_name}</bdi></span></div>
+              ) : null}
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_currency", "Branch Currency")}</span><span className="font-bold text-slate-700 dark:text-slate-300">{branchCurrency}</span></div>
+              {((selectedCityBranch as any)?.address) ? (
+                <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800"><span className="text-slate-400 font-medium shrink-0">{t(lang, "roz2.address", "Address")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] truncate">{(selectedCityBranch as any).address}</span></div>
+              ) : null}
+            </div>
+          </div>
+          {/* User Details (viewer's own real profile; only fields that exist) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-3 mb-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 shrink-0 dark:bg-slate-800 dark:text-slate-300"><Users className="h-5 w-5" /></span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{t(lang, "roz2.user_details", "User Details")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.your_login_profile", "Your login and profile")}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 mb-2.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-sm font-black text-white">{((session?.user?.fullName || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase()}</span>
+              <div className="min-w-0">
+                <div className="font-black text-slate-900 dark:text-slate-100 text-sm truncate"><bdi dir="auto">{session?.user?.fullName || "—"}</bdi></div>
+                <div className="text-[11px] font-semibold text-slate-400 truncate">{userRoleLabel}</div>
+              </div>
+            </div>
+            <div className="space-y-1.5 text-xs border-t border-slate-100 pt-2 dark:border-slate-800">
+              {session?.user?.email ? (
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.email", "Email")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-[11px] truncate">{session.user.email}</span></div>
+              ) : null}
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.role", "Role")}</span><span className="font-semibold text-slate-700 dark:text-slate-300">{userRoleLabel}</span></div>
+            </div>
+          </div>
         </div>
       )}
 
