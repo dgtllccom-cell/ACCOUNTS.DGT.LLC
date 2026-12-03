@@ -1,7 +1,7 @@
 import { convertedSalesAmount, getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { NextRequest } from "next/server";
 import { issueForSalesOrder } from "@/lib/services/stock-journal-service";
-import { assertReservationsReady, usesManagedLots } from "@/lib/sales/managed-lot-sales";
+import { assertManagedSaleTransferStock, assertReservationsReady, usesManagedLots } from "@/lib/sales/managed-lot-sales";
 import { finalizeSaleStock } from "@/lib/services/goods-transfer-service";
 import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
@@ -322,7 +322,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
     // Managed lots: the full quantity must be reserved BEFORE any money is posted, so a short reservation
     // fails cleanly instead of posting a sale whose stock cannot be deducted.
-    await assertReservationsReady(params.id, formData);
+    assertManagedSaleTransferStock(formData, localPosting);
 
     const goodsAuditRemark = buildSalesGoodsAuditRemark(orderRow, referenceNo);
     const postingNarration = [
@@ -377,6 +377,17 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     // order status are written together or not at all. A stock refusal posts nothing; a posting refusal moves no stock.
     const core = await withLocalPg((db) => db.begin(async (tx: any) => {
       const pg = (fn: (sql: any) => Promise<any>) => fn(tx);
+      const [reservedOrder] = await tx`
+        select form_data from public.sales_orders where id = ${params.id}::uuid and deleted_at is null for update
+      `;
+      if (!reservedOrder) throw new ApiClientError("The Sales Booking changed. Refresh and try again.", { status: 409, code: "SALES_BOOKING_CHANGED" });
+      assertManagedSaleTransferStock(reservedOrder.form_data, localPosting);
+      const hasManagedStock = usesManagedLots(formData) || usesManagedLots(reservedOrder.form_data);
+      if (hasManagedStock && (JSON.stringify(reservedOrder.form_data?.goodsEntries) !== JSON.stringify(formData.goodsEntries)
+        || reservedOrder.form_data?.form?.saleMode !== form.saleMode || Boolean(reservedOrder.form_data?.form?.isExportSale) !== Boolean(form.isExportSale))) {
+        throw new ApiClientError("The Sales Booking changed. Refresh and try again.", { status: 409, code: "SALES_BOOKING_CHANGED" });
+      }
+      if (hasManagedStock) await assertReservationsReady(params.id, formData, tx);
       let registerPaid: number | undefined;
       if (registerPosting) {
         const locked = await tx`

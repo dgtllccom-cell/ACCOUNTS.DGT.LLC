@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { releaseForOrder, reserveForOrder } from "@/lib/sales/managed-lot-sales";
+import { assertManagedLotSelections, releaseForOrder, reserveForOrder } from "@/lib/sales/managed-lot-sales";
 import { changesSalesBookingContent, isSalesBookingEditLocked } from "@/lib/sales/booking-edit-state";
 import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
@@ -210,6 +210,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     }
 
     if ((body as any).formData) {
+      assertManagedLotSelections((body as any).formData);
       assertBookingCurrency((body as any).formData);
       await assertSalesWithinStock(session, (body as any).formData, { excludeOrderId: params.id });
     }
