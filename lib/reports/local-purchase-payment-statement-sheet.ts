@@ -2,7 +2,7 @@
  * Local Purchase — A4 Payment Statement (portrait or landscape, 5 languages).
  *
  * Order (owner design, Dec 2026): header → accounts → goods → payment summary → payment ledger (bill CR row, each payment a DR
- * row, running balance) → settlement line → Roznamcha entry → remarks → signatures.
+ * row, running balance) → limited-history notice → Roznamcha entry → remarks → signatures.
  * Every number comes from GET /api/erp/purchases/local-purchase/[id]/payment-statement, the same data the View page shows.
  */
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -33,7 +33,8 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
   const L = (k: string) => escapeHtml(translateHeader(lang, k));
   const cur = d.currency.purchase;
   const s = d.statement;
-  const money = (v: number) => `${n2(v)} ${escapeHtml(cur)}`;
+  const money = (v: number | null, currency = cur) => v === null || !currency ? DASH : `${n2(v)} ${escapeHtml(currency)}`;
+  const statementNotice = L("Payment history may be incomplete. Settlement not verified.");
   const land = orientation === "landscape";
 
   const kv = (rows: Array<[string, string]>) =>
@@ -62,7 +63,9 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
       ${card("CREDIT / PAYMENT TERMS", "t-amber", [
         ["PAYMENT CONDITION", val(d.terms.paymentMode)],
         ["DUE DATE", val(d.terms.dueDate)],
-        ["CURRENCY", val(cur)],
+        ["PURCHASE CURRENCY", val(cur)],
+        ["PURCHASE AMOUNT", money(d.currency.purchaseCost)],
+        ["FINAL AMOUNT", money(d.currency.finalCost, d.currency.local)],
         ["EXCHANGE RATE", val(d.currency.rate && d.currency.local !== cur ? `${n0(d.currency.rate)} ${d.currency.local}` : "")],
       ])}
     </div>`;
@@ -76,28 +79,27 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
     <div class="lps-block"><div class="lps-bt">${L("GOODS")}</div>
       <table class="lps-t"><thead><tr><th class="c">#</th><th>${L("GOODS")}</th><th class="r">${L("QTY / UNIT")}</th><th class="r">${L("GROSS KG")}</th><th class="r">${L("NET KG")}</th><th class="r">${L("RATE")}</th><th class="r">${L("AMOUNT")}</th></tr></thead>
       <tbody>${goodsRows}${chargeRows}${d.tax.apply && d.tax.amount ? `<tr><td></td><td colspan="5">${val(d.tax.type)} ${n0(d.tax.percent)}%</td><td class="r">${money(d.tax.amount)}</td></tr>` : ""}</tbody>
-      <tfoot><tr><td colspan="6" class="r">${L("BILL TOTAL")}</td><td class="r"><b>${money(s.total)}</b></td></tr></tfoot></table>
+      <tfoot><tr><td colspan="6" class="r">${L("BILL AMOUNT")}</td><td class="r"><b>${money(s.total)}</b></td></tr></tfoot></table>
     </div>`;
 
   const summary = `
     <div class="lps-sum">
-      <div><span>${L("BILL TOTAL")}</span><b>${money(s.total)}</b></div>
-      <div class="ok"><span>${L("PAID")}</span><b>${money(s.paid)}</b></div>
-      <div class="${s.settled ? "ok" : "bad"}"><span>${L("OUTSTANDING")}</span><b>${money(s.balance)}</b></div>
-      <div><span>${L("PAID %")}</span><b>${s.progress}%</b></div>
+      <div><span>${L("BILL AMOUNT")}</span><b>${money(s.total)}</b></div>
+      <div><span>${L("Verified Linked Payments")}</span><b>${money(s.paid)}</b></div>
+      <div><span>${L("Balance from Linked Payments")}</span><b>${money(s.balance)}</b></div>
     </div>`;
 
   const ledgerRows = s.rows.map((r) => `
     <tr class="${r.counted ? "" : "muted"}"><td>${val(r.date)}</td><td class="mono">${val(r.reference)}</td>
       <td>${r.kind === "bill" ? L("PURCHASE BILL") : val(r.detail)}${r.counted ? "" : ` <i>(${L("NOT COUNTED")})</i>`}</td>
-      <td class="r dr">${r.debit ? n2(r.debit) : ""}</td><td class="r cr">${r.credit ? n2(r.credit) : ""}</td><td class="r"><b>${n2(r.balance)}</b></td></tr>`).join("");
+      <td class="r dr">${r.debit ? `${n2(r.debit)} ${val(r.currency)}` : ""}</td><td class="r cr">${r.credit ? n2(r.credit) : ""}</td><td class="r"><b>${n2(r.balance)}</b></td></tr>`).join("");
   const ledger = `
     <div class="lps-block"><div class="lps-bt">${L("PAYMENT LEDGER — ACCOUNT STATEMENT")}</div>
-      <table class="lps-t"><thead><tr><th>${L("DATE")}</th><th>${L("REFERENCE")}</th><th>${L("DETAIL")}</th><th class="r">${L("DEBIT (DR)")}</th><th class="r">${L("CREDIT (CR)")}</th><th class="r">${L("BALANCE")} (${escapeHtml(cur)})</th></tr></thead>
+      <table class="lps-t"><thead><tr><th>${L("DATE")}</th><th>${L("REFERENCE")}</th><th>${L("DETAIL")}</th><th class="r">${L("DEBIT (DR)")}</th><th class="r">${L("CREDIT (CR)")}</th><th class="r">${L("Balance from Linked Payments")} (${escapeHtml(cur)})</th></tr></thead>
       <tbody>${ledgerRows}</tbody></table>
     </div>`;
 
-  const settlement = `<div class="lps-settle ${s.settled ? "ok" : "bad"}"><b>${L("FINAL SETTLEMENT")}:</b> ${s.settled ? L("SETTLED") : `${L("NOT SETTLED")} — ${L("OUTSTANDING")} ${money(s.balance)}`}</div>`;
+  const historyNotice = `<div class="lps-history-notice">${statementNotice}</div>`;
 
   const rozRows = d.payments.filter((p) => p.verified).map((p) => `
     <tr><td class="mono">${val(p.roznamchaSerial)}</td><td>${val(p.entryDate)}</td><td>${val(p.debitAccount)}</td><td>${val(p.creditAccount)}</td><td class="r">${n2(p.amount)} ${val(p.currency)}</td></tr>`).join("");
@@ -105,7 +107,7 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
     <div class="lps-block"><div class="lps-bt">${L("ROZNAMCHA ENTRY")}</div>
       <table class="lps-t"><thead><tr><th>${L("SERIAL")}</th><th>${L("DATE")}</th><th>${L("DEBIT ACCOUNT")}</th><th>${L("CREDIT ACCOUNT")}</th><th class="r">${L("AMOUNT")}</th></tr></thead>
       <tbody>
-        <tr><td class="mono">${val(d.bookingSerials.superAdmin || d.bookingSerials.journal)}</td><td>${val(d.billDate)}</td><td>${val([d.purchaseAccount.code, d.purchaseAccount.name].filter(Boolean).join(" — "))}</td><td>${val([d.supplierAccount.code, d.supplierAccount.name].filter(Boolean).join(" — "))}</td><td class="r">${money(s.total)}</td></tr>
+        <tr><td class="mono">${val(d.bookingSerials.superAdmin || d.bookingSerials.journal)}</td><td>${val(d.billDate)}</td><td>${val([d.purchaseAccount.code, d.purchaseAccount.name].filter(Boolean).join(" — "))}</td><td>${val([d.supplierAccount.code, d.supplierAccount.name].filter(Boolean).join(" — "))}</td><td class="r">${d.bookingPosting ? money(d.bookingPosting.amount, d.bookingPosting.currency) : DASH}</td></tr>
         ${rozRows}
       </tbody></table>
     </div>`;
@@ -126,20 +128,25 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
       .lps-t{width:100%;border-collapse:collapse;font-size:7.8px}.lps-t th{background:#f1f5f9;font-weight:800;text-align:start;padding:2px 3px;border:1px solid #e2e8f0}
       .lps-t td{padding:2px 3px;border:1px solid #e2e8f0}.lps-t tfoot td{font-weight:900;background:#f8fafc}
       .lps-t tr.muted td{color:#94a3b8}.sub{font-size:7px;color:#64748b}
-      .lps-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:6px 0}
+      .lps-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0}
       .lps-sum div{border:1px solid #cbd5e1;border-radius:6px;padding:4px 6px;break-inside:avoid}.lps-sum span{display:block;font-size:7px;font-weight:800;color:#64748b;text-transform:uppercase}
       .lps-sum b{font-size:10px}.lps-sum .ok b{color:#047857}.lps-sum .bad b{color:#b91c1c}
-      .lps-settle{margin:6px 0;padding:5px 8px;border-radius:6px;font-size:9px;font-weight:800}
-      .lps-settle.ok{background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7}.lps-settle.bad{background:#fef2f2;color:#991b1b;border:1px solid #fca5a5}
+      .lps-history-notice{margin:6px 0;padding:5px 8px;border-radius:6px;font-size:9px;font-weight:800;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1}
       .lps-rem{border:1px solid #e2e8f0;border-top:0;padding:4px 6px;font-size:8px;min-height:16px}
       .lps-sign{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:22px;font-size:7.6px;font-weight:800;text-align:center;break-inside:avoid}
       .lps-sign span{display:block;border-top:1px solid #334155;margin-bottom:3px}
       .r{text-align:end}.c{text-align:center}.mono{font-family:ui-monospace,Menlo,Consolas,monospace}.dr{color:#1d4ed8}.cr{color:#047857}
-      @media print{.lps-card,.lps-sum div,.lps-settle,.lps-bt,.lps-t th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+      html[data-erp-paginated] .wrap,
+      html[data-erp-paginated] .sheet-scalable-viewport,
+      html[data-erp-paginated] .sheet{display:block!important;padding:0!important;margin:0!important;width:auto!important;max-width:none!important;min-height:0!important;height:auto!important;overflow:visible!important;transform:none!important;background:transparent!important;border:0!important;box-shadow:none!important}
+      html[data-erp-paginated] .page-number{display:none!important}
+      .lps-rem{white-space:pre-wrap;overflow-wrap:anywhere}
+      @media print{.lps-card,.lps-sum div,.lps-history-notice,.lps-bt,.lps-t th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
     </style>`;
 
   return generateReportHtml({
     reportKind: "accounting",
+    linkedPaymentStatement: true,
     title: "PAYMENT STATEMENT",
     subtitle: translateHeader(lang, "LOCAL PURCHASE"),
     documentNo: d.billNo,
@@ -155,10 +162,10 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
       { label: "Contract No", value: d.contractNo || DASH },
       { label: "Supplier", value: d.supplierName || d.supplierAccount.name || DASH },
       { label: "Bill Date", value: d.billDate || DASH },
-      { label: "Status", value: translateHeader(lang, s.settled ? "SETTLED" : "NOT SETTLED") },
     ],
     kpis: [],
-    mainTableHtml: `${css}${accounts}${goods}${summary}${ledger}${settlement}${roznamcha}${remarks}`,
+    footerNotesHtml: statementNotice,
+    mainTableHtml: `${css}${accounts}${goods}${summary}${ledger}${historyNotice}${roznamcha}${remarks}`,
     lang,
   });
 }
