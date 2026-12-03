@@ -8,7 +8,7 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { acquireIdempotencyLock, buildReplayedResponse, commitIdempotencySuccess, releaseIdempotencyLock } from "@/lib/api/idempotency";
 import { z } from "zod";
 import { checkLocalPurchaseLoadingEligibility, isCreditApprovedForLoading, remainingLocalPurchaseQuantity } from "@/lib/purchases/local-purchase-loading-rules";
-import { localPurchaseHasWarehouse, parseLoadingDetails } from "@/lib/purchases/local-purchase-destination";
+import { localPurchaseHasWarehouse, parseLoadingDetails, stageForShippingMode } from "@/lib/purchases/local-purchase-destination";
 import { requiredAdvanceForBill, totalPayableForBill } from "@/lib/purchases/local-purchase-payment-routing";
 
 /**
@@ -41,6 +41,7 @@ const destinationStageSchema = z.object({
       transportDetails: z.string().optional(),
       route: z.string().optional(),
       remarks: z.string().optional(),
+      transferTo: z.string().trim().max(200).optional(),
       loadedQuantity: z.coerce.number().positive(),
       grossWeight: z.coerce.number().optional(),
       netWeight: z.coerce.number().optional(),
@@ -108,7 +109,8 @@ export async function POST(request: NextRequest) {
         }
 
         const expectedMode = STAGE_TO_SHIPPING_MODE[stage];
-        if (String(purchase.shipping_mode || "") !== expectedMode) {
+        // Same resolver as the queue pages: older bills hold the form's own words ("Loading by Truck"), which is the Loading queue.
+        if (stageForShippingMode(purchase.shipping_mode) !== stage) {
           throw new ApiClientError(
             `This bill's selected destination is '${purchase.shipping_mode || "Local Market"}', not '${expectedMode}'.`,
             { status: 409, code: "WRONG_DESTINATION" }
@@ -195,9 +197,15 @@ export async function POST(request: NextRequest) {
           const loadingDetails = parseLoadingDetails(purchase.loading_details);
           const existingEntries: any[] = Array.isArray(loadingDetails.entries) ? [...loadingDetails.entries] : [];
 
-          const bookedQty = Number(purchase.numbers ?? purchase.quantity_kgs ?? 0);
+          // Bills saved by the 4-step booking keep numbers = 0 and the count in their goods lines (= the lots), so 0 must not mean "nothing booked".
+          const [lotSum] = await tx`select coalesce(sum(qty_purchased), 0)::float8 as qty from public.purchase_lots where local_purchase_id = ${purchaseId}::uuid`;
+          const bookedQty = Number(purchase.numbers ?? 0) || Number(lotSum?.qty ?? 0) || Number(purchase.quantity_kgs ?? 0);
           const previouslyLoaded = existingEntries.reduce((sum, e) => sum + Number(e.loadedQuantity ?? 0), 0);
-          const remaining = remainingLocalPurchaseQuantity(bookedQty, previouslyLoaded);
+          // Goods already received into a warehouse without loading (Transfer & Verification) can never be loaded again.
+          const [received] = await tx`
+            select coalesce(sum(qty), 0)::float8 as qty from public.goods_transfers
+            where local_purchase_id = ${purchaseId}::uuid and status not in ('cancelled', 'returned', 'draft') and transport->>'direct' = 'true'`;
+          const remaining = Math.max(0, remainingLocalPurchaseQuantity(bookedQty, previouslyLoaded) - Number(received?.qty ?? 0));
 
           if (remaining <= 0 && existingEntries.length > 0) {
             throw new ApiClientError("This bill is already fully loaded.", { status: 409, code: "ALREADY_COMPLETED" });
@@ -254,6 +262,7 @@ export async function POST(request: NextRequest) {
             remainingQuantity: newRemaining,
             grossWeight: entryGross,
             netWeight: entryNet,
+            transferTo: loadingEntry?.transferTo || null,
             remarks: loadingEntry?.remarks || "Local purchase loading entry",
             responsibleUser: session.fullName || "User",
             createdAt: nowIso,

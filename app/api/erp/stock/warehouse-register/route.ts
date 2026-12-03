@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
         ? await sql`
           select t.id::text as id, 'goods' as journal, t.transfer_no, null::text as purchase_order_id,
                  t.local_purchase_id::text as local_purchase_id, null::text as loading_record_id, null::text as line_key,
-                 pl.lot_ref, t.purpose as destination, t.status, t.qty as quantity, pl.unit_name as unit,
+                 pl.lot_ref, case when t.transport->>'flow' = 'export' then 'export' else t.purpose end as destination, t.status, t.qty as quantity, pl.unit_name as unit,
                  coalesce(t.completed_at::date, t.created_at::date) as transfer_date, pl.goods_name,
                  coalesce(w.warehouse_name, '') as warehouse_name, coalesce(t.provider_name, '') as party_name
           from public.goods_transfers t

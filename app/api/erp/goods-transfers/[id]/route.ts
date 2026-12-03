@@ -26,12 +26,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
     const result = await withLocalPg(async (sql) => {
       const [t] = await sql`
-        select t.id, t.dest_country_id, p.country_id, p.country_branch_id, p.city_branch_id
+        select t.id, t.dest_country_id, t.transport, p.country_id, p.country_branch_id, p.city_branch_id
         from public.goods_transfers t join public.local_purchases p on p.id = t.local_purchase_id where t.id = ${id}::uuid`;
       if (!t) throw new ApiClientError("Transfer not found.", { status: 404, code: "TRANSFER_NOT_FOUND" });
       // Receiving happens at the destination warehouse's country; everything else is the purchase's own scope.
       authorizeApiScope(session, {
-        resource: "purchases", action: body.action === "post_cost" ? "post" : "update",
+        resource: "purchases", action: body.action === "post_cost" || (body.action === "cancel" && t.transport?.flow) ? "post" : "update",
         countryId: body.action === "receive" ? (t.dest_country_id ?? t.country_id) : t.country_id,
         countryBranchId: body.action === "receive" ? null : t.country_branch_id,
         cityBranchId: body.action === "receive" ? null : (t.city_branch_id ?? null),
