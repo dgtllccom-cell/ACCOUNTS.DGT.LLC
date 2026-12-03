@@ -614,6 +614,25 @@ export type UiKey =
   | "dtl.period"
   | "dtl.mobile"
   | "dtl.balance_summary"
+  | "roz2.branch_position"
+  | "roz2.balance_difference"
+  | "roz2.country_position"
+  | "roz2.all_branches_in_country"
+  | "roz2.branch_wise_position"
+  | "roz2.credit_debit_balance_per_branch"
+  | "roz2.no_branch_rows"
+  | "roz2.all_branches"
+  | "roz2.branch_details"
+  | "roz2.your_branch_info"
+  | "roz2.branch_name"
+  | "roz2.branch_code"
+  | "roz2.branch_currency"
+  | "roz2.user_details"
+  | "roz2.your_login_profile"
+  | "roz2.role"
+  | "roz2.city"
+  | "roz2.address"
+  | "roz2.email"
   | "roz.branch_user_info"
   | "roz.serial_numbers"
   | "roz.customer_account_details"
@@ -19869,6 +19888,25 @@ const en: Dict = {
   "dtl.period": "Period",
   "dtl.mobile": "Mobile",
   "dtl.balance_summary": "Ledger / Balance Summary",
+  "roz2.branch_position": "Branch Position – Today",
+  "roz2.balance_difference": "Balance Difference (Credit − Debit)",
+  "roz2.country_position": "Country Position",
+  "roz2.all_branches_in_country": "All branches in your country",
+  "roz2.branch_wise_position": "Branch-Wise Position",
+  "roz2.credit_debit_balance_per_branch": "Credit / Debit / Balance per branch",
+  "roz2.no_branch_rows": "No branch activity for the selected day.",
+  "roz2.all_branches": "All branches",
+  "roz2.branch_details": "Branch Details",
+  "roz2.your_branch_info": "Your branch information",
+  "roz2.branch_name": "Branch Name",
+  "roz2.branch_code": "Branch Code",
+  "roz2.branch_currency": "Branch Currency",
+  "roz2.user_details": "User Details",
+  "roz2.your_login_profile": "Your login and profile",
+  "roz2.role": "Role",
+  "roz2.city": "City",
+  "roz2.address": "Address",
+  "roz2.email": "Email",
   "lgr.date": "Date",
   "lgr.voucher_no": "Voucher No.",
   "lgr.type": "Type",
@@ -48108,6 +48146,25 @@ const ur: Dict = {
   "dtl.period": "مدت",
   "dtl.mobile": "موبائل",
   "dtl.balance_summary": "لیجر / بیلنس خلاصہ",
+  "roz2.branch_position": "برانچ پوزیشن – آج",
+  "roz2.balance_difference": "بیلنس فرق (کریڈٹ − ڈیبٹ)",
+  "roz2.country_position": "ملک پوزیشن",
+  "roz2.all_branches_in_country": "آپ کے ملک کی تمام برانچز",
+  "roz2.branch_wise_position": "برانچ کے لحاظ سے پوزیشن",
+  "roz2.credit_debit_balance_per_branch": "فی برانچ کریڈٹ / ڈیبٹ / بیلنس",
+  "roz2.no_branch_rows": "منتخب دن کے لیے کوئی برانچ سرگرمی نہیں۔",
+  "roz2.all_branches": "تمام برانچز",
+  "roz2.branch_details": "برانچ کی تفصیل",
+  "roz2.your_branch_info": "آپ کی برانچ کی معلومات",
+  "roz2.branch_name": "برانچ کا نام",
+  "roz2.branch_code": "برانچ کوڈ",
+  "roz2.branch_currency": "برانچ کرنسی",
+  "roz2.user_details": "یوزر کی تفصیل",
+  "roz2.your_login_profile": "آپ کا لاگ ان اور پروفائل",
+  "roz2.role": "کردار",
+  "roz2.city": "شہر",
+  "roz2.address": "پتہ",
+  "roz2.email": "ای میل",
   "lgr.date": "تاریخ",
   "lgr.voucher_no": "واؤچر نمبر",
   "lgr.type": "قسم",
@@ -75887,6 +75944,25 @@ const ar: Dict = {
   "dtl.period": "الفترة",
   "dtl.mobile": "الجوال",
   "dtl.balance_summary": "دفتر الأستاذ / ملخص الرصيد",
+  "roz2.branch_position": "مركز الفرع – اليوم",
+  "roz2.balance_difference": "فرق الرصيد (دائن − مدين)",
+  "roz2.country_position": "مركز الدولة",
+  "roz2.all_branches_in_country": "كل الفروع في دولتك",
+  "roz2.branch_wise_position": "المركز حسب الفرع",
+  "roz2.credit_debit_balance_per_branch": "الدائن / المدين / الرصيد لكل فرع",
+  "roz2.no_branch_rows": "لا يوجد نشاط فرع لليوم المحدد.",
+  "roz2.all_branches": "كل الفروع",
+  "roz2.branch_details": "تفاصيل الفرع",
+  "roz2.your_branch_info": "معلومات فرعك",
+  "roz2.branch_name": "اسم الفرع",
+  "roz2.branch_code": "رمز الفرع",
+  "roz2.branch_currency": "عملة الفرع",
+  "roz2.user_details": "تفاصيل المستخدم",
+  "roz2.your_login_profile": "تسجيل الدخول والملف الشخصي",
+  "roz2.role": "الدور",
+  "roz2.city": "المدينة",
+  "roz2.address": "العنوان",
+  "roz2.email": "البريد الإلكتروني",
   "lgr.date": "التاريخ",
   "lgr.voucher_no": "رقم السند",
   "lgr.type": "النوع",
@@ -103656,6 +103732,25 @@ const fa: Dict = {
   "dtl.period": "دوره",
   "dtl.mobile": "موبایل",
   "dtl.balance_summary": "دفتر کل / خلاصه مانده",
+  "roz2.branch_position": "وضعیت شعبه – امروز",
+  "roz2.balance_difference": "تفاوت مانده (بستانکار − بدهکار)",
+  "roz2.country_position": "وضعیت کشور",
+  "roz2.all_branches_in_country": "همه شعبه‌های کشور شما",
+  "roz2.branch_wise_position": "وضعیت بر اساس شعبه",
+  "roz2.credit_debit_balance_per_branch": "بستانکار / بدهکار / مانده هر شعبه",
+  "roz2.no_branch_rows": "برای روز انتخاب‌شده فعالیت شعبه‌ای وجود ندارد.",
+  "roz2.all_branches": "همه شعبه‌ها",
+  "roz2.branch_details": "جزئیات شعبه",
+  "roz2.your_branch_info": "اطلاعات شعبه شما",
+  "roz2.branch_name": "نام شعبه",
+  "roz2.branch_code": "کد شعبه",
+  "roz2.branch_currency": "ارز شعبه",
+  "roz2.user_details": "جزئیات کاربر",
+  "roz2.your_login_profile": "ورود و نمایه شما",
+  "roz2.role": "نقش",
+  "roz2.city": "شهر",
+  "roz2.address": "آدرس",
+  "roz2.email": "ایمیل",
   "lgr.date": "تاریخ",
   "lgr.voucher_no": "شماره سند",
   "lgr.type": "نوع",
@@ -131463,6 +131558,25 @@ const ps: Dict = {
   "dtl.period": "موده",
   "dtl.mobile": "موبایل",
   "dtl.balance_summary": "لېجر / د بیلانس لنډیز",
+  "roz2.branch_position": "د څانګې حالت – نن",
+  "roz2.balance_difference": "د بیلانس توپیر (کریډیټ − ډیبټ)",
+  "roz2.country_position": "د هېواد حالت",
+  "roz2.all_branches_in_country": "ستاسو د هېواد ټولې څانګې",
+  "roz2.branch_wise_position": "د څانګې له مخې حالت",
+  "roz2.credit_debit_balance_per_branch": "د هرې څانګې کریډیټ / ډیبټ / بیلانس",
+  "roz2.no_branch_rows": "د ټاکل شوې ورځې لپاره د څانګې فعالیت نشته.",
+  "roz2.all_branches": "ټولې څانګې",
+  "roz2.branch_details": "د څانګې جزئيات",
+  "roz2.your_branch_info": "ستاسو د څانګې معلومات",
+  "roz2.branch_name": "د څانګې نوم",
+  "roz2.branch_code": "د څانګې کوډ",
+  "roz2.branch_currency": "د څانګې اسعارو",
+  "roz2.user_details": "د کاروونکي جزئيات",
+  "roz2.your_login_profile": "ستاسو ننوتل او پروفایل",
+  "roz2.role": "رول",
+  "roz2.city": "ښار",
+  "roz2.address": "پته",
+  "roz2.email": "بریښنالیک",
   "lgr.date": "نېټه",
   "lgr.voucher_no": "د واؤچر شمېره",
   "lgr.type": "ډول",
