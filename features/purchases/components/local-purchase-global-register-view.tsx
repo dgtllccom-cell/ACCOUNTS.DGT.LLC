@@ -1576,7 +1576,7 @@ export function LocalPurchaseGlobalRegisterView({
                           <div className="absolute end-2 top-8 z-40 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 text-start animate-in fade-in-50 zoom-in-95" data-testid="lp-row-menu">
                             {isRowTransferred && r.id ? (
                               <>
-                                {/* Payment center (owner design): View · Print · Payment Entry / Transfer */}
+                                {/* Read-only payment statement: View · Print */}
                                 <button
                                   type="button"
                                   data-testid="lp-menu-pay-view"
@@ -1584,7 +1584,7 @@ export function LocalPurchaseGlobalRegisterView({
                                   className="w-full flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                                 >
                                   <Eye className="h-3.5 w-3.5 mt-0.5 text-blue-600 shrink-0" />
-                                  <span className="flex flex-col"><b className="font-bold">{tr("View")}</b><span className="text-[10.5px] text-slate-500 whitespace-normal">{tr("See full payment details")}</span></span>
+                                  <span className="flex flex-col"><b className="font-bold">{tr("View")}</b><span className="text-[10.5px] text-slate-500 whitespace-normal">{tr("Payment Statement")}</span></span>
                                 </button>
                                 <button
                                   type="button"
@@ -1597,15 +1597,6 @@ export function LocalPurchaseGlobalRegisterView({
                                 >
                                   <Printer className="h-3.5 w-3.5 mt-0.5 text-slate-700 dark:text-slate-300 shrink-0" />
                                   <span className="flex flex-col"><b className="font-bold">{tr("Print")}</b><span className="text-[10.5px] text-slate-500 whitespace-normal">{tr("A4 payment statement")}</span></span>
-                                </button>
-                                <button
-                                  type="button"
-                                  data-testid="lp-menu-pay-entry"
-                                  onClick={() => { setActiveRowMenuId(null); router.push(`/dashboard/purchase/local-purchase/${r.id}/payment?mode=entry`); }}
-                                  className="w-full flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 cursor-pointer"
-                                >
-                                  <CreditCard className="h-3.5 w-3.5 mt-0.5 text-blue-700 shrink-0" />
-                                  <span className="flex flex-col"><b className="font-bold text-blue-800 dark:text-blue-200">{tr("Payment Entry / Transfer")}</b><span className="text-[10.5px] text-blue-700/80 dark:text-blue-300/80 whitespace-normal">{tr("Record payment to Roznamcha")}</span></span>
                                 </button>
                                 <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                               </>
