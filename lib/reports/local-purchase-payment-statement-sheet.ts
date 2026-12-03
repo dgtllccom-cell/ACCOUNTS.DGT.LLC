@@ -33,7 +33,7 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
   const L = (k: string) => escapeHtml(translateHeader(lang, k));
   const cur = d.currency.purchase;
   const s = d.statement;
-  const money = (v: number) => `${n2(v)} ${escapeHtml(cur)}`;
+  const money = (v: number | null, currency = cur) => v === null || !currency ? DASH : `${n2(v)} ${escapeHtml(currency)}`;
   const land = orientation === "landscape";
 
   const kv = (rows: Array<[string, string]>) =>
@@ -62,7 +62,9 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
       ${card("CREDIT / PAYMENT TERMS", "t-amber", [
         ["PAYMENT CONDITION", val(d.terms.paymentMode)],
         ["DUE DATE", val(d.terms.dueDate)],
-        ["CURRENCY", val(cur)],
+        ["PURCHASE CURRENCY", val(cur)],
+        ["PURCHASE AMOUNT", money(d.currency.purchaseCost)],
+        ["FINAL AMOUNT", money(d.currency.finalCost, d.currency.local)],
         ["EXCHANGE RATE", val(d.currency.rate && d.currency.local !== cur ? `${n0(d.currency.rate)} ${d.currency.local}` : "")],
       ])}
     </div>`;
@@ -90,7 +92,7 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
   const ledgerRows = s.rows.map((r) => `
     <tr class="${r.counted ? "" : "muted"}"><td>${val(r.date)}</td><td class="mono">${val(r.reference)}</td>
       <td>${r.kind === "bill" ? L("PURCHASE BILL") : val(r.detail)}${r.counted ? "" : ` <i>(${L("NOT COUNTED")})</i>`}</td>
-      <td class="r dr">${r.debit ? n2(r.debit) : ""}</td><td class="r cr">${r.credit ? n2(r.credit) : ""}</td><td class="r"><b>${n2(r.balance)}</b></td></tr>`).join("");
+      <td class="r dr">${r.debit ? `${n2(r.debit)} ${val(r.currency)}` : ""}</td><td class="r cr">${r.credit ? n2(r.credit) : ""}</td><td class="r"><b>${n2(r.balance)}</b></td></tr>`).join("");
   const ledger = `
     <div class="lps-block"><div class="lps-bt">${L("PAYMENT LEDGER — ACCOUNT STATEMENT")}</div>
       <table class="lps-t"><thead><tr><th>${L("DATE")}</th><th>${L("REFERENCE")}</th><th>${L("DETAIL")}</th><th class="r">${L("DEBIT (DR)")}</th><th class="r">${L("CREDIT (CR)")}</th><th class="r">${L("BALANCE")} (${escapeHtml(cur)})</th></tr></thead>
@@ -105,7 +107,7 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
     <div class="lps-block"><div class="lps-bt">${L("ROZNAMCHA ENTRY")}</div>
       <table class="lps-t"><thead><tr><th>${L("SERIAL")}</th><th>${L("DATE")}</th><th>${L("DEBIT ACCOUNT")}</th><th>${L("CREDIT ACCOUNT")}</th><th class="r">${L("AMOUNT")}</th></tr></thead>
       <tbody>
-        <tr><td class="mono">${val(d.bookingSerials.superAdmin || d.bookingSerials.journal)}</td><td>${val(d.billDate)}</td><td>${val([d.purchaseAccount.code, d.purchaseAccount.name].filter(Boolean).join(" — "))}</td><td>${val([d.supplierAccount.code, d.supplierAccount.name].filter(Boolean).join(" — "))}</td><td class="r">${money(s.total)}</td></tr>
+        <tr><td class="mono">${val(d.bookingSerials.superAdmin || d.bookingSerials.journal)}</td><td>${val(d.billDate)}</td><td>${val([d.purchaseAccount.code, d.purchaseAccount.name].filter(Boolean).join(" — "))}</td><td>${val([d.supplierAccount.code, d.supplierAccount.name].filter(Boolean).join(" — "))}</td><td class="r">${d.bookingPosting ? money(d.bookingPosting.amount, d.bookingPosting.currency) : DASH}</td></tr>
         ${rozRows}
       </tbody></table>
     </div>`;

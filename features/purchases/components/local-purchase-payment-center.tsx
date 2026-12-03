@@ -18,7 +18,8 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { cn } from "@/lib/utils";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { SearchSelect } from "@/components/ui/search-select";
-import type { LocalPurchasePaymentStatementData } from "@/lib/purchases/local-purchase-payment-statement";
+import { countsForCurrency, type LocalPurchasePaymentStatementData } from "@/lib/purchases/local-purchase-payment-statement";
+import { comparePurchasePaymentToLimit } from "@/lib/purchases/payment-precision";
 import { fetchLocalPurchasePaymentStatement, openLocalPurchasePaymentStatement } from "@/lib/reports/local-purchase-payment-statement-sheet";
 
 const RTL = ["ur", "ar", "fa", "ps"];
@@ -30,6 +31,8 @@ const dash = (v: unknown) => {
   const s = v == null ? "" : String(v).trim();
   return s || "—";
 };
+const money = (amount: number | null | undefined, currency: string) =>
+  amount == null || !currency ? "—" : `${n2(amount)} ${currency}`;
 const today = () => new Date().toISOString().slice(0, 10);
 
 export const LP_PAYMENT_PAGE = (id: string, mode: "view" | "entry") => `/dashboard/purchase/local-purchase/${id}/payment${mode === "entry" ? "?mode=entry" : ""}`;
@@ -89,9 +92,9 @@ export function PaymentStatementCards({ d, tr }: { d: LocalPurchasePaymentStatem
         </InfoCard>
         <InfoCard title={tr("Payment Summary")} icon={<Scale className="h-3.5 w-3.5" />} tone="text-rose-700 dark:text-rose-300" testId="lpp-card-summary">
           <Kv rows={[
-            [tr("Bill Total"), `${n2(s.total)} ${cur}`],
-            [tr("Paid"), <span key="p" className="text-emerald-700 dark:text-emerald-400">{n2(s.paid)} {cur}</span>],
-            [tr("Outstanding"), <span key="o" data-testid="lpp-outstanding" className={s.settled ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}>{n2(s.balance)} {cur}</span>],
+            [tr("Bill Total"), money(s.total, cur)],
+            [tr("Paid"), <span key="p" className="text-emerald-700 dark:text-emerald-400">{money(s.paid, cur)}</span>],
+            [tr("Outstanding"), <span key="o" data-testid="lpp-outstanding" className={s.settled ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}>{money(s.balance, cur)}</span>],
           ]} />
           <div className="mt-2 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-valuenow={s.progress} aria-valuemin={0} aria-valuemax={100}>
             <div className={cn("h-2 rounded-full", s.settled ? "bg-emerald-500" : "bg-amber-500")} style={{ width: `${s.progress}%` }} />
@@ -159,7 +162,8 @@ export function PaymentStatementCards({ d, tr }: { d: LocalPurchasePaymentStatem
             [tr("Purchase Currency"), cur],
             [tr("Local Currency"), d.currency.local],
             [tr("Exchange Rate"), n0(d.currency.rate)],
-            [tr("Final Amount"), `${n2(d.currency.finalCost)} ${cur}`],
+            [tr("Purchase Amount"), money(d.currency.purchaseCost, cur)],
+            [tr("Final Amount"), money(d.currency.finalCost, d.currency.local)],
           ]} />
         </InfoCard>
         <InfoCard title={tr("Credit / Payment & Balance")} icon={<CreditCard className="h-3.5 w-3.5" />} tone="text-amber-700 dark:text-amber-300" testId="lpp-terms">
@@ -167,7 +171,7 @@ export function PaymentStatementCards({ d, tr }: { d: LocalPurchasePaymentStatem
             [tr("Payment Condition"), dash(d.terms.paymentMode)],
             [tr("Due Date"), dash(d.terms.dueDate)],
             [tr("Payments"), String(s.verifiedCount)],
-            [tr("Outstanding"), `${n2(s.balance)} ${cur}`],
+            [tr("Outstanding"), money(s.balance, cur)],
           ]} />
         </InfoCard>
       </div>
@@ -194,7 +198,7 @@ export function PaymentStatementCards({ d, tr }: { d: LocalPurchasePaymentStatem
                     {r.kind === "bill" ? tr("Purchase Bill") : dash(r.detail)}
                     {!r.counted ? <span className="ms-1 text-[10px] font-bold">({tr("Not Counted")})</span> : null}
                   </td>
-                  <td className="px-2 py-1.5 text-end text-blue-700 dark:text-blue-400">{r.debit ? n2(r.debit) : ""}</td>
+                  <td className="px-2 py-1.5 text-end text-blue-700 dark:text-blue-400">{r.debit ? `${n2(r.debit)} ${dash(r.currency)}` : ""}</td>
                   <td className="px-2 py-1.5 text-end text-emerald-700 dark:text-emerald-400">{r.credit ? n2(r.credit) : ""}</td>
                   <td className="px-2 py-1.5 text-end font-black">{n2(r.balance)}</td>
                 </tr>
@@ -216,7 +220,7 @@ export function PaymentStatementCards({ d, tr }: { d: LocalPurchasePaymentStatem
       >
         {s.settled ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <CircleAlert className="h-4 w-4 shrink-0" />}
         <span>{tr("Final Settlement Report")}:</span>
-        <span>{s.settled ? tr("Settled") : `${tr("Not Settled")} — ${tr("Outstanding")} ${n2(s.balance)} ${cur}`}</span>
+        <span>{s.settled ? tr("Settled") : `${tr("Not Settled")} — ${tr("Outstanding")} ${money(s.balance, cur)}`}</span>
       </div>
     </div>
   );
@@ -225,7 +229,7 @@ export function PaymentStatementCards({ d, tr }: { d: LocalPurchasePaymentStatem
 function LedgerAccountsPanel({ d, tr, onNew }: { d: LocalPurchasePaymentStatementData; tr: (k: string) => string; onNew: () => void }) {
   const s = d.statement;
   const cur = d.currency.purchase;
-  const verified = d.payments.filter((p) => p.verified && (!p.currency || p.currency.toUpperCase() === cur));
+  const verified = d.payments.filter((p) => countsForCurrency(p, cur));
   const creditSources = Array.from(new Set(verified.map((p) => p.creditAccount).filter(Boolean))) as string[];
   return (
     <aside className="space-y-3 min-w-0" data-testid="lpp-ledger-panel">
@@ -239,6 +243,7 @@ function LedgerAccountsPanel({ d, tr, onNew }: { d: LocalPurchasePaymentStatemen
           <button
             type="button"
             onClick={onNew}
+            disabled={!(d.paymentEntryLimit !== null && d.paymentEntryLimit > 0)}
             data-testid="lpp-new-payment"
             className="mb-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-black text-white hover:bg-blue-700 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400"
           >
@@ -246,15 +251,16 @@ function LedgerAccountsPanel({ d, tr, onNew }: { d: LocalPurchasePaymentStatemen
           </button>
         )}
         <div className="space-y-2">
+          <Kv rows={[[tr("Payable"), money(d.paymentEntryLimit, cur)]]} />
           <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-2 dark:border-blue-900 dark:bg-blue-950/30">
             <div className="text-[10px] font-black uppercase text-blue-700 dark:text-blue-300">{tr("Debit (DR)")}</div>
             <div className="text-xs font-bold break-words">{dash([d.supplierAccount.code, d.supplierAccount.name || d.supplierName].filter(Boolean).join(" — "))}</div>
-            <div className="font-mono text-sm font-black">{n2(s.paid)} {cur}</div>
+            <div className="font-mono text-sm font-black">{money(s.paid, cur)}</div>
           </div>
           <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2 dark:border-emerald-900 dark:bg-emerald-950/30">
             <div className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300">{tr("Credit (CR)")}</div>
             <div className="text-xs font-bold break-words">{creditSources.length ? creditSources.join(", ") : tr("Cash / Bank")}</div>
-            <div className="font-mono text-sm font-black">{n2(s.paid)} {cur}</div>
+            <div className="font-mono text-sm font-black">{money(s.paid, cur)}</div>
           </div>
           <div data-testid="lpp-drcr" className="rounded-lg bg-slate-100 px-2 py-1.5 text-center text-[11px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-200">
             DR {n2(s.paid)} = CR {n2(s.paid)} ✓
@@ -265,9 +271,9 @@ function LedgerAccountsPanel({ d, tr, onNew }: { d: LocalPurchasePaymentStatemen
       <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900" data-testid="lpp-transfer-report">
         <h3 className="mb-2 text-[11px] font-black uppercase tracking-wide text-slate-700 dark:text-slate-200">{tr("Transfer Report")}</h3>
         <Kv rows={[
-          [tr("Bill Total"), `${n2(s.total)} ${cur}`],
+          [tr("Bill Total"), money(s.total, cur)],
           [tr("Paid"), `${n2(s.paid)} ${cur}`],
-          [tr("Outstanding"), `${n2(s.balance)} ${cur}`],
+          [tr("Outstanding"), money(s.balance, cur)],
           [tr("Payments"), String(s.verifiedCount)],
         ]} />
       </div>
@@ -303,6 +309,7 @@ function NewPaymentEntryDialog({
   d, tr, lang, onClose, onPosted,
 }: { d: LocalPurchasePaymentStatementData; tr: (k: string) => string; lang: string; onClose: () => void; onPosted: (msg: string) => void }) {
   const cur = d.currency.purchase;
+  const limit = d.paymentEntryLimit;
   const outstanding = d.statement.balance;
   const [ledgers, setLedgers] = useState<LedgerOption[]>([]);
   const [ledgerError, setLedgerError] = useState("");
@@ -310,7 +317,7 @@ function NewPaymentEntryDialog({
   const [creditLedgerId, setCreditLedgerId] = useState("");
   const creditLedgerIdRef = useRef("");
   creditLedgerIdRef.current = creditLedgerId;
-  const [amount, setAmount] = useState(outstanding > 0 ? String(outstanding) : "");
+  const [amount, setAmount] = useState(limit !== null && limit > 0 ? String(limit) : "");
   const [entryDate, setEntryDate] = useState(today());
   const [bankName, setBankName] = useState("");
   const [refNo, setRefNo] = useState("");
@@ -348,15 +355,15 @@ function NewPaymentEntryDialog({
 
   const credit = ledgers.find((l) => l.id === creditLedgerId) || null;
   const amt = Number(amount);
-  const after = Math.max(0, outstanding - (Number.isFinite(amt) ? amt : 0));
+  const after = outstanding === null ? null : Math.max(0, outstanding - (Number.isFinite(amt) ? amt : 0));
   const isBank = method !== "Cash";
   const kindLabel = d.nextKind === "credit" ? "Credit Payment" : d.nextKind === "advance" ? "Advance Payment" : "Remaining Payment";
 
   const submit = async () => {
     setError("");
     if (!creditLedgerId) return setError(tr("Select the Credit account (Cash / Bank)."));
-    if (!(amt > 0)) return setError(tr("Enter an amount greater than zero."));
-    if (amt > outstanding + 0.01) return setError(`${tr("Amount is more than the outstanding balance")} (${n2(outstanding)} ${cur}).`);
+    if (!(amt > 0) || Math.round(amt * 100) / 100 !== amt) return setError(tr("Enter an amount greater than zero."));
+    if (limit === null || comparePurchasePaymentToLimit(amt, limit) !== "allowed") return setError(`${tr("Amount is more than the outstanding balance")} (${money(limit, cur)}).`);
     if (isBank && !bankName.trim() && !refNo.trim()) return setError(tr("Enter the bank name or reference number."));
     if (!d.supplierAccount.ledgerId && !d.supplierAccount.accountId) return setError(tr("This bill has no supplier account. Post the bill first."));
     setSaving(true);
@@ -463,7 +470,7 @@ function NewPaymentEntryDialog({
             <div className={secT}>{tr("Amount & Posting")}</div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div><label className={lbl} htmlFor="lpp-amount">{tr("Amount")} ({cur})</label>
-                <input id="lpp-amount" data-testid="lpp-amount" type="number" inputMode="decimal" min="0" step="0.01" className={cn(inp, "font-mono")} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+                <input id="lpp-amount" data-testid="lpp-amount" type="number" inputMode="decimal" min="0" step="0.01" max={limit ?? undefined} className={cn(inp, "font-mono")} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
               <div><label className={lbl} htmlFor="lpp-date">{tr("Date")}</label>
                 <input id="lpp-date" type="date" className={inp} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} /></div>
               {!isBank ? (
@@ -502,10 +509,11 @@ function NewPaymentEntryDialog({
           <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50" data-testid="lpp-snapshot">
             <div className={secT}>{tr("Financial Snapshot")}</div>
             <Kv rows={[
-              [tr("Bill Total"), `${n2(d.statement.total)} ${cur}`],
-              [tr("Paid"), `${n2(d.statement.paid)} ${cur}`],
-              [tr("Outstanding"), `${n2(outstanding)} ${cur}`],
-              [tr("After This Payment"), <span key="a" className={after <= 0.01 ? "text-emerald-700" : "text-rose-700"}>{n2(after)} {cur}</span>],
+              [tr("Bill Total"), money(d.statement.total, cur)],
+              [tr("Paid"), money(d.statement.paid, cur)],
+              [tr("Outstanding"), money(outstanding, cur)],
+              [tr("Payable"), <span key="limit" data-testid="lpp-payment-limit">{money(limit, cur)}</span>],
+              [tr("After This Payment"), <span key="a" className={after !== null && after <= 0.01 ? "text-emerald-700" : "text-rose-700"}>{money(after, cur)}</span>],
             ]} />
           </div>
         </div>

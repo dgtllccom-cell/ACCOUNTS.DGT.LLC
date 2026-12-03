@@ -10,7 +10,11 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import { classifyLocalPurchaseCondition } from "@/lib/purchases/local-purchase-payment-routing";
+<<<<<<< HEAD
 import { buildPaymentStatement, nextPaymentKind } from "@/lib/purchases/local-purchase-payment-statement";
+=======
+import { buildPaymentStatement, countsForCurrency, localPaymentEntryLimit, localPaymentStatementMoney, nextPaymentKind } from "@/lib/purchases/local-purchase-payment-statement";
+>>>>>>> origin/main
 
 /**
  * Payment statement of ONE Local Purchase bill (View page, Payment Entry page, A4 Payment Statement). Read-only.
@@ -31,7 +35,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
 
     const out = await withLocalPg(async (sql) => {
       const [p] = await sql`
+<<<<<<< HEAD
         select lp.*, c.name as country_name, cb.name as branch_name, cib.name as city_name
+=======
+        select lp.*, c.name as country_name, cb.name as branch_name, cib.name as city_name,
+               exists (select 1 from public.purchase_order_payments px where px.local_purchase_id = lp.id and px.deleted_at is null) as has_payment_rows
+>>>>>>> origin/main
         from public.local_purchases lp
         left join public.countries c on c.id = lp.country_id
         left join public.country_branches cb on cb.id = lp.country_branch_id
@@ -101,8 +110,18 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
                     order by case when country_id = ${p.country_id} then 0 else 1 end limit 1`.catch(() => [] as any[])
         : [];
 
+<<<<<<< HEAD
       const currency = str(p.purchase_currency || p.local_currency).toUpperCase() || "AED";
       const total = num(p.final_cost ?? p.purchase_cost);
+=======
+      const debitAmount = num(drLine?.debit);
+      const bookingCcy = str(drLine?.currency).toUpperCase();
+      const bookingPosting = debitAmount > 0 && debitAmount === num(crLine?.credit) &&
+        /^[A-Z]{3}$/.test(bookingCcy) && bookingCcy === str(crLine?.currency).toUpperCase()
+        ? { amount: debitAmount, currency: bookingCcy } : null;
+
+      const { total, ...currency } = localPaymentStatementMoney(p);
+>>>>>>> origin/main
       const billNo = localPurchaseBillNo(p);
 
       const verifiedOf = (r: any) =>
@@ -127,6 +146,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         billNo,
         billDate: p.loading_date ? new Date(p.loading_date).toISOString().slice(0, 10) : p.created_at ? new Date(p.created_at).toISOString().slice(0, 10) : null,
         total,
+<<<<<<< HEAD
         currency,
         payments,
       });
@@ -135,6 +155,16 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       const items = Array.isArray(p.line_items) && p.line_items.length
         ? p.line_items
         : [{ goodsName: p.goods_name, brand: p.brand, size: p.size, quantityCount: p.quantity_kgs, quantityName: p.quantity_name, totalGrossWeight: p.total_gross_weight, netWeight: p.net_weight, purchaseRate: p.purchase_rate, priceType: p.rate_type, finalCost: total }];
+=======
+        currency: currency.purchase,
+        payments,
+      });
+      const verifiedAdvance = payments.filter((x) => x.kind === "advance" && countsForCurrency(x, currency.purchase)).reduce((s, x) => s + x.amount, 0);
+
+      const items = Array.isArray(p.line_items) && p.line_items.length
+        ? p.line_items
+        : [{ goodsName: p.goods_name, brand: p.brand, size: p.size, quantityCount: p.quantity_kgs, quantityName: p.quantity_name, totalGrossWeight: p.total_gross_weight, netWeight: p.net_weight, purchaseRate: p.purchase_rate, priceType: p.rate_type, purchaseCost: p.purchase_cost }];
+>>>>>>> origin/main
       const goods = items.map((it: any) => ({
         name: str(it.goodsName || it.goods_name || p.goods_name) || null,
         brand: str(it.brand) || null,
@@ -145,7 +175,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         netKg: num(it.netWeight),
         rate: num(it.purchaseRate),
         rateType: str(it.priceType || p.rate_type) || null,
+<<<<<<< HEAD
         amount: num(it.finalCost ?? it.purchaseCost),
+=======
+        amount: num(it.purchaseCost ?? it.amount),
+>>>>>>> origin/main
       }));
       const charges = (Array.isArray(p.extra_charges) ? p.extra_charges : []).map((c: any) => ({ name: str(c.name || c.label || c.type) || null, amount: num(c.amount) }));
       const condition = classifyLocalPurchaseCondition(p.payment_mode);
@@ -181,6 +215,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           superAdmin: p.super_admin_serial, country: p.country_serial, branch: p.branch_serial,
           debitLine: drLine?.entry_serial_number ?? null, creditLine: crLine?.entry_serial_number ?? null,
         },
+<<<<<<< HEAD
+=======
+        bookingPosting,
+>>>>>>> origin/main
         goods,
         charges,
         tax: { apply: str(p.apply_tax).toLowerCase() === "yes", type: p.tax_type ?? null, percent: num(p.tax_percentage), amount: num(p.tax_amount) },
@@ -190,10 +228,14 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           warehouse: p.warehouse_name ?? null, loadingStatus: p.loading_status ?? null,
           totalGrossKg: num(p.total_gross_weight), totalNetKg: num(p.net_weight),
         },
+<<<<<<< HEAD
         currency: {
           purchase: currency, local: str(p.local_currency).toUpperCase() || currency, rate: num(p.exchange_rate) || 1,
           purchaseCost: num(p.purchase_cost), finalCost: total,
         },
+=======
+        currency,
+>>>>>>> origin/main
         terms: {
           condition, paymentMode: p.payment_mode ?? null, dueDate: dueMatch?.[1] ?? null,
           advancePercent: num(p.advance_percentage),
@@ -201,6 +243,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         remarks: p.remarks ?? null,
         paymentReport: str(p.loading_details?.reports?.payment?.text) || null,
         statement,
+<<<<<<< HEAD
+=======
+        paymentEntryLimit: localPaymentEntryLimit(p, payments, p.has_payment_rows === true, statement),
+>>>>>>> origin/main
         payments,
         nextKind: nextPaymentKind(p, verifiedAdvance),
       };

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Download, FileText, Mail, Printer, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { salesPlanLabel } from "./sales-booking-plan-b";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 
 function DocumentSection({ title, children, rows }) {
@@ -21,8 +22,9 @@ function DocumentSection({ title, children, rows }) {
   );
 }
 
-export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {}, lang = "en", busy = false, error = "" }) {
+export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {}, lang = "en", busy = false, error = "", initialAction = null }) {
   const pages = useRef(null);
+  const actionHandled = useRef(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const tr = label => translateHeader(lang, label);
@@ -118,6 +120,23 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
     }
   };
 
+  useEffect(() => {
+    if (!open) {
+      actionHandled.current = null;
+      return;
+    }
+    if (!initialAction || !hasDocument || busy || error) return;
+    const frame = requestAnimationFrame(() => {
+      if (actionHandled.current === initialAction || !pages.current) return;
+      actionHandled.current = initialAction;
+      if (initialAction === "print") print();
+      if (initialAction === "pdf") void exportPdf();
+    });
+    return () => cancelAnimationFrame(frame);
+    // The requested action must run just once after the dialog content mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialAction, hasDocument, busy, error]);
+
   return (
     <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent aria-describedby={undefined} className="flex h-[100dvh] w-[100vw] max-w-none flex-col gap-0 overflow-hidden rounded-none bg-slate-200 p-0 [&>button]:text-white">
@@ -146,7 +165,8 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
                 <table className="w-full border-collapse">
                   <thead className="bg-blue-100"><tr>{["#", "Goods Name", "Specification / Grade", "Quantity", "Packing", "Unit Price", "Amount"].map(label => <th key={label} scope="col" className={cell}>{tr(label)}</th>)}</tr></thead>
                   <tbody>{goods.map((line, i) => <tr className="break-inside-avoid" key={i}>
-                    {[i + 1, line.goodsName || line.productName, [line.size, line.grade, line.hsCode].filter(Boolean).join(" / "), `${number(line.qtyNo ?? line.quantity)} ${line.qtyName || line.unit || ""}`, line.packType, money(line.coursePrice ?? line.unitPrice, sales), money(line.totalAmount, sales)].map((value, column) => <td className={cell} key={column}><bdi>{pad(value)}</bdi></td>)}
+                    {[i + 1, line.goodsName || line.productName, [line.size, line.grade, line.hsCode].filter(Boolean).join(" / "), `${number(line.qtyNo ?? line.quantity)} ${line.qtyName || line.unit || ""}`, line.packType, line.bookingPriceBasis ? `${money(line.coursePrice ?? line.unitPrice, sales)} · ${salesPlanLabel(lang, line.bookingPriceBasis === "kg" ? "Per KG" : "Per Unit")}`
+                      : money(line.coursePrice ?? line.unitPrice, sales), money(line.totalAmount, sales)].map((value, column) => <td className={cell} key={column}><bdi>{pad(value)}</bdi></td>)}
                   </tr>)}</tbody>
                   <tfoot className="bg-amber-50 font-bold"><tr><th scope="row" colSpan={3} className={cell}>{tr("Total")}</th><td className={cell}>{quantity}</td><td colSpan={3} className={cell}>{money(originalAmount, sales)}</td></tr></tfoot>
                 </table>
@@ -162,7 +182,7 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
                 {section("Payment & Settlement Report", [["Payment Type", form.paymentType], ["Advance Percentage", form.advancePercent == null ? null : `${form.advancePercent}%`], ["Advance Amount", money(form.advanceAmount, final)], ["Advance Date", form.advancePaymentDate], ["Final Payment Date", form.paymentDate], ["Remaining Amount", money(order.remaining_amount, final)]])}
                 <DocumentSection title={tr("Final Report / Journal Narration")}><p className="whitespace-pre-wrap break-words p-2">{pad(form.salesReportRemarks || form.orderReportRemarks)}</p></DocumentSection>
               </div>
-              <DocumentSection title={tr("Report / Remarks")}><p className="whitespace-pre-wrap break-words p-2">{[form.loadingReport, form.paymentReport, form.notifyPartyReport].filter(Boolean).join("\n\n") || "—"}</p></DocumentSection>
+              <DocumentSection title={tr("Report / Remarks")}><p className="whitespace-pre-wrap break-words p-2">{[form.loadingReport, form.paymentReport, form.goodsEntryRemarks, form.notifyPartyReport].filter(Boolean).join("\n\n") || "—"}</p></DocumentSection>
               <div className="grid grid-cols-2 gap-2">
                 {["Buyer Signature", "Seller Signature & Stamp"].map(label => <DocumentSection key={label} title={tr(label)}><div className="min-h-24 p-2"><p>{tr("Name")} ____________________</p><p className="mt-2">{tr("Date")} ____________________</p></div></DocumentSection>)}
               </div>

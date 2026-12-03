@@ -17,6 +17,7 @@ import {
   paperSizePx,
   waitForDocumentAssets,
   wantsPagination,
+  wantsFixedA4Pages,
 } from "@/lib/reports/print-paginate";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -63,6 +64,9 @@ export function PdfPreviewModal() {
   const [pages, setPages] = useState<number[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const fixedA4Pages = wantsFixedA4Pages(htmlContent || "");
+  const [fixedPdfStatus, setFixedPdfStatus] = useState<"idle" | "working" | "failed">("idle");
+  useEffect(() => { setFixedPdfStatus("idle"); }, [htmlContent, isOpen]);
 
   // ── Paginated mode (documents that opt in with <html data-erp-paginate="true">) ──────────────
   // The document is split into real A4 sheets inside the iframe; the preview, Print and the PDF
@@ -228,6 +232,23 @@ export function PdfPreviewModal() {
     const timestamp = new Date().toISOString().slice(0, 10);
     const filename = `${safeName}-${timestamp}.pdf`;
 
+    // The opted-in document is already paged. Never repaginate it or fall back to a clipped capture.
+    if (fixedA4Pages) {
+      if (fixedPdfStatus === "working") return;
+      setFixedPdfStatus("working");
+      try {
+        const doc = iframeRef.current?.contentDocument;
+        if (!doc) throw new Error("Fixed A4 print preview is not ready");
+        await waitForDocumentAssets(doc);
+        await downloadPaginatedSheetsPdf(doc, "portrait", filename, { fixedA4Pages: true });
+        setFixedPdfStatus("idle");
+      } catch (err) {
+        console.error("Fixed A4 PDF download failed", err);
+        setFixedPdfStatus("failed");
+      }
+      return;
+    }
+
     try {
       // Paginated preview: rasterise exactly the sheets on screen.
       if (paginate && iframeRef.current?.contentDocument?.documentElement.hasAttribute(PAGINATED_ATTR)) {
@@ -369,10 +390,10 @@ export function PdfPreviewModal() {
     /<script\b[^>]*>[\s\S]*?<\/script>/gi,
     (block) => (/window\.print\s*\(|__ERP_A4_AUTOPRINT__/.test(block) ? "" : block)
   );
-  const fixedVoucherPortrait = /^<!doctype html>\s*<html\b[^>]*\bdata-voucher-portrait="true"/i.test(sanitizedHtml);
-  const scrollPreview = /<html\b[^>]*\bdata-scroll-print-preview="true"/i.test(sanitizedHtml);
+  const fixedVoucherPortrait = fixedA4Pages || /^<!doctype html>\s*<html\b[^>]*\bdata-voucher-portrait="true"/i.test(sanitizedHtml);
+  const scrollPreview = fixedA4Pages || /<html\b[^>]*\bdata-scroll-print-preview="true"/i.test(sanitizedHtml);
 
-  const injectedHtml = paginate ? `
+  const injectedHtml = fixedA4Pages ? sanitizedHtml : paginate ? `
     ${sanitizedHtml}
     <style>.no-print-toolbar, .screen-only { display: none !important; }</style>
   ` : `
@@ -551,6 +572,7 @@ export function PdfPreviewModal() {
               variant="outline"
               size="sm"
               className="border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white gap-1 text-xs font-semibold"
+              disabled={fixedA4Pages && fixedPdfStatus === "working"}
               onClick={() => setDownloadMenuOpen((v) => !v)}
               title={tt("pdfprev.download_options", "Download Options")}
             >
@@ -615,6 +637,15 @@ export function PdfPreviewModal() {
           </Button>
         </div>
       </div>
+
+      {fixedA4Pages && fixedPdfStatus === "failed" && (
+        <div role="alert" className="flex items-center gap-2 bg-rose-950 px-3 py-2 text-sm text-rose-100">
+          <span>{tt("docmgr.download_failed", "Failed to download document")}</span>
+          <button type="button" onClick={handlePrint} className="font-bold underline">
+            {tt("common.print", "Print")}
+          </button>
+        </div>
+      )}
 
       {paginate ? (
         <div className="flex flex-1 overflow-hidden">

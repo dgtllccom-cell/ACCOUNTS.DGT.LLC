@@ -1638,6 +1638,7 @@ export function PurchaseBookingGlobalRegisterView({
           isOpen={Boolean(fullBillRow)}
           onClose={() => setFullBillRow(null)}
           order={fullBillRow}
+          purchaseBooking
           lang={lang as any}
         />
       )}
