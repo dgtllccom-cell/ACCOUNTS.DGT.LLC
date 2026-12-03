@@ -3365,7 +3365,8 @@ export function PurchaseOrderWizard({
       subtitle: "DGT Accounts Purchase Registry",
       purchaseData: reportData,
       autoPrint,
-      paginateInPreview: true
+      paginateInPreview: true,
+      presentation: "purchase-booking-wizard"
     });
   };
 

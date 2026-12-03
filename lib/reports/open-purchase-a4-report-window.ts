@@ -59,6 +59,25 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#39;");
 }
 
+const DASH = "—";
+
+function sourceText(value: unknown): string {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  const result = String(value).trim();
+  return /^(?:-|–|—|n\/?a)$/i.test(result) ? "" : result;
+}
+
+function sourceNumber(value: unknown): number | null {
+  if (!sourceText(value)) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function sourceCurrency(value: unknown): string {
+  const code = sourceText(value).split(/\s+/)[0].toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : "";
+}
+
 function formatMoney(value: unknown) {
   return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -90,6 +109,8 @@ export function openPurchaseA4ReportWindow(input: {
   autoPrint?: boolean;
   purchaseData: PurchaseReportData;
   lang?: string;
+  /** Source-based presentation for the Purchase Booking wizard only, independent of preview pagination. */
+  presentation?: "purchase-booking-wizard";
   /** Opt the wizard template into complete, measured A4 preview/download pages. */
   paginateInPreview?: boolean;
 }) {
@@ -101,9 +122,17 @@ export function openPurchaseA4ReportWindow(input: {
   const now = new Date();
   const stampTime = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
 
-  const b = input.purchaseData;
-  const form = b.form_data?.form || {};
+  const sourceBased = input.presentation === "purchase-booking-wizard";
+  const form = input.purchaseData.form_data?.form || {};
+  // Same source priority as production: the stored form's Final Currency takes precedence.
+  const bookedFinalCurrency = sourceBased ? sourceCurrency(form.secondaryCurrency) : "";
+  const b = bookedFinalCurrency ? { ...input.purchaseData, finalCurrency: bookedFinalCurrency } : input.purchaseData;
   const goods = b.form_data?.goodsEntries || [];
+  const printField = (value: string | undefined, legacyFallback: string) =>
+    escapeHtml(sourceBased ? sourceText(value) || DASH : value || legacyFallback);
+  const printDate = (value: string | undefined) =>
+    sourceBased ? (sourceText(value) ? escapeHtml(formatDate(value)) : DASH) : formatDate(value);
+  const bookingStatus = sourceText(b.status);
 
   // Parse items from goodsEntries list
   let items: any[] = [];
@@ -204,23 +233,61 @@ export function openPurchaseA4ReportWindow(input: {
   const avgRateTon = avgRateKg * 1000;
 
   const exRateVal = Number(form.exchangeRate || items[0]?.exRate || 0);
-  const advancePercentVal = Number(form.advancePercent || 10);
-  const advanceUsd = (totalAmountUsd * advancePercentVal) / 100;
-  const advancePkr = (totalAmountPkr * advancePercentVal) / 100;
+  const storedAdvance = sourceNumber(form.advancePercent);
+  const advancePercentVal = sourceBased
+    ? storedAdvance !== null && storedAdvance >= 0 && storedAdvance <= 100 ? storedAdvance : null
+    : Number(form.advancePercent || 10);
+  const advanceUsd = (totalAmountUsd * (advancePercentVal ?? 0)) / 100;
+  const advancePkr = (totalAmountPkr * (advancePercentVal ?? 0)) / 100;
   const remainingUsd = totalAmountUsd - advanceUsd;
   const remainingPkr = totalAmountPkr - advancePkr;
+
+  const purchaseCurrencyFor = (g: any) => sourceCurrency(g?.currencyType) || sourceCurrency(form.currencyType)
+    || sourceCurrency(b.currency) || sourceCurrency(g?.purchaseCurrency) || sourceCurrency(form.purchaseCurrency);
+  const storedPurchaseCurrency = purchaseCurrencyFor(goods[0]);
+  const storedFinalCurrency = bookedFinalCurrency || sourceCurrency(b.finalCurrency)
+    || sourceCurrency(form.purchaseAccountCurrency) || sourceCurrency(form.salesAccountCurrency);
+  const hasPurchaseTotal = !!storedPurchaseCurrency && (goods.length
+    ? goods.every((g: any) => sourceNumber(g.totalAmount) !== null && purchaseCurrencyFor(g) === storedPurchaseCurrency)
+    : sourceNumber(b.totalPurchaseAmount) !== null);
+  const hasFinalTotal = !!storedFinalCurrency && (goods.length
+    ? goods.every((g: any) => sourceNumber(g.finalAmount) !== null || (hasPurchaseTotal && (
+      purchaseCurrencyFor(g) === storedFinalCurrency || (sourceNumber(g.exchangeRate || form.exchangeRate || g.rate2) ?? 0) > 0
+    )))
+    : sourceNumber(b.finalAmount) !== null || (hasPurchaseTotal && (
+      storedPurchaseCurrency === storedFinalCurrency || (sourceNumber(form.exchangeRate) ?? 0) > 0
+    )));
+  const printRatio = advancePercentVal === null ? DASH : `${advancePercentVal}%`;
+  const printPlannedMoney = (purchaseAmount: number, finalAmount: number) => {
+    if (!sourceBased) {
+      return `${formatMoney(purchaseAmount)} ${escapeHtml(items[0]?.purchCurr || "USD")} / ${formatMoney(finalAmount)} ${escapeHtml(items[0]?.finalCurr || "PKR")}`;
+    }
+    if (advancePercentVal === null) return DASH;
+    const values = [
+      hasPurchaseTotal ? `${formatMoney(purchaseAmount)} ${escapeHtml(storedPurchaseCurrency)}` : "",
+      hasFinalTotal ? `${formatMoney(finalAmount)} ${escapeHtml(storedFinalCurrency)}` : "",
+    ].filter(Boolean);
+    return values.join(" / ") || DASH;
+  };
+  const printTermLabel = (name: string) => sourceBased
+    ? `${translateHeader(lang, "Scheduled")} ${translateHeader(lang, name)}`
+    : translateHeader(lang, name);
+  const printExchangeRate = sourceBased
+    ? (sourceNumber(form.exchangeRate || goods[0]?.exchangeRate || goods[0]?.rate2) !== null
+      ? escapeHtml(String(form.exchangeRate || goods[0]?.exchangeRate || goods[0]?.rate2)) : DASH)
+    : exRateVal;
 
   const commonSessionHtml = `
     <!-- Branch Details Box Section -->
     <div class="border-box">
       <div class="box-header">🏢 Branch Details & User Session</div>
       <div class="session-grid">
-        <div class="session-item"><span>${translateHeader(lang, "User ID")}:</span><span>${escapeHtml(b.audit?.userId || "USR-1001")}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "User ID")}:</span><span>${printField(b.audit?.userId, "USR-1001")}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "Branch Name")}:</span><span>${escapeHtml(b.branchName || "—")}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "Date")}:</span><span>${formatDate(b.bookingDate || b.purchaseDate)}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "User Name")}:</span><span>${escapeHtml(b.audit?.userName || "SUPER ADMIN")}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "Branch Code")}:</span><span>${escapeHtml(b.audit?.branchCode || "QTA-01")}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "Time")}:</span><span>${stampTime}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "User Name")}:</span><span>${printField(b.audit?.userName, "SUPER ADMIN")}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "Branch Code")}:</span><span>${printField(b.audit?.branchCode, "QTA-01")}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, sourceBased ? "Print Time" : "Time")}:</span><span>${stampTime}</span></div>
       </div>
     </div>
   `;
@@ -229,19 +296,21 @@ export function openPurchaseA4ReportWindow(input: {
     <!-- Stamp & Signatures -->
     <div class="footer-sign">
       <div class="disclaimer">
-        This is a system generated print sheet of Daman Business Group ERP accounts registry ledger. Double-entry transaction postings have been validated.
+        ${sourceBased
+          ? `${translateHeader(lang, "Booking Status")}: ${bookingStatus ? escapeHtml(translateHeader(lang, bookingStatus)) : DASH}`
+          : "This is a system generated print sheet of Daman Business Group ERP accounts registry ledger. Double-entry transaction postings have been validated."}
       </div>
       <div class="stamp-box">
         <div class="stamp-circle">
-          STAMP<br/><span style="font-size: 4px; color: #cbd5e1;">${translateHeader(lang, "VERIFIED")}</span>
+          STAMP${sourceBased ? "" : `<br/><span style="font-size: 4px; color: #cbd5e1;">${translateHeader(lang, "VERIFIED")}</span>`}
         </div>
       </div>
       <div class="sign-box">
-        <div class="sign-line">${escapeHtml(b.audit?.userName || "Admin User")}</div>
+        <div class="sign-line">${printField(b.audit?.userName, "Admin User")}</div>
         <div class="sign-lbl">${translateHeader(lang, "PREPARED BY")}</div>
       </div>
       <div class="sign-box">
-        <div class="sign-line">${translateHeader(lang, "ERP Registrar")}</div>
+        <div class="sign-line">${sourceBased ? DASH : translateHeader(lang, "ERP Registrar")}</div>
         <div class="sign-lbl">${translateHeader(lang, "AUTHORIZED BY")}</div>
       </div>
     </div>
@@ -253,7 +322,7 @@ export function openPurchaseA4ReportWindow(input: {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${translateHeader(lang, "Purchase Master Verification Report")}</title>
+    <title>${translateHeader(lang, sourceBased ? "Purchase Booking Order" : "Purchase Master Verification Report")}</title>
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
       @page { size: A4; margin: 8mm; }
@@ -547,7 +616,7 @@ export function openPurchaseA4ReportWindow(input: {
                 <tr><td class="lbl">${translateHeader(lang, "Br. S/N")}:</td><td class="val font-mono text-amber-700">${escapeHtml((b as any).branch_transaction_serial_number || (b as any).branchSerialNo || (b as any).form_data?.form?.branchSerialNo || "-")}</td></tr>
                 <tr><td class="lbl">${translateHeader(lang, "Purchase Date")}:</td><td class="val">${formatDate(b.purchaseDate)}</td></tr>
                 <tr><td class="lbl">${translateHeader(lang, "Booking Date")}:</td><td class="val">${formatDate(b.bookingDate)}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Exchange Rate")}:</td><td class="val font-mono">${exRateVal} ${escapeHtml(items[0]?.finalCurr || "PKR")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Exchange Rate")}:</td><td class="val font-mono">${printExchangeRate}${sourceBased ? "" : ` ${escapeHtml(items[0]?.finalCurr || "PKR")}`}</td></tr>
               </tbody>
             </table>
           </div>
@@ -557,8 +626,8 @@ export function openPurchaseA4ReportWindow(input: {
             <div class="box-header">🏢 Supplier Information</div>
             <table class="info-table">
               <tbody>
-                <tr><td class="lbl">${translateHeader(lang, "Name")}:</td><td class="val">${escapeHtml(b.supplierName || "N/A")}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Contact Person")}:</td><td class="val">${escapeHtml(form.supplierContact || "-")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Name")}:</td><td class="val">${printField(b.supplierName, "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Contact Person")}:</td><td class="val">${printField(form.supplierContact, "-")}</td></tr>
               </tbody>
             </table>
           </div>
@@ -568,8 +637,8 @@ export function openPurchaseA4ReportWindow(input: {
             <div class="box-header">👤 Buyer Information</div>
             <table class="info-table">
               <tbody>
-                <tr><td class="lbl">${translateHeader(lang, "Name")}:</td><td class="val">${escapeHtml(b.buyerName || "N/A")}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Contact Person")}:</td><td class="val">${escapeHtml(form.customerContact || "-")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Name")}:</td><td class="val">${printField(b.buyerName, "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Contact Person")}:</td><td class="val">${printField(form.customerContact, "-")}</td></tr>
               </tbody>
             </table>
           </div>
@@ -582,10 +651,10 @@ export function openPurchaseA4ReportWindow(input: {
             <div class="box-header">🚢 Shipment & Logistics</div>
             <table class="info-table">
               <tbody>
-                <tr><td class="lbl">${translateHeader(lang, "Containers Count")}:</td><td class="val">${b.containerCount || 1} FCL</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Container Numbers")}:</td><td class="val font-mono truncate">${escapeHtml(form.containerNumbers || "N/A")}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Vessel / Carrier")}:</td><td class="val">${escapeHtml(form.vesselName || "N/A")}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Remarks / Sea Seal")}:</td><td class="val font-mono">${escapeHtml(form.sealNumber || "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Containers Count")}:</td><td class="val">${sourceBased ? printField(sourceText(form.containerCount), "") : `${b.containerCount || 1} FCL`}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Container Numbers")}:</td><td class="val font-mono truncate">${printField(form.containerNumbers, "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Vessel / Carrier")}:</td><td class="val">${printField(form.vesselName, "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Remarks / Sea Seal")}:</td><td class="val font-mono">${printField(form.sealNumber, "N/A")}</td></tr>
               </tbody>
             </table>
           </div>
@@ -595,11 +664,11 @@ export function openPurchaseA4ReportWindow(input: {
             <div class="box-header">📅 Loading & Transit Details</div>
             <table class="info-table">
               <tbody>
-                <tr><td class="lbl">${translateHeader(lang, "Shipping Mode / Mode")}:</td><td class="val font-bold">${escapeHtml(form.shippingMode || "By Sea")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Shipping Mode / Mode")}:</td><td class="val font-bold">${printField(form.shippingMode, "By Sea")}</td></tr>
                 <tr><td class="lbl">${translateHeader(lang, "Expected Loading Date")}:</td><td class="val">${formatDate(form.expectedLoadingDate || form.loadingDate)}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Loading Country/Port")}:</td><td class="val">${escapeHtml(form.loadingCountry || "N/A")} / ${escapeHtml(form.loadingPort || form.loadingBorder || "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Loading Country/Port")}:</td><td class="val">${printField(form.loadingCountry, "N/A")} / ${printField(form.loadingPort || form.loadingBorder, "N/A")}</td></tr>
                 <tr><td class="lbl">${translateHeader(lang, "Received Date at Port")}:</td><td class="val font-bold text-blue-600 font-mono">${formatDate(form.receivedDate)}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Received Country/Port")}:</td><td class="val">${escapeHtml(form.receivedCountry || "N/A")} / ${escapeHtml(form.receivedPort || form.receivedBorder || "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Received Country/Port")}:</td><td class="val">${printField(form.receivedCountry, "N/A")} / ${printField(form.receivedPort || form.receivedBorder, "N/A")}</td></tr>
               </tbody>
             </table>
           </div>
@@ -611,7 +680,7 @@ export function openPurchaseA4ReportWindow(input: {
         <div class="border-box">
           <div class="box-header">📝 Special Remarks & Narration Instructions</div>
           <div style="padding: 10px; font-size: 8px; line-height: 1.4; color: #334155; min-height: 60px; white-space: pre-line;">
-            ${escapeHtml(form.orderReportRemarks || b.goodsDescription || "Standard purchase order report generated.")}
+            ${printField(form.orderReportRemarks || b.goodsDescription, "Standard purchase order report generated.")}
           </div>
         </div>
         ` : ""}
@@ -692,7 +761,7 @@ export function openPurchaseA4ReportWindow(input: {
 
         <!-- General Ledger Double Entry details -->
         <div class="border-box">
-          <div class="box-header">⚙️ General Ledger Double-Entry Posting</div>
+          <div class="box-header">⚙️ ${sourceBased ? translateHeader(lang, "Account Details") : "General Ledger Double-Entry Posting"}</div>
           <table class="data-table">
             <thead>
               <tr style="background: #f1f5f9; color: #475569; font-size: 7px; font-weight: 700; border-bottom: 1px solid #cbd5e1;">
@@ -707,7 +776,7 @@ export function openPurchaseA4ReportWindow(input: {
             <tbody>
               <tr>
                 <td style="font-weight: bold; color: #2563eb;">${translateHeader(lang, "DEBIT (DR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${escapeHtml(b.purchaseAccountNumber || "AE-AC-0001")}</td>
+                <td style="font-family: monospace; font-weight: bold;">${printField(b.purchaseAccountNumber, "AE-AC-0001")}</td>
                 <td>
                   <strong>${escapeHtml(b.purchaseAccountName || "—")} (DR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
@@ -718,7 +787,7 @@ export function openPurchaseA4ReportWindow(input: {
               </tr>
               <tr>
                 <td style="font-weight: bold; color: #059669;">${translateHeader(lang, "CREDIT (CR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${escapeHtml(b.salesAccountNumber || "SA-2001")}</td>
+                <td style="font-family: monospace; font-weight: bold;">${printField(b.salesAccountNumber, "SA-2001")}</td>
                 <td>
                   <strong>${escapeHtml(b.salesAccountName || "—")} (CR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
@@ -807,7 +876,7 @@ export function openPurchaseA4ReportWindow(input: {
 
         <!-- General Ledger Double Entry details -->
         <div class="border-box">
-          <div class="box-header">⚙️ General Ledger Double-Entry Posting</div>
+          <div class="box-header">⚙️ ${sourceBased ? translateHeader(lang, "Account Details") : "General Ledger Double-Entry Posting"}</div>
           <table class="data-table">
             <thead>
               <tr style="background: #f1f5f9; color: #475569; font-size: 7px; font-weight: 700; border-bottom: 1px solid #cbd5e1;">
@@ -822,7 +891,7 @@ export function openPurchaseA4ReportWindow(input: {
             <tbody>
               <tr>
                 <td style="font-weight: bold; color: #2563eb;">${translateHeader(lang, "DEBIT (DR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${escapeHtml(b.purchaseAccountNumber || "AE-AC-0001")}</td>
+                <td style="font-family: monospace; font-weight: bold;">${printField(b.purchaseAccountNumber, "AE-AC-0001")}</td>
                 <td>
                   <strong>${escapeHtml(b.purchaseAccountName || "—")} (DR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
@@ -833,7 +902,7 @@ export function openPurchaseA4ReportWindow(input: {
               </tr>
               <tr>
                 <td style="font-weight: bold; color: #059669;">${translateHeader(lang, "CREDIT (CR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${escapeHtml(b.salesAccountNumber || "SA-2001")}</td>
+                <td style="font-family: monospace; font-weight: bold;">${printField(b.salesAccountNumber, "SA-2001")}</td>
                 <td>
                   <strong>${escapeHtml(b.salesAccountName || "—")} (CR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
@@ -848,41 +917,41 @@ export function openPurchaseA4ReportWindow(input: {
 
         <!-- Payment details and due dates schedule -->
         <div class="border-box">
-          <div class="box-header">💰 Detailed Payment Terms, Schedules & Due Balances</div>
+          <div class="box-header">💰 ${sourceBased ? translateHeader(lang, "Payment Schedule") : "Detailed Payment Terms, Schedules & Due Balances"}</div>
           <div style="padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 7.5px; color: #64748b; font-weight: 500;">
             <div style="display: flex; flex-direction: column; gap: 4px;">
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Payment Condition / Type")}:</span><strong style="color: #0f172a;">${escapeHtml(form.paymentType || b.paymentStatus || "Advance Payment")}</strong>
+                <span>${translateHeader(lang, "Payment Condition / Type")}:</span><strong style="color: #0f172a;">${printField(sourceBased ? form.paymentType : form.paymentType || b.paymentStatus, "Advance Payment")}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Exchange Rate")}:</span><strong style="color: #0f172a; font-family: monospace;">${exRateVal}</strong>
+                <span>${translateHeader(lang, "Exchange Rate")}:</span><strong style="color: #0f172a; font-family: monospace;">${printExchangeRate}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>Total Invoice Amount (${escapeHtml(items[0]?.purchCurr || "USD")}):</span><strong style="color: #1e3a8a; font-family: monospace;">${formatMoney(totalAmountUsd)}</strong>
+                <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedPurchaseCurrency || DASH) : escapeHtml(items[0]?.purchCurr || "USD")}):</span><strong style="color: #1e3a8a; font-family: monospace;">${sourceBased && !hasPurchaseTotal ? DASH : formatMoney(totalAmountUsd)}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>Total Invoice Amount (${escapeHtml(items[0]?.finalCurr || "PKR")}):</span><strong style="color: #059669; font-family: monospace;">${formatMoney(totalAmountPkr)}</strong>
+                <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedFinalCurrency || DASH) : escapeHtml(items[0]?.finalCurr || "PKR")}):</span><strong style="color: #059669; font-family: monospace;">${sourceBased && !hasFinalTotal ? DASH : formatMoney(totalAmountPkr)}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; padding-top: 1px;">
-                <span>${translateHeader(lang, "Payment Method Details")}:</span><strong style="color: #0f172a; max-w: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(form.paymentDaysAndMethodDetails || "N/A")}</strong>
+                <span>${translateHeader(lang, "Payment Method Details")}:</span><strong style="color: #0f172a; max-w: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${printField(form.paymentDaysAndMethodDetails, "N/A")}</strong>
               </div>
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #cbd5e1; padding-left: 16px;">
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Advance % / Ratio")}:</span><strong style="color: #0f172a;">${advancePercentVal}%</strong>
+                <span>${printTermLabel("Advance % / Ratio")}:</span><strong style="color: #0f172a;">${printRatio}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Advance Amount")}:</span><strong style="color: #0f172a; font-family: monospace;">${formatMoney(advanceUsd)} ${escapeHtml(items[0]?.purchCurr || "USD")} / ${formatMoney(advancePkr)} ${escapeHtml(items[0]?.finalCurr || "PKR")}</strong>
+                <span>${printTermLabel("Advance Amount")}:</span><strong style="color: #0f172a; font-family: monospace;">${printPlannedMoney(advanceUsd, advancePkr)}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Advance Payment Date")}:</span><strong style="color: #2563eb; font-family: monospace;">${formatDate(form.advancePaymentDate)}</strong>
+                <span>${printTermLabel("Advance Payment Date")}:</span><strong style="color: #2563eb; font-family: monospace;">${printDate(form.advancePaymentDate)}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Remaining Balance")}:</span><strong style="color: #ef4444; font-family: monospace;">${formatMoney(remainingUsd)} ${escapeHtml(items[0]?.purchCurr || "USD")} / ${formatMoney(remainingPkr)} ${escapeHtml(items[0]?.finalCurr || "PKR")}</strong>
+                <span>${printTermLabel("Remaining Balance")}:</span><strong style="color: #ef4444; font-family: monospace;">${printPlannedMoney(remainingUsd, remainingPkr)}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; padding-top: 1px;">
-                <span>${translateHeader(lang, "Remaining Due Date")}:</span><strong style="color: #ef4444; font-family: monospace;">${formatDate(form.paymentDate)}</strong>
+                <span>${translateHeader(lang, "Remaining Due Date")}:</span><strong style="color: #ef4444; font-family: monospace;">${printDate(form.paymentDate)}</strong>
               </div>
             </div>
           </div>
