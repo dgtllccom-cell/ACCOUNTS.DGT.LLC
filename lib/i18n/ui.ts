@@ -598,6 +598,22 @@ export type UiKey =
   | "lgen.subtitle_super"
   | "lgen.subtitle_country"
   | "lgen.subtitle_branch"
+  | "dtl.scope_super"
+  | "dtl.scope_country"
+  | "dtl.scope_branch"
+  | "dtl.subtitle_super"
+  | "dtl.subtitle_country"
+  | "dtl.subtitle_branch"
+  | "dtl.account_location"
+  | "dtl.city_code"
+  | "dtl.remaining"
+  | "dtl.in_usd"
+  | "dtl.total_debit_usd"
+  | "dtl.total_credit_usd"
+  | "dtl.balance_usd"
+  | "dtl.period"
+  | "dtl.mobile"
+  | "dtl.balance_summary"
   | "roz.branch_user_info"
   | "roz.serial_numbers"
   | "roz.customer_account_details"
@@ -19837,6 +19853,22 @@ const en: Dict = {
   "lgen.subtitle_super": "View and analyze ledger entries across all countries, branches and users (Super Admin)",
   "lgen.subtitle_country": "View and analyze ledger entries across users and branches in your country",
   "lgen.subtitle_branch": "View ledger entries and account activity for your branch, country or statement period.",
+  "dtl.scope_super": "Super Admin Scope",
+  "dtl.scope_country": "Country Admin Scope",
+  "dtl.scope_branch": "Branch Admin Scope",
+  "dtl.subtitle_super": "Live multi-currency ledger drill-down for every country and branch (USD shown)",
+  "dtl.subtitle_country": "Ledger drill-down across every branch in your country",
+  "dtl.subtitle_branch": "Ledger drill-down for your branch only · amounts in {ccy}",
+  "dtl.account_location": "Account Location",
+  "dtl.city_code": "City / City Code",
+  "dtl.remaining": "Remaining",
+  "dtl.in_usd": "In USD",
+  "dtl.total_debit_usd": "Total Debit (USD)",
+  "dtl.total_credit_usd": "Total Credit (USD)",
+  "dtl.balance_usd": "Balance (USD)",
+  "dtl.period": "Period",
+  "dtl.mobile": "Mobile",
+  "dtl.balance_summary": "Ledger / Balance Summary",
   "lgr.date": "Date",
   "lgr.voucher_no": "Voucher No.",
   "lgr.type": "Type",
@@ -48060,6 +48092,22 @@ const ur: Dict = {
   "lgen.subtitle_super": "تمام ممالک، برانچز اور صارفین کے لیجر اندراجات دیکھیں اور تجزیہ کریں (سپر ایڈمن)",
   "lgen.subtitle_country": "اپنے ملک کے صارفین اور برانچز کے لیجر اندراجات دیکھیں اور تجزیہ کریں",
   "lgen.subtitle_branch": "اپنی برانچ، ملک یا اسٹیٹمنٹ مدت کے لیجر اندراجات اور اکاؤنٹ سرگرمی دیکھیں۔",
+  "dtl.scope_super": "سپر ایڈمن اسکوپ",
+  "dtl.scope_country": "ملک ایڈمن اسکوپ",
+  "dtl.scope_branch": "برانچ ایڈمن اسکوپ",
+  "dtl.subtitle_super": "ہر ملک اور برانچ کے لیے لائیو ملٹی کرنسی لیجر ڈرل-ڈاؤن (USD دکھایا گیا)",
+  "dtl.subtitle_country": "اپنے ملک کی ہر برانچ میں لیجر ڈرل-ڈاؤن",
+  "dtl.subtitle_branch": "صرف اپنی برانچ کے لیے لیجر ڈرل-ڈاؤن · رقم {ccy} میں",
+  "dtl.account_location": "اکاؤنٹ کا مقام",
+  "dtl.city_code": "شہر / شہر کوڈ",
+  "dtl.remaining": "باقی",
+  "dtl.in_usd": "USD میں",
+  "dtl.total_debit_usd": "کل ڈیبٹ (USD)",
+  "dtl.total_credit_usd": "کل کریڈٹ (USD)",
+  "dtl.balance_usd": "بیلنس (USD)",
+  "dtl.period": "مدت",
+  "dtl.mobile": "موبائل",
+  "dtl.balance_summary": "لیجر / بیلنس خلاصہ",
   "lgr.date": "تاریخ",
   "lgr.voucher_no": "واؤچر نمبر",
   "lgr.type": "قسم",
@@ -75823,6 +75871,22 @@ const ar: Dict = {
   "lgen.subtitle_super": "عرض وتحليل قيود دفتر الأستاذ عبر كل الدول والفروع والمستخدمين (المدير العام)",
   "lgen.subtitle_country": "عرض وتحليل قيود دفتر الأستاذ عبر المستخدمين والفروع في دولتك",
   "lgen.subtitle_branch": "عرض قيود دفتر الأستاذ ونشاط الحساب لفرعك أو دولتك أو فترة الكشف.",
+  "dtl.scope_super": "نطاق المدير العام",
+  "dtl.scope_country": "نطاق مدير الدولة",
+  "dtl.scope_branch": "نطاق مدير الفرع",
+  "dtl.subtitle_super": "تحليل مباشر متعدد العملات لدفتر الأستاذ لكل دولة وفرع (يُعرض بالدولار)",
+  "dtl.subtitle_country": "تحليل دفتر الأستاذ عبر كل فرع في دولتك",
+  "dtl.subtitle_branch": "تحليل دفتر الأستاذ لفرعك فقط · المبالغ بـ {ccy}",
+  "dtl.account_location": "موقع الحساب",
+  "dtl.city_code": "المدينة / رمز المدينة",
+  "dtl.remaining": "المتبقي",
+  "dtl.in_usd": "بالدولار",
+  "dtl.total_debit_usd": "إجمالي المدين (USD)",
+  "dtl.total_credit_usd": "إجمالي الدائن (USD)",
+  "dtl.balance_usd": "الرصيد (USD)",
+  "dtl.period": "الفترة",
+  "dtl.mobile": "الجوال",
+  "dtl.balance_summary": "دفتر الأستاذ / ملخص الرصيد",
   "lgr.date": "التاريخ",
   "lgr.voucher_no": "رقم السند",
   "lgr.type": "النوع",
@@ -103576,6 +103640,22 @@ const fa: Dict = {
   "lgen.subtitle_super": "مشاهده و تحلیل ثبت‌های دفتر کل در همه کشورها، شعبه‌ها و کاربران (مدیر ارشد)",
   "lgen.subtitle_country": "مشاهده و تحلیل ثبت‌های دفتر کل در میان کاربران و شعبه‌های کشور شما",
   "lgen.subtitle_branch": "مشاهده ثبت‌های دفتر کل و فعالیت حساب برای شعبه، کشور یا دوره صورت‌حساب شما.",
+  "dtl.scope_super": "محدوده مدیر ارشد",
+  "dtl.scope_country": "محدوده مدیر کشور",
+  "dtl.scope_branch": "محدوده مدیر شعبه",
+  "dtl.subtitle_super": "بررسی زنده چندارزی دفتر کل برای هر کشور و شعبه (به دلار نمایش داده می‌شود)",
+  "dtl.subtitle_country": "بررسی دفتر کل در همه شعبه‌های کشور شما",
+  "dtl.subtitle_branch": "بررسی دفتر کل فقط برای شعبه شما · مبالغ به {ccy}",
+  "dtl.account_location": "موقعیت حساب",
+  "dtl.city_code": "شهر / کد شهر",
+  "dtl.remaining": "باقی‌مانده",
+  "dtl.in_usd": "به دلار",
+  "dtl.total_debit_usd": "مجموع بدهکار (USD)",
+  "dtl.total_credit_usd": "مجموع بستانکار (USD)",
+  "dtl.balance_usd": "مانده (USD)",
+  "dtl.period": "دوره",
+  "dtl.mobile": "موبایل",
+  "dtl.balance_summary": "دفتر کل / خلاصه مانده",
   "lgr.date": "تاریخ",
   "lgr.voucher_no": "شماره سند",
   "lgr.type": "نوع",
@@ -131367,6 +131447,22 @@ const ps: Dict = {
   "lgen.subtitle_super": "په ټولو هېوادونو، څانګو او کاروونکو کې د لېجر ننوتنې وګورئ او تحلیل یې کړئ (سوپر اډمین)",
   "lgen.subtitle_country": "ستاسو په هېواد کې د کاروونکو او څانګو د لېجر ننوتنې وګورئ او تحلیل یې کړئ",
   "lgen.subtitle_branch": "ستاسو د څانګې، هېواد یا د حساب د مودې لپاره د لېجر ننوتنې او د حساب فعالیت وګورئ.",
+  "dtl.scope_super": "د سوپر اډمین ساحه",
+  "dtl.scope_country": "د هېواد اډمین ساحه",
+  "dtl.scope_branch": "د څانګې اډمین ساحه",
+  "dtl.subtitle_super": "د هر هېواد او څانګې لپاره د لېجر ژوندی څو-اسعارو درل-ډاون (ډالر ښودل شوی)",
+  "dtl.subtitle_country": "ستاسو د هېواد په هره څانګه کې د لېجر درل-ډاون",
+  "dtl.subtitle_branch": "یوازې ستاسو د څانګې لپاره د لېجر درل-ډاون · مبالغ په {ccy}",
+  "dtl.account_location": "د حساب موقعیت",
+  "dtl.city_code": "ښار / د ښار کوډ",
+  "dtl.remaining": "پاتې",
+  "dtl.in_usd": "په ډالرو",
+  "dtl.total_debit_usd": "ټول ډیبټ (USD)",
+  "dtl.total_credit_usd": "ټول کریډیټ (USD)",
+  "dtl.balance_usd": "بیلانس (USD)",
+  "dtl.period": "موده",
+  "dtl.mobile": "موبایل",
+  "dtl.balance_summary": "لېجر / د بیلانس لنډیز",
   "lgr.date": "نېټه",
   "lgr.voucher_no": "د واؤچر شمېره",
   "lgr.type": "ډول",
