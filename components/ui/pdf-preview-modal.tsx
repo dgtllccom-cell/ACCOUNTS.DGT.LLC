@@ -64,6 +64,9 @@ export function PdfPreviewModal() {
   const [pages, setPages] = useState<number[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const linkedPaymentStatement = /^\s*(?:<!doctype html>\s*)?<html\b[^>]*\bdata-erp-linked-payment-statement=["']true["']/i.test(htmlContent || "");
+  const [linkedPdfStatus, setLinkedPdfStatus] = useState<"idle" | "working" | "failed">("idle");
+  useEffect(() => { setLinkedPdfStatus("idle"); }, [htmlContent, isOpen]);
   const fixedA4Pages = wantsFixedA4Pages(htmlContent || "");
   const [fixedPdfStatus, setFixedPdfStatus] = useState<"idle" | "working" | "failed">("idle");
   useEffect(() => { setFixedPdfStatus("idle"); }, [htmlContent, isOpen]);
@@ -220,6 +223,29 @@ export function PdfPreviewModal() {
   if (!isOpen) return null;
 
   const handlePrint = () => {
+    if (linkedPaymentStatement) {
+      // Native printing has its own browser pagination and stays searchable. Use
+      // the unpaged source so a long single row cannot clip in a fixed preview sheet.
+      const native = document.createElement("iframe");
+      native.setAttribute("aria-hidden", "true");
+      native.style.cssText = "position:fixed;left:-10000px;top:0;border:0;width:794px;height:1123px;";
+      native.onload = async () => {
+        const doc = native.contentDocument;
+        const win = native.contentWindow;
+        if (!doc || !win) { native.remove(); return; }
+        await waitForDocumentAssets(doc);
+        const cleanupTimer = window.setTimeout(() => native.remove(), 120_000);
+        win.addEventListener("afterprint", () => {
+          window.clearTimeout(cleanupTimer);
+          native.remove();
+        }, { once: true });
+        win.focus();
+        win.print();
+      };
+      native.srcdoc = sanitizedHtml + `<style>@page{size:A4 ${orientation}} .no-print-toolbar,.custom-modal-overlay{display:none!important}</style>`;
+      document.body.appendChild(native);
+      return;
+    }
     if (iframeRef.current?.contentWindow) {
       iframeRef.current.contentWindow.print();
     }
@@ -231,6 +257,35 @@ export function PdfPreviewModal() {
     const safeName = (title || "ERP-Report").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "erp-report";
     const timestamp = new Date().toISOString().slice(0, 10);
     const filename = `${safeName}-${timestamp}.pdf`;
+
+    // Never let a linked-payment statement fall back to the single-sheet capture.
+    if (linkedPaymentStatement) {
+      if (linkedPdfStatus === "working") return;
+      setLinkedPdfStatus("working");
+      try {
+        const doc = iframeRef.current?.contentDocument;
+        if (!doc?.documentElement.hasAttribute(PAGINATED_ATTR) || paginatedCount < 1) {
+          throw new Error("Statement pages are not ready");
+        }
+        await waitForDocumentAssets(doc);
+        const pages = Array.from(doc.querySelectorAll(".erp-pages > .erp-page"));
+        if (pages.length !== paginatedCount || pages.some(page => {
+          const inner = page.querySelector(".erp-page-inner")?.getBoundingClientRect();
+          const body = page.querySelector<HTMLElement>(".erp-page-body");
+          const content = body?.getBoundingClientRect();
+          // Test transformed physical bounds; scrollHeight can include the unscaled layout.
+          return !inner || !body || !content || content.bottom > inner.bottom + 2 ||
+            content.right > inner.right + 2 || content.left < inner.left - 2 ||
+            body.scrollWidth > body.clientWidth + 2;
+        })) throw new Error("Statement content exceeds its paginated sheet");
+        await downloadPaginatedSheetsPdf(doc, orientation, filename);
+        setLinkedPdfStatus("idle");
+      } catch (err) {
+        console.error("Local Purchase statement PDF download failed", err);
+        setLinkedPdfStatus("failed");
+      }
+      return;
+    }
 
     // The opted-in document is already paged. Never repaginate it or fall back to a clipped capture.
     if (fixedA4Pages) {
@@ -351,7 +406,17 @@ export function PdfPreviewModal() {
     }
   };
 
+  const linkedStatementDraft = () => [
+    title || translateHeader(previewLang, "Payment Statement"),
+    translateHeader(previewLang, "Payment history may be incomplete. Settlement not verified."),
+    translateHeader(previewLang, "Download and attach the PDF yourself if needed."),
+  ].join("\n\n");
+
   const handleShareWhatsApp = async () => {
+    if (linkedPaymentStatement) {
+      window.open(`https://wa.me/?text=${encodeURIComponent(linkedStatementDraft())}`, "_blank");
+      return;
+    }
     // 1. Download/prepare the PDF first so the user has the official file ready to attach
     try {
       await handleDownloadPdf();
@@ -364,6 +429,11 @@ export function PdfPreviewModal() {
   };
 
   const handleShareEmail = async () => {
+    if (linkedPaymentStatement) {
+      const subject = encodeURIComponent(title || translateHeader(previewLang, "Payment Statement"));
+      window.open(`mailto:?subject=${subject}&body=${encodeURIComponent(linkedStatementDraft())}`, "_blank");
+      return;
+    }
     // 1. Ensure verified PDF document is generated/downloaded for the user
     try {
       await handleDownloadPdf();
@@ -572,7 +642,7 @@ export function PdfPreviewModal() {
               variant="outline"
               size="sm"
               className="border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white gap-1 text-xs font-semibold"
-              disabled={fixedA4Pages && fixedPdfStatus === "working"}
+              disabled={(linkedPaymentStatement && linkedPdfStatus === "working") || (fixedA4Pages && fixedPdfStatus === "working")}
               onClick={() => setDownloadMenuOpen((v) => !v)}
               title={tt("pdfprev.download_options", "Download Options")}
             >
@@ -638,7 +708,7 @@ export function PdfPreviewModal() {
         </div>
       </div>
 
-      {fixedA4Pages && fixedPdfStatus === "failed" && (
+      {((linkedPaymentStatement && linkedPdfStatus === "failed") || (fixedA4Pages && fixedPdfStatus === "failed")) && (
         <div role="alert" className="flex items-center gap-2 bg-rose-950 px-3 py-2 text-sm text-rose-100">
           <span>{tt("docmgr.download_failed", "Failed to download document")}</span>
           <button type="button" onClick={handlePrint} className="font-bold underline">
