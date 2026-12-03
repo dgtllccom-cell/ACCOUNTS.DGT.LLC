@@ -90,6 +90,8 @@ export function openPurchaseA4ReportWindow(input: {
   autoPrint?: boolean;
   purchaseData: PurchaseReportData;
   lang?: string;
+  /** Opt the wizard template into complete, measured A4 preview/download pages. */
+  paginateInPreview?: boolean;
 }) {
   if (typeof window === "undefined") return;
 
@@ -247,7 +249,7 @@ export function openPurchaseA4ReportWindow(input: {
 
   // Template HTML containing 3 sequential sheets
   const html = `<!doctype html>
-<html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}">
+<html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}"${input.paginateInPreview ? ' data-erp-paginate="true"' : ""}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -484,6 +486,26 @@ export function openPurchaseA4ReportWindow(input: {
           page-break-after: avoid;
         }
       }
+      ${input.paginateInPreview ? `
+      /* The shared paginator measures content blocks at the actual A4 width. Its flow
+         must not inherit the legacy template's full-viewport .sheet minimum. */
+      html[data-erp-paginate], html[data-erp-paginate] body,
+      html[data-erp-paginate] .wrap, html[data-erp-paginate] .sheet {
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      html[data-erp-paginate] .wrap, html[data-erp-paginate] .sheet {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        break-after: auto !important;
+        page-break-after: auto !important;
+      }
+      ` : ""}
     </style>
   </head>
   <body>
