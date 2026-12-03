@@ -213,11 +213,11 @@ export function openPurchaseA4ReportWindow(input: {
     <div class="border-box">
       <div class="box-header">🏢 Branch Details & User Session</div>
       <div class="session-grid">
-        <div class="session-item"><span>${translateHeader(lang, "User ID")}:</span><span>${escapeHtml(b.audit?.userId || "USR-1001")}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "User ID")}:</span><span>${escapeHtml(b.audit?.userId || "—")}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "Branch Name")}:</span><span>${escapeHtml(b.branchName || "—")}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "Date")}:</span><span>${formatDate(b.bookingDate || b.purchaseDate)}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "User Name")}:</span><span>${escapeHtml(b.audit?.userName || "SUPER ADMIN")}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "Branch Code")}:</span><span>${escapeHtml(b.audit?.branchCode || "QTA-01")}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "User Name")}:</span><span>${escapeHtml(b.audit?.userName || "—")}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "Branch Code")}:</span><span>${escapeHtml(b.audit?.branchCode || "—")}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "Time")}:</span><span>${stampTime}</span></div>
       </div>
     </div>
@@ -227,19 +227,14 @@ export function openPurchaseA4ReportWindow(input: {
     <!-- Stamp & Signatures -->
     <div class="footer-sign">
       <div class="disclaimer">
-        This is a system generated print sheet of Daman Business Group ERP accounts registry ledger. Double-entry transaction postings have been validated.
-      </div>
-      <div class="stamp-box">
-        <div class="stamp-circle">
-          STAMP<br/><span style="font-size: 4px; color: #cbd5e1;">${translateHeader(lang, "VERIFIED")}</span>
-        </div>
+        ${translateHeader(lang, "Purchase Booking Order")}
       </div>
       <div class="sign-box">
-        <div class="sign-line">${escapeHtml(b.audit?.userName || "Admin User")}</div>
+        <div class="sign-line">${escapeHtml(b.audit?.userName || "—")}</div>
         <div class="sign-lbl">${translateHeader(lang, "PREPARED BY")}</div>
       </div>
       <div class="sign-box">
-        <div class="sign-line">${translateHeader(lang, "ERP Registrar")}</div>
+        <div class="sign-line">—</div>
         <div class="sign-lbl">${translateHeader(lang, "AUTHORIZED BY")}</div>
       </div>
     </div>
@@ -251,7 +246,7 @@ export function openPurchaseA4ReportWindow(input: {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${translateHeader(lang, "Purchase Master Verification Report")}</title>
+    <title>${translateHeader(lang, "Purchase Booking Order")}</title>
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
       @page { size: A4; margin: 8mm; }
@@ -886,7 +881,7 @@ export function openPurchaseA4ReportWindow(input: {
                 const re = p.roznamcha_entries || {};
                 const adminSn = re.super_admin_serial_number || "—";
                 const ctySn = re.country_serial_number || "—";
-                const user = p.users?.full_name || b.audit?.userName || "Admin";
+                const user = p.users?.full_name || b.audit?.userName || "—";
                 const pDate = p.entry_date || p.created_at;
                 const amtUsd = (Number(p.amount || 0) / Number(p.exchange_rate || 1));
                 const amtLocal = Number(p.amount || 0);
