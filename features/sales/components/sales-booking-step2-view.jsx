@@ -15,6 +15,8 @@ import { t as tUi } from "@/lib/i18n/ui";
 import { Button } from "@/components/ui/button";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { SalesBookingGoodsReport } from "./sales-booking-goods-report";
+import { salesPlanLabel, SalesPlanCard, SalesPlanIdentity, SalesPlanSummaries } from "./sales-booking-plan-b";
+import { salesGoodsLineAmount, salesLotBalance } from "@/lib/sales/plan-b";
 import { SalesStockPanel } from "./sales-stock-panel";
 
 // Stock sources a sale can take goods from (the same groups as the Select Stock panel, /api/erp/sales/available-lots):
@@ -38,9 +40,17 @@ export function SalesBookingStep2({
   setGoodsEntries,
   lang = "en",
   onNext,
-  onBack
+  onBack,
+  onSaveDraft,
+  planB = false,
+  readOnly = false,
+  orderId = null,
+  initialEditIndex = null,
+  onInitialEdit,
 }) {
+  const direct = planB && form.goodsEntryMode === "direct";
   const [pickerGroup, setPickerGroup] = useState(null);
+  const [warehouseFilter, setWarehouseFilter] = useState("");
   const [stockGroup, setStockGroup] = useState(() => (STOCK_GROUPS.some((group) => group.id === form.stockGroup) ? form.stockGroup : "warehouse"));
   const [groupLots, setGroupLots] = useState({}); // { [group]: { status: "loading" | "ok" | "error", lots: [] } }
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -67,12 +77,16 @@ export function SalesBookingStep2({
   const stackWeight = form.stackWeight || "";
   const packType = form.packType || "";
   const totalBoxes = Number(form.totalBoxes || 0);
+  const stockBalance = salesLotBalance({ ...form.selectedStockBalance, remainingQty: form.selectedStockBalance?.remainingQty ?? form.lotAvailableQty });
   const availableQty = Number(form.lotAvailableQty || 0);
+  const stockUnit = form.selectedStockBalance?.unit || qtyName;
+  const priceBasis = planB && form.bookingPriceBasis === "kg" ? "kg" : "unit";
+  const calculatedAmount = salesGoodsLineAmount(qtyNo, calculatedNet, unitPrice, priceBasis);
   const selectedLotRef = form.stockLotNo || "";
   const currencies = getBookingCurrencies(form);
 
   // Validate stock: check if quantity exceeds available balance
-  const isOverStock = selectedLotRef && availableQty > 0 && qtyNo > availableQty;
+  const isOverStock = Boolean(selectedLotRef && (planB ? qtyNo > 0 && (stockBalance.available === null || qtyNo > stockBalance.available) : availableQty > 0 && qtyNo > availableQty));
 
   // Real stock records of one source group (loaded once per group; no demo rows)
   const loadGroup = useCallback(async (group) => {
@@ -83,6 +97,7 @@ export function SalesBookingStep2({
       const results = await Promise.all(
         def.sources.map(async (src) => {
           const qs = new URLSearchParams({ source: src, limit: "300", lang });
+          if (planB && orderId) qs.set("excludeOrderId", orderId);
           const res = await fetch(`/api/erp/sales/available-lots?${qs.toString()}`, { credentials: "same-origin" });
           const json = await res.json().catch(() => null);
           if (!res.ok) throw new Error("load failed");
@@ -93,21 +108,23 @@ export function SalesBookingStep2({
     } catch {
       setGroupLots((p) => ({ ...p, [group]: { status: "error", lots: [] } }));
     }
-  }, [lang]);
+  }, [lang, orderId, planB]);
 
   useEffect(() => {
-    if (!groupLots[stockGroup]) void loadGroup(stockGroup);
-  }, [stockGroup, groupLots, loadGroup]);
+    if (!direct && !(planB && readOnly) && !groupLots[stockGroup]) void loadGroup(stockGroup);
+  }, [stockGroup, groupLots, loadGroup, direct, planB, readOnly]);
 
   const groupState = groupLots[stockGroup] || { status: "loading", lots: [] };
+  const warehouseOptions = new Map(groupState.lots.filter(lot => lot.warehouseName)
+    .map(lot => [lot.warehouseId || lot.warehouseName, lot.warehouseName]));
   const suggestions = useMemo(() => {
     const q = productName.trim().toLowerCase();
-    const lots = groupState.lots || [];
+    const lots = (groupState.lots || []).filter(lot => !warehouseFilter || (lot.warehouseId || lot.warehouseName) === warehouseFilter);
     const hits = q
       ? lots.filter((l) => [l.goodsName, l.lotNo, l.stockRef, l.brand, l.origin, l.hsCode, l.warehouseName].filter(Boolean).join(" ").toLowerCase().includes(q))
       : lots;
     return hits.slice(0, 30);
-  }, [groupState, productName]);
+  }, [groupState, productName, warehouseFilter]);
 
   const openStock = (group) => {
     setSuggestOpen(false);
@@ -149,7 +166,8 @@ export function SalesBookingStep2({
       qtyNo: prev.qtyNo > 0 && prev.qtyNo <= remaining ? prev.qtyNo : 0,
       warehouseId: lot.warehouseId || "",
       warehouseName: lot.warehouseName || lot.location || "",
-      lotAvailableQty: remaining
+      lotAvailableQty: remaining,
+      ...(planB ? { goodsEntryMode: "stock", selectedStockBalance: { remainingQty: remaining, soldQty: lot.soldQty, totalQty: lot.totalQty, unit: lot.qtyName } } : {}),
     }));
     setSuggestOpen(false);
     setStockError("");
@@ -159,6 +177,14 @@ export function SalesBookingStep2({
   const handleAddOrUpdateItem = () => {
     if (!productName.trim()) {
       setStockError(tUi(lang, "sales.s2_err_pick_item", "Select a stock source, then search and pick the item."));
+      return;
+    }
+    if (planB && !direct && !selectedLotRef) {
+      setStockError(tUi(lang, "sales.s2_err_pick_item", "Select a stock source, then search and pick the item."));
+      return;
+    }
+    if (planB && (emptyKgs > qtyKgs || !(unitPrice > 0) || (priceBasis === "kg" && !(calculatedNet > 0)))) {
+      setStockError(tr(emptyKgs > qtyKgs || (priceBasis === "kg" && !(calculatedNet > 0)) ? "Net Weight" : "Unit Price"));
       return;
     }
     if (!(qtyNo > 0)) {
@@ -178,7 +204,6 @@ export function SalesBookingStep2({
       return;
     }
 
-    const calculatedAmount = qtyNo * unitPrice;
     const finalAmt = convertedSalesAmount(calculatedAmount, currencies.rate);
     if (finalAmt === null && currencies.sales && currencies.final) {
       setStockError(tUi(lang, "purchase.exchange_rate", "Exchange Rate"));
@@ -223,7 +248,17 @@ export function SalesBookingStep2({
       purchaseAccountName: selectedLotRef ? form.lotPurchaseAccountName || "" : "",
       purchaseAccountNo: selectedLotRef ? form.lotPurchaseAccountNo || "" : "",
       lotId: form.managedLotId || "",
-      saleSource: form.saleSource || stockGroup,
+      saleSource: planB ? (direct ? "booking" : (form.stockSource || form.saleSource || stockGroup)) : (form.saleSource || stockGroup),
+      ...(planB ? {
+        bookingPriceBasis: priceBasis,
+        stockLotNo: direct ? "" : selectedLotRef,
+        stockSource: direct ? "" : (form.stockSource || form.saleSource || stockGroup),
+        managedLotId: direct ? "" : form.managedLotId || "",
+        managedWarehouseId: direct ? "" : form.managedWarehouseId || "",
+        selectedLotId: direct ? "" : form.selectedLotId || "",
+        lotRef: direct ? "" : form.lotRef || "",
+        lotBalanceAtEntry: !direct && selectedLotRef ? form.selectedStockBalance : null,
+      } : {}),
       journalTransferId: form.journalTransferId || "",
       stockGroup,
       lotAvailableQty: availableQty,
@@ -252,7 +287,8 @@ export function SalesBookingStep2({
       goodsId: "", goodsName: "", hsCode: "", stockLotNo: "", allotName: "", selectedLotId: "", managedLotId: "", journalTransferId: "",
       brand: "", size: "", grade: "", qualityReport: "", origin: "", qtyNo: 0, coursePrice: 0, freightIca: 0,
       qtyKgs: 0, emptyKgs: 0, totalBoxes: 0, packType: "", itemType: "", stackWeight: "", lotAvailableQty: 0,
-      warehouseId: "", warehouseName: "", goodsPurchaseCurrency: "", lotPurchaseAccountName: "", lotPurchaseAccountNo: ""
+      warehouseId: "", warehouseName: "", goodsPurchaseCurrency: "", lotPurchaseAccountName: "", lotPurchaseAccountNo: "",
+      ...(planB ? { selectedStockBalance: null, managedWarehouseId: "", stockSource: "", lotRef: "", managedRack: "", managedLabel: "" } : {}),
     }));
     setStockError("");
   };
@@ -263,9 +299,21 @@ export function SalesBookingStep2({
     setEditingIndex(idx);
     setForm((prev) => ({
       ...prev,
+      ...(planB ? {
+        goodsEntryMode: item.stockLotNo || item.lotNo ? "stock" : "direct",
+        bookingPriceBasis: item.bookingPriceBasis || "unit",
+        goodsId: item.goodsId || "",
+        stockSource: item.stockSource || item.saleSource || "",
+        managedLotId: item.managedLotId || item.lotId || "",
+        managedWarehouseId: item.managedWarehouseId || item.warehouseId || "",
+        selectedLotId: item.selectedLotId || "",
+        lotRef: item.lotRef || "",
+        warehouseId: item.warehouseId || "",
+        selectedStockBalance: item.lotBalanceAtEntry || null,
+      } : {}),
       goodsName: item.goodsName || item.productName,
       hsCode: item.hsCode,
-      stockLotNo: item.itemId || item.lotNo,
+      stockLotNo: planB ? item.stockLotNo || item.lotNo || "" : item.itemId || item.lotNo,
       lotPurchaseAccountName: item.purchaseAccountName || "",
       lotPurchaseAccountNo: item.purchaseAccountNo || "",
       goodsPurchaseCurrency: item.purchaseCurrency || "",
@@ -290,14 +338,29 @@ export function SalesBookingStep2({
     }));
   };
 
-  const tr = label => translateHeader(lang, label);
+  useEffect(() => {
+    if (planB && !readOnly && initialEditIndex != null) {
+      handleEditEntry(initialEditIndex);
+      onInitialEdit?.();
+    }
+    // Consume the cross-step request once. The edit itself writes the displayed inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialEditIndex, planB, readOnly]);
+
+  const tr = label => planB ? salesPlanLabel(lang, label) : translateHeader(lang, label);
   const number = (value, digits = 3) => value == null || value === "" || !Number.isFinite(Number(value))
     ? "—"
     : Number(value).toLocaleString(lang, { maximumFractionDigits: digits });
+  const changeMode = (value) => {
+    if (direct === (value === "direct")) return;
+    clearEntry();
+    setForm(previous => ({ ...previous, goodsEntryMode: value }));
+  };
+  const quantityDisplay = value => value == null ? "—" : [number(value), stockUnit].filter(Boolean).join(" ");
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_minmax(0,2.2fr)] gap-3 items-start animate-in fade-in duration-200">
+    <div data-sales-plan-step={planB ? 2 : undefined} className="grid grid-cols-1 lg:grid-cols-[minmax(260px,315px)_minmax(0,1fr)] gap-3 items-start animate-in fade-in duration-200">
       {/* LEFT COLUMN: GOODS ENTRY DETAILS FORM */}
-      <div className="min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+      <fieldset disabled={planB && readOnly} className="min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-2 rounded-lg bg-blue-900 px-3 py-2 text-white">
           <h3 className="text-sm font-bold flex items-center gap-2">
             <Package className="w-4 h-4" />
@@ -305,13 +368,19 @@ export function SalesBookingStep2({
           </h3>
           {selectedLotRef && (
             <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono whitespace-nowrap">
-              Lot: {selectedLotRef}
+              {tr("Lot / Item ID")}: <bdi>{selectedLotRef}</bdi>
             </span>
           )}
         </div>
 
-        {/* 1. STOCK SOURCE * — first choose where the goods come from */}
-        <div className="space-y-1" data-testid="sales-stock-source">
+        {planB && <div role="group" aria-label={tr("Stock Source")} className="grid grid-cols-2 gap-2">
+          {[["stock", "From Stock"], ["direct", "Direct Entry"]].map(([value, label]) =>
+            <Button type="button" key={value} variant={direct === (value === "direct") ? "default" : "outline"}
+              aria-pressed={direct === (value === "direct")} onClick={() => changeMode(value)}
+              className="min-h-11 whitespace-normal px-2">{tr(label)}</Button>)}
+        </div>}
+
+        {!direct && <div className="space-y-1" data-testid="sales-stock-source">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
               {tUi(lang, "sales.s2_stock_source", "Stock")} <span className="text-red-500">*</span>
@@ -333,7 +402,17 @@ export function SalesBookingStep2({
             ))}
           </select>
           <p className="text-[10px] text-slate-500 dark:text-slate-400">{stockGroup === "endorse" ? tUi(lang, "ppe.kind_endorsement", "Endorsement") : tUi(lang, `sales.stk_source_${stockGroup}_hint`, "")}</p>
-        </div>
+        </div>}
+
+        {planB && !direct && warehouseOptions.size > 0 && <label className="grid gap-1 text-xs font-semibold">
+          {tr("Warehouse")}
+          <select className="min-h-11 w-full rounded-lg border bg-background px-2"
+            value={warehouseOptions.has(warehouseFilter) ? warehouseFilter : ""}
+            onChange={event => { setWarehouseFilter(event.target.value); clearEntry(); }}>
+            <option value="">{tr("All Warehouses")}</option>
+            {[...warehouseOptions].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>}
 
         {/* 2. ITEM NAME * — search the chosen stock (e.g. "walnut"); picking a record fills the line */}
         <div className="space-y-1">
@@ -347,12 +426,15 @@ export function SalesBookingStep2({
               onChange={(e) => {
                 const v = e.target.value;
                 // typing a new name drops the previously picked stock record
-                setForm((p) => ({ ...p, goodsName: v, stockLotNo: "", allotName: "", selectedLotId: "", managedLotId: "", lotAvailableQty: 0 }));
-                setSuggestOpen(true);
+                setForm((p) => ({ ...p, goodsName: v, stockLotNo: "", allotName: "", selectedLotId: "", managedLotId: "", lotAvailableQty: 0,
+                  ...(planB ? { goodsId: "", stockSource: "", selectedStockBalance: null, managedWarehouseId: "", warehouseId: "", warehouseName: "", lotRef: "", journalTransferId: "" } : {}),
+                }));
+                setSuggestOpen(!direct);
               }}
-              onFocus={() => setSuggestOpen(true)}
+              onFocus={() => setSuggestOpen(!direct)}
               onBlur={() => setTimeout(() => setSuggestOpen(false), 150)}
-              placeholder={tUi(lang, "sales.s2_item_search_ph", "Search item in this stock (e.g. walnut)...")}
+              aria-label={tUi(lang, "sales.s2_item_name", "Item Name")}
+              placeholder={direct ? tUi(lang, "sales.s2_item_name", "Item Name") : tUi(lang, "sales.s2_item_search_ph", "Search item in this stock (e.g. walnut)...")}
               className="w-full h-9 ps-3 pe-8 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
               data-testid="sales-item-search"
             />
@@ -491,6 +573,7 @@ export function SalesBookingStep2({
             </label>
             <select
               value={qtyName}
+              disabled={planB && Boolean(selectedLotRef)}
               onChange={(e) => setForm((p) => ({ ...p, qtyName: e.target.value }))}
               className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
             >
@@ -510,6 +593,7 @@ export function SalesBookingStep2({
             <input
               type="number"
               value={qtyNo}
+              aria-label={planB ? tr("Quantity") : undefined}
               onChange={(e) => setForm((p) => ({ ...p, qtyNo: Number(e.target.value) }))}
               className={`w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border rounded-lg outline-none font-bold ${
                 isOverStock ? "border-red-500 bg-red-50 text-red-700" : "border-slate-200 dark:border-slate-800 focus:border-blue-500"
@@ -518,6 +602,16 @@ export function SalesBookingStep2({
           </div>
         </div>
 
+        {planB && direct && <div className="grid grid-cols-2 gap-2">
+          <label className="grid gap-1 text-xs font-semibold">{tr("Gross KG per Unit")}
+            <input type="number" min={0} step="any" className="min-h-11 min-w-0 rounded-lg border bg-background px-2"
+              value={qtyKgs || ""} onChange={event => setForm(previous => ({ ...previous, qtyKgs: Math.max(0, Number(event.target.value)) }))} />
+          </label>
+          <label className="grid gap-1 text-xs font-semibold">{tr("Empty KG per Unit")}
+            <input type="number" min={0} step="any" className="min-h-11 min-w-0 rounded-lg border bg-background px-2"
+              value={emptyKgs || ""} onChange={event => setForm(previous => ({ ...previous, emptyKgs: Math.max(0, Number(event.target.value)) }))} />
+          </label>
+        </div>}
         <dl className="grid grid-cols-2 gap-2 text-xs">
           {[["Total Net Weight", calculatedNet], ["Total Gross Weight", calculatedGross]].map(([label, value]) => (
             <div key={label} className="rounded-lg bg-blue-50 p-2 text-blue-950 dark:bg-blue-950 dark:text-blue-100">
@@ -527,16 +621,24 @@ export function SalesBookingStep2({
           ))}
         </dl>
 
+        {planB && <label className="grid gap-1 text-xs font-semibold">{tr("Price Basis")}
+          <select className="min-h-11 w-full rounded-lg border bg-background px-2" value={priceBasis}
+            onChange={event => setForm(previous => ({ ...previous, bookingPriceBasis: event.target.value }))}>
+            <option value="unit">{tr("Per Unit")}</option>
+            <option value="kg">{tr("Per KG")}</option>
+          </select>
+        </label>}
         {/* Unit Price & Freight / ICA */}
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
             <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Unit Price
+              {planB ? tr("Unit Price") : "Unit Price"}
             </label>
             <input
               type="number"
               step="0.01"
               value={unitPrice}
+              aria-label={planB ? tr("Unit Price") : undefined}
               onChange={(e) => setForm((p) => ({ ...p, coursePrice: Number(e.target.value) }))}
               className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-bold"
             />
@@ -556,6 +658,9 @@ export function SalesBookingStep2({
           </div>
         </div>
 
+        {planB && <dl className="flex justify-between gap-2 rounded-lg bg-blue-50 p-2 text-xs font-semibold text-blue-950 dark:bg-blue-950 dark:text-blue-100">
+          <dt>{tr("Sales Amount")}</dt><dd><bdi>{currencies.sales} {number(calculatedAmount, 2)}</bdi></dd>
+        </dl>}
         {/* Item Type & Stack / Weight / CBM */}
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1">
@@ -626,7 +731,7 @@ export function SalesBookingStep2({
           <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 flex items-center gap-2 text-[11px] font-bold">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
-              Cannot sell more than available stock! Max available: <b>{availableQty.toLocaleString()} {qtyName}</b>.
+              {tUi(lang, "sales.stk_err_over", "Quantity exceeds the remaining stock of this lot.")} <bdi>{quantityDisplay(availableQty)}</bdi>
             </span>
           </div>
         )}
@@ -648,7 +753,32 @@ export function SalesBookingStep2({
           </Button>
         </div>
 
-        {/* Bottom Back / Next Buttons */}
+      </fieldset>
+
+      <div className="min-w-0 space-y-3">
+        {planB && <SalesPlanIdentity form={form} lang={lang} />}
+        {planB && selectedLotRef && !direct && <SalesPlanCard title={tr("Stock Details")} Icon={Package} rows={[
+          [tr("Item Name"), productName], [tr("Lot / Item ID"), selectedLotRef],
+          [tr("Warehouse"), form.warehouseName], [tr("Total Qty"), quantityDisplay(stockBalance.total)],
+          [tr("Sold Quantity"), quantityDisplay(stockBalance.sold)], [tr("Available Quantity"), quantityDisplay(stockBalance.available)],
+        ]} />}
+        <SalesBookingGoodsReport form={form} goodsEntries={goodsEntries} lang={lang} hideRate
+          showSummary={!planB} showPriceBasis={planB}
+          onEdit={planB && readOnly ? undefined : handleEditEntry}
+          onDelete={planB && readOnly ? undefined : index => {
+            setGoodsEntries(previous => previous.filter((_, i) => i !== index));
+            if (editingIndex === index) clearEntry();
+            else if (editingIndex != null && editingIndex > index) setEditingIndex(editingIndex - 1);
+          }} />
+        {planB && <>
+          <SalesPlanSummaries form={form} goodsEntries={goodsEntries} lang={lang} />
+          <label className="grid gap-2 rounded-xl border bg-card p-3 text-xs font-semibold">
+            {tr("Goods Entry Remarks")}
+            <textarea rows={3} readOnly={readOnly} maxLength={5000} className="w-full rounded-lg border bg-background p-2"
+              value={form.goodsEntryRemarks || ""}
+              onChange={event => setForm(previous => ({ ...previous, goodsEntryRemarks: event.target.value }))} />
+          </label>
+        </>}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <Button
             type="button"
@@ -659,6 +789,8 @@ export function SalesBookingStep2({
             <ChevronLeft className="w-4 h-4 rtl:rotate-180 mr-1" />
             {tr("Back")}
           </Button>
+          {planB && !readOnly && <Button type="button" variant="outline" className="min-h-11" disabled={!onSaveDraft}
+            onClick={onSaveDraft}>{tr("Save Draft")}</Button>}
           <Button
             type="button"
             onClick={onNext}
@@ -670,29 +802,18 @@ export function SalesBookingStep2({
         </div>
       </div>
 
-      <SalesBookingGoodsReport
-        form={form}
-        goodsEntries={goodsEntries}
-        lang={lang}
-        hideRate
-        onEdit={handleEditEntry}
-        onDelete={index => {
-          setGoodsEntries(previous => previous.filter((_, i) => i !== index));
-          if (editingIndex === index) clearEntry();
-          else if (editingIndex != null && editingIndex > index) setEditingIndex(editingIndex - 1);
-        }}
-      />
-
       {/* Stock Selection Modal */}
       {pickerGroup && createPortal(<SalesStockPanel
         open
         onClose={() => setPickerGroup(null)}
         onConfirm={(lot, group) => {
           setStockGroup(group);
+          setWarehouseFilter("");
           handleStockSelected(lot, group);
           setPickerGroup(null);
         }}
         initialGroup={pickerGroup}
+        excludeOrderId={planB ? orderId : undefined}
         lang={lang}
       />, document.body)}
     </div>

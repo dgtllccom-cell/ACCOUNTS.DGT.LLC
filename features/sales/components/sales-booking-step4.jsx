@@ -5,6 +5,9 @@ import { CreditCard, Download, FileText, Package, Printer, Save, Truck, Users } 
 import { Button } from "@/components/ui/button";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
+import { t as tUi } from "@/lib/i18n/ui";
+import { salesPlanLabel, SalesPlanCard, SalesPlanIdentity, SalesPlanTransferEvidence } from "./sales-booking-plan-b";
+import { SalesBookingDocumentView } from "./sales-booking-document-view";
 import { SalesBookingGoodsReport } from "./sales-booking-goods-report";
 
 const steps = ["Booking Details", "Goods Entry Details", "Shipping & Payment", "Final Review & Reports", "Final Report"];
@@ -12,9 +15,15 @@ const notifyFields = [["Party Name", "notifyParty"], ["Phone", "notifyPartyPhone
   ["Email", "notifyPartyEmail"], ["Address", "notifyPartyAddress"]];
 const inputClass = "w-full rounded-md border border-slate-300 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 
-export function SalesBookingStep4({ form, setForm, goodsEntries = [], lang = "en", onNext, onBack, onSaveDraft, onPrint, onDownloadPdf }) {
+export function SalesBookingStep4({ form, setForm, goodsEntries = [], lang = "en", onNext, onBack, onSaveDraft, onPrint, onDownloadPdf, planB = false, readOnly = false, savedSteps = [], order, isTransferred, transferConfirmation }) {
+  const [documentOpen, setDocumentOpen] = useState(false);
+  const [documentAction, setDocumentAction] = useState(null);
+  const openDocument = (action = null) => {
+    setDocumentAction(action);
+    setDocumentOpen(true);
+  };
   const [viewing, setViewing] = useState({});
-  const tr = label => translateHeader(lang, label);
+  const tr = label => planB ? salesPlanLabel(lang, label) : translateHeader(lang, label);
   const update = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
   const { sales, final, rate } = getBookingCurrencies(form);
   const salesAmounts = new Map();
@@ -63,7 +72,9 @@ export function SalesBookingStep4({ form, setForm, goodsEntries = [], lang = "en
     ["Contract No", form.salesContractNo], ["Serial No", form.billNo]];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-sales-plan-step={planB ? 4 : undefined}>
+      {planB && <SalesBookingDocumentView open={documentOpen} initialAction={documentAction} onClose={() => setDocumentOpen(false)} lang={lang}
+        order={{ ...order, sales_order_no: form.salesOrderNo, form_data: { ...order?.form_data, form, goodsEntries } }} />}
       <div className="rounded-xl bg-blue-950 px-4 py-3 text-white">
         <h3 className="flex items-center gap-2 text-base font-bold">
           <FileText className="h-5 w-5" aria-hidden="true" />{tr("Final Review & Reports")}
@@ -77,30 +88,35 @@ export function SalesBookingStep4({ form, setForm, goodsEntries = [], lang = "en
               {steps.map((step, index) => (
                 <li key={step} aria-current={index === 3 ? "step" : undefined}
                   className={index === 3 ? "rounded-md bg-blue-100 p-1.5 font-bold text-blue-950 dark:bg-blue-950 dark:text-blue-100" : "p-1.5"}>
-                  {index + 1}. {tr(step)}
+                  {index + 1}. {tr(step)} {planB && savedSteps.includes(index + 1) && <span className="font-semibold">· {tUi(lang, "cbs.saved_status_word", "Saved")}</span>}
                 </li>
               ))}
             </ol>
           </section>
           <section className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
             <h4 className="text-xs font-bold">{tr("Booking Actions")}</h4>
-            <a href="#sales-booking-voucher-root" className="rounded-md border border-slate-200 p-2 text-xs dark:border-slate-700">
-              {tr("View Booking")}
-            </a>
+            {planB ? <Button type="button" variant="outline" onClick={() => openDocument()}>{tr("View Booking")}</Button> :
+              <a href="#sales-booking-voucher-root" className="rounded-md border border-slate-200 p-2 text-xs dark:border-slate-700">
+                {tr("View Booking")}
+              </a>}
             <Button type="button" variant="outline" onClick={onBack} className="justify-start text-xs">{tr("Back to Step 3")}</Button>
+            {planB && <Button type="button" onClick={onNext}>{tr("Next: Final Report")}</Button>}
           </section>
+          {planB && <SalesPlanTransferEvidence lang={lang} isTransferred={isTransferred} order={order} confirmation={transferConfirmation} />}
+          {planB && order?.created_at && <SalesPlanCard title={tUi(lang, "pbrep.action_history", "Action History")}
+            rows={[[tr("Created At"), new Date(order.created_at).toLocaleString(lang, { timeZone: "Asia/Dubai" })]]} />}
         </aside>
 
         <div id="sales-booking-voucher-root" className="min-w-0 space-y-3">
-          <dl className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900">
+          {planB ? <SalesPlanIdentity form={form} lang={lang} /> : <dl className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900">
             {metadata.map(([label, value]) => (
               <div key={label} className="flex gap-1.5">
                 <dt>{tr(label)}</dt><dd className="font-semibold"><bdi>{value || "—"}</bdi></dd>
               </div>
             ))}
-          </dl>
-          <SalesBookingGoodsReport form={form} goodsEntries={goodsEntries} lang={lang} showOrigin />
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          </dl>}
+          <SalesBookingGoodsReport form={form} goodsEntries={goodsEntries} lang={lang} showOrigin showSummary={!planB} showPriceBasis={planB} />
+          <div className={planB ? "grid gap-2 sm:grid-cols-2 xl:grid-cols-3" : "grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4"}>
             {reports.map(({ title, notes, field, Icon, color, rows }) => (
               <section key={field} className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <h4 className={`flex items-center gap-2 rounded-t-xl p-2.5 text-sm font-bold ${color}`}>
@@ -121,7 +137,7 @@ export function SalesBookingStep4({ form, setForm, goodsEntries = [], lang = "en
                       <div className="mt-2 grid gap-2">
                         {notifyFields.map(([label, key]) => (
                           <label key={key} className="grid gap-1">{tr(label)}
-                            <input className={inputClass} value={form[key] || ""} onChange={event => update(key, event.currentTarget.value)} />
+                            <input className={inputClass} readOnly={planB && readOnly} value={form[key] || ""} onChange={event => update(key, event.target.value)} />
                           </label>
                         ))}
                       </div>
@@ -131,14 +147,14 @@ export function SalesBookingStep4({ form, setForm, goodsEntries = [], lang = "en
                     className="rounded bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-100">
                     {tr(notes)}
                   </label>
-                  {viewing[field] ? (
+                  {viewing[field] || (planB && readOnly) ? (
                     <p className="min-h-16 whitespace-pre-wrap break-words text-xs">{form[field] || "—"}</p>
                   ) : (
-                    <textarea id={`sales-review-${field}`} rows={3} value={form[field] || ""} className={inputClass}
-                      onChange={event => update(field, event.currentTarget.value)} />
+                    <textarea id={`sales-review-${field}`} rows={3} maxLength={planB ? 5000 : undefined} value={form[field] || ""} className={inputClass}
+                      onChange={event => update(field, event.target.value)} />
                   )}
                   <div className="flex justify-end gap-2 print:hidden">
-                    <Button type="button" variant="outline" size="sm" onClick={() => setViewing(previous => ({ ...previous, [field]: !previous[field] }))}>
+                    <Button type="button" variant="outline" size="sm" disabled={planB && readOnly} onClick={() => setViewing(previous => ({ ...previous, [field]: !previous[field] }))}>
                       {tr(viewing[field] ? "Edit" : "View")}
                     </Button>
                     <Button type="button" size="sm" disabled={!onSaveDraft} onClick={onSaveDraft} className="bg-emerald-700 text-white">{tr("Save Draft")}</Button>
@@ -149,8 +165,10 @@ export function SalesBookingStep4({ form, setForm, goodsEntries = [], lang = "en
           </div>
           <label className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold dark:border-slate-800 dark:bg-slate-900">
             {tr("Final Sales Remarks")}
-            <textarea rows={2} value={form.salesReportRemarks || ""} className={inputClass}
-              onChange={event => update("salesReportRemarks", event.currentTarget.value)} />
+            {planB && readOnly ? <span className="whitespace-pre-wrap break-words">{form.salesReportRemarks || "—"}</span> :
+              <textarea rows={planB ? 4 : 2} maxLength={planB ? 5000 : undefined} value={form.salesReportRemarks || ""} className={inputClass}
+                onChange={event => update("salesReportRemarks", event.target.value)} />}
+            {planB && <span className="text-end text-muted-foreground"><bdi>{(form.salesReportRemarks || "").length} / 5000</bdi></span>}
           </label>
         </div>
       </div>
@@ -159,8 +177,8 @@ export function SalesBookingStep4({ form, setForm, goodsEntries = [], lang = "en
         <Button type="button" variant="outline" onClick={onBack}>{tr("Back to Step 3")}</Button>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={!onSaveDraft} onClick={onSaveDraft}><Save className="h-4 w-4" />{tr("Save Draft")}</Button>
-          <Button type="button" variant="outline" onClick={onPrint}><Printer className="h-4 w-4" />{tr("Print")}</Button>
-          <Button type="button" variant="outline" onClick={onDownloadPdf}><Download className="h-4 w-4" />{tr("Download PDF")}</Button>
+          <Button type="button" variant="outline" onClick={planB ? () => openDocument("print") : onPrint}><Printer className="h-4 w-4" />{tr("Print")}</Button>
+          <Button type="button" variant="outline" onClick={planB ? () => openDocument("pdf") : onDownloadPdf}><Download className="h-4 w-4" />{tr("Download PDF")}</Button>
           <Button type="button" onClick={onNext} className="bg-emerald-700 text-white">{tr("Next: Final Report")}</Button>
         </div>
       </div>
