@@ -2,6 +2,7 @@ import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { printStore } from "@/lib/store/print-store";
+import { toBaseAmount, type FxOperator } from "@/lib/purchases/fx-operator";
 
 export type PurchaseReportData = {
   [key: string]: any;
@@ -78,6 +79,36 @@ function sourceCurrency(value: unknown): string {
   return /^[A-Z]{3}$/.test(code) ? code : "";
 }
 
+type SourceFx = { rate: number | null; op: FxOperator | null };
+
+function resolveSourceFx(rateValue: unknown, opValue: unknown): SourceFx {
+  const rate = sourceNumber(rateValue);
+  const op = sourceText(opValue);
+  return { rate: rate !== null && rate > 0 ? rate : null, op: op === "*" || op === "/" ? op : null };
+}
+
+function sourceFinalAmount(
+  savedFinal: unknown,
+  originalAmount: number | null,
+  purchaseCurrency: string,
+  finalCurrency: string,
+  fx: SourceFx,
+): number | null {
+  if (!finalCurrency) return null;
+  const saved = sourceNumber(savedFinal);
+  if (saved !== null) return saved;
+  if (originalAmount === null || !purchaseCurrency) return null;
+  if (purchaseCurrency === finalCurrency) return originalAmount;
+  if (fx.rate === null || fx.op === null) return null;
+  const converted = toBaseAmount(originalAmount, fx.rate, fx.op);
+  return Number.isFinite(converted) ? converted : null;
+}
+
+function sourceFxLabel(purchaseCurrency: string, finalCurrency: string, fx: SourceFx) {
+  if (!purchaseCurrency || !finalCurrency || purchaseCurrency === finalCurrency || fx.rate === null || fx.op === null) return DASH;
+  return `${fx.op === "/" ? "÷" : "×"} ${fx.rate.toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
+}
+
 function formatMoney(value: unknown) {
   return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -133,6 +164,15 @@ export function openPurchaseA4ReportWindow(input: {
   const printDate = (value: string | undefined) =>
     sourceBased ? (sourceText(value) ? escapeHtml(formatDate(value)) : DASH) : formatDate(value);
   const bookingStatus = sourceText(b.status);
+  const purchaseCurrencyFor = (g: any) => sourceCurrency(g?.currencyType) || sourceCurrency(form.currencyType)
+    || sourceCurrency(b.currency) || sourceCurrency(g?.purchaseCurrency) || sourceCurrency(form.purchaseCurrency);
+  const storedPurchaseCurrency = purchaseCurrencyFor(goods[0]);
+  const storedFinalCurrency = bookedFinalCurrency || sourceCurrency(b.finalCurrency)
+    || sourceCurrency(form.purchaseAccountCurrency) || sourceCurrency(form.salesAccountCurrency);
+  const fxFor = (g?: any) => resolveSourceFx(
+    sourceText(g?.exchangeRate) || sourceText(form.exchangeRate) || g?.rate2,
+    sourceText(g?.op) || sourceText(g?.operator) || form.operator,
+  );
 
   // Parse items from goodsEntries list
   let items: any[] = [];
@@ -151,8 +191,11 @@ export function openPurchaseA4ReportWindow(input: {
       const finalCurr = b.finalCurrency || form.purchaseAccountCurrency || form.salesAccountCurrency || "PKR";
       const exRate = Number(g.exchangeRate || form.exchangeRate || g.rate2 || 1);
 
+      const original = sourceBased ? sourceNumber(g.totalAmount) : amountUsd;
+      const sourcePurchaseCurrency = sourceBased ? purchaseCurrencyFor(g) : "";
+      const sourceFx = sourceBased ? fxFor(g) : null;
       let finalAmountPkr = Number(g.finalAmount || 0);
-      if (!finalAmountPkr) {
+      if (!sourceBased && !finalAmountPkr) {
         if (purchCurr === finalCurr) {
           finalAmountPkr = amountUsd;
         } else {
@@ -180,11 +223,14 @@ export function openPurchaseA4ReportWindow(input: {
         netWt,
         rateKg,
         rateTon,
-        amountUsd,
+        amountUsd: original,
         exRate,
-        purchCurr,
-        finalCurr,
-        finalAmountPkr
+        purchCurr: sourceBased ? sourcePurchaseCurrency || DASH : purchCurr,
+        finalCurr: sourceBased ? storedFinalCurrency || DASH : finalCurr,
+        fxLabel: sourceFx ? sourceFxLabel(sourcePurchaseCurrency, storedFinalCurrency, sourceFx) : "",
+        finalAmountPkr: sourceFx
+          ? sourceFinalAmount(g.finalAmount, original, sourcePurchaseCurrency, storedFinalCurrency, sourceFx)
+          : finalAmountPkr
       };
     });
   } else {
@@ -193,6 +239,8 @@ export function openPurchaseA4ReportWindow(input: {
     const defaultFinalCurr = b.finalCurrency || form.purchaseAccountCurrency || form.salesAccountCurrency || "PKR";
     const fallbackExRate = Number(form.exchangeRate || 0);
     const fallbackAmountUsd = b.totalPurchaseAmount || 0;
+    const original = sourceBased ? sourceNumber(b.totalPurchaseAmount) : fallbackAmountUsd;
+    const sourceFx = sourceBased ? fxFor() : null;
 
     items = [{
       srNo: 1,
@@ -207,11 +255,14 @@ export function openPurchaseA4ReportWindow(input: {
       netWt: b.totalWeight || 0,
       rateKg: b.purchaseRate || 0,
       rateTon: (b.purchaseRate || 0) * 1000,
-      amountUsd: fallbackAmountUsd,
+      amountUsd: original,
       exRate: fallbackExRate,
-      purchCurr: defaultPurchCurr,
-      finalCurr: defaultFinalCurr,
-      finalAmountPkr: (() => {
+      purchCurr: sourceBased ? storedPurchaseCurrency || DASH : defaultPurchCurr,
+      finalCurr: sourceBased ? storedFinalCurrency || DASH : defaultFinalCurr,
+      fxLabel: sourceFx ? sourceFxLabel(storedPurchaseCurrency, storedFinalCurrency, sourceFx) : "",
+      finalAmountPkr: sourceFx
+        ? sourceFinalAmount(b.finalAmount, original, storedPurchaseCurrency, storedFinalCurrency, sourceFx)
+        : (() => {
         if (b.finalAmount) return b.finalAmount;
         if (defaultPurchCurr === defaultFinalCurr) return fallbackAmountUsd;
         if (defaultPurchCurr === "USD" && defaultFinalCurr === "PKR") return fallbackAmountUsd * fallbackExRate;
@@ -242,21 +293,14 @@ export function openPurchaseA4ReportWindow(input: {
   const remainingUsd = totalAmountUsd - advanceUsd;
   const remainingPkr = totalAmountPkr - advancePkr;
 
-  const purchaseCurrencyFor = (g: any) => sourceCurrency(g?.currencyType) || sourceCurrency(form.currencyType)
-    || sourceCurrency(b.currency) || sourceCurrency(g?.purchaseCurrency) || sourceCurrency(form.purchaseCurrency);
-  const storedPurchaseCurrency = purchaseCurrencyFor(goods[0]);
-  const storedFinalCurrency = bookedFinalCurrency || sourceCurrency(b.finalCurrency)
-    || sourceCurrency(form.purchaseAccountCurrency) || sourceCurrency(form.salesAccountCurrency);
-  const hasPurchaseTotal = !!storedPurchaseCurrency && (goods.length
-    ? goods.every((g: any) => sourceNumber(g.totalAmount) !== null && purchaseCurrencyFor(g) === storedPurchaseCurrency)
-    : sourceNumber(b.totalPurchaseAmount) !== null);
-  const hasFinalTotal = !!storedFinalCurrency && (goods.length
-    ? goods.every((g: any) => sourceNumber(g.finalAmount) !== null || (hasPurchaseTotal && (
-      purchaseCurrencyFor(g) === storedFinalCurrency || (sourceNumber(g.exchangeRate || form.exchangeRate || g.rate2) ?? 0) > 0
-    )))
-    : sourceNumber(b.finalAmount) !== null || (hasPurchaseTotal && (
-      storedPurchaseCurrency === storedFinalCurrency || (sourceNumber(form.exchangeRate) ?? 0) > 0
-    )));
+  // A missing line must not turn a partial sum into a booking total.
+  const hasPurchaseTotal = !!storedPurchaseCurrency && Number.isFinite(totalAmountUsd)
+    && items.every((item) => item.amountUsd !== null && item.purchCurr === storedPurchaseCurrency);
+  const hasFinalTotal = !!storedFinalCurrency && Number.isFinite(totalAmountPkr)
+    && items.every((item) => item.finalAmountPkr !== null);
+  const printPurchaseTotal = sourceBased && !hasPurchaseTotal ? DASH : formatMoney(totalAmountUsd);
+  const printFinalTotal = sourceBased && !hasFinalTotal ? DASH : formatMoney(totalAmountPkr);
+  const printRowMoney = (amount: number | null) => sourceBased && amount === null ? DASH : formatMoney(amount);
   const printRatio = advancePercentVal === null ? DASH : `${advancePercentVal}%`;
   const printPlannedMoney = (purchaseAmount: number, finalAmount: number) => {
     if (!sourceBased) {
@@ -266,15 +310,15 @@ export function openPurchaseA4ReportWindow(input: {
     const values = [
       hasPurchaseTotal ? `${formatMoney(purchaseAmount)} ${escapeHtml(storedPurchaseCurrency)}` : "",
       hasFinalTotal ? `${formatMoney(finalAmount)} ${escapeHtml(storedFinalCurrency)}` : "",
-    ].filter(Boolean);
-    return values.join(" / ") || DASH;
+    ];
+    return values.some(Boolean) ? values.map((value) => value || DASH).join(" / ") : DASH;
   };
   const printTermLabel = (name: string) => sourceBased
     ? `${translateHeader(lang, "Scheduled")} ${translateHeader(lang, name)}`
     : translateHeader(lang, name);
+  const firstFxLabel = items[0]?.fxLabel || DASH;
   const printExchangeRate = sourceBased
-    ? (sourceNumber(form.exchangeRate || goods[0]?.exchangeRate || goods[0]?.rate2) !== null
-      ? escapeHtml(String(form.exchangeRate || goods[0]?.exchangeRate || goods[0]?.rate2)) : DASH)
+    ? (items.every((item) => item.fxLabel === firstFxLabel) ? escapeHtml(firstFxLabel) : DASH)
     : exRateVal;
 
   const commonSessionHtml = `
@@ -713,10 +757,10 @@ export function openPurchaseA4ReportWindow(input: {
                   <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatNumber(item.netWt)} kg</td>
                   <td style="text-align: center; font-weight: bold;">${escapeHtml(item.purchCurr)}</td>
                   <td style="text-align: right; font-family: monospace;">${item.rateKg.toFixed(2)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatMoney(item.amountUsd)}</td>
-                  <td style="text-align: center; font-family: monospace;">${item.exRate}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${printRowMoney(item.amountUsd)}</td>
+                  <td style="text-align: center; font-family: monospace;">${sourceBased ? escapeHtml(item.fxLabel) : item.exRate}</td>
                   <td style="text-align: center; font-weight: bold; color: #059669;">${escapeHtml(item.finalCurr)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${formatMoney(item.finalAmountPkr)}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${printRowMoney(item.finalAmountPkr)}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -751,11 +795,11 @@ export function openPurchaseA4ReportWindow(input: {
           </div>
           <div class="aggregate-box">
             <div class="aggregate-lbl" style="color: #2563eb;">Total Purchase (${escapeHtml(items[0]?.purchCurr || "USD")})</div>
-            <div class="aggregate-val font-mono" style="color: #2563eb;">${formatMoney(totalAmountUsd)}</div>
+            <div class="aggregate-val font-mono" style="color: #2563eb;">${printPurchaseTotal}</div>
           </div>
           <div class="aggregate-box" style="background: #ecfdf5;">
             <div class="aggregate-lbl" style="color: #059669;">Grand Final (${escapeHtml(items[0]?.finalCurr || "PKR")})</div>
-            <div class="aggregate-val font-mono" style="color: #059669;">${formatMoney(totalAmountPkr)}</div>
+            <div class="aggregate-val font-mono" style="color: #059669;">${printFinalTotal}</div>
           </div>
         </div>
 
@@ -781,7 +825,7 @@ export function openPurchaseA4ReportWindow(input: {
                   <strong>${escapeHtml(b.purchaseAccountName || "—")} (DR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
                 </td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${formatMoney(totalAmountPkr)}</td>
+                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${printFinalTotal}</td>
                 <td style="text-align: right; color: #94a3b8;">-</td>
                 <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
               </tr>
@@ -793,7 +837,7 @@ export function openPurchaseA4ReportWindow(input: {
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
                 </td>
                 <td style="text-align: right; color: #94a3b8;">-</td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${formatMoney(totalAmountPkr)}</td>
+                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${printFinalTotal}</td>
                 <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
               </tr>
             </tbody>
@@ -828,10 +872,10 @@ export function openPurchaseA4ReportWindow(input: {
                   <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatNumber(item.netWt)} kg</td>
                   <td style="text-align: center; font-weight: bold;">${escapeHtml(item.purchCurr)}</td>
                   <td style="text-align: right; font-family: monospace;">${item.rateKg.toFixed(2)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatMoney(item.amountUsd)}</td>
-                  <td style="text-align: center; font-family: monospace;">${item.exRate}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${printRowMoney(item.amountUsd)}</td>
+                  <td style="text-align: center; font-family: monospace;">${sourceBased ? escapeHtml(item.fxLabel) : item.exRate}</td>
                   <td style="text-align: center; font-weight: bold; color: #059669;">${escapeHtml(item.finalCurr)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${formatMoney(item.finalAmountPkr)}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${printRowMoney(item.finalAmountPkr)}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -866,11 +910,11 @@ export function openPurchaseA4ReportWindow(input: {
           </div>
           <div class="aggregate-box">
             <div class="aggregate-lbl" style="color: #2563eb;">Total Purchase (${escapeHtml(items[0]?.purchCurr || "USD")})</div>
-            <div class="aggregate-val font-mono" style="color: #2563eb;">${formatMoney(totalAmountUsd)}</div>
+            <div class="aggregate-val font-mono" style="color: #2563eb;">${printPurchaseTotal}</div>
           </div>
           <div class="aggregate-box" style="background: #ecfdf5;">
             <div class="aggregate-lbl" style="color: #059669;">Grand Final (${escapeHtml(items[0]?.finalCurr || "PKR")})</div>
-            <div class="aggregate-val font-mono" style="color: #059669;">${formatMoney(totalAmountPkr)}</div>
+            <div class="aggregate-val font-mono" style="color: #059669;">${printFinalTotal}</div>
           </div>
         </div>
 
@@ -896,7 +940,7 @@ export function openPurchaseA4ReportWindow(input: {
                   <strong>${escapeHtml(b.purchaseAccountName || "—")} (DR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
                 </td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${formatMoney(totalAmountPkr)}</td>
+                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${printFinalTotal}</td>
                 <td style="text-align: right; color: #94a3b8;">-</td>
                 <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
               </tr>
@@ -908,7 +952,7 @@ export function openPurchaseA4ReportWindow(input: {
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
                 </td>
                 <td style="text-align: right; color: #94a3b8;">-</td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${formatMoney(totalAmountPkr)}</td>
+                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${printFinalTotal}</td>
                 <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
               </tr>
             </tbody>
@@ -927,10 +971,10 @@ export function openPurchaseA4ReportWindow(input: {
                 <span>${translateHeader(lang, "Exchange Rate")}:</span><strong style="color: #0f172a; font-family: monospace;">${printExchangeRate}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedPurchaseCurrency || DASH) : escapeHtml(items[0]?.purchCurr || "USD")}):</span><strong style="color: #1e3a8a; font-family: monospace;">${sourceBased && !hasPurchaseTotal ? DASH : formatMoney(totalAmountUsd)}</strong>
+                <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedPurchaseCurrency || DASH) : escapeHtml(items[0]?.purchCurr || "USD")}):</span><strong style="color: #1e3a8a; font-family: monospace;">${printPurchaseTotal}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedFinalCurrency || DASH) : escapeHtml(items[0]?.finalCurr || "PKR")}):</span><strong style="color: #059669; font-family: monospace;">${sourceBased && !hasFinalTotal ? DASH : formatMoney(totalAmountPkr)}</strong>
+                <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedFinalCurrency || DASH) : escapeHtml(items[0]?.finalCurr || "PKR")}):</span><strong style="color: #059669; font-family: monospace;">${printFinalTotal}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; padding-top: 1px;">
                 <span>${translateHeader(lang, "Payment Method Details")}:</span><strong style="color: #0f172a; max-w: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${printField(form.paymentDaysAndMethodDetails, "N/A")}</strong>
