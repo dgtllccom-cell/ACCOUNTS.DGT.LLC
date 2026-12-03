@@ -699,14 +699,29 @@ export async function syncSaleReservations(
     if (!e.lotId || !(q4(e.qty) > 0)) continue;
     const k = `sale:${o.salesOrderId}:${e.lotId}:${placeKey(e)}`;
     const prev = wanted.get(k);
-    wanted.set(k, prev ? { ...prev, qty: q4(prev.qty + e.qty) } : { ...e, qty: q4(e.qty) });
+    if (prev) throw conflict("Use one goods line per exact managed lot location. If the locations differ, ask an authorized maintainer to review them.", "MANAGED_LOT_PLACE_CONFLICT");
+    wanted.set(k, { ...e, qty: q4(e.qty) });
   }
 
   const existing = await tx`
     select t.* from public.goods_transfers t
-    where t.sales_order_id = ${o.salesOrderId}::uuid and t.purpose in ('local_sale','export_customer') and t.status = 'confirmed'
+    where t.sales_order_id = ${o.salesOrderId}::uuid and t.purpose in ('local_sale','export_customer')
+      and t.status in ('confirmed','completed')
     for update`;
+  if (existing.some((t: any) => t.status === "completed")) {
+    throw conflict("Managed stock for this booking was already finalized. Ask Accounts to review it rather than editing the reservation.", "MANAGED_STOCK_ALREADY_FINALIZED");
+  }
+  if (existing.some((t: any) => t.purpose !== purpose)) {
+    throw conflict("This draft has managed stock reserved in its original Local or Export mode. Keep that mode, or ask an authorized maintainer to cancel the eligible draft and create a new booking.", "MANAGED_SALE_MODE_LOCKED");
+  }
   const existingByKey = new Map<string, any>(existing.map((t: any) => [t.idempotency_key, t]));
+  for (const [key, e] of wanted) {
+    const current = existingByKey.get(key);
+    if (current && ((current.source_warehouse_id ?? null) !== (e.warehouseId ?? null)
+      || (current.source_rack_bin ?? "") !== (e.rack ?? "") || (current.source_location_label ?? "") !== (e.label ?? ""))) {
+      throw conflict("This stock location conflicts with a reserved location. Ask an authorized maintainer to review the exact lot and location.", "MANAGED_LOT_PLACE_CONFLICT");
+    }
+  }
   const results: any[] = [];
 
   // release reservations whose line was removed

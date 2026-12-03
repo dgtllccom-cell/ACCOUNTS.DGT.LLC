@@ -6,7 +6,7 @@ import { SalesBookingStep2 } from "@/features/sales/components/sales-booking-ste
 
 const walnutLot = {
   purchaseAccountName: "Walnut supplier", purchaseAccountNo: "PUR-WAL",
-  id: "lot-1", lotNo: "LOT-WAL-001", source: "lot", goodsId: "g1", goodsName: "Walnut Kernels", brand: "Chaman Gold", size: "Light",
+  id: "12345678-1234-4234-8234-123456789001|12345678-1234-4234-8234-123456789002|A/1|North", lotId: "12345678-1234-4234-8234-123456789001", warehouseId: "12345678-1234-4234-8234-123456789002", rackBin: "A/1", placeLabel: "North", lotNo: "LOT-WAL-001", source: "lot", goodsId: "g1", goodsName: "Walnut Kernels", brand: "Chaman Gold", size: "Light",
   origin: "Afghanistan", hsCode: "080232", qtyName: "BAGS", availableQty: 500, remainingQty: 500, qtyKgs: 50, emptyKgs: 0.2,
   netWeight: 0, location: "Rack A", warehouseName: "Dubai WH", stockRef: "LP-0001", containerNo: null, currencyType: "AED", exchangeRate: 1, coursePrice: 0, status: "ok",
 };

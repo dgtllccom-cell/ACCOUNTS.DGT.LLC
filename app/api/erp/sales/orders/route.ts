@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { reserveForOrder } from "@/lib/sales/managed-lot-sales";
+import { assertManagedLotSelections, assertManagedReservationStorageConfigured, reserveForOrder } from "@/lib/sales/managed-lot-sales";
 import { z } from "zod";
 import { ApiClientError, apiCreated, apiOk, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
@@ -515,6 +515,7 @@ export async function POST(request: NextRequest) {
 
     const body = salesOrderSchema.parse(rawJson);
     // a conversion needs a real rate, and goods taken from stock may not exceed what is left (open bookings of every branch counted)
+    assertManagedLotSelections(body.formData);
     assertBookingCurrency(body.formData);
     await assertSalesWithinStock(session, body.formData);
     const effective = await resolveEffectiveScope({
@@ -533,6 +534,7 @@ export async function POST(request: NextRequest) {
       countryBranchId: effective.countryBranchId,
       cityBranchId: effective.cityBranchId
     });
+    assertManagedReservationStorageConfigured(body.formData);
     // Business transaction — reject shipping/clearing/agent branches passed directly.
     await assertBusinessCityBranch(effective.cityBranchId);
 

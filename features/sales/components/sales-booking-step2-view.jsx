@@ -14,6 +14,7 @@ import { convertedSalesAmount, getBookingCurrencies } from "@/lib/sales/booking-
 import { t as tUi } from "@/lib/i18n/ui";
 import { Button } from "@/components/ui/button";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { indicatesManagedLot, managedFieldsFromPicker, managedLotPlace, managedLotReselectMessage, managedPlaceKey } from "@/lib/sales/managed-lot-place";
 import { SalesBookingGoodsReport } from "./sales-booking-goods-report";
 import { salesPlanLabel, SalesPlanCard, SalesPlanIdentity, SalesPlanSummaries } from "./sales-booking-plan-b";
 import { salesGoodsLineAmount, salesLotBalance } from "@/lib/sales/plan-b";
@@ -84,6 +85,10 @@ export function SalesBookingStep2({
   const calculatedAmount = salesGoodsLineAmount(qtyNo, calculatedNet, unitPrice, priceBasis);
   const selectedLotRef = form.stockLotNo || "";
   const currencies = getBookingCurrencies(form);
+  const exactPlace = managedLotPlace(form);
+  const editingManaged = indicatesManagedLot(goodsEntries[editingIndex]);
+  const needsManaged = editingManaged || (Boolean(selectedLotRef) && indicatesManagedLot(form));
+  const reselectMessage = managedLotReselectMessage(lang);
 
   // Validate stock: check if quantity exceeds available balance
   const isOverStock = Boolean(selectedLotRef && (planB ? qtyNo > 0 && (stockBalance.available === null || qtyNo > stockBalance.available) : availableQty > 0 && qtyNo > availableQty));
@@ -134,11 +139,17 @@ export function SalesBookingStep2({
   // Fill the goods entry from the chosen stock record (AvailableLot from /api/erp/sales/available-lots)
   const handleStockSelected = (lot, group = stockGroup) => {
     if (!lot) return;
+    const managedFields = managedFieldsFromPicker(lot);
+    if ((lot.source === "lot" || editingManaged) && !managedFields) {
+      setStockError(reselectMessage);
+      return;
+    }
     const remaining = Number(lot.remainingQty ?? lot.availableQty ?? 0);
     setForm((prev) => ({
       ...prev,
       stockGroup: group,
       saleSource: lot.source || group,
+      ...(planB && managedFields ? { saleMode: "export" } : {}),
       goodsId: lot.goodsId || "",
       goodsName: lot.goodsName || "",
       hsCode: lot.hsCode || "",
@@ -147,10 +158,11 @@ export function SalesBookingStep2({
       selectedLotId: lot.id || "",
       journalTransferId: lot.source === "journal" ? (lot.id || "") : "",
       stockSource: lot.source || group,
-      managedLotId: lot.lotId || "",
-      managedWarehouseId: lot.warehouseId || "",
-      managedRack: lot.rackBin || "",
-      managedLabel: lot.placeLabel || "",
+      managedLotId: "",
+      managedWarehouseId: "",
+      managedRack: "",
+      managedLabel: "",
+      ...(managedFields || {}),
       lotRef: lot.lotRef || lot.stockRef || "",
       lotPurchaseId: lot.purchaseId || "",
       lotPurchaseAccountName: lot.purchaseAccountName || "",
@@ -179,6 +191,10 @@ export function SalesBookingStep2({
       setStockError(tUi(lang, "sales.s2_err_pick_item", "Select a stock source, then search and pick the item."));
       return;
     }
+    if (needsManaged && (!exactPlace || direct || !selectedLotRef)) {
+      setStockError(reselectMessage);
+      return;
+    }
     if (planB && !direct && !selectedLotRef) {
       setStockError(tUi(lang, "sales.s2_err_pick_item", "Select a stock source, then search and pick the item."));
       return;
@@ -197,7 +213,11 @@ export function SalesBookingStep2({
     }
     // the same stock lot may appear only once in the table (edit that line instead of adding it again)
     const sameLot = selectedLotRef
-      ? goodsEntries.findIndex((it, i) => i !== editingIndex && (it.lotNo || "") === selectedLotRef)
+      ? goodsEntries.findIndex((it, i) => {
+        if (i === editingIndex) return false;
+        const other = managedLotPlace(it);
+        return exactPlace && other ? managedPlaceKey(other) === managedPlaceKey(exactPlace) : (it.lotNo || "") === selectedLotRef;
+      })
       : goodsEntries.findIndex((it, i) => i !== editingIndex && !it.lotNo && String(it.goodsName || "").trim().toLowerCase() === productName.trim().toLowerCase());
     if (sameLot >= 0) {
       setStockError(tUi(lang, "sales.s2_err_duplicate", "This item is already in the table. Edit that line instead of adding it again."));
@@ -247,19 +267,25 @@ export function SalesBookingStep2({
       lotNo: selectedLotRef,
       purchaseAccountName: selectedLotRef ? form.lotPurchaseAccountName || "" : "",
       purchaseAccountNo: selectedLotRef ? form.lotPurchaseAccountNo || "" : "",
-      lotId: form.managedLotId || "",
-      saleSource: planB ? (direct ? "booking" : (form.stockSource || form.saleSource || stockGroup)) : (form.saleSource || stockGroup),
+      lotId: !direct && selectedLotRef && exactPlace ? exactPlace.lotId : "",
+      saleSource: !direct && selectedLotRef && exactPlace ? "lot" : direct ? "booking"
+        : (form.stockSource || (form.saleSource !== "lot" ? form.saleSource : null) || stockGroup),
       ...(planB ? {
         bookingPriceBasis: priceBasis,
         stockLotNo: direct ? "" : selectedLotRef,
         stockSource: direct ? "" : (form.stockSource || form.saleSource || stockGroup),
-        managedLotId: direct ? "" : form.managedLotId || "",
-        managedWarehouseId: direct ? "" : form.managedWarehouseId || "",
+        managedLotId: "",
+        managedWarehouseId: "",
         selectedLotId: direct ? "" : form.selectedLotId || "",
         lotRef: direct ? "" : form.lotRef || "",
         lotBalanceAtEntry: !direct && selectedLotRef ? form.selectedStockBalance : null,
       } : {}),
-      journalTransferId: form.journalTransferId || "",
+      ...(!direct && selectedLotRef && exactPlace ? {
+        managedLotId: exactPlace.lotId, managedWarehouseId: exactPlace.warehouseId,
+        managedRack: exactPlace.rack, managedLabel: exactPlace.label,
+        stockLotNo: selectedLotRef, stockSource: "lot", selectedLotId: form.selectedLotId || "", lotRef: form.lotRef || "",
+      } : {}),
+      journalTransferId: direct ? "" : form.journalTransferId || "",
       stockGroup,
       lotAvailableQty: availableQty,
       warehouse: form.warehouseName || "",
@@ -288,7 +314,7 @@ export function SalesBookingStep2({
       brand: "", size: "", grade: "", qualityReport: "", origin: "", qtyNo: 0, coursePrice: 0, freightIca: 0,
       qtyKgs: 0, emptyKgs: 0, totalBoxes: 0, packType: "", itemType: "", stackWeight: "", lotAvailableQty: 0,
       warehouseId: "", warehouseName: "", goodsPurchaseCurrency: "", lotPurchaseAccountName: "", lotPurchaseAccountNo: "",
-      ...(planB ? { selectedStockBalance: null, managedWarehouseId: "", stockSource: "", lotRef: "", managedRack: "", managedLabel: "" } : {}),
+      selectedStockBalance: null, managedWarehouseId: "", stockSource: "", lotRef: "", managedRack: "", managedLabel: "",
     }));
     setStockError("");
   };
@@ -297,20 +323,25 @@ export function SalesBookingStep2({
     const item = goodsEntries[idx];
     if (!item) return;
     setEditingIndex(idx);
+    const previousPlace = managedLotPlace(item);
+    setStockError(indicatesManagedLot(item) && !previousPlace ? reselectMessage : "");
     setForm((prev) => ({
       ...prev,
       ...(planB ? {
-        goodsEntryMode: item.stockLotNo || item.lotNo ? "stock" : "direct",
+        goodsEntryMode: item.stockLotNo || item.lotNo || indicatesManagedLot(item) ? "stock" : "direct",
         bookingPriceBasis: item.bookingPriceBasis || "unit",
-        goodsId: item.goodsId || "",
-        stockSource: item.stockSource || item.saleSource || "",
-        managedLotId: item.managedLotId || item.lotId || "",
-        managedWarehouseId: item.managedWarehouseId || item.warehouseId || "",
-        selectedLotId: item.selectedLotId || "",
-        lotRef: item.lotRef || "",
-        warehouseId: item.warehouseId || "",
-        selectedStockBalance: item.lotBalanceAtEntry || null,
+        selectedStockBalance: item.lotBalanceAtEntry || (previousPlace ? { remainingQty: item.lotAvailableQty } : null),
       } : {}),
+      goodsId: item.goodsId || "",
+      saleSource: item.saleSource || (indicatesManagedLot(item) ? "lot" : prev.saleSource),
+      stockSource: item.stockSource || item.saleSource || "",
+      managedLotId: previousPlace?.lotId || "",
+      managedWarehouseId: previousPlace?.warehouseId ?? null,
+      managedRack: previousPlace?.rack || "",
+      managedLabel: previousPlace?.label || "",
+      selectedLotId: item.selectedLotId || "",
+      lotRef: item.lotRef || "",
+      warehouseId: item.warehouseId || "",
       goodsName: item.goodsName || item.productName,
       hsCode: item.hsCode,
       stockLotNo: planB ? item.stockLotNo || item.lotNo || "" : item.itemId || item.lotNo,
@@ -427,7 +458,8 @@ export function SalesBookingStep2({
                 const v = e.target.value;
                 // typing a new name drops the previously picked stock record
                 setForm((p) => ({ ...p, goodsName: v, stockLotNo: "", allotName: "", selectedLotId: "", managedLotId: "", lotAvailableQty: 0,
-                  ...(planB ? { goodsId: "", stockSource: "", selectedStockBalance: null, managedWarehouseId: "", warehouseId: "", warehouseName: "", lotRef: "", journalTransferId: "" } : {}),
+                  goodsId: "", stockSource: "", selectedStockBalance: null, managedWarehouseId: "", managedRack: "", managedLabel: "",
+                  warehouseId: "", warehouseName: "", lotRef: "", journalTransferId: "",
                 }));
                 setSuggestOpen(!direct);
               }}

@@ -54,7 +54,7 @@ it("opens Direct Entry without a lot, uses saved divide rate and keeps the added
 
 it("refuses an oversale and preserves the managed lot and warehouse identifiers when adding stock", async () => {
   const mock = vi.fn(async () => ({ ok: true, json: async () => ({ data: { lots: [{
-    lotNo: "QA-LOT", lotId: "managed-qa", id: "stock-qa", warehouseId: "warehouse-qa", warehouseName: "QA warehouse",
+    lotNo: "QA-LOT", lotId: "12345678-1234-4234-8234-123456789001", id: "12345678-1234-4234-8234-123456789001|12345678-1234-4234-8234-123456789002|A/1|North", warehouseId: "12345678-1234-4234-8234-123456789002", warehouseName: "QA warehouse", rackBin: "A/1", placeLabel: "North",
     source: "lot", goodsName: "Synthetic managed item", qtyName: "Box", qtyKgs: 10, remainingQty: 8, totalQty: 20, soldQty: 12,
   }] } }) }));
   vi.stubGlobal("fetch", mock);
@@ -77,7 +77,38 @@ it("refuses an oversale and preserves the managed lot and warehouse identifiers 
   expect((screen.getByRole("button", { name: "Add Goods Item to Table" }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByRole("spinbutton", { name: "Quantity" }), { target: { value: "7" } });
   fireEvent.click(screen.getByRole("button", { name: "Add Goods Item to Table" }));
-  expect(savedRows).toMatchObject([{ stockLotNo: "QA-LOT", selectedLotId: "stock-qa", managedLotId: "managed-qa", managedWarehouseId: "warehouse-qa", qtyNo: 7 }]);
+  expect(savedRows).toMatchObject([{ stockLotNo: "QA-LOT", selectedLotId: "12345678-1234-4234-8234-123456789001|12345678-1234-4234-8234-123456789002|A/1|North", managedLotId: "12345678-1234-4234-8234-123456789001", managedWarehouseId: "12345678-1234-4234-8234-123456789002", managedRack: "A/1", managedLabel: "North", qtyNo: 7 }]);
+});
+
+
+it("retains an old ambiguous goods row until the exact lot and place is reselected", async () => {
+  const legacy = { goodsName: "Synthetic managed item", lotNo: "QA-LOT", lotId: "12345678-1234-4234-8234-123456789001", saleSource: "lot", qtyNo: 4,
+    lotAvailableQty: 8, unitPrice: 5 };
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ data: { lots: [{
+    lotNo: "QA-LOT", lotId: "12345678-1234-4234-8234-123456789001", id: "12345678-1234-4234-8234-123456789001|12345678-1234-4234-8234-123456789002|A/1|North", warehouseId: "12345678-1234-4234-8234-123456789002",
+    rackBin: "A/1", placeLabel: "North", source: "lot", goodsName: "Synthetic managed item", remainingQty: 8,
+  }] } }) })));
+  let savedRows: any[] = [];
+  let savedForm: Record<string, any>;
+  function Harness() {
+    const [f, setForm] = React.useState<Record<string, any>>(form);
+    const [goods, setGoodsEntries] = React.useState<any[]>([legacy]);
+    savedRows = goods;
+    savedForm = f;
+    return <SalesBookingStep2 planB initialEditIndex={0} form={f} setForm={setForm} goodsEntries={goods} setGoodsEntries={setGoodsEntries} />;
+  }
+  render(<Harness />);
+  expect(screen.getByText("Reselect the exact stock lot and location before saving.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Update Goods Item" }));
+  expect(savedRows).toEqual([legacy]);
+  const search = screen.getByTestId("sales-item-search");
+  fireEvent.focus(search);
+  fireEvent.change(search, { target: { value: "Synthetic" } });
+  fireEvent.click(await within(screen.getByTestId("sales-item-suggestions")).findByText("Synthetic managed item"));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Unit Price" }), { target: { value: "5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Update Goods Item" }));
+  expect(savedRows).toMatchObject([{ managedLotId: "12345678-1234-4234-8234-123456789001", managedWarehouseId: "12345678-1234-4234-8234-123456789002", managedRack: "A/1", managedLabel: "North" }]);
+  expect(savedForm!.saleMode).toBe("export");
 });
 
 it("renders the voucher with no posting side effect; incomplete and posted records cannot post", () => {
@@ -99,7 +130,7 @@ it("renders the voucher with no posting side effect; incomplete and posted recor
 
 it("does not offer transfer when managed and legacy physical stock would not both be deducted", () => {
   const mixed = [
-    { ...rows[0], stockLotNo: "MANAGED-QA", managedLotId: "managed-qa", saleSource: "lot" },
+    { ...rows[0], stockLotNo: "MANAGED-QA", managedLotId: "12345678-1234-4234-8234-123456789001", managedWarehouseId: null, managedRack: "", managedLabel: "", saleSource: "lot" },
     { ...rows[0], stockLotNo: "WH-QA", saleSource: "warehouse" },
   ];
   expect(salesBookingReadiness(form, mixed, [1, 2, 3, 4])).toMatchObject({ stockMixSupported: false, ready: false });
