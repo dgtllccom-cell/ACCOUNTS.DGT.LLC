@@ -136,11 +136,17 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
       .lps-sign{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:22px;font-size:7.6px;font-weight:800;text-align:center;break-inside:avoid}
       .lps-sign span{display:block;border-top:1px solid #334155;margin-bottom:3px}
       .r{text-align:end}.c{text-align:center}.mono{font-family:ui-monospace,Menlo,Consolas,monospace}.dr{color:#1d4ed8}.cr{color:#047857}
+      html[data-erp-paginated] .wrap,
+      html[data-erp-paginated] .sheet-scalable-viewport,
+      html[data-erp-paginated] .sheet{display:block!important;padding:0!important;margin:0!important;width:auto!important;max-width:none!important;min-height:0!important;height:auto!important;overflow:visible!important;transform:none!important;background:transparent!important;border:0!important;box-shadow:none!important}
+      html[data-erp-paginated] .page-number{display:none!important}
+      .lps-rem{white-space:pre-wrap;overflow-wrap:anywhere}
       @media print{.lps-card,.lps-sum div,.lps-history-notice,.lps-bt,.lps-t th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
     </style>`;
 
   return generateReportHtml({
     reportKind: "accounting",
+    linkedPaymentStatement: true,
     title: "PAYMENT STATEMENT",
     subtitle: translateHeader(lang, "LOCAL PURCHASE"),
     documentNo: d.billNo,

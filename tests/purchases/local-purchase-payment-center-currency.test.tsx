@@ -6,6 +6,7 @@ import { GET } from "@/app/api/erp/purchases/local-purchase/[id]/payment-stateme
 import LocalPurchasePaymentPage from "@/app/dashboard/purchase/local-purchase/[id]/payment/page";
 import { printStore } from "@/lib/store/print-store";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { generateReportHtml } from "@/lib/reports/erp-report-template-builder";
 import { buildLocalPurchasePaymentStatementHtml } from "@/lib/reports/local-purchase-payment-statement-sheet";
 import type { LocalPurchasePaymentStatementData } from "@/lib/purchases/local-purchase-payment-statement";
 
@@ -106,6 +107,23 @@ describe("Local Purchase Payment Center synthetic read-only route and statement 
       }
       expect(text).not.toMatch(/Final Settlement|Not Settled|Double-entry transaction postings verified|PAID %|OUTSTANDING/);
       expect(doc.querySelector(".sheet-footer")?.textContent).toContain(translateHeader(lang, "Payment history may be incomplete. Settlement not verified."));
+    }
+  });
+
+  it("opts the linked statement, but not ordinary report callers, into multi-section preview and neutral share copy", async () => {
+    const d = await statement();
+    for (const lang of ["en", "ur", "ar", "fa", "ps"] as const) {
+      const html = buildLocalPurchasePaymentStatementHtml(d, { lang });
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      expect(doc.documentElement.getAttribute("data-erp-paginate")).toBe("true");
+      expect(doc.documentElement.getAttribute("data-erp-linked-payment-statement")).toBe("true");
+      expect(doc.querySelector("#__frag .lps-history-notice")).toBeTruthy();
+      expect(html).toContain(translateHeader(lang, "Download and attach the PDF yourself if needed."));
+      expect(html).not.toMatch(/Please find attached official|attached the verified ERP report|attached above/);
+      const ordinary = generateReportHtml({ title: "Ordinary ERP report", orientation: "portrait", mainTableHtml: "<table></table>", lang });
+      expect(ordinary).not.toContain("data-erp-linked-payment-statement");
+      expect(ordinary).not.toContain("data-erp-paginate");
+      expect(ordinary).toContain("Please find attached official A4 ERP report");
     }
   });
 
