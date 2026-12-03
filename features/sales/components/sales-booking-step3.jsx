@@ -3,6 +3,9 @@ import React, { useState } from "react";
 import { Ship, Globe2, CreditCard, ChevronLeft, ChevronRight } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { Button } from "@/components/ui/button";
+import { salesPlanLabel, SalesPlanIdentity, SalesPlanSummaries } from "./sales-booking-plan-b";
+import { SalesBookingCurrencyFields } from "./sales-booking-currencies";
+import { salesBookingTotals } from "@/lib/sales/plan-b";
 import { SalesBookingGoodsReport } from "./sales-booking-goods-report";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import { t } from "@/lib/i18n/ui";
@@ -54,18 +57,27 @@ export function SalesBookingStep3({
   onEditItem,
   countries = [],
   ports = [],
-  isLocalSale = false
+  isLocalSale = false,
+  planB = false,
+  readOnly = false,
+  onSaveDraft,
+  onCurrencyChange,
 }) {
-  const tr = label => translateHeader(lang, label);
+  const tr = label => planB ? salesPlanLabel(lang, label) : translateHeader(lang, label);
   const currency = form.salesCurrency || form.currencyType || "AED";
   const totalAmount = goodsEntries.reduce((sum, item) => sum + Number(item.totalAmount ?? item.finalAmount ?? 0), 0);
-  const advanceAmount = totalAmount * Number(form.advancePercent ?? 10) / 100;
+  const moneyTotals = salesBookingTotals(form, goodsEntries);
+  const advanceAmount = planB
+    ? (moneyTotals.original.size === 1 && moneyTotals.original.has(currency)
+      ? moneyTotals.original.get(currency) * Number(form.advancePercent ?? 0) / 100 : null)
+    : totalAmount * Number(form.advancePercent ?? 10) / 100;
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-200">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_minmax(0,2.2fr)] gap-3 items-start">
+    <div data-sales-plan-step={planB ? 3 : undefined} className="space-y-4 animate-in fade-in duration-200">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(260px,315px)_minmax(0,1fr)] gap-3 items-start">
         {/* LEFT COLUMN: SHIPPING & PAYMENT DETAILS FORM */}
-        <div className="min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-4">
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <fieldset disabled={planB && readOnly} className="min-w-0 space-y-4">
           <div className="rounded-lg bg-blue-900 px-3 py-2 text-white">
             <h3 className="flex items-center gap-2 text-sm font-bold">
               <Ship className="h-4 w-4" aria-hidden="true" />
@@ -131,7 +143,7 @@ export function SalesBookingStep3({
                   dir="ltr"
                   value={form.blNo ?? form.billOfLadingNo ?? ""}
                   onChange={event => {
-                    const blNo = event.currentTarget.value;
+                    const blNo = event.target.value;
                     setForm(previous => ({ ...previous, blNo, billOfLadingNo: blNo }));
                   }}
                   className="h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs dark:border-slate-800 dark:bg-slate-950"
@@ -277,7 +289,7 @@ export function SalesBookingStep3({
             <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Payment Type <span className="text-red-500">*</span>
+                  {tr("Payment Type")} <span className="text-red-500">*</span>
                 </label>
                 <select
                   value={form.paymentType || "Cash"}
@@ -295,22 +307,23 @@ export function SalesBookingStep3({
 
               <div className="space-y-1">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Advance %
+                  {tr("Advance %")}
                 </label>
                 <input
                   type="number"
-                  value={form.advancePercent ?? 10}
-                  onChange={(e) => setForm((p) => ({ ...p, advancePercent: Number(e.target.value) }))}
+                  min={planB ? 0 : undefined} max={planB ? 100 : undefined}
+                  value={form.advancePercent ?? (planB ? 0 : 10)}
+                  onChange={(e) => setForm((p) => ({ ...p, advancePercent: planB ? Math.max(0, Math.min(100, Number(e.target.value))) : Number(e.target.value) }))}
                   className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-bold"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Advance Amount
+                  {tr("Advance Amount")}
                 </label>
                 <div className="h-8 px-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg flex items-center font-mono font-bold text-xs text-slate-800 dark:text-slate-200 truncate">
-                  {currency} {advanceAmount.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  <bdi>{advanceAmount == null ? "—" : `${currency} ${advanceAmount.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</bdi>
                 </div>
               </div>
             </div>
@@ -319,7 +332,7 @@ export function SalesBookingStep3({
             <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Advance Date
+                  {tr("Advance Date")}
                 </label>
                 <input
                   type="date"
@@ -331,7 +344,7 @@ export function SalesBookingStep3({
 
               <div className="space-y-1">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Final Payment Date
+                  {tr("Final Payment Date")}
                 </label>
                 <input
                   type="date"
@@ -341,7 +354,7 @@ export function SalesBookingStep3({
                 />
               </div>
 
-              <div className="space-y-1">
+              {!planB && <div className="space-y-1">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
                   Currency
                 </label>
@@ -356,25 +369,27 @@ export function SalesBookingStep3({
                   <option value="EUR">EUR</option>
                   <option value="GBP">GBP</option>
                 </select>
-              </div>
+              </div>}
             </div>
+            {planB && <SalesBookingCurrencyFields form={form} lang={lang} onChange={onCurrencyChange} readOnly={readOnly} />}
 
             {/* Remarks & Note */}
             <div className="space-y-1">
               <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Remarks & Note
+                {tr("Remarks & Note")}
               </label>
               <textarea
                 rows={2}
-                value={form.remarks || ""}
-                onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))}
-                placeholder="Add any remarks or note here..."
+                value={(planB ? form.loadingReport : form.remarks) || ""}
+                onChange={(e) => setForm((p) => ({ ...p, [planB ? "loadingReport" : "remarks"]: e.target.value }))}
+                placeholder={planB ? tr("Loading Report") : "Add any remarks or note here..."}
                 className="w-full p-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-medium resize-none"
               />
             </div>
           </div>
 
-          {/* Action Buttons: Back & Next */}
+          </fieldset>
+          {/* Navigation stays available on posted records. */}
           <div className="flex items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
             <Button
               type="button"
@@ -385,6 +400,7 @@ export function SalesBookingStep3({
               <ChevronLeft className="w-4 h-4 rtl:rotate-180 mr-1" />
               {tr("Back")}
             </Button>
+            {planB && !readOnly && <Button type="button" variant="outline" disabled={!onSaveDraft} onClick={onSaveDraft}>{tr("Save Draft")}</Button>}
             <Button
               type="button"
               onClick={onNext}
@@ -396,13 +412,15 @@ export function SalesBookingStep3({
           </div>
         </div>
 
-        <SalesBookingGoodsReport
-          form={form}
-          goodsEntries={goodsEntries}
-          lang={lang}
-          onEdit={onEditItem}
-          onDelete={setGoodsEntries ? index => setGoodsEntries(previous => previous.filter((_, i) => i !== index)) : undefined}
-        />
+        <div className="min-w-0 space-y-3">
+          {planB && <SalesPlanIdentity form={form} lang={lang} />}
+          <SalesBookingGoodsReport form={form} goodsEntries={goodsEntries} lang={lang}
+            showSummary={!planB} showPriceBasis={planB}
+            onEdit={planB && readOnly ? undefined : onEditItem}
+            onDelete={setGoodsEntries && !(planB && readOnly) ? index => setGoodsEntries(previous => previous.filter((_, i) => i !== index)) : undefined}
+          />
+          {planB && <SalesPlanSummaries form={form} goodsEntries={goodsEntries} lang={lang} />}
+        </div>
       </div>
     </div>
   );
