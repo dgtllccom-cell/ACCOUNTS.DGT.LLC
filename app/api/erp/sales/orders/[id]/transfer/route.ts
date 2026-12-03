@@ -52,7 +52,8 @@ function buildSalesGoodsAuditRemark(orderRow: any, fallbackReference?: string | 
   const salesAmount = canonicalOriginalTotal > 0
     ? canonicalOriginalTotal
     : (goodsEntries.reduce((sum: number, item: any) => sum + Number(item.totalAmount ?? item.salesAmount ?? 0), 0) || Number(form.totalAmount || totals.grandPrimaryFinal || orderRow.order_total || 0));
-  const salesCurrency = String(orderRow.currency_code || goodsEntries[0]?.salesCurrency || goodsEntries[0]?.pricingCurrency || form.salesCurrency || form.pricingCurrency || "USD").toUpperCase();
+  // the price is in the booking's Sales currency; currency_code holds the final (accounting) currency of such bookings
+  const salesCurrency = String((form.bookingCurrencyConfigured === true && form.salesCurrency) || orderRow.currency_code || goodsEntries[0]?.salesCurrency || goodsEntries[0]?.pricingCurrency || form.salesCurrency || form.pricingCurrency || "USD").toUpperCase();
   return `Sales Bill: ${billNo} | Goods: ${goodsName} | Qty: ${formatAuditNumber(totalQty)}${unit ? ` ${unit}` : ""} | Gross WT: ${formatAuditNumber(grossWeight)} KG | Net WT: ${formatAuditNumber(netWeight)} KG | Sales Price: ${formatAuditNumber(salesAmount)} ${salesCurrency}`;
 }
 
@@ -406,18 +407,19 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
           and source_transaction_type in ('sales_transfer_to_payment', 'sales_booking_transfer')
           and source_transaction_id = ${params.id}::uuid and deleted_at is null and status <> 'cancelled' limit 1`;
         if (prior.length) throw new ApiClientError("A posting already exists for this booking.", { status: 409, code: "ALREADY_TRANSFERRED" });
-        const ledgerCheck = await tx`
-          select l.id from public.ledgers l left join public.enterprise_accounts ea on ea.id = l.enterprise_account_id
-          where l.id in (${debitLedgerId}::uuid, ${creditLedgerId}::uuid) and l.deleted_at is null and l.is_active
-            and (ea.id is null or (ea.deleted_at is null and coalesce(ea.operational_domain, 'business') in ('business', 'both')))
-            and (l.country_id is null or l.country_id = ${orderRow.country_id ?? null}::uuid)
-            and (l.country_branch_id is null or l.country_branch_id = ${orderRow.country_branch_id ?? null}::uuid)
-            and (l.city_branch_id is null or l.city_branch_id = ${orderRow.city_branch_id ?? null}::uuid)
-        `;
-        assertDistinctBookingLedgers(debitLedgerId, creditLedgerId, "Sales booking");
-        if (ledgerCheck.length !== 2) {
-          throw new ApiClientError("Both ledger accounts must belong to the booking's Business scope.", { status: 409, code: "SALES_LEDGER_SCOPE" });
-        }
+      }
+      // Every caller (wizard, register, report, API) posts under the same rule: both ledgers belong to the booking's own scope.
+      const ledgerCheck = await tx`
+        select l.id from public.ledgers l left join public.enterprise_accounts ea on ea.id = l.enterprise_account_id
+        where l.id in (${debitLedgerId}::uuid, ${creditLedgerId}::uuid) and l.deleted_at is null and l.is_active
+          and (ea.id is null or (ea.deleted_at is null and coalesce(ea.operational_domain, 'business') in ('business', 'both')))
+          and (l.country_id is null or l.country_id = ${orderRow.country_id ?? null}::uuid)
+          and (l.country_branch_id is null or l.country_branch_id = ${orderRow.country_branch_id ?? null}::uuid)
+          and (l.city_branch_id is null or l.city_branch_id = ${orderRow.city_branch_id ?? null}::uuid)
+      `;
+      assertDistinctBookingLedgers(debitLedgerId, creditLedgerId, "Sales booking");
+      if (ledgerCheck.length !== 2) {
+        throw new ApiClientError("Both ledger accounts must belong to the booking's Business scope.", { status: 409, code: "SALES_LEDGER_SCOPE" });
       }
       const rpcRows = await tx`
         select public.post_sales_booking_transfer(

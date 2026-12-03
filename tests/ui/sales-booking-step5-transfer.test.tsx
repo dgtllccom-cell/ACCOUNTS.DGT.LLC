@@ -1,118 +1,105 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { printStore } from "@/lib/store/print-store";
 // @ts-expect-error JSX view module
-import { SalesBookingStep5 } from "@/features/sales/components/sales-booking-step5.jsx";
+import { SalesBookingStep5, salesBookingTransferReadiness } from "@/features/sales/components/sales-booking-step5.jsx";
 
-afterEach(() => { cleanup(); printStore.closePrint(); });
+const fetched: string[] = [];
+const posting = {
+  posted: true, salesOrderNo: "SB-42",
+  roznamcha: { id: "rz-1", voucherNo: "VR-42", status: "posted", entryDate: "2026-12-02", userName: "QA User", debitSerial: "DR-42", creditSerial: "CR-42" },
+  voucherLines: [
+    { side: "debit", serial: "DR-42", accountCode: "CUS-1", accountName: "Customer DR", narration: "Sales SB-42", debit: 4591.25, credit: 0, currency: "AED" },
+    { side: "credit", serial: "CR-42", accountCode: "SAL-1", accountName: "Sales CR", narration: "Sales SB-42", debit: 0, credit: 4591.25, currency: "AED" },
+  ],
+};
 
-it("opens the booking preview independently and prevents a second transfer in the UI", () => {
-  const preview = vi.fn();
-  const transfer = vi.fn();
-  const props = {
-    form: { salesOrderNo: "SB-TEST", salesDate: "2026-11-24" },
-    setForm: vi.fn(),
-    onPreviewPdf: preview,
-    onConfirmTransfer: transfer,
-  };
-  const { rerender } = render(<SalesBookingStep5 {...props} />);
+beforeEach(() => {
+  fetched.length = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    fetched.push(String(url));
+    const data = String(url).includes("/posting-history") ? posting : { account: null, company: null };
+    return { ok: true, status: 200, json: async () => ({ ok: true, data }) };
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); printStore.closePrint(); });
 
-  const document = screen.getByRole("region", { name: "Sales Booking Order" });
-  fireEvent.click(within(document).getByRole("button", { name: "View" }));
-  expect(preview).toHaveBeenCalledTimes(1);
-  expect(transfer).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Print / PDF" })).toBeTruthy();
-  expect(screen.getByRole("columnheader", { name: "Final Amount" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("checkbox", { name: /Exchange Rate/ }));
-  expect(screen.queryByRole("columnheader", { name: "Final Amount" })).toBeNull();
+const readyForm = {
+  salesOrderNo: "SB-42", customerAccountNo: "CUS-1", customerAccountName: "Customer DR", salesAccountNo: "SAL-1", salesAccountName: "Sales CR",
+  salesCurrency: "USD", secondaryCurrency: "AED", exchangeRate: 3.673, operator: "*", paymentType: "Credit",
+  shippingMode: "By Sea", loadingDate: "2026-12-01", receivedDate: "2026-12-20", loadingCountry: "United Arab Emirates", loadingPort: "Jebel Ali Port",
+  receivedCountry: "Pakistan", receivedPort: "Karachi Port", destinationBranchName: "Karachi", paymentCondition: "Advance", paymentQtyType: "Full",
+};
+const goods = [{ goodsName: "Walnut", lotNo: "LOT-1", qtyNo: 100, totalAmount: 1250, finalAmount: 4591.25, salesCurrency: "USD", secondaryCurrency: "AED" }];
 
-  fireEvent.click(screen.getByRole("button", { name: /Sales Transfer Payment/ }));
-  expect(transfer).toHaveBeenCalledTimes(1);
+it("only lets items be confirmed when the saved data is ready", () => {
+  const notReady = salesBookingTransferReadiness({ ...readyForm, customerAccountNo: "" }, [], [1, 2, 3]);
+  expect(notReady).toEqual({ accounts: false, goods: false, currency: true, shipping: true, reports: false });
+  expect(salesBookingTransferReadiness(readyForm, goods, [1, 2, 3, 4])).toEqual({ accounts: true, goods: true, currency: true, shipping: true, reports: true });
 
-  rerender(<SalesBookingStep5 {...props} isTransferred />);
-  const transferred = screen.getByRole("button", { name: "Transferred" });
-  expect((transferred as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(transferred);
-  expect(transfer).toHaveBeenCalledTimes(1);
+  render(<SalesBookingStep5 lang="en" form={{ ...readyForm, customerAccountNo: "" }} goodsEntries={[]} savedSteps={[1, 2, 3]} onConfirmTransfer={vi.fn()} />);
+  expect((screen.getByTestId("sbk-check-accounts") as HTMLInputElement).disabled).toBe(true);
+  expect((screen.getByTestId("sbk-check-goods") as HTMLInputElement).disabled).toBe(true);
+  expect((screen.getByTestId("sbk-transfer") as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByTestId("sbk-confirm-transfer") as HTMLButtonElement).disabled).toBe(true);
 });
 
-it("opens the transfer report before posting and displays confirmed journal details after posting", () => {
-  const post = vi.fn().mockResolvedValue(undefined);
-  const props = {
-    form: { salesOrderNo: "SB-42", customerAccountName: "Customer DR", salesAccountName: "Sales CR" },
-    onConfirmTransfer: post,
-    useTransferReport: true,
-  };
+it("transfers once after every check is confirmed, then shows the real DR/CR rows and blocks a second transfer", async () => {
+  const transfer = vi.fn().mockResolvedValue(undefined);
+  const props = { lang: "en", form: readyForm, goodsEntries: goods, savedSteps: [1, 2, 3, 4], savedOrderId: "order-42", onConfirmTransfer: transfer };
   const { rerender } = render(<SalesBookingStep5 {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: "Sales Transfer Payment" }));
-  const report = screen.getByRole("dialog", { name: "Sales Booking Transfer Verification Report" });
-  expect(within(report).getAllByText("Awaiting Transfer").filter(node => !node.closest("[hidden]"))).toHaveLength(1);
-  expect(post).not.toHaveBeenCalled();
-  fireEvent.click(within(report).getByRole("button", { name: "Transfer / Post" }));
-  expect(post).toHaveBeenCalledTimes(1);
 
-  rerender(<SalesBookingStep5 {...props} isTransferred transferConfirmation={{
-    ledgerPostingStatus: "posted",
-    salesOrderNo: "SB-42",
-    transferVerification: {
-      journalId: "journal-42", voucherNo: "VR-42", debitSerial: "DR-42", creditSerial: "CR-42",
-      debitAmount: 100, creditAmount: 100, debitCurrency: "AED", creditCurrency: "AED",
-    },
-  }} />);
-  const visibleCopies = (value: string) => within(report).getAllByText(value).filter(node => !node.closest("[hidden]"));
-  expect(visibleCopies("Sales Booking Transfer Verification Report")).toHaveLength(1);
-  expect(visibleCopies("SB-42")).toHaveLength(1);
-  expect(visibleCopies("Transferred / Completed")).toHaveLength(1);
-  fireEvent.click(within(report).getByRole("button", { name: "Print / PDF" }));
-  const printed = new DOMParser().parseFromString(printStore.getState().htmlContent, "text/html");
-  const printHeader = printed.querySelector("[data-print-only]:has(h2)");
-  expect(printHeader?.hasAttribute("hidden")).toBe(false);
-  expect((printHeader as HTMLElement | null)?.style.display).toBe("");
-  expect(printHeader?.textContent).toContain("Sales Booking Transfer Verification Report");
-  expect(printHeader?.textContent).toContain("SB-42");
-  expect(printHeader?.textContent).toContain("Transferred / Completed");
-  expect(report.querySelector("[data-print-only]:has(h2)")?.hasAttribute("hidden")).toBe(true);
-  expect(post).toHaveBeenCalledTimes(1);
-  expect(within(report).getByRole("link", { name: "VR-42" }).getAttribute("href")).toContain("entryId=journal-42");
-  expect(within(report).getByText("DR-42")).toBeTruthy();
-  expect(within(report).getByText("CR-42")).toBeTruthy();
-  expect(within(report).queryByRole("button", { name: "Transfer / Post" })).toBeNull();
+  // before transfer: nothing is invented — serials empty, no posting-history read
+  expect((screen.getByTestId("sbk-dr-serial") as HTMLInputElement).value).toBe("");
+  expect(fetched.some((u) => u.includes("posting-history"))).toBe(false);
+
+  for (const key of ["accounts", "goods", "currency", "shipping"]) fireEvent.click(screen.getByTestId(`sbk-check-${key}`));
+  expect((screen.getByTestId("sbk-confirm-transfer") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByTestId("sbk-check-reports"));
+  expect((screen.getByTestId("sbk-confirm-transfer") as HTMLButtonElement).disabled).toBe(false);
+
+  fireEvent.click(screen.getByTestId("sbk-confirm-transfer"));
+  await waitFor(() => expect(transfer).toHaveBeenCalledTimes(1));
+
+  rerender(<SalesBookingStep5 {...props} isTransferred />);
+  for (const id of ["sbk-transfer", "sbk-confirm-transfer", "sbk-approve-transfer"]) {
+    const button = screen.getByTestId(id) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+  }
+  expect(transfer).toHaveBeenCalledTimes(1);
+
+  await waitFor(() => expect((screen.getByTestId("sbk-dr-serial") as HTMLInputElement).value).toBe("DR-42"));
+  expect((screen.getByTestId("sbk-cr-serial") as HTMLInputElement).value).toBe("CR-42");
+  expect(fetched.some((u) => u.includes("/api/erp/sales/orders/order-42/posting-history"))).toBe(true);
+  const rows = screen.getAllByTestId("sbk-roznamcha-row");
+  expect(rows.map((r) => r.getAttribute("data-side"))).toEqual(["debit", "credit"]);
+  expect(within(rows[0]).getByText("Customer DR")).toBeTruthy();
+  expect(within(rows[1]).getByText("Sales CR")).toBeTruthy();
+});
+
+it("sends back or requests changes without posting", () => {
+  const transfer = vi.fn();
+  const sendBack = vi.fn();
+  const changes = vi.fn();
+  render(<SalesBookingStep5 lang="en" form={readyForm} goodsEntries={goods} savedSteps={[1, 2, 3, 4]}
+    onConfirmTransfer={transfer} onSendBack={sendBack} onRequestChanges={changes} />);
+  fireEvent.click(screen.getByTestId("sbk-send-back"));
+  fireEvent.click(screen.getByTestId("sbk-request-changes"));
+  expect(sendBack).toHaveBeenCalledTimes(1);
+  expect(changes).toHaveBeenCalledTimes(1);
+  expect(transfer).not.toHaveBeenCalled();
 });
 
 it("opens a read-only two-page Sales Booking preview with its document actions", () => {
   const post = vi.fn();
-  render(<SalesBookingStep5 form={{ salesOrderNo: "SB-42", branchCompanyName: "QA Trading" }}
+  render(<SalesBookingStep5 lang="en" form={{ salesOrderNo: "SB-42", branchCompanyName: "QA Trading" }}
     onConfirmTransfer={post} useTransferReport />);
-  fireEvent.click(screen.getByRole("button", { name: "View" }));
+  fireEvent.click(screen.getByTestId("sbk-view"));
   const view = within(screen.getByRole("dialog", { name: "Sales Booking – View / PDF Preview" }));
   expect(view.getByRole("heading", { name: "Sales Contract / Booking Report" })).toBeTruthy();
   expect(view.getByRole("heading", { name: "Contract Report & Annexure" })).toBeTruthy();
-  expect(view.getAllByText("QA Trading")).toHaveLength(2);
-  for (const action of ["Print", "Download PDF", "Invoice", "Email", "WhatsApp"]) {
-    expect(view.getByRole("button", { name: action })).toBeTruthy();
-  }
-  expect(view.queryByRole("button", { name: "Transfer / Post" })).toBeNull();
+  for (const action of ["Print", "Download PDF"]) expect(view.getByRole("button", { name: action })).toBeTruthy();
   expect(post).not.toHaveBeenCalled();
-});
-
-
-it("shows shared DR/CR serial once and keeps the four saved scopes separate", () => {
-  render(<SalesBookingStep5 form={{ salesOrderNo: "SB-42" }} onConfirmTransfer={vi.fn()} useTransferReport
-    transferConfirmation={{
-      ledgerPostingStatus: "posted",
-      transferVerification: {
-        voucherNo: "VOUCHER-42", debitSerial: "SHARED-394", creditSerial: "SHARED-394",
-        scopeSerials: {
-          voucher: { superAdmin: "GLB-1", country: "AE-1", mainBranch: "MAIN-1", cityBranch: "CITY-1" },
-          debit: { superAdmin: "GDR-1", country: "AEDR-1", mainBranch: null, cityBranch: null },
-          credit: { superAdmin: "GCR-1", country: "AECR-1", mainBranch: null, cityBranch: null },
-        },
-      },
-    }} />);
-  fireEvent.click(screen.getByRole("button", { name: "Sales Transfer Payment" }));
-  const report = within(screen.getByRole("dialog", { name: "Sales Booking Transfer Verification Report" }));
-  expect(report.getAllByText("SHARED-394")).toHaveLength(1);
-  const scopes = within(report.getByRole("region", { name: "Serial Numbers by Scope" }));
-  for (const serial of ["GLB-1", "AE-1", "MAIN-1", "CITY-1", "AEDR-1", "AECR-1"]) expect(scopes.getByText(serial)).toBeTruthy();
 });

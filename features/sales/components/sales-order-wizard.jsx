@@ -65,6 +65,8 @@ import { SalesBookingStep2 } from "./sales-booking-step2";
 import { SalesBookingStep3 } from "./sales-booking-step3";
 import { SalesBookingStep4 } from "./sales-booking-step4";
 import { SalesBookingStep5 } from "./sales-booking-step5";
+import { accountInBookingScope } from "@/lib/sales/ledger-scope";
+import { SbkStepHeader, SbkTopBar, SBK_ICONS, stepOfTab } from "./sales-booking-shell";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
@@ -861,7 +863,9 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
           // subsequent account search/lookup to that one country, hiding real
           // customers registered elsewhere. Prompt for an explicit working
           // scope instead, exactly like the Purchase wizard already does.
-          if (isSuperAdmin) {
+          // A saved booking being opened brings its own scope — only a NEW booking asks Super Admin for one.
+          const openingSavedOrder = ["salesOrderNo", "salesOrderId", "salesId", "id", "orderId"].some((key) => searchParams.get(key));
+          if (isSuperAdmin && !openingSavedOrder) {
             setShowScopeModal(true);
             setScopeConfirmed(false);
           } else {
@@ -991,7 +995,8 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
     customerNumber: acc.customer_number || "",
     countryId: acc.country_id || null,
     countryBranchId: acc.country_branch_id || null,
-    cityBranchId: acc.city_branch_id || null
+    cityBranchId: acc.city_branch_id || null,
+    operationalDomain: acc.operational_domain || null
   });
 
   const [sellerDetail, setSellerDetail] = useState(null);
@@ -1112,6 +1117,12 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
     return true;
   };
 
+  // Accounts the booking may post to (same rule as the transfer route); an already chosen account stays listed so it can be changed.
+  const bookingAccounts = useMemo(() => dbAccounts.filter((acc) => accountInBookingScope(acc, form)
+    || (acc.accountCode && [form.customerAccountNo, form.salesAccountNo].includes(acc.accountCode))),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [dbAccounts, form.countryId, form.countryBranchId, form.cityBranchId, form.customerAccountNo, form.salesAccountNo]);
+
   const formatAccountDisplayLabel = (name, code, manualRef) => {
     if (manualRef) return `${name} (Manual A/C: ${manualRef})`;
     if (code) return `${name} (${code})`;
@@ -1135,12 +1146,10 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
     if (companyId && dbCompanies.length > 0) {
       matchedComp = dbCompanies.find(c => c.id === companyId);
     }
-    let cName = matchedComp?.name || richAccount.companyName || richAccount.company_name || "";
-    if (!cName && dbCompanies.length > 0) {
-      cName = dbCompanies[0]?.name || "";
-    }
+    // only the company linked to this account; another company is never borrowed when it has none
+    const cName = matchedComp?.name || richAccount.companyName || richAccount.company_name || "";
     const cCode = cName ? "COM-" + cName.slice(0, 3).toUpperCase() : "";
-    const resolvedCompId = matchedComp?.id || companyId || (dbCompanies.length > 0 ? dbCompanies[0].id : null);
+    const resolvedCompId = matchedComp?.id || companyId || null;
     const entityId = richAccount.customerId || richAccount.customer_id || richAccount.id || accountNo;
     // enterprise_accounts.id specifically — sales_orders.customer_account_id FKs to
     // enterprise_accounts, not ledgers, so entityId (customerId, which falls back to
@@ -1169,9 +1178,6 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
             customerAccountId: resolvedAccountId,
             customerAccountLedgerId: resolvedLedgerId,
             customerName: accountName || prev.customerName,
-            salesCompanyId: resolvedCompId,
-            salesCompanyName: cName,
-            salesCompanyCode: cCode,
             customerAccountKind: richAccount.kind || richAccount.accountKind || "",
             customerAccountIsControl: richAccount.isControlAccount ?? richAccount.is_control_account ?? false,
             customerAccountCurrentBalance: richAccount.currentBalance ?? richAccount.current_balance ?? 0,
@@ -1406,19 +1412,6 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
         console.error("Failed to load companies:", err);
       }
     }
-    async function initAccounts() {
-      try {
-        const response = await fetch("/api/erp/accounting/accounts?limit=1000");
-        const res = await response.json();
-        if (!cancelled && res?.data?.accounts) {
-          setDbAccounts(res.data.accounts.map(mapEnterpriseAccount));
-        }
-      } catch (err) {
-        console.error("Failed to load accounts:", err);
-      } finally {
-        if (!cancelled) setDbAccountsLoading(false);
-      }
-    }
     async function initPorts() {
       try {
         const [loadRes, recRes] = await Promise.all([
@@ -1443,7 +1436,6 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
     initCountries();
     initAllCountries();
     initGoods();
-    initAccounts();
     initPorts();
     initCompanies();
     return () => {
@@ -1467,6 +1459,8 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
         }
       } catch (err) {
         console.error("Failed to load scoped accounts:", err);
+      } finally {
+        if (!cancelled) setDbAccountsLoading(false);
       }
     }
     loadScopedAccounts();
@@ -1766,6 +1760,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
             ? rawFormData.savedBookingSteps.filter((step) => Number.isInteger(step) && step >= 1 && step <= 5)
             : [];
           setSavedBookingSteps(completedSteps);
+          if (mergedCountryId && mergedCountryBranchId) { setShowScopeModal(false); setScopeConfirmed(true); }
           const isPosted = ["transferred", "finalized", "completed"].includes(String(soData.sales_status || "").toLowerCase())
             || ["posted", "transferred"].includes(String(soData.ledger_posting_status || "").toLowerCase())
             || rawFormData.workflow?.transferStatus === "transferred";
@@ -1775,7 +1770,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
           // drafts resume at Verify, and posted orders keep their existing view.
           const bookingTabs = ["booking", "goods", "shipping", "reports_tab", "report"];
           const nextTab = bookingTabs.find((tab) => !completedSteps.includes(SALES_BOOKING_STEPS[tab]));
-          setActiveTab(isPosted ? "booking" : nextTab ?? "report");
+          setActiveTab(isPosted ? "report" : nextTab ?? "report");
           setSaveMessage(t(lang, "sales.order_loaded_success", "Sales order loaded successfully."));
         } else {
           setSaveMessage(`Sales order not found.`);
@@ -1974,6 +1969,32 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
       return saveAndOpenBookingStep(tab);
     }
     setActiveTab(tab);
+  };
+
+  // Step 5 reviewer actions: the review status is saved on the booking (form_data.form) with the normal draft save.
+  const [pendingReviewSave, setPendingReviewSave] = useState(null);
+  const saveWithReviewStatus = (status, gotoTab) => {
+    if (isTransferred || savingOrder) return;
+    setForm((prev) => ({
+      ...prev,
+      reviewStatus: status,
+      reviewStatusAt: new Date().toISOString(),
+      reviewStatusBy: activeSession?.fullName || activeSession?.email || "",
+    }));
+    setPendingReviewSave({ gotoTab });
+  };
+  useEffect(() => {
+    if (!pendingReviewSave) return;
+    const { gotoTab } = pendingReviewSave;
+    setPendingReviewSave(null);
+    handleSaveSalesOrder(false, null).then((ok) => { if (ok && gotoTab) setActiveTab(gotoTab); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingReviewSave]);
+
+  const printBookingA4 = () => {
+    import("@/lib/reports/print-dom-fragment").then((m) => {
+      if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "sbk.module_title"), { lang })) window.print();
+    });
   };
 
   const handleTransfer = async ({ stayInReport = false } = {}) => {
@@ -3346,729 +3367,112 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
         </SimpleModal>
       ) : (
         <>
-          {titlePortal && actionsPortal ? (
-            <>
-              {createPortal(
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="h-4 w-4 text-primary" />
-                    <h2 className="text-[11px] sm:text-xs font-black tracking-tight uppercase text-foreground">
-                      {t(lang, "sales.booking_order_title", "Sales Booking Order")}
-                    </h2>
-                  </div>
-                  <div className="h-4 w-px bg-border/60"></div>
-                  <h2 className="text-[11px] sm:text-xs font-black tracking-tight uppercase text-primary/80">
-                    {t(lang, "sales.booking_report_title", "Sales Booking Report")}
-                  </h2>
-                </div>,
-                titlePortal
-              )}
-              {createPortal(
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full relative" ref={dropdownRef}>
-                  {/* phones: the five steps are one swipeable row and the buttons another (they used to wrap and fill the first screen) */}
-                  <div className="flex w-full sm:w-auto max-w-[calc(100vw-3rem)] sm:max-w-full !flex-nowrap overflow-x-auto items-center gap-0.5 bg-muted/40 p-0.5 rounded border border-border/50 sm:me-2">
-                    <button type="button" disabled={!canOpenBookingStep("booking")} onClick={() => openBookingStep("booking")} className={`shrink-0 whitespace-nowrap py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "booking" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "sales.tab_booking", "1 Booking")} {savedBookingSteps.includes(1) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                    <button type="button" disabled={!canOpenBookingStep("goods")} onClick={() => openBookingStep("goods")} className={`shrink-0 whitespace-nowrap py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "goods" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "sales.tab_goods", "2 Goods")} {savedBookingSteps.includes(2) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                    <button type="button" disabled={!canOpenBookingStep("shipping")} onClick={() => openBookingStep("shipping")} className={`shrink-0 whitespace-nowrap py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${(activeTab === "shipping" || activeTab === "others") ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "purchase.tab3_shipping_payment", "3 Shipping & Payment")} {savedBookingSteps.includes(3) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                    <button type="button" disabled={!canOpenBookingStep("reports_tab")} onClick={() => openBookingStep("reports_tab")} className={`shrink-0 whitespace-nowrap py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "reports_tab" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "sales.tab_reports", "4 Reports")} {savedBookingSteps.includes(4) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                    <button type="button" disabled={!canOpenBookingStep("report")} onClick={() => openBookingStep("report")} className={`shrink-0 whitespace-nowrap py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "report" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "sales.tab_verify", "5 Verify")} {savedBookingSteps.includes(5) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                  </div>
-                  <div className="flex w-full sm:w-auto max-w-[calc(100vw-3rem)] sm:max-w-full !flex-nowrap sm:!flex-wrap items-center gap-1.5 overflow-x-auto sm:overflow-visible [&>*]:shrink-0">
-                  <div className="flex items-center gap-2 bg-muted/50 rounded-md p-1 border border-border/50 me-1">
-                    <span className="relative flex h-2 w-2 ms-1">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                    </span>
-                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider pr-1">{t(lang, "purchase.live_badge", "Live")}</span>
-                  </div>
-                  <Button
-                    type="button"
-                    onClick={() => window.location.reload()}
-                    className="flex items-center gap-1 h-7.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md font-bold text-[11px]"
-                  >
-                    + {t(lang, "sow.new_short", "New")}
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setReportSaved(!!form.orderReportRemarks);
-                      setIsTransferred(false);
-                      setActiveTab("report");
-                    }}
-                    className="flex items-center gap-1 h-7.5 px-2.5 bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md font-bold text-[11px]"
-                  >
-                    <FileText className="h-3.5 w-3.5" /> {t(lang, "purchase.report_short", "Report")}
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => setViewDropdownOpen(!viewDropdownOpen)}
-                    className="flex items-center gap-1 h-7.5 px-2 bg-slate-800 text-white hover:bg-slate-700 transition"
-                  >
-                    {t(lang, "form.actions", "Actions")}<ChevronDown className="h-3 w-3" />
-                  </Button>
-                  </div>
-
-                  {viewDropdownOpen && (
-                    <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-card border border-border shadow-2xl z-50 p-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewDropdownOpen(false);
-                          handleReset();
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                      >
-                        <span className="h-3.5 w-3.5 flex items-center justify-center font-bold text-sm text-primary">+</span>
-                        <span>{t(lang, "purchase.dd_new_booking", "New Booking")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewDropdownOpen(false);
-                          setGoodsEntries([]);
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 text-left transition"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                        <span>{t(lang, "purchase.dd_clear_goods", "Clear Goods")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewDropdownOpen(false);
-                          setIsFormOpen(false);
-                          handleReset();
-                          if (searchParams.get("id") || searchParams.get("salesOrderNo")) {
-                            router.push("/dashboard/sales/sales-booking-journal-report");
-                          }
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900 text-left transition border-b border-border/40 pb-2 mb-1"
-                      >
-                        <X className="h-3.5 w-3.5 text-slate-500" />
-                        <span>{t(lang, "purchase.dd_close_form", "Close Form")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setViewDropdownOpen(false); import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-root-print", t(lang, "purchase.dd_print_screen", "Print Screen"), { lang })) window.print(); }); }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
-                      >
-                        <Printer className="h-3.5 w-3.5 text-blue-500" />
-                        <span>{t(lang, "purchase.dd_print_screen", "Print Screen")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewDropdownOpen(false);
-                          setPreviewModalOpen(true);
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                      >
-                        <Eye className="h-3.5 w-3.5 text-sky-500" />
-                        <span>{t(lang, "purchase.dd_open_large_preview", "Open Large Preview")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewDropdownOpen(false);
-                          handleOpenA4Report(false);
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
-                      >
-                        <Download className="h-3.5 w-3.5 text-blue-500" />
-                        <span>{t(lang, "purchase.dd_open_a4_template", "Open A4 / PDF Template")}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewDropdownOpen(false);
-                          setReportSaved(!!form.orderReportRemarks);
-                          setIsTransferred(false);
-                          setActiveTab("report");
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
-                      >
-                        <Eye className="h-3.5 w-3.5 text-emerald-500 animate-pulse" />
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400">{t(lang, "purchase.dd_view_check_entry", "View / Check Entry")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!savedOrderId}
-                        title={savedOrderId ? undefined : t(lang, "tdoc.save_first", "Save the order first. Documents print only from a saved record.")}
-                        onClick={() => { setViewDropdownOpen(false); setTradeDocsOpen(true); }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <FileText className="h-3.5 w-3.5 text-blue-500" />
-                        <span>{t(lang, "tdoc.center_title", "Commercial Document Center")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setViewDropdownOpen(false); setHandoverModalOpen(true); }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                      >
-                        <Send className="h-3.5 w-3.5 text-indigo-500" />
-                        <span>{t(lang, "tc.handover_task", "Handover / Delegate Task to User")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewDropdownOpen(false);
-                          saveBookingStep();
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                      >
-                        <Save className="h-3.5 w-3.5 text-blue-500" />
-                        <span>{t(lang, "pb.save_draft", "Save Draft")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewDropdownOpen(false);
-                          saveBookingStep(true);
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                      >
-                        <Check className="h-3.5 w-3.5 text-emerald-500" />
-                        <span>{t(lang, "sales.save_close_btn", "Save & Close")}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>,
-                actionsPortal
-              )}
-            </>
-          ) : (
-            <div className="pb-2 border-b border-border/60 flex items-center justify-between">
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-primary" />
-                  <h2 className="text-[11px] sm:text-xs font-black tracking-tight uppercase text-foreground">
-                    {t(lang, "sales.booking_order_title", "Sales Booking Order")}
-                  </h2>
-                </div>
-                <div className="h-4 w-px bg-border/60"></div>
-                <h2 className="text-[11px] sm:text-xs font-black tracking-tight uppercase text-primary/80">
-                  {t(lang, "sales.booking_report_title", "Sales Booking Report")}
-                </h2>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0 relative" ref={dropdownRef}>
-                <div className="flex items-center gap-0.5 bg-muted/40 p-0.5 rounded border border-border/50 me-2">
-                  <button type="button" disabled={!canOpenBookingStep("booking")} onClick={() => openBookingStep("booking")} className={`py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "booking" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "sales.tab_booking", "1 Booking")} {savedBookingSteps.includes(1) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                  <button type="button" disabled={!canOpenBookingStep("goods")} onClick={() => openBookingStep("goods")} className={`py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "goods" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "sales.tab_goods", "2 Goods")} {savedBookingSteps.includes(2) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                  <button type="button" disabled={!canOpenBookingStep("shipping")} onClick={() => openBookingStep("shipping")} className={`py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${(activeTab === "shipping" || activeTab === "others") ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "purchase.tab3_shipping_payment", "3 Shipping & Payment")} {savedBookingSteps.includes(3) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                  <button type="button" disabled={!canOpenBookingStep("reports_tab")} onClick={() => openBookingStep("reports_tab")} className={`py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "reports_tab" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "sales.tab_reports", "4 Reports")} {savedBookingSteps.includes(4) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                  <button type="button" disabled={!canOpenBookingStep("report")} onClick={() => openBookingStep("report")} className={`py-1 px-1.5 rounded-sm text-[11px] font-bold transition flex items-center gap-1 ${activeTab === "report" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>{t(lang, "sales.tab_verify", "5 Verify")} {savedBookingSteps.includes(5) && <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} />}</button>
-                </div>
-                <div className="flex items-center gap-2 bg-muted/50 rounded-md p-1 border border-border/50 me-1">
-                  <span className="relative flex h-2 w-2 ms-1">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                  <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider pr-1">{t(lang, "purchase.live_badge", "Live")}</span>
-                </div>
-                <Button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="flex items-center gap-1 h-7.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md font-bold text-[11px]"
-                >
-                  + {t(lang, "sow.new_short", "New")}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setReportSaved(!!form.orderReportRemarks);
-                    setIsTransferred(false);
-                    setActiveTab("report");
-                  }}
-                  className="flex items-center gap-1 h-7.5 px-2.5 bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md font-bold text-[11px]"
-                >
-                  <FileText className="h-3.5 w-3.5" /> {t(lang, "purchase.report_short", "Report")}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => setViewDropdownOpen(!viewDropdownOpen)}
-                  className="flex items-center gap-1 h-7.5 px-2 bg-slate-800 text-white hover:bg-slate-700 transition"
-                >
-                  {t(lang, "form.actions", "Actions")}<ChevronDown className="h-3 w-3" />
-                </Button>
-
-                {viewDropdownOpen && (
-                  <div className="absolute right-0 top-8.5 w-48 rounded-xl bg-card border border-border shadow-2xl z-50 p-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewDropdownOpen(false);
-                        handleReset();
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                    >
-                      <span className="h-3.5 w-3.5 flex items-center justify-center font-bold text-sm text-primary">+</span>
-                      <span>{t(lang, "purchase.dd_new_booking", "New Booking")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewDropdownOpen(false);
-                        setGoodsEntries([]);
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 text-left transition"
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                      <span>{t(lang, "purchase.dd_clear_goods", "Clear Goods")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewDropdownOpen(false);
-                        setIsFormOpen(false);
-                        handleReset();
-                        if (searchParams.get("id") || searchParams.get("salesOrderNo")) {
-                          router.push("/dashboard/sales/sales-booking-journal-report");
-                        }
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900 text-left transition border-b border-border/40 pb-2 mb-1"
-                    >
-                      <X className="h-3.5 w-3.5 text-slate-500" />
-                      <span>{t(lang, "purchase.dd_close_form", "Close Form")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setViewDropdownOpen(false); import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-root-print", t(lang, "purchase.dd_print_screen", "Print Screen"), { lang })) window.print(); }); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
-                    >
-                      <Printer className="h-3.5 w-3.5 text-blue-500" />
-                      <span>{t(lang, "purchase.dd_print_screen", "Print Screen")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewDropdownOpen(false);
-                        setPreviewModalOpen(true);
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                    >
-                      <Eye className="h-3.5 w-3.5 text-sky-500" />
-                      <span>{t(lang, "purchase.dd_open_large_preview", "Open Large Preview")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewDropdownOpen(false);
-                        handleOpenA4Report(false);
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
-                    >
-                      <Download className="h-3.5 w-3.5 text-blue-500" />
-                      <span>{t(lang, "purchase.dd_open_a4_template", "Open A4 / PDF Template")}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewDropdownOpen(false);
-                        setReportSaved(!!form.orderReportRemarks);
-                        setIsTransferred(false);
-                        setActiveTab("report");
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
-                    >
-                      <Eye className="h-3.5 w-3.5 text-emerald-500 animate-pulse" />
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">{t(lang, "purchase.dd_view_check_entry", "View / Check Entry")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewDropdownOpen(false);
-                        saveBookingStep();
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                    >
-                      <Save className="h-3.5 w-3.5 text-blue-500" />
-                      <span>{t(lang, "pb.save_draft", "Save Draft")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewDropdownOpen(false);
-                        saveBookingStep(true);
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition"
-                    >
-                      <Check className="h-3.5 w-3.5 text-emerald-500" />
-                      <span>{t(lang, "sales.save_close_btn", "Save & Close")}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "report" && !useSalesBookingTransferReport && isMounted && document.getElementById("erp-page-actions-slot") && createPortal(
-            <>
-              {!isTransferred && (
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    onClick={handleTransfer}
-                    disabled={savingOrder || isTransferred}
-                    className={cn(
-                      "h-10 text-[11px] font-black tracking-wider uppercase px-8 text-white transition-all duration-200",
-                      isLocalSale
-                        ? "bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-200"
-                        : "bg-blue-600 hover:bg-blue-700 shadow-[0_4px_14px_0_rgb(37,99,235,0.39)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.23)] hover:-translate-y-0.5"
-                    )}
-                  >
-                    <CheckCircle2 className="h-4 w-4"/> {t(lang, "sales.confirm_transfer_btn", "CONFIRM & TRANSFER")}
-                  </Button>
-                </div>
-              )}
-            </>,
-            document.getElementById("erp-page-actions-slot")
-          )}
-
           {true ? (
-            <div className="w-full max-w-[1800px] mx-auto mt-2 animate-in fade-in duration-200">
-              {/* Top Dark Header Bar matching approved screenshots */}
-              <div className="bg-[#0b1329] text-white px-4 sm:px-5 py-3 rounded-xl flex flex-wrap items-center justify-between gap-3 sm:gap-4 shadow-lg mb-4 border border-slate-800">
-                {/* Left: Step Title & Subtitle */}
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-slate-800/80 rounded-lg text-blue-400 shrink-0">
-                    <FileText className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h1 className="text-sm sm:text-base font-black tracking-tight text-white flex items-center gap-2">
-                      {activeTab === "booking" && "Sales Booking Order - Step 1"}
-                      {activeTab === "goods" && "Sales Booking Order - Step 2 (Goods Entry)"}
-                      {(activeTab === "shipping" || activeTab === "others") && "Sales Booking Order - Step 3 (Shipping & Payment)"}
-                      {(activeTab === "review" || activeTab === "reports_tab") && "Sales Booking Order - Step 4 (Review & Finalize)"}
-                      {(activeTab === "finalize" || activeTab === "report") && "Sales Booking Order - Step 5 (Final Voucher & Transfer)"}
-                    </h1>
-                    {(activeTab === "review" || activeTab === "reports_tab") && (
-                      <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-                        {t(lang, "sales.review_reports_subtitle", "Please review all details below before saving. You can add reports/remarks in each section.")}
-                      </p>
-                    )}
-                    {(activeTab === "finalize" || activeTab === "report") && (
-                      <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-                        {t(lang, "sales.professional_verification_subtitle", "Review complete details, reports and remarks. Then confirm to transfer to ledger, stock and related modules.")}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Center: Step Navigation Pills */}
-                <div className="hidden sm:flex flex-wrap items-center justify-center gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl sm:rounded-full border border-slate-800 max-w-full">
-                  <button
-                    type="button"
-                    disabled={!canOpenBookingStep("booking")}
-                    onClick={() => openBookingStep("booking")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all",
-                      activeTab === "booking"
-                        ? "bg-blue-600 text-white shadow"
-                        : "text-slate-400 hover:text-white"
-                    )}
-                  >
-                    <span className={cn("w-4 h-4 rounded-full flex items-center justify-center text-[11px] font-black", activeTab === "booking" ? "bg-white text-blue-600" : "bg-slate-800 text-slate-400")}>{savedBookingSteps.includes(1) ? <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} /> : 1}</span>
-                    <span>{t(lang, "sales.tab_booking", "Booking")}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!canOpenBookingStep("goods")}
-                    onClick={() => openBookingStep("goods")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all",
-                      activeTab === "goods"
-                        ? "bg-blue-600 text-white shadow"
-                        : "text-slate-400 hover:text-white"
-                    )}
-                  >
-                    <span className={cn("w-4 h-4 rounded-full flex items-center justify-center text-[11px] font-black", activeTab === "goods" ? "bg-white text-blue-600" : "bg-slate-800 text-slate-400")}>{savedBookingSteps.includes(2) ? <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} /> : 2}</span>
-                    <span>{t(lang, "sales.tab_goods", "Items")}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!canOpenBookingStep("shipping")}
-                    onClick={() => openBookingStep("shipping")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all",
-                      (activeTab === "shipping" || activeTab === "others")
-                        ? "bg-blue-600 text-white shadow"
-                        : "text-slate-400 hover:text-white"
-                    )}
-                  >
-                    <span className={cn("w-4 h-4 rounded-full flex items-center justify-center text-[11px] font-black", (activeTab === "shipping" || activeTab === "others") ? "bg-white text-blue-600" : "bg-slate-800 text-slate-400")}>{savedBookingSteps.includes(3) ? <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} /> : 3}</span>
-                    <span>{t(lang, "purchase.tab3_shipping_payment", "Shipping & Payment")}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!canOpenBookingStep("review")}
-                    onClick={() => openBookingStep("review")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all",
-                      (activeTab === "review" || activeTab === "reports_tab")
-                        ? "bg-blue-600 text-white shadow"
-                        : "text-slate-400 hover:text-white"
-                    )}
-                  >
-                    <span className={cn("w-4 h-4 rounded-full flex items-center justify-center text-[11px] font-black", (activeTab === "review" || activeTab === "reports_tab") ? "bg-white text-blue-600" : "bg-slate-800 text-slate-400")}>{savedBookingSteps.includes(4) ? <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} /> : 4}</span>
-                    <span>{t(lang, "sales.tab_reports", "Review")}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!canOpenBookingStep("finalize")}
-                    onClick={() => openBookingStep("finalize")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all",
-                      (activeTab === "finalize" || activeTab === "report")
-                        ? "bg-blue-600 text-white shadow"
-                        : "text-slate-400 hover:text-white"
-                    )}
-                  >
-                    <span className={cn("w-4 h-4 rounded-full flex items-center justify-center text-[11px] font-black", (activeTab === "finalize" || activeTab === "report") ? "bg-white text-blue-600" : "bg-slate-800 text-slate-400")}>{savedBookingSteps.includes(5) ? <Check className="h-3 w-3" aria-label={t(lang, "cbs.saved_status_word", "Saved")} /> : 5}</span>
-                    <span>{t(lang, "sales.tab_verify", "Finalize")}</span>
-                  </button>
-                </div>
-
-                {/* Right: Actions */}
-                <div className="flex items-center gap-2">
-                  {SALES_BOOKING_STEPS[activeTab] <= 3 && !isTransferred && (
-                    <Button type="button" disabled={savingOrder} onClick={() => saveBookingStep()} className="bg-blue-600 text-white text-xs font-bold">
-                      <Save className="h-3.5 w-3.5" />
-                      {t(lang, "pb.save_draft", "Save Draft")}
-                    </Button>
-                  )}
-                  {(activeTab === "finalize" || activeTab === "report") ? (
-                    <>
-                      <Button
-                        type="button"
-                        onClick={() => setPreviewModalOpen(true)}
-                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold h-8 px-3 rounded-lg shadow flex items-center gap-1.5"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>{t(lang, "acct.print_preview", "Preview PDF")}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          import("@/lib/reports/print-dom-fragment").then((m) => {
-                            if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "purchase.print_document_btn", "Print Voucher"), { lang })) {
-                              window.print();
-                            }
-                          });
-                        }}
-                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold h-8 px-3 rounded-lg shadow flex items-center gap-1.5"
-                      >
-                        <Printer className="h-3.5 w-3.5" />
-                        <span>{t(lang, "common.print", "Print")}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          import("@/lib/reports/print-dom-fragment").then((m) => {
-                            if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "pa.pdf_download", "Download PDF"), { lang })) {
-                              window.print();
-                            }
-                          });
-                        }}
-                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold h-8 px-3 rounded-lg shadow flex items-center gap-1.5"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>{t(lang, "pa.pdf_download", "Download PDF")}</span>
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          handleReset();
-                          setActiveTab("booking");
-                        }}
-                        className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold h-8 px-3 rounded-lg shadow flex items-center gap-1.5"
-                      >
-                        <span>+ {t(lang, "sow.new_short", "New")}</span>
-                      </Button>
-                      <div className="relative">
-                        <Button
-                          type="button"
-                          onClick={() => setViewDropdownOpen(!viewDropdownOpen)}
-                          className="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold h-8 w-8 p-0 rounded-lg shadow flex items-center justify-center"
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                        {viewDropdownOpen && (
-                          <div className="absolute right-0 top-9 w-44 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl z-50 p-1 text-slate-200">
-                            <button
-                              type="button"
-                              onClick={() => setViewDropdownOpen(false)}
-                              className="w-full flex items-center gap-2 px-3 py-2 text-xs rounded hover:bg-slate-800 text-left"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                              <span>{t(lang, "com.mv_import", "Import")}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setViewDropdownOpen(false)}
-                              className="w-full flex items-center gap-2 px-3 py-2 text-xs rounded hover:bg-slate-800 text-left"
-                            >
-                              <Download className="h-3.5 w-3.5 rotate-180" />
-                              <span>{t(lang, "common.export", "Export")}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setViewDropdownOpen(false);
-                                window.print();
-                              }}
-                              className="w-full flex items-center gap-2 px-3 py-2 text-xs rounded hover:bg-slate-800 text-left"
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                              <span>{t(lang, "common.print", "Print")}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setViewDropdownOpen(false);
-                                setPreviewModalOpen(true);
-                              }}
-                              className="w-full flex items-center gap-2 px-3 py-2 text-xs rounded hover:bg-slate-800 text-left"
-                            >
-                              <FileText className="h-3.5 w-3.5" />
-                              <span>{t(lang, "pa.pdf_download", "Download PDF")}</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Step 1: Sales Booking / Bill Info */}
-              {activeTab === "booking" && (
-                <SalesBookingStep1
-                  form={form}
-                  setForm={setForm}
-                  goodsEntries={goodsEntries}
-                  setGoodsEntries={setGoodsEntries}
-                  lang={lang}
-                  onCurrencyChange={updateBookingCurrency}
-                  currencyReadOnly={isTransferred}
-                  onNext={() => {
-                    if (form.bookingCurrencyConfigured && !getBookingCurrencies(form).rate.ok) {
-                      alert(t(lang, "purchase.exchange_rate", "Exchange Rate"));
-                      return;
-                    }
-                    return saveAndOpenBookingStep("goods");
-                  }}
-                  onEditItem={handleEditGoodsEntry}
-                  dbAccounts={dbAccounts}
-                  dbCompanies={dbCompanies}
-                  applyAccountMaster={applyAccountMaster}
-                />
+            <div data-testid="sales-booking-5step" className="mx-auto mt-2 w-full max-w-[1800px] space-y-3 animate-in fade-in duration-200">
+              <SbkTopBar
+                lang={lang}
+                step={stepOfTab(activeTab)}
+                orderNo={form.salesOrderNo || savedOrderNo}
+                isLocal={isLocalSale}
+                busy={savingOrder}
+                onLoadBooking={(no) => router.push(`/dashboard/sales/new-sales-booking-order?${isLocalSale ? "source=local&" : ""}salesOrderNo=${encodeURIComponent(no)}`)}
+                onRegister={() => router.push(isLocalSale ? "/dashboard/sales/new-sales-booking-order?source=local" : "/dashboard/sales/new-sales-booking-order")}
+                onNew={() => {
+                  handleReset();
+                  setActiveTab("booking");
+                  router.push(isLocalSale ? "/dashboard/sales/new-sales-booking-order?source=local&mode=new" : "/dashboard/sales/new-sales-booking-order?mode=new");
+                }}
+                onReport={() => handleOpenA4Report(false)}
+                onHandover={() => setHandoverModalOpen(true)}
+                onClose={() => router.push(isLocalSale ? "/dashboard/sales/new-sales-booking-order?source=local" : "/dashboard/sales/new-sales-booking-order")}
+                actions={[
+                  { key: "save", label: t(lang, "sbk.save_draft"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep() },
+                  { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep(true) },
+                  { key: "print", label: t(lang, "sbk.print"), icon: SBK_ICONS.Printer, onClick: printBookingA4 },
+                  { key: "pdf", label: t(lang, "sbk.download_pdf"), icon: SBK_ICONS.Download, onClick: printBookingA4 },
+                  { key: "a4", label: t(lang, "sbk.open_a4"), icon: SBK_ICONS.FilePlus2, onClick: () => handleOpenA4Report(false) },
+                ]}
+              />
+              {saveMessage && /fail|error|required|missing/i.test(saveMessage) && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{saveMessage}</p>
               )}
-
-              {/* Step 2: Goods Entry */}
-              {activeTab === "goods" && (
-                <SalesBookingStep2
-                  form={form}
-                  setForm={setForm}
-                  goodsEntries={goodsEntries}
-                  setGoodsEntries={setGoodsEntries}
-                  lang={lang}
-                  onBack={() => setActiveTab("booking")}
-                  onNext={() => saveAndOpenBookingStep("shipping")}
-                  availableLots={saleLots}
-                  dbCompanies={dbCompanies}
-                  dbAccounts={dbAccounts}
-                />
-              )}
-
-              {/* Step 3: Shipping & Payment */}
-              {(activeTab === "shipping" || activeTab === "others") && (
-                <SalesBookingStep3
-                  form={form}
-                  setForm={setForm}
-                  goodsEntries={goodsEntries}
-                  setGoodsEntries={setGoodsEntries}
-                  lang={lang}
-                  onBack={() => setActiveTab("goods")}
-                  onNext={() => saveAndOpenBookingStep("review")}
-                  onEditItem={handleEditGoodsEntry}
-                  dbCompanies={dbCompanies}
-                  dbAccounts={dbAccounts}
-                  countries={allCountries.length ? allCountries : countries}
-                  ports={[...dbLoadingPorts, ...dbReceivedPorts]}
-                  isLocalSale={isLocalSale}
-                />
-              )}
-
-              {/* Step 4: Review & Finalize */}
-              {(activeTab === "review" || activeTab === "reports_tab") && (
-                <SalesBookingStep4
-                  form={form}
-                  setForm={setForm}
-                  goodsEntries={goodsEntries}
-                  lang={lang}
-                  onBack={() => setActiveTab("shipping")}
-                  onNext={() => saveAndOpenBookingStep("finalize")}
-                  onSaveDraft={isTransferred || savingOrder ? undefined : () => saveBookingStep()}
-                  onPrint={() => {
-                    import("@/lib/reports/print-dom-fragment").then((m) => {
-                      if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "purchase.print_document_btn", "Print Voucher"), { lang })) {
-                        window.print();
+              {(() => {
+                const stepHeader = (
+                  <SbkStepHeader lang={lang} step={stepOfTab(activeTab)} savedSteps={savedBookingSteps}
+                    canOpen={canOpenBookingStep} onOpen={openBookingStep} />
+                );
+                const common = { form, setForm, goodsEntries, lang, stepHeader, busy: savingOrder };
+                if (activeTab === "booking") return (
+                  <SalesBookingStep1 {...common}
+                    onCurrencyChange={updateBookingCurrency}
+                    currencyReadOnly={isTransferred}
+                    onNext={() => {
+                      if (!form.customerAccountNo || !form.salesAccountNo) {
+                        alert(t(lang, "sbk.err_accounts_required"));
+                        return;
                       }
-                    });
-                  }}
-                  onDownloadPdf={() => {
-                    import("@/lib/reports/print-dom-fragment").then((m) => {
-                      if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "pa.pdf_download", "Download PDF"), { lang })) {
-                        window.print();
+                      if (form.bookingCurrencyConfigured && !getBookingCurrencies(form).rate.ok) {
+                        alert(t(lang, "sbk.err_rate_required"));
+                        return;
                       }
-                    });
-                  }}
-                  dbCompanies={dbCompanies}
-                  dbAccounts={dbAccounts}
-                />
-              )}
-
-              {/* Step 5: Final Voucher & Transfer */}
-              {(activeTab === "finalize" || activeTab === "report") && (
-                <SalesBookingStep5
-                  form={form}
-                  setForm={setForm}
-                  goodsEntries={goodsEntries}
-                  lang={lang}
-                  onBack={() => setActiveTab("review")}
-                  onSaveDraft={isTransferred || savingOrder ? undefined : () => saveBookingStep()}
-                  onConfirmTransfer={useSalesBookingTransferReport ? () => handleTransfer({ stayInReport: true }) : handleTransfer}
-                  transferConfirmation={transferredData}
-                  useTransferReport={useSalesBookingTransferReport}
-                  onPrint={() => {
-                    import("@/lib/reports/print-dom-fragment").then((m) => {
-                      if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "purchase.print_document_btn", "Print Voucher"), { lang })) {
-                        window.print();
+                      return saveAndOpenBookingStep("goods");
+                    }}
+                    dbAccounts={bookingAccounts}
+                    applyAccountMaster={applyAccountMaster}
+                  />
+                );
+                if (activeTab === "goods") return (
+                  <SalesBookingStep2 {...common}
+                    setGoodsEntries={setGoodsEntries}
+                    isLocalSale={isLocalSale}
+                    onBack={() => setActiveTab("booking")}
+                    onNext={() => {
+                      if (goodsEntries.length === 0) {
+                        alert(t(lang, "sbk.err_goods_required"));
+                        return;
                       }
-                    });
-                  }}
-                  onDownloadPdf={() => {
-                    import("@/lib/reports/print-dom-fragment").then((m) => {
-                      if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "pa.pdf_download", "Download PDF"), { lang })) {
-                        window.print();
-                      }
-                    });
-                  }}
-                  isTransferred={isTransferred}
-                  savingOrder={savingOrder}
-                  dbCompanies={dbCompanies}
-                  dbAccounts={dbAccounts}
-                />
-              )}
+                      return saveAndOpenBookingStep("shipping");
+                    }}
+                    onSaveDraft={isTransferred ? undefined : () => saveBookingStep()}
+                  />
+                );
+                if (activeTab === "shipping" || activeTab === "others") return (
+                  <SalesBookingStep3 {...common}
+                    onCurrencyChange={updateBookingCurrency}
+                    currencyReadOnly={isTransferred}
+                    onBack={() => setActiveTab("goods")}
+                    onNext={() => saveAndOpenBookingStep("reports_tab")}
+                    isLocalSale={isLocalSale}
+                  />
+                );
+                if (activeTab === "review" || activeTab === "reports_tab") return (
+                  <SalesBookingStep4 {...common}
+                    savedSteps={savedBookingSteps}
+                    readOnly={isTransferred}
+                    onBack={() => setActiveTab("shipping")}
+                    onNext={() => saveAndOpenBookingStep("report")}
+                    onSaveDraft={isTransferred || savingOrder ? undefined : () => saveBookingStep()}
+                    onPrint={printBookingA4}
+                    onDownloadPdf={printBookingA4}
+                  />
+                );
+                return (
+                  <SalesBookingStep5 {...common}
+                    savedSteps={savedBookingSteps}
+                    savedOrderId={savedOrderId}
+                    savedReports={reportsList}
+                    onDeleteReport={isTransferred ? undefined : handleDeleteReport}
+                    isLocalSale={isLocalSale}
+                    onBack={() => setActiveTab("reports_tab")}
+                    onConfirmTransfer={useSalesBookingTransferReport ? () => handleTransfer({ stayInReport: true }) : () => handleTransfer()}
+                    useTransferReport={useSalesBookingTransferReport}
+                    isTransferred={isTransferred}
+                    savingOrder={savingOrder}
+                    onSendBack={() => saveWithReviewStatus("sent_back", "booking")}
+                    onRequestChanges={() => saveWithReviewStatus("changes_requested", null)}
+                  />
+                );
+              })()}
             </div>
           ) : activeTab === "reports_tab" ? (
             <div className="w-full mt-4 space-y-4 animate-in fade-in duration-200">
@@ -5885,383 +5289,6 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
             </main>
           </div>
         )}
-
-      {activeTab === "report" && (
-        <div className="flex-1 overflow-y-auto p-4 space-y-6 bg-slate-50/50">
-
-          {/* Top Review Header Banner */}
-          <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-4 rounded-xl shadow-sm", isLocalSale ? "bg-gradient-to-r from-amber-100 to-amber-200 dark:from-amber-950/40 dark:to-amber-900/30 border border-amber-300 dark:border-amber-800" : "bg-white border border-slate-200 dark:bg-slate-950 dark:border-slate-800")}>
-            <div>
-              <h2 className={cn("text-base font-black uppercase tracking-wider", isLocalSale ? "text-amber-900 dark:text-amber-200" : "text-slate-900")}>{t(lang, "sales.final_review_title", "Sales Booking Order – Final Review & Approval")}</h2>
-              <p className={cn("text-[11px] font-semibold mt-0.5", isLocalSale ? "text-amber-800/80 dark:text-amber-300/70" : "text-slate-500")}>{t(lang, "sales.review_hint", "Please review all information carefully before final approval. You can approve, send back for edit, or request changes.")}</p>
-            </div>
-            <div className="flex gap-2.5">
-              <Button
-                type="button"
-                onClick={() => handleOpenA4Report(false)}
-                className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-bold h-9 px-3 rounded-lg shadow-sm flex items-center gap-1.5"
-              >
-                <Download className="h-3.5 w-3.5 text-slate-500" />
-                {t(lang, "sales.download_review_report", "Download Review Report (PDF)")}
-              </Button>
-              <Button
-                type="button"
-                onClick={() => handleOpenA4Report && handleOpenA4Report(true)}
-                className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-bold h-9 px-3 rounded-lg shadow-sm flex items-center gap-1.5"
-              >
-                <Printer className="h-3.5 w-3.5 text-slate-500" />
-                {t(lang, "sales.print_review_btn", "Print Review")}
-              </Button>
-            </div>
-          </div>
-
-          {/* Alert Success bar */}
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-3.5 flex items-center gap-3 text-[11px] font-bold shadow-sm">
-            <span className="h-6 w-6 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 text-xs font-black">✓</span>
-            {t(lang, "cbs.all_saved_ready", "All information has been saved successfully and is ready for final review.")}
-          </div>
-
-          {/* Grid Layout Cards */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            
-            {/* 1. Branch & Booking Info */}
-            <div className={miniCardCls}>
-              <h3 className="font-black text-slate-800 border-b border-slate-100 pb-1.5 mb-2.5 uppercase flex items-center gap-2">
-                <span className={cn("w-4 h-4 rounded flex items-center justify-center font-bold text-[11px]", isLocalSale ? cn(localBadgeCls(1), "text-white") : "bg-blue-50 text-blue-600")}>1</span>
-                {t(lang, "branch.section_branch_info", "Branch Information")}
-              </h3>
-              <div className="grid grid-cols-[90px_1fr] gap-x-2 gap-y-1.5">
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_country_colon", "Country:")}</span><span className="font-bold text-slate-800">{form.branchCountry || "Pakistan"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.main_branch_colon", "Main Branch:")}</span><span className="font-bold text-slate-800">{form.branchName || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.city_branch_colon", "City Branch:")}</span><span className="font-bold text-slate-800">{form.branchName || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_branch_code_colon", "Branch Code:")}</span><span className="font-bold text-slate-800">{form.branchCode || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_user_admin_colon", "User Admin:")}</span><span className="font-bold text-slate-800">{form.userName || "—"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_user_id_colon", "User ID:")}</span><span className="font-bold text-slate-800 font-mono">{form.userId || "USR-1001"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.currency_colon_label", "Currency:")}</span><span className="font-bold text-slate-800">{form.salesCurrency || "PKR"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_status_colon", "Status:")}</span><span className="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-black uppercase w-max whitespace-nowrap">{isTransferred ? t(lang, "common.active", "Active") : t(lang, "bdash.status_draft", "Draft")}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.established_date_colon", "Established Date:")}</span><span className="font-bold text-slate-800">{form.salesDate}</span>
-              </div>
-            </div>
-
-            {/* 2. Address & Logistics */}
-            <div className={miniCardCls}>
-              <h3 className="font-black text-slate-800 border-b border-slate-100 pb-1.5 mb-2.5 uppercase flex items-center gap-2">
-                <span className={cn("w-4 h-4 rounded flex items-center justify-center font-bold text-[11px]", isLocalSale ? cn(localBadgeCls(2), "text-white") : "bg-blue-50 text-blue-600")}>2</span>
-                {t(lang, "sales.logistics_routing_title", "Logistics & Routing")}
-              </h3>
-              <div className="grid grid-cols-[90px_1fr] gap-x-2 gap-y-1.5">
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_loading_mode_colon", "Loading Mode:")}</span><span className="font-bold text-slate-800">{translateOptionLabel(lang, form.salesLoadingMode || "By Sea")}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_contract_no_colon", "Contract No:")}</span><span className="font-bold text-slate-800">{form.salesContractNo || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.port_of_loading_colon", "Port of Loading:")}</span><span className="font-bold text-slate-800">{form.salesPortOfLoading || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.port_of_discharge_colon", "Port of Discharge:")}</span><span className="font-bold text-slate-800">{form.salesPortOfDischarge || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.destination_country_colon", "Destination Country:")}</span><span className="font-bold text-slate-800">{form.salesDestinationCountry || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_origin_country_colon", "Origin Country:")}</span><span className="font-bold text-slate-800">{form.origin || "Pakistan"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.delivery_term_colon", "Delivery Term:")}</span><span className="font-bold text-slate-800">{form.deliveryTerm || "CFR"}</span>
-              </div>
-            </div>
-
-            {/* 3. Customer Account (DR) */}
-            <div className={miniCardCls}>
-              <h3 className="font-black text-slate-800 border-b border-slate-100 pb-1.5 mb-2.5 uppercase flex items-center gap-2">
-                <span className={cn("w-4 h-4 rounded flex items-center justify-center font-bold text-[11px]", isLocalSale ? cn(localBadgeCls(3), "text-white") : "bg-blue-50 text-blue-600")}>3</span>
-                {t(lang, "sales.customer_account_dr_badge", "Customer Account (DR)")}
-              </h3>
-              {form.customerAccountNo || form.customerAccountName ? (
-                <div className="grid grid-cols-[90px_1fr] gap-x-2 gap-y-1.5">
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_account_code_colon", "Account Code:")}</span><span className="font-bold text-slate-800 font-mono">{form.customerAccountNo || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_account_name_colon", "Account Name:")}</span><span className="font-bold text-slate-800">{form.customerAccountName || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.branch_colon_label", "Branch:")}</span><span className="font-bold text-slate-800">{form.customerAccountBranch || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.currency_colon_label", "Currency:")}</span><span className="font-bold text-slate-800">{form.salesCurrency || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_company_colon", "Company:")}</span><span className="font-bold text-slate-800">{form.salesCompanyName || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "cusm.email_word", "Email:")}</span><span className="font-bold text-slate-800 truncate" title={form.customerAccountEmail}>{form.customerAccountEmail || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "sales.whatsapp_colon", "WhatsApp:")}</span><span className="font-bold text-slate-800">{form.customerAccountWhatsapp || "—"}</span>
-                </div>
-              ) : (
-                <div className="text-slate-400 italic text-[11px] text-center py-6">
-                  {t(lang, "sales.no_customer_selected", "No customer account selected")}
-                </div>
-              )}
-            </div>
-
-            {/* 4. Sales Account (CR) */}
-            <div className={miniCardCls}>
-              <h3 className="font-black text-slate-800 border-b border-slate-100 pb-1.5 mb-2.5 uppercase flex items-center gap-2">
-                <span className={cn("w-4 h-4 rounded flex items-center justify-center font-bold text-[11px]", isLocalSale ? cn(localBadgeCls(4), "text-white") : "bg-blue-50 text-blue-600")}>4</span>
-                {t(lang, "purchase.sales_account_cr_badge", "Sales Account (CR)")}
-              </h3>
-              {form.salesAccountNo || form.salesAccountName ? (
-                <div className="grid grid-cols-[90px_1fr] gap-x-2 gap-y-1.5">
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_account_code_colon", "Account Code:")}</span><span className="font-bold text-slate-800 font-mono">{form.salesAccountNo || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_account_name_colon", "Account Name:")}</span><span className="font-bold text-slate-800">{form.salesAccountName || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.branch_colon_label", "Branch:")}</span><span className="font-bold text-slate-800">{form.salesAccountBranch || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.currency_colon_label", "Currency:")}</span><span className="font-bold text-slate-800">{form.salesCurrency || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "purchase.card_company_colon", "Company:")}</span><span className="font-bold text-slate-800">{form.salesCompanyName || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "cusm.email_word", "Email:")}</span><span className="font-bold text-slate-800 truncate" title={form.salesAccountEmail}>{form.salesAccountEmail || "—"}</span>
-                  <span className="text-slate-400 font-semibold">{t(lang, "sales.whatsapp_colon", "WhatsApp:")}</span><span className="font-bold text-slate-800">{form.salesAccountWhatsapp || "—"}</span>
-                </div>
-              ) : (
-                <div className="text-slate-400 italic text-[11px] text-center py-6">
-                  {t(lang, "sales.no_sales_account_selected", "No sales account selected")}
-                </div>
-              )}
-            </div>
-
-          </div>
-
-          {/* Row 2 Grid Cards */}
-          <div className="grid gap-4 md:grid-cols-3">
-
-            {/* 5. Roles & Permissions Summary */}
-            <div className={miniCardCls}>
-              <h3 className="font-black text-slate-800 border-b border-slate-100 pb-1.5 mb-2.5 uppercase flex items-center gap-2">
-                <span className={cn("w-4 h-4 rounded flex items-center justify-center font-bold text-[11px]", isLocalSale ? cn(localBadgeCls(5), "text-white") : "bg-blue-50 text-blue-600")}>5</span>
-                {t(lang, "branch.wizard_step7_title", "Roles & Permissions")}
-              </h3>
-              <table className="w-full text-left text-[11px] mt-1">
-                <thead>
-                  <tr className="border-b border-slate-150 text-slate-400 font-bold uppercase tracking-wider">
-                    <Th className="pb-1.5">{t(lang, "sales.role_name_label", "Role Name")}</Th>
-                    <Th className="pb-1.5">{t(lang, "cbs.users_word", "Users")}</Th>
-                    <Th className="pb-1.5 text-right">{t(lang, "branch.permissions_label", "Permissions")}</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-semibold">
-                  <tr><td className="py-1">{t(lang, "cbs.role_branch_admin", "Branch Admin")}</td><td className="py-1">2</td><td className="py-1 text-right text-blue-600">{t(lang, "cbs.access_full", "Full Access")}</td></tr>
-                  <tr><td className="py-1">{t(lang, "cbs.role_accountant", "Accountant")}</td><td className="py-1">3</td><td className="py-1 text-right text-blue-600">{t(lang, "sales.accounting_access_label", "Accounting Access")}</td></tr>
-                  <tr><td className="py-1">{t(lang, "cbs.role_store_manager", "Store Manager")}</td><td className="py-1">1</td><td className="py-1 text-right text-blue-600">{t(lang, "branch.perm_inventory_access", "Inventory Access")}</td></tr>
-                  <tr><td className="py-1">{t(lang, "cbs.role_sales_executive", "Sales Executive")}</td><td className="py-1">4</td><td className="py-1 text-right text-blue-600">{t(lang, "cbs.access_sales", "Sales Access")}</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* 6. Accounting Setup / Parameters */}
-            <div className={miniCardCls}>
-              <h3 className="font-black text-slate-800 border-b border-slate-100 pb-1.5 mb-2.5 uppercase flex items-center gap-2">
-                <span className={cn("w-4 h-4 rounded flex items-center justify-center font-bold text-[11px]", isLocalSale ? cn(localBadgeCls(6), "text-white") : "bg-blue-50 text-blue-600")}>6</span>
-                {t(lang, "cbs.step7_label", "Accounting Setup")}
-              </h3>
-              <div className="grid grid-cols-[140px_1fr] gap-x-2 gap-y-1.5">
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.default_purchase_account_colon", "Default Purchase Account:")}</span><span className="font-bold text-slate-800">{t(lang, "sales.purchases_local_value", "Purchases - Local")}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.default_sales_account_colon", "Default Sales Account:")}</span><span className="font-bold text-slate-800">{t(lang, "sales.sales_local_value", "Sales - Local")}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.general_serial_no", "General Serial No:")}</span><span className="font-bold text-slate-800 font-mono">{form.generalSerialNumber || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.roznamcha_journal_no", "Roznamcha (Journal) No:")}</span><span className="font-bold text-slate-800 font-mono">{form.journalNumber || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "purchase.cash_entry_serial", "Cash Entry Serial:")}</span><span className="font-bold text-slate-800 font-mono">{form.cashEntrySerial || "N/A"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.current_year_start_colon", "Current Year Start:")}</span><span className="font-bold text-slate-800">{form.currentYearStart || form.fiscalYearStart || "—"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.accounting_method_colon", "Accounting Method:")}</span><span className="font-bold text-slate-800">{t(lang, "sales.accrual_basis_value", "Accrual Basis")}</span>
-              </div>
-            </div>
-
-            {/* 7. Communication Setup */}
-            <div className={miniCardCls}>
-              <h3 className="font-black text-slate-800 border-b border-slate-100 pb-1.5 mb-2.5 uppercase flex items-center gap-2">
-                <span className={cn("w-4 h-4 rounded flex items-center justify-center font-bold text-[11px]", isLocalSale ? cn(localBadgeCls(7), "text-white") : "bg-blue-50 text-blue-600")}>7</span>
-                {t(lang, "cbs.communication_setup_label", "Communication Setup")}
-              </h3>
-              <div className="grid grid-cols-[140px_1fr] gap-x-2 gap-y-1.5">
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.email_documents_colon", "Email (For Documents):")}</span><span className="font-bold text-slate-850 truncate">{form.branchEmail || "—"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.email_notifications_colon", "Email (Notifications):")}</span><span className="font-bold text-slate-850 truncate">{form.notificationsEmail || "—"}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.whatsapp_number_colon", "WhatsApp Number:")}</span><span className="font-bold text-slate-800">+92 333 1234567</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.sms_notifications_colon", "SMS Notifications:")}</span><span className="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-black uppercase w-max whitespace-nowrap">{t(lang, "cbs.enabled_word", "Enabled")}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.email_notifications_row_colon", "Email Notifications:")}</span><span className="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-black uppercase w-max whitespace-nowrap">{t(lang, "cbs.enabled_word", "Enabled")}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.language_colon", "Language:")}</span><span className="font-bold text-slate-800">{t(lang, "cbs.lang_english_word", "English")}</span>
-                <span className="text-slate-400 font-semibold">{t(lang, "sales.timezone_colon", "Time Zone:")}</span><span className="font-bold text-slate-800 truncate">(GMT+05:00) Pakistan</span>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Goods Details Spreadsheet-like Table */}
-          <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm">
-            <h3 className="font-black text-[11px] text-slate-800 border-b border-slate-100 pb-2 mb-3 uppercase flex items-center gap-2">
-              <Package className="h-3.5 w-3.5 text-blue-600" /> {t(lang, "purchase.goods_details_title", "Goods Details")}
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-[11px] text-left border-collapse border border-slate-200">
-                <thead className="bg-slate-50 text-slate-650 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
-                  <tr>
-                    <Th className="p-2 border-r border-slate-200">{t(lang, "purchase.th_goods", "Goods")}</Th>
-                    <Th className="p-2 border-r border-slate-200">{t(lang, "purchase.th_brand", "Brand")}</Th>
-                    <Th className="p-2 border-r border-slate-200">{t(lang, "purchase.th_origin", "Origin")}</Th>
-                    <Th className="p-2 border-r border-slate-200 text-right">{t(lang, "purchase.th_qty", "Qty")}</Th>
-                    <Th className="p-2 border-r border-slate-200 text-right">{t(lang, "sales.gwt_abbr", "G.Wt")}</Th>
-                    <Th className="p-2 border-r border-slate-200 text-right">{t(lang, "sales.nwt_abbr", "N.Wt")}</Th>
-                    <Th className="p-2 border-r border-slate-200 text-right">{t(lang, "purchase.th_rate", "Rate")}</Th>
-                    <Th className="p-2 border-r border-slate-200 text-right">Amount ({form.currencyType || "USD"})</Th>
-                    <Th className="p-2 text-right text-emerald-800">Final ({form.secondaryCurrency || "PKR"})</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-150 font-semibold">
-                  {goodsEntries.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/50 transition">
-                      <td className="p-2 font-bold border-r border-slate-200">{row.goodsName}</td>
-                      <td className="p-2 border-r border-slate-200">{row.brand}</td>
-                      <td className="p-2 border-r border-slate-200">{row.origin}</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono font-bold">{row.qtyNo.toLocaleString()} {translateOptionLabel(lang, row.qtyName)}</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono">{row.grossWeight.toFixed(2)}</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono font-bold">{row.netWeight.toFixed(2)}</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono">{row.coursePrice.toFixed(2)}</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono font-bold text-slate-700">{row.totalAmount.toLocaleString()}</td>
-                      <td className="p-2 text-right font-mono font-bold text-emerald-700 bg-emerald-50/40">
-                        {row.finalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                  ))}
-                  {goodsEntries.length > 0 && (
-                    <tr className="bg-slate-50 font-black border-t-2 border-slate-300 text-slate-800">
-                      <td colSpan={3} className="p-2 text-right border-r border-slate-200">{t(lang, "purchase.totals_label", "TOTALS:")}</td>
-                      <td className="p-2 text-right border-r border-slate-200">{reportTotals.totalQty.toLocaleString()} {goodsEntries[0]?.qtyName || ""}</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono">{reportTotals.totalGross.toFixed(2)}</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono">{reportTotals.totalNet.toFixed(2)}</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono bg-slate-100/50">-</td>
-                      <td className="p-2 text-right border-r border-slate-200 font-mono text-slate-900">{reportTotals.grandPrimaryFinal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                      <td className="p-2 text-right font-mono text-emerald-800 bg-emerald-100">{reportTotals.grandFinal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Remarks (Report) Input */}
-          <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm">
-            <h3 className="font-black text-[11px] text-slate-800 border-b border-slate-100 pb-2 mb-3 uppercase">
-              {t(lang, "sales.remarks_report_summary", "Remarks (Report Summary)")}
-            </h3>
-            <textarea
-              value={form.orderReportRemarks}
-              onChange={(e) => handleTextChange("orderReportRemarks", e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-slate-900 outline-none focus:border-blue-500 resize-none h-24 text-[11px] font-semibold"
-              placeholder={t(lang, "sales.verification_remarks_ph", "Type verification, approval, or audit remarks here...")}
-            />
-          </div>
-
-          {/* Saved Reports */}
-          {reportsList.length > 0 && (
-            <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm">
-              <h3 className="font-black text-[11px] text-slate-800 border-b border-slate-100 pb-2 mb-3 uppercase">{t(lang, "sales.saved_reports_title", "Saved Reports")}</h3>
-              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-                {reportsList.map((report) => (
-                  <div key={report.id} className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-[11px] font-semibold relative">
-                    <div className="flex justify-between items-start mb-1.5">
-                      <span className="font-bold text-slate-800 uppercase tracking-wider">{report.name}</span>
-                      <button type="button" onClick={() => handleDeleteReport(report.id)} className="text-red-500 hover:text-red-700 transition">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    {report.description && <p className="text-slate-600 mb-1.5">{report.description}</p>}
-                    <p className="text-slate-400 font-mono text-[11px]">{formatShortDate(report.createdAt)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* FINAL APPROVAL ACTIONS (Approve, Send Back, Request Changes) */}
-          <div className="grid gap-4 md:grid-cols-3">
-
-            {/* A. Approve & Activate */}
-            <div className="bg-white border border-slate-200 p-5 rounded-xl shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="h-5 w-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-[11px]">✓</span>
-                  <h4 className="text-xs font-black text-slate-900 uppercase">{t(lang, "sales.approve_activate_order_btn", "Approve & Activate Order")}</h4>
-                </div>
-                <p className="text-[11px] text-slate-500 font-semibold leading-relaxed mb-4">
-                  Approve this booking order and transfer/post it to the General Ledger. The booking will become active and available for all operations.
-                </p>
-              </div>
-              <div>
-                {isTransferred ? (
-                  <div className="w-full bg-emerald-50 text-emerald-800 text-[11px] font-black uppercase text-center py-2 border border-emerald-200 rounded-lg">
-                    {t(lang, "sales.approved_transferred_status", "Approved & Transferred")}
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    onClick={handleTransfer}
-                    disabled={savingOrder || isTransferred}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 rounded-lg text-xs uppercase tracking-wider shadow transition-all flex items-center justify-center gap-2"
-                  >
-                    {t(lang, "cbs.approve_activate_btn", "Approve & Activate")}
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* B. Send Back for Edit */}
-            <div className="bg-white border border-slate-200 p-5 rounded-xl shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="h-5 w-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-[11px]">↩</span>
-                  <h4 className="text-xs font-black text-slate-900 uppercase">{t(lang, "cbs.send_back_title", "Send Back for Edit")}</h4>
-                </div>
-                <p className="text-[11px] text-slate-500 font-semibold leading-relaxed mb-4">
-                  Send this booking back to the entries screen for corrections, adjustments, or additional cargo/amount information.
-                </p>
-              </div>
-              <Button
-                type="button"
-                onClick={() => setActiveTab("goods")}
-                className="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold h-10 rounded-lg text-xs uppercase tracking-wider shadow transition-all"
-              >
-                {t(lang, "cbs.send_back_title", "Send Back for Edit")}
-              </Button>
-            </div>
-
-            {/* C. Request Changes */}
-            <div className="bg-white border border-slate-200 p-5 rounded-xl shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="h-5 w-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-[11px]">✕</span>
-                  <h4 className="text-xs font-black text-slate-900 uppercase">{t(lang, "sales.request_changes_cancel_btn", "Request Changes / Cancel")}</h4>
-                </div>
-                <p className="text-[11px] text-slate-500 font-semibold leading-relaxed mb-4">
-                  Flag specific discrepancies or cancel this booking process entirely. All logs will record this audit action.
-                </p>
-              </div>
-              <Button
-                type="button"
-                onClick={() => {
-                  if (confirm(t(lang, "sales.confirm_request_changes_reset", "Are you sure you want to request changes and reset this booking?"))) {
-                    handleReset();
-                    setActiveTab("booking");
-                  }
-                }}
-                className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold h-10 rounded-lg text-xs uppercase tracking-wider shadow transition-all"
-              >
-                {t(lang, "cbs.request_changes", "Request Changes")}
-              </Button>
-            </div>
-
-          </div>
-
-          {/* Information banner */}
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-[11px] font-semibold text-slate-500 leading-relaxed">
-            {t(lang, "sales.review_footer_note", "Please review all information carefully before taking action. Once approved, the booking will be finalized and its postings posted permanently to the general ledger.")}
-          </div>
-
-          {/* Bottom Navigation Buttons */}
-          <div className="flex justify-between items-center border-t border-slate-200 pt-4 mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setActiveTab("goods")}
-              className="bg-white border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-bold h-10 px-6 rounded-lg shadow-sm"
-            >
-              {t(lang, "sow.back_to_previous", "← Back to Previous")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => router.push("/dashboard/sales/sales-booking-journal-report")}
-              className="bg-white border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-bold h-10 px-6 rounded-lg shadow-sm"
-            >
-              {t(lang, "sow.close_review", "Close Review ✕")}
-            </Button>
-          </div>
-
-        </div>
-      )}
 
       {previewModalOpen && (
         <A4DocumentViewer
