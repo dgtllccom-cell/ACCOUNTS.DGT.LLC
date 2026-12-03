@@ -148,6 +148,68 @@ export function normalizeBookingStatus(record: AnyRec): BookingReportStatus {
   return "draft";
 }
 
+/** Saved Purchase Booking contract amounts in the register's View Full Bill (not settlement). */
+export function buildPurchaseBookingBillAmounts(record: AnyRec) {
+  const fd = parseFormData(record);
+  const form = fd.form || {};
+  const saved = fd.totals || {};
+  const goods: AnyRec[] = Array.isArray(fd.goodsEntries) && fd.goodsEntries.length
+    ? fd.goodsEntries
+    : form.goodsName ? [form] : [];
+  const money = (v: unknown) => typeof v === "number" || (typeof v === "string" && v.trim()) ? num(v) : null;
+  const code = (...vals: unknown[]) => vals.map((value) => str(value).split(/\s+/)[0].toUpperCase())
+    .find((value) => /^[A-Z]{3}$/.test(value)) || "";
+  const currency = code(record.purchase_currency, record.currency, record.currency_code, form.currencyType, form.purchaseCurrency, goods[0]?.purchaseCurrency, goods[0]?.currencyType);
+  const baseCurrency = code(record.payment_currency, form.secondaryCurrency, form.paymentCurrency, goods[0]?.secondaryCurrency, record.finalCurrency);
+  const positiveRate = (value: unknown) => {
+    const n = money(value);
+    return n !== null && n > 0 ? n : null;
+  };
+  const operator = (value: unknown): FxOperator | null => {
+    const op = str(value);
+    return op === "*" || op === "/" ? op : null;
+  };
+  // The register supplies exchange_rate=1 if absent; don't guess parity across currencies.
+  const recordRate = positiveRate(record.exchange_rate);
+  const formRate = form.exchangeRate == null ? (recordRate === 1 && currency !== baseCurrency ? null : recordRate) : positiveRate(form.exchangeRate);
+  const billOp = form.operator ?? goods[0]?.op ?? goods[0]?.operator;
+  const lineAmounts = goods.map((line) => {
+    const qty = money(line.qtyNo ?? line.quantity);
+    const price = money(line.coursePrice ?? line.unitPrice ?? line.price ?? line.rateOriginal);
+    const rawAmount = money(line.totalAmount ?? line.amount ?? line.totalOriginal)
+      // A weight-priced line needs its saved original amount; qty × price is not its formula.
+      ?? (str(line.priceType).toLowerCase() === "p/qty" && qty !== null && price !== null ? qty * price : null);
+    const amount = currency && rawAmount !== null && Number.isFinite(rawAmount) ? round2(rawAmount) : null;
+    const r = line.exchangeRate == null ? formRate : positiveRate(line.exchangeRate);
+    const op = operator(line.op ?? line.operator ?? billOp);
+    const rawFinal = money(line.finalAmount) ?? (currency && baseCurrency && amount !== null
+      ? (r !== null && op !== null ? toBaseAmount(amount, r, op) : currency === baseCurrency ? amount : null)
+      : null);
+    return {
+      amount,
+      price,
+      finalAmount: baseCurrency && rawFinal !== null && Number.isFinite(rawFinal) ? round2(rawFinal) : null,
+      rateLabel: r !== null && op !== null && currency && baseCurrency ? formatRateWithOperator(r, op) : "",
+    };
+  });
+  const sum = (pick: (line: typeof lineAmounts[number]) => number | null) => {
+    const values = lineAmounts.map(pick);
+    return values.length && values.every((value): value is number => value !== null)
+      ? round2(values.reduce((a, b) => a + b, 0)) : null;
+  };
+  const amount = currency ? money(record.total_goods_original ?? saved.grandPrimaryFinal) ?? sum((line) => line.amount) : null;
+  const op = operator(billOp);
+  const rateLabel = lineAmounts.length ? (lineAmounts.every((line) => line.rateLabel === lineAmounts[0].rateLabel) ? lineAmounts[0].rateLabel : "")
+    : formRate !== null && op !== null && currency && baseCurrency ? formatRateWithOperator(formRate, op) : "";
+  // Never sum only complete lines. A separately saved aggregate can still be shown.
+  const finalAmount = baseCurrency
+    ? sum((line) => line.finalAmount) ?? money(saved.grandFinal ?? record.order_total)
+      ?? (!goods.length && amount !== null && formRate !== null && op !== null ? toBaseAmount(amount, formRate, op)
+        : !goods.length && currency === baseCurrency ? amount : null)
+    : null;
+  return { currency, baseCurrency, rateLabel, amount, finalAmount, lines: lineAmounts, goods };
+}
+
 /**
  * The report's inline remarks are editable during booking preparation. A posted booking
  * uses the versioned correction workflow in the booking wizard.
