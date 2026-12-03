@@ -21,7 +21,8 @@ import { printStore } from "@/lib/store/print-store";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- saved booking rows are free-form JSON (same as lib/purchases/booking-report.ts)
 type AnyRec = Record<string, any>;
-export type BookingCurrencyMode = "full" | "final";
+import { bookingCurrencyMode, type BookingCurrencyMode } from "@/lib/purchases/booking-currency";
+export type { BookingCurrencyMode };
 export type BookingSheetOptions = {
   lang?: string;
   orientation?: "portrait" | "landscape";
@@ -62,7 +63,8 @@ export function scopeLevelOfSession(session: AnyRec | null | undefined): Booking
 export function buildPurchaseBookingOrderSheetHtml(record: AnyRec, opts: BookingSheetOptions = {}): string {
   const lang = opts.lang || "en";
   const orientation = opts.orientation || "portrait";
-  const full = (opts.currencyMode || "full") === "full";
+  // No explicit choice → the mode saved on the booking (form.printCurrencyMode), else Full.
+  const full = (opts.currencyMode || bookingCurrencyMode(record)) === "full";
   const L = (k: string) => translateHeader(lang, k);
   const d: BookingReportData = buildPurchaseBookingReport(record, { userName: opts.printedBy, userRole: opts.printedRole });
   const fd = parseFormData(record);
@@ -282,7 +284,7 @@ export function openPurchaseBookingOrderSheet(record: AnyRec, opts: BookingSheet
   const build = (o: { lang?: string; orientation?: "portrait" | "landscape" }) =>
     buildPurchaseBookingOrderSheetHtml(record, { ...opts, lang: o.lang || lang, orientation: o.orientation || opts.orientation || "portrait" });
   const no = String(record.purchase_order_no || record.purchaseBookingOrderNumber || "");
-  const mode = (opts.currencyMode || "full") === "full" ? "" : " (Final Currency)";
+  const mode = (opts.currencyMode || bookingCurrencyMode(record)) === "full" ? "" : " (Final Currency)";
   printStore.openPrint(build({ lang }), `Purchase Booking Order ${no}${mode}`.trim(), { rebuild: build as never, lang });
 }
 

@@ -282,7 +282,7 @@ export function OpenFullBillModal({
 
   const handlePrint = () => {
     // Same sheet as the Purchase Booking register: read from the saved booking, never re-derived here.
-    openPurchaseBookingOrderSheet(order, { lang: activeLang, orientation: "portrait", currencyMode: "full" });
+    openPurchaseBookingOrderSheet(order, { lang: activeLang, orientation: "portrait" });
   };
 
   return (

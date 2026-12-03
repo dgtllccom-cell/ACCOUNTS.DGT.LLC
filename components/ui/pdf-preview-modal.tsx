@@ -410,12 +410,16 @@ export function PdfPreviewModal() {
           margin: 0 !important;
           padding: 0 !important;
           background: #ffffff !important;
+          /* screen-only 100vh minimums push iOS/Safari prints onto an empty extra page */
+          min-height: 0 !important;
+          height: auto !important;
         }
         .no-print-toolbar, .screen-only { display: none !important; }
         .wrap {
           margin: 0 !important;
           padding: 0 !important;
           background: #ffffff !important;
+          min-height: 0 !important;
         }
       }
       @media screen {
