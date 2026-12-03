@@ -113,14 +113,21 @@ export function generateReportHtml(input: {
    *  line. Non-accounting reports (registers, HR, tasks, CRM, shipping) default to
    *  "generic" and get neither. */
   reportKind?: "accounting" | "generic";
+  /** Opt in for the Local Purchase multi-section statement, never other report callers. */
+  linkedPaymentStatement?: boolean;
 }): string {
   const { title, orientation, companyInfo = {}, filters = [], kpis = [], mainTableHtml, footerNotesHtml, legendHtml, lang = "en", csvData = "", reportKind = "generic" } = input;
+  const linkedPaymentStatement = input.linkedPaymentStatement === true;
   const isAccounting = reportKind === "accounting";
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   // Keep every generated report on the central dictionary.  Report builders pass
   // English source keys; translateHeader returns the selected locale while
   // preserving technical values (IDs, codes, dates and amounts).
   const label = (value: string) => translateHeader(lang, value);
+  const scriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
+  const statementDraft = linkedPaymentStatement
+    ? scriptString([label("Payment Statement"), label("Payment history may be incomplete. Settlement not verified."), label("Download and attach the PDF yourself if needed.")].join("\n\n"))
+    : "";
 
   // Treat configuration placeholder strings ("Configured contact", "Configured email",
   // "N/A", "None", "-", "TBD", "TODO") that occasionally get typed into the company
@@ -169,7 +176,7 @@ export function generateReportHtml(input: {
       : "");
 
   return `<!doctype html>
-<html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}">
+<html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}"${linkedPaymentStatement ? ' data-erp-paginate="true" data-erp-linked-payment-statement="true"' : ""}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -848,7 +855,15 @@ export function generateReportHtml(input: {
       URL.revokeObjectURL(url);
     }
 
-    function sendEmail() {
+${linkedPaymentStatement ? `    function sendEmail() {
+      window.location.href = 'mailto:?subject=' + encodeURIComponent(${scriptString(label("Payment Statement"))}) + '&body=' + encodeURIComponent(${statementDraft});
+    }
+
+    function sendWhatsApp() {
+      window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(${statementDraft}), '_blank');
+    }
+
+` : `    function sendEmail() {
       const subject = encodeURIComponent('${escapeHtml(title)} - ${escapeHtml(compName)}');
       const body = encodeURIComponent('Please find attached official A4 ERP report for ${escapeHtml(title)} from ${escapeHtml(compName)}.\\nDate: ${escapeHtml(printedDate)}\\nPeriod: ${escapeHtml(reportPeriod)}');
       window.location.href = 'mailto:?subject=' + subject + '&body=' + body;
@@ -859,7 +874,7 @@ export function generateReportHtml(input: {
       window.open('https://api.whatsapp.com/send?text=' + text, '_blank');
     }
 
-    function toggleColumnModal() {
+`}    function toggleColumnModal() {
       const modal = document.getElementById('columnModal');
       if (modal) {
         modal.style.display = (modal.style.display === 'none' || !modal.style.display) ? 'flex' : 'none';
@@ -985,7 +1000,7 @@ export function generateReportHtml(input: {
 
   <div class="wrap">
     <div class="sheet-scalable-viewport" id="sheetViewport">
-      <div class="sheet">
+      <div class="sheet"${linkedPaymentStatement ? ' id="__frag"' : ""}>
 
         <!-- Letterhead Header -->
         <div class="letterhead">
