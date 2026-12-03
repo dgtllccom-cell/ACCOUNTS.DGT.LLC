@@ -8981,6 +8981,18 @@ export type UiKey =
   | "bexp.print_report"
   | "bexp.report_title"
   | "bexp.summary_bills"
+  | "bexp.summary_title"
+  | "bexp.summary_total_bills"
+  | "bexp.summary_completed"
+  | "bexp.summary_remaining"
+  | "bexp.country_wise_bills"
+  | "bexp.col_final_amount"
+  | "bexp.exp_bills_by_type"
+  | "bexp.col_type"
+  | "bexp.col_amount"
+  | "bexp.exp_type_clearing"
+  | "bexp.exp_type_shipping"
+  | "bexp.exp_type_other"
   | "bexp.summary_original"
   | "bexp.summary_expenses"
   | "bexp.summary_with_expenses"
@@ -27227,6 +27239,18 @@ const en: Dict = {
   "bexp.print_report": "Print Report",
   "bexp.report_title": "Bill Expenses Register",
   "bexp.summary_bills": "Bills",
+  "bexp.summary_title": "Summary",
+  "bexp.summary_total_bills": "Total bills",
+  "bexp.summary_completed": "Completed",
+  "bexp.summary_remaining": "Remaining",
+  "bexp.country_wise_bills": "Country-wise bills",
+  "bexp.col_final_amount": "Final",
+  "bexp.exp_bills_by_type": "Expense bills by type",
+  "bexp.col_type": "Type",
+  "bexp.col_amount": "Amount",
+  "bexp.exp_type_clearing": "Clearing Agent",
+  "bexp.exp_type_shipping": "Shipping Line",
+  "bexp.exp_type_other": "Other",
   "bexp.summary_original": "Original Total",
   "bexp.summary_expenses": "Expenses Total",
   "bexp.summary_with_expenses": "Bills with Expenses",
@@ -55295,6 +55319,8 @@ const ur: Dict = {
   "bexp.print_report": "رپورٹ پرنٹ کریں",
   "bexp.report_title": "بل اخراجات رجسٹر",
   "bexp.summary_bills": "بل",
+  "bexp.country_wise_bills": "ملک کے لحاظ سے بلز",
+  "bexp.exp_bills_by_type": "قسم کے لحاظ سے اخراجات بلز",
   "bexp.summary_original": "اصل کل",
   "bexp.summary_expenses": "اخراجات کل",
   "bexp.summary_with_expenses": "اخراجات والے بل",
@@ -70218,6 +70244,16 @@ const ur: Dict = {
   "ls.user": "وسر",
   "ls.warehouse": "گودام",
   "ls.yes": "ییس",
+  "bexp.summary_title": "سوممری",
+  "bexp.summary_total_bills": "توتال بیللس",
+  "bexp.summary_completed": "مکمل",
+  "bexp.summary_remaining": "باقی",
+  "bexp.col_final_amount": "فینال",
+  "bexp.col_type": "تیپی",
+  "bexp.col_amount": "رقم",
+  "bexp.exp_type_clearing": "کسٹمز کلیئرنگ ایجنٹ",
+  "bexp.exp_type_shipping": "شیپپینگ لینی",
+  "bexp.exp_type_other": "وثر",
 };
 
 const ar: Dict = {
@@ -83248,6 +83284,8 @@ const ar: Dict = {
   "bexp.print_report": "طباعة التقرير",
   "bexp.report_title": "سجل مصروفات الفواتير",
   "bexp.summary_bills": "الفواتير",
+  "bexp.country_wise_bills": "الفواتير حسب الدولة",
+  "bexp.exp_bills_by_type": "فواتير المصاريف حسب النوع",
   "bexp.summary_original": "الإجمالي الأصلي",
   "bexp.summary_expenses": "إجمالي المصروفات",
   "bexp.summary_with_expenses": "فواتير بها مصروفات",
@@ -98222,6 +98260,16 @@ const ar: Dict = {
   "ls.user": "وسر",
   "ls.warehouse": "المستودع",
   "ls.yes": "ییس",
+  "bexp.summary_title": "سوممری",
+  "bexp.summary_total_bills": "توتال بیللس",
+  "bexp.summary_completed": "مكتمل",
+  "bexp.summary_remaining": "المتبقي",
+  "bexp.col_final_amount": "فینال",
+  "bexp.col_type": "تیبی",
+  "bexp.col_amount": "المبلغ",
+  "bexp.exp_type_clearing": "مخلص جمركي",
+  "bexp.exp_type_shipping": "شیببینج لینی",
+  "bexp.exp_type_other": "وثر",
 };
 
 const fa: Dict = {
@@ -111251,6 +111299,8 @@ const fa: Dict = {
   "bexp.print_report": "چاپ گزارش",
   "bexp.report_title": "دفتر هزینه‌های صورتحساب",
   "bexp.summary_bills": "صورتحساب‌ها",
+  "bexp.country_wise_bills": "صورتحساب‌ها بر اساس کشور",
+  "bexp.exp_bills_by_type": "صورتحساب‌های هزینه بر اساس نوع",
   "bexp.summary_original": "مجموع اصلی",
   "bexp.summary_expenses": "مجموع هزینه‌ها",
   "bexp.summary_with_expenses": "صورتحساب‌های دارای هزینه",
@@ -126225,6 +126275,16 @@ const fa: Dict = {
   "ls.user": "وسر",
   "ls.warehouse": "انبار",
   "ls.yes": "ییس",
+  "bexp.summary_title": "سوممری",
+  "bexp.summary_total_bills": "توتال بیللس",
+  "bexp.summary_completed": "تکمیل‌شده",
+  "bexp.summary_remaining": "باقی‌مانده",
+  "bexp.col_final_amount": "فینال",
+  "bexp.col_type": "تیپی",
+  "bexp.col_amount": "مبلغ",
+  "bexp.exp_type_clearing": "کارگزار ترخیص گمرکی",
+  "bexp.exp_type_shipping": "شیپپینگ لینی",
+  "bexp.exp_type_other": "وثر",
 };
 
 const ps: Dict = {
@@ -154235,6 +154295,18 @@ const ps: Dict = {
   "ls.user": "وسر",
   "ls.warehouse": "ګدام",
   "ls.yes": "ییس",
+  "bexp.summary_title": "سوممری",
+  "bexp.summary_total_bills": "توتال بیللس",
+  "bexp.summary_completed": "بشپړ شوی",
+  "bexp.summary_remaining": "پاتې",
+  "bexp.col_final_amount": "فینال",
+  "bexp.col_type": "تیپی",
+  "bexp.col_amount": "مقدار",
+  "bexp.exp_type_clearing": "د ګمرکي تصفیې استازی",
+  "bexp.exp_type_shipping": "شیپپینگ لینی",
+  "bexp.exp_type_other": "وثر",
+  "bexp.country_wise_bills": "د هېواد له مخې بلونه",
+  "bexp.exp_bills_by_type": "د ډول له مخې د لګښت بلونه",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

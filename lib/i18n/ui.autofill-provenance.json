@@ -16702,5 +16702,325 @@
     "engine": "local-phrase",
     "confidence": 0.6,
     "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "bexp.summary_title",
+    "lang": "ur",
+    "value": "سوممری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_title",
+    "lang": "ar",
+    "value": "سوممری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_title",
+    "lang": "fa",
+    "value": "سوممری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_title",
+    "lang": "ps",
+    "value": "سوممری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_total_bills",
+    "lang": "ur",
+    "value": "توتال بیللس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_total_bills",
+    "lang": "ar",
+    "value": "توتال بیللس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_total_bills",
+    "lang": "fa",
+    "value": "توتال بیللس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_total_bills",
+    "lang": "ps",
+    "value": "توتال بیللس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_completed",
+    "lang": "ur",
+    "value": "مکمل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_completed",
+    "lang": "ar",
+    "value": "مكتمل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_completed",
+    "lang": "fa",
+    "value": "تکمیل‌شده",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_completed",
+    "lang": "ps",
+    "value": "بشپړ شوی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_remaining",
+    "lang": "ur",
+    "value": "باقی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_remaining",
+    "lang": "ar",
+    "value": "المتبقي",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_remaining",
+    "lang": "fa",
+    "value": "باقی‌مانده",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_remaining",
+    "lang": "ps",
+    "value": "پاتې",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_final_amount",
+    "lang": "ur",
+    "value": "فینال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_final_amount",
+    "lang": "ar",
+    "value": "فینال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_final_amount",
+    "lang": "fa",
+    "value": "فینال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_final_amount",
+    "lang": "ps",
+    "value": "فینال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_type",
+    "lang": "ur",
+    "value": "تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_type",
+    "lang": "ar",
+    "value": "تیبی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_type",
+    "lang": "fa",
+    "value": "تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_type",
+    "lang": "ps",
+    "value": "تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_amount",
+    "lang": "ur",
+    "value": "رقم",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_amount",
+    "lang": "ar",
+    "value": "المبلغ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_amount",
+    "lang": "fa",
+    "value": "مبلغ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_amount",
+    "lang": "ps",
+    "value": "مقدار",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_clearing",
+    "lang": "ur",
+    "value": "کسٹمز کلیئرنگ ایجنٹ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_clearing",
+    "lang": "ar",
+    "value": "مخلص جمركي",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_clearing",
+    "lang": "fa",
+    "value": "کارگزار ترخیص گمرکی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_clearing",
+    "lang": "ps",
+    "value": "د ګمرکي تصفیې استازی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_shipping",
+    "lang": "ur",
+    "value": "شیپپینگ لینی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_shipping",
+    "lang": "ar",
+    "value": "شیببینج لینی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_shipping",
+    "lang": "fa",
+    "value": "شیپپینگ لینی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_shipping",
+    "lang": "ps",
+    "value": "شیپپینگ لینی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_other",
+    "lang": "ur",
+    "value": "وثر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_other",
+    "lang": "ar",
+    "value": "وثر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_other",
+    "lang": "fa",
+    "value": "وثر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_other",
+    "lang": "ps",
+    "value": "وثر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
   }
 ]

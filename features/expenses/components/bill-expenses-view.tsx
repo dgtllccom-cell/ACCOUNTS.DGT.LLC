@@ -326,6 +326,42 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
     ];
   }, [moduleTab, expensesBills, s]);
 
+  // Prototype analytic cards (Summary · Country-wise bills · Expense bills by type).
+  // Each bill row is in its OWN country's local currency, so per-country figures are
+  // shown in that currency (always correct). USD cross-country totals are a Super
+  // Admin-only server addition (follow-up) — never shown to Country/Branch.
+  const expAnalytics = useMemo(() => {
+    const totalBills = rows.length;
+    const completed = rows.filter((r) => r.status === "closed").length;
+    const remaining = totalBills - completed;
+    const byCountry = new Map<string, { country: string; currency: string; bills: number; completed: number; remaining: number; original: number; expenses: number }>();
+    for (const r of rows) {
+      const key = r.countryName || "—";
+      const g = byCountry.get(key) || { country: key, currency: r.currency || "", bills: 0, completed: 0, remaining: 0, original: 0, expenses: 0 };
+      g.bills += 1;
+      if (r.status === "closed") g.completed += 1; else g.remaining += 1;
+      g.original += r.originalBillAmount || 0;
+      g.expenses += r.expenseTotal || 0;
+      if (!g.currency) g.currency = r.currency || "";
+      byCountry.set(key, g);
+    }
+    const countryRows = Array.from(byCountry.values()).map((g) => ({ ...g, final: g.original + g.expenses }));
+    const typeMap = new Map<string, { type: string; bills: number; transferred: number; amount: number; currency: string }>();
+    for (const b of expensesBills) {
+      const title = String(b.billTitle || b.type || "").toLowerCase();
+      const t = title.includes("clearing") ? s.t("exp_type_clearing", "Clearing Agent")
+        : title.includes("shipping") ? s.t("exp_type_shipping", "Shipping Line")
+        : s.t("exp_type_other", "Other");
+      const g = typeMap.get(t) || { type: t, bills: 0, transferred: 0, amount: 0, currency: b.currency || "" };
+      g.bills += 1;
+      if (b.transferredToRoznamcha) g.transferred += 1;
+      g.amount += Number(b.grandTotal) || 0;
+      if (!g.currency) g.currency = b.currency || "";
+      typeMap.set(t, g);
+    }
+    return { totalBills, completed, remaining, countryRows, typeRows: Array.from(typeMap.values()) };
+  }, [rows, expensesBills, s]);
+
   const summaryCards: CardItem[] = summary
     ? [
         { label: s.t("summary_bills", "Bills"), value: String(rows.length), accent: "border-t-indigo-500", icon: FileText },
@@ -382,22 +418,112 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           <p className="mt-0.5 max-w-3xl text-xs text-slate-500">{pageSubtitle}</p>
         </div>
 
-        {/* Summary cards — colored top border, matching the Expenses Bill design family */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-          {(moduleTab === "general_expenses" ? generalSummaryCards : summaryCards).map((c) => (
-            <Card key={c.label} className={`border-t-4 ${c.accent} shadow-sm opacity-90 transition-opacity hover:opacity-100`}>
+        {/* Summary cards */}
+        {moduleTab === "general_expenses" ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+            {generalSummaryCards.map((c) => (
+              <Card key={c.label} className={`border-t-4 ${c.accent} shadow-sm opacity-90 transition-opacity hover:opacity-100`}>
+                <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                  <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                    <c.icon className="h-3.5 w-3.5" /> {c.label}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3">
+                  <div className="font-mono text-lg font-black text-slate-800 dark:text-white">{c.value}</div>
+                  {c.sub && <div className="mt-0.5 text-[11px] text-slate-400">{c.sub}</div>}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          /* Prototype 3-card analytic header */
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+            {/* 1. Summary */}
+            <Card className="border-t-4 border-t-blue-500 shadow-sm">
               <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
                 <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
-                  <c.icon className="h-3.5 w-3.5" /> {c.label}
+                  <Receipt className="h-3.5 w-3.5" /> {s.t("summary_title", "Summary")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-3">
-                <div className="font-mono text-lg font-black text-slate-800 dark:text-white">{c.value}</div>
-                {c.sub && <div className="mt-0.5 text-[11px] text-slate-400">{c.sub}</div>}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_total_bills", "Total bills")}</span><span className="font-black text-slate-800 dark:text-white">{expAnalytics.totalBills}</span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_completed", "Completed")}</span><span className="font-black text-emerald-600 dark:text-emerald-400">{expAnalytics.completed}</span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_remaining", "Remaining")}</span><span className="font-black text-amber-600 dark:text-amber-400">{expAnalytics.remaining}</span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_with_expenses", "Bills with Expenses")}</span><span className="font-black text-slate-800 dark:text-white">{summary?.withExpenses ?? 0}</span></div>
+                </div>
+                <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-800 space-y-1 text-xs">
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_original", "Original Total")}</span><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{summary?.mixedCurrency || summary?.originalTotal === null ? formatCurrencyTotals(summary?.originalByCurrency) : `${summary?.currency ? summary.currency + " " : ""}${money(summary?.originalTotal)}`}</span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_expenses", "Expenses Total")}</span><span className="font-mono font-black text-rose-600 dark:text-rose-400">{summary?.mixedCurrency || summary?.expenseTotal === null ? formatCurrencyTotals(summary?.expenseByCurrency) : `${summary?.currency ? summary.currency + " " : ""}${money(summary?.expenseTotal)}`}</span></div>
+                </div>
               </CardContent>
             </Card>
-          ))}
-        </div>
+            {/* 2. Country-wise bills */}
+            <Card className="border-t-4 border-t-purple-500 shadow-sm">
+              <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                  <Building2 className="h-3.5 w-3.5" /> {s.t("country_wise_bills", "Country-wise bills")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px]">
+                    <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className={`px-3 py-1.5 font-bold ${s.textStart}`}>{s.t("col_country", "Country")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("summary_completed", "Completed")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("summary_remaining", "Remaining")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("col_final_amount", "Final")}</th>
+                    </tr></thead>
+                    <tbody>
+                      {expAnalytics.countryRows.length === 0 ? (
+                        <tr><td colSpan={4} className="px-3 py-4 text-center text-slate-400">{s.t("empty", "No submitted bills yet.")}</td></tr>
+                      ) : expAnalytics.countryRows.map((c) => (
+                        <tr key={c.country} className="border-b border-slate-50 dark:border-slate-800/60">
+                          <td className="px-3 py-1.5 font-bold text-slate-800 dark:text-slate-200">{c.country}<span className="block text-[9.5px] font-mono text-slate-400">{c.currency}</span></td>
+                          <td className="px-3 py-1.5 text-end text-emerald-600 dark:text-emerald-400">{c.completed}</td>
+                          <td className="px-3 py-1.5 text-end text-amber-600 dark:text-amber-400">{c.remaining}</td>
+                          <td className="px-3 py-1.5 text-end font-mono font-black text-slate-800 dark:text-slate-100">{c.currency} {money(c.final)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+            {/* 3. Expense bills by type */}
+            <Card className="border-t-4 border-t-amber-500 shadow-sm">
+              <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                  <Calculator className="h-3.5 w-3.5" /> {s.t("exp_bills_by_type", "Expense bills by type")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px]">
+                    <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className={`px-3 py-1.5 font-bold ${s.textStart}`}>{s.t("col_type", "Type")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("summary_bills", "Bills")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("posting_posted", "Transferred")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("col_amount", "Amount")}</th>
+                    </tr></thead>
+                    <tbody>
+                      {expAnalytics.typeRows.length === 0 ? (
+                        <tr><td colSpan={4} className="px-3 py-4 text-center text-slate-400">{s.t("no_daily_expenses", "No expense bills in your scope.")}</td></tr>
+                      ) : expAnalytics.typeRows.map((t) => (
+                        <tr key={t.type} className="border-b border-slate-50 dark:border-slate-800/60">
+                          <td className="px-3 py-1.5 font-bold text-slate-800 dark:text-slate-200">{t.type}</td>
+                          <td className="px-3 py-1.5 text-end">{t.bills}</td>
+                          <td className="px-3 py-1.5 text-end text-emerald-600 dark:text-emerald-400">{t.transferred}</td>
+                          <td className="px-3 py-1.5 text-end font-mono font-black text-slate-800 dark:text-slate-100">{t.currency} {money(t.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         {/* Filter bar */}
         <Card className="shadow-sm">
