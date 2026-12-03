@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, Download, Loader2, MoreVertical, Printer, RefreshCcw, Search, ChevronRight, Globe, SlidersHorizontal, Info, Eye } from "lucide-react";
+import { ChevronDown, Download, Loader2, MoreVertical, Printer, RefreshCcw, Search, ChevronRight, Globe, SlidersHorizontal, Info, Eye, Phone, Mail, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ import {
   type LedgerStatementLine
 } from "@/features/reports/ledger-report/ledger-report-api";
 import { ProfessionalReportViewer, type ReportColumn } from "@/components/reports/professional-report-viewer";
+import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { useActiveLanguage as useHeaderLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
@@ -367,6 +368,9 @@ export function LedgerReportView({
     }
   }, [effectiveScope, filtersOpenedForScope]);
   const [scopeOverview, setScopeOverview] = useState<{ totalCountries: number; totalBranches: number; totalUsers: number; activeBranches: number } | null>(null);
+  // Branch-details card (prototype card 2): selected branch + a best-effort directory (code, country, admin user) from the network view.
+  const [card2BranchId, setCard2BranchId] = useState<string>("");
+  const [branchDirectory, setBranchDirectory] = useState<Record<string, { code: string | null; country: string | null; users: Array<{ name: string; role: string }>; userCount: number }>>({});
   // Rendered only after mount so the server-rendered markup never disagrees with the
   // client's "now" (a live clock read during SSR vs. hydration a moment later was
   // triggering a React hydration-mismatch warning on every load).
@@ -726,6 +730,81 @@ export function LedgerReportView({
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [displayRows]);
 
+
+  // Account-status buckets for the prototype's "Account status" card.
+  // Owner mapping: open = active, blocked = archived, in process = pending_approval.
+  const statusByGroup = useMemo(() => {
+    const groups = new Map<string, { key: string; label: string; code: string | null; total: number; open: number; blocked: number; inProcess: number }>();
+    const bump = (key: string, label: string, code: string | null, st: string | null | undefined) => {
+      if (!groups.has(key)) groups.set(key, { key, label, code, total: 0, open: 0, blocked: 0, inProcess: 0 });
+      const g = groups.get(key)!;
+      g.total += 1;
+      const s = String(st || "").toLowerCase();
+      if (s === "active") g.open += 1;
+      else if (s === "archived") g.blocked += 1;
+      else if (s === "pending_approval") g.inProcess += 1;
+    };
+    for (const row of displayRows) {
+      if (effectiveScope === "super_admin") {
+        bump(row.countryName || "\u2014", row.countryName || "\u2014", null, row.accountStatus);
+      } else {
+        const name = row.cityBranchName || row.countryBranchName || buildBranchLabel(row) || "\u2014";
+        const code = (row as any).cityBranchCode || (row as any).countryBranchCode || (row as any).branchCode || null;
+        bump(effectiveScope === "branch" ? "__branch__" : (code || name), name, code, (row as any).accountStatus);
+      }
+    }
+    const list = Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label));
+    const totals = list.reduce((acc, g) => ({ total: acc.total + g.total, open: acc.open + g.open, blocked: acc.blocked + g.blocked, inProcess: acc.inProcess + g.inProcess }), { total: 0, open: 0, blocked: 0, inProcess: 0 });
+    return { list, totals };
+  }, [displayRows, effectiveScope]);
+
+  // Distinct branches present in the data, for the Branch-details card selector.
+  const card2BranchOptions = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; code: string | null; countryId: string | null; countryName: string | null }>();
+    for (const row of displayRows) {
+      const id = row.cityBranchId || row.countryBranchId;
+      if (!id) continue;
+      if (!map.has(id)) {
+        map.set(id, {
+          id,
+          name: row.cityBranchName || row.countryBranchName || buildBranchLabel(row) || "\u2014",
+          code: (row as any).cityBranchCode || (row as any).countryBranchCode || (row as any).branchCode || null,
+          countryId: row.countryId,
+          countryName: row.countryName
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [displayRows]);
+
+  const card2Branch = useMemo(() => card2BranchOptions.find((b) => b.id === card2BranchId) ?? card2BranchOptions[0] ?? null, [card2BranchOptions, card2BranchId]);
+
+  // Best-effort: load the selected branch's country network once to show the branch code, country and admin user.
+  useEffect(() => {
+    const countryId = card2Branch?.countryId;
+    if (!countryId || branchDirectory[`c:${countryId}`]) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiGet<any>(`/api/branch-management/network-view?type=country&id=${encodeURIComponent(countryId)}`);
+        const data = (res as any)?.data ?? res;
+        const countryName = data?.country?.name ?? null;
+        const entries: Record<string, { code: string | null; country: string | null; users: Array<{ name: string; role: string }>; userCount: number }> = {};
+        for (const b of (data?.branches ?? []) as any[]) {
+          entries[b.id] = {
+            code: b.code ?? null,
+            country: countryName,
+            userCount: Number(b.users) || 0,
+            users: b.admin?.name ? [{ name: b.admin.name, role: t(effectiveLang, "lgen.branch_admin", "Branch Admin") }] : []
+          };
+        }
+        entries[`c:${countryId}`] = { code: null, country: countryName, users: [], userCount: 0 };
+        if (!cancelled) setBranchDirectory((prev) => ({ ...prev, ...entries }));
+      } catch { /* best effort — card falls back to data already on the report rows */ }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card2Branch?.countryId]);
 
   // Real account-type breakdown for the Branch-scope "Branch Scope Report" card, grouped
   // by the actual account_kind enum (asset/liability/equity/income/expense) rather than a
@@ -1293,432 +1372,163 @@ export function LedgerReportView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Panel 1: Branch & User Details */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-blue-50/50 dark:bg-blue-900/10">
-            <div className="bg-blue-600 p-1 rounded-full text-white">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-blue-800 dark:text-blue-400">
+      {/* Prototype summary cards (card 1 Account status · card 2 Branch details · card 3 Country/Branch-wise total) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {/* Card 1: Account status by country / branch */}
+        <div className="flex flex-col rounded-xl border-t-4 border-blue-500 border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-blue-50/40 dark:bg-blue-900/10">
+            <h4 className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-300">
               {effectiveScope === "super_admin"
-                ? th("1. BRANCH & USER DETAILS")
+                ? t(effectiveLang, "lgen.card_status_country", "Account status by country")
                 : effectiveScope === "country"
-                  ? th("1. COUNTRY & USER DETAILS")
-                  : th("1. BRANCH & USER DETAILS")}
+                  ? t(effectiveLang, "lgen.card_status_branch", "Account status by branch")
+                  : t(effectiveLang, "lgen.card_status_total", "Account status")}
             </h4>
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              {t(effectiveLang, "lgen.n_accounts", "{n} accounts").replace("{n}", String(statusByGroup.totals.total))}
+            </span>
           </div>
-          <div className="p-4 flex flex-col gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            {effectiveScope === "super_admin" ? (
-              <>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("TOTAL COUNTRIES:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200">{scopeOverview?.totalCountries ?? countryDashboardData.length}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("TOTAL BRANCHES:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200">{scopeOverview?.totalBranches ?? "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("TOTAL USERS:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200">{scopeOverview?.totalUsers ?? "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("REPORT PERIOD:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200">{fromDate} → {toDate}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("GENERATED BY:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200 break-words"><SavedText value={sessionInfo?.user?.fullName || sessionInfo?.user?.email} lang={effectiveLang} kind="name" /></span>
-                </div>
-                <div className="flex justify-between items-center gap-3 mt-auto pt-1">
-                  <span className="shrink-0">{th("DATE & TIME:")}</span>
-                  <span className="shrink-0 font-bold text-slate-800 dark:text-slate-200">{nowLabel}</span>
-                </div>
-              </>
-            ) : effectiveScope === "country" ? (
-              <>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("COUNTRY:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200 break-words">{(sessionInfo as any)?.scopes?.summary?.countryName || "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("TOTAL USERS:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200">{scopeOverview?.totalUsers ?? "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("TOTAL BRANCHES:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200">{scopeOverview?.totalBranches ?? "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("REPORT PERIOD:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200">{fromDate} → {toDate}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("GENERATED BY:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200 break-words"><SavedText value={sessionInfo?.user?.fullName || sessionInfo?.user?.email} lang={effectiveLang} kind="name" /></span>
-                </div>
-                <div className="flex justify-between items-center gap-3 mt-auto pt-1">
-                  <span className="shrink-0">{th("DATE & TIME:")}</span>
-                  <span className="shrink-0 font-bold text-slate-800 dark:text-slate-200">{nowLabel}</span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("COUNTRY:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200 break-words">{(sessionInfo as any)?.scopes?.summary?.countryName || "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("BRANCH NAME:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200 uppercase break-words">{(sessionInfo as any)?.scopes?.summary?.branchDisplayName || (sessionInfo as any)?.scopes?.summary?.branchName || "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("USER ID:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200 uppercase text-[11px] font-mono break-all no-underline">{sessionInfo?.user?.id || "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("USER NAME:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200 uppercase break-words"><SavedText value={sessionInfo?.user?.fullName || sessionInfo?.user?.email} lang={effectiveLang} kind="name" /></span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("ROLE:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200 uppercase break-words">{(sessionInfo as any)?.roles?.[0]?.replace(/_/g, " ") || "—"}</span>
-                </div>
-                <div className="flex justify-between items-start gap-3">
-                  <span className="shrink-0">{th("DATE & TIME:")}</span>
-                  <span className="min-w-0 text-right font-bold text-slate-800 dark:text-slate-200">{nowLabel}</span>
-                </div>
-                <div className="flex justify-between items-center gap-3 mt-auto pt-1">
-                  <span className="shrink-0">{th("STATUS:")}</span>
-                  <span className="shrink-0 font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded text-[11px] whitespace-nowrap">{th("ACTIVE")}</span>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Panel 2: Global Financial Summary */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-900/10">
-            <div className="bg-emerald-600 p-1 rounded-full text-white">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
-            </div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-              {effectiveScope === "super_admin"
-                ? "2. " + t(effectiveLang, "lgr.global_summary", "Global Financial Summary")
-                : effectiveScope === "country"
-                  ? "2. " + t(effectiveLang, "lgr.financial_summary", "Financial Summary")
-                  : t(effectiveLang, "lgr.ledger_summary", "Ledger Summary")}
-            </h4>
-          </div>
-          {(() => {
-            const isGlobal = effectiveScope === "super_admin";
-            const ccy = isGlobal ? "USD" : (summary?.displayCurrency || summary?.dominantCurrency || "");
-            const totEntries = summary?.entries ?? displayRows.reduce((a, r) => a + (r.entries || 0), 0);
-            const totCredit = isGlobal ? (summary?.usdCredit ?? 0) : (summary?.credit ?? displayRows.reduce((a, r) => a + (r.credit || 0), 0));
-            const totDebit = isGlobal ? (summary?.usdDebit ?? 0) : (summary?.debit ?? displayRows.reduce((a, r) => a + (r.debit || 0), 0));
-            const totBalance = isGlobal ? (summary?.usdBalance ?? 0) : (summary?.balance ?? displayRows.reduce((a, r) => a + (r.balance || 0), 0));
-            const cLabel = (base: string) => `${base}${ccy ? ` (${ccy})` : ""}`;
-            const debitRow = (
-              <div className="flex justify-between items-center" key="debit">
-                <span className={Number(totDebit) ? "text-rose-600 dark:text-rose-400" : ""}>{cLabel(t(effectiveLang, "lgr.total_debit", "Total Debit"))}</span>
-                <span className={`font-black font-mono ${Number(totDebit) ? "text-rose-600 dark:text-rose-400" : "text-slate-500 dark:text-slate-400"}`}>{fmtNumber(totDebit)}</span>
-              </div>
-            );
-            const creditRow = (
-              <div className="flex justify-between items-center" key="credit">
-                <span className={Number(totCredit) ? "text-emerald-600 dark:text-emerald-400" : ""}>{cLabel(t(effectiveLang, "lgr.total_credit", "Total Credit"))}</span>
-                <span className={`font-black font-mono ${Number(totCredit) ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>{fmtNumber(totCredit)}</span>
-              </div>
-            );
-            return (
-              <div className="p-4 flex flex-col gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-                <div className="flex justify-between items-center">
-                  <span>{isGlobal ? cLabel(t(effectiveLang, "lgr.total_entries", "Total Entries")).replace(` (${ccy})`, "") : t(effectiveLang, "lgr.total_entries", "Total Entries")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{totEntries}</span>
-                </div>
-                {isGlobal ? [debitRow, creditRow] : [creditRow, debitRow]}
-                <div className="flex justify-between items-center pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                  <span className="text-slate-700 dark:text-slate-300 font-bold">{cLabel(isGlobal ? t(effectiveLang, "lgr.net_balance", "Net Balance") : t(effectiveLang, "lgr.balance", "Balance"))}</span>
-                  <span className="font-black text-blue-600 dark:text-blue-400 font-mono text-sm">{fmtNumber(totBalance)}</span>
-                </div>
-                {!isGlobal && summary?.mixedLocalCurrency ? (
-                  <div className="mt-1 rounded bg-amber-50/70 dark:bg-amber-950/30 p-1.5 text-[11px] text-amber-800 dark:text-amber-300 text-center">
-                    {t(effectiveLang, "lgr.mixed_ccy", "Mixed local currencies — USD is the reliable consolidation.")}
-                  </div>
-                ) : null}
-                {displayRows.length === 0 && !loading && (
-                  <div className="mt-1 rounded bg-emerald-50/60 dark:bg-emerald-950/30 p-1.5 text-[11px] text-emerald-800 dark:text-emerald-300 font-medium text-center">
-                    {t(effectiveLang, "lgr.no_entries_range", "No financial entries available for the selected date range.")}
-                  </div>
+          <div className="p-3 overflow-x-auto">
+            <table className="w-full text-[11px]">
+              <thead>
+                <tr className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <th className="text-start font-bold pb-1.5">{effectiveScope === "super_admin" ? t(effectiveLang, "lgr.country", "Country") : t(effectiveLang, "lgr.branch", "Branch")}</th>
+                  <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgen.col_total", "Total")}</th>
+                  <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgen.col_open", "Open")}</th>
+                  <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgen.col_blocked", "Blocked")}</th>
+                  <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgen.col_inprocess", "In process")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {statusByGroup.list.map((g) => (
+                  <tr key={g.key} className="border-t border-slate-100 dark:border-slate-800/70">
+                    <td className="py-1.5 pe-2 font-bold text-slate-800 dark:text-slate-200">
+                      {effectiveScope === "super_admin" ? <span className="me-1">{getFlag(g.label)}</span> : null}
+                      <SavedText value={g.label} lang={effectiveLang} kind="name" />
+                      {g.code ? <span className="block text-[10px] font-mono text-slate-400">{g.code}</span> : null}
+                    </td>
+                    <td className="py-1.5 text-end font-bold text-slate-800 dark:text-slate-200">{g.total}</td>
+                    <td className="py-1.5 text-end font-semibold text-emerald-600 dark:text-emerald-400">{g.open}</td>
+                    <td className="py-1.5 text-end font-semibold text-rose-500">{g.blocked}</td>
+                    <td className="py-1.5 text-end font-semibold text-amber-500">{g.inProcess}</td>
+                  </tr>
+                ))}
+                {statusByGroup.list.length > 1 && (
+                  <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-black">
+                    <td className="py-1.5 pe-2 text-slate-900 dark:text-slate-100">{effectiveScope === "super_admin" ? t(effectiveLang, "lgen.all_countries", "All countries") : t(effectiveLang, "lgen.all_branches", "All branches")}</td>
+                    <td className="py-1.5 text-end text-slate-900 dark:text-slate-100">{statusByGroup.totals.total}</td>
+                    <td className="py-1.5 text-end text-emerald-600 dark:text-emerald-400">{statusByGroup.totals.open}</td>
+                    <td className="py-1.5 text-end text-rose-500">{statusByGroup.totals.blocked}</td>
+                    <td className="py-1.5 text-end text-amber-500">{statusByGroup.totals.inProcess}</td>
+                  </tr>
                 )}
-              </div>
-            );
-          })()}
+                {statusByGroup.list.length === 0 && (
+                  <tr><td colSpan={5} className="py-6 text-center text-slate-400">{t(effectiveLang, "lgr.no_entries_range", "No entries for the selected range.")}</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        {/* Panel 3: Bill Entries Summary */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-purple-50/50 dark:bg-purple-900/10">
-            <div className="bg-purple-600 p-1 rounded-full text-white">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            </div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-purple-800 dark:text-purple-400">
-              {effectiveScope === "super_admin"
-                ? th("3. BILL ENTRIES SUMMARY")
-                : effectiveScope === "country"
-                  ? th("3. ENTRIES SUMMARY")
-                  : th("3. ENTRY STATUS SUMMARY")}
+        {/* Card 2: Branch details + users */}
+        <div className="flex flex-col rounded-xl border-t-4 border-purple-500 border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-purple-50/40 dark:bg-purple-900/10">
+            <h4 className="text-[11px] font-black uppercase tracking-wider text-purple-800 dark:text-purple-300">
+              {t(effectiveLang, "lgen.card_branch_details", "Branch details")}
             </h4>
+            {card2BranchOptions.length > 0 && (
+              <select
+                value={card2Branch?.id ?? ""}
+                onChange={(e) => setCard2BranchId(e.target.value)}
+                className="text-[11px] font-semibold rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 max-w-[150px] truncate"
+              >
+                {card2BranchOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            )}
           </div>
-          <div className="p-4 flex flex-col gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            {effectiveScope === "super_admin" ? (
+          <div className="p-4 text-[11px] flex flex-col gap-2">
+            {card2Branch ? (
               <>
-                <div className="flex justify-between items-center">
-                  <span>{th("TOTAL ENTRIES:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{summary?.entries ?? 0}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("LEDGER POSTINGS:")}</span>
-                  <span className="font-black text-emerald-600 dark:text-emerald-400">{summary?.ledgerPostingsCount ?? 0}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("ROZNAMCHA ENTRIES:")}</span>
-                  <span className="font-black text-blue-600 dark:text-blue-400">{summary?.roznamchaEntriesCount ?? 0}</span>
-                </div>
-                <div className="flex justify-between items-center mt-auto pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                  <span>{th("STATUS:")}</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{th("ACTIVE")}</span>
-                </div>
-              </>
-            ) : effectiveScope === "country" ? (
-              <>
-                <div className="flex justify-between items-center">
-                  <span>{th("TOTAL LEDGER ENTRIES:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{summary?.entries ?? displayRows.length}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("ACTIVE LEDGERS:")}</span>
-                  <span className="font-black text-emerald-600 dark:text-emerald-400">{activeLedgers}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-amber-600">{th("INACTIVE LEDGERS:")}</span>
-                  <span className="font-black text-amber-600">{inactiveLedgers}</span>
-                </div>
+                <div className="flex justify-between gap-3"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgen.branch_code", "Branch Code")}</span><span className="font-black font-mono text-slate-800 dark:text-slate-200">{card2Branch.code || branchDirectory[card2Branch.id]?.code || "—"}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgr.country", "Country")}</span><span className="font-bold text-slate-800 dark:text-slate-200 text-end"><SavedText value={card2Branch.countryName || branchDirectory[card2Branch.id]?.country || "—"} lang={effectiveLang} kind="name" /></span></div>
+                <div className="flex justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgen.branch_users", "Branch Users")}</span><span className="font-black text-slate-800 dark:text-slate-200">{branchDirectory[card2Branch.id]?.userCount ?? "—"}</span></div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 pt-0.5">{t(effectiveLang, "lgen.users", "Users")}</div>
+                {(branchDirectory[card2Branch.id]?.users ?? []).length > 0 ? (
+                  (branchDirectory[card2Branch.id]?.users ?? []).map((u, k) => (
+                    <div key={k} className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 text-[11px] font-black shrink-0">{(u.name || "?").slice(0, 1).toUpperCase()}</span>
+                      <span className="min-w-0"><span className="block font-bold text-slate-800 dark:text-slate-200 truncate"><SavedText value={u.name} lang={effectiveLang} kind="name" /></span><span className="block text-[10px] text-slate-400">{u.role}</span></span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-slate-400">{t(effectiveLang, "lgen.no_users", "No user list available for this branch.")}</div>
+                )}
               </>
             ) : (
-              <>
-                <div className="flex justify-between items-center">
-                  <span>{th("ACTIVE ACCOUNTS:")}</span>
-                  <span className="font-black text-emerald-600 dark:text-emerald-400">{activeLedgers}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-rose-600">{th("INACTIVE ACCOUNTS:")}</span>
-                  <span className="font-black text-rose-600">{inactiveLedgers}</span>
-                </div>
-                <div className="flex justify-between items-center mt-auto pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                  <span>{th("TOTAL ACCOUNTS:")}</span>
-                  <span className="font-bold text-slate-700 dark:text-slate-300">{totalLedgers}</span>
-                </div>
-              </>
-            )}
-            {displayRows.length === 0 && !loading && (
-              <div className="mt-1 rounded bg-purple-50/60 dark:bg-purple-950/30 p-1.5 text-[11px] text-purple-800 dark:text-purple-300 font-medium text-center">
-                {th("NO FINANCIAL ENTRIES AVAILABLE FOR THE SELECTED DATE RANGE.")}
-              </div>
+              <div className="text-slate-400 py-6 text-center">{t(effectiveLang, "lgr.no_entries_range", "No entries for the selected range.")}</div>
             )}
           </div>
         </div>
 
-        {/* Panel 4: All Countries Report */}
-        <div
-          className={cn(
-            "flex flex-col rounded-xl border transition-all duration-200 text-left overflow-hidden h-full",
-            showAllCountries
-              ? "border-orange-500 bg-orange-50/30 shadow-md dark:border-orange-500/50 dark:bg-orange-950/20"
-              : "border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
-          )}
-        >
-          <div className={cn(
-            "flex items-center justify-between px-4 py-3 border-b w-full",
-            showAllCountries
-              ? "border-orange-200 bg-orange-100/50 dark:border-orange-900/50 dark:bg-orange-900/30"
-              : "border-slate-100 bg-orange-50/50 dark:border-slate-800 dark:bg-orange-900/10"
-          )}>
-            <div className="flex items-center gap-2">
-              <div className="bg-orange-600 p-1 rounded-full text-white">
-                <Globe className="h-3.5 w-3.5" />
+        {/* Card 3: Country-wise (USD, super) / Branch-wise (local) total */}
+        {(() => {
+          const isSuper = effectiveScope === "super_admin";
+          const codeByName = new Map(card2BranchOptions.map((b) => [b.name, b.code] as const));
+          const rowsC = isSuper
+            ? countryDashboardData.map((c) => ({ name: c.name, code: null as string | null, credit: c.usdCredit, debit: c.usdDebit, balance: c.usdBalance }))
+            : countryDashboardData.flatMap((c) => Array.from(c.branchData.values())).map((b) => ({ name: b.name, code: codeByName.get(b.name) ?? null, credit: b.credit, debit: b.debit, balance: b.balance }));
+          const ccy = isSuper ? "USD" : (summary?.displayCurrency || summary?.dominantCurrency || "");
+          const tot = rowsC.reduce((a, r) => ({ credit: a.credit + r.credit, debit: a.debit + r.debit, balance: a.balance + r.balance }), { credit: 0, debit: 0, balance: 0 });
+          const badge = `${rowsC.length} ${isSuper ? t(effectiveLang, "lgen.countries", "countries") : t(effectiveLang, "lgen.branches", "branches")}${ccy ? " · " + ccy : ""}`;
+          return (
+            <div className="flex flex-col rounded-xl border-t-4 border-amber-500 border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-amber-50/40 dark:bg-amber-900/10">
+                <h4 className="text-[11px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                  {isSuper ? t(effectiveLang, "lgen.card_countrywise", "Country-wise total") : t(effectiveLang, "lgen.card_branchwise", "Branch-wise total")}
+                </h4>
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">{badge}</span>
               </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-orange-800 dark:text-orange-400">
-                {effectiveScope === "super_admin"
-                  ? th("4. ALL COUNTRIES REPORT")
-                  : effectiveScope === "country"
-                    ? th("4. COUNTRY OVERVIEW")
-                    : th("4. BRANCH SCOPE REPORT")}
-              </h4>
+              <div className="p-3 overflow-x-auto">
+                <table className="w-full text-[11px]">
+                  <thead>
+                    <tr className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      <th className="text-start font-bold pb-1.5">{isSuper ? t(effectiveLang, "lgr.country", "Country") : t(effectiveLang, "lgr.branch", "Branch")}</th>
+                      <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.credit", "Credit")}</th>
+                      <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.debit", "Debit")}</th>
+                      <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.balance", "Balance")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rowsC.map((r, k) => (
+                      <tr key={k} className="border-t border-slate-100 dark:border-slate-800/70">
+                        <td className="py-1.5 pe-2 font-bold text-slate-800 dark:text-slate-200">
+                          {isSuper ? <span className="me-1">{getFlag(r.name)}</span> : null}
+                          <SavedText value={r.name} lang={effectiveLang} kind="name" />
+                          {r.code ? <span className="block text-[10px] font-mono text-slate-400">{r.code}</span> : null}
+                        </td>
+                        <td className="py-1.5 text-end font-semibold text-emerald-600 dark:text-emerald-400">{fmtNumber(r.credit)}</td>
+                        <td className="py-1.5 text-end font-semibold text-rose-500">{fmtNumber(r.debit)}</td>
+                        <td className="py-1.5 text-end font-black text-slate-900 dark:text-slate-100">{fmtNumber(r.balance)}</td>
+                      </tr>
+                    ))}
+                    {rowsC.length > 1 && (
+                      <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-black">
+                        <td className="py-1.5 pe-2 text-slate-900 dark:text-slate-100">{isSuper ? t(effectiveLang, "lgen.all_countries", "All countries") : t(effectiveLang, "lgen.all_branches", "All branches")}</td>
+                        <td className="py-1.5 text-end text-emerald-600 dark:text-emerald-400">{fmtNumber(tot.credit)}</td>
+                        <td className="py-1.5 text-end text-rose-500">{fmtNumber(tot.debit)}</td>
+                        <td className="py-1.5 text-end text-slate-900 dark:text-slate-100">{fmtNumber(tot.balance)}</td>
+                      </tr>
+                    )}
+                    {rowsC.length === 0 && (
+                      <tr><td colSpan={4} className="py-6 text-center text-slate-400">{t(effectiveLang, "lgr.no_entries_range", "No entries for the selected range.")}</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-          <div className="p-4 flex flex-col justify-between flex-1 w-full gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            {effectiveScope === "super_admin" ? (
-              <>
-                <div className="flex justify-between items-center">
-                  <span>{th("ACTIVE COUNTRIES:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{scopeOverview?.totalCountries ?? countryDashboardData.length}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("ACTIVE BRANCHES:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{scopeOverview?.activeBranches ?? "—"}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("ACTIVE USERS:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{scopeOverview?.totalUsers ?? "—"}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("LAST ENTRY DATE:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{formatDateString(summary?.lastEntryDateOverall)}</span>
-                </div>
-                <div className="flex justify-between items-center mt-auto pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllCountries(!showAllCountries)}
-                    className="w-full text-center text-[11px] uppercase font-bold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 py-0.5 hover:underline flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    {showAllCountries ? th("HIDE COUNTRY-WISE REPORT") : th("VIEW COUNTRY-WISE REPORT")} <ChevronRight className="h-3 w-3" />
-                  </button>
-                </div>
-              </>
-            ) : effectiveScope === "country" ? (
-              <>
-                <div className="flex justify-between items-center">
-                  <span>{th("COUNTRY:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{(sessionInfo as any)?.scopes?.summary?.countryName || "—"}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("ACTIVE BRANCHES:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{scopeOverview?.activeBranches ?? "—"}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("ACTIVE USERS:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{scopeOverview?.totalUsers ?? "—"}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("LAST ENTRY DATE:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{formatDateString(summary?.lastEntryDateOverall)}</span>
-                </div>
-                <div className="flex justify-between items-center mt-auto pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllCountries(!showAllCountries)}
-                    className="w-full text-center text-[11px] uppercase font-bold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 py-0.5 hover:underline flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    {showAllCountries ? th("HIDE BRANCH-WISE REPORT") : th("VIEW BRANCH-WISE REPORT")} <ChevronRight className="h-3 w-3" />
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex justify-between items-center">
-                  <span>{th("TOTAL ACCOUNTS:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{accountKindCounts.total}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("ASSET ACCOUNTS:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{accountKindCounts.asset}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("LIABILITY ACCOUNTS:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{accountKindCounts.liability}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{th("OTHER ACCOUNTS:")}</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{accountKindCounts.other}</span>
-                </div>
-                <div className="flex justify-between items-center mt-auto pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                  <span>{th("REPORT VIEW:")}</span>
-                  <span className="font-bold text-slate-700 dark:text-slate-300">{th("BRANCH ONLY")}</span>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+          );
+        })()}
       </div>
-
-      {/* Collapsible Country & Branch Breakdown Accordion */}
-      {showAllCountries && (
-        <div className="border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 shadow-sm overflow-hidden p-4 animate-in fade-in slide-in-from-top-2 duration-200 mb-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {countryDashboardData.map((item) => (
-              <details key={item.name} className="group/card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:shadow-md dark:border-slate-800 dark:bg-slate-900" open>
-                <summary className="cursor-pointer list-none">
-                  <div className="bg-gradient-to-r from-slate-900 to-slate-800 px-4 py-3 text-white flex justify-between items-center">
-                    <span className="font-black tracking-wide text-sm flex items-center gap-2">
-                      <span className="transition-transform group-open/card:rotate-90">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                      </span>
-                      {getFlag(item.name)} {item.name}
-                    </span>
-                    <span className="bg-white/20 text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">{item.entries} {th("ENTRIES")}</span>
-                  </div>
-                  <div className="p-4 space-y-3 bg-white dark:bg-slate-950">
-                    <div className="flex justify-between items-end border-b border-slate-100 dark:border-slate-800 pb-2">
-                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{th("CURRENCY")}</span>
-                      <span className="text-base font-black text-slate-800 dark:text-slate-200">{item.currency}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs font-bold text-slate-500">{th("TOTAL CREDIT")}</span>
-                      <span className="font-black text-emerald-600">{fmtNumber(item.credit)}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs font-bold text-slate-500">{th("TOTAL DEBIT")}</span>
-                      <span className="font-black text-rose-600">{fmtNumber(item.debit)}</span>
-                    </div>
-                    <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <span className="text-xs font-bold text-slate-500 uppercase">{th("BALANCE")}</span>
-                      <span className="text-lg font-black text-slate-900 dark:text-slate-100">{fmtNumber(item.balance)}</span>
-                    </div>
-                    {effectiveScope === "super_admin" ? (
-                      <div className="flex justify-between items-center text-[11px] text-slate-400">
-                        <span className="font-semibold">{t(effectiveLang, "lgr.balance_usd", "Balance (USD)")}</span>
-                        <span className="font-bold font-mono">{fmtNumber(item.usdBalance)}</span>
-                      </div>
-                    ) : null}
-                    <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                      <span className="font-semibold text-slate-500">{item.activeAccounts} {th("ACTIVE ACCOUNTS")}</span>
-                      <span className="font-semibold text-slate-500">{item.branches.size} {th("BRANCHES")}</span>
-                    </div>
-                  </div>
-                </summary>
-
-                {/* Branch Details Expanded Content */}
-                <div className="bg-slate-50 dark:bg-slate-900/50 p-3 border-t border-slate-100 dark:border-slate-800 max-h-[300px] overflow-y-auto space-y-2">
-                  <div className="text-[11px] font-bold uppercase text-slate-500 mb-1 pl-1">{th("BRANCH BREAKDOWN")}</div>
-                  {Array.from(item.branchData.values()).map((b) => (
-                    <div key={b.name} className="bg-white dark:bg-slate-950 rounded-lg p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
-                      <div className="flex justify-between items-center mb-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
-                        <span className="text-[11px] font-black text-slate-800 dark:text-slate-200 uppercase truncate pr-2">{b.name}</span>
-                        <span className="text-[11px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 rounded">{b.entries} {th("ENTRIES")}</span>
-                      </div>
-                      <div className="flex justify-between items-center text-[11px] mb-1">
-                        <span className="font-semibold text-slate-500">{th("CREDIT")}:</span>
-                        <span className="font-bold text-emerald-600">{fmtNumber(b.credit)}</span>
-                      </div>
-                      <div className="flex justify-between items-center text-[11px] mb-1">
-                        <span className="font-semibold text-slate-500">{th("DEBIT")}:</span>
-                        <span className="font-bold text-rose-600">{fmtNumber(b.debit)}</span>
-                      </div>
-                      <div className="flex justify-between items-center text-[11px] pt-1 border-t border-slate-100 dark:border-slate-800">
-                        <span className="font-semibold text-slate-500">{th("BALANCE")}:</span>
-                        <span className="font-bold text-blue-600">{fmtNumber(b.balance)}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Account Details section was moved to header area per user request */}
 
@@ -1759,8 +1569,36 @@ export function LedgerReportView({
               { key: "lastDate", header: t(effectiveLang, "lgr.last_date", "Last Date"), align: "center", render: () => formatDateString(toDate) },
               { key: "countryName", header: t(effectiveLang, "lgr.country", "Country"), render: (r) => r.countryName || "-" },
               { key: "branch", header: t(effectiveLang, "lgr.branch", "Branch"), render: (r) => buildBranchLabel(r) },
-              { key: "accountCode", header: t(effectiveLang, "lgr.account_no", "Account No"), render: (r) => r.accountCode || r.ledgerCode },
+              { key: "accountCode", header: t(effectiveLang, "lgr.account_no", "Account No"), render: (r) => {
+                const st = String((r as any).accountStatus || "").toLowerCase();
+                const dot = st === "active" || st === "open" ? "bg-emerald-500"
+                  : st === "archived" || st === "blocked" || st === "inactive" ? "bg-rose-500"
+                  : st === "pending_approval" || st === "pending" ? "bg-amber-500"
+                  : "bg-slate-300 dark:bg-slate-600";
+                return (
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span className={cn("h-2 w-2 rounded-full shrink-0 no-print", dot)} title={(r as any).accountStatus || ""} aria-hidden />
+                    <span className="font-mono">{r.accountCode || r.ledgerCode}</span>
+                  </span>
+                );
+              } },
               { key: "accountName", header: t(effectiveLang, "lgr.account_name", "Account Name"), render: (r) => <SavedText value={r.accountName || r.ledgerName} lang={effectiveLang} kind="name" /> },
+              { key: "category", header: t(effectiveLang, "lgen.col_category", "Category"), render: (r) => {
+                const c = (r as any).accountCategory;
+                return c ? <bdi dir="auto">{c}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>;
+              } },
+              { key: "accountType", header: t(effectiveLang, "lgen.col_account_type", "Account type"), render: (r) => {
+                const k = (r as any).accountKind;
+                return k ? <bdi dir="auto" className="capitalize">{k}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>;
+              } },
+              { key: "location", header: t(effectiveLang, "lgen.col_location", "Location"), render: (r) => {
+                const loc = [(r as any).cityName, (r as any).stateName].filter(Boolean).join(", ");
+                return loc ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <Globe className="h-3 w-3 shrink-0 no-print" aria-hidden /><bdi dir="auto">{loc}</bdi>
+                  </span>
+                ) : <span className="text-slate-300 dark:text-slate-600">—</span>;
+              } },
               { key: "entries", header: t(effectiveLang, "lgr.entries", "Entries"), align: "right" },
               {
                 key: "credit",
@@ -1828,36 +1666,48 @@ export function LedgerReportView({
                 key: "action",
                 header: t(effectiveLang, "lgr.action", "Action"),
                 align: "center",
-                render: (row) => (
-                  <div className="flex items-center justify-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6 text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 no-print"
-                      title={t(lang, "ledger.view_statement", "View Statement")}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void loadSelectedStatement(row.ledgerId);
-                      }}
-                    >
-                      <Eye className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6 text-slate-400 hover:text-slate-700 hover:bg-slate-200 no-print"
-                      title={t(lang, "ledger.view_ledger", "View Ledger")}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        router.push(`/dashboard/ledger/new?account=${encodeURIComponent(row.accountCode || row.ledgerCode)}`);
-                      }}
-                    >
-                      <Search className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
-                  </div>
-                )
+                render: (row) => {
+                  const phone = String((row as any).accountPhone || "").trim();
+                  const email = String((row as any).accountEmail || "").trim();
+                  const waDigits = phone.replace(/[^0-9]/g, "");
+                  return (
+                    <div className="flex items-center justify-center gap-0.5 no-print" onClick={(e) => e.stopPropagation()}>
+                      {phone ? (
+                        <a href={`tel:${phone}`} title={phone} className="flex h-6 w-6 items-center justify-center rounded text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40" aria-label={t(effectiveLang, "lgen.call", "Call")}>
+                          <Phone className="h-3.5 w-3.5" aria-hidden />
+                        </a>
+                      ) : null}
+                      {waDigits ? (
+                        <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer" title="WhatsApp" className="flex h-6 w-6 items-center justify-center rounded text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40" aria-label="WhatsApp">
+                          <MessageCircle className="h-3.5 w-3.5" aria-hidden />
+                        </a>
+                      ) : null}
+                      {email ? (
+                        <a href={`mailto:${email}`} title={email} className="flex h-6 w-6 items-center justify-center rounded text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40" aria-label={t(effectiveLang, "lgen.email", "Email")}>
+                          <Mail className="h-3.5 w-3.5" aria-hidden />
+                        </a>
+                      ) : null}
+                      <UnifiedActionMenu
+                        ariaLabel={t(effectiveLang, "lgr.action", "Action")}
+                        customItems={[
+                          {
+                            key: "view-report",
+                            label: t(effectiveLang, "lgen.view_report", "View Report"),
+                            variant: "primary",
+                            icon: <Eye className="h-4 w-4" aria-hidden />,
+                            onClick: () => void loadSelectedStatement(row.ledgerId),
+                          },
+                          {
+                            key: "open-ledger",
+                            label: t(effectiveLang, "lgen.open_ledger", "Open Ledger"),
+                            icon: <Search className="h-4 w-4" aria-hidden />,
+                            onClick: () => router.push(`/dashboard/ledger/new?account=${encodeURIComponent(row.accountCode || row.ledgerCode)}`),
+                          },
+                        ]}
+                      />
+                    </div>
+                  );
+                }
               }
             ];
 
@@ -2122,12 +1972,18 @@ function ReportHeader({
 }) {
   const lang = useHeaderLanguage();
   const th = (label: string) => translateHeader(lang, label);
+  const roleTitle =
+    scope === "super_admin"
+      ? t(lang, "lgen.title_super", title || "Ledger General Report")
+      : scope === "country"
+        ? t(lang, "lgen.title_country", "Country Ledger Report")
+        : t(lang, "lgen.title_branch", "Branch Ledger Report");
   const subtitle =
     scope === "super_admin"
-      ? th("View and analyze ledger entries across all countries, branches and users (Super Admin)")
+      ? t(lang, "lgen.subtitle_super", "View and analyze ledger entries across all countries, branches and users (Super Admin)")
       : scope === "country"
-        ? th("View and analyze ledger entries across users and branches in your country")
-        : th("View ledger entries and account activity for your branch, country or statement period.");
+        ? t(lang, "lgen.subtitle_country", "View and analyze ledger entries across users and branches in your country")
+        : t(lang, "lgen.subtitle_branch", "View ledger entries and account activity for your branch, country or statement period.");
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-xs lg:flex-row lg:items-center lg:justify-between">
       <div>
@@ -2138,9 +1994,9 @@ function ReportHeader({
           <ChevronRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-700" aria-hidden />
           <span>{th("Ledgers")}</span>
           <ChevronRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-700" aria-hidden />
-          <span className="text-slate-700 dark:text-slate-300">{title}</span>
+          <span className="text-slate-700 dark:text-slate-300">{roleTitle}</span>
         </nav>
-        <h1 className="text-sm font-black tracking-tight text-foreground">{title}</h1>
+        <h1 className="text-sm font-black tracking-tight text-foreground">{roleTitle}</h1>
         <p className="mt-0.5 text-[11px] text-muted-foreground max-w-xl">{subtitle}</p>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
