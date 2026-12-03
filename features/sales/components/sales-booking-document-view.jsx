@@ -5,7 +5,7 @@ import { Download, FileText, Mail, Printer, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { translateHeader } from "@/lib/i18n/table-headers";
-import { salesPlanLabel } from "./sales-booking-plan-b";
+import { salesPlanLabel, SalesPlanReportNotes } from "./sales-booking-plan-b";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 
 function DocumentSection({ title, children, rows }) {
@@ -180,9 +180,9 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
                 {section("Loading & Shipping Report", [["Loading Country", form.loadingCountry], ["Loading Port", form.loadingPort], ["Loading Date", form.loadingDate], ["Shipping Line", form.shippingLine], ["Vessel Name", form.vesselName], ["Voyage No.", form.voyageNo]])}
                 {section("Goods Summary Report", [["Total Items", goods.length], ["Total Quantity", quantity], ["Total Gross Weight", `${number(total("grossWeight"))} kg`], ["Total Net Weight", `${number(total("netWeight"))} kg`], ["Total Amount", money(originalAmount, sales)], ["Final Amount", money(finalAmount, final)]])}
                 {section("Payment & Settlement Report", [["Payment Type", form.paymentType], ["Advance Percentage", form.advancePercent == null ? null : `${form.advancePercent}%`], ["Advance Amount", money(form.advanceAmount, final)], ["Advance Date", form.advancePaymentDate], ["Final Payment Date", form.paymentDate], ["Remaining Amount", money(order.remaining_amount, final)]])}
-                <DocumentSection title={tr("Final Report / Journal Narration")}><p className="whitespace-pre-wrap break-words p-2">{pad(form.salesReportRemarks || form.orderReportRemarks)}</p></DocumentSection>
+                <DocumentSection title={salesPlanLabel(lang, "Final Sales Remarks")}><p className="whitespace-pre-wrap break-words p-2" dir="auto">{pad(form.salesReportRemarks)}</p></DocumentSection>
               </div>
-              <DocumentSection title={tr("Report / Remarks")}><p className="whitespace-pre-wrap break-words p-2">{[form.loadingReport, form.paymentReport, form.goodsEntryRemarks, form.notifyPartyReport].filter(Boolean).join("\n\n") || "—"}</p></DocumentSection>
+              <DocumentSection title={tr("Report / Remarks")}><SalesPlanReportNotes form={form} lang={lang} className="p-2" empty={<p className="p-2">—</p>} /></DocumentSection>
               <div className="grid grid-cols-2 gap-2">
                 {["Buyer Signature", "Seller Signature & Stamp"].map(label => <DocumentSection key={label} title={tr(label)}><div className="min-h-24 p-2"><p>{tr("Name")} ____________________</p><p className="mt-2">{tr("Date")} ____________________</p></div></DocumentSection>)}
               </div>

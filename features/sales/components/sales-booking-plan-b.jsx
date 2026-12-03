@@ -23,7 +23,7 @@ const labels = {
   "Gross KG per Unit": ["فی یونٹ مجموعی وزن (کلو)", "الوزن الإجمالي لكل وحدة (كجم)", "وزن ناخالص هر واحد (کیلوگرم)", "د هر واحد ټول وزن (کیلوګرام)"],
   "Final Voucher": ["حتمی واؤچر", "القسيمة النهائية", "سند نهایی", "وروستی واوچر"],
   "From Stock": ["اسٹاک سے", "من المخزون", "از موجودی", "له زېرمې څخه"],
-  "Goods Entry Remarks": ["سامان کے اندراج کی تفصیل", "ملاحظات إدخال البضائع", "یادداشت ورود کالا", "د توکو د ثبت یادښتونه"],
+  "Goods Entry Remarks": ["سامان کے اندراج کے ریمارکس", "ملاحظات إدخال البضائع", "یادداشت ورود کالا", "د توکو د ثبت یادښتونه"],
   "Per KG": ["فی کلو", "لكل كيلوجرام", "به‌ازای هر کیلوگرم", "پر کیلوګرام"],
   "Per Unit": ["فی یونٹ", "لكل وحدة", "به‌ازای هر واحد", "پر واحد"],
   "Price Basis": ["قیمت کی بنیاد", "أساس السعر", "مبنای قیمت", "د بیې بنسټ"],
@@ -79,6 +79,29 @@ export function SalesPlanIdentity({ form, lang }) {
   );
 }
 
+const reportNoteLabels = {
+  loadingReport: "Loading Report",
+  paymentReport: "Payment Report",
+  goodsEntryRemarks: "Goods Entry Remarks",
+  orderReportRemarks: "Goods Report",
+  notifyPartyReport: "Notify Party Report",
+};
+
+export function SalesPlanReportNotes({ form, lang, fields = Object.keys(reportNoteLabels), className = "", empty = null }) {
+  const notes = fields.filter(field => typeof form[field] === "string" && form[field].trim());
+  if (!notes.length) return empty;
+  return (
+    <dl className={`space-y-2 text-xs ${className}`}>
+      {notes.map(field => (
+        <div key={field} className="rounded-md border border-current/10 p-2">
+          <dt className="font-bold">{salesPlanLabel(lang, reportNoteLabels[field])}</dt>
+          <dd className="mt-1 whitespace-pre-wrap break-words" dir="auto">{form[field]}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function SalesPlanSummaries({ form, goodsEntries, lang, notes = false }) {
   const tr = label => salesPlanLabel(lang, label);
   const totals = salesBookingTotals(form, goodsEntries);
@@ -86,23 +109,23 @@ export function SalesPlanSummaries({ form, goodsEntries, lang, notes = false }) 
   const amount = map => Array.from(map, ([currency, value]) => `${currency} ${Number(value).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`).join(" · ");
   const rows = list => list.map(([label, value]) => [tr(label), value]);
   const quantity = Array.from(totals.quantity, ([unit, value]) => [number(value), unit].filter(Boolean).join(" ")).join(" · ");
-  const remark = text => notes && text && <p className="mx-3 mb-3 whitespace-pre-wrap break-words rounded-md bg-background/80 p-2 text-xs">{text}</p>;
+  const remarks = (...fields) => notes && <SalesPlanReportNotes form={form} lang={lang} fields={fields} className="mx-3 mb-3" />;
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="sales-plan-summaries">
       <SalesPlanCard title={tr("Loading & Receiving")} Icon={Truck} rows={rows([
         ["Loading Country", form.loadingCountry], ["Loading Port", form.loadingPort || form.salesPortOfLoading], ["Loading Date", form.loadingDate],
         ["Receiving Country", form.receivingCountry || form.receivedCountry], ["Receiving Port", form.receivingPort || form.receivedPort || form.salesPortOfDischarge],
         ["Receiving Date", form.receivingDate || form.receivedDate], ["Ship Type", tr(form.shippingMode || form.shipmentType || "")],
-      ])}>{remark(form.loadingReport)}</SalesPlanCard>
+      ])}>{remarks("loadingReport")}</SalesPlanCard>
       <SalesPlanCard title={tr("Payment Details")} Icon={CreditCard} tone="violet" rows={rows([
         ["Payment Type", tr(form.paymentType || "")], ["Total Sales Amount", amount(totals.original)], ["Final Amount", amount(totals.settlement)],
         ["Exchange Rate", totals.rate.ok && totals.sales !== totals.final ? `${totals.rate.operator === "/" ? "÷" : "×"} ${totals.rate.rate}` : null],
         ["Advance Date", form.advancePaymentDate], ["Final Payment Date", form.paymentDate || form.remainingPaymentDate || form.finalPaymentDate],
-      ])}>{remark(form.paymentReport)}</SalesPlanCard>
+      ])}>{remarks("paymentReport")}</SalesPlanCard>
       <SalesPlanCard title={tr("Goods Summary")} Icon={Package} tone="green" rows={rows([
         ["Total Items", goodsEntries.length], ["Total Qty", quantity], ["Total Net Weight", goodsEntries.length ? `${number(totals.net)} kg` : null],
         ["Total Gross Weight", goodsEntries.length ? `${number(totals.gross)} kg` : null],
-      ])}>{remark(form.goodsEntryRemarks || form.orderReportRemarks)}</SalesPlanCard>
+      ])}>{remarks("goodsEntryRemarks", "orderReportRemarks")}</SalesPlanCard>
     </div>
   );
 }
