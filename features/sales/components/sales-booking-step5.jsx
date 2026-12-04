@@ -9,7 +9,7 @@ import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { SalesBookingDocumentView } from "./sales-booking-document-view";
 import { SalesBookingGoodsReport } from "./sales-booking-goods-report";
-import { salesPlanLabel, SalesPlanIdentity, SalesPlanSummaries, SalesPlanTransferEvidence } from "./sales-booking-plan-b";
+import { salesPlanLabel, SalesPlanIdentity, SalesPlanReportNotes, SalesPlanSummaries, SalesPlanTransferEvidence } from "./sales-booking-plan-b";
 import { salesBookingReadiness, salesBookingTotals } from "@/lib/sales/plan-b";
 import { SalesBookingTransferReport, isHalfPostedSalesTransfer } from "./sales-booking-transfer-report";
 import { SalesBookingContract } from "./sales-booking-contract";
@@ -157,6 +157,7 @@ export function SalesBookingStep5({
         <SalesPlanIdentity form={form} lang={lang} />
         <SalesBookingGoodsReport form={form} goodsEntries={goodsEntries} lang={lang} showSummary={false} showPriceBasis showOrigin />
         <SalesPlanSummaries form={form} goodsEntries={goodsEntries} lang={lang} notes />
+        <SalesPlanReportNotes form={form} lang={lang} fields={["notifyPartyReport"]} />
         <div className="min-w-0 rounded-lg border bg-card p-3 text-xs">
           <h4 className="font-bold">{tUi(lang, "pbrep.journal_narration", "Journal Report / Narration")}</h4>
           <p className="mt-1 whitespace-pre-wrap break-words">{form.salesReportRemarks || form.remarks || "—"}</p>
