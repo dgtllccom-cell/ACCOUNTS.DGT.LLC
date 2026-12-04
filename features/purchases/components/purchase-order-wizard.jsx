@@ -3401,7 +3401,9 @@ export function PurchaseOrderWizard({
       title: "Purchase Booking Order",
       subtitle: "DGT Accounts Purchase Registry",
       purchaseData: reportData,
-      autoPrint
+      autoPrint,
+      paginateInPreview: true,
+      presentation: "purchase-booking-wizard"
     });
   };
 

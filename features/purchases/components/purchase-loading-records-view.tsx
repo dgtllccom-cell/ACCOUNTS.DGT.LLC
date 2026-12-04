@@ -1,5 +1,8 @@
 "use client";
 
+import { LoadingPartiesFields } from "@/components/erp/loading-parties";
+import type { LoadingParties } from "@/lib/sales/loading-workflow";
+
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -252,6 +255,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
   const [newLoadingQuantity, setNewLoadingQuantity] = useState("");
   const [newLoadingDate, setNewLoadingDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [newLoadingNote, setNewLoadingNote] = useState("");
+  const [parties, setParties] = useState<Partial<LoadingParties>>({});
   const [originCountry, setOriginCountry] = useState("");
   const [goodsName, setGoodsName] = useState("");
   const [hsCode, setHsCode] = useState("0000");
@@ -528,6 +532,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
     setVesselName(h.report_payload?.vesselName || h.carrier_name || "");
     setNewLoadingQuantity(String(h.report_payload?.loadedQuantity ?? h.loaded_quantity ?? h.loadedQuantity ?? ""));
     setNewLoadingNote(h.remarks || "");
+    setParties(h.report_payload?.parties ?? {});
     setOriginCountry(h.report_payload?.originCountry || "");
     setGoodsName(h.report_payload?.goodsName || "");
     setHsCode(h.report_payload?.hsCode || "0000");
@@ -817,6 +822,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
           destinationText: [receivingCountryState, receivingPortState].filter(Boolean).join(" / ") || null,
           lotName: allotName || null,
           reportPayload: {
+            parties,
             sourceRecordId: record.id,
             sourceLoadingRecordNo: record.loading_record_no,
             entryCount: 1,
@@ -986,6 +992,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                setTransportMode(dTransportMode);
                setNewLoadingQuantity("");
                setNewLoadingNote("");
+               setParties({});
             }
             setShowNewLoading((value) => !value);
           }} className="h-8 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
@@ -1704,6 +1711,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                         </div>
                       </div>
 
+                      <LoadingPartiesFields value={parties} tt={tt} onChange={setParties}/>
                       <div className="mt-auto pt-4 pb-20 sm:pb-0 flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800">
                         <Button type="button" variant="outline" onClick={() => setFormStep(1)} className="rounded-full h-9 px-4 text-xs font-bold">
                           {tt("plr.back", "Back")}

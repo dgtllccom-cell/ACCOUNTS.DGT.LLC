@@ -9,7 +9,7 @@ import { loadingProgress, loadingValues, type LoadedLine, type LoadingOrder, typ
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { loadSalesLoadingPages, type LoadingRegisterData, type LoadingRegisterOrder } from "@/lib/sales/loading-pagination";
 import { SalesLoadingEntry, type LoadingText } from "./sales-loading-entry";
-import { SalesLoadingParties } from "./sales-loading-parties";
+import { LoadingPartiesFields } from "@/components/erp/loading-parties";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
 
 type ViewOrder = LoadingRegisterOrder;
@@ -258,7 +258,7 @@ function Dialog({ title, children, onClose, tt }: { title: string; children: Rea
 }
 function ReceiveRecord({ source, record, tt, canLoad, onSaved }: { source: SalesLoadingSource; record: LoadingRecord; tt: LoadingText; canLoad: boolean; onSaved: () => void }) {
   const [parties, setParties] = useState<Partial<LoadingParties>>({
-    notifyParty: record.details.notifyParty, consignee: record.details.consignee, shipper: record.details.shipper,
+    notifyParty: record.details.notifyParty, notifyPartyCompanyId: record.details.notifyPartyCompanyId, consignee: record.details.consignee, shipper: record.details.shipper,
   });
   const [partiesChanged, setPartiesChanged] = useState(false);
   const [receivedDate, setDate] = useState(record.received_date?.slice(0, 10) || "");
@@ -275,12 +275,12 @@ function ReceiveRecord({ source, record, tt, canLoad, onSaved }: { source: Sales
     } catch { setError(true); } finally { setSaving(false); }
   }
   return <div className="space-y-2 rounded-lg border p-3 dark:border-slate-700"><strong>{entryNo(record)} · {record.container_number}</strong><p className="text-xs">{dateText(record.loading_date)} · {record.container_type}</p><ul className="space-y-1 text-sm">{record.goods.map(g => <li key={g.line}>{g.goods} · {g.lot || "–"} · {number(g.quantity)} {g.unit}</li>)}</ul>
-    {source === "booking" && <form className="space-y-2" onSubmit={event => void save(event, true)}>
+    <form className="space-y-2" onSubmit={event => void save(event, true)}>
       <fieldset disabled={saving} className="space-y-2">
-        <SalesLoadingParties value={parties} tt={tt} onChange={canLoad ? value => { setParties(value); setPartiesChanged(true); } : undefined}/>
+        <LoadingPartiesFields value={parties} tt={tt} onChange={canLoad ? value => { setParties(value); setPartiesChanged(true); } : undefined}/>
         {partiesChanged && <button className={blue}>{tt("common.save", "Save")} {tt("plrf.tab_parties", "Parties")}</button>}
       </fieldset>
-    </form>}
+    </form>
     {error && <p className="text-sm text-rose-700" role="alert">{tt("sales_loading.save_error", "Could not save loading. Check the fields and try again.")}</p>}
     {canLoad ? <form className="space-y-2" onSubmit={event => void save(event)}>
       <div className="grid gap-2 sm:grid-cols-3"><label className="grid gap-1 text-xs">{tt("sales_loading.received_date", "Actual Received Date")}<input type="date" className={selectClass} value={receivedDate} min={dateText(record.loading_date)} onChange={e => setDate(e.target.value)}/></label><label className="grid gap-1 text-xs">{tt("sales_loading.received_country", "Receiving Country")}<input className={selectClass} value={receivedCountry} maxLength={160} onChange={e => setCountry(e.target.value)}/></label><label className="grid gap-1 text-xs">{tt("sales_loading.received_port", "Receiving Port")}<input className={selectClass} value={receivedPort} maxLength={160} onChange={e => setPort(e.target.value)}/></label></div>

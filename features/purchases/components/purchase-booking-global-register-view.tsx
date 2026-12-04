@@ -1309,29 +1309,9 @@ export function PurchaseBookingGlobalRegisterView({
 
                       {/* 10. Payment / Status: Consolidated */}
                       <td className="py-2 px-2.5 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
-                        {/* Payment mode badge — amber when pending transfer, blue when transferred */}
-                        <div className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold border ${
-                          isTransferred
-                            ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
-                            : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
-                        }`}>
-                          <span className="font-extrabold">{pAction.mode}</span>
-                          <span className="opacity-60">—</span>
-                          <span>{pAction.terms}</span>
-                        </div>
-                        {/* Transfer badge */}
-                        <div className="mt-1">
-                          {isTransferred ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-950 text-white border border-slate-800 dark:bg-white dark:text-slate-950 dark:border-slate-200 shadow-2xs">
-                              <CheckCircle2 className="h-2.5 w-2.5 text-emerald-400 dark:text-emerald-600" />
-                              <span>{tr("pb_register.status_transferred")}</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 shadow-2xs">
-                              <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-                              <span>{tr("pb_register.transfer_badge")}</span>
-                            </span>
-                          )}
+                        <div className="text-[11px] font-semibold leading-tight">{pAction.mode}</div>
+                        <div className={`mt-0.5 text-[10px] font-medium leading-tight ${isTransferred ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+                          {isTransferred ? tr("pb_register.status_transferred") : tr("pb_register.transfer_badge")}
                         </div>
                       </td>
 

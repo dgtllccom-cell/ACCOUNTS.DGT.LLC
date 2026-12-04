@@ -30,7 +30,8 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
       try {
         const res = await fetch("/api/erp/purchases/loading-records");
         const json = await res.json();
-        const found = json.data?.find((r: any) => r.id === recordId);
+        const rows = json.data?.records ?? json.data;
+        const found = Array.isArray(rows) ? rows.find((r: any) => r.id === recordId) : undefined;
         setRecord(found);
       } catch (e) {
         console.error("Error fetching record:", e);
@@ -87,6 +88,7 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
     };
   });
   
+  const parties = record.report_payload?.parties ?? {};
   const loadingSlipData = {
     companyName: (record as any).country_branches?.branding_company_name || (record as any).city_branches?.branding_company_name || "",
     companyLogoUrl: (record as any).country_branches?.branding_logo_url || (record as any).city_branches?.branding_logo_url || null,
@@ -98,11 +100,11 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
     invoiceDate: new Date(record.created_at).toLocaleDateString(),
     referenceNo: record.purchase_order_no || "-",
     referenceDate: form.purchaseDate || form.bookingDate || "-",
-    exporterName: supplierName,
-    exporterAddress: form.supplierDetails || poData.accountDetail || "-",
-    consigneeName: (record as any).country_branches?.branding_company_name || (record as any).city_branches?.branding_company_name || "",
-    consigneeAddress: (record.country_branches?.name || "") + " " + (record.city_branches?.name || ""),
-    notifyParty: "SAME AS CONSIGNEE",
+    exporterName: parties.shipper || supplierName,
+    exporterAddress: parties.shipper ? "" : form.supplierDetails || poData.accountDetail || "-",
+    consigneeName: parties.consignee || (record as any).country_branches?.branding_company_name || (record as any).city_branches?.branding_company_name || "",
+    consigneeAddress: parties.consignee ? "" : [record.country_branches?.name, record.city_branches?.name].filter(Boolean).join(" "),
+    notifyParty: parties.notifyParty || form.notifyPartyName || "—",
     originCountry: form.loadingCountry || form.originCountry || "-",
     destinationCountry: form.receivedCountry || "-",
     portOfLoading: form.portOfLoading || "-",
