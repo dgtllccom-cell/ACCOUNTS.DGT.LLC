@@ -128,8 +128,12 @@ export function LoadingSlipViewer({ data, onClose }: LoadingSlipViewerProps) {
         </div>
       </div>
 
-      {/* Preview Area */}
-      <div className="flex-1 overflow-auto bg-slate-200 p-8 flex justify-center no-print">
+      {/* Preview Area — must NOT carry `no-print`: it wraps `.print-area`, and
+          `display:none` on this ancestor would hide the slip from the print output
+          (an ancestor's display:none wins over a descendant's visibility:visible).
+          The print CSS already hides this wrapper via `body * { visibility:hidden }`,
+          so the grey preview background never prints anyway. */}
+      <div className="flex-1 overflow-auto bg-slate-200 p-8 flex justify-center">
         {/* A4 Container */}
         <div 
           className="print-area bg-white shadow-xl flex flex-col mx-auto text-sm border-2 border-black"
