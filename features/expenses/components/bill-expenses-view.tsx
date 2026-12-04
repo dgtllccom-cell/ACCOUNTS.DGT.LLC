@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
@@ -20,6 +20,8 @@ import { formatCurrencyTotals, type CurrencyTotal } from "@/lib/finance/currency
 import { calculateExpenseLine, type TaxMode } from "@/lib/finance/expense-line-calculator";
 import { BillDrilldownView } from "@/features/expenses/components/bill-drilldown-view";
 import { ExpensesInvoicePrint } from "@/components/reports/expenses-invoice-print";
+import { PurchaseExpenseAddFlow } from "@/features/expenses/components/purchase-expense-add-flow";
+import { PurchaseBillExpensesModal, PurchaseLinkedBillsTable, type PurchaseLinkedBill } from "@/features/expenses/components/purchase-expense-linked-bills";
 
 type SourceModule =
   | "purchase_booking"
@@ -42,6 +44,7 @@ type BillRow = {
   partyName: string | null;
   partyAccountNo: string | null;
   currency: string | null;
+  functionalCurrency?: string | null;
   originalBillAmount: number;
   expenseTotal: number;
   expenseCount: number;
@@ -123,6 +126,27 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
 
   const [expensesBills, setExpensesBills] = useState<any[]>([]);
 
+  // Purchase Expenses — Bill Flow: expense bills linked to each purchase bill, the Add-Expense flow and the bill summary.
+  const purchaseMode = section === "purchase";
+  const [linkedBills, setLinkedBills] = useState<Record<string, PurchaseLinkedBill[]>>({});
+  const [addFlowFor, setAddFlowFor] = useState<BillRow | null>(null);
+  const [summaryFor, setSummaryFor] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedParam] = useState(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("saved") || ""));
+  const loadLinkedBills = useCallback(async (ids: string[]) => {
+    if (!purchaseMode || ids.length === 0) { setLinkedBills({}); return; }
+    try {
+      const res = await fetch(`/api/erp/bill-expenses/purchase-expense-bills?billExpenseIds=${ids.slice(0, 500).join(",")}`);
+      const j = await res.json();
+      const map: Record<string, PurchaseLinkedBill[]> = {};
+      for (const b of (j?.ok ? j.data.rows : []) as PurchaseLinkedBill[]) (map[b.billExpenseId] ||= []).push(b);
+      setLinkedBills(map);
+    } catch {
+      setLinkedBills({});
+    }
+  }, [purchaseMode]);
+  const linkedTotal = useCallback((id: string) => (linkedBills[id] || []).reduce((a, b) => a + (Number(b.grandTotal) || 0), 0), [linkedBills]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -138,6 +162,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
         const j = await res.json();
         if (j.ok) {
           setRows(j.data.rows || []);
+          void loadLinkedBills((j.data.rows || []).map((r: BillRow) => r.id));
           setSummary(j.data.summary || null);
           setCanChooseSection(Boolean(j.data.canChooseSection));
         }
@@ -157,7 +182,15 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
     } finally {
       setLoading(false);
     }
-  }, [moduleTab, statusFilter, search, section, sectionModules, sectionFilter, linkedSourceId]);
+  }, [moduleTab, statusFilter, search, section, sectionModules, sectionFilter, linkedSourceId, loadLinkedBills]);
+
+  // Back from the bill page (?saved=<purchase bill>): open that bill's expense summary with a "Bill saved" notice.
+  useEffect(() => {
+    if (!savedParam || summaryFor || !rows.some((r) => r.id === savedParam)) return;
+    setSummaryFor(savedParam);
+    setSavedNotice(true);
+    try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignore */ }
+  }, [savedParam, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleViewGeneralBill = useCallback(async (b: any) => {
     try {
@@ -767,16 +800,23 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                     </tr>
                   ) : (
                     rows.map((r) => (
-                      <BillExpenseRow
-                        key={r.id}
-                        r={r}
-                        s={s}
-                        moduleLabel={moduleLabel}
-                        statusLabel={statusLabel}
-                        onViewReport={() => setReportBillId(r.id)}
-                        onView={() => { setOpenId(r.id); setOpenFocusForm(false); }}
-                        onAdd={() => { setOpenId(r.id); setOpenFocusForm(true); }}
-                      />
+                      <Fragment key={r.id}>
+                        <BillExpenseRow
+                          r={r}
+                          s={s}
+                          moduleLabel={moduleLabel}
+                          statusLabel={statusLabel}
+                          purchaseMode={purchaseMode}
+                          linkedTotal={linkedTotal(r.id)}
+                          onViewReport={() => setReportBillId(r.id)}
+                          onView={() => { setOpenId(r.id); setOpenFocusForm(false); }}
+                          onAdd={() => (purchaseMode ? setAddFlowFor(r) : (setOpenId(r.id), setOpenFocusForm(true)))}
+                          onPrint={() => { setSavedNotice(false); setSummaryFor(r.id); }}
+                        />
+                        {purchaseMode && (linkedBills[r.id]?.length ?? 0) > 0 && (
+                          <PurchaseLinkedBillsTable bill={r} bills={linkedBills[r.id]} colSpan={10} lang={lang} />
+                        )}
+                      </Fragment>
                     ))
                   )}
                 </tbody>
@@ -803,6 +843,23 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           focusForm={openFocusForm}
           onClose={() => setOpenId(null)}
           onChanged={load}
+        />
+      )}
+
+      {addFlowFor && (
+        <PurchaseExpenseAddFlow billExpenseId={addFlowFor.id} billNo={addFlowFor.billNo} lang={lang} onClose={() => setAddFlowFor(null)} />
+      )}
+
+      {summaryFor && rows.find((r) => r.id === summaryFor) && (
+        <PurchaseBillExpensesModal
+          bill={rows.find((r) => r.id === summaryFor)!}
+          bills={linkedBills[summaryFor] || []}
+          lang={lang}
+          scopeLabel={`${roleLabel} · ${scopeArea}`}
+          savedNotice={savedNotice}
+          onClose={() => { setSummaryFor(null); setSavedNotice(false); }}
+          onAddBill={() => { const r = rows.find((x) => x.id === summaryFor) || null; setSummaryFor(null); setAddFlowFor(r); }}
+          onChanged={() => { setSavedNotice(false); void loadLinkedBills(rows.map((r) => r.id)); }}
         />
       )}
 
@@ -853,7 +910,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
 
 /* ── Register row: matches the ExpensesBillRow pattern (Eye + MoreHorizontal menu) ── */
 function BillExpenseRow({
-  r, s, moduleLabel, statusLabel, onViewReport, onView, onAdd
+  r, s, moduleLabel, statusLabel, onViewReport, onView, onAdd, purchaseMode = false, linkedTotal = 0, onPrint
 }: {
   r: BillRow;
   s: ReturnType<typeof useErpScreen>;
@@ -862,6 +919,9 @@ function BillExpenseRow({
   onViewReport: () => void;
   onView: () => void;
   onAdd: () => void;
+  purchaseMode?: boolean;
+  linkedTotal?: number;
+  onPrint?: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -893,7 +953,7 @@ function BillExpenseRow({
         {money(r.originalBillAmount)}
       </td>
       <td className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
-        {money(r.expenseTotal)}
+        {money(r.expenseTotal + linkedTotal)}
         {r.expenseCount > 0 && <span className="ml-1 text-[11px] font-normal text-slate-400">({r.expenseCount})</span>}
       </td>
       <td className="px-4 py-3 text-center">
@@ -909,6 +969,11 @@ function BillExpenseRow({
       </td>
       <td className="relative px-4 py-3 text-center">
         <div className="flex items-center justify-center gap-1.5" ref={ref}>
+          {purchaseMode && r.eligibility === "active" && (
+            <Button size="sm" className="h-7 gap-1 bg-blue-600 px-2.5 text-xs font-semibold text-white hover:bg-blue-700" onClick={onAdd} data-testid="pexp-add-expense">
+              <Plus className="h-3.5 w-3.5" /> {s.t("add_expense", "Add Expense")}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -950,6 +1015,11 @@ function BillExpenseRow({
                 {r.eligibility === "active" && (
                   <button className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800" onClick={() => { setMenuOpen(false); onAdd(); }}>
                     <Plus className="h-4 w-4" /> {s.t("add_expense", "Add Expense")}
+                  </button>
+                )}
+                {purchaseMode && onPrint && (
+                  <button className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800" onClick={() => { setMenuOpen(false); onPrint(); }}>
+                    <Printer className="h-4 w-4" /> {s.t("print", "Print")}
                   </button>
                 )}
               </div>
