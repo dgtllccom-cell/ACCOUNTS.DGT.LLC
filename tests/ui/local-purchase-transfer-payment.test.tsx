@@ -36,12 +36,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 // The review modal re-renders its whole bill after each post; under a loaded test run that can take just over
 // 5 s (a CI failure at 5294 ms), so the waits after a post allow more time. The assertions are unchanged.
+// Role queries use { hidden: true }: the default accessibility check calls getComputedStyle on every element, which is what made
+// these tests stall for seconds on a loaded runner (the view itself renders in ~100 ms and makes 2 fetches).
 const WAIT = { timeout: 10000 };
 const mount = () => render(<LocalPurchaseTransferPaymentView session={{ isSuperAdmin: true }} />);
 async function openQueued() {
   state.highlight = "queued";
   mount();
-  return await screen.findByRole("dialog", {}, WAIT);
+  return await screen.findByRole("dialog", { hidden: true }, WAIT);
 }
 
 // each test chains several 5 s waits (WAIT); the whole test needs room for them on a loaded CI runner
@@ -55,13 +57,13 @@ describe("Transfer Payment review", { timeout: 20000 }, () => {
   });
   it("opens the transferred bill, requires review, and posts it only once", async () => {
     const modal = within(await openQueued());
-    const post = modal.getByRole("button", { name: "Transfer & Post" }) as HTMLButtonElement;
+    const post = modal.getByRole("button", { hidden: true, name: "Transfer & Post" }) as HTMLButtonElement;
     expect(post.disabled).toBe(true);
-    fireEvent.click(modal.getByRole("checkbox"));
+    fireEvent.click(modal.getByRole("checkbox", { hidden: true }));
     fireEvent.click(post);
     fireEvent.click(post);
     await modal.findByText("Posted to Business Roznamcha and Ledgers", {}, WAIT);
-    expect(modal.queryByRole("button", { name: "Transfer & Post" })).toBeNull();
+    expect(modal.queryByRole("button", { hidden: true, name: "Transfer & Post" })).toBeNull();
     const posts = fetchMock.mock.calls.filter(([, options]) => options?.method === "POST");
     expect(posts).toHaveLength(1);
     expect(JSON.parse(posts[0][1]!.body as string)).toEqual({ purchaseId: "queued", reviewed: true });
@@ -71,21 +73,21 @@ describe("Transfer Payment review", { timeout: 20000 }, () => {
       ? { ok: false, json: async () => ({ ok: false, error: { message: "Ledger unavailable" } }) }
       : { ok: true, json: async () => ({ ok: true, data: { purchases: records } }) });
     const modal = within(await openQueued());
-    fireEvent.click(modal.getByRole("checkbox"));
-    fireEvent.click(modal.getByRole("button", { name: "Transfer & Post" }));
-    expect(await modal.findByRole("alert", {}, WAIT)).toHaveProperty("textContent", "Ledger unavailable");
-    await waitFor(() => expect((modal.getByRole("button", { name: "Transfer & Post" }) as HTMLButtonElement).disabled).toBe(false), WAIT);
+    fireEvent.click(modal.getByRole("checkbox", { hidden: true }));
+    fireEvent.click(modal.getByRole("button", { hidden: true, name: "Transfer & Post" }));
+    expect(await modal.findByRole("alert", { hidden: true }, WAIT)).toHaveProperty("textContent", "Ledger unavailable");
+    await waitFor(() => expect((modal.getByRole("button", { hidden: true, name: "Transfer & Post" }) as HTMLButtonElement).disabled).toBe(false), WAIT);
   });
   it("does not offer financial posting for a historical posted bill", async () => {
     state.highlight = "old"; mount();
-    const modal = within(await screen.findByRole("dialog", {}, WAIT));
-    expect(modal.queryByRole("checkbox")).toBeNull();
+    const modal = within(await screen.findByRole("dialog", { hidden: true }, WAIT));
+    expect(modal.queryByRole("checkbox", { hidden: true })).toBeNull();
     expect(modal.getByText("Posted to Business Roznamcha and Ledgers")).toBeTruthy();
   });
   for (const lang of ["en", "ur", "ar", "fa", "ps"]) it(`renders review controls in ${lang} with its direction`, async () => {
     state.lang = lang;
     const modalElement = await openQueued();
-    expect(within(modalElement).getByRole("button", { name: t(lang as any, "lp.queue_post", "Transfer & Post") })).toBeTruthy();
+    expect(within(modalElement).getByRole("button", { hidden: true, name: t(lang as any, "lp.queue_post", "Transfer & Post") })).toBeTruthy();
     expect(document.querySelector(`[dir="${lang === "en" ? "ltr" : "rtl"}"]`)).toBeTruthy();
   });
 });
