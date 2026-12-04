@@ -20,13 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
-import { apiGet } from "@/lib/api/client";
+import { apiGet, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
 import {
   ArrowLeft, Save, Printer, ChevronRight, ChevronLeft, Package, Users, Receipt,
-  Truck, Wallet, FileText, Plus, MoreVertical, Mic
+  Truck, Wallet, FileText, Plus, MoreVertical, Mic, CheckCircle2, Loader2, AlertTriangle
 } from "lucide-react";
 
 type AccountRow = {
@@ -63,6 +63,43 @@ type GoodsItem = {
   taxPct: number;
   dutyName?: string;
   dutyPct: number;
+  // real sellable-stock lot refs — drive the server-side stock deduction on transfer
+  lotNo?: string;
+  lotId?: string | null;
+  stockSource?: string;
+  availableQty?: number;
+  warehouseId?: string | null;
+  countryId?: string | null;
+};
+
+/** A sellable stock lot (local purchase or warehouse balance) offered in Step 2. */
+type StockLot = {
+  id: string;
+  lotNo: string;
+  lotId: string | null;
+  source: string;
+  goodsId: string | null;
+  name: string;
+  brand?: string;
+  size?: string;
+  hsCode?: string;
+  warehouse?: string;
+  warehouseId?: string | null;
+  countryId?: string | null;
+  available: number;
+  unit: string;
+  coursePrice: number;
+};
+
+/** Server posting result — voucher / Rojnamcha / serials generated on transfer. */
+type PostedResult = {
+  salesOrderNo?: string;
+  voucherNo?: string;
+  superAdminSerial?: string;
+  countrySerial?: string;
+  branchSerial?: string;
+  debitSerial?: string;
+  creditSerial?: string;
 };
 
 type SessionInfo = {
@@ -97,7 +134,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
 
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
-  const [goods, setGoods] = useState<Array<{ id: string; name: string; hsCode?: string; lot?: string; brand?: string; size?: string; warehouse?: string; stock?: number; unit?: string }>>([]);
+  const [goods, setGoods] = useState<StockLot[]>([]);
   const [taxes, setTaxes] = useState<Array<{ id: string; name: string; pct: number }>>([]);
 
   const [step, setStep] = useState(1);
@@ -163,14 +200,32 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
         })));
       } catch { /* ignore */ }
       try {
-        const res = await apiGet<any>("/api/erp/goods?limit=500");
-        const rows = (res?.goods ?? res?.data?.goods ?? res?.items ?? []) as any[];
-        if (active) setGoods(rows.map((g) => ({
-          id: g.id, name: g.name || g.product_name || "", hsCode: g.hs_code || g.hsCode || "",
-          lot: g.lot_name || g.lot || "", brand: g.brand || "", size: g.size || "",
-          warehouse: g.warehouse_name || g.warehouse || "", stock: Number(g.available_stock ?? g.stock ?? 0) || 0,
-          unit: g.unit || "kg",
-        })));
+        // Real sellable stock only — local purchases first, then warehouse balances.
+        // Each lot carries the id the server needs to DEDUCT the stock on transfer.
+        const mapLot = (l: any, source: string): StockLot => ({
+          id: String(l.lotId || l.id || l.lotNo),
+          lotNo: l.lotNo || "",
+          lotId: l.lotId ?? l.id ?? null,
+          source,
+          goodsId: l.goodsId ?? null,
+          name: l.goodsName || "",
+          brand: l.brand || "",
+          size: l.size || "",
+          hsCode: l.hsCode || "",
+          warehouse: l.warehouseName || l.location || "",
+          warehouseId: l.warehouseId ?? null,
+          countryId: l.countryId ?? null,
+          available: Number(l.remainingQty ?? l.availableQty ?? 0) || 0,
+          unit: l.qtyName || "kg",
+          coursePrice: Number(l.coursePrice ?? 0) || 0,
+        });
+        const [localRes, whRes] = await Promise.all([
+          apiGet<any>("/api/erp/sales/available-lots?source=local&limit=500").catch(() => null),
+          apiGet<any>("/api/erp/sales/available-lots?source=warehouse&limit=500").catch(() => null),
+        ]);
+        const localLots = ((localRes?.lots ?? localRes?.data?.lots ?? []) as any[]).map((l) => mapLot(l, "local"));
+        const whLots = ((whRes?.lots ?? whRes?.data?.lots ?? []) as any[]).map((l) => mapLot(l, "warehouse"));
+        if (active) setGoods([...localLots, ...whLots].filter((l) => l.available > 0));
       } catch { /* ignore */ }
       try {
         const res = await apiGet<any>("/api/erp/master-data/taxes?limit=200");
@@ -204,7 +259,10 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
       })), [accounts]);
 
   const goodsOptions: SearchSelectOption[] = useMemo(() =>
-    goods.map((g) => ({ value: g.id, label: `${g.name}${g.brand ? " · " + g.brand : ""}${g.hsCode ? " · HS " + g.hsCode : ""}` })), [goods]);
+    goods.map((g) => ({
+      value: g.id,
+      label: `${g.name}${g.brand ? " · " + g.brand : ""}${g.lotNo ? " · " + g.lotNo : ""} · ${tt("ls.avail", "avail")} ${fmt(g.available)} ${g.unit}`,
+    })), [goods, tt]);
 
   // ---- amounts (local currency) ----
   const totals = useMemo(() => {
@@ -230,16 +288,24 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
 
   function addItem() {
     if (!draft.goodsId || !draft.name) return;
+    const lot = goods.find((x) => x.id === draft.goodsId) || null;
+    const qty = Number(draft.qty) || 0;
+    const avail = lot?.available ?? draft.availableQty ?? Number.POSITIVE_INFINITY;
+    if (!(qty > 0)) { setItemError(tt("ls.err_qty", "Enter a quantity greater than zero.")); return; }
+    if (qty > avail) { setItemError(tt("ls.err_overstock", "Quantity exceeds available stock ({n}).").replace("{n}", fmt(avail))); return; }
+    setItemError("");
     const it: GoodsItem = {
       key: `${Date.now()}`,
-      goodsId: draft.goodsId || null,
+      goodsId: lot?.goodsId ?? null,
       name: draft.name || "",
       brand: draft.brand, size: draft.size, hsCode: draft.hsCode, lot: draft.lot, warehouse: draft.warehouse,
-      qty: Number(draft.qty) || 0, unit: draft.unit || "kg",
+      qty, unit: draft.unit || "kg",
       grossKg: Number(draft.grossKg) || 0, netKg: Number(draft.netKg) || 0,
       unitPrice: Number(draft.unitPrice) || 0, freight: Number(draft.freight) || 0,
       taxName: taxOn ? draft.taxName : undefined, taxPct: taxOn ? Number(draft.taxPct) || 0 : 0,
       dutyName: dutyOn ? draft.dutyName : undefined, dutyPct: dutyOn ? Number(draft.dutyPct) || 0 : 0,
+      lotNo: draft.lotNo, lotId: draft.lotId ?? null, stockSource: draft.stockSource,
+      availableQty: draft.availableQty, warehouseId: draft.warehouseId ?? null, countryId: draft.countryId ?? null,
     };
     setItems((prev) => [...prev, it]);
     setDraft({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, unitPrice: 0, freight: 0, taxPct: 0, dutyPct: 0 });
@@ -249,10 +315,114 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
   function pickGoods(id: string) {
     const g = goods.find((x) => x.id === id);
     if (!g) { setDraft((d) => ({ ...d, goodsId: id })); return; }
-    setDraft((d) => ({ ...d, goodsId: id, name: g.name, brand: g.brand, size: g.size, hsCode: g.hsCode, lot: g.lot, warehouse: g.warehouse, unit: g.unit || "kg" }));
+    setItemError("");
+    setDraft((d) => ({
+      ...d, goodsId: id, name: g.name, brand: g.brand, size: g.size, hsCode: g.hsCode,
+      lot: g.lotNo, warehouse: g.warehouse, unit: g.unit || "kg",
+      unitPrice: g.coursePrice || d.unitPrice || 0,
+      lotNo: g.lotNo, lotId: g.lotId, stockSource: g.source,
+      availableQty: g.available, warehouseId: g.warehouseId, countryId: g.countryId,
+    }));
   }
 
-  const postDisabled = !billReport.trim() || items.length === 0 || !customerAcc || !salesAcc;
+  // ─── server posting (Dr customer / Cr sales) ───────────────────────────────
+  const [itemError, setItemError] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [postError, setPostError] = useState("");
+  const [draftSavedNo, setDraftSavedNo] = useState("");
+  const [posted, setPosted] = useState<PostedResult | null>(null);
+
+  const langForApi = (["en", "ur", "ar", "fa", "ps"].includes(lang) ? lang : "en") as "en" | "ur" | "ar" | "fa" | "ps";
+
+  const buildFormData = useCallback(() => {
+    const goodsEntries = items.map((it, i) => ({
+      rowNo: i + 1, goodsId: it.goodsId, goodsName: it.name, productName: it.name,
+      brand: it.brand || "", size: it.size || "", hsCode: it.hsCode || "",
+      qtyNo: it.qty, quantity: it.qty, qtyName: it.unit, unit: it.unit,
+      grossWeight: it.grossKg, netWeight: it.netKg,
+      coursePrice: it.unitPrice, rateLocal: it.unitPrice, rateOriginal: it.unitPrice, freight: it.freight,
+      totalAmount: lineSubtotal(it), totalOriginal: lineSubtotal(it), totalLocal: lineFinal(it), finalAmount: lineFinal(it),
+      isTaxable: (it.taxPct || 0) > 0, vatRate: it.taxPct || 0, taxName: it.taxName || "",
+      dutyName: it.dutyName || "", dutyPct: it.dutyPct || 0,
+      // real sellable-stock lot refs → the server DEDUCTS this stock on transfer
+      stockLotNo: it.lotNo || "", lotNo: it.lotNo || "", selectedLotId: it.lotId || null,
+      stockSource: it.stockSource || "", saleSource: it.stockSource || "", warehouseId: it.warehouseId || null,
+    }));
+    return {
+      form: {
+        saleSource: "local", saleMode: "local",
+        customerAccountNo: customerAcc?.accountCode || "", customerAccountName: customerAcc?.accountName || "",
+        customerAccountId: customerAcc?.id || null, customerAccountLedgerId: customerAcc?.id || null,
+        salesAccountNo: salesAcc?.accountCode || "", salesAccountName: salesAcc?.accountName || "",
+        salesAccountId: salesAcc?.id || null, salesAccountLedgerId: salesAcc?.id || null,
+        paymentType: paymentCondition, paymentCondition, payBy,
+        deliveryType, deliveryDate, deliverTo, costPaidBy,
+        creditDays, creditFrom, creditToDate, advancePercent: advancePct, advanceAmount, remainingAmount,
+        brokerUsed: brokerYes, broker: brokerYes ? (brokerAcc?.accountName || "") : "",
+        brokerAccountNo: brokerYes ? (brokerAcc?.accountCode || "") : "",
+        remarks, billReport, goodsName: items.map((i) => i.name).join(", "),
+      },
+      goodsEntries,
+      totals: { grandFinal: totals.grand, grandPrimaryFinal: totals.grand, subtotal: totals.sub, tax: totals.tax, duty: totals.duty, totalNet: totals.netKg, totalGross: totals.grossKg },
+      reports: { delivery: deliveryReport, payment: paymentReport, goods: goodsReport, bill: billReport },
+      saleSource: "local", saleMode: "local",
+    };
+  }, [items, customerAcc, salesAcc, paymentCondition, payBy, deliveryType, deliveryDate, deliverTo, costPaidBy, creditDays, creditFrom, creditToDate, advancePct, advanceAmount, remainingAmount, brokerYes, brokerAcc, remarks, billReport, totals, deliveryReport, paymentReport, goodsReport]);
+
+  const buildOrderPayload = useCallback((forPost: boolean) => ({
+    customerAccountId: customerAcc?.id || undefined,
+    customerName: customerAcc?.accountName || undefined,
+    accountNumber: customerAcc?.accountCode || undefined,
+    quantity: totals.qty, totalWeight: totals.netKg,
+    currencyCode: branchCurrency, exchangeRate: 1,
+    orderTotal: totals.grand, totalGoodsOriginal: totals.grand, totalGoodsLocal: totals.grand, totalGoodsUsd: 0,
+    paidAmount: 0, remainingAmount: totals.grand,
+    salesStatus: forPost ? "confirmed" : "draft",
+    paymentStatus: "pending", deliveryStatus: "pending",
+    productSummary: items.map((i) => i.name).join(", ") || undefined,
+    formData: buildFormData(),
+    originalLanguage: langForApi,
+  }), [customerAcc, totals, branchCurrency, items, buildFormData, langForApi]);
+
+  const postDisabled = !billReport.trim() || items.length === 0 || !customerAcc || !salesAcc || posting || Boolean(posted);
+
+  async function saveDraft() {
+    if (!customerAcc || !salesAcc || items.length === 0) { setPostError(tt("ls.err_incomplete", "Select customer, sales account and at least one item first.")); return; }
+    setSavingDraft(true); setPostError(""); setDraftSavedNo("");
+    try {
+      const res = await apiPost<any>("/api/erp/sales/orders", buildOrderPayload(false));
+      setDraftSavedNo(res?.salesOrderNo || res?.data?.salesOrderNo || tt("ls.saved", "Saved"));
+    } catch (e: any) {
+      setPostError(e?.message || tt("ls.err_save", "Could not save the draft."));
+    } finally { setSavingDraft(false); }
+  }
+
+  async function postTransfer() {
+    if (postDisabled) return;
+    setPosting(true); setPostError("");
+    try {
+      const created = await apiPost<any>("/api/erp/sales/orders", buildOrderPayload(true));
+      const id = created?.salesOrderId || created?.data?.salesOrderId;
+      const soNo = created?.salesOrderNo || created?.data?.salesOrderNo;
+      if (!id) throw new Error(tt("ls.err_no_id", "The booking could not be created."));
+      const tr = await apiPost<any>(`/api/erp/sales/orders/${id}/transfer`, { source: "local", remarks });
+      const v = (tr?.transferVerification || tr?.data?.transferVerification || {}) as any;
+      const sc = (v?.scopeSerials || {}) as any;
+      const voucherScope = sc?.voucher || sc?.debit || {};
+      setPosted({
+        salesOrderNo: soNo,
+        voucherNo: v?.voucherNo,
+        superAdminSerial: voucherScope?.superAdmin || undefined,
+        countrySerial: voucherScope?.country || undefined,
+        branchSerial: voucherScope?.cityBranch || voucherScope?.mainBranch || undefined,
+        debitSerial: v?.debitSerial,
+        creditSerial: v?.creditSerial,
+      });
+    } catch (e: any) {
+      setPostError(e?.message || tt("ls.err_post", "Posting failed — nothing was posted."));
+    } finally { setPosting(false); }
+  }
 
   const AUTO = tt("ls.auto_on_save", "Auto on save");
 
@@ -273,11 +443,15 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
             <h1 className="text-base font-black text-slate-900 dark:text-white truncate">{tt("ls.title", "Local Sales · Sales Booking Order")}</h1>
             <p className="text-[11px] font-medium text-slate-400">{AUTO} · {branchName}</p>
           </div>
-          <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-black uppercase text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">{tt("ls.draft", "Draft")}</span>
+          {posted
+            ? <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{tt("ls.posted", "Posted")}</span>
+            : <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-black uppercase text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">{tt("ls.draft", "Draft")}</span>}
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5"><Save className="h-3.5 w-3.5" />{tt("ls.save_draft", "Save draft")}</Button>
+          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted)}>
+            {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{tt("ls.save_draft", "Save draft")}
+          </Button>
           <Button variant="outline" size="sm" className="h-8 gap-1.5"><Printer className="h-3.5 w-3.5" />{tt("ls.print", "Print")}</Button>
         </div>
       </div>
@@ -457,6 +631,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
                 </div>
               )}
               <Button type="button" onClick={addItem} className="w-full gap-1.5"><Plus className="h-4 w-4" />{tt("ls.add_item", "Add item")}</Button>
+              {itemError && <p className="flex items-center gap-1 text-[11px] font-semibold text-rose-600"><AlertTriangle className="h-3.5 w-3.5" />{itemError}</p>}
             </div>
           )}
 
@@ -467,17 +642,35 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
               <textarea value={billReport} onChange={(e) => setBillReport(e.target.value)} rows={2}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
                 placeholder={tt("ls.bill_report_ph", "Write the bill report…")} />
-              <Button type="button" disabled={postDisabled} className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">
-                {tt("ls.post_transfer", "Post (Dr customer / Cr sales)")}
+              <Button type="button" onClick={postTransfer} disabled={postDisabled} className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">
+                {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                {posted ? tt("ls.posted_done", "Posted to ledger") : tt("ls.post_transfer", "Post (Dr customer / Cr sales)")}
               </Button>
-              {postDisabled && <p className="text-[10px] text-amber-600">{tt("ls.post_disabled", "Posting is enabled once goods, accounts and the bill report are complete. (Server posting is a follow-up.)")}</p>}
+              {!posted && !posting && (!billReport.trim() || items.length === 0 || !customerAcc || !salesAcc) && (
+                <p className="text-[10px] text-amber-600">{tt("ls.post_disabled", "Posting is enabled once goods, accounts and the bill report are complete.")}</p>
+              )}
+              {postError && <p className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{postError}</p>}
+              {draftSavedNo && !posted && <p className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" />{tt("ls.draft_saved", "Draft saved")}: {draftSavedNo}</p>}
+              {posted && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                  <div className="flex items-center gap-1.5 font-black"><CheckCircle2 className="h-4 w-4" />{tt("ls.posted_title", "Posted — Dr customer / Cr sales")}</div>
+                  <div className="mt-1 space-y-0.5 font-semibold">
+                    {posted.salesOrderNo && <div>{tt("ls.booking_no", "Booking no.")}: {posted.salesOrderNo}</div>}
+                    {posted.voucherNo && <div>{tt("ls.voucher_no", "Voucher / Rojnamcha no.")}: {posted.voucherNo}</div>}
+                    {posted.superAdminSerial && <div>{tt("ls.sa_serial", "Super Admin serial")}: {posted.superAdminSerial}</div>}
+                    {posted.countrySerial && <div>{tt("ls.country_serial", "Country serial")}: {posted.countrySerial}</div>}
+                    {posted.branchSerial && <div>{tt("ls.branch_serial", "Branch serial")}: {posted.branchSerial}</div>}
+                  </div>
+                  <p className="mt-1 text-[10px] text-emerald-700/80 dark:text-emerald-300/70">{tt("ls.posted_locked", "This booking is locked. Only a Super Admin can edit or delete it (which reverses and re-posts the ledger).")}</p>
+                </div>
+              )}
             </div>
           )}
 
           {/* nav */}
           <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             <Button variant="outline" size="sm" disabled={step === 1} onClick={() => setStep((s) => Math.max(1, s - 1))} className="gap-1.5"><ChevronLeft className="h-4 w-4" />{tt("ls.back", "Back")}</Button>
-            <Button variant="outline" size="sm" className="gap-1.5"><Save className="h-4 w-4" />{tt("ls.save", "Save")}</Button>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted)}>{savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{tt("ls.save", "Save")}</Button>
             <Button size="sm" disabled={step === 3} onClick={() => setStep((s) => Math.min(3, s + 1))} className="gap-1.5">{tt("ls.next", "Next")}<ChevronRight className="h-4 w-4" /></Button>
           </div>
         </div>
@@ -487,7 +680,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Bill details */}
             <Card color="blue" title={tt("ls.bill_details", "Bill details")}>
-              <KV k={tt("ls.booking_no", "Booking no.")} v={AUTO} />
+              <KV k={tt("ls.booking_no", "Booking no.")} v={posted?.salesOrderNo || AUTO} />
               <KV k={tt("ls.booking_date", "Booking date")} v={bookingDate} />
               <KV k={tt("ls.delivery_date", "Delivery date")} v={deliveryDate} />
               <KV k={tt("ls.delivery_type", "Delivery type")} v={tt(`ls.dt_${deliveryType === "warehouse_transfer" ? "warehouse" : deliveryType}`, deliveryType)} />
@@ -590,7 +783,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
               )}
               {/* Dr/Cr ledger preview */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="mb-2 text-sm font-black text-slate-900 dark:text-slate-100">{tt("ls.ledger_report", "Ledger report (Dr / Cr)")} <span className="text-[11px] font-semibold text-slate-400">· {AUTO}</span></div>
+                <div className="mb-2 text-sm font-black text-slate-900 dark:text-slate-100">{tt("ls.ledger_report", "Ledger report (Dr / Cr)")} <span className="text-[11px] font-semibold text-slate-400">· {posted?.voucherNo || AUTO}</span></div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-[11px]">
                     <thead>
@@ -608,7 +801,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
                         <td className="py-1.5">1</td>
                         <td className="py-1.5 font-mono">{customerAcc?.accountCode || AUTO}</td>
                         <td className="py-1.5 font-bold">{customerAcc?.accountName || AUTO}</td>
-                        <td className="py-1.5 text-slate-400">{AUTO}</td>
+                        <td className="py-1.5 text-slate-400">{posted?.debitSerial || AUTO}</td>
                         <td className="py-1.5 text-end font-black text-rose-600">{branchCurrency} {fmt(totals.grand)}</td>
                         <td className="py-1.5 text-end">—</td>
                       </tr>
@@ -616,7 +809,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
                         <td className="py-1.5">2</td>
                         <td className="py-1.5 font-mono">{salesAcc?.accountCode || AUTO}</td>
                         <td className="py-1.5 font-bold">{salesAcc?.accountName || AUTO}</td>
-                        <td className="py-1.5 text-slate-400">{AUTO}</td>
+                        <td className="py-1.5 text-slate-400">{posted?.creditSerial || AUTO}</td>
                         <td className="py-1.5 text-end">—</td>
                         <td className="py-1.5 text-end font-black text-emerald-600">{branchCurrency} {fmt(totals.grand)}</td>
                       </tr>

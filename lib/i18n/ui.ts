@@ -748,6 +748,23 @@ export type UiKey =
   | "ls.phone_email"
   | "ls.post_disabled"
   | "ls.post_transfer"
+  | "ls.avail"
+  | "ls.posted"
+  | "ls.err_qty"
+  | "ls.err_overstock"
+  | "ls.err_incomplete"
+  | "ls.err_save"
+  | "ls.err_no_id"
+  | "ls.err_post"
+  | "ls.saved"
+  | "ls.draft_saved"
+  | "ls.posted_done"
+  | "ls.posted_title"
+  | "ls.voucher_no"
+  | "ls.sa_serial"
+  | "ls.country_serial"
+  | "ls.branch_serial"
+  | "ls.posted_locked"
   | "ls.posting_rule"
   | "ls.print"
   | "ls.qty"
@@ -20836,6 +20853,23 @@ const en: Dict = {
   "ls.phone_email": "Phone · email",
   "ls.post_disabled": "Posting is enabled once goods, accounts and the bill report are complete. (Server posting is a follow-up.)",
   "ls.post_transfer": "Post (Dr customer / Cr sales)",
+  "ls.avail": "avail",
+  "ls.posted": "Posted",
+  "ls.err_qty": "Enter a quantity greater than zero.",
+  "ls.err_overstock": "Quantity exceeds available stock ({n}).",
+  "ls.err_incomplete": "Select customer, sales account and at least one item first.",
+  "ls.err_save": "Could not save the draft.",
+  "ls.err_no_id": "The booking could not be created.",
+  "ls.err_post": "Posting failed — nothing was posted.",
+  "ls.saved": "Saved",
+  "ls.draft_saved": "Draft saved",
+  "ls.posted_done": "Posted to ledger",
+  "ls.posted_title": "Posted — Dr customer / Cr sales",
+  "ls.voucher_no": "Voucher / Rojnamcha no.",
+  "ls.sa_serial": "Super Admin serial",
+  "ls.country_serial": "Country serial",
+  "ls.branch_serial": "Branch serial",
+  "ls.posted_locked": "This booking is locked. Only a Super Admin can edit or delete it (which reverses and re-posts the ledger).",
   "ls.posting_rule": "Posting rule: Dr customer account / Cr sales account. The server generates the voucher, Rojnamcha no. and all serials on transfer.",
   "ls.print": "Print",
   "ls.qty": "Quantity",
@@ -49539,6 +49573,23 @@ const ur: Dict = {
   "ls.phone_email": "فون · ای میل",
   "ls.post_disabled": "پوسٹنگ تب فعال ہوگی جب سامان، اکاؤنٹس اور بل رپورٹ مکمل ہوں۔ (سرور پوسٹنگ بعد میں ہوگی۔)",
   "ls.post_transfer": "پوسٹ (Dr کسٹمر / Cr سیلز)",
+  "ls.avail": "دستیاب",
+  "ls.posted": "پوسٹ شدہ",
+  "ls.err_qty": "صفر سے زیادہ مقدار درج کریں۔",
+  "ls.err_overstock": "مقدار دستیاب اسٹاک ({n}) سے زیادہ ہے۔",
+  "ls.err_incomplete": "پہلے کسٹمر، سیلز اکاؤنٹ اور کم از کم ایک آئٹم منتخب کریں۔",
+  "ls.err_save": "ڈرافٹ محفوظ نہیں ہو سکا۔",
+  "ls.err_no_id": "بکنگ نہیں بن سکی۔",
+  "ls.err_post": "پوسٹنگ ناکام — کچھ پوسٹ نہیں ہوا۔",
+  "ls.saved": "محفوظ",
+  "ls.draft_saved": "ڈرافٹ محفوظ ہو گیا",
+  "ls.posted_done": "لیجر میں پوسٹ ہو گیا",
+  "ls.posted_title": "پوسٹ ہو گیا — Dr کسٹمر / Cr سیلز",
+  "ls.voucher_no": "واؤچر / روزنامچہ نمبر",
+  "ls.sa_serial": "سپر ایڈمن سیریل",
+  "ls.country_serial": "ملک سیریل",
+  "ls.branch_serial": "برانچ سیریل",
+  "ls.posted_locked": "یہ بکنگ لاک ہے۔ صرف سپر ایڈمن اسے ایڈٹ یا ڈیلیٹ کر سکتا ہے (جو لیجر کو ریورس کر کے دوبارہ پوسٹ کرتا ہے)۔",
   "ls.posting_rule": "پوسٹنگ اصول: Dr کسٹمر اکاؤنٹ / Cr سیلز اکاؤنٹ۔ سرور منتقلی پر واؤچر، روزنامچہ نمبر اور تمام سیریلز بناتا ہے۔",
   "ls.remaining_pay_date": "باقی رقم کی ادائیگی کی تاریخ",
   "ls.remarks_ph": "ادائیگی شرائط، انوائس نوٹ، ڈیلیوری ہدایت…",
@@ -77842,6 +77893,23 @@ const ar: Dict = {
   "ls.phone_email": "الهاتف · البريد",
   "ls.post_disabled": "يُفعّل الترحيل عند اكتمال البضائع والحسابات وتقرير الفاتورة. (ترحيل الخادم لاحقًا.)",
   "ls.post_transfer": "ترحيل (مدين العميل / دائن المبيعات)",
+  "ls.avail": "متاح",
+  "ls.posted": "تم الترحيل",
+  "ls.err_qty": "أدخل كمية أكبر من صفر.",
+  "ls.err_overstock": "الكمية تتجاوز المخزون المتاح ({n}).",
+  "ls.err_incomplete": "اختر العميل وحساب المبيعات وعنصرًا واحدًا على الأقل أولًا.",
+  "ls.err_save": "تعذّر حفظ المسودة.",
+  "ls.err_no_id": "تعذّر إنشاء الحجز.",
+  "ls.err_post": "فشل الترحيل — لم يتم ترحيل أي شيء.",
+  "ls.saved": "تم الحفظ",
+  "ls.draft_saved": "تم حفظ المسودة",
+  "ls.posted_done": "تم الترحيل إلى الدفتر",
+  "ls.posted_title": "تم الترحيل — مدين العميل / دائن المبيعات",
+  "ls.voucher_no": "رقم السند / الروزنامة",
+  "ls.sa_serial": "التسلسل الإداري الأعلى",
+  "ls.country_serial": "تسلسل الدولة",
+  "ls.branch_serial": "تسلسل الفرع",
+  "ls.posted_locked": "هذا الحجز مقفل. يمكن للمسؤول الأعلى فقط تعديله أو حذفه (مما يعكس القيد ويعيد ترحيله).",
   "ls.posting_rule": "قاعدة الترحيل: مدين حساب العميل / دائن حساب المبيعات. يُنشئ الخادم السند ورقم الروزنامة وكل الأرقام التسلسلية عند التحويل.",
   "ls.remaining_pay_date": "تاريخ دفع المبلغ المتبقي",
   "ls.remarks_ph": "شروط الدفع، ملاحظة الفاتورة، تعليمات التسليم…",
@@ -106135,6 +106203,23 @@ const fa: Dict = {
   "ls.phone_email": "تلفن · ایمیل",
   "ls.post_disabled": "ثبت پس از تکمیل کالاها، حساب‌ها و گزارش صورتحساب فعال می‌شود. (ثبت سرور بعداً.)",
   "ls.post_transfer": "ثبت (بدهکار مشتری / بستانکار فروش)",
+  "ls.avail": "موجود",
+  "ls.posted": "ثبت‌شده",
+  "ls.err_qty": "مقداری بیشتر از صفر وارد کنید.",
+  "ls.err_overstock": "مقدار از موجودی موجود ({n}) بیشتر است.",
+  "ls.err_incomplete": "ابتدا مشتری، حساب فروش و حداقل یک قلم را انتخاب کنید.",
+  "ls.err_save": "پیش‌نویس ذخیره نشد.",
+  "ls.err_no_id": "رزرو ایجاد نشد.",
+  "ls.err_post": "ثبت ناموفق بود — چیزی ثبت نشد.",
+  "ls.saved": "ذخیره شد",
+  "ls.draft_saved": "پیش‌نویس ذخیره شد",
+  "ls.posted_done": "در دفتر ثبت شد",
+  "ls.posted_title": "ثبت شد — بدهکار مشتری / بستانکار فروش",
+  "ls.voucher_no": "شماره سند / روزنامه",
+  "ls.sa_serial": "سریال سوپرادمین",
+  "ls.country_serial": "سریال کشور",
+  "ls.branch_serial": "سریال شعبه",
+  "ls.posted_locked": "این رزرو قفل است. فقط سوپرادمین می‌تواند آن را ویرایش یا حذف کند (که دفتر را برمی‌گرداند و دوباره ثبت می‌کند).",
   "ls.posting_rule": "قاعده ثبت: بدهکار حساب مشتری / بستانکار حساب فروش. سرور هنگام انتقال سند، شماره روزنامه و همه سریال‌ها را تولید می‌کند.",
   "ls.remaining_pay_date": "تاریخ پرداخت باقی‌مانده",
   "ls.remarks_ph": "شرایط پرداخت، یادداشت فاکتور، دستور تحویل…",
@@ -134466,6 +134551,23 @@ const ps: Dict = {
   "ls.phone_email": "تلیفون · بریښنالیک",
   "ls.post_disabled": "پوسټ کول هغه وخت فعالیږي چې توکي، حسابونه او د بیل راپور بشپړ شي. (د سرور پوسټ وروسته.)",
   "ls.post_transfer": "پوسټ (Dr پیرودونکی / Cr پلور)",
+  "ls.avail": "شته",
+  "ls.posted": "پوسټ شوی",
+  "ls.err_qty": "له صفر څخه ډیر مقدار دننه کړئ.",
+  "ls.err_overstock": "مقدار د موجود سټاک ({n}) څخه ډیر دی.",
+  "ls.err_incomplete": "لومړی پیرودونکی، د پلور حساب او لږترلږه یو توکی وټاکئ.",
+  "ls.err_save": "مسوده خوندي نشوه.",
+  "ls.err_no_id": "بکونه رامنځته نشوه.",
+  "ls.err_post": "پوسټ ناکام شو — هیڅ شی پوسټ نشو.",
+  "ls.saved": "خوندي شو",
+  "ls.draft_saved": "مسوده خوندي شوه",
+  "ls.posted_done": "په لېجر کې پوسټ شو",
+  "ls.posted_title": "پوسټ شو — Dr پیرودونکی / Cr پلور",
+  "ls.voucher_no": "د واؤچر / روزنامچې شمیره",
+  "ls.sa_serial": "د سوپر اډمین سریال",
+  "ls.country_serial": "د هیواد سریال",
+  "ls.branch_serial": "د څانګې سریال",
+  "ls.posted_locked": "دا بکونه تړل شوې ده. یوازې سوپر اډمین یې کولی شي سمه یا ړنګه کړي (چې لېجر بیرته راګرځوي او بیا یې پوسټ کوي).",
   "ls.posting_rule": "د پوسټ قاعده: Dr د پیرودونکي حساب / Cr د پلور حساب. سرور د لېږد پر مهال واؤچر، د روزنامچې شمېره او ټول سریالونه جوړوي.",
   "ls.remaining_pay_date": "د پاتې مبلغ د ورکړې نېټه",
   "ls.remarks_ph": "د ورکړې شرایط، د انوائس یادښت، د لېږد لارښوونه…",
