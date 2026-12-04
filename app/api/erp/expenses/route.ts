@@ -11,6 +11,7 @@ import { requireConfiguredTax, resolveBranchExpenseContext } from "@/lib/finance
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { ApiClientError } from "@/lib/api/response";
 import { z, ZodError } from "zod";
+import { PURCHASE_EXPENSE_KINDS, assertPurchaseExpenseLink } from "@/lib/finance/purchase-expense-bill";
 
 const expensesBillLineSchema = z.object({
   rowSerial: z.number(),
@@ -40,7 +41,10 @@ const expensesBillPayloadSchema = z.object({
     billTitle: z.string(),
     referenceNo: z.string().nullable().optional(),
     debitLedgerId: z.string().uuid().nullable().optional(),
-    creditLedgerId: z.string().uuid().nullable().optional()
+    creditLedgerId: z.string().uuid().nullable().optional(),
+    // Purchase Expenses — Bill Flow: the purchase bill (bill_expenses register row) this expense bill is raised against
+    billExpenseId: z.string().uuid().nullable().optional(),
+    expenseKind: z.enum(PURCHASE_EXPENSE_KINDS).nullable().optional()
   }),
   entries: z.array(expensesBillLineSchema).min(1)
 });
@@ -125,6 +129,11 @@ export async function POST(req: NextRequest) {
       sql.begin(async (tx: any) => {
         // Base currency + country come from configuration, never from the client.
         const ctx = await resolveBranchExpenseContext(tx, header.branch);
+        // A purchase-linked bill must point at an active purchase bill of the SAME branch (never widened by the client).
+        const linkedBillExpenseId = header.billExpenseId
+          ? await assertPurchaseExpenseLink(tx, session, header.billExpenseId, header.branch)
+          : null;
+        const expenseKind = linkedBillExpenseId ? header.expenseKind ?? "other" : null;
 
         const calculated = [] as Array<ReturnType<typeof calculateExpenseLine> & { row: (typeof entries)[number]; taxCode: string | null }>;
         for (const row of entries) {
@@ -173,7 +182,10 @@ export async function POST(req: NextRequest) {
             update public.expenses_bills set
               branch_id = ${header.branch}::uuid, bill_date = ${header.billDate}, bill_mode = ${header.billMode}, bill_title = ${header.billTitle},
               reference_no = ${header.referenceNo || null}, debit_ledger_id = ${header.debitLedgerId || null}, credit_ledger_id = ${header.creditLedgerId || null},
-              base_currency = ${ctx.baseCurrency}, updated_at = now()
+              base_currency = ${ctx.baseCurrency},
+              bill_expense_id = coalesce(${linkedBillExpenseId}::uuid, bill_expense_id),
+              expense_kind = coalesce(${expenseKind}::text, expense_kind),
+              updated_at = now()
             where id = ${billId}::uuid`;
           await tx`delete from public.expenses_bill_lines where bill_id = ${billId}::uuid`;
         } else {
@@ -184,9 +196,9 @@ export async function POST(req: NextRequest) {
             serialNo = String(s.serial);
           }
           const [h] = await tx`
-            insert into public.expenses_bills (serial_no, branch_id, bill_date, bill_mode, bill_title, reference_no, debit_ledger_id, credit_ledger_id, base_currency, created_at, created_by)
+            insert into public.expenses_bills (serial_no, branch_id, bill_date, bill_mode, bill_title, reference_no, debit_ledger_id, credit_ledger_id, base_currency, bill_expense_id, expense_kind, created_at, created_by)
             values (${serialNo}, ${header.branch}::uuid, ${header.billDate}, ${header.billMode}, ${header.billTitle}, ${header.referenceNo || null},
-                    ${header.debitLedgerId || null}, ${header.creditLedgerId || null}, ${ctx.baseCurrency}, now(), ${session.userId || null})
+                    ${header.debitLedgerId || null}, ${header.creditLedgerId || null}, ${ctx.baseCurrency}, ${linkedBillExpenseId}::uuid, ${expenseKind}, now(), ${session.userId || null})
             returning id`;
           billId = h.id as string;
           createdNewHeader = true;
