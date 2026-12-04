@@ -9019,6 +9019,17 @@ export type UiKey =
   | "bexp.report_title"
   | "bexp.summary_bills"
   | "bexp.summary_title"
+  | "bexp.role_super"
+  | "bexp.role_country"
+  | "bexp.role_branch"
+  | "bexp.role_user"
+  | "bexp.all_countries"
+  | "bexp.your_scope"
+  | "bexp.branch_user_details"
+  | "bexp.detail_role"
+  | "bexp.detail_branch"
+  | "bexp.detail_user"
+  | "bexp.scope_note"
   | "bexp.summary_total_bills"
   | "bexp.summary_completed"
   | "bexp.summary_remaining"
@@ -27940,6 +27951,17 @@ const en: Dict = {
   "bexp.report_title": "Bill Expenses Register",
   "bexp.summary_bills": "Bills",
   "bexp.summary_title": "Summary",
+  "bexp.role_super": "Super Admin",
+  "bexp.role_country": "Country Admin",
+  "bexp.role_branch": "Branch Admin",
+  "bexp.role_user": "User",
+  "bexp.all_countries": "All countries",
+  "bexp.your_scope": "Your scope",
+  "bexp.branch_user_details": "Branch & user details",
+  "bexp.detail_role": "Role",
+  "bexp.detail_branch": "Branch",
+  "bexp.detail_user": "User",
+  "bexp.scope_note": "You see only your own country/branch bills. Amounts stay in each bill's own currency.",
   "bexp.summary_total_bills": "Total bills",
   "bexp.summary_completed": "Completed",
   "bexp.summary_remaining": "Remaining",
@@ -71316,6 +71338,17 @@ const ur: Dict = {
   "bexp.exp_type_clearing": "کسٹمز کلیئرنگ ایجنٹ",
   "bexp.exp_type_shipping": "شیپپینگ لینی",
   "bexp.exp_type_other": "وثر",
+  "bexp.role_super": "سپر ایڈمن",
+  "bexp.role_country": "ملک ایڈمن",
+  "bexp.role_branch": "برانچ ایڈمن",
+  "bexp.role_user": "صارف",
+  "bexp.all_countries": "تمام ممالک",
+  "bexp.your_scope": "آپ کا دائرہ",
+  "bexp.branch_user_details": "برانچ اور صارف کی تفصیلات",
+  "bexp.detail_role": "کردار",
+  "bexp.detail_branch": "برانچ",
+  "bexp.detail_user": "صارف",
+  "bexp.scope_note": "آپ کو صرف اپنے ملک/برانچ کے بل نظر آتے ہیں۔ رقوم ہر بل کی اپنی کرنسی میں رہتی ہیں۔",
 };
 
 const ar: Dict = {
@@ -99686,6 +99719,17 @@ const ar: Dict = {
   "bexp.exp_type_clearing": "مخلص جمركي",
   "bexp.exp_type_shipping": "شیببینج لینی",
   "bexp.exp_type_other": "وثر",
+  "bexp.role_super": "المسؤول الأعلى",
+  "bexp.role_country": "مسؤول الدولة",
+  "bexp.role_branch": "مسؤول الفرع",
+  "bexp.role_user": "مستخدم",
+  "bexp.all_countries": "جميع الدول",
+  "bexp.your_scope": "نطاقك",
+  "bexp.branch_user_details": "تفاصيل الفرع والمستخدم",
+  "bexp.detail_role": "الدور",
+  "bexp.detail_branch": "الفرع",
+  "bexp.detail_user": "المستخدم",
+  "bexp.scope_note": "ترى فواتير دولتك/فرعك فقط. تبقى المبالغ بعملة كل فاتورة.",
 };
 
 const fa: Dict = {
@@ -128055,6 +128099,17 @@ const fa: Dict = {
   "bexp.exp_type_clearing": "کارگزار ترخیص گمرکی",
   "bexp.exp_type_shipping": "شیپپینگ لینی",
   "bexp.exp_type_other": "وثر",
+  "bexp.role_super": "مدیر کل",
+  "bexp.role_country": "مدیر کشور",
+  "bexp.role_branch": "مدیر شعبه",
+  "bexp.role_user": "کاربر",
+  "bexp.all_countries": "همه کشورها",
+  "bexp.your_scope": "محدوده شما",
+  "bexp.branch_user_details": "جزئیات شعبه و کاربر",
+  "bexp.detail_role": "نقش",
+  "bexp.detail_branch": "شعبه",
+  "bexp.detail_user": "کاربر",
+  "bexp.scope_note": "فقط فاکتورهای کشور/شعبه خود را می‌بینید. مبالغ به ارز هر فاکتور باقی می‌ماند.",
 };
 
 const ps: Dict = {
@@ -156431,6 +156486,17 @@ const ps: Dict = {
   "bexp.exp_type_other": "وثر",
   "bexp.country_wise_bills": "د هېواد له مخې بلونه",
   "bexp.exp_bills_by_type": "د ډول له مخې د لګښت بلونه",
+  "bexp.role_super": "لوی اډمین",
+  "bexp.role_country": "د هیواد اډمین",
+  "bexp.role_branch": "د څانګې اډمین",
+  "bexp.role_user": "کاروونکی",
+  "bexp.all_countries": "ټول هیوادونه",
+  "bexp.your_scope": "ستاسو ساحه",
+  "bexp.branch_user_details": "د څانګې او کاروونکي تفصیلات",
+  "bexp.detail_role": "رول",
+  "bexp.detail_branch": "څانګه",
+  "bexp.detail_user": "کاروونکی",
+  "bexp.scope_note": "تاسو یوازې د خپل هیواد/څانګې بیلونه ګورئ. مقدارونه د هر بیل په خپله اسعارو کې پاتې کیږي.",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
