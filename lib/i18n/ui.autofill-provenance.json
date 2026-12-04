@@ -17022,5 +17022,229 @@
     "engine": "local-phrase",
     "confidence": 0.6,
     "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.role_super",
+    "lang": "ur",
+    "value": "سپر ایڈسے",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.role_super",
+    "lang": "ar",
+    "value": "سوبر مسؤول",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.role_super",
+    "lang": "fa",
+    "value": "سوپر مدیر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.role_super",
+    "lang": "ps",
+    "value": "سوپر مدیر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.role_user",
+    "lang": "ur",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.role_user",
+    "lang": "ar",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.role_user",
+    "lang": "fa",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.role_user",
+    "lang": "ps",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.all_countries",
+    "lang": "ur",
+    "value": "الل کاورنترایس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.all_countries",
+    "lang": "ar",
+    "value": "الل کونترایس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.all_countries",
+    "lang": "fa",
+    "value": "الل کونترایس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.all_countries",
+    "lang": "ps",
+    "value": "الل دونترایس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.your_scope",
+    "lang": "ur",
+    "value": "یاورر سکوپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.your_scope",
+    "lang": "ar",
+    "value": "یو سإلىبی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.your_scope",
+    "lang": "fa",
+    "value": "یو سبهپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.your_scope",
+    "lang": "ps",
+    "value": "یاو ستهپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_role",
+    "lang": "ur",
+    "value": "رولی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_role",
+    "lang": "ar",
+    "value": "رولی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_role",
+    "lang": "fa",
+    "value": "رولی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_role",
+    "lang": "ps",
+    "value": "رولی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_branch",
+    "lang": "ur",
+    "value": "برانچ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_branch",
+    "lang": "ar",
+    "value": "الفرع",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_branch",
+    "lang": "fa",
+    "value": "شعبه",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_branch",
+    "lang": "ps",
+    "value": "څانګه",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_user",
+    "lang": "ur",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_user",
+    "lang": "ar",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_user",
+    "lang": "fa",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
+  },
+  {
+    "key": "bexp.detail_user",
+    "lang": "ps",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-04T07:15:43.060Z"
   }
 ]
