@@ -44,6 +44,10 @@ it("opens the Purchase-style sales form from the row and saves a container with 
   fireEvent.click(entry.getByRole("button", { name: "Next: Goods" }));
   expect(entry.getByRole("heading", { name: "Goods Details (Read Only)" })).toBeTruthy();
   fireEvent.click(entry.getByRole("button", { name: "Next: New Loading" }));
+  fireEvent.click(entry.getByRole("button", { name: "Parties" }));
+  fireEvent.change(entry.getByLabelText("Notify Party"), { target: { value: "Notify Company" } });
+  fireEvent.change(entry.getByLabelText("Importer / Consignee"), { target: { value: "Consignee Company" } });
+  fireEvent.change(entry.getByLabelText("Exporter / Shipper"), { target: { value: "Shipper Company" } });
   fireEvent.change(entry.getByLabelText("Container Number *"), { target: { value: "QA123456789" } });
   fireEvent.change(entry.getByLabelText("Loading Date"), { target: { value: "2026-11-25" } });
   fireEvent.click(entry.getByRole("checkbox", { name: /Walnut kernels/ }));
@@ -53,7 +57,7 @@ it("opens the Purchase-style sales form from the row and saves a container with 
   fireEvent.click(entry.getByRole("button", { name: "Save Loading" }));
   await waitFor(() => expect(mockedFetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
   const post = mockedFetch.mock.calls.find(([, init]) => init?.method === "POST");
-  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ orderId: order.id, containers: [{ containerNumber: "QA123456789", items: [{ line: 0, quantity: 200, gross: 5000, net: 4900 }] }] });
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ orderId: order.id, containers: [{ containerNumber: "QA123456789", parties: { notifyParty: "Notify Company", consignee: "Consignee Company", shipper: "Shipper Company" }, items: [{ line: 0, quantity: 200, gross: 5000, net: 4900 }] }] });
   expect(await screen.findByText("Sales Loading saved")).toBeTruthy();
   // Only Sales Loading APIs plus read-only Route & Location Master lookups (country → port/border picker).
   expect(mockedFetch.mock.calls.every(([path, init]) => path.startsWith("/api/erp/sales/loading")

@@ -9,7 +9,15 @@ export const receivingSchema = z.object({
   receivedCountry: safeText(160), receivedPort: safeText(160),
   receivedDate: z.string().date().nullable().default(null),
 });
+export const loadingPartiesSchema = z.object({
+  notifyParty: safeText(240),
+  consignee: safeText(240),
+  shipper: safeText(240),
+});
+export type LoadingParties = z.infer<typeof loadingPartiesSchema>;
+
 export const loadContainerSchema = receivingSchema.extend({
+  parties: loadingPartiesSchema.optional(),
   containerNumber: z.string().trim().min(1).max(160).transform(s => s.toUpperCase().replace(/\s+/g, "")),
   containerType: z.enum(CONTAINER_TYPES), loadingDate: z.string().date(),
   loadingCountry: safeText(160), loadingPort: safeText(160), vessel: safeText(160), bl: safeText(120),

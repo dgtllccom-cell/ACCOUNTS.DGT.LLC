@@ -11,7 +11,9 @@ import { LoadingReceivingCell } from "@/features/journal/components/loading-rece
 import { TruckEntryPicker, type TruckEntryValue } from "@/features/clearing-agent/components/truck-entry-picker";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
-import { CONTAINER_TYPES, loadingProgress, type LoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
+import { CONTAINER_TYPES, loadingProgress, type LoadingOrder, type LoadingRecord, type LoadingParties, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
+
+import { SalesLoadingParties } from "./sales-loading-parties";
 
 export type LoadingText = (key: string, fallback: string) => string;
 const input = "w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
@@ -24,6 +26,7 @@ const blank = (order: LoadingOrder, truck = false) => ({
   receivedCountryId: order.receivedCountryId, receivedLocationId: order.receivedLocationId, vessel: order.vessel, bl: order.bl, shippingLine: order.shippingLine,
   voyage: order.voyage, seal: "", vehicle: "", driver: "", driverMobile: "", flight: "", awb: "", rail: "", remarks: "",
   truckRegistrationType: (truck ? "registered" : "") as "registered" | "temporary" | "", truckId: "", truckOwner: "", transportCompany: "",
+  parties: undefined as LoadingParties | undefined,
   items: [] as { line: number; quantity: string; gross: string; net: string }[],
 });
 type Draft = ReturnType<typeof blank>;
@@ -133,6 +136,7 @@ export function SalesLoadingEntry({ source = "booking", order, records, tt, onBa
                 return true;
               }).map(key => <label key={key} className="text-xs font-semibold">{tt(...operationalFields[key])}<Input type={key.endsWith("Date") ? "date" : "text"} required={key === "loadingDate"} value={c[key]} onChange={e => patch(index, { [key]: e.target.value })} className={input}/></label>)}
             </div>
+            {source === "booking" && <SalesLoadingParties value={c.parties ?? {}} tt={tt} onChange={parties => patch(index, { parties })}/>}
             <div className="space-y-2 rounded-md bg-slate-50 p-3 dark:bg-slate-800">
               <p className="font-semibold">{tt("plrf.tab_goods_entry", "Goods Entry")}</p>
               {order.goods.map(g => {
@@ -166,7 +170,9 @@ export function SalesLoadingEntry({ source = "booking", order, records, tt, onBa
   } } };
   const report = <>
     <LoadingWorkflowReport heading={tt("plrf.live_bl_report", "LIVE BL REPORT")} icon={ShieldCheck}>
-      <dl className="mb-3 grid grid-cols-2 gap-2 text-sm">{[field(tt("plrf.bill_ref_no", "Bill / Ref No"), order.bookingNo), field(tt("sales_loading.vessel", "Vessel Name"), recent?.details.vessel || order.vessel), field(tt("sales_loading.bl", "B/L Number"), recent?.details.bl || order.bl), field(tt("plrf.notify_party", "Notify Party"), order.notify)]}</dl>
+      <dl className="mb-3 grid grid-cols-2 gap-2 text-sm">{[field(tt("plrf.bill_ref_no", "Bill / Ref No"), order.bookingNo), field(tt("sales_loading.vessel", "Vessel Name"), recent?.details.vessel || order.vessel), field(tt("sales_loading.bl", "B/L Number"), recent?.details.bl || order.bl), field(tt("plrf.notify_party", "Notify Party"), recent?.details.notifyParty || order.notify),
+        field(tt("plrf.importer", "Importer / Consignee"), recent?.details.consignee || order.customer),
+        field(tt("plrf.exporter", "Exporter / Shipper"), recent?.details.shipper || order.shipper || order.supplier)]}</dl>
       <div className="overflow-x-auto"><LoadingReceivingCell row={routeRow} lang={lang}/></div>
     </LoadingWorkflowReport>
     <LoadingWorkflowReport heading={tt("plrf.goods_container", "GOODS & CONTAINER REPORT")} icon={Anchor} accent>

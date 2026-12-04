@@ -11,7 +11,7 @@ import { localizeJoinedNames, localizeRecordNames } from "@/lib/i18n/localize-re
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
 import { SALES_LOADING_MAX_RECORDS, SALES_LOADING_PAGE_SIZE, type LoadingRegisterLocation } from "@/lib/sales/loading-pagination";
-import { ACCOUNT_TRANSFER_LOADING_LABELS, IMMEDIATE_LOADING_LABELS, INVOICE_LOADING_LABELS, createSalesLoadingSchema, loadingReadiness, LoadingValidationError, planSalesLoading, receivingSchema, salesLoadingSource, toLoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
+import { ACCOUNT_TRANSFER_LOADING_LABELS, IMMEDIATE_LOADING_LABELS, INVOICE_LOADING_LABELS, createSalesLoadingSchema, loadingPartiesSchema, loadingReadiness, LoadingValidationError, planSalesLoading, receivingSchema, salesLoadingSource, toLoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
 
 export const dynamic = "force-dynamic";
 const uuid = z.string().uuid().optional();
@@ -23,7 +23,7 @@ const querySchema = z.object({
 });
 const preciseDate = z.string().datetime({ precision: 6 });
 const cursorSchema = z.object({ created: preciseDate, id: z.string().uuid(), snapshot: preciseDate, scopeKey: z.string().length(64) });
-const updateSchema = receivingSchema.extend({ source: salesLoadingSource, id: z.string().uuid() });
+const updateSchema = receivingSchema.extend({ source: salesLoadingSource, id: z.string().uuid(), parties: loadingPartiesSchema.optional() });
 const eligibleStatuses = ["posted", "transferred"];
 const noDb = () => new ApiClientError("Sales Loading storage is not configured.", { status: 503, code: "STORAGE_UNAVAILABLE" });
 const notFound = () => new ApiClientError("This transferred sales document is not available.", { status: 404, code: "ORDER_NOT_FOUND" });
@@ -210,13 +210,13 @@ export async function POST(req: NextRequest) {
         }
       }
       const saved = [];
-      for (const { items, containerNumber, containerType, loadingDate, receivedDate, ...details } of planned) {
+      for (const { items, containerNumber, containerType, loadingDate, receivedDate, parties, ...details } of planned) {
         const [row] = await tx`
           insert into public.sales_loading_records
             (sales_order_id, sales_booking_no, container_number, container_type, loading_date,
               received_date, details, goods, created_by, created_by_name)
           values (${orderId}::uuid, ${order.sales_order_no}, ${containerNumber}, ${containerType},
-            ${loadingDate}::date, ${receivedDate}::date, ${tx.json(details)}, ${tx.json(items)},
+            ${loadingDate}::date, ${receivedDate}::date, ${tx.json({ ...details, ...parties })}, ${tx.json(items)},
             ${session.userId}::uuid, ${session.fullName || session.email || null})
           returning id, entry_no, container_number`;
         saved.push(row);
@@ -237,7 +237,7 @@ export async function PATCH(req: NextRequest) {
     authorizeApiScope(session, { resource: "sales", action: "read" });
     authorizeApiScope(session, { resource: "sales", action: "update" });
     const scope = sessionSqlScope(session);
-    const { source: documentSource, id, receivedDate, receivedCountry, receivedPort } = updateSchema.parse(await req.json());
+    const { source: documentSource, id, receivedDate, receivedCountry, receivedPort, parties } = updateSchema.parse(await req.json());
     const result = await withLocalPg(sql => sql.begin(async tx => {
       const [record] = await tx`
         select l.loading_date::text as loading_date from public.sales_loading_records l inner join public.sales_orders o on o.id = l.sales_order_id
@@ -246,13 +246,13 @@ export async function PATCH(req: NextRequest) {
           and (${documentScope(tx, documentSource)})
           and ${paymentEligibility(tx)} for update of l`;
       if (!record) throw notFound();
-      if (receivedDate && receivedDate < String(record.loading_date).slice(0, 10)) {
+      if (!parties && receivedDate && receivedDate < String(record.loading_date).slice(0, 10)) {
         throw new ApiClientError("Received date cannot precede loading date.");
       }
       const [updated] = await tx`
         update public.sales_loading_records
-        set received_date = ${receivedDate}::date,
-          details = details || ${tx.json({ receivedCountry, receivedPort })}, updated_at = now()
+        set received_date = ${parties ? tx`received_date` : tx`${receivedDate}::date`},
+          details = details || ${tx.json(parties ?? { receivedCountry, receivedPort })}, updated_at = now()
         where id = ${id}::uuid returning id, received_date::text as received_date`;
       return updated;
     }));
