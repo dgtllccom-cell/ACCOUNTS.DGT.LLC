@@ -20,13 +20,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
 import {
   ArrowLeft, Save, Printer, ChevronRight, ChevronLeft, Package, Users, Receipt,
-  Truck, Wallet, FileText, Plus, MoreVertical, Mic, CheckCircle2, Loader2, AlertTriangle
+  Truck, Wallet, FileText, Plus, Mic, CheckCircle2, Loader2, AlertTriangle, X
 } from "lucide-react";
 
 type AccountRow = {
@@ -61,8 +62,6 @@ type GoodsItem = {
   freight: number;
   taxName?: string;
   taxPct: number;
-  dutyName?: string;
-  dutyPct: number;
   // real sellable-stock lot refs — drive the server-side stock deduction on transfer
   lotNo?: string;
   lotId?: string | null;
@@ -119,11 +118,9 @@ function lineSubtotal(it: GoodsItem) {
 function lineTax(it: GoodsItem) {
   return (lineSubtotal(it) * (it.taxPct || 0)) / 100;
 }
-function lineDuty(it: GoodsItem) {
-  return (lineSubtotal(it) * (it.dutyPct || 0)) / 100;
-}
+// Local sale has NO custom duty (owner spec): final = subtotal + tax.
 function lineFinal(it: GoodsItem) {
-  return lineSubtotal(it) + lineTax(it) + lineDuty(it);
+  return lineSubtotal(it) + lineTax(it);
 }
 
 export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
@@ -162,9 +159,9 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
 
   // Step 2 state
   const [items, setItems] = useState<GoodsItem[]>([]);
-  const [draft, setDraft] = useState<Partial<GoodsItem>>({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, unitPrice: 0, freight: 0, taxPct: 0, dutyPct: 0 });
+  const [draft, setDraft] = useState<Partial<GoodsItem>>({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, unitPrice: 0, freight: 0, taxPct: 0 });
   const [taxOn, setTaxOn] = useState(false);
-  const [dutyOn, setDutyOn] = useState(false);
+  const [rowDetail, setRowDetail] = useState<{ it: GoodsItem; mode: "view" | "check" } | null>(null);
 
   // Step 3 state
   const [deliveryReport, setDeliveryReport] = useState("");
@@ -268,12 +265,11 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
   const totals = useMemo(() => {
     const sub = items.reduce((s, it) => s + lineSubtotal(it), 0);
     const tax = items.reduce((s, it) => s + lineTax(it), 0);
-    const duty = items.reduce((s, it) => s + lineDuty(it), 0);
     const grand = items.reduce((s, it) => s + lineFinal(it), 0);
     const netKg = items.reduce((s, it) => s + (it.netKg || 0), 0);
     const grossKg = items.reduce((s, it) => s + (it.grossKg || 0), 0);
     const qty = items.reduce((s, it) => s + (it.qty || 0), 0);
-    return { sub, tax, duty, grand, netKg, grossKg, qty };
+    return { sub, tax, grand, netKg, grossKg, qty };
   }, [items]);
 
   const creditToDate = useMemo(() => {
@@ -303,13 +299,27 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
       grossKg: Number(draft.grossKg) || 0, netKg: Number(draft.netKg) || 0,
       unitPrice: Number(draft.unitPrice) || 0, freight: Number(draft.freight) || 0,
       taxName: taxOn ? draft.taxName : undefined, taxPct: taxOn ? Number(draft.taxPct) || 0 : 0,
-      dutyName: dutyOn ? draft.dutyName : undefined, dutyPct: dutyOn ? Number(draft.dutyPct) || 0 : 0,
       lotNo: draft.lotNo, lotId: draft.lotId ?? null, stockSource: draft.stockSource,
       availableQty: draft.availableQty, warehouseId: draft.warehouseId ?? null, countryId: draft.countryId ?? null,
     };
     setItems((prev) => [...prev, it]);
-    setDraft({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, unitPrice: 0, freight: 0, taxPct: 0, dutyPct: 0 });
-    setTaxOn(false); setDutyOn(false);
+    setDraft({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, unitPrice: 0, freight: 0, taxPct: 0 });
+    setTaxOn(false);
+  }
+
+  // 3-dot row menu: Edit loads the line back into the Step-2 form, Delete removes it.
+  function editItem(it: GoodsItem) {
+    setItems((prev) => prev.filter((x) => x.key !== it.key));
+    setDraft({
+      goodsId: it.lotId || it.goodsId || "", name: it.name, brand: it.brand, size: it.size, hsCode: it.hsCode,
+      lot: it.lot, warehouse: it.warehouse, qty: it.qty, unit: it.unit, grossKg: it.grossKg, netKg: it.netKg,
+      unitPrice: it.unitPrice, freight: it.freight, taxName: it.taxName, taxPct: it.taxPct,
+      lotNo: it.lotNo, lotId: it.lotId ?? null, stockSource: it.stockSource,
+      availableQty: it.availableQty, warehouseId: it.warehouseId ?? null, countryId: it.countryId ?? null,
+    });
+    setTaxOn((it.taxPct || 0) > 0);
+    setStep(2);
+    setRowDetail(null);
   }
 
   function pickGoods(id: string) {
@@ -344,7 +354,6 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
       coursePrice: it.unitPrice, rateLocal: it.unitPrice, rateOriginal: it.unitPrice, freight: it.freight,
       totalAmount: lineSubtotal(it), totalOriginal: lineSubtotal(it), totalLocal: lineFinal(it), finalAmount: lineFinal(it),
       isTaxable: (it.taxPct || 0) > 0, vatRate: it.taxPct || 0, taxName: it.taxName || "",
-      dutyName: it.dutyName || "", dutyPct: it.dutyPct || 0,
       // real sellable-stock lot refs → the server DEDUCTS this stock on transfer
       stockLotNo: it.lotNo || "", lotNo: it.lotNo || "", selectedLotId: it.lotId || null,
       stockSource: it.stockSource || "", saleSource: it.stockSource || "", warehouseId: it.warehouseId || null,
@@ -364,7 +373,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
         remarks, billReport, goodsName: items.map((i) => i.name).join(", "),
       },
       goodsEntries,
-      totals: { grandFinal: totals.grand, grandPrimaryFinal: totals.grand, subtotal: totals.sub, tax: totals.tax, duty: totals.duty, totalNet: totals.netKg, totalGross: totals.grossKg },
+      totals: { grandFinal: totals.grand, grandPrimaryFinal: totals.grand, subtotal: totals.sub, tax: totals.tax, totalNet: totals.netKg, totalGross: totals.grossKg },
       reports: { delivery: deliveryReport, payment: paymentReport, goods: goodsReport, bill: billReport },
       saleSource: "local", saleMode: "local",
     };
@@ -623,13 +632,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
                   <Field label={tt("ls.tax_pct", "Tax %")}><Input type="number" value={draft.taxPct ?? 0} onChange={(e) => setDraft((d) => ({ ...d, taxPct: Number(e.target.value) }))} className="h-9" /></Field>
                 </div>
               )}
-              <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={dutyOn} onChange={(e) => setDutyOn(e.target.checked)} />{tt("ls.duty_q", "Custom duty?")}</label>
-              {dutyOn && (
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label={tt("ls.duty_type", "Duty type")}><Input value={draft.dutyName || ""} onChange={(e) => setDraft((d) => ({ ...d, dutyName: e.target.value }))} className="h-9" /></Field>
-                  <Field label={tt("ls.duty_pct", "Duty %")}><Input type="number" value={draft.dutyPct ?? 0} onChange={(e) => setDraft((d) => ({ ...d, dutyPct: Number(e.target.value) }))} className="h-9" /></Field>
-                </div>
-              )}
+              {/* Local sale has NO custom duty (owner spec). */}
               <Button type="button" onClick={addItem} className="w-full gap-1.5"><Plus className="h-4 w-4" />{tt("ls.add_item", "Add item")}</Button>
               {itemError && <p className="flex items-center gap-1 text-[11px] font-semibold text-rose-600"><AlertTriangle className="h-3.5 w-3.5" />{itemError}</p>}
             </div>
@@ -731,14 +734,13 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
                     <th className="text-end font-bold py-1.5">{tt("ls.col_price", "Unit price / freight")}</th>
                     <th className="text-end font-bold py-1.5">{tt("ls.col_subtotal", "Subtotal")}</th>
                     <th className="text-end font-bold py-1.5">{tt("ls.col_tax", "Tax (% · amt)")}</th>
-                    <th className="text-end font-bold py-1.5">{tt("ls.col_duty", "Duty (% · amt)")}</th>
                     <th className="text-end font-bold py-1.5">{tt("ls.col_final", "Final amount")}</th>
                     <th className="text-center font-bold py-1.5">{tt("ls.col_action", "Action")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.length === 0 && (
-                    <tr><td colSpan={10} className="py-8 text-center text-slate-400">{tt("ls.no_goods", "No goods entered yet")}</td></tr>
+                    <tr><td colSpan={9} className="py-8 text-center text-slate-400">{tt("ls.no_goods", "No goods entered yet")}</td></tr>
                   )}
                   {items.map((it, idx) => (
                     <tr key={it.key} className="border-b border-slate-100 dark:border-slate-800/70">
@@ -749,10 +751,16 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
                       <td className="py-1.5 text-end">{fmt(it.unitPrice)} / {fmt(it.freight)}</td>
                       <td className="py-1.5 text-end">{fmt(lineSubtotal(it))}</td>
                       <td className="py-1.5 text-end">{it.taxPct ? `${it.taxPct}% · ${fmt(lineTax(it))}` : "—"}</td>
-                      <td className="py-1.5 text-end">{it.dutyPct ? `${it.dutyPct}% · ${fmt(lineDuty(it))}` : "—"}</td>
                       <td className="py-1.5 text-end font-black text-slate-900 dark:text-slate-100">{branchCurrency} {fmt(lineFinal(it))}</td>
                       <td className="py-1.5 text-center">
-                        <button type="button" onClick={() => setItems((p) => p.filter((x) => x.key !== it.key))} className="text-slate-400 hover:text-rose-500"><MoreVertical className="h-4 w-4 inline" /></button>
+                        {/* 3-dot menu: View / Check (stock) / Edit / Delete — no delete after posting */}
+                        <UnifiedActionMenu
+                          ariaLabel={tt("ls.col_action", "Action")}
+                          onView={() => setRowDetail({ it, mode: "view" })}
+                          onEdit={posted ? undefined : () => editItem(it)}
+                          onDelete={posted ? undefined : () => setItems((p) => p.filter((x) => x.key !== it.key))}
+                          customItems={[{ key: "check", label: tt("ls.check_stock", "Check stock"), icon: <Package className="h-4 w-4" />, onClick: () => setRowDetail({ it, mode: "check" }) }]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -822,6 +830,40 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           )}
         </div>
       </div>
+
+      {/* Row detail modal — View (line) / Check (stock) from the 3-dot menu */}
+      {rowDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setRowDetail(null)}>
+          <div dir={isRtl ? "rtl" : "ltr"} className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                {rowDetail.mode === "check" ? tt("ls.check_stock", "Check stock") : tt("ls.view_item", "Item details")} · {rowDetail.it.name}
+              </h3>
+              <button type="button" onClick={() => setRowDetail(null)} className="text-slate-400 hover:text-slate-700"><X className="h-4 w-4" /></button>
+            </div>
+            {rowDetail.mode === "check" ? (
+              <div className="space-y-1.5 text-xs">
+                <KV k={tt("ls.lot", "Lot")} v={rowDetail.it.lotNo || "—"} />
+                <KV k={tt("ls.warehouse", "Warehouse")} v={rowDetail.it.warehouse || "—"} />
+                <KV k={tt("ls.avail_in_lot", "Available in lot")} v={`${fmt(rowDetail.it.availableQty ?? 0)} ${rowDetail.it.unit}`} />
+                <KV k={tt("ls.this_line", "This line")} v={`${fmt(rowDetail.it.qty)} ${rowDetail.it.unit}`} />
+                <KV k={tt("ls.after_sale", "Remaining after sale")} v={`${fmt(Math.max(0, (rowDetail.it.availableQty ?? 0) - rowDetail.it.qty))} ${rowDetail.it.unit}`} />
+              </div>
+            ) : (
+              <div className="space-y-1.5 text-xs">
+                <KV k={tt("ls.col_goods", "Goods")} v={[rowDetail.it.name, rowDetail.it.brand, rowDetail.it.size].filter(Boolean).join(" · ")} />
+                <KV k={tt("ls.hs_code", "HS code")} v={rowDetail.it.hsCode || "—"} />
+                <KV k={tt("ls.qty", "Quantity")} v={`${fmt(rowDetail.it.qty)} ${rowDetail.it.unit}`} />
+                <KV k={tt("ls.col_weight", "Gross / net")} v={`${fmt(rowDetail.it.grossKg)} / ${fmt(rowDetail.it.netKg)} kg`} />
+                <KV k={tt("ls.unit_price", "Unit price")} v={`${branchCurrency} ${fmt(rowDetail.it.unitPrice)}`} />
+                <KV k={tt("ls.freight", "Freight")} v={`${branchCurrency} ${fmt(rowDetail.it.freight)}`} />
+                <KV k={tt("ls.col_tax", "Tax")} v={rowDetail.it.taxPct ? `${rowDetail.it.taxPct}% · ${branchCurrency} ${fmt(lineTax(rowDetail.it))}` : "—"} />
+                <KV k={tt("ls.col_final", "Final amount")} v={`${branchCurrency} ${fmt(lineFinal(rowDetail.it))}`} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
