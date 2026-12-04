@@ -89,3 +89,16 @@ it("saves Local containers against the original Sales order without a receipt, j
   expect(mocks.query.mock.calls[2][1].slice(0, 2)).toEqual([id, "LS-342"]);
   expect(mocks.query).toHaveBeenCalledTimes(3);
 });
+
+it("updates existing BL parties without changing receiving or the sales booking", async () => {
+  const parties = { notifyParty: "Notify Company", consignee: "Consignee Company", shipper: "Shipper Company" };
+  mocks.query.mockResolvedValueOnce([{ loading_date: "2026-11-25" }])
+    .mockResolvedValueOnce([{ id, received_date: "2026-11-26" }]);
+  const response = await PATCH(write("PATCH", { source: "booking", id, parties }));
+  expect(response.status).toBe(200);
+  expect(mocks.allow.mock.calls.map(([, options]) => options.action)).toEqual(["read", "update"]);
+  expect(mocks.query.mock.calls[0][0]).toContain("city_branch_id = any(?::uuid[])");
+  expect(mocks.query.mock.calls[1][0]).toContain("set received_date = received_date");
+  expect(mocks.query.mock.calls[1][1]).toEqual([JSON.stringify(parties), id]);
+  expect((await response.json()).data.record.received_date).toBe("2026-11-26");
+});

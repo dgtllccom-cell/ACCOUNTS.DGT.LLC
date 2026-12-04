@@ -9,6 +9,8 @@ import { loadingProgress, loadingValues, type LoadedLine, type LoadingOrder, typ
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { loadSalesLoadingPages, type LoadingRegisterData, type LoadingRegisterOrder } from "@/lib/sales/loading-pagination";
 import { SalesLoadingEntry, type LoadingText } from "./sales-loading-entry";
+import { SalesLoadingParties } from "./sales-loading-parties";
+import type { LoadingParties } from "@/lib/sales/loading-workflow";
 
 type ViewOrder = LoadingRegisterOrder;
 type FilterState = Record<string, string>;
@@ -255,23 +257,33 @@ function Dialog({ title, children, onClose, tt }: { title: string; children: Rea
   return <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-3" onMouseDown={e => { if (e.currentTarget === e.target) onClose(); }}><div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90vh] w-full max-w-xl space-y-3 overflow-auto rounded-xl bg-white p-4 shadow-xl dark:bg-slate-950"><div className="flex items-center justify-between border-b pb-2 dark:border-slate-700"><h2 className="font-bold">{title}</h2><button type="button" className={btn} onClick={onClose}>{tt("sales_loading.close", "Close")}</button></div>{children}</div></div>;
 }
 function ReceiveRecord({ source, record, tt, canLoad, onSaved }: { source: SalesLoadingSource; record: LoadingRecord; tt: LoadingText; canLoad: boolean; onSaved: () => void }) {
+  const [parties, setParties] = useState<Partial<LoadingParties>>({
+    notifyParty: record.details.notifyParty, consignee: record.details.consignee, shipper: record.details.shipper,
+  });
+  const [partiesChanged, setPartiesChanged] = useState(false);
   const [receivedDate, setDate] = useState(record.received_date?.slice(0, 10) || "");
   const [receivedCountry, setCountry] = useState(record.details.receivedCountry ?? "");
   const [receivedPort, setPort] = useState(record.details.receivedPort ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent, updateParties = false) {
     event.preventDefault(); setSaving(true); setError(false);
     try {
-      const res = await fetch("/api/erp/sales/loading", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source, id: record.id, receivedDate: receivedDate || null, receivedCountry, receivedPort }) });
+      const res = await fetch("/api/erp/sales/loading", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source, id: record.id, ...(updateParties ? { parties } : { receivedDate: receivedDate || null, receivedCountry, receivedPort }) }) });
       if (!res.ok) throw new Error("Save failed");
       onSaved();
     } catch { setError(true); } finally { setSaving(false); }
   }
   return <div className="space-y-2 rounded-lg border p-3 dark:border-slate-700"><strong>{entryNo(record)} · {record.container_number}</strong><p className="text-xs">{dateText(record.loading_date)} · {record.container_type}</p><ul className="space-y-1 text-sm">{record.goods.map(g => <li key={g.line}>{g.goods} · {g.lot || "–"} · {number(g.quantity)} {g.unit}</li>)}</ul>
-    {canLoad ? <form className="space-y-2" onSubmit={save}>
+    {source === "booking" && <form className="space-y-2" onSubmit={event => void save(event, true)}>
+      <fieldset disabled={saving} className="space-y-2">
+        <SalesLoadingParties value={parties} tt={tt} onChange={canLoad ? value => { setParties(value); setPartiesChanged(true); } : undefined}/>
+        {partiesChanged && <button className={blue}>{tt("common.save", "Save")} {tt("plrf.tab_parties", "Parties")}</button>}
+      </fieldset>
+    </form>}
+    {error && <p className="text-sm text-rose-700" role="alert">{tt("sales_loading.save_error", "Could not save loading. Check the fields and try again.")}</p>}
+    {canLoad ? <form className="space-y-2" onSubmit={event => void save(event)}>
       <div className="grid gap-2 sm:grid-cols-3"><label className="grid gap-1 text-xs">{tt("sales_loading.received_date", "Actual Received Date")}<input type="date" className={selectClass} value={receivedDate} min={dateText(record.loading_date)} onChange={e => setDate(e.target.value)}/></label><label className="grid gap-1 text-xs">{tt("sales_loading.received_country", "Receiving Country")}<input className={selectClass} value={receivedCountry} maxLength={160} onChange={e => setCountry(e.target.value)}/></label><label className="grid gap-1 text-xs">{tt("sales_loading.received_port", "Receiving Port")}<input className={selectClass} value={receivedPort} maxLength={160} onChange={e => setPort(e.target.value)}/></label></div>
-      {error && <p className="text-sm text-rose-700" role="alert">{tt("sales_loading.save_error", "Could not save loading. Check the fields and try again.")}</p>}
       <button className={blue} disabled={saving}>{saving ? tt("plrf.saving", "Saving…") : tt("sales_loading.save_receiving", "Save Receiving")}</button>
     </form> : <p className="text-sm">{tt("sales_loading.received_date", "Actual Received Date")}: {dateText(record.received_date)} · {record.details.receivedCountry} {record.details.receivedPort}</p>}
   </div>;
