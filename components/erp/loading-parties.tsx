@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
-import type { LoadingText } from "./sales-loading-entry";
+import { CompanyPicker } from "@/features/companies/components/company-picker";
 
 const fields = [
   ["notifyParty", "plrf.notify_party", "Notify Party"],
@@ -13,9 +13,9 @@ const fields = [
   ["shipper", "plrf.exporter", "Exporter / Shipper"],
 ] as const;
 
-export function SalesLoadingParties({ value, tt, onChange }: {
+export function LoadingPartiesFields({ value, tt, onChange }: {
   value: Partial<LoadingParties>;
-  tt: LoadingText;
+  tt: (key: string, fallback: string) => string;
   onChange?: (value: LoadingParties) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -24,10 +24,17 @@ export function SalesLoadingParties({ value, tt, onChange }: {
       <Plus aria-hidden="true" className="me-1 h-4 w-4"/>{tt("plrf.tab_parties", "Parties")}
     </Button>}
     {expanded && onChange ? <div className="grid gap-2 sm:grid-cols-3">
+      <div className="sm:col-span-3">
+        <CompanyPicker label={tt("plrf.notify_party", "Notify Party")} createButtonPlacement="inside" allowEdit={false}
+          value={value.notifyPartyCompanyId ?? ""} onValueChange={(notifyPartyCompanyId, company) => {
+            const name = company?.legal_name || company?.name || "";
+            onChange({ consignee: "", shipper: "", ...value, notifyPartyCompanyId, notifyParty: name.slice(0, 240) });
+          }}/>
+      </div>
       {fields.map(([key, token, label]) => <label className="grid gap-1 text-xs" key={key}>
         {tt(token, label)}
         <Input value={value[key] ?? ""} maxLength={240}
-          onChange={e => onChange({ notifyParty: "", consignee: "", shipper: "", ...value, [key]: e.target.value })}/>
+          onChange={e => onChange({ notifyParty: "", consignee: "", shipper: "", ...value, [key]: e.target.value, ...(key === "notifyParty" ? { notifyPartyCompanyId: "" } : {}) })}/>
       </label>)}
     </div> : fields.some(([key]) => Boolean(value[key])) && <dl className="grid gap-2 text-xs sm:grid-cols-3">
       {fields.map(([key, token, label]) => <div key={key}><dt>{tt(token, label)}</dt><dd className="font-semibold">{value[key] || "–"}</dd></div>)}

@@ -75,7 +75,7 @@ export function CompanyPicker({
 }: {
   label: string;
   value: string;
-  onValueChange: (companyId: string) => void;
+  onValueChange: (companyId: string, company?: Pick<CompanyRow, "name" | "legal_name">) => void;
   disabled?: boolean;
   placeholder?: string;
   createButtonPlacement?: "modal" | "trigger" | "both" | "below" | "inside";
@@ -188,7 +188,7 @@ export function CompanyPicker({
         disabled={disabled || loading}
         options={options}
         richList
-        onValueChange={onValueChange}
+        onValueChange={(companyId) => onValueChange(companyId, companies.find(company => company.id === companyId))}
         createLabel={t(lang, "purchase.card_new_company_btn", "New Company")}
         createButtonPlacement={createButtonPlacement}
         onCreateNew={async () => setOpenCreate(true)}
@@ -265,7 +265,7 @@ export function CompanyPicker({
                       <button
                         type="button"
                         onClick={() => {
-                          onValueChange(c.id);
+                          onValueChange(c.id, c);
                           setViewCompany(null);
                         }}
                         className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition"
@@ -333,7 +333,7 @@ export function CompanyPicker({
                 <button
                   type="button"
                   onClick={() => {
-                    onValueChange(viewCompany.id);
+                    onValueChange(viewCompany.id, viewCompany);
                     setViewCompany(null);
                   }}
                   className="px-4 py-1.5 text-xs font-extrabold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition shadow-xs"
@@ -360,7 +360,7 @@ export function CompanyPicker({
             onSave={(updatedCompany) => {
               loadList().catch(() => null);
               if (updatedCompany.id) {
-                onValueChange(updatedCompany.id);
+                onValueChange(updatedCompany.id, { name: updatedCompany.businessName, legal_name: updatedCompany.companyName });
               }
               setEditCompanyId(null);
             }}
@@ -382,7 +382,7 @@ export function CompanyPicker({
               loadList().catch(() => null);
               const compId = newCompany?.id || newCompany?.companyId;
               if (compId) {
-                onValueChange(compId);
+                onValueChange(compId, { name: newCompany.businessName, legal_name: newCompany.companyName });
               }
               setOpenCreate(false);
             }}
