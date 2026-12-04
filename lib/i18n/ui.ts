@@ -6703,6 +6703,7 @@ export type UiKey =
   | "pb_register.status_accepted"
   | "pb_register.status_transferred" | "pb_register.status_no_pending" | "pb_register.status_yes_transferred"
   | "pb_register.transfer_payment" | "pb_register.transfer_badge"
+  | "pb_register.status_no_transfer" | "pb_register.transfer_unverified" | "pb_register.transfer_unverified_hint"
   | "lp_register.transfer_badge" | "lp_register.transferred_badge"
   | "lp_register.accept_failed" | "lp_register.transfer_failed" | "lp_register.transfer_error"
   | "lp_transfer.col_loading_status" | "lp_transfer.loading_transferred" | "lp_transfer.loading_partial" | "lp_transfer.loading_fully"
@@ -17909,6 +17910,9 @@ const en: Dict = {
   "pb_register.status_yes_transferred": "YES (TRANSFERRED)",
   "pb_register.transfer_payment": "Transfer Payment",
   "pb_register.transfer_badge": "TRANSFER",
+  "pb_register.status_no_transfer": "No Transfer",
+  "pb_register.transfer_unverified": "Transfer not verified",
+  "pb_register.transfer_unverified_hint": "No verified booking posting was found for this bill. Open Transfer Payment to review it.",
   "lp_register.transfer_badge": "TRANSFER",
   "lp_register.transferred_badge": "TRANSFERRED",
   "lp_register.accept_failed": "Failed to accept bill for transfer.",
@@ -71591,6 +71595,9 @@ const ur: Dict = {
   "war.err_load": "لوڈ نہیں ہو سکا",
   "pb_register.transfer_payment": "ترانسفر پایمینت",
   "pb_register.transfer_badge": "ترانسفر",
+  "pb_register.status_no_transfer": "کوئی ٹرانسفر نہیں",
+  "pb_register.transfer_unverified": "ٹرانسفر کی تصدیق نہیں",
+  "pb_register.transfer_unverified_hint": "اس بل کی کوئی تصدیق شدہ بکنگ پوسٹنگ نہیں ملی۔ جائزے کے لیے ٹرانسفر پیمنٹ کھولیں۔",
   "lp_register.transfer_badge": "ترانسفر",
   "lp_register.transferred_badge": "منتقل شدہ",
   "lp_register.accept_failed": "بل ٹرانسفر کے لیے قبول کرنے میں ناکامی۔",
@@ -100123,6 +100130,9 @@ const ar: Dict = {
   "war.err_load": "فشل التحميل",
   "pb_register.transfer_payment": "ترانسفر معیمینت",
   "pb_register.transfer_badge": "ترانسفر",
+  "pb_register.status_no_transfer": "لا يوجد ترحيل",
+  "pb_register.transfer_unverified": "الترحيل غير موثّق",
+  "pb_register.transfer_unverified_hint": "لم يتم العثور على ترحيل حجز موثّق لهذه الفاتورة. افتح «ترحيل الدفعة» للمراجعة.",
   "lp_register.transfer_badge": "ترانسفر",
   "lp_register.transferred_badge": "محوّل",
   "lp_register.accept_failed": "فشل قبول الفاتورة للتحويل.",
@@ -128654,6 +128664,9 @@ const fa: Dict = {
   "war.err_load": "بارگذاری ناموفق بود",
   "pb_register.transfer_payment": "ترانسفر پایمینت",
   "pb_register.transfer_badge": "ترانسفر",
+  "pb_register.status_no_transfer": "بدون انتقال",
+  "pb_register.transfer_unverified": "انتقال تأیید نشده",
+  "pb_register.transfer_unverified_hint": "ثبت تأییدشدهٔ رزرو برای این صورتحساب یافت نشد. برای بررسی «انتقال پرداخت» را باز کنید.",
   "lp_register.transfer_badge": "ترانسفر",
   "lp_register.transferred_badge": "منتقل‌شده",
   "lp_register.accept_failed": "پذیرش قبض برای انتقال ناموفق بود.",
@@ -157190,6 +157203,9 @@ const ps: Dict = {
   "war.err_load": "لوډول ناکام شو",
   "pb_register.transfer_payment": "ترانسفر پایمینت",
   "pb_register.transfer_badge": "ترانسفر",
+  "pb_register.status_no_transfer": "هیڅ لیږد نشته",
+  "pb_register.transfer_unverified": "لیږد تایید شوی نه دی",
+  "pb_register.transfer_unverified_hint": "د دې بیل لپاره د بکونې تایید شوی پوسټ ونه موندل شو. د کتنې لپاره «د تادیې لیږد» پرانیزئ.",
   "lp_register.transfer_badge": "ترانسفر",
   "lp_register.transferred_badge": "لېږدول شوی",
   "lp_register.accept_failed": "د لېږد لپاره بل منل ونشو.",
