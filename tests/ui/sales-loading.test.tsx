@@ -7,7 +7,11 @@ import { SalesLoadingView } from "@/features/sales/components/sales-loading-view
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
 // The existing shared ERP controls use the browser JSX runtime. Vitest's
 // classic SWC transform needs React in the global scope to mount them.
-beforeEach(() => vi.stubGlobal("React", React));
+beforeEach(() => {
+  vi.stubGlobal("React", React);
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+});
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const order = { ...toLoadingOrder({ id: "e73b8a60-042e-4ff5-a7e1-fce71c64a502", sales_order_no: "SB-QA-055", customer_name: "Sample Buyer", country_id: "ae", country_name: "UAE", order_date: "2026-11-24",
   form_data: { form: { shippingMode: "By Sea", secondaryCurrency: "AED" }, goodsEntries: [{ goodsName: "Walnut kernels", lotNo: "LOT-100", qtyNo: 1000, qtyName: "Cartons", finalAmount: 47000 }] } }, true), readiness: "ready" };
@@ -29,7 +33,10 @@ it("renders the register and shows a read-only View for users without loading wr
 });
 
 it("opens the Purchase-style sales form from the row and saves a container with the original booking ID", async () => {
-  const mockedFetch = vi.fn(async (_route: string, init?: RequestInit) => response(init?.method === "POST" ? { records: [{ id: "saved" }] } : getData(true)));
+  const mockedFetch = vi.fn(async (route: string, init?: RequestInit) => response(
+    route.startsWith("/api/erp/companies?") ? { companies: [{ id: order.id, name: "Notify Contact", legal_name: "Notify Company" }] }
+      : init?.method === "POST" ? { records: [{ id: "saved" }] } : getData(true),
+  ));
   vi.stubGlobal("fetch", mockedFetch);
   render(<SalesLoadingView/>);
   await screen.findByText("SB-QA-055");
@@ -45,7 +52,11 @@ it("opens the Purchase-style sales form from the row and saves a container with 
   expect(entry.getByRole("heading", { name: "Goods Details (Read Only)" })).toBeTruthy();
   fireEvent.click(entry.getByRole("button", { name: "Next: New Loading" }));
   fireEvent.click(entry.getByRole("button", { name: "Parties" }));
-  fireEvent.change(entry.getByLabelText("Notify Party"), { target: { value: "Notify Company" } });
+  const accountPicker = await entry.findByRole("button", { name: "Search company" });
+  await waitFor(() => expect((accountPicker as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(accountPicker);
+  fireEvent.click(await screen.findByRole("option", { name: /Notify Contact/ }));
+  expect((entry.getByLabelText("Notify Party") as HTMLInputElement).value).toBe("Notify Company");
   fireEvent.change(entry.getByLabelText("Importer / Consignee"), { target: { value: "Consignee Company" } });
   fireEvent.change(entry.getByLabelText("Exporter / Shipper"), { target: { value: "Shipper Company" } });
   fireEvent.change(entry.getByLabelText("Container Number *"), { target: { value: "QA123456789" } });
@@ -57,11 +68,11 @@ it("opens the Purchase-style sales form from the row and saves a container with 
   fireEvent.click(entry.getByRole("button", { name: "Save Loading" }));
   await waitFor(() => expect(mockedFetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
   const post = mockedFetch.mock.calls.find(([, init]) => init?.method === "POST");
-  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ orderId: order.id, containers: [{ containerNumber: "QA123456789", parties: { notifyParty: "Notify Company", consignee: "Consignee Company", shipper: "Shipper Company" }, items: [{ line: 0, quantity: 200, gross: 5000, net: 4900 }] }] });
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ orderId: order.id, containers: [{ containerNumber: "QA123456789", parties: { notifyParty: "Notify Company", notifyPartyCompanyId: order.id, consignee: "Consignee Company", shipper: "Shipper Company" }, items: [{ line: 0, quantity: 200, gross: 5000, net: 4900 }] }] });
   expect(await screen.findByText("Sales Loading saved")).toBeTruthy();
-  // Only Sales Loading APIs plus read-only Route & Location Master lookups (country → port/border picker).
+  // Loading writes stay on the loading API. The shared selectors only read location and account data.
   expect(mockedFetch.mock.calls.every(([path, init]) => path.startsWith("/api/erp/sales/loading")
-    || ((path.startsWith("/api/erp/locations/countries") || path.startsWith("/api/erp/location-master")) && !init?.method))).toBe(true);
+    || ((path.startsWith("/api/erp/locations/countries") || path.startsWith("/api/erp/location-master") || path.startsWith("/api/erp/companies?")) && (!init?.method || init.method === "GET")))).toBe(true);
 });
 
 it("keeps search and scoped filters in one popup, applies them together, and clears them together", async () => {

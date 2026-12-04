@@ -45,13 +45,18 @@ it("clears previous goods packing and weights, preserves zero tare and warns for
   expect(screen.getByText("Some goods have no recorded weight; their kg are not estimated.")).toBeTruthy();
 });
 
-it("sends the same automatic weights to the existing loading API", async () => {
+it("sends shipment parties and automatic weights to the existing loading API", async () => {
   allowSave = true;
   await openForm();
   fireEvent.change(screen.getByTestId("ld-qty"), { target: { value: "100" } });
   fireEvent.change(screen.getByTestId("ld-container-no"), { target: { value: "TEST-1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Parties" }));
+  fireEvent.change(screen.getByLabelText("Notify Party"), { target: { value: "Notify Company" } });
+  fireEvent.change(screen.getByLabelText("Importer / Consignee"), { target: { value: "Consignee Company" } });
+  fireEvent.change(screen.getByLabelText("Exporter / Shipper"), { target: { value: "Shipper Company" } });
   await act(async () => { fireEvent.click(screen.getByTestId("ld-save")); });
   expect(savedPayload).toMatchObject({ loadedQuantity: 100, grossWeight: 1010, netWeight: 1000, tareWeight: 10 });
+  expect(savedPayload.reportPayload.parties).toMatchObject({ notifyParty: "Notify Company", consignee: "Consignee Company", shipper: "Shipper Company" });
   expect(savedPayload.reportPayload.goodsEntries[0]).toMatchObject({ goodsName: "Walnuts", quantityNo: "100" });
   expect(savedPayload).not.toHaveProperty("exchangeRate");
 });

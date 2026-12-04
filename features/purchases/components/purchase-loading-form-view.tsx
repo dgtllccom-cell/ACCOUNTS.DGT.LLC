@@ -1,5 +1,8 @@
 "use client";
 
+import { LoadingPartiesFields } from "@/components/erp/loading-parties";
+import type { LoadingParties } from "@/lib/sales/loading-workflow";
+
 import React, { useMemo, useState, useEffect } from "react";
 import {
   Check, ChevronLeft, Package, Search, Ship,
@@ -44,6 +47,8 @@ export function PurchaseLoadingFormView() {
     loadingQuantity: "",
     loadingDate: "",
     loadingNote: "",
+    blNumber: "",
+    parties: {} as Partial<LoadingParties>,
   });
 
   async function loadData() {
@@ -206,12 +211,15 @@ export function PurchaseLoadingFormView() {
           loadingLocation: formDetails.loadingLocation || formDetails.originCountry || "",
           receivingLocation: formDetails.destinationCountry || "",
           shipmentStatus: "transit",
+          blNumber: loadForm.blNumber || null,
           remarks: loadForm.loadingNote,
           reportPayload: {
             loadingQuantity: Number(loadForm.loadingQuantity),
             loadedQuantity: Number(loadForm.loadingQuantity),
             loadingDate: loadForm.loadingDate,
             loadingNote: loadForm.loadingNote,
+            blNumber: loadForm.blNumber || undefined,
+            parties: loadForm.parties,
             standalone: false,
             explicitPurchaseOrderLink: true,
             sourceModule: "purchase-loading-wizard",
@@ -230,7 +238,7 @@ export function PurchaseLoadingFormView() {
       if (intake.draft && createdLoadingRecordId) await intake.consume(String(createdLoadingRecordId));
 
       alert(`Successfully saved loading for ${selectedPO.purchase_order_no}`);
-      setLoadForm({ containerNumber: "", containerType: "40 FT", loadingQuantity: "", loadingDate: "", loadingNote: "" });
+      setLoadForm({ containerNumber: "", containerType: "40 FT", loadingQuantity: "", loadingDate: "", loadingNote: "", blNumber: "", parties: {} });
       setSelectedPO(null);
       setActiveTab("bill");
       setNextDestination("warehouse");
@@ -564,11 +572,11 @@ export function PurchaseLoadingFormView() {
                 <div className="space-y-4 text-xs font-mono">
                   <div>
                     <span className="block text-[11px] text-slate-500 font-sans font-bold mb-1">{tt("plrf.notify_party", "Notify Party")}</span>
-                    <div className="font-black">{selectedPOForm.notifyPartyName || "Same as Consignee"}</div>
+                    <div className="font-black">{loadForm.parties.notifyParty || selectedPOForm.notifyPartyName || "—"}</div>
                   </div>
                   <div>
                     <span className="block text-[11px] text-slate-500 font-sans font-bold mb-1">{tt("plrf.importer", "Importer / Consignee")}</span>
-                    <div className="font-black">{selectedPOForm.importerName || "-"}</div>
+                    <div className="font-black">{loadForm.parties.consignee || selectedPOForm.importerName || "-"}</div>
                   </div>
                   <div>
                     <span className="block text-[11px] text-slate-500 font-sans font-bold mb-1">{tt("plrf.exporter", "Exporter / Shipper")}</span>
@@ -744,6 +752,13 @@ export function PurchaseLoadingFormView() {
                     </div>
                   ) : null}
 
+                  <label className="block text-xs font-semibold">
+                    {tt("sales_loading.bl", "B/L Number")}
+                    <input className="w-full rounded border border-slate-300 px-2 py-1" maxLength={120}
+                      value={loadForm.blNumber} onChange={e => setLoadForm(f => ({ ...f, blNumber: e.target.value }))}/>
+                  </label>
+                  <LoadingPartiesFields value={loadForm.parties} tt={tt}
+                    onChange={parties => setLoadForm(f => ({ ...f, parties }))}/>
                   <div className="mt-4 pt-4 border-t border-slate-100 flex justify-between">
                     <Button variant="outline" onClick={() => setActiveTab("goods")} className="h-8 text-[11px] uppercase font-bold tracking-wider text-slate-600">{tt("common.back", "Back")}</Button>
                     <Button onClick={handleSaveLoading} disabled={saving} className="h-8 bg-blue-600 hover:bg-blue-700 text-white text-[11px] uppercase font-bold tracking-wider px-6">
@@ -775,7 +790,7 @@ export function PurchaseLoadingFormView() {
               </div>
               <div className="col-span-2">
                 <span className="text-[11px] text-slate-400 uppercase font-sans font-bold block mb-0.5">{tt("plrf.notify_party", "Notify Party")}</span>
-                <span className="font-black">{selectedPOForm.notifyPartyName || "Same as Consignee"}</span>
+                <span className="font-black">{loadForm.parties.notifyParty || selectedPOForm.notifyPartyName || "—"}</span>
               </div>
               <div className="col-span-2">
                 <span className="text-[11px] text-slate-400 uppercase font-sans font-bold block mb-0.5">{tt("plrf.importer", "Importer")}</span>

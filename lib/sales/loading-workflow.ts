@@ -11,6 +11,7 @@ export const receivingSchema = z.object({
 });
 export const loadingPartiesSchema = z.object({
   notifyParty: safeText(240),
+  notifyPartyCompanyId: safeText(80).optional(),
   consignee: safeText(240),
   shipper: safeText(240),
 });
