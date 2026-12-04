@@ -10,6 +10,7 @@ import { assertBusinessCityBranch } from "@/lib/api/branch-scope-guard";
 import { createApiSupabaseClient, requireSupabaseData, writeAuditLog } from "@/lib/api/supabase";
 import { optionalUuidSchema, supportedLanguageSchema } from "@/lib/api/erp-validation";
 import { requireErpSession } from "@/lib/auth/session";
+import { canViewSalesFx, redactSalesFxRows } from "@/lib/sales/fx-visibility";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { allocateFormSerials } from "@/lib/services/form-serials";
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
@@ -251,7 +252,7 @@ export async function GET(request: NextRequest) {
     if (viaPg) {
       const register = splitRegisterPage(viaPg as any[], limit, page.enabled);
       const resolved = await localizeRecordNames(register.rows, "sales_orders", "customer_name", lang);
-      return apiOk({ salesOrders: resolved, ...(page.enabled ? { nextCursor: register.nextCursor } : {}) });
+      return apiOk({ salesOrders: redactSalesFxRows(resolved as any[], canViewSalesFx(session)), ...(page.enabled ? { nextCursor: register.nextCursor } : {}) });
     }
 
     const supabase = await createApiSupabaseClient();
@@ -281,7 +282,7 @@ export async function GET(request: NextRequest) {
     const fallbackRows = await requireSupabaseData(query);
     const register = splitRegisterPage((fallbackRows ?? []) as any[], limit, page.enabled);
     const resolvedFallback = await localizeRecordNames(register.rows, "sales_orders", "customer_name", lang);
-    return apiOk({ salesOrders: resolvedFallback, ...(page.enabled ? { nextCursor: register.nextCursor } : {}) });
+    return apiOk({ salesOrders: redactSalesFxRows(resolvedFallback as any[], canViewSalesFx(session)), ...(page.enabled ? { nextCursor: register.nextCursor } : {}) });
   } catch (error) {
     return handleApiError(error);
   }
@@ -470,7 +471,7 @@ async function listTransferredSalesOrders(request: NextRequest) {
         }
       }
       const resolved = await localizeRecordNames(sourceRows, "sales_orders", "customer_name", lang);
-      return apiOk({ salesOrders: resolved, nextOffset, ...(nextCursor ? { nextCursor } : {}) });
+      return apiOk({ salesOrders: redactSalesFxRows(resolved as any[], canViewSalesFx(session)), nextOffset, ...(nextCursor ? { nextCursor } : {}) });
     }
 
     // The transfer-specific JSON/financial filters are never silently bypassed.
