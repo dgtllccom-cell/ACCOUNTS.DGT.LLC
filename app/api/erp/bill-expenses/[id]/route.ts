@@ -28,7 +28,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const payload = await withLocalPg(async (sql) => {
       const [be] = await sql`
         select be.*, c.name as country_name, c.iso2 as country_code,
-               cb.name as country_branch_name, cib.city_name as city_branch_name, cib.name as city_branch_alt_name
+               cb.name as country_branch_name, cib.city_name as city_branch_name, cib.name as city_branch_alt_name,
+               cib.code as city_branch_code, cib.address as city_branch_address, cib.phone as city_branch_phone,
+               cib.city_name as city_branch_city, cib.owner_name as city_branch_owner
         from public.bill_expenses be
         left join public.countries c on c.id = be.country_id
         left join public.country_branches cb on cb.id = be.country_branch_id
@@ -154,6 +156,15 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           countryBranchName: beLoc.country_branch_name,
           cityBranchId: be.city_branch_id,
           cityBranchName: beLoc.city_branch_name || be.city_branch_alt_name,
+          // Branch card of the Purchase Expenses bill page (saved branch master values only)
+          branch: {
+            name: be.city_branch_alt_name || beLoc.city_branch_name || null,
+            code: be.city_branch_code ?? null,
+            city: be.city_branch_city ?? null,
+            address: be.city_branch_address ?? null,
+            phone: be.city_branch_phone ?? null,
+            admin: be.city_branch_owner ?? null
+          },
           branchLabel: beLoc.city_branch_name || beLoc.country_branch_name || beLoc.country_name || "—",
           partyAccountNo: be.party_account_no,
           partyName: beLoc.party_name,
