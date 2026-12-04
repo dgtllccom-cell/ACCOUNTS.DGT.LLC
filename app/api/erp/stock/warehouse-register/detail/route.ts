@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
                       left join public.country_branches cb on cb.id = o.country_branch_id
                       left join public.city_branches cib on cib.id = o.city_branch_id
                       where o.id = ${id} and o.deleted_at is null`
-          : await sql`select lp.id, lp.journal_serial_no, lp.manual_bill_no, lp.supplier_name, lp.sales_account_no, lp.goods_name,
+          : await sql`select lp.id, lp.journal_serial_no, lp.manual_bill_no, lp.supplier_name, lp.purchase_account_no, lp.sales_account_no, lp.goods_name,
                              lp.quantity_name, lp.quantity_kgs, lp.total_gross_weight, lp.net_weight, lp.purchase_cost, lp.final_cost,
                              lp.purchase_currency, lp.exchange_rate, lp.status, lp.payment_mode, lp.created_at, lp.loading_details,
                              lp.country_id, lp.country_branch_id, lp.city_branch_id,

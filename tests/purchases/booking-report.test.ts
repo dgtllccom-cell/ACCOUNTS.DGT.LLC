@@ -161,4 +161,13 @@ describe("suggested reports (auto drafts)", () => {
     const ur = (k: string, fb: string) => (k === "pbrep.sug_journal" ? "پرچیز بکنگ {no} — ڈیبٹ {drCode}" : fb);
     expect(suggestedRemarks(buildPurchaseBookingReport(AE0005), ur).journal).toBe("پرچیز بکنگ AE-001-0005 — ڈیبٹ ACC-000006");
   });
+  it("purchase currency = form.currencyType and final currency = form.secondaryCurrency, never the stale copies (AE-001-0006 shape)", () => {
+    const r = buildPurchaseBookingReport({
+      id: "x", purchase_order_no: "AE-001-0006", currency_code: "USD", payment_currency: "USD", exchange_rate: "3.675", order_total: "710653.125",
+      form_data: { form: { currencyType: "USD", purchaseCurrency: "AED", secondaryCurrency: "AED", paymentCurrency: "AED", exchangeRate: 3.675 },
+        goodsEntries: [{ goodsName: "Cashew Kernel", qtyNo: 1300, totalAmount: 193375, finalAmount: 710653.125, currencyType: "USD", purchaseCurrency: "AED" }] },
+    });
+    expect(r.currency).toBe("USD");
+    expect(r.baseCurrency).toBe("AED");
+  });
 });

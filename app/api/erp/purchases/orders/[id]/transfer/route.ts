@@ -54,7 +54,7 @@ function buildPurchaseGoodsAuditRemark(orderRow: any, fallbackReference?: string
   const purchaseAmount = canonicalOriginalTotal > 0
     ? canonicalOriginalTotal
     : (goodsEntries.reduce((sum: number, item: any) => sum + Number(item.totalAmount ?? item.purchaseAmount ?? 0), 0) || Number(form.totalAmount || totals.grandPrimaryFinal || orderRow.order_total || 0));
-  const purchaseCurrency = String(orderRow.currency_code || goodsEntries[0]?.purchaseCurrency || goodsEntries[0]?.pricingCurrency || form.purchaseCurrency || form.pricingCurrency || "USD").toUpperCase();
+  const purchaseCurrency = String(form.currencyType || orderRow.currency_code || goodsEntries[0]?.currencyType || goodsEntries[0]?.purchaseCurrency || goodsEntries[0]?.pricingCurrency || form.purchaseCurrency || form.pricingCurrency || "USD").toUpperCase();
   return `Purchase Bill: ${billNo} | Goods: ${goodsName} | Qty: ${formatAuditNumber(totalQty)}${unit ? ` ${unit}` : ""} | Gross WT: ${formatAuditNumber(grossWeight)} KG | Net WT: ${formatAuditNumber(netWeight)} KG | Purchase Price: ${formatAuditNumber(purchaseAmount)} ${purchaseCurrency}`;
 }
 

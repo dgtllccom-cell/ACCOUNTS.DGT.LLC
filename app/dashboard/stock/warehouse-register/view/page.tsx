@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { createPortal } from "react-dom";
+import { WAREHOUSE_PRINT_CSS, WarehouseBillPrintSheet, type PrintOrientation } from "@/features/stock/components/warehouse-bill-print-sheet";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import type { BillDetail, LoadDetail, TransferDetail } from "@/lib/stock/register-detail";
@@ -85,6 +87,27 @@ function ViewInner() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [orientation, setOrientation] = useState<PrintOrientation>("portrait");
+  const [preview, setPreview] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const isBill = detail?.kind === "bill";
+  const printAs = (o: PrintOrientation) => {
+    setOrientation(o);
+    // let React paint the chosen orientation before the browser print dialog snapshots the page
+    window.setTimeout(() => window.print(), 200);
+  };
+  // A bill prints its own A4 sheet (portaled to <body>, so nothing else takes page space); other views print the page.
+  const billPrintCss = `
+${WAREHOUSE_PRINT_CSS}
+#wbp-print-root { display: none; }
+@media print {
+  @page { size: A4 ${orientation}; margin: 8mm; }
+  html, body { background: #fff !important; }
+  body > *:not(#wbp-print-root) { display: none !important; }
+  #wbp-print-root { display: block !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -116,14 +139,25 @@ function ViewInner() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-3 p-3 md:p-4">
-      <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: isBill ? billPrintCss : PRINT_CSS }} />
       <header className="no-print flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={back} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-[11px] font-semibold">
           ← {t("WAREHOUSE STOCK REGISTER")}
         </button>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => window.print()} className="h-8 rounded-md bg-teal-800 px-3 text-[11px] font-bold text-white">{t("PRINT")}</button>
-          <button type="button" onClick={() => window.print()} className="h-8 rounded-md border border-teal-800 px-3 text-[11px] font-bold text-teal-800">{t("PDF")}</button>
+          {isBill ? (
+            <>
+              <button type="button" data-testid="wbp-preview" onClick={() => setPreview((v) => !v)} className={`h-8 rounded-md border px-3 text-[11px] font-bold ${preview ? "border-teal-800 bg-teal-50 text-teal-900" : "border-slate-300 bg-white text-slate-700"}`}>{t("PRINT PREVIEW")}</button>
+              <button type="button" data-testid="wbp-print-portrait" onClick={() => printAs("portrait")} className="h-8 rounded-md bg-teal-800 px-3 text-[11px] font-bold text-white">{t("PRINT PORTRAIT")}</button>
+              <button type="button" data-testid="wbp-print-landscape" onClick={() => printAs("landscape")} className="h-8 rounded-md bg-teal-700 px-3 text-[11px] font-bold text-white">{t("PRINT LANDSCAPE")}</button>
+              <button type="button" onClick={() => printAs(orientation)} className="h-8 rounded-md border border-teal-800 px-3 text-[11px] font-bold text-teal-800">{t("PDF")}</button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => window.print()} className="h-8 rounded-md bg-teal-800 px-3 text-[11px] font-bold text-white">{t("PRINT")}</button>
+              <button type="button" onClick={() => window.print()} className="h-8 rounded-md border border-teal-800 px-3 text-[11px] font-bold text-teal-800">{t("PDF")}</button>
+            </>
+          )}
           <button type="button" onClick={back} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-[11px] font-semibold">{t("CLOSE")}</button>
         </div>
       </header>
@@ -132,6 +166,27 @@ function ViewInner() {
       {!loading && error && (
         <div className="rounded-md border border-rose-300 bg-rose-50 p-3 text-[12px] text-rose-800">{error}</div>
       )}
+
+      {!loading && detail && detail.kind === "bill" && preview && (
+        <div className="no-print overflow-x-auto rounded-lg border border-slate-300 bg-slate-200 p-3" data-testid="wbp-preview-frame">
+          <div className="mb-2 flex items-center gap-2 text-[11px] font-bold">
+            <button type="button" onClick={() => setOrientation("portrait")} className={`h-7 rounded px-2 ${orientation === "portrait" ? "bg-teal-800 text-white" : "bg-white"}`}>{t("PORTRAIT")}</button>
+            <button type="button" onClick={() => setOrientation("landscape")} className={`h-7 rounded px-2 ${orientation === "landscape" ? "bg-teal-800 text-white" : "bg-white"}`}>{t("LANDSCAPE")}</button>
+          </div>
+          <div className="mx-auto w-fit bg-white p-[8mm] shadow-lg">
+            <WarehouseBillPrintSheet detail={detail} orientation={orientation} t={t} />
+          </div>
+        </div>
+      )}
+
+      {mounted && detail && detail.kind === "bill"
+        ? createPortal(
+            <div id="wbp-print-root" dir={isRtl ? "rtl" : "ltr"}>
+              <WarehouseBillPrintSheet detail={detail} orientation={orientation} t={t} />
+            </div>,
+            document.body
+          )
+        : null}
 
       {!loading && detail && (
         <div id="register-print-area" className="space-y-3">
@@ -171,6 +226,47 @@ function ViewInner() {
                   head={[t("ENTRY NO."), t("LOADING DATE"), t("GOODS NAME"), t("LOADED QUANTITY"), t("UNIT"), t("GROSS WT (KG)"), t("NET WT (KG)"), t("CONTAINER NUMBER"), t("TRUCK NUMBER"), t("DRIVER"), t("BL NUMBER"), t("LOADING COUNTRY"), t("RECEIVING COUNTRY"), t("STATUS"), t("DESTINATION")]}
                   rows={detail.loads.map((l) => [l.loadingNo, l.loadingDate, l.goodsName, fmt(l.qty), l.unit || "—", fmt(l.gross), fmt(l.net), l.container, l.truck, l.driver, l.bl, l.loadingPort, l.receivingPort, l.status, l.disposition])}
                 />
+                {detail.loads.length > 0 && (
+                  <div className="mt-3" data-testid="wr-vehicle-details">
+                    <h3 className="mb-2 text-[11px] font-black uppercase text-teal-900">{t("TRUCK / CONTAINER DETAILS")}</h3>
+                    <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                      {detail.loads.map((l) => {
+                        const into = detail.transfers.filter((x) => x.loadingNo === l.loadingNo && x.warehouse && x.warehouse !== "—").map((x) => x.warehouse);
+                        return (
+                          <div key={l.id} className="rounded-lg border border-amber-200 bg-amber-50/40 p-2.5" data-testid="wr-vehicle-card">
+                            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono text-[12px] font-black text-amber-900">{l.loadingNo}</span>
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black uppercase text-amber-900">{l.truck !== "—" ? l.truck : l.container}</span>
+                            </div>
+                            <Fields
+                              items={[
+                                [t("LOADING DATE"), l.loadingDate],
+                                [t("TRUCK NUMBER"), l.truck],
+                                [t("CONTAINER NUMBER"), l.container],
+                                [t("CONTAINER TYPE"), l.containerType || "—"],
+                                [t("BL NUMBER"), l.bl],
+                                [t("DRIVER"), l.driver],
+                                [t("DRIVER PHONE"), l.driverPhone || "—"],
+                                [t("TRANSPORT MODE"), l.transportMode || "—"],
+                                [t("FROM"), l.loadingPort],
+                                [t("TO"), l.receivingPort],
+                                [t("INTO WAREHOUSE"), into.length ? Array.from(new Set(into)).join(", ") : l.warehouse || "—"],
+                                [t("CURRENT LOCATION"), l.currentLocation || "—"],
+                                [t("LOADED QUANTITY"), `${fmt(l.qty)} ${l.unit}`.trim()],
+                                [t("GROSS WT (KG)"), fmt(l.gross)],
+                                [t("TARE WT (KG)"), fmt(l.tare ?? null)],
+                                [t("NET WT (KG)"), fmt(l.net)],
+                                [t("STATUS"), l.status],
+                                [t("RESPONSIBLE"), l.responsible || "—"],
+                                [t("REMARKS"), l.remarks || "—"],
+                              ]}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="no-print mt-2 flex flex-wrap gap-2 text-[11px]">
                   {detail.loads.filter((l) => l.linkable !== false).map((l) => (
                     <Link key={l.id} href={`/dashboard/stock/warehouse-register/view?kind=loading&id=${l.id}`} className="rounded border border-amber-300 bg-amber-50 px-2 py-1 font-bold text-amber-900">
@@ -181,8 +277,8 @@ function ViewInner() {
               </Section>
               <Section title={t("TRANSFER HISTORY")}>
                 <Grid
-                  head={[t("TRANSFER NO."), t("TRANSFER DATE"), t("DESTINATION"), t("WAREHOUSE"), t("GOODS NAME"), t("QTY"), t("UNIT"), t("STATUS"), t("REFERENCE")]}
-                  rows={detail.transfers.map((x) => [x.transferNo, x.date, x.destination, x.warehouse, x.goodsName, fmt(x.qty), x.unit || "—", x.status, x.reference])}
+                  head={[t("TRANSFER NO."), t("TRANSFER DATE"), t("DESTINATION"), t("WAREHOUSE"), t("GOODS NAME"), t("QTY"), t("UNIT"), t("BROUGHT IN BY"), t("TRUCK NUMBER"), t("CONTAINER NUMBER"), t("DRIVER"), t("STATUS"), t("REFERENCE")]}
+                  rows={detail.transfers.map((x) => [x.transferNo, x.date, x.destination, x.warehouse, x.goodsName, fmt(x.qty), x.unit || "—", x.loadingNo ?? "—", x.truck ?? "—", x.container ?? "—", x.driver ?? "—", x.status, x.reference])}
                 />
                 <div className="no-print mt-2 flex flex-wrap gap-2 text-[11px]">
                   {detail.transfers.map((x) => (

@@ -51,7 +51,7 @@ import {
 } from "@/lib/purchases/local-purchase-wizard";
 import { localPurchasePaymentRoute, localPurchasePaymentHref } from "@/lib/purchases/local-purchase-payment-routing";
 import {
-  InfoCards, GoodsTable, ReportCard, ReportIcons, PostingHistoryCard, PanelCard, KV, fmtAmount, fmtQty, type BillInfo,
+  InfoCards, GoodsTable, ReportCard, ReportIcons, PostingHistoryCard, PostedNextPanel, PanelCard, KV, fmtAmount, fmtQty, type BillInfo,
 } from "@/features/purchases/components/local-purchase-wizard-panels";
 
 function downloadLocalPurchasesCsv(rows: any[], lang: string) {
@@ -409,7 +409,7 @@ export function LocalPurchaseView({
   // Step 2: Goods Entry (Goods master, weights, tare, net, rate, tax, goods table)
   // Step 3: Payment & Loading (Payment mode, paying account, compact date, transport & loading details)
   // Step 4: Verify & Transfer (save and queue for review; no financial posting)
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [isFormOpen, setIsFormOpen] = useState(false);
   // Set by "Edit Draft" so handleSubmit updates this SAME row (PATCH by id)
   // instead of POSTing a brand-new duplicate purchase record.
@@ -1605,7 +1605,8 @@ export function LocalPurchaseView({
     if (row.country_branch_id || row.countryBranchId) setSelectedBranchId(row.country_branch_id || row.countryBranchId);
     if (row.city_branch_id || row.cityBranchId) setSelectedCityBranchId(row.city_branch_id || row.cityBranchId);
     setIsFormOpen(true);
-    setCurrentStep(1);
+    // a posted bill opens on Step 5 (its posting references and next actions)
+    setCurrentStep(postingStage(row) === "posted" ? 5 : 1);
   }
 
   function lineKey(item: { goodsId?: string | null; goodsName?: string; brand?: string; size?: string; lotNo?: string }) {
@@ -2110,6 +2111,7 @@ export function LocalPurchaseView({
       });
       setHistoryRefresh((n) => n + 1);
       void loadHistory();
+      if (post) setCurrentStep(5); // posted → Step 5 "Posted & Next"
     } catch (err: any) {
       setWizardNotice({ tone: "err", text: err?.message || t(lang, "lp.queue_failed", "Could not transfer this bill for review.") });
       setHistoryRefresh((n) => n + 1);
@@ -2786,6 +2788,21 @@ export function LocalPurchaseView({
             >
               <span>{t(lang, "lp.queue_step", "4 Verify & Transfer")}</span>
             </button>
+            <ArrowRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-600 shrink-0 rtl:rotate-180" />
+            <button
+              type="button"
+              data-testid="lpw-tab-5"
+              disabled={stage !== "posted"}
+              title={stage !== "posted" ? t(lang, "lpw.s5_locked_hint", "Opens after the bill is posted") : undefined}
+              onClick={() => setCurrentStep(5)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase flex items-center gap-1 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                currentStep === 5
+                  ? "bg-teal-700 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
+            >
+              <span>{t(lang, "lpw.s5_tab", "5 Posted & Next")}</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -2821,7 +2838,7 @@ export function LocalPurchaseView({
         <form onSubmit={handleSubmit} className="w-full space-y-5 animate-in fade-in duration-200">
           {/* A saved draft bound for Loading: say why it is not in Loading yet (display only; rules unchanged) */}
           {(() => {
-            const note = shippingMode === "Loading" ? loadingReadinessNote({ saved: Boolean(editingPurchaseId), posted: false, paymentTerms: paymentMode }) : null;
+            const note = shippingMode === "Loading" ? loadingReadinessNote({ saved: Boolean(editingPurchaseId), posted: postingStage(savedRow) === "posted", paymentTerms: paymentMode }) : null;
             if (!note) return null;
             return (
               <div role="status" data-testid="loading-readiness-note" className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -2833,8 +2850,30 @@ export function LocalPurchaseView({
             );
           })()}
 
+          {/* Step 5 — Posted & Next: the bill is posted; show its references and the next actions */}
+          {currentStep === 5 ? (
+            <PostedNextPanel
+              lang={lang}
+              purchaseId={savedRow?.id ?? null}
+              refreshKey={historyRefresh}
+              billNo={billInfo.billNo}
+              amount={combinedBillCost}
+              currency={purchaseCurrency}
+              conditionLabel={`${condLabel(lpCondition)} · ${paymentTypeText}`}
+              payable={combinedBillCost}
+              paymentHref={savedRow ? localPurchasePaymentHref(localPurchasePaymentRoute(savedRow.payment_mode), String(bookingNumberOf(savedRow) || "")) : null}
+              loadingHref={savedRow ? `/dashboard/purchase/local-purchase-loading?billId=${savedRow.id}` : null}
+              loadingLabel={[loadingTypeLabel(shipmentType), truckNo].filter(Boolean).join(" — ")}
+              onPrint={() => printDomFragmentViaModal("printable-lp-voucher", t(lang, "lp.print_voucher", "Print Voucher"))}
+              onViewVoucher={savedRow ? () => setSelectedRowForVoucher(savedRow) : null}
+              onBackToRegister={() => setIsFormOpen(false)}
+              debitAccount={{ code: purchaseAccountNo || null, name: selectedPurchaseAccount?.name ?? null }}
+              creditAccount={{ code: (salesAccountNo || brokerAccountNo) || null, name: selectedSalesAccount?.name ?? null }}
+            />
+          ) : null}
+
           {/* 2-Column Split: Active Step Form (Left) vs Added Goods Table (Right) */}
-          <div className={cn("grid grid-cols-1 gap-4 items-start", currentStep === 4 ? "lg:grid-cols-[270px_minmax(0,1fr)]" : "xl:grid-cols-[360px_minmax(0,1fr)]")} data-testid="lpw-layout" data-step={currentStep}>
+          <div className={cn("grid grid-cols-1 gap-4 items-start", currentStep === 4 ? "lg:grid-cols-[270px_minmax(0,1fr)]" : "xl:grid-cols-[360px_minmax(0,1fr)]", currentStep === 5 && "hidden")} data-testid="lpw-layout" data-step={currentStep}>
             <div className="min-w-0 space-y-3">
             <Card className="border-slate-200 shadow-[0_1px_0_rgba(15,23,42,0.04),0_10px_24px_-16px_rgba(15,23,42,0.35)] rounded-2xl overflow-hidden" data-testid="lpw-left-panel">
               <CardHeader className="bg-amber-50/80 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900 px-3.5 py-2.5 flex flex-row items-center justify-between">
@@ -3881,7 +3920,7 @@ export function LocalPurchaseView({
               </div>
             ) : null}
 
-            {currentStep !== 4 ? (
+            {currentStep !== 4 && currentStep !== 5 ? (
               <>
                 <InfoCards lang={lang} bill={billInfo} drCode={purchaseAccountNo} drName={selectedPurchaseAccount?.name} crCode={salesAccountNo || brokerAccountNo} crName={selectedSalesAccount?.name} />
 

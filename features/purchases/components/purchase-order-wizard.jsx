@@ -95,6 +95,7 @@ import { loadingReadinessNote } from "@/lib/purchases/loading-readiness";
 import { branchBusinessScopeKey, branchBusinessAccountDefaults, branchDefaultAction, preferSameAccount } from "@/lib/purchases/booking-branch-accounts";
 
 // --- Non-location constants (static values, not from master forms) ---
+const BOOKING_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CURRENCY_OPTIONS = ["USD", "AED", "EUR", "GBP", "PKR", "AFN", "IRR", "INR", "CNY", "SAR"];
 // Stored payment values are read by posting / payment routing / loading eligibility — never rename them.
 const PAYMENT_TYPES = PAYMENT_CONDITIONS.map((c) => c.value);
@@ -450,6 +451,28 @@ export function PurchaseOrderWizard({
   const [isFormOpen, setIsFormOpen] = useState(Boolean(startOnForm));
   const [loadedOrderRecord, setLoadedOrderRecord] = useState(null);
   const initialUrlLoadDoneRef = useRef("");
+  const urlLoadKeyRef = useRef("");
+  // A booking opened from a link (?id= / ?purchaseOrderNo=) shows "Opening…" until it is loaded,
+  // never the empty New form — on a slow phone connection that looked like the booking would not open.
+  // useSearchParams (not window) so the server render and the first client render agree: no "New" flash.
+  const [urlLoadState, setUrlLoadState] = useState(() =>
+    ["id", "purchaseOrderId", "purchaseId", "orderId", "purchaseOrderNo"].some((k) => searchParams.get(k)) ? "loading" : "idle"
+  );
+  // Speed: a link that names the booking by id starts its request during the first render — before the
+  // session check and the ~20 dropdown lookups. On phones (6 connections per host over HTTP/1.1) the booking
+  // request otherwise queued behind all of them and finished last (~12 s on DEV).
+  const urlPrefetchRef = useRef(null);
+  if (urlPrefetchRef.current === null) {
+    const prefetchId = searchParams.get("id") || searchParams.get("purchaseOrderId") || searchParams.get("purchaseId") || searchParams.get("orderId") || "";
+    urlPrefetchRef.current = typeof window !== "undefined" && BOOKING_UUID_RE.test(prefetchId)
+      ? {
+          id: prefetchId,
+          promise: fetch(`/api/erp/purchases/orders/${encodeURIComponent(prefetchId)}?lang=${encodeURIComponent(lang)}`, { credentials: "same-origin" })
+            .then(async (res) => ({ ok: res.ok, payload: await res.json().catch(() => ({})) }))
+            .catch(() => ({ ok: false, payload: {} })),
+        }
+      : false;
+  }
 
   useEffect(() => {
     onActiveTabChange?.(activeTab);
@@ -1477,7 +1500,7 @@ export function PurchaseOrderWizard({
     return brands;
   }, [selectedDbGood, form.origin, form.size, transitCountryOptions]);
 
-  const handleSearchBookingOrder = async (searchNeedle) => {
+  const handleSearchBookingOrder = async (searchNeedle, opts = {}) => {
     const needle = String(searchNeedle || "").trim();
     if (!needle) return;
     setBookingSearchLoading(true);
@@ -1485,12 +1508,14 @@ export function PurchaseOrderWizard({
     try {
       let poData = null;
       // 1. Try by direct ID if UUID
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(needle)) {
-        const res = await fetch(`/api/erp/purchases/orders/${encodeURIComponent(needle)}?lang=${encodeURIComponent(lang)}`, {
-          credentials: "same-origin"
-        });
-        const payload = await res.json().catch(() => ({}));
-        if (res.ok && payload.ok) {
+      if (BOOKING_UUID_RE.test(needle)) {
+        const pre = opts.fromUrl && urlPrefetchRef.current && urlPrefetchRef.current.id === needle ? urlPrefetchRef.current : null;
+        if (pre) urlPrefetchRef.current = false; // used once; later refreshes fetch fresh data
+        const { ok: resOk, payload } = pre
+          ? await pre.promise
+          : await fetch(`/api/erp/purchases/orders/${encodeURIComponent(needle)}?lang=${encodeURIComponent(lang)}`, { credentials: "same-origin" })
+              .then(async (res) => ({ ok: res.ok, payload: await res.json().catch(() => ({})) }));
+        if (resOk && payload.ok) {
           poData = payload.data?.order ?? payload.order ?? null;
         }
       }
@@ -1670,12 +1695,12 @@ export function PurchaseOrderWizard({
         }
         setSaveMessage(`Purchase Booking "${poNumber}" loaded successfully for editing.`);
       } else {
-        alert(`Purchase Booking "${needle}" not found. Please verify the booking number.`);
+        if (!opts.fromUrl) alert(`Purchase Booking "${needle}" not found. Please verify the booking number.`);
         setSaveMessage(`Booking "${needle}" not found.`);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Error searching booking order.";
-      alert(msg);
+      if (!opts.fromUrl) alert(msg);
       setSaveMessage(msg);
     } finally {
       setBookingSearchLoading(false);
@@ -1684,13 +1709,25 @@ export function PurchaseOrderWizard({
 
   // Load existing purchase order if purchaseOrderNo, id, purchaseId, or orderId is in URL query parameters
   useEffect(() => {
-    // activeSession is defined at the component level now
-    if (!activeSession) return;
     const poNo = searchParams.get("purchaseOrderNo");
     const orderId = searchParams.get("id") || searchParams.get("purchaseOrderId") || searchParams.get("purchaseId") || searchParams.get("orderId");
-    if (!poNo && !orderId) return;
+    if (!poNo && !orderId) { setUrlLoadState("idle"); return; }
 
-    handleSearchBookingOrder(orderId || poNo);
+    const needle = String(orderId || poNo).trim();
+    // An id link does not need the session (the API checks access itself); a booking-number search does.
+    if (!activeSession && !BOOKING_UUID_RE.test(needle)) return;
+    const loadKey = `${needle}|${lang}`;
+    if (urlLoadKeyRef.current === loadKey) return; // the session arriving later must not load it twice
+    const alreadyOpen = initialUrlLoadDoneRef.current === needle;
+    urlLoadKeyRef.current = loadKey;
+    // Already open (e.g. the language changed): refresh quietly, without the "Opening…" screen.
+    if (alreadyOpen) { setUrlLoadState("done"); handleSearchBookingOrder(needle, { fromUrl: true }); return; }
+    setUrlLoadState("loading");
+    handleSearchBookingOrder(needle, { fromUrl: true }).then(() => {
+      const ok = initialUrlLoadDoneRef.current === needle;
+      if (!ok) urlLoadKeyRef.current = ""; // let the session-ready rerun (booking-number search) try again
+      setUrlLoadState(ok ? "done" : "failed");
+    });
   }, [
     searchParams.get("purchaseOrderNo"),
     searchParams.get("id"),
@@ -2829,7 +2866,7 @@ export function PurchaseOrderWizard({
       purchase_order_no: savedOrderNo || form.purchaseOrderNo || baseRecord.purchase_order_no || "",
       purchase_contract_no: form.purchaseContractNo || baseRecord.purchase_contract_no || "",
       currency_code: form.purchaseCurrency || form.currencyType || baseRecord.currency_code || "",
-      payment_currency: form.paymentCurrency || form.secondaryCurrency || baseRecord.payment_currency || "",
+      payment_currency: form.secondaryCurrency || form.paymentCurrency || baseRecord.payment_currency || "",
       exchange_rate: form.exchangeRate ?? baseRecord.exchange_rate,
       ledger_posting_status: isTransferred ? "posted" : (baseRecord.ledger_posting_status || "draft"),
       payment_status: baseRecord.payment_status || "pending",
@@ -4894,13 +4931,46 @@ export function PurchaseOrderWizard({
             </div>
           )}
 
+          {(urlLoadState === "loading" || urlLoadState === "failed") && (() => {
+            const ref = searchParams.get("purchaseOrderNo") || searchParams.get("id") || searchParams.get("purchaseOrderId") || searchParams.get("purchaseId") || searchParams.get("orderId") || "";
+            const failed = urlLoadState === "failed";
+            return (
+              <div data-testid="pbk-url-open" data-state={urlLoadState} className="fixed inset-0 z-[60] flex items-center justify-center bg-white/85 p-4 backdrop-blur-sm dark:bg-slate-950/85">
+                <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                  {failed ? (
+                    <X className="mx-auto h-8 w-8 text-rose-600" />
+                  ) : (
+                    <Loader2 className="mx-auto h-8 w-8 animate-spin text-blue-600" />
+                  )}
+                  <p className="mt-3 break-words text-sm font-black text-slate-900 dark:text-slate-100">
+                    {(failed ? t(lang, "pbk.open_failed", "Booking {no} could not be opened.") : t(lang, "pbk.opening_booking", "Opening Purchase Booking {no}…")).replace("{no}", ref)}
+                  </p>
+                  {!failed && <p className="mt-1 text-xs font-semibold text-slate-500">{t(lang, "pbk.opening_hint", "Loading the saved booking — please wait, do not fill the form yet.")}</p>}
+                  {failed && saveMessage && <p className="mt-1 break-words text-xs font-semibold text-rose-700">{saveMessage}</p>}
+                  {failed && (
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button type="button" onClick={() => { setUrlLoadState("loading"); handleSearchBookingOrder(ref, { fromUrl: true }).then(() => setUrlLoadState(initialUrlLoadDoneRef.current === ref ? "done" : "failed")); }} className="min-h-[44px] rounded-xl bg-blue-600 px-4 text-sm font-black text-white">
+                        {t(lang, "pbk.open_retry", "Try again")}
+                      </button>
+                      <button type="button" onClick={() => { setUrlLoadState("idle"); if (onBackToRegister) onBackToRegister(); else router.push("/dashboard/purchase/new-purchase-booking-order"); }} className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-sm font-black text-slate-800 dark:border-slate-600 dark:text-slate-100">
+                        {t(lang, "pbk.open_back", "Back to register")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Title + 5-step navigation (Booking → Goods → Shipping & Payment → Reports → Verify) */}
           <div className="mt-2 flex flex-col gap-2">
             {activeTab !== "reports_tab" && activeTab !== "report" && (
               <h1 data-testid="pbk-title" className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
                 {savedOrderNo || form.purchaseOrderNo
                   ? t(lang, "pbk.title_editing", "Editing Purchase Booking Order ({no})").replace("{no}", savedOrderNo || form.purchaseOrderNo)
-                  : t(lang, "pbk.title_new", "New Purchase Booking Order")}
+                  : urlLoadState === "loading" || urlLoadState === "failed"
+                    ? t(lang, "pbk.opening_booking", "Opening Purchase Booking {no}…").replace("{no}", searchParams.get("purchaseOrderNo") || "")
+                    : t(lang, "pbk.title_new", "New Purchase Booking Order")}
               </h1>
             )}
             <PurchaseBookingStepper
@@ -5403,6 +5473,18 @@ export function PurchaseOrderWizard({
                                     {distinctOptions(CURRENCY_OPTIONS, [form.secondaryCurrency]).map((c) => <option key={c} value={c}>{c}</option>)}
                                   </select>
                                 </div>
+                              </div>
+                              <div>
+                                <label className={pbkLabelCls}>{pbkT("print_currency", "Print Currency")}</label>
+                                <select
+                                  data-testid="pbk-print-currency"
+                                  value={form.printCurrencyMode === "final" ? "final" : "full"}
+                                  onChange={(e) => { const val = e.target.value; setForm((prev) => ({ ...prev, printCurrencyMode: val })); }}
+                                  className={pbkFieldCls}
+                                >
+                                  <option value="full">{pbkT("print_currency_full", "Full (purchase currency + rate + final)")}</option>
+                                  <option value="final">{pbkT("print_currency_final", "Final currency only")}</option>
+                                </select>
                               </div>
                               <div>
                                 <label className={pbkLabelCls}>
