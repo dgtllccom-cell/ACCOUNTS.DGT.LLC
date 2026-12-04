@@ -224,8 +224,10 @@ export function CashReceiptViewer({ data, onClose }: CashReceiptViewerProps) {
         </div>
       </div>
 
-      {/* Preview Area */}
-      <div className="flex-1 overflow-auto bg-slate-200 p-8 flex justify-center no-print">
+      {/* Preview Area — no `no-print` here: it wraps `.print-area`, and an ancestor's
+          display:none would hide the receipt from the print output (blank print). The
+          print CSS hides this wrapper via `body * { visibility:hidden }` instead. */}
+      <div className="flex-1 overflow-auto bg-slate-200 p-8 flex justify-center">
         {/* A4 Container */}
         <div 
           className="print-area bg-white shadow-xl flex flex-col mx-auto"
