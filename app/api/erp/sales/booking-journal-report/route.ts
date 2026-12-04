@@ -4,6 +4,7 @@ import { apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { authorizeApiScope, enforceScopeFilter, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
+import { canViewSalesFx } from "@/lib/sales/fx-visibility";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { normalizeLanguage } from "@/lib/services/enterprise-multilingual-service";
@@ -317,7 +318,7 @@ export async function GET(request: NextRequest) {
     };
 
     return apiOk({
-      reports: normalized,
+      reports: canViewSalesFx(session) ? normalized : normalized.map((r: any) => { const { exchange_rate: _fx, exchangeRate: _fx2, ...rest } = r; return rest; }),
       summary,
       ...(page.enabled ? { nextCursor: register.nextCursor } : {}),
     });

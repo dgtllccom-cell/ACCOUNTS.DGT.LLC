@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { requireErpSession } from "@/lib/auth/session";
+import { canViewSalesFx, redactSalesFx } from "@/lib/sales/fx-visibility";
 import { t } from "@/lib/i18n/ui";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { assertFinancialAccess } from "@/lib/permissions/middleware";
@@ -131,7 +132,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const transferProof = transferView ? await readSalesTransferProof(row as any) : undefined;
     const transferReceiptSummary = transferProof ? await readSalesTransferReceipts(params.id, transferProof.journalId, String((row as any).currency_code || "")) : undefined;
     const transferContext = transferView ? await readSalesTransferContext(params.id, (row as any).form_data) : undefined;
-    return apiOk({ ...(transferView ? { transferProof } : {}), order: { ...(row as any), ...(transferReceiptSummary ? { transferReceiptSummary } : {}), ...(transferContext ?? {}), translations: Object.fromEntries((translationRows || []).map((item: any) => [item.field_name, trustedTranslationMap("sales_orders", item.field_name, item.original_text, item)])) } });
+    return apiOk({ ...(transferView ? { transferProof } : {}), order: redactSalesFx({ ...(row as any), ...(transferReceiptSummary ? { transferReceiptSummary } : {}), ...(transferContext ?? {}), translations: Object.fromEntries((translationRows || []).map((item: any) => [item.field_name, trustedTranslationMap("sales_orders", item.field_name, item.original_text, item)])) }, canViewSalesFx(session)) });
   } catch (error) {
     return handleApiError(error);
   }

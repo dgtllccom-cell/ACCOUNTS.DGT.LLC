@@ -75,7 +75,7 @@ type StockLot = {
   available: number; unit: string; coursePrice: number;
 };
 
-type SessionInfo = { user?: { id?: string; email?: string | null; fullName?: string | null }; roles?: string[]; scopes?: { isSuperAdmin?: boolean } };
+type SessionInfo = { user?: { id?: string; email?: string | null; fullName?: string | null }; roles?: string[]; canViewFinancials?: boolean; scopes?: { isSuperAdmin?: boolean } };
 
 type PostedResult = {
   salesOrderNo?: string; voucherNo?: string;
@@ -210,6 +210,8 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
   }, []);
 
   const isSuperAdmin = Boolean(session?.scopes?.isSuperAdmin || (session?.roles ?? []).includes("super_admin"));
+  // USD / exchange rate: Super Admin, or a login with financial access (Country / Branch Admin). The server also strips them from API data.
+  const canSeeFx = isSuperAdmin || session?.canViewFinancials === true;
   const roleLabel = isSuperAdmin ? tt("ls.role_super", "Super Admin")
     : (session?.roles ?? []).some((r) => r.includes("country")) ? tt("ls.role_country", "Country Admin")
     : tt("ls.role_branch", "Branch Admin");
@@ -449,7 +451,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
               <div className="flex items-center gap-2 pt-1 text-xs font-black text-slate-700 dark:text-slate-300"><Wallet className="h-4 w-4 text-emerald-500" />{tt("isb.currency", "Currency")}</div>
               <div className="grid grid-cols-2 gap-2">
                 <Field label={tt("isb.sales_currency", "Sales currency") + " *"}><Input value={salesCurrency} onChange={(e) => setSalesCurrency(e.target.value.toUpperCase())} className="h-9" /></Field>
-                <Field label={tt("isb.exchange_rate", "Exchange rate (1 {c})").replace("{c}", salesCurrency || "USD") + " *"}><Input type="number" value={exchangeRate} onChange={(e) => setExchangeRate(Number(e.target.value))} className="h-9" /></Field>
+                <Field label={tt("isb.exchange_rate", "Exchange rate (1 {c})").replace("{c}", salesCurrency || "USD") + " *"}>{canSeeFx ? <Input type="number" value={exchangeRate} onChange={(e) => setExchangeRate(Number(e.target.value))} className="h-9" /> : <Input value="••••" readOnly disabled data-testid="fx-hidden" className="h-9 bg-slate-50 dark:bg-slate-800" />}</Field>
                 <Field label={tt("isb.final_currency", "Final currency")}><Input value={finalCurrency} onChange={(e) => setFinalCurrency(e.target.value.toUpperCase())} className="h-9" /></Field>
                 <Field label={tt("isb.final_amount", "Final amount")}><Input value={tt("isb.auto_after_goods", "Auto after goods")} readOnly className="h-9 bg-slate-50 text-[11px] dark:bg-slate-800" /></Field>
               </div>
@@ -683,7 +685,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
               <KV k={tt("isb.ship_type", "Ship type")} v={tt(`isb.by_${shipType}`, shipType)} />
               <KV k={tt("ls.payment_condition", "Payment condition")} v={tt(`ls.pc_${paymentCondition}`, paymentCondition)} />
               <KV k={tt("isb.sales_currency", "Sales currency")} v={salesCurrency} />
-              <KV k={tt("isb.exchange_rate_short", "Exchange rate")} v={`1 ${salesCurrency} = ${fmt(exchangeRate)} ${finalCurrency}`} />
+              {canSeeFx && <KV k={tt("isb.exchange_rate_short", "Exchange rate")} v={`1 ${salesCurrency} = ${fmt(exchangeRate)} ${finalCurrency}`} />}
               <KV k={tt("isb.final_currency", "Final currency")} v={finalCurrency} />
               <KV k={tt("ls.branch", "Branch")} v={branchName} />
               <KV k={tt("ls.user", "User")} v={session?.user?.fullName || session?.user?.email || "—"} />
@@ -770,7 +772,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
               {paymentCondition === "credit" && <KV k={tt("ls.credit_days", "Credit")} v={`${creditDays} ${tt("isb.days", "days")}`} />}
               {paymentCondition === "credit" && <KV k={tt("isb.from_to", "From → to")} v={`${creditFrom} → ${creditToDate}`} />}
               <KV k={tt("isb.sales_amount", "Sales amount")} v={`${salesCurrency} ${fmt(totals.sales)}`} />
-              <KV k={tt("isb.exchange_rate_short", "Exchange rate")} v={`1 ${salesCurrency} = ${fmt(exchangeRate)} ${finalCurrency}`} />
+              {canSeeFx && <KV k={tt("isb.exchange_rate_short", "Exchange rate")} v={`1 ${salesCurrency} = ${fmt(exchangeRate)} ${finalCurrency}`} />}
               <KV k={tt("isb.final_amount", "Final amount")} v={`${finalCurrency} ${fmt(totals.finalAmt)}`} />
             </Card>
             <Card color="emerald" title={tt("isb.goods_summary", "Goods summary")}>
@@ -827,7 +829,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
           {step === 6 && posted && (
             <SalesContract
               tt={tt} isRtl={isRtl} customerAcc={customerAcc} salesAcc={salesAcc} items={items}
-              salesCurrency={salesCurrency} finalCurrency={finalCurrency} exchangeRate={exchangeRate}
+              canSeeFx={canSeeFx} salesCurrency={salesCurrency} finalCurrency={finalCurrency} exchangeRate={exchangeRate}
               contractShows={contractShows} totals={totals} posted={posted}
               shipType={shipType} loadingCountry={loadingCountry} loadingPort={loadingPort} loadingDate={loadingDate}
               receivingCountry={receivingCountry} receivingPort={receivingPort} receivingDate={receivingDate}
@@ -891,7 +893,7 @@ function ReportBox({ label, value, onChange, ph }: { label: string; value: strin
 
 // ── Sales Contract (2-page A4, print-friendly; fluid on phone) ────────────────
 function SalesContract(props: any) {
-  const { tt, items, salesCurrency, finalCurrency, exchangeRate, contractShows, totals, posted, shipType, loadingCountry, loadingPort, loadingDate, receivingCountry, receivingPort, receivingDate, paymentCondition, creditDays, creditFrom, creditToDate, freightPaidBy, billReport, anyTax, basisLabel, bookingDate, customerAcc, salesAcc } = props;
+  const { tt, canSeeFx, items, salesCurrency, finalCurrency, exchangeRate, contractShows, totals, posted, shipType, loadingCountry, loadingPort, loadingDate, receivingCountry, receivingPort, receivingDate, paymentCondition, creditDays, creditFrom, creditToDate, freightPaidBy, billReport, anyTax, basisLabel, bookingDate, customerAcc, salesAcc } = props;
   const showFinal = contractShows === "both";
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -927,7 +929,7 @@ function SalesContract(props: any) {
             <KV k={tt("ls.booking_date", "Date")} v={bookingDate} />
             <KV k={tt("isb.ship_type", "Ship type")} v={tt(`isb.by_${shipType}`, shipType)} />
             <KV k={tt("isb.sales_currency", "Sales currency")} v={salesCurrency} />
-            {showFinal && <KV k={tt("isb.exchange_rate_short", "Exchange rate")} v={`1 ${salesCurrency} = ${fmt(exchangeRate)} ${finalCurrency}`} />}
+            {showFinal && canSeeFx && <KV k={tt("isb.exchange_rate_short", "Exchange rate")} v={`1 ${salesCurrency} = ${fmt(exchangeRate)} ${finalCurrency}`} />}
             {showFinal && <KV k={tt("isb.final_currency", "Final currency")} v={finalCurrency} />}
           </div>
         </div>

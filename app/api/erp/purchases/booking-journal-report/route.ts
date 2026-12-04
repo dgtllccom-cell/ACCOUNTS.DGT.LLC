@@ -10,6 +10,8 @@ import { ensurePurchaseSchemaAndEnums } from "@/lib/services/purchase-table-mana
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { trustedTranslationMap } from "@/lib/i18n/localize-records";
 import { normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
+import { buildTransferEvidenceMap, legacyClaimFromOrderRow } from "@/lib/purchases/transfer-evidence";
+import { loadBookingTransferEvidenceRows } from "@/lib/services/purchase-transfer-evidence-service";
 
 const querySchema = z.object({
   /** one bill by its id (the Transfer Verification screen); without it the newest bills are listed */
@@ -210,6 +212,7 @@ function normalizeOrder(row: any) {
         cityCode: form.cityCode ?? row.city_branches?.code ?? "-",
         cityBranchId: row.city_branch_id ?? null,
         countryBranchId: row.country_branch_id ?? null,
+        countryId: row.country_id ?? null,
         createdByName: form.userName ?? "-",
         createdAt: row.created_at,
         ledger_posting_status: row.ledger_posting_status,
@@ -480,13 +483,27 @@ function normalizeOrder(row: any) {
         console.warn("Could not fetch daily USD rates", e);
       }
 
+      // --- Transfer evidence (read-only) ---------------------------------------------------------------
+      // "Transferred" is decided ONLY from a verified booking posting (see lib/purchases/transfer-evidence.ts), never
+      // from lifecycle status text or workflow flags. One bounded lookup for this page's already-authorized orders.
+      // If the lookup cannot complete every bill is reported "unverified" — never "No Transfer", never "Transferred".
+      const evidenceRows = await loadBookingTransferEvidenceRows(
+        reports.map((r: any) => ({ id: r.id, countryId: r.countryId })),
+        supabase
+      );
+      const evidenceMap = buildTransferEvidenceMap(
+        reports.map((r: any) => ({ id: r.id, legacy: legacyClaimFromOrderRow({ ledger_posting_status: r.ledger_posting_status, form_data: r.form_data }) })),
+        evidenceRows
+      );
+      for (const r of reports) r.transferEvidence = evidenceMap.get(r.id) ?? { state: "unverified", postedAt: null };
+
       // --- Compute live status breakdown ---
       const firstDayOfMonth = new Date();
       firstDayOfMonth.setDate(1);
       firstDayOfMonth.setHours(0, 0, 0, 0);
       const monthStartIso = firstDayOfMonth.toISOString();
 
-      const statusCounts = { draft: 0, accepted: 0, transferred: 0, completed: 0, cancelled: 0 };
+      const statusCounts = { draft: 0, accepted: 0, transferred: 0, completed: 0, cancelled: 0, transferNotVerified: 0 };
       let thisMonthCreated = 0;
       let thisMonthAmount = 0;
       let thisMonthTransferred = 0;
@@ -508,7 +525,11 @@ function normalizeOrder(row: any) {
         // Status counts
         if (/draft/i.test(st)) { statusCounts.draft++; }
         else if (/accept/i.test(st)) { statusCounts.accepted++; totalAcceptedAmount += amt; }
-        else if (/transfer/i.test(st)) { statusCounts.transferred++; totalTransferredAmount += amt; }
+        else if (/transfer/i.test(st)) {
+          // only a verified booking posting counts as transferred; a status that merely SAYS transferred does not
+          if (r.transferEvidence?.state === "verified") { statusCounts.transferred++; totalTransferredAmount += amt; }
+          else statusCounts.transferNotVerified++;
+        }
         else if (/complet/i.test(st)) { statusCounts.completed++; totalCompletedAmount += amt; }
         else if (/cancel/i.test(st)) { statusCounts.cancelled++; }
         else { statusCounts.draft++; } // fallback
@@ -517,7 +538,7 @@ function normalizeOrder(row: any) {
         if (isThisMonth) {
           thisMonthCreated++;
           thisMonthAmount += amt;
-          if (/transfer/i.test(st)) thisMonthTransferred++;
+          if (/transfer/i.test(st) && r.transferEvidence?.state === "verified") thisMonthTransferred++;
           if (/complet/i.test(st)) thisMonthCompleted++;
         }
 
@@ -624,6 +645,7 @@ function normalizeOrder(row: any) {
           draft: statusCounts.draft,
           accepted: statusCounts.accepted,
           transferred: statusCounts.transferred,
+          transferNotVerified: statusCounts.transferNotVerified,
           completed: statusCounts.completed,
           cancelled: statusCounts.cancelled,
           // --- Amount breakdown by status ---
