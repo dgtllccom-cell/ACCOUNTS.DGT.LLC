@@ -556,7 +556,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
     // display only: original currency + rate, purchase amount (original currency) and the final amount in the country's currency
     const invoice: InvoiceDetail = {
       invoiceNo: rawInvNo || "",
-      currency: String(po.purchase_currency || form.purchaseCurrency || po.currency_code || "").toUpperCase(),
+      currency: String(form.currencyType || po.currency_code || po.purchase_currency || form.purchaseCurrency || "").toUpperCase(),
       exchangeRate: positive(po.exchange_rate),
       purchaseAmount: positive(po.total_goods_original),
       finalAmount: positive(po.order_total),
@@ -590,7 +590,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
         branch: String(po.branch_transaction_serial_number || po.city_branch_transaction_serial || po.main_branch_transaction_serial || po.branch_serial || ""),
         entry: String(po.entry_serial || ""),
       },
-      currencyCode: po.purchase_currency || po.currency_code || String(form.purchaseCurrency || ""),
+      currencyCode: String(form.currencyType || po.currency_code || po.purchase_currency || form.purchaseCurrency || ""),
       bookingStatus: (bookingConfirmed ? "confirmed" : "draft") as "confirmed" | "draft",
       invoiceStatus: (String(po.ledger_posting_status || "").toLowerCase() === "posted" ? "posted" : "unposted") as "posted" | "unposted",
       paymentStatus: paymentFromPo(po.payment_status),

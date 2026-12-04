@@ -59,7 +59,7 @@ export function isHalfPostedSalesTransfer(order = {}) {
 }
 
 export function SalesBookingTransferReport({
-  open, onClose, form = {}, goods = [], order = {}, confirmation, busy = false, error, onPost, onDocument, lang = "en", localSale = false, planB = false,
+  open, onClose, form = {}, goods = [], order = {}, confirmation, busy = false, error, onPost, onDocument, lang = "en", localSale = false,
 }) {
   const printId = useId();
   const tr = label => translateHeader(lang, label);
@@ -74,7 +74,6 @@ export function SalesBookingTransferReport({
   const warehouseNames = order.warehouseNames || {};
   const loadingRecords = Array.isArray(order.loadingRecords) ? order.loadingRecords : [];
   const stockAudit = confirmation?.stockDeductionAudit || data.stockDeductionAudit || null;
-  const stockGoods = planB ? goods.filter(item => goodsLotNo(item)) : goods;
   const fill = (template, values) => Object.entries(values).reduce((text, [key, value]) => text.split(`{${key}}`).join(value ?? "—"), tr(template));
   const journalId = trace.journalId || data.lastPaymentTrace?.roznamchaEntryId;
   const journalScope = order.city_branch_id || form.cityBranchId ? "branch"
@@ -130,7 +129,7 @@ export function SalesBookingTransferReport({
         {error && <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">{tr(error)}</p>}
         {confirmation && <div role="status" className="space-y-0.5 bg-emerald-50 px-4 py-2 text-sm text-emerald-900">
           <p className="font-bold">{fill("Transferred successfully. Roznamcha voucher {voucher}.", { voucher: trace.voucherNo || "—" })}</p>
-          {(!planB || stockAudit?.deducted) && stockGoods.map((item, i) => <p key={i}><bdi>{fill("Stock left {warehouse} (Lot {lot}): {qty} {goods}.", {
+          {goods.map((item, i) => <p key={i}><bdi>{fill("Stock left {warehouse} (Lot {lot}): {qty} {goods}.", {
             warehouse: goodsWarehouse(item, form, warehouseNames) || "—", lot: goodsLotNo(item) || "—",
             qty: `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`.trim(), goods: item.goodsName || item.productName || "",
           })}</bdi></p>)}
@@ -141,7 +140,7 @@ export function SalesBookingTransferReport({
         </p>}
         {!confirmation && !transferred && onPost && goods.length > 0 && <div className="space-y-0.5 bg-amber-50 px-4 py-2 text-sm text-amber-950">
           <p className="font-bold">{tr("On Transfer / Post:")}</p>
-          {stockGoods.map((item, i) => <p key={i}><bdi>{fill("{qty} {goods} will leave {warehouse} (Lot {lot}).", {
+          {goods.map((item, i) => <p key={i}><bdi>{fill("{qty} {goods} will leave {warehouse} (Lot {lot}).", {
             qty: `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`.trim(), goods: item.goodsName || item.productName || "",
             warehouse: goodsWarehouse(item, form, warehouseNames) || "—", lot: goodsLotNo(item) || "—",
           })}</bdi></p>)}
@@ -179,14 +178,13 @@ export function SalesBookingTransferReport({
                       <thead className="bg-blue-50"><tr>{["#", "Goods Name", "Lot No.", "Stock Source", "Warehouse / Location", "Available Before", "This Sale", "Remaining After", "Stock Status"].map(label => <th className={cell} key={label} scope="col">{tr(label)}</th>)}</tr></thead>
                       <tbody>{goods.map((item, i) => {
                         const sold = Number(item.qtyNo ?? item.quantity);
-                        const hasStock = !planB || Boolean(goodsLotNo(item));
-                        const available = !hasStock || item.lotAvailableQty == null || item.lotAvailableQty === "" ? null : Number(item.lotAvailableQty);
+                        const available = item.lotAvailableQty == null || item.lotAvailableQty === "" ? null : Number(item.lotAvailableQty);
                         const unit = item.qtyName || item.unit || "";
                         const deducted = Boolean(stockAudit?.deducted || data.stockDeducted);
                         return <tr key={i}>{[i + 1, item.goodsName || item.productName, goodsLotNo(item), goodsStockSource(item) && tr(goodsStockSource(item)),
-                          hasStock ? goodsWarehouse(item, form, warehouseNames) : null, available == null ? null : `${number(available, 3)} ${unit}`, `${number(sold, 3)} ${unit}`,
+                          goodsWarehouse(item, form, warehouseNames), available == null ? null : `${number(available, 3)} ${unit}`, `${number(sold, 3)} ${unit}`,
                           available == null || !Number.isFinite(sold) ? null : `${number(Math.max(0, available - sold), 3)} ${unit}`,
-                          !hasStock ? "—" : deducted ? `${tr("Stock deducted")} ✓` : transferred ? "—" : tr("Deducted on Transfer"),
+                          deducted ? `${tr("Stock deducted")} ✓` : transferred ? "—" : tr("Deducted on Transfer"),
                         ].map((value, col) => <td className={cell} key={col}><bdi>{value || "—"}</bdi></td>)}</tr>;
                       })}</tbody>
                     </table>

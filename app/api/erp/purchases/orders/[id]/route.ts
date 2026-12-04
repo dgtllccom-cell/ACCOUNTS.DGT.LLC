@@ -125,7 +125,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         const acctIds = [purchaseAcctId, salesAcctId].filter(Boolean) as string[];
         const acctCodes = [formObj.purchaseAccountNo, formObj.salesAccountNo].filter((v) => typeof v === "string" && v.trim()).map((v) => String(v).trim());
 
-        const [tRows, rozRows, auditRows, eaRows] = await Promise.all([
+        // One parallel batch (speed on phones / remote DB): the Roznamcha lines are read with the entry,
+        // not in a second round trip after it.
+        const [tRows, rozRows, auditRows, eaRows, rozLineRows] = await Promise.all([
           sql`
             select field_name, original_text, english_text, urdu_text, arabic_text, persian_text, pashto_text, translation_status, translated_by_engine, source::text as source, corrected_by, original_language_code
             from record_translations
@@ -175,16 +177,19 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
                 `.catch(() => []);
               })
             : Promise.resolve([]),
-        ]);
-
-        let rozLines: any[] = [];
-        if (rozRows[0]?.id) {
-          rozLines = await sql`
+          sql`
             select payment_entry_type, ledger_id, debit, credit, entry_serial_number, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number
             from roznamcha_lines
-            where roznamcha_entry_id = ${rozRows[0].id}::uuid
-          `.catch(() => []);
-        }
+            where roznamcha_entry_id = (
+              select re.id from roznamcha_entries re
+              where re.source_transaction_id = ${params.id}::uuid and re.deleted_at is null
+              order by re.posted_at desc nulls last, re.created_at desc
+              limit 1
+            )
+          `.catch(() => []),
+        ]);
+
+        const rozLines: any[] = rozRows[0]?.id ? rozLineRows : [];
 
         return { tRows, rozRows, rozLines, auditRows, eaRows, formObj };
       });

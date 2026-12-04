@@ -138,7 +138,8 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
     const previousForm = object(previousData.form);
     const hasGoodsEdit = body.items !== undefined;
     const formPatch = object(inputData.form);
-    const editableRemarks = Object.fromEntries(Object.values(BOOKING_REPORT_REMARK_FIELDS)
+    // Report remarks and the print currency choice are display-only: editable even on a posted booking.
+    const editableRemarks = Object.fromEntries([...Object.values(BOOKING_REPORT_REMARK_FIELDS), "printCurrencyMode"]
       .filter((field) => typeof formPatch[field] === "string")
       .map((field) => [field, formPatch[field]]));
     const posted = ["posted", "transferred"].includes(order.ledger_posting_status) ||
