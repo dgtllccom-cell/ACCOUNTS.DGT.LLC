@@ -39,7 +39,7 @@ function buildPurchaseGoodsAuditRemark(orderRow: any, fallbackReference?: string
   const purchaseAmount = canonicalOriginalTotal > 0
     ? canonicalOriginalTotal
     : money(form.totalAmount || totals.grandPrimaryFinal || orderRow.order_total || 0);
-  const purchaseCurrency = String(orderRow.currency_code || form.purchaseCurrency || "USD").toUpperCase();
+  const purchaseCurrency = String(form.currencyType || orderRow.currency_code || form.purchaseCurrency || "USD").toUpperCase();
   return `Purchase Bill: ${billNo} | Goods: ${goodsName} | Qty: ${totalQty}${unit ? ` ${unit}` : ""} | Gross WT: ${grossWeight} KG | Net WT: ${netWeight} KG | Purchase Price: ${purchaseAmount} ${purchaseCurrency}`;
 }
 

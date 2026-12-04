@@ -13,6 +13,7 @@
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
+import { bookingCurrencies } from "@/lib/purchases/booking-currency";
 import { billFxOperator, effectiveFxRate } from "@/lib/purchases/fx-operator";
 
 export type PurchaseOrderData = {
@@ -341,12 +342,14 @@ export function resolvePurchaseAmounts(order: PurchaseOrderData): PurchaseAmount
   const workflow = getWorkflow(order);
 
   // ── Currency identification ──
+  // Currency truth = the booking form (currencyType → secondaryCurrency); stale columns/copies are fallbacks.
+  const formCurrencies = bookingCurrencies(order as unknown as Record<string, unknown>, form as Record<string, unknown>);
   const purchaseCurrency = (
-    String(goods[0]?.purchaseCurrency || goods[0]?.pricingCurrency || form.purchaseCurrency || form.pricingCurrency || order.currency_code || "USD")
+    String(formCurrencies.purchase || goods[0]?.pricingCurrency || form.pricingCurrency || "USD")
   ).toUpperCase();
 
   const localCurrency = (
-    String(order.payment_currency || form.secondaryCurrency || form.officeCurrency || form.localCurrency || "PKR").split(" ")[0]
+    String(formCurrencies.final || form.officeCurrency || form.localCurrency || "PKR").split(" ")[0]
   ).toUpperCase();
 
   // ── Exchange rate ──

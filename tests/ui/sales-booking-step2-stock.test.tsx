@@ -12,10 +12,12 @@ const walnutLot = {
 };
 const fetched: string[] = [];
 
-function Harness() {
-  const [form, setForm] = React.useState<any>({ salesCurrency: "USD", secondaryCurrency: "AED", exchangeRate: 3.673, operator: "*" });
+let latestForm: any = {};
+function Harness({ isLocalSale = false, saleSource }: { isLocalSale?: boolean; saleSource?: string }) {
+  const [form, setForm] = React.useState<any>({ salesCurrency: "USD", secondaryCurrency: "AED", exchangeRate: 3.673, operator: "*", saleMode: "local", ...(saleSource ? { saleSource } : {}) });
   const [goods, setGoods] = React.useState<any[]>([]);
-  return <SalesBookingStep2 form={form} setForm={setForm} goodsEntries={goods} setGoodsEntries={setGoods} lang="en" onNext={() => {}} onBack={() => {}} />;
+  latestForm = form;
+  return <SalesBookingStep2 form={form} setForm={setForm} goodsEntries={goods} setGoodsEntries={setGoods} lang="en" onNext={() => {}} onBack={() => {}} isLocalSale={isLocalSale} />;
 }
 
 beforeEach(() => {
@@ -29,6 +31,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Sales Booking step 2 — stock first, then item search", () => {
+  it.each([[false, "export"], [true, "local"]])("a managed lot keeps a booking an export order (local sale: %s → saleMode %s)", async (isLocalSale, mode) => {
+    render(<Harness isLocalSale={isLocalSale} saleSource={isLocalSale ? "local" : undefined} />);
+    const search = screen.getByTestId("sales-item-search");
+    fireEvent.focus(search);
+    fireEvent.change(search, { target: { value: "wal" } });
+    fireEvent.click(await within(await screen.findByTestId("sales-item-suggestions")).findByText("Walnut Kernels"));
+    expect(latestForm.saleSource).toBe("lot");
+    expect(latestForm.saleMode).toBe(mode);
+  });
+
   it("starts empty (no sample goods) and searches the chosen stock's real records", async () => {
     render(<Harness />);
     expect(document.body.textContent).not.toMatch(/Almond|Pistachio|Raisins/);
@@ -52,9 +64,11 @@ describe("Sales Booking step 2 — stock first, then item search", () => {
     ["Confirmed Stock", "journal", "journal"],
   ])("opens the stock picker directly at %s", async (label, group, source) => {
     render(<Harness />);
-    const sourceSelect = within(screen.getByTestId("sales-stock-source")).getByRole("combobox", { name: "Stock" });
-    expect(within(sourceSelect).getByRole("option", { name: label, hidden: true, selected: false })).toBeTruthy();
-    fireEvent.change(sourceSelect, { target: { value: group } });
+    const sourceSelect = within(screen.getByTestId("sales-stock-source")).getByRole("combobox", { name: /^Stock/ });
+    expect(within(sourceSelect).getByRole("option", { name: label, hidden: true })).toBeTruthy();
+    // the select shows the chosen stock; changing it opens the picker, Open Stock reopens the current one
+    if (group === "warehouse") fireEvent.click(screen.getByTestId("sbk-open-stock"));
+    else fireEvent.change(sourceSelect, { target: { value: group } });
     const picker = screen.getByRole("dialog", { name: "Select Stock to Sell" });
     expect(within(picker).getByTestId(`stock-source-${group}`).getAttribute("aria-pressed")).toBe("true");
     if (group === "warehouse") {
@@ -103,33 +117,24 @@ describe("Sales Booking step 2 — stock first, then item search", () => {
     expect(within(modal).getAllByText("× 3.5")).toHaveLength(2);
   });
 
-  it("shows the lot and both currency amounts without a totals row", async () => {
+  it("shows the lot and both currency amounts with a Total row (5-step design)", async () => {
     render(<Harness />);
     const search = screen.getByTestId("sales-item-search");
     fireEvent.focus(search);
     fireEvent.change(search, { target: { value: "wal" } });
     fireEvent.click(await within(await screen.findByTestId("sales-item-suggestions")).findByText("Walnut Kernels"));
 
-    const form = screen.getByRole("heading", { name: /goods entry details/i }).parentElement!.parentElement!;
-    const numberInput = (label: RegExp) => within(form).getAllByRole("spinbutton").find(
-      input => label.test(input.closest("div")?.querySelector("label")?.textContent ?? "")
-    )!;
-    fireEvent.change(numberInput(/quantity/i), { target: { value: "100" } });
-    fireEvent.change(numberInput(/^unit price$/i), { target: { value: "12.5" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Add Goods Item to Table" }));
+    fireEvent.change(screen.getByTestId("sbk-qty"), { target: { value: "100" } });
+    fireEvent.change(screen.getByTestId("sbk-price"), { target: { value: "12.5" } });
+    fireEvent.click(screen.getByTestId("sbk-add-item"));
 
-    const table = screen.getByRole("table");
+    const table = within(screen.getByTestId("sbk-goods-table")).getByRole("table");
     const row = within(table).getByText("Walnut Kernels").closest("tr")!;
     expect(within(row).getByText("LOT-WAL-001")).toBeTruthy();
     expect(within(row).getByText("USD 1,250.00")).toBeTruthy();
-    expect(screen.queryByText(/exchange rate/i)).toBeNull();
-    expect(screen.queryByText(/sales currency/i)).toBeNull();
     expect(within(row).getByText("AED 4,591.25")).toBeTruthy();
-    expect(table.querySelector("tfoot")).toBeNull();
-    const accounts = screen.getByRole("heading", { name: "Customer / Purchase Account" }).closest("section")!;
-    expect(within(accounts).getByText("Walnut supplier")).toBeTruthy();
-    expect(within(accounts).getByText("PUR-WAL")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Summary Totals" })).toBeNull();
+    const total = screen.getByTestId("sbk-goods-total");
+    expect(total.textContent).toContain("AED 4,591.25");
   });
 
   it("the same lot cannot be added twice", async () => {

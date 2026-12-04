@@ -480,7 +480,7 @@ function getDashboardSummaryData(rows: PurchaseOrderRow[], session: any, mode: s
                    (country.toUpperCase().includes("CHINA")) ? "CNY" : 
                    (country.toUpperCase().includes("INDIA")) ? "INR" : 
                    (country.toUpperCase().includes("AFGHANISTAN")) ? "AFN" : 
-                   (firstRow?.payment_currency ?? firstRow?.form_data?.form?.secondaryCurrency?.split(" ")[0] ?? "PKR");
+                   (firstRow?.form_data?.form?.secondaryCurrency?.split(" ")[0] || firstRow?.payment_currency || "PKR");
 
   const summary: DashboardSummaryData = {
     country,

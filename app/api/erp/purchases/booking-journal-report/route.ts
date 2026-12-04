@@ -115,9 +115,10 @@ function normalizeOrder(row: any) {
           : countryIso === "IR" || countryName.includes("IRAN")
             ? "IRR"
             : "USD";
-  const purchCurRaw = row.purchase_currency ?? form.currencyType ?? form.purchaseCurrency ?? row.currency_code ?? baseCurrency;
+  // Booking form: "Purchase Currency" = form.currencyType, "Final Currency" = form.secondaryCurrency (see lib/purchases/booking-report.ts).
+  const purchCurRaw = form.currencyType || row.purchase_currency || row.currency_code || form.purchaseCurrency || baseCurrency;
   const purchCur = String(purchCurRaw || baseCurrency).split(" ")[0].toUpperCase();
-  const finalCurRaw = row.payment_currency ?? form.secondaryCurrency?.split(" ")[0] ?? form.baseCurrency ?? baseCurrency;
+  const finalCurRaw = form.secondaryCurrency?.split(" ")[0] || row.payment_currency || form.baseCurrency || baseCurrency;
   const finalCur = String(finalCurRaw || baseCurrency).split(" ")[0].toUpperCase();
   const normalizeStatusText = (...values: Array<unknown>) => {
     for (const value of values) {

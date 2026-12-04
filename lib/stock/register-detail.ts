@@ -71,6 +71,15 @@ export type LaneSummary = {
   disposition: string;
   /** false for Local Purchase loading entries kept on the bill itself (no lane row to open). */
   linkable?: boolean;
+  /** Full vehicle detail of the truck / container that carried this load. */
+  driverPhone?: string;
+  containerType?: string;
+  transportMode?: string;
+  tare?: number | null;
+  currentLocation?: string;
+  warehouse?: string;
+  responsible?: string;
+  remarks?: string;
 };
 
 export type SaleSummary = {
@@ -100,6 +109,13 @@ export type TransferSummary = {
   unit: string;
   status: string;
   reference: string;
+  /** The loading (truck / container) that brought this stock into the warehouse, when known. */
+  loadingNo?: string;
+  truck?: string;
+  container?: string;
+  driver?: string;
+  driverPhone?: string;
+  loadingDate?: string;
 };
 
 export type BillDetail = {
@@ -110,6 +126,7 @@ export type BillDetail = {
   purchaseDate: string;
   manualNo: string;
   supplier: string;
+  purchaseAccount: string;
   salesAccount: string;
   country: string;
   branch: string;
@@ -226,6 +243,14 @@ export function laneSummaryOf(r: Row): LaneSummary {
     receivingPort: txt(r.destination_text),
     status: txt(r.lane_status),
     disposition: txt(r.disposition),
+    driverPhone: txt(r.driver_phone),
+    containerType: txt(r.container_type),
+    transportMode: txt(r.transport_mode),
+    tare: num(r.tare_weight),
+    currentLocation: txt(r.current_location),
+    warehouse: txt(r.transfer_destination),
+    responsible: txt(r.owner_user_name ?? r.owner_agent_name),
+    remarks: txt(r.disposition_note),
   };
 }
 
@@ -260,6 +285,14 @@ export function localLoadingEntriesOf(loadingDetails: unknown, fallbackGoods: st
       status: txt(e.status ?? "loaded"),
       disposition: txt(e.transportDetails ?? e.remarks),
       linkable: false,
+      driverPhone: txt(e.driverPhone ?? e.driverMobile),
+      containerType: txt(e.containerType),
+      transportMode: txt(e.transportDetails ?? e.shipmentType),
+      tare: num(e.tareWeight ?? e.emptyWeight),
+      currentLocation: txt(e.currentLocation),
+      warehouse: txt(e.warehouseName ?? e.destination),
+      responsible: txt(e.responsibleUser),
+      remarks: txt(e.remarks),
     }));
 }
 
@@ -293,8 +326,14 @@ export function saleSummaryOf(r: Row, billId: string, lotRefs: string[]): SaleSu
   };
 }
 
-export function transferSummaryOf(r: Row, warehouse: string): TransferSummary {
+export function transferSummaryOf(r: Row, warehouse: string, load?: LaneSummary): TransferSummary {
   return {
+    loadingNo: load?.loadingNo ?? DASH,
+    truck: load?.truck ?? DASH,
+    container: load?.container ?? DASH,
+    driver: load?.driver ?? DASH,
+    driverPhone: load?.driverPhone ?? DASH,
+    loadingDate: load?.loadingDate ?? DASH,
     id: String(r.id ?? ""),
     transferNo: txt(r.transfer_no),
     date: day(r.transfer_date),
@@ -329,6 +368,11 @@ export function billDetailOf(
   const billLoads = isBooking ? [] : localLoadingEntriesOf(bill.loading_details, String(bill.goods_name ?? ""), String(bill.quantity_name ?? ""));
   const allLoads = [...laneLoads, ...billLoads];
   const loaded = allLoads.reduce((s, l) => s + (l.qty ?? 0), 0);
+  // The truck / container that brought a transfer into the warehouse: its own loading row, else the bill's only loading.
+  const loadFor = (t: Row): LaneSummary | undefined => {
+    const byId = t.loading_record_id ? allLoads.find((l) => l.id === String(t.loading_record_id)) : undefined;
+    return byId ?? (allLoads.length === 1 ? allLoads[0] : undefined);
+  };
   const transferred = transfers.reduce((s, t) => s + (num(t.quantity) ?? 0), 0);
   const saleRows = sales.map((r) => saleSummaryOf(r, String(bill.id ?? ""), lotRefs));
   const liveSales = saleRows.filter((x) => !/cancel|void|reject/i.test(x.status));
@@ -344,6 +388,7 @@ export function billDetailOf(
     purchaseDate: day(bill.created_at),
     manualNo: txt(isBooking ? form.manualBillNumber : bill.manual_bill_no),
     supplier: txt(isBooking ? form.supplierName ?? bill.supplier_name : bill.supplier_name),
+    purchaseAccount: txt(isBooking ? form.purchaseAccountName ?? form.purchaseAccountNo ?? null : bill.purchase_account_no),
     salesAccount: txt(isBooking ? form.salesAccountName ?? null : bill.sales_account_no),
     country: txt(bill.country_name),
     branch: txt(bill.branch_label),
@@ -355,7 +400,7 @@ export function billDetailOf(
     paymentStatus: txt(bill.payment_status),
     goods,
     loads: allLoads,
-    transfers: transfers.map((t) => transferSummaryOf(t, warehouseNames.get(String(t.warehouse_id ?? "")) ?? "")),
+    transfers: transfers.map((t) => transferSummaryOf(t, warehouseNames.get(String(t.warehouse_id ?? "")) ?? "", loadFor(t))),
     sales: saleRows,
     quantities: { original, loaded, transferred, sold, remaining: original - transferred - soldDirect },
   };
