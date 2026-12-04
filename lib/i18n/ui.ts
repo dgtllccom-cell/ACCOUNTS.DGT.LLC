@@ -765,6 +765,11 @@ export type UiKey =
   | "ls.country_serial"
   | "ls.branch_serial"
   | "ls.posted_locked"
+  | "ls.check_stock"
+  | "ls.view_item"
+  | "ls.avail_in_lot"
+  | "ls.this_line"
+  | "ls.after_sale"
   | "ls.posting_rule"
   | "ls.print"
   | "ls.qty"
@@ -20881,6 +20886,11 @@ const en: Dict = {
   "ls.country_serial": "Country serial",
   "ls.branch_serial": "Branch serial",
   "ls.posted_locked": "This booking is locked. Only a Super Admin can edit or delete it (which reverses and re-posts the ledger).",
+  "ls.check_stock": "Check stock",
+  "ls.view_item": "Item details",
+  "ls.avail_in_lot": "Available in lot",
+  "ls.this_line": "This line",
+  "ls.after_sale": "Remaining after sale",
   "ls.posting_rule": "Posting rule: Dr customer account / Cr sales account. The server generates the voucher, Rojnamcha no. and all serials on transfer.",
   "ls.print": "Print",
   "ls.qty": "Quantity",
@@ -49612,6 +49622,11 @@ const ur: Dict = {
   "ls.country_serial": "ملک سیریل",
   "ls.branch_serial": "برانچ سیریل",
   "ls.posted_locked": "یہ بکنگ لاک ہے۔ صرف سپر ایڈمن اسے ایڈٹ یا ڈیلیٹ کر سکتا ہے (جو لیجر کو ریورس کر کے دوبارہ پوسٹ کرتا ہے)۔",
+  "ls.check_stock": "اسٹاک چیک کریں",
+  "ls.view_item": "آئٹم کی تفصیل",
+  "ls.avail_in_lot": "لاٹ میں دستیاب",
+  "ls.this_line": "یہ لائن",
+  "ls.after_sale": "فروخت کے بعد باقی",
   "ls.posting_rule": "پوسٹنگ اصول: Dr کسٹمر اکاؤنٹ / Cr سیلز اکاؤنٹ۔ سرور منتقلی پر واؤچر، روزنامچہ نمبر اور تمام سیریلز بناتا ہے۔",
   "ls.remaining_pay_date": "باقی رقم کی ادائیگی کی تاریخ",
   "ls.remarks_ph": "ادائیگی شرائط، انوائس نوٹ، ڈیلیوری ہدایت…",
@@ -77943,6 +77958,11 @@ const ar: Dict = {
   "ls.country_serial": "تسلسل الدولة",
   "ls.branch_serial": "تسلسل الفرع",
   "ls.posted_locked": "هذا الحجز مقفل. يمكن للمسؤول الأعلى فقط تعديله أو حذفه (مما يعكس القيد ويعيد ترحيله).",
+  "ls.check_stock": "تحقق من المخزون",
+  "ls.view_item": "تفاصيل الصنف",
+  "ls.avail_in_lot": "المتاح في اللوط",
+  "ls.this_line": "هذا السطر",
+  "ls.after_sale": "المتبقي بعد البيع",
   "ls.posting_rule": "قاعدة الترحيل: مدين حساب العميل / دائن حساب المبيعات. يُنشئ الخادم السند ورقم الروزنامة وكل الأرقام التسلسلية عند التحويل.",
   "ls.remaining_pay_date": "تاريخ دفع المبلغ المتبقي",
   "ls.remarks_ph": "شروط الدفع، ملاحظة الفاتورة، تعليمات التسليم…",
@@ -106264,6 +106284,11 @@ const fa: Dict = {
   "ls.country_serial": "سریال کشور",
   "ls.branch_serial": "سریال شعبه",
   "ls.posted_locked": "این رزرو قفل است. فقط سوپرادمین می‌تواند آن را ویرایش یا حذف کند (که دفتر را برمی‌گرداند و دوباره ثبت می‌کند).",
+  "ls.check_stock": "بررسی موجودی",
+  "ls.view_item": "جزئیات قلم",
+  "ls.avail_in_lot": "موجود در لات",
+  "ls.this_line": "این سطر",
+  "ls.after_sale": "باقی‌مانده پس از فروش",
   "ls.posting_rule": "قاعده ثبت: بدهکار حساب مشتری / بستانکار حساب فروش. سرور هنگام انتقال سند، شماره روزنامه و همه سریال‌ها را تولید می‌کند.",
   "ls.remaining_pay_date": "تاریخ پرداخت باقی‌مانده",
   "ls.remarks_ph": "شرایط پرداخت، یادداشت فاکتور، دستور تحویل…",
@@ -134623,6 +134648,11 @@ const ps: Dict = {
   "ls.country_serial": "د هیواد سریال",
   "ls.branch_serial": "د څانګې سریال",
   "ls.posted_locked": "دا بکونه تړل شوې ده. یوازې سوپر اډمین یې کولی شي سمه یا ړنګه کړي (چې لېجر بیرته راګرځوي او بیا یې پوسټ کوي).",
+  "ls.check_stock": "سټاک وګورئ",
+  "ls.view_item": "د توکي تفصیل",
+  "ls.avail_in_lot": "په لاټ کې شته",
+  "ls.this_line": "دا کرښه",
+  "ls.after_sale": "له پلور وروسته پاتې",
   "ls.posting_rule": "د پوسټ قاعده: Dr د پیرودونکي حساب / Cr د پلور حساب. سرور د لېږد پر مهال واؤچر، د روزنامچې شمېره او ټول سریالونه جوړوي.",
   "ls.remaining_pay_date": "د پاتې مبلغ د ورکړې نېټه",
   "ls.remarks_ph": "د ورکړې شرایط، د انوائس یادښت، د لېږد لارښوونه…",
