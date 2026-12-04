@@ -748,6 +748,28 @@ export type UiKey =
   | "ls.phone_email"
   | "ls.post_disabled"
   | "ls.post_transfer"
+  | "ls.avail"
+  | "ls.posted"
+  | "ls.err_qty"
+  | "ls.err_overstock"
+  | "ls.err_incomplete"
+  | "ls.err_save"
+  | "ls.err_no_id"
+  | "ls.err_post"
+  | "ls.saved"
+  | "ls.draft_saved"
+  | "ls.posted_done"
+  | "ls.posted_title"
+  | "ls.voucher_no"
+  | "ls.sa_serial"
+  | "ls.country_serial"
+  | "ls.branch_serial"
+  | "ls.posted_locked"
+  | "ls.check_stock"
+  | "ls.view_item"
+  | "ls.avail_in_lot"
+  | "ls.this_line"
+  | "ls.after_sale"
   | "ls.posting_rule"
   | "ls.print"
   | "ls.qty"
@@ -9019,6 +9041,17 @@ export type UiKey =
   | "bexp.report_title"
   | "bexp.summary_bills"
   | "bexp.summary_title"
+  | "bexp.role_super"
+  | "bexp.role_country"
+  | "bexp.role_branch"
+  | "bexp.role_user"
+  | "bexp.all_countries"
+  | "bexp.your_scope"
+  | "bexp.branch_user_details"
+  | "bexp.detail_role"
+  | "bexp.detail_branch"
+  | "bexp.detail_user"
+  | "bexp.scope_note"
   | "bexp.summary_total_bills"
   | "bexp.summary_completed"
   | "bexp.summary_remaining"
@@ -20836,6 +20869,28 @@ const en: Dict = {
   "ls.phone_email": "Phone · email",
   "ls.post_disabled": "Posting is enabled once goods, accounts and the bill report are complete. (Server posting is a follow-up.)",
   "ls.post_transfer": "Post (Dr customer / Cr sales)",
+  "ls.avail": "avail",
+  "ls.posted": "Posted",
+  "ls.err_qty": "Enter a quantity greater than zero.",
+  "ls.err_overstock": "Quantity exceeds available stock ({n}).",
+  "ls.err_incomplete": "Select customer, sales account and at least one item first.",
+  "ls.err_save": "Could not save the draft.",
+  "ls.err_no_id": "The booking could not be created.",
+  "ls.err_post": "Posting failed — nothing was posted.",
+  "ls.saved": "Saved",
+  "ls.draft_saved": "Draft saved",
+  "ls.posted_done": "Posted to ledger",
+  "ls.posted_title": "Posted — Dr customer / Cr sales",
+  "ls.voucher_no": "Voucher / Rojnamcha no.",
+  "ls.sa_serial": "Super Admin serial",
+  "ls.country_serial": "Country serial",
+  "ls.branch_serial": "Branch serial",
+  "ls.posted_locked": "This booking is locked. Only a Super Admin can edit or delete it (which reverses and re-posts the ledger).",
+  "ls.check_stock": "Check stock",
+  "ls.view_item": "Item details",
+  "ls.avail_in_lot": "Available in lot",
+  "ls.this_line": "This line",
+  "ls.after_sale": "Remaining after sale",
   "ls.posting_rule": "Posting rule: Dr customer account / Cr sales account. The server generates the voucher, Rojnamcha no. and all serials on transfer.",
   "ls.print": "Print",
   "ls.qty": "Quantity",
@@ -27940,6 +27995,17 @@ const en: Dict = {
   "bexp.report_title": "Bill Expenses Register",
   "bexp.summary_bills": "Bills",
   "bexp.summary_title": "Summary",
+  "bexp.role_super": "Super Admin",
+  "bexp.role_country": "Country Admin",
+  "bexp.role_branch": "Branch Admin",
+  "bexp.role_user": "User",
+  "bexp.all_countries": "All countries",
+  "bexp.your_scope": "Your scope",
+  "bexp.branch_user_details": "Branch & user details",
+  "bexp.detail_role": "Role",
+  "bexp.detail_branch": "Branch",
+  "bexp.detail_user": "User",
+  "bexp.scope_note": "You see only your own country/branch bills. Amounts stay in each bill's own currency.",
   "bexp.summary_total_bills": "Total bills",
   "bexp.summary_completed": "Completed",
   "bexp.summary_remaining": "Remaining",
@@ -49539,6 +49605,28 @@ const ur: Dict = {
   "ls.phone_email": "فون · ای میل",
   "ls.post_disabled": "پوسٹنگ تب فعال ہوگی جب سامان، اکاؤنٹس اور بل رپورٹ مکمل ہوں۔ (سرور پوسٹنگ بعد میں ہوگی۔)",
   "ls.post_transfer": "پوسٹ (Dr کسٹمر / Cr سیلز)",
+  "ls.avail": "دستیاب",
+  "ls.posted": "پوسٹ شدہ",
+  "ls.err_qty": "صفر سے زیادہ مقدار درج کریں۔",
+  "ls.err_overstock": "مقدار دستیاب اسٹاک ({n}) سے زیادہ ہے۔",
+  "ls.err_incomplete": "پہلے کسٹمر، سیلز اکاؤنٹ اور کم از کم ایک آئٹم منتخب کریں۔",
+  "ls.err_save": "ڈرافٹ محفوظ نہیں ہو سکا۔",
+  "ls.err_no_id": "بکنگ نہیں بن سکی۔",
+  "ls.err_post": "پوسٹنگ ناکام — کچھ پوسٹ نہیں ہوا۔",
+  "ls.saved": "محفوظ",
+  "ls.draft_saved": "ڈرافٹ محفوظ ہو گیا",
+  "ls.posted_done": "لیجر میں پوسٹ ہو گیا",
+  "ls.posted_title": "پوسٹ ہو گیا — Dr کسٹمر / Cr سیلز",
+  "ls.voucher_no": "واؤچر / روزنامچہ نمبر",
+  "ls.sa_serial": "سپر ایڈمن سیریل",
+  "ls.country_serial": "ملک سیریل",
+  "ls.branch_serial": "برانچ سیریل",
+  "ls.posted_locked": "یہ بکنگ لاک ہے۔ صرف سپر ایڈمن اسے ایڈٹ یا ڈیلیٹ کر سکتا ہے (جو لیجر کو ریورس کر کے دوبارہ پوسٹ کرتا ہے)۔",
+  "ls.check_stock": "اسٹاک چیک کریں",
+  "ls.view_item": "آئٹم کی تفصیل",
+  "ls.avail_in_lot": "لاٹ میں دستیاب",
+  "ls.this_line": "یہ لائن",
+  "ls.after_sale": "فروخت کے بعد باقی",
   "ls.posting_rule": "پوسٹنگ اصول: Dr کسٹمر اکاؤنٹ / Cr سیلز اکاؤنٹ۔ سرور منتقلی پر واؤچر، روزنامچہ نمبر اور تمام سیریلز بناتا ہے۔",
   "ls.remaining_pay_date": "باقی رقم کی ادائیگی کی تاریخ",
   "ls.remarks_ph": "ادائیگی شرائط، انوائس نوٹ، ڈیلیوری ہدایت…",
@@ -71316,6 +71404,17 @@ const ur: Dict = {
   "bexp.exp_type_clearing": "کسٹمز کلیئرنگ ایجنٹ",
   "bexp.exp_type_shipping": "شیپپینگ لینی",
   "bexp.exp_type_other": "وثر",
+  "bexp.role_super": "سپر ایڈمن",
+  "bexp.role_country": "ملک ایڈمن",
+  "bexp.role_branch": "برانچ ایڈمن",
+  "bexp.role_user": "صارف",
+  "bexp.all_countries": "تمام ممالک",
+  "bexp.your_scope": "آپ کا دائرہ",
+  "bexp.branch_user_details": "برانچ اور صارف کی تفصیلات",
+  "bexp.detail_role": "کردار",
+  "bexp.detail_branch": "برانچ",
+  "bexp.detail_user": "صارف",
+  "bexp.scope_note": "آپ کو صرف اپنے ملک/برانچ کے بل نظر آتے ہیں۔ رقوم ہر بل کی اپنی کرنسی میں رہتی ہیں۔",
 };
 
 const ar: Dict = {
@@ -77842,6 +77941,28 @@ const ar: Dict = {
   "ls.phone_email": "الهاتف · البريد",
   "ls.post_disabled": "يُفعّل الترحيل عند اكتمال البضائع والحسابات وتقرير الفاتورة. (ترحيل الخادم لاحقًا.)",
   "ls.post_transfer": "ترحيل (مدين العميل / دائن المبيعات)",
+  "ls.avail": "متاح",
+  "ls.posted": "تم الترحيل",
+  "ls.err_qty": "أدخل كمية أكبر من صفر.",
+  "ls.err_overstock": "الكمية تتجاوز المخزون المتاح ({n}).",
+  "ls.err_incomplete": "اختر العميل وحساب المبيعات وعنصرًا واحدًا على الأقل أولًا.",
+  "ls.err_save": "تعذّر حفظ المسودة.",
+  "ls.err_no_id": "تعذّر إنشاء الحجز.",
+  "ls.err_post": "فشل الترحيل — لم يتم ترحيل أي شيء.",
+  "ls.saved": "تم الحفظ",
+  "ls.draft_saved": "تم حفظ المسودة",
+  "ls.posted_done": "تم الترحيل إلى الدفتر",
+  "ls.posted_title": "تم الترحيل — مدين العميل / دائن المبيعات",
+  "ls.voucher_no": "رقم السند / الروزنامة",
+  "ls.sa_serial": "التسلسل الإداري الأعلى",
+  "ls.country_serial": "تسلسل الدولة",
+  "ls.branch_serial": "تسلسل الفرع",
+  "ls.posted_locked": "هذا الحجز مقفل. يمكن للمسؤول الأعلى فقط تعديله أو حذفه (مما يعكس القيد ويعيد ترحيله).",
+  "ls.check_stock": "تحقق من المخزون",
+  "ls.view_item": "تفاصيل الصنف",
+  "ls.avail_in_lot": "المتاح في اللوط",
+  "ls.this_line": "هذا السطر",
+  "ls.after_sale": "المتبقي بعد البيع",
   "ls.posting_rule": "قاعدة الترحيل: مدين حساب العميل / دائن حساب المبيعات. يُنشئ الخادم السند ورقم الروزنامة وكل الأرقام التسلسلية عند التحويل.",
   "ls.remaining_pay_date": "تاريخ دفع المبلغ المتبقي",
   "ls.remarks_ph": "شروط الدفع، ملاحظة الفاتورة، تعليمات التسليم…",
@@ -99686,6 +99807,17 @@ const ar: Dict = {
   "bexp.exp_type_clearing": "مخلص جمركي",
   "bexp.exp_type_shipping": "شیببینج لینی",
   "bexp.exp_type_other": "وثر",
+  "bexp.role_super": "المسؤول الأعلى",
+  "bexp.role_country": "مسؤول الدولة",
+  "bexp.role_branch": "مسؤول الفرع",
+  "bexp.role_user": "مستخدم",
+  "bexp.all_countries": "جميع الدول",
+  "bexp.your_scope": "نطاقك",
+  "bexp.branch_user_details": "تفاصيل الفرع والمستخدم",
+  "bexp.detail_role": "الدور",
+  "bexp.detail_branch": "الفرع",
+  "bexp.detail_user": "المستخدم",
+  "bexp.scope_note": "ترى فواتير دولتك/فرعك فقط. تبقى المبالغ بعملة كل فاتورة.",
 };
 
 const fa: Dict = {
@@ -106135,6 +106267,28 @@ const fa: Dict = {
   "ls.phone_email": "تلفن · ایمیل",
   "ls.post_disabled": "ثبت پس از تکمیل کالاها، حساب‌ها و گزارش صورتحساب فعال می‌شود. (ثبت سرور بعداً.)",
   "ls.post_transfer": "ثبت (بدهکار مشتری / بستانکار فروش)",
+  "ls.avail": "موجود",
+  "ls.posted": "ثبت‌شده",
+  "ls.err_qty": "مقداری بیشتر از صفر وارد کنید.",
+  "ls.err_overstock": "مقدار از موجودی موجود ({n}) بیشتر است.",
+  "ls.err_incomplete": "ابتدا مشتری، حساب فروش و حداقل یک قلم را انتخاب کنید.",
+  "ls.err_save": "پیش‌نویس ذخیره نشد.",
+  "ls.err_no_id": "رزرو ایجاد نشد.",
+  "ls.err_post": "ثبت ناموفق بود — چیزی ثبت نشد.",
+  "ls.saved": "ذخیره شد",
+  "ls.draft_saved": "پیش‌نویس ذخیره شد",
+  "ls.posted_done": "در دفتر ثبت شد",
+  "ls.posted_title": "ثبت شد — بدهکار مشتری / بستانکار فروش",
+  "ls.voucher_no": "شماره سند / روزنامه",
+  "ls.sa_serial": "سریال سوپرادمین",
+  "ls.country_serial": "سریال کشور",
+  "ls.branch_serial": "سریال شعبه",
+  "ls.posted_locked": "این رزرو قفل است. فقط سوپرادمین می‌تواند آن را ویرایش یا حذف کند (که دفتر را برمی‌گرداند و دوباره ثبت می‌کند).",
+  "ls.check_stock": "بررسی موجودی",
+  "ls.view_item": "جزئیات قلم",
+  "ls.avail_in_lot": "موجود در لات",
+  "ls.this_line": "این سطر",
+  "ls.after_sale": "باقی‌مانده پس از فروش",
   "ls.posting_rule": "قاعده ثبت: بدهکار حساب مشتری / بستانکار حساب فروش. سرور هنگام انتقال سند، شماره روزنامه و همه سریال‌ها را تولید می‌کند.",
   "ls.remaining_pay_date": "تاریخ پرداخت باقی‌مانده",
   "ls.remarks_ph": "شرایط پرداخت، یادداشت فاکتور، دستور تحویل…",
@@ -128055,6 +128209,17 @@ const fa: Dict = {
   "bexp.exp_type_clearing": "کارگزار ترخیص گمرکی",
   "bexp.exp_type_shipping": "شیپپینگ لینی",
   "bexp.exp_type_other": "وثر",
+  "bexp.role_super": "مدیر کل",
+  "bexp.role_country": "مدیر کشور",
+  "bexp.role_branch": "مدیر شعبه",
+  "bexp.role_user": "کاربر",
+  "bexp.all_countries": "همه کشورها",
+  "bexp.your_scope": "محدوده شما",
+  "bexp.branch_user_details": "جزئیات شعبه و کاربر",
+  "bexp.detail_role": "نقش",
+  "bexp.detail_branch": "شعبه",
+  "bexp.detail_user": "کاربر",
+  "bexp.scope_note": "فقط فاکتورهای کشور/شعبه خود را می‌بینید. مبالغ به ارز هر فاکتور باقی می‌ماند.",
 };
 
 const ps: Dict = {
@@ -134466,6 +134631,28 @@ const ps: Dict = {
   "ls.phone_email": "تلیفون · بریښنالیک",
   "ls.post_disabled": "پوسټ کول هغه وخت فعالیږي چې توکي، حسابونه او د بیل راپور بشپړ شي. (د سرور پوسټ وروسته.)",
   "ls.post_transfer": "پوسټ (Dr پیرودونکی / Cr پلور)",
+  "ls.avail": "شته",
+  "ls.posted": "پوسټ شوی",
+  "ls.err_qty": "له صفر څخه ډیر مقدار دننه کړئ.",
+  "ls.err_overstock": "مقدار د موجود سټاک ({n}) څخه ډیر دی.",
+  "ls.err_incomplete": "لومړی پیرودونکی، د پلور حساب او لږترلږه یو توکی وټاکئ.",
+  "ls.err_save": "مسوده خوندي نشوه.",
+  "ls.err_no_id": "بکونه رامنځته نشوه.",
+  "ls.err_post": "پوسټ ناکام شو — هیڅ شی پوسټ نشو.",
+  "ls.saved": "خوندي شو",
+  "ls.draft_saved": "مسوده خوندي شوه",
+  "ls.posted_done": "په لېجر کې پوسټ شو",
+  "ls.posted_title": "پوسټ شو — Dr پیرودونکی / Cr پلور",
+  "ls.voucher_no": "د واؤچر / روزنامچې شمیره",
+  "ls.sa_serial": "د سوپر اډمین سریال",
+  "ls.country_serial": "د هیواد سریال",
+  "ls.branch_serial": "د څانګې سریال",
+  "ls.posted_locked": "دا بکونه تړل شوې ده. یوازې سوپر اډمین یې کولی شي سمه یا ړنګه کړي (چې لېجر بیرته راګرځوي او بیا یې پوسټ کوي).",
+  "ls.check_stock": "سټاک وګورئ",
+  "ls.view_item": "د توکي تفصیل",
+  "ls.avail_in_lot": "په لاټ کې شته",
+  "ls.this_line": "دا کرښه",
+  "ls.after_sale": "له پلور وروسته پاتې",
   "ls.posting_rule": "د پوسټ قاعده: Dr د پیرودونکي حساب / Cr د پلور حساب. سرور د لېږد پر مهال واؤچر، د روزنامچې شمېره او ټول سریالونه جوړوي.",
   "ls.remaining_pay_date": "د پاتې مبلغ د ورکړې نېټه",
   "ls.remarks_ph": "د ورکړې شرایط، د انوائس یادښت، د لېږد لارښوونه…",
@@ -156431,6 +156618,17 @@ const ps: Dict = {
   "bexp.exp_type_other": "وثر",
   "bexp.country_wise_bills": "د هېواد له مخې بلونه",
   "bexp.exp_bills_by_type": "د ډول له مخې د لګښت بلونه",
+  "bexp.role_super": "لوی اډمین",
+  "bexp.role_country": "د هیواد اډمین",
+  "bexp.role_branch": "د څانګې اډمین",
+  "bexp.role_user": "کاروونکی",
+  "bexp.all_countries": "ټول هیوادونه",
+  "bexp.your_scope": "ستاسو ساحه",
+  "bexp.branch_user_details": "د څانګې او کاروونکي تفصیلات",
+  "bexp.detail_role": "رول",
+  "bexp.detail_branch": "څانګه",
+  "bexp.detail_user": "کاروونکی",
+  "bexp.scope_note": "تاسو یوازې د خپل هیواد/څانګې بیلونه ګورئ. مقدارونه د هر بیل په خپله اسعارو کې پاتې کیږي.",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

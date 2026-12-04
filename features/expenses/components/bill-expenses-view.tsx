@@ -310,6 +310,20 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
 
   const filtersActive = moduleTab !== "all" || statusFilter !== "all" || !!search.trim();
 
+  // Role-aware scope (Super Admin → all countries; Country → own country; Branch → own branch).
+  // Real session data only — no USD cross-currency total (figures are never added across currencies).
+  const roleLabel = scope.isSuperAdmin
+    ? s.t("role_super", "Super Admin")
+    : scope.mode === "country"
+    ? s.t("role_country", "Country Admin")
+    : scope.mode === "main_branch" || scope.mode === "city_branch"
+    ? s.t("role_branch", "Branch Admin")
+    : s.t("role_user", "User");
+  const scopeArea = scope.isSuperAdmin
+    ? s.t("all_countries", "All countries")
+    : scope.branchDisplayName || scope.countryName || s.t("your_scope", "Your scope");
+  const showBranchUserCard = !scope.isSuperAdmin && (scope.branchDisplayName || scope.countryName || scope.userName);
+
   type CardItem = { label: string; value: string; accent: string; icon: any; sub?: string };
   const generalSummaryCards = useMemo((): CardItem[] => {
     if (moduleTab !== "general_expenses") return [];
@@ -412,8 +426,10 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           )}
 
         <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
+          <h2 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
             <Receipt className="h-4 w-4 text-primary" /> {pageTitle}
+            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{scopeArea}</span>
           </h2>
           <p className="mt-0.5 max-w-3xl text-xs text-slate-500">{pageSubtitle}</p>
         </div>
@@ -436,8 +452,8 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
             ))}
           </div>
         ) : (
-          /* Prototype 3-card analytic header */
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+          /* Prototype analytic header (3 cards; + Branch & User details for Country/Branch roles) */
+          <div className={`grid grid-cols-1 gap-3 ${showBranchUserCard ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
             {/* 1. Summary */}
             <Card className="border-t-4 border-t-blue-500 shadow-sm">
               <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
@@ -522,6 +538,25 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                 </div>
               </CardContent>
             </Card>
+            {/* 4. Branch & User details (Country / Branch roles only — real session data, no sensitive fields) */}
+            {showBranchUserCard && (
+              <Card className="border-t-4 border-t-emerald-500 shadow-sm">
+                <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                  <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                    <Building2 className="h-3.5 w-3.5" /> {s.t("branch_user_details", "Branch & user details")}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3">
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("detail_role", "Role")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{roleLabel}</span></div>
+                    {scope.countryName && <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("col_country", "Country")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{scope.countryName}</span></div>}
+                    {scope.branchDisplayName && <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("detail_branch", "Branch")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{scope.branchDisplayName}</span></div>}
+                    {scope.userName && <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("detail_user", "User")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{scope.userName}</span></div>}
+                  </div>
+                  <p className="mt-2 border-t border-slate-100 pt-2 text-[10px] text-slate-400 dark:border-slate-800">{s.t("scope_note", "You see only your own country/branch bills. Amounts stay in each bill's own currency.")}</p>
+                </CardContent>
+              </Card>
+            )}
           </div>
         )}
 
