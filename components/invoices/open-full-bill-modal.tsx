@@ -17,6 +17,7 @@ import { openPurchaseBookingOrderSheet } from "@/lib/reports/purchase-booking-or
 import { cn } from "@/lib/utils";
 import { billAccounts } from "@/lib/purchases/bill-accounts";
 import { Th } from "@/components/ui/translated-th";
+import { buildPurchaseBookingBillAmounts } from "@/lib/purchases/booking-report";
 
 export interface OpenFullBillModalProps {
   isOpen: boolean;
@@ -27,6 +28,8 @@ export interface OpenFullBillModalProps {
   onOpenPaymentEntry?: (order: any) => void;
   lang?: LanguageCode;
   onTransfer?: (order: any) => void;
+  /** The booking register supplies saved Purchase Booking records, not local or sales bills. */
+  purchaseBooking?: boolean;
 }
 
 export function OpenFullBillModal({
@@ -38,6 +41,7 @@ export function OpenFullBillModal({
   onOpenPaymentEntry,
   lang: propLang,
   onTransfer,
+  purchaseBooking = false,
 }: OpenFullBillModalProps) {
   const router = useRouter();
   const hookLang = useActiveLanguage();
@@ -158,6 +162,18 @@ export function OpenFullBillModal({
   const totalPurchaseFC = goodsEntries.reduce((sum: number, g: any) => sum + Number(g.totalAmount || g.finalAmount || (Number(g.qtyNo || 0) * Number(g.coursePrice || 0)) || 0), 0) || Number(order.totalPurchaseAmount || order.order_total || 0);
   const totalPurchaseLC = totalPurchaseFC * exchangeRate;
 
+  // Contract amounts only; payments, remaining balances and other callers keep their existing paths.
+  const bookingAmounts = purchaseBooking ? buildPurchaseBookingBillAmounts(order) : null;
+  const billCurrency = bookingAmounts ? bookingAmounts.currency || "—" : currency;
+  const finalBillCurrency = bookingAmounts ? bookingAmounts.baseCurrency || "—" : localCurrency;
+  const billAmount = bookingAmounts ? bookingAmounts.amount : totalPurchaseFC;
+  const finalBillAmount = bookingAmounts ? bookingAmounts.finalAmount : totalPurchaseLC;
+  const billRateLabel = bookingAmounts?.rateLabel || "—";
+  const displayNumber = (amount: number | null) => amount === null
+    ? "—" : amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const displayAmount = (amount: number | null, code: string) => amount === null ? "—" : `${displayNumber(amount)} ${code}`;
+  const invoiceGoods = bookingAmounts?.goods.length ? bookingAmounts.goods : goodsEntries;
+
   // Filter out any non-payment / duplicate rows
   const paymentList = [...payments].filter((p: any) => !String(p.narration || "").toLowerCase().includes("initial booking transfer"));
 
@@ -178,9 +194,9 @@ export function OpenFullBillModal({
   const statusBadge = isCompleted ? "Completed" : isPartiallyPaid ? "Partially Paid" : "Pending";
 
   // Goods totals
-  const sumQty = goodsEntries.reduce((sum: number, g: any) => sum + Number(g.qtyNo || g.quantity || 0), 0);
-  const sumGrossWt = goodsEntries.reduce((sum: number, g: any) => sum + Number(g.grossWeight || 0), 0);
-  const sumNetWt = goodsEntries.reduce((sum: number, g: any) => sum + Number(g.netWeight || 0), 0);
+  const sumQty = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.qtyNo || g.quantity || 0), 0);
+  const sumGrossWt = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.grossWeight || 0), 0);
+  const sumNetWt = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.netWeight || 0), 0);
   const sumTotalAmt = totalPurchaseFC;
   const sumFinalAmt = totalPurchaseLC;
 
@@ -439,7 +455,7 @@ export function OpenFullBillModal({
               <div className="grid w-full grid-cols-4 gap-2 sm:flex sm:w-auto sm:items-center">
                 <div className="rounded-xl bg-slate-800/80 px-2 py-2 sm:px-3.5 text-center border border-slate-700 min-w-0 sm:min-w-[75px]">
                   <div className="text-[11px] font-bold uppercase text-slate-400">{t("GOODS")}</div>
-                  <div className="text-sm font-black text-white">{goodsEntries.length}</div>
+                  <div className="text-sm font-black text-white">{invoiceGoods.length}</div>
                 </div>
                 <div className="rounded-xl bg-slate-800/80 px-2 py-2 sm:px-3.5 text-center border border-slate-700 min-w-0 sm:min-w-[75px]">
                   <div className="text-[11px] font-bold uppercase text-slate-400">{t("SYMBOL")}</div>
@@ -447,11 +463,11 @@ export function OpenFullBillModal({
                 </div>
                 <div className="rounded-xl bg-slate-800/80 px-2 py-2 sm:px-3.5 text-center border border-slate-700 min-w-0 sm:min-w-[75px]">
                   <div className="text-[11px] font-bold uppercase text-slate-400">{t("RATE")}</div>
-                  <div className="text-sm font-mono font-black text-white">{exchangeRate.toFixed(4)}</div>
+                  <div className="text-sm font-mono font-black text-white">{bookingAmounts ? billRateLabel : exchangeRate.toFixed(4)}</div>
                 </div>
                 <div className="rounded-xl bg-slate-800/80 px-2 py-2 sm:px-3.5 text-center border border-slate-700 min-w-0 sm:min-w-[75px]">
-                  <div className="text-[11px] font-bold uppercase text-slate-400">{t("LOCAL")}</div>
-                  <div className="text-sm font-black text-white">{currency}</div>
+                  <div className="text-[11px] font-bold uppercase text-slate-400">{t(bookingAmounts ? "FINAL CURRENCY" : "LOCAL")}</div>
+                  <div className="text-sm font-black text-white">{bookingAmounts ? finalBillCurrency : currency}</div>
                 </div>
               </div>
             </div>
@@ -530,19 +546,19 @@ export function OpenFullBillModal({
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t("Total Purchase (FC)")}</span>
                   <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                    {totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+                    {displayAmount(billAmount, billCurrency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t("Exchange Rate")}</span>
                   <span className="font-mono font-bold text-slate-600 dark:text-slate-400">
-                    1 {currency} = {exchangeRate.toFixed(4)}
+                    {bookingAmounts ? billRateLabel : `1 ${currency} = ${exchangeRate.toFixed(4)}`}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-slate-100 dark:border-slate-800 pt-1.5 font-bold">
-                  <span className="text-slate-700 dark:text-slate-300">{t("Final Converted")} ({currency})</span>
+                  <span className="text-slate-700 dark:text-slate-300">{t("Final Converted")} ({bookingAmounts ? finalBillCurrency : currency})</span>
                   <span className="font-mono text-blue-600 dark:text-blue-400">
-                    {totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+                    {bookingAmounts ? displayAmount(finalBillAmount, finalBillCurrency) : displayAmount(totalPurchaseFC, currency)}
                   </span>
                 </div>
               </div>
@@ -618,7 +634,7 @@ export function OpenFullBillModal({
                     <Th className="px-4 py-2.5">{t("INVOICE NO.")}</Th>
                     <Th className="px-4 py-2.5">{t("INVOICE DATE")}</Th>
                     <Th className="px-4 py-2.5">{t("ENDORSED TO")}</Th>
-                    <Th className="px-4 py-2.5 text-right">{t("INVOICE AMOUNT")} ({currency})</Th>
+                    <Th className="px-4 py-2.5 text-right">{t("INVOICE AMOUNT")} ({billCurrency})</Th>
                     <Th className="px-4 py-2.5 text-right">{t("PAID AMOUNT")} ({currency})</Th>
                     <Th className="px-4 py-2.5 text-right">{t("REMAINING")} ({currency})</Th>
                     <Th className="px-4 py-2.5 text-center">{t("STATUS")}</Th>
@@ -630,7 +646,7 @@ export function OpenFullBillModal({
                     <td className="px-4 py-3 font-mono font-bold text-blue-600 dark:text-blue-400">{billNumber}</td>
                     <td className="px-4 py-3 font-semibold">{dateFormatted}</td>
                     <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">{buyerName}</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold">{totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td className="px-4 py-3 text-right font-mono font-bold">{displayNumber(billAmount)}</td>
                     <td className="px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">{totalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td className="px-4 py-3 text-right font-mono font-black text-red-600 dark:text-red-400">{remainingFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td className="px-4 py-3 text-center">
@@ -665,19 +681,21 @@ export function OpenFullBillModal({
                     <Th className="px-4 py-2.5 text-right">{t("QTY")}</Th>
                     <Th className="px-4 py-2.5 text-right">{t("GROSS WT")}</Th>
                     <Th className="px-4 py-2.5 text-right">{t("NET WT")}</Th>
-                    <Th className="px-4 py-2.5 text-right">{t("UNIT PRICE")} ({currency})</Th>
-                    <Th className="px-4 py-2.5 text-right">{t("TOTAL")} ({currency})</Th>
-                    <Th className="px-4 py-2.5 text-right">{t("FINAL AMOUNT")} ({currency})</Th>
+                    <Th className="px-4 py-2.5 text-right">{t("UNIT PRICE")} ({billCurrency})</Th>
+                    <Th className="px-4 py-2.5 text-right">{t("TOTAL")} ({billCurrency})</Th>
+                    <Th className="px-4 py-2.5 text-right">{t("FINAL AMOUNT")} ({bookingAmounts ? finalBillCurrency : currency})</Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {goodsEntries.map((g: any, index: number) => {
+                  {invoiceGoods.map((g: any, index: number) => {
                     const qty = Number(g.qtyNo || g.quantity || 0);
                     const gross = Number(g.grossWeight || 0);
                     const net = Number(g.netWeight || 0);
                     const price = Number(g.coursePrice || g.unitPrice || 0);
                     const total = Number(g.totalAmount || (qty * price) || 0);
-                    const finalAmt = Number(g.finalAmount || (total * exchangeRate) || total);
+                    const line = bookingAmounts?.lines[index];
+                    const lineAmount = bookingAmounts ? (line ? line.amount : billAmount) : total;
+                    const lineFinalAmount = bookingAmounts ? (line ? line.finalAmount : finalBillAmount) : total;
 
                     return (
                       <tr key={index} className={cn("border-b last:border-b-0 transition", index % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/60 dark:bg-slate-800/20", "hover:bg-blue-50/40 dark:hover:bg-blue-950/20")}>
@@ -689,9 +707,9 @@ export function OpenFullBillModal({
                         <td className="px-4 py-2 text-right font-mono font-semibold">{qty.toLocaleString()}</td>
                         <td className="px-4 py-2 text-right font-mono font-semibold">{gross.toLocaleString()}</td>
                         <td className="px-4 py-2 text-right font-mono font-semibold">{net.toLocaleString()}</td>
-                        <td className="px-4 py-2 text-right font-mono font-semibold">{price.toFixed(2)}</td>
-                        <td className="px-4 py-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                        <td className="px-4 py-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="px-4 py-2 text-right font-mono font-semibold">{bookingAmounts && line ? displayNumber(line.price) : price.toFixed(2)}</td>
+                        <td className="px-4 py-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{displayNumber(lineAmount)}</td>
+                        <td className="px-4 py-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{displayNumber(lineFinalAmount)}</td>
                       </tr>
                     );
                   })}
@@ -703,8 +721,8 @@ export function OpenFullBillModal({
                     <td className="px-4 py-2.5 text-right font-mono">{sumGrossWt.toLocaleString()}</td>
                     <td className="px-4 py-2.5 text-right font-mono">{sumNetWt.toLocaleString()}</td>
                     <td className="px-4 py-2.5 text-right"></td>
-                    <td className="px-4 py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400">{sumTotalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                    <td className="px-4 py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400">{sumTotalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td className="px-4 py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400">{displayNumber(billAmount)}</td>
+                    <td className="px-4 py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400">{displayNumber(bookingAmounts ? finalBillAmount : sumTotalAmt)}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -734,8 +752,8 @@ export function OpenFullBillModal({
                         <Th className="px-3 py-2">{t("DATE")}</Th>
                         <Th className="px-3 py-2">{t("VOUCHER / REF NO.")}</Th>
                         <Th className="px-3 py-2">{t("NARRATION")}</Th>
-                        <Th className="px-3 py-2 text-right">{t("AMOUNT")} ({currency})</Th>
-                        <Th className="px-3 py-2 text-right">{t("FINAL AMOUNT")} ({localCurrency})</Th>
+                        <Th className="px-3 py-2 text-right">{t("AMOUNT")} ({billCurrency})</Th>
+                        <Th className="px-3 py-2 text-right">{t("FINAL AMOUNT")} ({finalBillCurrency})</Th>
                       </tr>
                     </thead>
                     <tbody>
@@ -746,10 +764,10 @@ export function OpenFullBillModal({
                           <td className="px-3 py-2 font-mono font-bold text-blue-600 dark:text-blue-400">{d.voucherNo}</td>
                           <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-200">{d.narration}</td>
                           <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                            {d.amountFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {displayNumber(bookingAmounts ? billAmount : d.amountFC)}
                           </td>
                           <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                            {d.amountLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {displayNumber(bookingAmounts ? finalBillAmount : d.amountLC)}
                           </td>
                         </tr>
                       ))}
@@ -761,10 +779,10 @@ export function OpenFullBillModal({
                 <span className="text-red-600 dark:text-red-400 uppercase tracking-wider">{t("TOTAL DEBIT")}</span>
                 <div className="flex items-center gap-4">
                   <span className="font-mono text-red-600 dark:text-red-400">
-                    {totalDebitFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+                    {displayAmount(bookingAmounts ? billAmount : totalDebitFC, billCurrency)}
                   </span>
                   <span className="font-mono text-red-600 dark:text-red-400">
-                    {totalDebitLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {localCurrency}
+                    {displayAmount(bookingAmounts ? finalBillAmount : totalDebitLC, finalBillCurrency)}
                   </span>
                 </div>
               </div>
@@ -1110,10 +1128,10 @@ export function OpenFullBillModal({
               <div className="absolute top-0 start-0 w-1 h-full rounded-s-2xl bg-blue-500" />
               <span className="block text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 ps-2">{t("TOTAL PURCHASE (BILL AMOUNT)")}</span>
               <div className="mt-1.5 text-xl font-black font-mono text-slate-900 dark:text-slate-100 ps-2">
-                {totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-sm font-bold text-slate-500">{currency}</span>
+                {displayNumber(billAmount)} <span className="text-sm font-bold text-slate-500">{billAmount === null ? "" : billCurrency}</span>
               </div>
               <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 ps-2">
-                {localCurrency} {totalPurchaseLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {bookingAmounts ? displayAmount(finalBillAmount, finalBillCurrency) : `${localCurrency} ${displayNumber(totalPurchaseLC)}`}
               </div>
             </div>
 

@@ -13982,5 +13982,3045 @@
     "engine": "local-phrase",
     "confidence": 0.6,
     "at": "2026-12-01T20:48:09.412Z"
+  },
+  {
+    "key": "ls.account_name",
+    "lang": "ur",
+    "value": "اکاؤنٹ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.account_name",
+    "lang": "ar",
+    "value": "حساب",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.account_name",
+    "lang": "fa",
+    "value": "حساب",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.account_name",
+    "lang": "ps",
+    "value": "حساب",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.add_item",
+    "lang": "ur",
+    "value": "ادد یتیم",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.add_item",
+    "lang": "ar",
+    "value": "ادد یتیم",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.add_item",
+    "lang": "fa",
+    "value": "ادد یتیم",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.add_item",
+    "lang": "ps",
+    "value": "ادد یتیم",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.address",
+    "lang": "ur",
+    "value": "اددریسس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.address",
+    "lang": "ar",
+    "value": "اددریسس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.address",
+    "lang": "fa",
+    "value": "اددریسس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.address",
+    "lang": "ps",
+    "value": "اددریسس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.advance_amount",
+    "lang": "ur",
+    "value": "ایڈوانس رقم",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.advance_amount",
+    "lang": "ar",
+    "value": "دفعة مقدمة المبلغ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.advance_amount",
+    "lang": "fa",
+    "value": "پیش‌پرداخت مبلغ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.advance_amount",
+    "lang": "ps",
+    "value": "وړاندې تادیه مقدار",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.advance_pct",
+    "lang": "ur",
+    "value": "ایڈوانس %",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.advance_pct",
+    "lang": "ar",
+    "value": "دفعة مقدمة %",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.advance_pct",
+    "lang": "fa",
+    "value": "پیش‌پرداخت %",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.advance_pct",
+    "lang": "ps",
+    "value": "وړاندې تادیه %",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.back",
+    "lang": "ur",
+    "value": "کے ساتھک",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.back",
+    "lang": "ar",
+    "value": "معک",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.back",
+    "lang": "fa",
+    "value": "باک",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.back",
+    "lang": "ps",
+    "value": "سرهک",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.bill_details",
+    "lang": "ur",
+    "value": "بیلل دیتایلس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.bill_details",
+    "lang": "ar",
+    "value": "بیلل دیتایلس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.bill_details",
+    "lang": "fa",
+    "value": "بیلل دیتایلس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.bill_details",
+    "lang": "ps",
+    "value": "بیلل دیتایلس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.bill_report",
+    "lang": "ur",
+    "value": "انوائس رپورٹ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.bill_report",
+    "lang": "ar",
+    "value": "فاتورة تقرير",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.bill_report",
+    "lang": "fa",
+    "value": "فاکتور گزارش",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.bill_report",
+    "lang": "ps",
+    "value": "انوایس راپور",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.booking_date",
+    "lang": "ur",
+    "value": "بوکینگ داتی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.booking_date",
+    "lang": "ar",
+    "value": "بوکینج داتی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.booking_date",
+    "lang": "fa",
+    "value": "بوکینگ داتی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.booking_date",
+    "lang": "ps",
+    "value": "بوکینگ داتی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.booking_no",
+    "lang": "ur",
+    "value": "بوکینگ نو.",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.booking_no",
+    "lang": "ar",
+    "value": "بوکینج نو.",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.booking_no",
+    "lang": "fa",
+    "value": "بوکینگ نو.",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.booking_no",
+    "lang": "ps",
+    "value": "بوکینگ نو.",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.branch",
+    "lang": "ur",
+    "value": "برانچ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.branch",
+    "lang": "ar",
+    "value": "الفرع",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.branch",
+    "lang": "fa",
+    "value": "شعبه",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.branch",
+    "lang": "ps",
+    "value": "څانګه",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.brand",
+    "lang": "ur",
+    "value": "براند",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.brand",
+    "lang": "ar",
+    "value": "براند",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.brand",
+    "lang": "fa",
+    "value": "براند",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.brand",
+    "lang": "ps",
+    "value": "براند",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker",
+    "lang": "ur",
+    "value": "بروکر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker",
+    "lang": "ar",
+    "value": "بروکر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker",
+    "lang": "fa",
+    "value": "بروکر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker",
+    "lang": "ps",
+    "value": "بروکر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_ac",
+    "lang": "ur",
+    "value": "بروکر ا/ک",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_ac",
+    "lang": "ar",
+    "value": "بروکر ا/ک",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_ac",
+    "lang": "fa",
+    "value": "بروکر ا/ک",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_ac",
+    "lang": "ps",
+    "value": "بروکر ا/ک",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_details",
+    "lang": "ur",
+    "value": "بروکر دیتایلس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_details",
+    "lang": "ar",
+    "value": "بروکر دیتایلس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_details",
+    "lang": "fa",
+    "value": "بروکر دیتایلس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_details",
+    "lang": "ps",
+    "value": "بروکر دیتایلس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_name",
+    "lang": "ur",
+    "value": "بروکر نامی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_name",
+    "lang": "ar",
+    "value": "بروکر نامی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_name",
+    "lang": "fa",
+    "value": "بروکر نامی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_name",
+    "lang": "ps",
+    "value": "بروکر نامی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_q",
+    "lang": "ur",
+    "value": "بروکر?",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_q",
+    "lang": "ar",
+    "value": "بروکر?",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_q",
+    "lang": "fa",
+    "value": "بروکر?",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.broker_q",
+    "lang": "ps",
+    "value": "بروکر?",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_action",
+    "lang": "ur",
+    "value": "اکتیون",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_action",
+    "lang": "ar",
+    "value": "اکتیون",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_action",
+    "lang": "fa",
+    "value": "اکتیون",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_action",
+    "lang": "ps",
+    "value": "اکتیون",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_final",
+    "lang": "ur",
+    "value": "حمکملی رقم",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_final",
+    "lang": "ar",
+    "value": "الالمبلغ النهائي",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_final",
+    "lang": "fa",
+    "value": "مبلغ نهایی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_final",
+    "lang": "ps",
+    "value": "وروستۍ اندلهه",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_subtotal",
+    "lang": "ur",
+    "value": "سوبتوتال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_subtotal",
+    "lang": "ar",
+    "value": "سوبتوتال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_subtotal",
+    "lang": "fa",
+    "value": "سوبتوتال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.col_subtotal",
+    "lang": "ps",
+    "value": "سوبتوتال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.company",
+    "lang": "ur",
+    "value": "کمپنی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.company",
+    "lang": "ar",
+    "value": "الشركة",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.company",
+    "lang": "fa",
+    "value": "شرکت",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.company",
+    "lang": "ps",
+    "value": "شرکت",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.cp_customer",
+    "lang": "ur",
+    "value": "کسٹمر",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.cp_customer",
+    "lang": "ar",
+    "value": "العميل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.cp_customer",
+    "lang": "fa",
+    "value": "مشتری",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.cp_customer",
+    "lang": "ps",
+    "value": "پیرودونکی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.cp_seller",
+    "lang": "ur",
+    "value": "سیللر (وس)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.cp_seller",
+    "lang": "ar",
+    "value": "سیللر (وس)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.cp_seller",
+    "lang": "fa",
+    "value": "سیللر (وس)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.cp_seller",
+    "lang": "ps",
+    "value": "سیللر (وس)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.credit",
+    "lang": "ur",
+    "value": "کریڈٹ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.credit",
+    "lang": "ar",
+    "value": "دائن",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.credit",
+    "lang": "fa",
+    "value": "بستانکار",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.credit",
+    "lang": "ps",
+    "value": "کریډیټ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.credit_days",
+    "lang": "ur",
+    "value": "کریدیت دایس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.credit_days",
+    "lang": "ar",
+    "value": "کریدیت دایس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.credit_days",
+    "lang": "fa",
+    "value": "کریدیت دایس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.credit_days",
+    "lang": "ps",
+    "value": "کریدیت دایس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.currency",
+    "lang": "ur",
+    "value": "کرنسی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.currency",
+    "lang": "ar",
+    "value": "العملة",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.currency",
+    "lang": "fa",
+    "value": "ارز",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.currency",
+    "lang": "ps",
+    "value": "اسعارو",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.debit",
+    "lang": "ur",
+    "value": "ڈیبٹ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.debit",
+    "lang": "ar",
+    "value": "مدين",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.debit",
+    "lang": "fa",
+    "value": "بدهکار",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.debit",
+    "lang": "ps",
+    "value": "ډیبیټ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.deliver_to",
+    "lang": "ur",
+    "value": "دیلیور تو",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.deliver_to",
+    "lang": "ar",
+    "value": "دیلیور تو",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.deliver_to",
+    "lang": "fa",
+    "value": "دیلیور تو",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.deliver_to",
+    "lang": "ps",
+    "value": "دیلیور تو",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery",
+    "lang": "ur",
+    "value": "دیلیوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery",
+    "lang": "ar",
+    "value": "دیلیوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery",
+    "lang": "fa",
+    "value": "دیلیوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery",
+    "lang": "ps",
+    "value": "دیلیوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_date",
+    "lang": "ur",
+    "value": "دیلیوری داتی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_date",
+    "lang": "ar",
+    "value": "دیلیوری داتی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_date",
+    "lang": "fa",
+    "value": "دیلیوری داتی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_date",
+    "lang": "ps",
+    "value": "دیلیوری داتی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_report",
+    "lang": "ur",
+    "value": "دیلیوری ریپورت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_report",
+    "lang": "ar",
+    "value": "دیلیوری ریبورت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_report",
+    "lang": "fa",
+    "value": "دیلیوری ریپورت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_report",
+    "lang": "ps",
+    "value": "دیلیوری ریپورت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_type",
+    "lang": "ur",
+    "value": "دیلیوری تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_type",
+    "lang": "ar",
+    "value": "دیلیوری تیبی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_type",
+    "lang": "fa",
+    "value": "دیلیوری تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.delivery_type",
+    "lang": "ps",
+    "value": "دیلیوری تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.draft",
+    "lang": "ur",
+    "value": "مسودہ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.draft",
+    "lang": "ar",
+    "value": "مسودة",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.draft",
+    "lang": "fa",
+    "value": "پیش‌نویس",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.draft",
+    "lang": "ps",
+    "value": "مسوده",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dt_direct",
+    "lang": "ur",
+    "value": "دیریکت دیلیوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dt_direct",
+    "lang": "ar",
+    "value": "دیریکت دیلیوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dt_direct",
+    "lang": "fa",
+    "value": "دیریکت دیلیوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dt_direct",
+    "lang": "ps",
+    "value": "دیریکت دیلیوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dt_loading",
+    "lang": "ur",
+    "value": "لوڈنگ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dt_loading",
+    "lang": "ar",
+    "value": "التحميل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dt_loading",
+    "lang": "fa",
+    "value": "بارگیری",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dt_loading",
+    "lang": "ps",
+    "value": "بار کول",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dto_customer_wh",
+    "lang": "ur",
+    "value": "کسٹمر گودام",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dto_customer_wh",
+    "lang": "ar",
+    "value": "العميل المستودع",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dto_customer_wh",
+    "lang": "fa",
+    "value": "مشتری انبار",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.dto_customer_wh",
+    "lang": "ps",
+    "value": "پیرودونکی ګدام",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_pct",
+    "lang": "ur",
+    "value": "دوتی %",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_pct",
+    "lang": "ar",
+    "value": "دوتی %",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_pct",
+    "lang": "fa",
+    "value": "دوتی %",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_pct",
+    "lang": "ps",
+    "value": "دوتی %",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_q",
+    "lang": "ur",
+    "value": "کوستوم دوتی?",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_q",
+    "lang": "ar",
+    "value": "إلىستوم دوتی?",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_q",
+    "lang": "fa",
+    "value": "بهستوم دوتی?",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_q",
+    "lang": "ps",
+    "value": "تهستوم دوتی?",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_type",
+    "lang": "ur",
+    "value": "دوتی تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_type",
+    "lang": "ar",
+    "value": "دوتی تیبی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_type",
+    "lang": "fa",
+    "value": "دوتی تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.duty_type",
+    "lang": "ps",
+    "value": "دوتی تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.freight",
+    "lang": "ur",
+    "value": "کرایہ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.freight",
+    "lang": "ar",
+    "value": "أجرة الشحن",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.freight",
+    "lang": "fa",
+    "value": "کرایه حمل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.freight",
+    "lang": "ps",
+    "value": "د بار کرایه",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.from_date",
+    "lang": "ur",
+    "value": "سے تاریخ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.from_date",
+    "lang": "ar",
+    "value": "من التاريخ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.from_date",
+    "lang": "fa",
+    "value": "از تاریخ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.from_date",
+    "lang": "ps",
+    "value": "له نېټه",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.goods_report",
+    "lang": "ur",
+    "value": "مال رپورٹ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.goods_report",
+    "lang": "ar",
+    "value": "البضائع تقرير",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.goods_report",
+    "lang": "fa",
+    "value": "کالا گزارش",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.goods_report",
+    "lang": "ps",
+    "value": "توکي راپور",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.grand_total",
+    "lang": "ur",
+    "value": "کل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.grand_total",
+    "lang": "ar",
+    "value": "الإجمالي",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.grand_total",
+    "lang": "fa",
+    "value": "مجموع",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.grand_total",
+    "lang": "ps",
+    "value": "ټول",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.gross_kg",
+    "lang": "ur",
+    "value": "گروسس (کگ)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.gross_kg",
+    "lang": "ar",
+    "value": "جروسس (کج)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.gross_kg",
+    "lang": "fa",
+    "value": "گروسس (کگ)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.gross_kg",
+    "lang": "ps",
+    "value": "گروسس (کگ)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.hs_code",
+    "lang": "ur",
+    "value": "ہس کودی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.hs_code",
+    "lang": "ar",
+    "value": "ہس إلىدی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.hs_code",
+    "lang": "fa",
+    "value": "ہس بهدی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.hs_code",
+    "lang": "ps",
+    "value": "ہس تهدی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.invoice_due",
+    "lang": "ur",
+    "value": "واجب الادا تاریخ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.invoice_due",
+    "lang": "ar",
+    "value": "المستحق التاريخ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.invoice_due",
+    "lang": "fa",
+    "value": "معوق تاریخ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.invoice_due",
+    "lang": "ps",
+    "value": "پاتې نېټه",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.lot",
+    "lang": "ur",
+    "value": "لوت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.lot",
+    "lang": "ar",
+    "value": "لوت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.lot",
+    "lang": "fa",
+    "value": "لوت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.lot",
+    "lang": "ps",
+    "value": "لوت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.net_kg",
+    "lang": "ur",
+    "value": "نیت (کگ)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.net_kg",
+    "lang": "ar",
+    "value": "نیت (کج)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.net_kg",
+    "lang": "fa",
+    "value": "نیت (کگ)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.net_kg",
+    "lang": "ps",
+    "value": "نیت (کگ)",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.next",
+    "lang": "ur",
+    "value": "نیکست",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.next",
+    "lang": "ar",
+    "value": "نیکست",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.next",
+    "lang": "fa",
+    "value": "نیکست",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.next",
+    "lang": "ps",
+    "value": "نیکست",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.no",
+    "lang": "ur",
+    "value": "نو",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.no",
+    "lang": "ar",
+    "value": "نو",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.no",
+    "lang": "fa",
+    "value": "نو",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.no",
+    "lang": "ps",
+    "value": "نو",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pay_by",
+    "lang": "ur",
+    "value": "پای بی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pay_by",
+    "lang": "ar",
+    "value": "معی بی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pay_by",
+    "lang": "fa",
+    "value": "پای بی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pay_by",
+    "lang": "ps",
+    "value": "پای بی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment",
+    "lang": "ur",
+    "value": "ادائیگیاں",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment",
+    "lang": "ar",
+    "value": "المدفوعات",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment",
+    "lang": "fa",
+    "value": "پرداخت‌ها",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment",
+    "lang": "ps",
+    "value": "تادیات",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment_condition",
+    "lang": "ur",
+    "value": "پایمینت کوندیتیون",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment_condition",
+    "lang": "ar",
+    "value": "معیمینت إلىندیتیون",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment_condition",
+    "lang": "fa",
+    "value": "پایمینت بهندیتیون",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment_condition",
+    "lang": "ps",
+    "value": "پایمینت تهندیتیون",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment_report",
+    "lang": "ur",
+    "value": "ادائیگیاں رپورٹ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment_report",
+    "lang": "ar",
+    "value": "المدفوعات تقرير",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment_report",
+    "lang": "fa",
+    "value": "پرداخت‌ها گزارش",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.payment_report",
+    "lang": "ps",
+    "value": "تادیات راپور",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_bank",
+    "lang": "ur",
+    "value": "بینک ٹرانسفر",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_bank",
+    "lang": "ar",
+    "value": "تحويل بنكي",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_bank",
+    "lang": "fa",
+    "value": "انتقال بانکی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_bank",
+    "lang": "ps",
+    "value": "بانکي لېږد",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_cash",
+    "lang": "ur",
+    "value": "کیش",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_cash",
+    "lang": "ar",
+    "value": "النقد",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_cash",
+    "lang": "fa",
+    "value": "نقد",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_cash",
+    "lang": "ps",
+    "value": "نغدې پیسې",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_cheque",
+    "lang": "ur",
+    "value": "چیک",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_cheque",
+    "lang": "ar",
+    "value": "شيك",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_cheque",
+    "lang": "fa",
+    "value": "چک",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_cheque",
+    "lang": "ps",
+    "value": "چک",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_invoice",
+    "lang": "ur",
+    "value": "انوائس ادائیگیاں",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_invoice",
+    "lang": "ar",
+    "value": "فاتورة المدفوعات",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_invoice",
+    "lang": "fa",
+    "value": "فاکتور پرداخت‌ها",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pb_invoice",
+    "lang": "ps",
+    "value": "انوایس تادیات",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pc_advance",
+    "lang": "ur",
+    "value": "ادوانکی پای",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pc_advance",
+    "lang": "ar",
+    "value": "ادوانکی معی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pc_advance",
+    "lang": "fa",
+    "value": "ادوانکی پای",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pc_advance",
+    "lang": "ps",
+    "value": "ادوانکی پای",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pc_credit",
+    "lang": "ur",
+    "value": "کریدیت پای",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pc_credit",
+    "lang": "ar",
+    "value": "کریدیت معی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pc_credit",
+    "lang": "fa",
+    "value": "کریدیت پای",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.pc_credit",
+    "lang": "ps",
+    "value": "کریدیت پای",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.print",
+    "lang": "ur",
+    "value": "پرینت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.print",
+    "lang": "ar",
+    "value": "برینت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.print",
+    "lang": "fa",
+    "value": "پرینت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.print",
+    "lang": "ps",
+    "value": "پرینت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.qty",
+    "lang": "ur",
+    "value": "مقدار",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.qty",
+    "lang": "ar",
+    "value": "الكمية",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.qty",
+    "lang": "fa",
+    "value": "مقدار",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.qty",
+    "lang": "ps",
+    "value": "مقدار",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.register",
+    "lang": "ur",
+    "value": "ریگیستر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.register",
+    "lang": "ar",
+    "value": "ریجیستر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.register",
+    "lang": "fa",
+    "value": "ریگیستر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.register",
+    "lang": "ps",
+    "value": "ریگیستر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.remaining_amount",
+    "lang": "ur",
+    "value": "باقی رقم",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.remaining_amount",
+    "lang": "ar",
+    "value": "المتبقي المبلغ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.remaining_amount",
+    "lang": "fa",
+    "value": "باقی‌مانده مبلغ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.remaining_amount",
+    "lang": "ps",
+    "value": "پاتې مقدار",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.report",
+    "lang": "ur",
+    "value": "رپورٹ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.report",
+    "lang": "ar",
+    "value": "تقرير",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.report",
+    "lang": "fa",
+    "value": "گزارش",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.report",
+    "lang": "ps",
+    "value": "راپور",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.role_super",
+    "lang": "ur",
+    "value": "سپر ایڈسے",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.role_super",
+    "lang": "ar",
+    "value": "سوبر مسؤول",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.role_super",
+    "lang": "fa",
+    "value": "سوپر مدیر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.role_super",
+    "lang": "ps",
+    "value": "سوپر مدیر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.save",
+    "lang": "ur",
+    "value": "ساوری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.save",
+    "lang": "ar",
+    "value": "سوی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.save",
+    "lang": "fa",
+    "value": "سوی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.save",
+    "lang": "ps",
+    "value": "ساوی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.select_broker",
+    "lang": "ur",
+    "value": "سیلیکت بروکر…",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.select_broker",
+    "lang": "ar",
+    "value": "سیلیکت بروکر…",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.select_broker",
+    "lang": "fa",
+    "value": "سیلیکت بروکر…",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.select_broker",
+    "lang": "ps",
+    "value": "سیلیکت بروکر…",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.select_item",
+    "lang": "ur",
+    "value": "سیلیکت یتیم…",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.select_item",
+    "lang": "ar",
+    "value": "سیلیکت یتیم…",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.select_item",
+    "lang": "fa",
+    "value": "سیلیکت یتیم…",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.select_item",
+    "lang": "ps",
+    "value": "سیلیکت یتیم…",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.serial_no",
+    "lang": "ur",
+    "value": "سریال نو.",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.serial_no",
+    "lang": "ar",
+    "value": "سریال نو.",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.serial_no",
+    "lang": "fa",
+    "value": "سریال نو.",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.serial_no",
+    "lang": "ps",
+    "value": "سریال نو.",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.size",
+    "lang": "ur",
+    "value": "سیزی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.size",
+    "lang": "ar",
+    "value": "سیزی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.size",
+    "lang": "fa",
+    "value": "سیزی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.size",
+    "lang": "ps",
+    "value": "سیزی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.sr",
+    "lang": "ur",
+    "value": "سر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.sr",
+    "lang": "ar",
+    "value": "سر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.sr",
+    "lang": "fa",
+    "value": "سر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.sr",
+    "lang": "ps",
+    "value": "سر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.start",
+    "lang": "ur",
+    "value": "سترت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.start",
+    "lang": "ar",
+    "value": "سترت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.start",
+    "lang": "fa",
+    "value": "سترت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.start",
+    "lang": "ps",
+    "value": "سترت",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_booking",
+    "lang": "ur",
+    "value": "بوکینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_booking",
+    "lang": "ar",
+    "value": "بوکینج",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_booking",
+    "lang": "fa",
+    "value": "بوکینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_booking",
+    "lang": "ps",
+    "value": "بوکینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_goods",
+    "lang": "ur",
+    "value": "مال",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_goods",
+    "lang": "ar",
+    "value": "البضائع",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_goods",
+    "lang": "fa",
+    "value": "کالا",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_goods",
+    "lang": "ps",
+    "value": "توکي",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_n_of_3",
+    "lang": "ur",
+    "value": "ستیپ {n} وف 3",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_n_of_3",
+    "lang": "ar",
+    "value": "ستیب {n} وف 3",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_n_of_3",
+    "lang": "fa",
+    "value": "ستیپ {n} وف 3",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_n_of_3",
+    "lang": "ps",
+    "value": "ستیپ {n} وف 3",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_reports",
+    "lang": "ur",
+    "value": "ریپورتس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_reports",
+    "lang": "ar",
+    "value": "ریبورتس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_reports",
+    "lang": "fa",
+    "value": "ریپورتس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.step_reports",
+    "lang": "ps",
+    "value": "ریپورتس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_pct",
+    "lang": "ur",
+    "value": "ٹیکس %",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_pct",
+    "lang": "ar",
+    "value": "الضريبة %",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_pct",
+    "lang": "fa",
+    "value": "مالیات %",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_pct",
+    "lang": "ps",
+    "value": "مالیه %",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_q",
+    "lang": "ur",
+    "value": "ٹیکس?",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_q",
+    "lang": "ar",
+    "value": "الضريبة?",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_q",
+    "lang": "fa",
+    "value": "مالیات?",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_q",
+    "lang": "ps",
+    "value": "مالیه?",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_type",
+    "lang": "ur",
+    "value": "تاکس تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_type",
+    "lang": "ar",
+    "value": "تاکس تیبی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_type",
+    "lang": "fa",
+    "value": "تاکس تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.tax_type",
+    "lang": "ps",
+    "value": "تاکس تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.unit",
+    "lang": "ur",
+    "value": "یونٹ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.unit",
+    "lang": "ar",
+    "value": "الوحدة",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.unit",
+    "lang": "fa",
+    "value": "واحد",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.unit",
+    "lang": "ps",
+    "value": "واحد",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.unit_price",
+    "lang": "ur",
+    "value": "ریٹ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.unit_price",
+    "lang": "ar",
+    "value": "السعر",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.unit_price",
+    "lang": "fa",
+    "value": "نرخ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.unit_price",
+    "lang": "ps",
+    "value": "نرخ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.user",
+    "lang": "ur",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.user",
+    "lang": "ar",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.user",
+    "lang": "fa",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.user",
+    "lang": "ps",
+    "value": "وسر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.warehouse",
+    "lang": "ur",
+    "value": "گودام",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.warehouse",
+    "lang": "ar",
+    "value": "المستودع",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.warehouse",
+    "lang": "fa",
+    "value": "انبار",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.warehouse",
+    "lang": "ps",
+    "value": "ګدام",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.yes",
+    "lang": "ur",
+    "value": "ییس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.yes",
+    "lang": "ar",
+    "value": "ییس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.yes",
+    "lang": "fa",
+    "value": "ییس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "ls.yes",
+    "lang": "ps",
+    "value": "ییس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:16:57.050Z"
+  },
+  {
+    "key": "bexp.summary_title",
+    "lang": "ur",
+    "value": "سوممری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_title",
+    "lang": "ar",
+    "value": "سوممری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_title",
+    "lang": "fa",
+    "value": "سوممری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_title",
+    "lang": "ps",
+    "value": "سوممری",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_total_bills",
+    "lang": "ur",
+    "value": "توتال بیللس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_total_bills",
+    "lang": "ar",
+    "value": "توتال بیللس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_total_bills",
+    "lang": "fa",
+    "value": "توتال بیللس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_total_bills",
+    "lang": "ps",
+    "value": "توتال بیللس",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_completed",
+    "lang": "ur",
+    "value": "مکمل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_completed",
+    "lang": "ar",
+    "value": "مكتمل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_completed",
+    "lang": "fa",
+    "value": "تکمیل‌شده",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_completed",
+    "lang": "ps",
+    "value": "بشپړ شوی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_remaining",
+    "lang": "ur",
+    "value": "باقی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_remaining",
+    "lang": "ar",
+    "value": "المتبقي",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_remaining",
+    "lang": "fa",
+    "value": "باقی‌مانده",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.summary_remaining",
+    "lang": "ps",
+    "value": "پاتې",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_final_amount",
+    "lang": "ur",
+    "value": "فینال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_final_amount",
+    "lang": "ar",
+    "value": "فینال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_final_amount",
+    "lang": "fa",
+    "value": "فینال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_final_amount",
+    "lang": "ps",
+    "value": "فینال",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_type",
+    "lang": "ur",
+    "value": "تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_type",
+    "lang": "ar",
+    "value": "تیبی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_type",
+    "lang": "fa",
+    "value": "تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_type",
+    "lang": "ps",
+    "value": "تیپی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_amount",
+    "lang": "ur",
+    "value": "رقم",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_amount",
+    "lang": "ar",
+    "value": "المبلغ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_amount",
+    "lang": "fa",
+    "value": "مبلغ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.col_amount",
+    "lang": "ps",
+    "value": "مقدار",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_clearing",
+    "lang": "ur",
+    "value": "کسٹمز کلیئرنگ ایجنٹ",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_clearing",
+    "lang": "ar",
+    "value": "مخلص جمركي",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_clearing",
+    "lang": "fa",
+    "value": "کارگزار ترخیص گمرکی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_clearing",
+    "lang": "ps",
+    "value": "د ګمرکي تصفیې استازی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_shipping",
+    "lang": "ur",
+    "value": "شیپپینگ لینی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_shipping",
+    "lang": "ar",
+    "value": "شیببینج لینی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_shipping",
+    "lang": "fa",
+    "value": "شیپپینگ لینی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_shipping",
+    "lang": "ps",
+    "value": "شیپپینگ لینی",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_other",
+    "lang": "ur",
+    "value": "وثر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_other",
+    "lang": "ar",
+    "value": "وثر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_other",
+    "lang": "fa",
+    "value": "وثر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
+  },
+  {
+    "key": "bexp.exp_type_other",
+    "lang": "ps",
+    "value": "وثر",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-03T20:48:56.573Z"
   }
 ]
