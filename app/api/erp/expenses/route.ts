@@ -43,7 +43,7 @@ const expensesBillPayloadSchema = z.object({
     creditLedgerId: z.string().uuid().nullable().optional(),
     // linked mode (Purchase / Sales Expenses → Add Bill): the debit account is resolved server-side from the linked bill
     billExpenseId: z.string().uuid().nullable().optional(),
-    expenseKind: z.enum(["clearing_agent", "shipping_line", "other"]).nullable().optional()
+    expenseKind: z.enum(["customs", "clearing_agent", "truck", "shipping_line", "other"]).nullable().optional()
   }).refine((h) => !h.billExpenseId || !!h.expenseKind, { message: "expenseKind is required with a linked bill", path: ["expenseKind"] })
     .refine((h) => !h.billExpenseId || !!h.creditLedgerId, { message: "choose the credit (cash / bank) account", path: ["creditLedgerId"] }),
   entries: z.array(expensesBillLineSchema).min(1)
@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
         const linked = header.billExpenseId && header.expenseKind
           ? await resolveLinkedBill(tx, session, { billExpenseId: header.billExpenseId, expenseKind: header.expenseKind, branch: header.branch })
           : null;
-        if (linked) header.debitLedgerId = linked.debitLedgerId;
+        if (linked) { header.debitLedgerId = linked.debitLedgerId; header.billTitle = linked.billTitle; }
 
         let billId = header.id;
         let createdNewHeader = false;

@@ -15,7 +15,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.expenses_bills'::regclass AND conname = 'expenses_bills_expense_kind_check') THEN
     ALTER TABLE public.expenses_bills
       ADD CONSTRAINT expenses_bills_expense_kind_check
-      CHECK (expense_kind IS NULL OR expense_kind IN ('clearing_agent','shipping_line','other'));
+      CHECK (expense_kind IS NULL OR expense_kind IN ('customs','clearing_agent','truck','shipping_line','other'));
   END IF;
 END $$;
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isExpenseKind, sourceAccountRef } from "@/lib/expenses/linked-expense-bill";
+import { isExpenseKind, linkedBillTitle, sourceAccountRef } from "@/lib/expenses/linked-expense-bill";
 
 describe("linked expense bill", () => {
   it("accepts only the three approved kinds", () => {
-    expect(["clearing_agent", "shipping_line", "other"].every(isExpenseKind)).toBe(true);
+    expect(["customs", "clearing_agent", "truck", "shipping_line", "other"].every(isExpenseKind)).toBe(true);
     expect(isExpenseKind("office")).toBe(false);
     expect(isExpenseKind(undefined)).toBe(false);
   });
@@ -12,5 +12,10 @@ describe("linked expense bill", () => {
     expect(sourceAccountRef("sales_orders", { form_data: { form: { salesAccountLedgerId: "S1" } }, account_number: "C-1" })).toMatchObject({ ledgerId: "S1", accountNo: "C-1" });
     expect(sourceAccountRef("local_purchases", { purchase_account_no: "P-5" })).toEqual({ accountNo: "P-5" });
     expect(sourceAccountRef("purchase_orders", null)).toEqual({ ledgerId: null, accountId: null, accountNo: null });
+  });
+  it("keeps Business and Shipping titles apart", () => {
+    expect(linkedBillTitle("customs", "purchase_booking")).toBe("linked_customs");
+    expect(linkedBillTitle("customs", "shipping_bl")).toBe("customs_expenses");
+    expect(linkedBillTitle("truck", "clearing_bill")).toBe("truck_expenses");
   });
 });

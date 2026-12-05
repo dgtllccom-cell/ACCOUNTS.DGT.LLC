@@ -21,6 +21,7 @@ import { ExpensesInvoicePrint } from "@/components/reports/expenses-invoice-prin
 import { ExpensesInvoicePrintStyle2 } from "@/components/reports/expenses-invoice-print-style2";
 import { openExpensesBillDocument } from "@/lib/reports/expenses-bill/open-expense-bill-document";
 import { apiGet, apiPost } from "@/lib/api/client";
+import { linkedBillTitle, type ExpenseKind } from "@/lib/expenses/linked-expense-kinds";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { Th } from "@/components/ui/translated-th";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
@@ -214,12 +215,35 @@ const RenderAccountDetail = ({ ledger, colorClass, borderColorClass }: { ledger:
 /** A customer order the bill is made for (Order Transfer / General Received Bills); with billId, that order's bill to open. */
 export type CustomerOrderBillContext = { orderId: string; orderNo: string; billId?: string | null; date?: string | null };
 
+/**
+ * Linked mode (Purchase / Sales Expenses → New Expense Bill): the SAME Office / Home Expenses Bill form, opened for ONE source bill.
+ * Branch is the source bill's, the DEBIT account is the source bill's own account (read-only here, forced again by the server), the
+ * user picks the CREDIT (cash / bank) account, and the kind (Customs, Clearing Agent, …) is chosen before the form opens.
+ */
+export type LinkedExpenseBill = {
+  billExpenseId: string;
+  billNo: string;
+  kind: ExpenseKind;
+  sourceModule: string;
+  countryId: string | null;
+  countryBranchId: string | null;
+  cityBranchId: string | null;
+  debitLedgerId: string;
+  debitLedgerName: string;
+};
+
 export function ExpensesBillEntryForm({
   lang: langProp,
   initialBillCategory = "office_home",
-  customerOrderContext = null
+  customerOrderContext = null,
+  linkedBill = null,
+  onLinkedClose,
+  onLinkedSaved
 }: {
   lang: SupportedLanguage;
+  linkedBill?: LinkedExpenseBill | null;
+  onLinkedClose?: () => void;
+  onLinkedSaved?: () => void;
   customerOrderContext?: CustomerOrderBillContext | null;
   initialBillCategory?:
     | "office_home"
@@ -242,7 +266,7 @@ export function ExpensesBillEntryForm({
   const intake = useIntakeDraft("expenses");
   const intakePrefilled = useRef(false);
 
-  const [viewMode, setViewMode] = useState<"list" | "form">("list");
+  const [viewMode, setViewMode] = useState<"list" | "form">(linkedBill ? "form" : "list");
   const [portalNode, setPortalNode] = useState<HTMLElement | null>(null);
 
   type SessionInfo = {
@@ -308,7 +332,7 @@ export function ExpensesBillEntryForm({
   const [headerLocked, setHeaderLocked] = useState(false);
   const [billSerial, setBillSerial] = useState("");
   const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [billTitle, setBillTitle] = useState(initialBillCategory || "office_home");
+  const [billTitle, setBillTitle] = useState(linkedBill ? linkedBillTitle(linkedBill.kind, linkedBill.sourceModule) : (initialBillCategory || "office_home"));
   const [referenceNo, setReferenceNo] = useState("");
   const [billMode, setBillMode] = useState<string>("standard");
 
@@ -325,9 +349,9 @@ export function ExpensesBillEntryForm({
   const [mainBranches, setMainBranches] = useState<any[]>([]);
   const [cityBranches, setCityBranches] = useState<any[]>([]);
 
-  const [selectedCountry, setSelectedCountry] = useState("");
-  const [selectedMainBranch, setSelectedMainBranch] = useState("");
-  const [branch, setBranch] = useState(""); // City Branch ID
+  const [selectedCountry, setSelectedCountry] = useState(linkedBill?.countryId ?? "");
+  const [selectedMainBranch, setSelectedMainBranch] = useState(linkedBill?.countryBranchId ?? "");
+  const [branch, setBranch] = useState(linkedBill?.cityBranchId ?? ""); // City Branch ID
   // BASE currency of the selected branch, read from the configuration by the server (empty until a branch is chosen — never assumed)
   const [branchCurrency, setBranchCurrency] = useState("");
   const [contextError, setContextError] = useState("");
@@ -418,7 +442,7 @@ export function ExpensesBillEntryForm({
   const [ledgers, setLedgers] = useState<any[]>([]);
   const [debitLedgerId, setDebitLedgerId] = useState("");
   const [creditLedgerId, setCreditLedgerId] = useState("");
-  const [formDebitLedgerId, setFormDebitLedgerId] = useState("");
+  const [formDebitLedgerId, setFormDebitLedgerId] = useState(linkedBill?.debitLedgerId ?? "");
   const [formCreditLedgerId, setFormCreditLedgerId] = useState("");
   const [isDebitSearchOpen, setIsDebitSearchOpen] = useState(false);
   const [isCreditSearchOpen, setIsCreditSearchOpen] = useState(false);
@@ -543,7 +567,8 @@ export function ExpensesBillEntryForm({
       setLoadingBills(true);
       // opened on a customer order: the list shows that order's bills of this category
       const qs = new URLSearchParams();
-      if (initialBillCategory) qs.set("category", initialBillCategory);
+      if (linkedBill) qs.set("billExpenseId", linkedBill.billExpenseId);
+      else if (initialBillCategory) qs.set("category", initialBillCategory);
       if (customerOrderContext?.orderNo) qs.set("referenceNos", customerOrderContext.orderNo);
       const url = `/api/erp/expenses${qs.toString() ? `?${qs.toString()}` : ""}`;
       const res = await apiGet<any>(url);
@@ -928,6 +953,10 @@ export function ExpensesBillEntryForm({
       alert(tt("ebef.alert_select_city_branch", "Please select a City Branch first."));
       return;
     }
+    if (linkedBill && !formCreditLedgerId) {
+      alert(tt("ebl.credit_required", "Choose the credit (cash / bank) account."));
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -940,7 +969,8 @@ export function ExpensesBillEntryForm({
           billTitle,
           referenceNo: referenceNo || undefined,
           debitLedgerId: formDebitLedgerId || undefined,
-          creditLedgerId: formCreditLedgerId || undefined
+          creditLedgerId: formCreditLedgerId || undefined,
+          ...(linkedBill ? { billExpenseId: linkedBill.billExpenseId, expenseKind: linkedBill.kind } : {})
         },
         entries: rows.map(r => ({
           rowSerial: Number(r.rowSerial),
@@ -969,6 +999,7 @@ export function ExpensesBillEntryForm({
       setReferenceNo(customerOrderContext?.orderNo ?? "");
       setEditingBillId(null);
       fetchRecentBills();
+      if (linkedBill) { onLinkedSaved?.(); return; }
       setViewMode("list");
     } catch (err: any) {
       alert(err.message || "Failed to save bill.");
@@ -1005,7 +1036,7 @@ export function ExpensesBillEntryForm({
       })),
       debit_ledger_id: formDebitLedgerId,
       credit_ledger_id: formCreditLedgerId,
-      debit_ledger_name: ledgers.find(l => l.ledgerId === formDebitLedgerId)?.ledgerName,
+      debit_ledger_name: ledgers.find(l => l.ledgerId === formDebitLedgerId)?.ledgerName ?? linkedBill?.debitLedgerName,
       credit_ledger_name: ledgers.find(l => l.ledgerId === formCreditLedgerId)?.ledgerName
     };
   }, [billSerial, billDate, referenceNo, billTitle, sessionInfo, cityBranches, branch, countries, selectedCountry, branchCurrency, rows, formDebitLedgerId, formCreditLedgerId, ledgers]);
@@ -1042,7 +1073,9 @@ export function ExpensesBillEntryForm({
         <div className="flex items-center gap-3">
           <h1 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 mr-2">
             <FileText className="h-4 w-4 text-primary" />
-            {initialBillCategory === "daily_expenses"
+            {linkedBill
+              ? `${tt("ebl.title", "Expenses Bill")} — ${tt(`ebl.kind_${linkedBill.kind}`, linkedBill.kind)}`
+              : initialBillCategory === "daily_expenses"
               ? tt("exp.daily_bill_title", "Daily Operational Expenses Bill")
               : initialBillCategory === "customer_expenses"
               ? tt("exp.customer_bill_title", "Customer Expenses Bill")
@@ -1063,8 +1096,8 @@ export function ExpensesBillEntryForm({
             </Button>
           ) : (
             <div className="flex gap-2 items-center" ref={headerMenuRef}>
-              <Button size="sm" variant="outline" onClick={() => setViewMode("list")} className="h-7 text-xs shadow-sm">
-                {tt("common.cancel", "Cancel")}
+              <Button size="sm" variant="outline" onClick={() => (linkedBill ? onLinkedClose?.() : setViewMode("list"))} className="h-7 text-xs shadow-sm">
+                {linkedBill ? tt("ebl.close", "Back to bill") : tt("common.cancel", "Cancel")}
               </Button>
               <Button size="sm" className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-sm" onClick={() => setViewMode("list")}>
                 <Eye className="h-3 w-3 mr-1" /> {tt("exp.view_history", "View History")}
@@ -1212,7 +1245,13 @@ export function ExpensesBillEntryForm({
                 <CardTitle className="text-xs uppercase font-bold text-slate-600 flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> {tt("exp.bill_info", "2. Bill Info")}</CardTitle>
               </CardHeader>
               <CardContent className="p-3 space-y-2">
-                <div className="flex justify-between items-center text-xs pb-2 border-b border-slate-100">
+                {linkedBill && (
+                  <div data-testid="linked-bill-block" className="text-[11px] bg-blue-50 p-1.5 rounded border border-blue-100 text-slate-700 space-y-0.5">
+                    <div className="flex justify-between"><span className="text-slate-500">{tt("ebl.linked_bill", "Linked bill")}</span><span className="font-bold">{linkedBill.billNo}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">{tt("ebl.kind", "Expense for")}</span><span className="font-bold">{tt(`ebl.kind_${linkedBill.kind}`, linkedBill.kind)}</span></div>
+                  </div>
+                )}
+                <div className={`flex justify-between items-center text-xs pb-2 border-b border-slate-100 ${linkedBill ? "hidden" : ""}`}>
                   <select 
                     className="appearance-none bg-transparent font-bold text-slate-700 text-xs focus:ring-0 cursor-pointer w-[140px]"
                     value={`${billMode}-${billTitle}`}
@@ -1243,7 +1282,7 @@ export function ExpensesBillEntryForm({
                   </select>
                   <Input placeholder={tt("exp.search_bill_no", "Search Bill No...")} className="h-6 text-xs w-[130px] border-slate-200" disabled={headerLocked || billMode === 'new'} />
                 </div>
-                <div className="text-[11px] bg-slate-50 p-1.5 rounded border border-slate-100 text-slate-600 italic">
+                <div className={`text-[11px] bg-slate-50 p-1.5 rounded border border-slate-100 text-slate-600 italic ${linkedBill ? "hidden" : ""}`}>
                   {tt("exp.bill_type_hint", "Select bill type to attach references.")}
                 </div>
 
@@ -1272,14 +1311,16 @@ export function ExpensesBillEntryForm({
               <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
                 <CardTitle className="text-xs uppercase font-bold text-blue-600 flex justify-between items-center">
                   <span className="flex items-center gap-1.5"><ArrowRightLeft className="w-3.5 h-3.5" /> {tt("exp.debit_account", "3. Debit Account")}</span>
-                  <Button variant="ghost" size="sm" className="h-5 w-5 p-0 text-blue-600 hover:bg-blue-100" onClick={() => setIsDebitSearchOpen(!isDebitSearchOpen)} disabled={headerLocked}>
+                  <Button variant="ghost" size="sm" className={`h-5 w-5 p-0 text-blue-600 hover:bg-blue-100 ${linkedBill ? "hidden" : ""}`} onClick={() => setIsDebitSearchOpen(!isDebitSearchOpen)} disabled={headerLocked}>
                     <Search className="h-3 w-3" />
                   </Button>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-3 flex flex-col flex-1">
                 <div className="space-y-2 flex-1 flex flex-col">
-                  {isDebitSearchOpen ? (
+                  {linkedBill ? (
+                    <div data-testid="linked-debit-account" className="rounded border border-blue-100 bg-blue-50/60 p-2 text-xs font-bold text-blue-700">{linkedBill.debitLedgerName}</div>
+                  ) : isDebitSearchOpen ? (
                     <div className="w-full rounded border border-blue-200 bg-blue-50/50 p-1 mb-2">
                        <SearchableSelect
                          value={formDebitLedgerId}
@@ -1309,7 +1350,7 @@ export function ExpensesBillEntryForm({
                   )}
 
                   <div className="text-[11px] text-slate-500 bg-blue-50 p-1.5 rounded border border-blue-100 mt-auto">
-                    {tt("exp.debit_account_hint", "This account will be debited for the expense amount.")}
+                    {linkedBill ? tt("ebl.debit_auto", "Debit account is taken from the linked bill and cannot be changed.") : tt("exp.debit_account_hint", "This account will be debited for the expense amount.")}
                   </div>
                 </div>
               </CardContent>

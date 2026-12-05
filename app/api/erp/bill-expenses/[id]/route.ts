@@ -3,6 +3,7 @@ import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorize, resolveReportScope } from "@/lib/permissions/middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { resolveSourceDebitLedger } from "@/lib/expenses/linked-expense-bill";
 import { billExpenseModuleAllowed } from "@/lib/permissions/bill-expense-domain";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { listCountryTaxOptions, resolveBillExpenseContext, type BranchExpenseContext, type TaxOption } from "@/lib/finance/expense-branch-context";
@@ -138,7 +139,31 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         // an unconfigured base currency is reported by the line save itself (422); the register still opens
       }
 
+      // Linked expense bills (the "New Expense Bill" flow) + the automatic DEBIT account they all use.
+      let debitAccount: { ledgerId: string; name: string } | null = null;
+      let linkedBills: any[] = [];
+      try {
+        const ledgerId = await resolveSourceDebitLedger(sql, be as any);
+        if (ledgerId) {
+          const [l] = await sql`select name from public.ledgers where id = ${ledgerId}::uuid limit 1`;
+          debitAccount = { ledgerId, name: String(l?.name ?? "") };
+        }
+      } catch { debitAccount = null; }
+      try {
+        linkedBills = await sql`
+          select b.id, b.serial_no, b.bill_date, b.bill_title, b.expense_kind, b.base_currency, b.transferred_to_roznamcha,
+                 coalesce((select sum(l.grand_amount) from public.expenses_bill_lines l where l.bill_id = b.id), 0) as total
+          from public.expenses_bills b
+          where b.bill_expense_id = ${id}::uuid and b.deleted_at is null
+          order by b.created_at asc`;
+      } catch { linkedBills = []; } // the link column arrives with migration 20261268 — until then there are none
+
       return {
+        debitAccount,
+        linkedBills: linkedBills.map((b: any) => ({
+          id: b.id, serialNo: b.serial_no, billDate: b.bill_date, billTitle: b.bill_title, kind: b.expense_kind,
+          currency: b.base_currency, transferred: !!b.transferred_to_roznamcha, total: Number(b.total || 0)
+        })),
         billExpense: {
           id: be.id,
           sourceModule: be.source_module,
