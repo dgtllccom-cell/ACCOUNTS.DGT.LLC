@@ -45,11 +45,17 @@ import {
   CheckSquare,
   Square,
   ChevronRight,
-  ChevronDown,
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
+import {
+  WarehouseHistoryDialog,
+  WarehouseHistoryMenu,
+  WarehouseTransferPanel,
+  warehouseTransferIntentLabel,
+  type WarehouseHistoryAction,
+} from "./warehouse-transfer-workflow";
 
 type Json = any;
 
@@ -59,14 +65,14 @@ const qtyFmt = (n: unknown) =>
   Number(n ?? 0).toLocaleString("en-US", { maximumFractionDigits: 4 });
 
 function formatDisplayDate(raw: unknown): string {
-  if (!raw) return "29 Nov 2026";
+  if (!raw) return "—";
   const d = new Date(String(raw));
   if (Number.isNaN(d.getTime())) return String(raw);
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function formatDisplayDateTime(raw: unknown): string {
-  if (!raw) return "29 Nov 2026 14:25";
+  if (!raw) return "—";
   const d = new Date(String(raw));
   if (Number.isNaN(d.getTime())) return String(raw);
   const datePart = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -74,7 +80,7 @@ function formatDisplayDateTime(raw: unknown): string {
   return `${datePart} ${timePart}`;
 }
 
-async function api(method: string, url: string, body?: unknown): Promise<{ ok: boolean; data: Json; error: string }> {
+async function api(method: string, url: string, body?: unknown): Promise<{ ok: boolean; data: Json; error: string; code?: string }> {
   try {
     const res = await fetch(url, {
       method,
@@ -84,7 +90,7 @@ async function api(method: string, url: string, body?: unknown): Promise<{ ok: b
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.ok === false) {
-      return { ok: false, data: null, error: json?.error?.message || json?.error || `HTTP ${res.status}` };
+      return { ok: false, data: null, error: json?.error?.message || json?.error || `HTTP ${res.status}`, code: json?.error?.code };
     }
     return { ok: true, data: json.data ?? json, error: "" };
   } catch (e: any) {
@@ -347,14 +353,7 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const [activeTab, setActiveTab] = useState<"voucher" | "accounts" | "loading" | "transfer" | "history">("voucher");
 
   // Right-side "Transfer to" panel state
-  const [transferMode, setTransferMode] = useState<"loading" | "warehouse" | "stock">("loading");
-  const [selectedDestId, setSelectedDestId] = useState<string>("");
-  const [transferDate, setTransferDate] = useState<string>("");
-  const [transferNote, setTransferNote] = useState<string>("");
-  const [chkPosted, setChkPosted] = useState(true);
-  const [chkPayment, setChkPayment] = useState(true);
-  const [chkGoods, setChkGoods] = useState(true);
-  const [quickBusy, setQuickBusy] = useState(false);
+  const [warehouseAction, setWarehouseAction] = useState<WarehouseHistoryAction | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -383,8 +382,6 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const purchase = data?.purchase;
   const lots: Json[] = data?.lots ?? [];
   const transfers: Json[] = data?.transfers ?? [];
-  const warehouses: Json[] = data?.warehouses ?? [];
-  const branches: Json[] = data?.branches ?? [];
   const lotById = useMemo(() => new Map(lots.map((l) => [l.id, l])), [lots]);
 
   const voucherNo = useMemo(() => {
@@ -393,20 +390,6 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
       localPurchaseBillNo({ ...purchase, id: purchase.id || purchaseId })
     );
   }, [purchase, purchaseId]);
-
-  useEffect(() => {
-    if (!selectedDestId && warehouses.length > 0) {
-      setSelectedDestId(warehouses[0].id);
-    }
-  }, [warehouses, selectedDestId]);
-
-  useEffect(() => {
-    if (!transferNote && voucherNo) {
-      const modeName =
-        transferMode === "loading" ? "Loading" : transferMode === "warehouse" ? "Warehouse" : "Stock";
-      setTransferNote(`Transfer this Local Purchase (${voucherNo}) to ${modeName} for further delivery.`);
-    }
-  }, [voucherNo, transferMode, transferNote]);
 
   const stateLabel = (st: string) => s.t(`state_${st}`, STATE_DEFAULTS[st] ?? st);
   const purposeLabel = (p: string) => s.t(`purpose_${p}`, PURPOSE_DEFAULTS[p as PurposeId] ?? p);
@@ -539,66 +522,10 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
     );
   }, [goodsLines]);
 
-  const handleConfirmQuickTransfer = async () => {
-    if (quickBusy || !transferDate || (transferMode === "warehouse" && !selectedDestId)) return;
-    const firstLot = lots[0];
-    const firstStock = firstLot?.stock?.find((st: Json) => st.state === "available") || firstLot?.stock?.[0];
-    if (!firstLot || !firstStock) {
-      setToast({
-        kind: "err",
-        text: s.t("no_available_lot", "No available lot quantity found to transfer."),
-      });
-      return;
-    }
-
-    setQuickBusy(true);
-    try {
-      const endpoint = `/api/erp/purchases/local-purchase/${purchaseId}/goods-transfer`;
-      const source = {
-        warehouseId: firstStock.warehouse_id ?? null,
-        label: firstStock.location_label ?? "",
-        rack: firstStock.rack_bin ?? "",
-      };
-      const purpose: PurposeId =
-        transferMode === "warehouse"
-          ? "own_warehouse"
-          : transferMode === "loading" && branches.length > 0 && selectedDestId && selectedDestId !== firstStock.warehouse_id
-          ? "dgt_warehouse"
-          : "hold";
-
-      const payload: Json = {
-        lotId: firstLot.id,
-        purpose,
-        qty: Number(firstStock.qty || firstLot.qty_purchased || 1),
-        idempotencyKey: newKey(),
-        source,
-        notes: transferNote.trim() || `Transferred (${transferMode}) on ${transferDate}`,
-      };
-
-      if (purpose === "own_warehouse") {
-        payload.dest = { warehouseId: selectedDestId || warehouses[0]?.id || null, rack: "" };
-      } else if (purpose === "dgt_warehouse") {
-        payload.dest = {
-          warehouseId: selectedDestId || warehouses[0]?.id || null,
-          countryBranchId: branches[0]?.id || purchase?.countryBranchId || null,
-          rack: "",
-        };
-        payload.transport = { loadingDate: transferDate };
-      }
-
-      const r = await api("POST", endpoint, payload);
-      if (r.ok) {
-        setToast({
-          kind: "ok",
-          text: s.t("done_transfer_ok", "Local Purchase transfer confirmed and recorded."),
-        });
-        await load();
-      } else {
-        setToast({ kind: "err", text: r.error });
-      }
-    } finally {
-      setQuickBusy(false);
-    }
+  const finishWarehouseAction = async (message: string) => {
+    setWarehouseAction(null);
+    setToast({ kind: "ok", text: message });
+    await load();
   };
 
   if (loading && !data) {
@@ -617,8 +544,9 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
     );
   }
 
-  if (!purchase) return null;
+  if (!purchase || (purchase.id && purchase.id !== purchaseId)) return null;
 
+  const latestRecordedTransfer = transfers[0]; // server history is ordered newest first
   const dest = data?.destinationTrade;
   const currency = purchase?.currency || "AED";
   const finalCost = Number(purchase?.finalCost ?? totals.finalAmt ?? 0);
@@ -627,8 +555,6 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const isPaid = remainingAmt <= 0.005 && finalCost > 0;
   const isPartial = !isPaid && paidAmt > 0;
   const advancePercent = finalCost > 0 ? Number(purchase.advanceAmount ?? 0) / finalCost * 100 : 0;
-
-  const selectedWarehouseObj = warehouses.find((w) => w.id === selectedDestId);
 
   return (
     <div
@@ -697,7 +623,7 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
             <JournalPrintButton
               variant="menu"
               title={s.t("gt_title", "Goods Transfer Journal")}
-              subtitle={purchase ? `${purchase?.contract_no ?? purchase?.local_purchase_no ?? ""} - ${purchase?.supplier_name ?? ""}` : undefined}
+              subtitle={[voucherNo, purchase.contractNo, purchase.supplier].filter(Boolean).join(" · ")}
               orientation="portrait"
               columns={[
                 { key: "transfer_no", label: s.t("col_transfer_no", "Transfer No") },
@@ -711,18 +637,21 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
                 { key: "responsible", label: s.t("col_responsible", "Responsible") },
                 { key: "remarks", label: s.t("col_remarks", "Remarks") },
               ]}
-              rows={transfers.map((t: any) => ({
-                transfer_no: String(t.transfer_no ?? t.id ?? ""),
-                transfer_date: String(t.transfer_date ?? t.created_at ?? ""),
-                source: String(t.source_warehouse_name ?? t.source_branch_name ?? t.source ?? ""),
-                destination: String(t.destination_warehouse_name ?? t.destination_branch_name ?? t.destination ?? ""),
-                goods: String(t.goods_name ?? ""),
-                quantity: Number(t.quantity ?? 0),
-                unit: String(t.unit_name ?? t.unit ?? ""),
-                transfer_type: String(t.transfer_type ?? t.type ?? ""),
-                responsible: String(t.responsible_user_name ?? t.created_by_name ?? ""),
-                remarks: String(t.remarks ?? t.notes ?? ""),
-              }))}
+              rows={transfers.map((t: any) => {
+                const lot = lotById.get(t.lot_id);
+                return {
+                  transfer_no: String(t.transfer_no ?? ""),
+                  transfer_date: String(t.created_at ?? ""),
+                  source: String(t.source_warehouse_name ?? t.source_location_label ?? voucherNo),
+                  destination: String(t.dest_warehouse_name ?? t.provider_name ?? ""),
+                  goods: String(lot?.goods_name ?? ""),
+                  quantity: Number(t.qty),
+                  unit: String(lot?.unit_name ?? ""),
+                  transfer_type: warehouseTransferIntentLabel(s, t) ?? purposeLabel(t.purpose),
+                  responsible: String(t.created_by_name ?? ""),
+                  remarks: String(t.notes ?? ""),
+                };
+              })}
             />
             <button
               type="button"
@@ -1198,30 +1127,26 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
                   <div className="px-3 py-2">
                     <KVRow
                       label={s.t("lbl_transaction_type", "Transaction Type")}
-                      value={
-                        transferMode === "loading"
-                          ? s.t("mode_loading", "Loading")
-                          : transferMode === "warehouse"
-                          ? s.t("mode_warehouse", "Warehouse")
-                          : s.t("mode_stock", "Stock")
-                      }
+                      value={latestRecordedTransfer
+                        ? warehouseTransferIntentLabel(s, latestRecordedTransfer) ?? purposeLabel(latestRecordedTransfer.purpose)
+                        : "—"}
                     />
                     <KVRow
                       label={s.t("lbl_loading_from", "Loading From")}
-                      value={purchase?.warehouseName || "—"}
+                      value={latestRecordedTransfer?.source_warehouse_name ?? latestRecordedTransfer?.source_location_label ?? "—"}
                     />
                     <KVRow
                       label={s.t("lbl_loading_date", "Loading Date")}
-                      value={formatDisplayDate(transferDate || purchase?.transferDate)}
+                      value={formatDisplayDate(latestRecordedTransfer?.transport?.dispatchDate ?? latestRecordedTransfer?.transport?.loadingDate)}
                     />
                     <KVRow
                       label={s.t("lbl_transport_mode", "Transport Mode")}
-                      value={purchase?.shippingMode || "—"}
+                      value={latestRecordedTransfer?.transport?.mode ?? purchase?.shippingMode ?? "—"}
                     />
                     <KVRow label={s.t("lbl_exit_border", "Exit Border")} value={purchase?.loadingDetails?.exitBorder || "—"} />
                     <KVRow
                       label={s.t("lbl_receiving_at", "Receiving At")}
-                      value={selectedWarehouseObj?.warehouse_name || "—"}
+                      value={latestRecordedTransfer?.dest_warehouse_name ?? "—"}
                     />
                   </div>
                 </div>
@@ -1267,233 +1192,25 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
                     <h3 className="text-xs font-black text-[#0f2942]">{s.t("card_remarks", "Remarks")}</h3>
                   </div>
                   <div className="p-3 text-[11.5px] font-medium leading-relaxed text-slate-700">
-                    {purchase?.remarks ||
-                      s.t(
-                        "default_remarks",
-                        "Local purchase for warehouse stock. Goods loaded as per agreed configuration and quantity."
-                      )}
+                    {purchase?.remarks || "—"}
                   </div>
                 </div>
               </div>
 
-              {/* Advanced Lot Routing Drawer Trigger when Transfer tab is clicked */}
-              {activeTab === "transfer" && lots.length > 0 ? (
-                <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold text-[#0f2942]">
-                      {s.t("lot_routing_title", "Lot Balances & Multi-Purpose Routing (Export / 3P / Inter-Country)")}
-                    </div>
-                    {lots[0]?.stock?.[0] ? (
-                      <button
-                        type="button"
-                        onClick={() => setPick({ lot: lots[0], row: lots[0].stock[0] })}
-                        className="rounded-lg bg-[#1e4b8f] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#153668]"
-                      >
-                        {s.t("open_purpose_picker", "Open Full Purpose Picker")}
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
           </div>
 
-          {/* RIGHT COLUMN: "Transfer to" Verification & Action Panel */}
-          <aside className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-emerald-200/80 bg-gradient-to-r from-[#dcfce7] via-[#ecfdf5] to-white px-4 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-2xs">
-                  <ArrowRightLeft className="h-4 w-4" />
-                </div>
-                <h2 className="text-base font-black text-[#0f2942]">{s.t("panel_transfer_to", "Transfer to")}</h2>
-              </div>
-            </div>
-
-            <div className="space-y-4 p-4">
-              {/* 3 Radio Mode Cards */}
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  {
-                    id: "loading",
-                    title: s.t("mode_loading", "Loading"),
-                    sub: s.t("mode_loading_sub", "(To be Loaded)"),
-                  },
-                  {
-                    id: "warehouse",
-                    title: s.t("mode_warehouse", "Warehouse"),
-                    sub: s.t("mode_warehouse_sub", "(Receive / In)"),
-                  },
-                  {
-                    id: "stock",
-                    title: s.t("mode_stock", "Stock"),
-                    sub: s.t("mode_stock_sub", "(Confirm Stock)"),
-                  },
-                ].map((m) => {
-                  const selected = transferMode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setTransferMode(m.id as any)}
-                      className={`flex flex-col items-start rounded-xl border p-2.5 text-start transition ${
-                        selected
-                          ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-500/40"
-                          : "border-slate-200 bg-white hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${
-                            selected ? "border-blue-600 bg-white" : "border-slate-300 bg-white"
-                          }`}
-                        >
-                          {selected ? <span className="h-2 w-2 rounded-full bg-blue-600" /> : null}
-                        </span>
-                        <span className={`text-xs font-black ${selected ? "text-[#0f2942]" : "text-slate-800"}`}>
-                          {m.title}
-                        </span>
-                      </div>
-                      <span className="mt-0.5 ps-5 text-[10.5px] font-medium text-slate-500">{m.sub}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Transfer To (Branch/User) * */}
-              <div>
-                <label className="mb-1.5 block text-xs font-black text-slate-800">
-                  {s.t("lbl_transfer_to_branch", "Transfer To (Branch/User)")}{" "}
-                  <span className="text-red-600">*</span>
-                </label>
-                <div className="relative flex items-center">
-                  <User className="pointer-events-none absolute start-3 h-4 w-4 text-slate-500" />
-                  <select
-                    value={selectedDestId}
-                    onChange={(e) => setSelectedDestId(e.target.value)}
-                    className="h-10 w-full appearance-none rounded-xl border border-slate-300 bg-white ps-9 pe-8 text-xs font-bold text-slate-800 shadow-2xs outline-none focus:border-blue-600"
-                  >
-                    <option value="">{s.t("select", "Select…")}</option>
-                    {warehouses.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.warehouse_name}{w.warehouse_code ? ` (${w.warehouse_code})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute end-3 h-4 w-4 text-slate-500" />
-                </div>
-              </div>
-
-              {/* Transfer Date * */}
-              <div>
-                <label className="mb-1.5 block text-xs font-black text-slate-800">
-                  {s.t("lbl_transfer_date", "Transfer Date")} <span className="text-red-600">*</span>
-                </label>
-                <div className="relative flex items-center">
-                  <Calendar className="pointer-events-none absolute start-3 h-4 w-4 text-slate-500" />
-                  <input
-                    type="date"
-                    value={transferDate}
-                    onChange={(e) => setTransferDate(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-300 bg-white ps-9 pe-9 text-xs font-bold text-slate-800 shadow-2xs outline-none focus:border-blue-600"
-                  />
-                  <Calendar className="pointer-events-none absolute end-3 h-4 w-4 text-slate-400" />
-                </div>
-              </div>
-
-              {/* Transfer Note / Audit Remark * */}
-              <div>
-                <label className="mb-1.5 block text-xs font-black text-slate-800">
-                  {s.t("lbl_transfer_note", "Transfer Note / Audit Remark")} <span className="text-red-600">*</span>
-                </label>
-                <textarea
-                  rows={3}
-                  maxLength={250}
-                  value={transferNote}
-                  onChange={(e) => setTransferNote(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium leading-relaxed text-slate-800 shadow-2xs outline-none focus:border-blue-600"
-                />
-                <div className="mt-1 text-end text-[11px] font-semibold text-slate-400">
-                  {transferNote.length} / 250
-                </div>
-              </div>
-
-              {/* Verification Checklist */}
-              <div className="rounded-xl border border-blue-200/90 bg-[#f0f7ff] p-3.5">
-                <div className="mb-2.5 flex items-center gap-2 border-b border-blue-200/60 pb-2">
-                  <ShieldCheck className="h-4 w-4 text-[#1e4b8f]" />
-                  <h3 className="text-xs font-black text-[#0f2942]">
-                    {s.t("lbl_verification_checklist", "Verification Checklist")}
-                  </h3>
-                </div>
-                <div className="space-y-2.5 text-xs font-semibold text-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setChkPosted((v) => !v)}
-                    className="flex w-full items-center gap-2.5 text-start"
-                  >
-                    {chkPosted ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white fill-[#16a34a]" />
-                    ) : (
-                      <div className="h-4 w-4 shrink-0 rounded-full border border-slate-300 bg-white" />
-                    )}
-                    <span>{s.t("chk_voucher_posted", "Voucher status is Posted.")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChkPayment((v) => !v)}
-                    className="flex w-full items-center gap-2.5 text-start"
-                  >
-                    {chkPayment ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white fill-[#16a34a]" />
-                    ) : (
-                      <div className="h-4 w-4 shrink-0 rounded-full border border-slate-300 bg-white" />
-                    )}
-                    <span>{s.t("chk_payment_verified", "Payment condition verified.")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChkGoods((v) => !v)}
-                    className="flex w-full items-center gap-2.5 text-start"
-                  >
-                    {chkGoods ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-white fill-[#16a34a]" />
-                    ) : (
-                      <div className="h-4 w-4 shrink-0 rounded-full border border-slate-300 bg-white" />
-                    )}
-                    <span>{s.t("chk_goods_verified", "Goods and quantity verified.")}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="grid grid-cols-[1fr_110px] gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={
-                    quickBusy || !chkPosted || !chkPayment || !chkGoods || !transferDate ||
-                    (transferMode === "warehouse" && !selectedDestId)
-                  }
-                  onClick={() => void handleConfirmQuickTransfer()}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#16a34a] to-[#15803d] px-4 text-xs font-black text-white shadow-md shadow-emerald-700/20 transition hover:from-[#15803d] hover:to-[#166534] disabled:opacity-50"
-                >
-                  {quickBusy ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ArrowRightLeft className="h-4 w-4" />
-                  )}
-                  {s.t("btn_confirm_and_transfer", "Confirm & Transfer")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => router.push("/dashboard/purchase/local-purchase")}
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  <X className="h-4 w-4 text-slate-500" />
-                  {s.t("cancel", "Cancel")}
-                </button>
-              </div>
-            </div>
-          </aside>
+          <WarehouseTransferPanel
+            key={purchaseId}
+            s={s}
+            data={data}
+            purchaseId={purchaseId}
+            voucherNo={voucherNo}
+            write={api}
+            onDone={finishWarehouseAction}
+            onReload={load}
+            refreshing={loading}
+            openAdvanced={({ lot, row }) => setPick({ lot, row })}
+          />
         </div>
 
         {/* Bottom Full-Width Section: Transfer History */}
@@ -1508,6 +1225,7 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700">
                   <th className="px-3 py-2.5 text-center">#</th>
+                  <th className="px-3 py-2.5 text-start">{s.t("col_transfer_no", "Transfer No")}</th>
                   <th className="px-3 py-2.5 text-start">{s.t("th_transfer_date", "Transfer Date")}</th>
                   <th className="px-3 py-2.5 text-start">{s.t("th_from", "From")}</th>
                   <th className="px-3 py-2.5 text-start">{s.t("th_to_branch_user", "To (Branch/User)")}</th>
@@ -1517,6 +1235,7 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
                   <th className="px-3 py-2.5 text-center">{s.t("th_status", "Status")}</th>
                   <th className="px-3 py-2.5 text-start">{s.t("th_note", "Note")}</th>
                   <th className="px-3 py-2.5 text-start">{s.t("th_by", "By")}</th>
+                  <th className="px-3 py-2.5 text-center">⋮</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -1532,20 +1251,20 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
                         : sale
                         ? `${sale.sales_order_no} · ${sale.customer_name ?? ""}`
                         : "—";
-                    const typeText =
-                      t.purpose === "hold"
-                        ? "Loading"
-                        : t.purpose === "own_warehouse"
-                        ? "Warehouse"
-                        : purposeLabel(t.purpose);
+                    const typeText = warehouseTransferIntentLabel(s, t) ?? purposeLabel(t.purpose);
+                    const proportionalNet = Number(lot?.qty_purchased) > 0 && lot?.net_weight_kg != null
+                      ? Number(lot.net_weight_kg) * Number(t.qty) / Number(lot.qty_purchased)
+                      : null;
                     return (
                       <tr key={t.id} className="hover:bg-slate-50/80">
                         <td className="px-3 py-2.5 text-center font-bold text-slate-700">{idx + 1}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 font-semibold">{t.transfer_no || "—"}</td>
                         <td className="px-3 py-2.5 font-semibold text-slate-800">
                           {formatDisplayDateTime(t.created_at)}
                         </td>
                         <td className="px-3 py-2.5 font-semibold text-slate-800">
-                          {voucherNo} ({s.t("bc_local_purchase", "Local Purchase")})
+                          {t.source_warehouse_name || t.source_location_label || voucherNo}
+                          {(t.source_warehouse_name || t.source_location_label) && <small className="block text-slate-500">{voucherNo}</small>}
                         </td>
                         <td className="px-3 py-2.5 font-semibold text-slate-800">{destText}</td>
                         <td className="px-3 py-2.5 font-semibold text-slate-800">{typeText}</td>
@@ -1553,21 +1272,28 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
                           {qtyFmt(t.qty)}
                         </td>
                         <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
-                          {fmt(lot?.net_weight_kg ?? totals.net)}
+                          {proportionalNet != null && Number.isFinite(proportionalNet) ? fmt(proportionalNet) : "—"}
                         </td>
                         <td className="px-3 py-2.5 text-center">
                           <StatusPill s={s} status={t.status} />
                         </td>
                         <td className="px-3 py-2.5 font-medium text-slate-700">
                           {t.notes || "—"}
+                          {t.cancel_reason && <small className="block text-slate-500">{t.cancel_reason}</small>}
                         </td>
                         <td className="px-3 py-2.5 font-semibold text-slate-800">{t.created_by_name || "—"}</td>
+                        <td className="px-3 py-2.5 text-center">
+                          <WarehouseHistoryMenu s={s} transfer={t}
+                            canReverse={data.canApproveWarehouseCorrections === true}
+                            canReceive={data.canReceiveWarehouseTransfers === true}
+                            onOpen={setWarehouseAction} />
+                        </td>
                       </tr>
                     );
                   })
                 ) : (
                   <tr>
-                    <td colSpan={10} className="px-3 py-5 text-center text-slate-500">
+                    <td colSpan={13} className="px-3 py-5 text-center text-slate-500">
                       {s.t("no_results", "No matching records.")}
                     </td>
                   </tr>
@@ -1576,6 +1302,11 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
             </table>
           </div>
         </section>
+
+        {warehouseAction ? <WarehouseHistoryDialog
+          s={s} action={warehouseAction} voucherNo={voucherNo} write={api}
+          close={() => setWarehouseAction(null)} onDone={finishWarehouseAction}
+        /> : null}
 
         {/* Purpose Picker Modal */}
         {pick ? (
@@ -1591,7 +1322,7 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
               {s.t("pick_hint", "Choose one purpose. Each opens its own linked form; nothing is posted until you confirm there.")}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              {PURPOSES.map(({ id, icon: Icon }) => (
+              {PURPOSES.filter(({ id }) => id !== "own_warehouse" && id !== "dgt_warehouse").map(({ id, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -1616,7 +1347,6 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
           <TransferForm
             s={s}
             purchaseId={purchaseId}
-            data={data}
             purpose={form.purpose}
             lot={form.lot}
             row={form.row}
@@ -1783,7 +1513,6 @@ function ActionModal({
 function TransferForm({
   s,
   purchaseId,
-  data,
   purpose,
   lot,
   row,
@@ -1794,7 +1523,6 @@ function TransferForm({
 }: {
   s: S;
   purchaseId: string;
-  data: Json;
   purpose: PurposeId;
   lot: Json;
   row: Json;
@@ -1811,9 +1539,6 @@ function TransferForm({
   const maxQty = Number(row.qty);
   const [qty, setQty] = useState<string>(String(maxQty));
   const [notes, setNotes] = useState("");
-  const [rack, setRack] = useState("");
-  const [warehouseId, setWarehouseId] = useState("");
-  const [branchId, setBranchId] = useState(data.branches?.[0]?.id ?? "");
   const [truck, setTruck] = useState("");
   const [driver, setDriver] = useState("");
   const [loadDate, setLoadDate] = useState(new Date().toISOString().slice(0, 10));
@@ -1840,7 +1565,6 @@ function TransferForm({
   const [mode, setMode] = useState("Road");
   const [confirmed, setConfirmed] = useState(false);
 
-  const whs: Json[] = (data.warehouses ?? []).filter((w: Json) => w.country_id === lot.country_id);
   useEffect(() => {
     if (purpose !== "export_dgt_branch") return;
     void api("GET", `/api/erp/goods-transfers/trade-options?countryId=${lot.country_id}&lang=${s.lang}`).then((r) => {
@@ -1874,34 +1598,7 @@ function TransferForm({
         label: row.location_label ?? "",
         rack: row.rack_bin ?? "",
       };
-      if (purpose === "own_warehouse") {
-        await finish(
-          await api("POST", J, {
-            lotId: lot.id,
-            purpose,
-            qty: qn,
-            idempotencyKey: idem.current,
-            source,
-            dest: { warehouseId, rack },
-            notes,
-          }),
-          s.t("done_own", "Stock moved. No financial entry was posted.")
-        );
-      } else if (purpose === "dgt_warehouse") {
-        await finish(
-          await api("POST", J, {
-            lotId: lot.id,
-            purpose,
-            qty: qn,
-            idempotencyKey: idem.current,
-            source,
-            dest: { warehouseId, countryBranchId: branchId, rack },
-            transport: { truck, driver, loadingDate: loadDate },
-            notes,
-          }),
-          s.t("done_dgt", "Dispatched. The quantity is In Transit until the destination receives it.")
-        );
-      } else if (purpose === "third_party_warehouse") {
+      if (purpose === "third_party_warehouse") {
         await finish(
           await api("POST", J, {
             lotId: lot.id,
@@ -2043,11 +1740,7 @@ function TransferForm({
   const canSubmit =
     qtyOk &&
     !busy &&
-    (purpose === "own_warehouse"
-      ? !!warehouseId
-      : purpose === "dgt_warehouse"
-      ? !!warehouseId && !!branchId
-      : purpose === "third_party_warehouse"
+    (purpose === "third_party_warehouse"
       ? !!provider &&
         !!pName.trim() &&
         !!pCity.trim() &&
@@ -2116,66 +1809,6 @@ function TransferForm({
         <p className="text-[11px] font-semibold text-red-600">
           {s.t("qty_err", "Enter a quantity greater than zero and not more than what is available at this place.")}
         </p>
-      ) : null}
-
-      {purpose === "own_warehouse" ? (
-        <>
-          <Field s={s} label={s.t("warehouse", "Warehouse (Warehouse Master)")}>
-            <select className={inputCls} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
-              <option value="">{s.t("select", "Select…")}</option>
-              {whs.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.warehouse_code} — {w.warehouse_name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field s={s} label={s.t("rack_dest", "Destination rack / bin (optional)")}>
-            <input className={inputCls} value={rack} onChange={(e) => setRack(e.target.value)} />
-          </Field>
-        </>
-      ) : null}
-
-      {purpose === "dgt_warehouse" ? (
-        <>
-          <Field s={s} label={s.t("dest_branch", "Destination branch")}>
-            <select className={inputCls} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              {(data.branches ?? []).map((b: Json) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field s={s} label={s.t("dest_wh", "Destination warehouse")}>
-            <select className={inputCls} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
-              <option value="">{s.t("select", "Select…")}</option>
-              {whs
-                .filter((w) => w.id !== row.warehouse_id)
-                .map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.warehouse_code} — {w.warehouse_name}
-                  </option>
-                ))}
-            </select>
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field s={s} label={s.t("truck", "Truck / vehicle")}>
-              <input className={inputCls} value={truck} onChange={(e) => setTruck(e.target.value)} />
-            </Field>
-            <Field s={s} label={s.t("driver", "Driver")}>
-              <input className={inputCls} value={driver} onChange={(e) => setDriver(e.target.value)} />
-            </Field>
-            <Field s={s} label={s.t("loading_date", "Loading date")}>
-              <input
-                className={inputCls}
-                type="date"
-                value={loadDate}
-                onChange={(e) => setLoadDate(e.target.value)}
-              />
-            </Field>
-          </div>
-        </>
       ) : null}
 
       {purpose === "third_party_warehouse" ? (

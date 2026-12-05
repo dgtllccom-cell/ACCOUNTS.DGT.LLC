@@ -5,8 +5,10 @@ import { z } from "zod";
 import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
-import { isGlobalSession } from "@/lib/permissions/middleware";
-import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource } from "@/lib/stock/warehouse-register-scope";
+import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { warehouseManagedLotDetails, warehouseLotMetrics } from "@/lib/stock/warehouse-register-lots";
+import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
+import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource, warehouseRegisterRecordScope } from "@/lib/stock/warehouse-register-scope";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,6 +19,7 @@ const querySchema = z.object({
   goods: z.string().trim().max(120).optional(),
   purchaseBill: z.string().trim().max(140).optional(),
   page: z.coerce.number().int().min(1).default(1),
+  lotPage: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
@@ -26,6 +29,7 @@ export async function GET(
 ) {
   try {
     const session = await requireErpSession();
+    authorizeApiScope(session, { resource: "inventory", action: "read" });
     const { warehouseId } = await params;
     if (!UUID.test(warehouseId)) return apiError("INVALID_ID", "A valid warehouse ID is required", 400);
 
@@ -38,11 +42,29 @@ export async function GET(
       const source = warehouseRegisterSource(sql);
       const scopeCondition = warehouseRegisterScope(sql, session);
       const accountNumber = warehouseAccountNumber(sql);
+      const linkedLedger = (session.isSuperAdmin || (session.canViewFinancials && !session.isShippingScoped && hasRolePermission(session, "reports", "read")))
+        ? sql`(
+            SELECT min(linked_ledger.id::text)
+            FROM public.ledgers linked_ledger
+            WHERE linked_ledger.enterprise_account_id = account.id
+              AND linked_ledger.deleted_at IS NULL AND linked_ledger.is_active IS NOT FALSE
+              ${warehouseRegisterRecordScope(sql, session, "linked_ledger")}
+            HAVING count(*) = 1
+          )` : sql`null::text`;
+      const movementScope = warehouseRegisterRecordScope(sql, session, "sm");
+      const balanceScope = warehouseRegisterRecordScope(sql, session, "pib");
+      const journalScope = warehouseRegisterRecordScope(sql, session, "j");
+      const lotScope = warehouseRegisterRecordScope(sql, session, "lot");
+      const laneScope = warehouseRegisterRecordScope(sql, session, "pll");
+      const stockDateFilters = sql`
+        ${q.dateFrom ? sql`AND sm.movement_date::date >= ${q.dateFrom}::date` : sql``}
+        ${q.dateTo ? sql`AND sm.movement_date::date <= ${q.dateTo}::date` : sql``}`;
       // Load warehouse detail
       const [warehouse] = await sql`
         SELECT
           w.id::text AS warehouse_id,
           coalesce(${accountNumber}, '') AS account_no,
+          ${linkedLedger} AS linked_ledger_id,
           w.warehouse_name,
           coalesce(w.warehouse_type, 'Warehouse') AS warehouse_type,
           w.full_address,
@@ -67,11 +89,11 @@ export async function GET(
       const [stockSummary] = await sql`
         SELECT
           coalesce(sum(CASE WHEN sm.movement_type = 'STOCK_IN' THEN sm.quantity ELSE 0 END), 0) AS total_in,
-          coalesce(sum(CASE WHEN sm.movement_type = 'STOCK_OUT' THEN sm.quantity ELSE 0 END), 0) AS total_out,
+          coalesce(sum(CASE WHEN sm.movement_type IN ('STOCK_OUT', 'TRANSFER') THEN sm.quantity ELSE 0 END), 0) AS total_out,
           count(DISTINCT sm.id)::int AS total_movements,
           max(sm.movement_date) AS last_movement
         FROM public.stock_movements sm
-        WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL`;
+        WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL ${movementScope} ${stockDateFilters}`;
 
       const [balanceSummary] = await sql`
         SELECT
@@ -80,7 +102,7 @@ export async function GET(
           coalesce(sum(pib.quantity_available), 0) AS available,
           count(DISTINCT pib.product_id)::int AS product_count
         FROM public.product_inventory_balances pib
-        WHERE pib.warehouse_id = ${warehouseId}::uuid`;
+        WHERE pib.warehouse_id = ${warehouseId}::uuid ${balanceScope}`;
 
       const dateFromF = q.dateFrom ? sql`AND m.movement_date::date >= ${q.dateFrom}::date` : sql``;
       const dateToF = q.dateTo ? sql`AND m.movement_date::date <= ${q.dateTo}::date` : sql``;
@@ -98,7 +120,7 @@ export async function GET(
       const movementsQuery = sql`
         WITH ledger AS (
           SELECT sm.id, sm.super_admin_serial, sm.country_serial, sm.branch_serial, sm.entry_serial,
-                 sm.movement_type, sm.movement_date, sm.quantity, sm.unit_cost, sm.total_amount,
+                 sm.movement_type, sm.movement_date, sm.quantity, NULL::numeric AS unit_cost, NULL::numeric AS total_amount,
                  sm.reference_no, sm.notes, coalesce(g.goods_name, '') AS goods_name,
                  concat_ws(' / ', nullif(gv.brand, ''), nullif(gv.size, '')) AS variation_name,
                  coalesce(po.purchase_order_no, lane.purchase_ref_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))) AS purchase_bill_no,
@@ -132,7 +154,7 @@ export async function GET(
             AND sm.warehouse_id IN (transfer.dest_warehouse_id, transfer.source_warehouse_id)
           LEFT JOIN public.purchase_lots lot ON lot.lot_ref = sm.reference_no OR lot.id = transfer.lot_id
           LEFT JOIN public.local_purchases lp ON lp.id = coalesce(journal.local_purchase_id, transfer.local_purchase_id, lot.local_purchase_id)
-          WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL
+          WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL ${movementScope}
 
           UNION ALL
 
@@ -145,7 +167,7 @@ export async function GET(
           LEFT JOIN public.profiles p ON p.id = j.confirmed_by
           WHERE j.warehouse_id = ${warehouseId}::uuid AND j.destination_type = 'warehouse'
             AND j.status IN ('confirmed', 'issued') AND j.deleted_at IS NULL
-            AND j.confirm_stock_movement_id IS NULL
+            AND j.confirm_stock_movement_id IS NULL ${journalScope}
 
           UNION ALL
 
@@ -159,22 +181,15 @@ export async function GET(
           LEFT JOIN public.profiles p ON p.id = transfer.created_by
           WHERE transfer.dest_warehouse_id = ${warehouseId}::uuid
             AND transfer.purpose IN ('own_warehouse', 'dgt_warehouse')
-            AND transfer.status IN ('received', 'completed')
+            AND transfer.status IN ('received', 'completed') ${lotScope}
             AND NOT EXISTS (
               SELECT 1 FROM public.stock_movements sm
               WHERE sm.warehouse_id = transfer.dest_warehouse_id AND sm.reference_no = transfer.transfer_no
                 AND sm.movement_type = 'STOCK_IN' AND sm.deleted_at IS NULL
             )
-        ),
-        balances AS (
-          SELECT ledger.*, ${balanceSummary?.remaining ?? 0}::numeric - coalesce(sum(
-            CASE movement_type WHEN 'STOCK_IN' THEN quantity WHEN 'STOCK_OUT' THEN -quantity ELSE 0 END
-          ) OVER (ORDER BY movement_date DESC, created_at DESC, id DESC
-                  ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS running_balance
-          FROM ledger
         )
         SELECT m.*
-        FROM balances m
+        FROM ledger m
         WHERE true ${dateFromF} ${dateToF} ${typeF} ${goodsF} ${billF}`;
       const movements = await sql`
         ${movementsQuery}
@@ -197,12 +212,26 @@ export async function GET(
           pll.lane_status,
           pll.source_type
         FROM public.purchase_lane_loads pll
-        WHERE pll.disposition_warehouse_id = ${warehouseId}::uuid AND pll.deleted_at IS NULL
+        WHERE pll.disposition_warehouse_id = ${warehouseId}::uuid AND pll.deleted_at IS NULL ${laneScope}
         ORDER BY pll.created_at DESC
         LIMIT 500`;
 
+      const lotDetails = warehouseManagedLotDetails(sql, session, warehouseId);
+      const lotFilter = q.goods
+        ? sql`AND (d.goods_name ILIKE ${"%" + q.goods + "%"} OR d.purchase_bill_no ILIKE ${"%" + q.goods + "%"} OR d.transfer_no ILIKE ${"%" + q.goods + "%"})`
+        : sql``;
+      const lotBillFilter = q.purchaseBill ? sql`AND d.purchase_bill_no ILIKE ${"%" + q.purchaseBill + "%"}` : sql``;
+      const activeLots = await sql`
+        SELECT * FROM (${lotDetails}) d WHERE true ${lotFilter} ${lotBillFilter}
+        ORDER BY (d.remaining_qty > 0 OR d.in_transit_qty > 0) DESC, d.last_movement_at DESC NULLS LAST, d.id
+        LIMIT ${q.limit} OFFSET ${(q.lotPage - 1) * q.limit}`;
+      const [activeLotCount] = await sql`SELECT count(*)::int AS total FROM (${lotDetails}) d WHERE true ${lotFilter} ${lotBillFilter}`;
+      const [lotMetrics] = await warehouseLotMetrics(sql, session, warehouseId, q);
       return {
         warehouse,
+        activeLots,
+        activeLotTotal: activeLotCount?.total ?? 0,
+        lotMetrics,
         stockSummary,
         balanceSummary,
         movements,
@@ -224,10 +253,15 @@ export async function GET(
         remaining: Number(data.balanceSummary?.remaining ?? 0),
         reserved: Number(data.balanceSummary?.reserved ?? 0),
         available: Number(data.balanceSummary?.available ?? 0),
+        lotTotalsByUnit: data.lotMetrics?.lot_totals_by_unit ?? [],
+        grossWeightKg: data.lotMetrics?.gross_weight_kg ?? null,
+        netWeightKg: data.lotMetrics?.net_weight_kg ?? null,
         productCount: data.balanceSummary?.product_count ?? 0,
         lastMovement: data.stockSummary?.last_movement ?? null,
       },
       movements: data.movements,
+      managedLots: data.activeLots,
+      managedLotTotal: data.activeLotTotal,
       laneLoads: data.laneLoads,
       pagination: {
         page: q.page,

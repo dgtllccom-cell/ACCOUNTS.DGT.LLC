@@ -600,7 +600,10 @@ export async function loadBalance(session: ErpSession, f: BalanceFilters) {
         warehouseId: stock.find((s: any) => s.warehouse_id && ["available", "reserved"].includes(s.state))?.warehouse_id ?? null, warehouseName: null, loadingRecordId: null, lotRef: lot.lot_ref ?? null, status: "available",
         treatment: { received: 0, treated: 0, loss: 0, pending: 0 },
       };
-      e.warehouseName = e.warehouseId ? whName.get(e.warehouseId) ?? null : null;
+      const warehouseIds = [...new Set<string>(stock.filter((s: any) => s.warehouse_id && ["available", "reserved"].includes(s.state))
+        .map((s: any) => String(s.warehouse_id)))];
+      e.warehouseId = warehouseIds.length === 1 ? warehouseIds[0] : null;
+      e.warehouseName = warehouseIds.map((id) => whName.get(id)).filter(Boolean).join(" / ") || null;
       e.remaining = remainingOf(e.purchased, e.sold, e.transferred, e.adjusted);
       e.status = statusOf(e, false);
       entries.push(e);

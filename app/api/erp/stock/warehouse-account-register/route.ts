@@ -5,8 +5,10 @@ import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { warehouseLotMetrics } from "@/lib/stock/warehouse-register-lots";
 import { isGlobalSession } from "@/lib/permissions/middleware";
-import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource } from "@/lib/stock/warehouse-register-scope";
+import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource, warehouseRegisterRecordScope } from "@/lib/stock/warehouse-register-scope";
 
 const querySchema = z.object({
   countryId: z.string().uuid().optional(),
@@ -21,6 +23,7 @@ const querySchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    authorizeApiScope(session, { resource: "inventory", action: "read" });
     const sp = request.nextUrl.searchParams;
     const q = querySchema.parse(Object.fromEntries(sp.entries()));
 
@@ -30,6 +33,26 @@ export async function GET(request: NextRequest) {
       const source = warehouseRegisterSource(sql);
       const scopeCondition = warehouseRegisterScope(sql, session);
       const accountNumber = warehouseAccountNumber(sql);
+      const movementScope = warehouseRegisterRecordScope(sql, session, "sm");
+      const balanceScope = warehouseRegisterRecordScope(sql, session, "pib");
+      const historyDates = sql`
+        ${q.dateFrom ? sql`AND sm.movement_date::date >= ${q.dateFrom}::date` : sql``}
+        ${q.dateTo ? sql`AND sm.movement_date::date <= ${q.dateTo}::date` : sql``}`;
+      const lotMetrics = warehouseLotMetrics(sql, session, sql`w.id`, q);
+      const quantityTotals = sql`
+        SELECT coalesce(sum(pib.quantity_on_hand), 0) AS remaining_stock,
+               coalesce(sum(pib.quantity_reserved), 0) AS reserved_stock,
+               coalesce(sum(pib.quantity_available), 0) AS available_stock,
+               count(DISTINCT pu.unit_code)::int AS unit_count,
+               bool_or(pib.unit_id IS NULL OR pu.unit_code IS NULL) AS unknown_unit,
+               CASE WHEN count(DISTINCT pu.unit_code) = 1
+                 AND NOT bool_or(pib.unit_id IS NULL OR pu.unit_code IS NULL)
+                 THEN min(pu.unit_code) END AS inventory_unit
+        FROM public.product_inventory_balances pib
+        LEFT JOIN public.product_units pu ON pu.id = pib.unit_id
+        WHERE pib.warehouse_id = w.id
+          AND (pib.quantity_on_hand <> 0 OR pib.quantity_reserved <> 0)
+          ${balanceScope}`;
       const countryFilter = q.countryId ? sql`AND c.id = ${q.countryId}::uuid` : sql``;
       const type = q.warehouseType?.toLowerCase();
       const typeFilter = type === "warehouse"
@@ -57,60 +80,27 @@ export async function GET(request: NextRequest) {
           w.status,
           w.owner_name,
           coalesce(w.warehouse_code, '') AS warehouse_code,
-          -- Stock IN: sum of STOCK_IN movements
-          coalesce((
-            SELECT sum(sm.quantity)
-            FROM public.stock_movements sm
-            WHERE sm.warehouse_id = w.id AND sm.movement_type = 'STOCK_IN' AND sm.deleted_at IS NULL
-            ${q.dateTo ? sql`AND sm.movement_date::date <= ${q.dateTo}::date` : sql``}
-          ), 0) AS total_stock_in,
-          -- Stock OUT: sum of STOCK_OUT movements
-          coalesce((
-            SELECT sum(sm.quantity)
-            FROM public.stock_movements sm
-            WHERE sm.warehouse_id = w.id AND sm.movement_type = 'STOCK_OUT' AND sm.deleted_at IS NULL
-            ${q.dateTo ? sql`AND sm.movement_date::date <= ${q.dateTo}::date` : sql``}
-          ), 0) AS total_stock_out,
-          -- Gross/Net weight from product_inventory_balances
-          coalesce((
-            SELECT sum(pib.quantity_on_hand)
-            FROM public.product_inventory_balances pib
-            WHERE pib.warehouse_id = w.id
-          ), 0) AS remaining_stock,
-          coalesce((
-            SELECT sum(pib.quantity_reserved)
-            FROM public.product_inventory_balances pib
-            WHERE pib.warehouse_id = w.id
-          ), 0) AS reserved_stock,
-          coalesce((
-            SELECT sum(pib.quantity_available)
-            FROM public.product_inventory_balances pib
-            WHERE pib.warehouse_id = w.id
-          ), 0) AS available_stock,
-          -- Last movement date
-          (
-            SELECT max(sm.movement_date)
-            FROM public.stock_movements sm
-            WHERE sm.warehouse_id = w.id AND sm.deleted_at IS NULL
-          ) AS last_movement_date,
-          -- Gross weight from lane loads
-          coalesce((
-            SELECT sum(pll.gross_weight)
-            FROM public.purchase_lane_loads pll
-            WHERE pll.disposition_warehouse_id = w.id AND pll.disposition_final AND pll.disposition = 'warehouse' AND pll.deleted_at IS NULL
-          ), 0) AS gross_weight_kg,
-          coalesce((
-            SELECT sum(pll.net_weight)
-            FROM public.purchase_lane_loads pll
-            WHERE pll.disposition_warehouse_id = w.id AND pll.disposition_final AND pll.disposition = 'warehouse' AND pll.deleted_at IS NULL
-          ), 0) AS net_weight_kg
+          movements.total_stock_in, movements.total_stock_out, movements.last_movement_date,
+          inventory.remaining_stock, inventory.reserved_stock, inventory.available_stock,
+          inventory.inventory_unit, inventory.unknown_unit, inventory.unit_count,
+          lots.gross_weight_kg, lots.net_weight_kg, lots.lot_totals_by_unit
         ${source}
+        LEFT JOIN LATERAL (
+          SELECT coalesce(sum(sm.quantity) FILTER (WHERE sm.movement_type = 'STOCK_IN'), 0) AS total_stock_in,
+                 coalesce(sum(sm.quantity) FILTER (WHERE sm.movement_type IN ('STOCK_OUT', 'TRANSFER')), 0) AS total_stock_out,
+                 max(sm.movement_date) AS last_movement_date
+          FROM public.stock_movements sm
+          WHERE sm.warehouse_id = w.id AND sm.deleted_at IS NULL
+            ${movementScope} ${historyDates}
+        ) movements ON true
+        LEFT JOIN LATERAL (${quantityTotals}) inventory ON true
+        LEFT JOIN LATERAL (${lotMetrics}) lots ON true
         WHERE w.deleted_at IS NULL
           ${scopeCondition}
           ${countryFilter}
           ${typeFilter}
           ${searchFilter}
-        ORDER BY c.name NULLS LAST, w.warehouse_name
+        ORDER BY c.name NULLS LAST, w.warehouse_name, w.id
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`;
 
       const countResult = await sql`
@@ -122,27 +112,24 @@ export async function GET(request: NextRequest) {
           ${typeFilter}
           ${searchFilter}`;
 
-      // Summary cards across ALL (scope-filtered) warehouses
-      const summary = await sql`
-        SELECT
-          count(*)::int AS total_warehouses,
-          coalesce(sum((
-            SELECT sum(sm.quantity) FROM public.stock_movements sm
-            WHERE sm.warehouse_id = w.id AND sm.movement_type = 'STOCK_IN' AND sm.deleted_at IS NULL
-          )), 0) AS total_stock_in,
-          coalesce(sum((
-            SELECT sum(sm.quantity) FROM public.stock_movements sm
-            WHERE sm.warehouse_id = w.id AND sm.movement_type = 'STOCK_OUT' AND sm.deleted_at IS NULL
-          )), 0) AS total_stock_out,
-          coalesce(sum((
-            SELECT sum(pib.quantity_on_hand) FROM public.product_inventory_balances pib
-            WHERE pib.warehouse_id = w.id
-          )), 0) AS remaining_stock
-        ${source}
-        WHERE w.deleted_at IS NULL
-          ${scopeCondition}
-          ${countryFilter}
-          ${typeFilter}`;
+      // Same scope, search and history window as the rows, before pagination.
+      const [summary] = await sql`
+        WITH scoped AS (
+          SELECT w.id
+          ${source}
+          WHERE w.deleted_at IS NULL ${scopeCondition} ${countryFilter} ${typeFilter} ${searchFilter}
+        ), grouped AS (
+          SELECT v.unit, sum(v.transit) AS transit, sum(v.received) AS received, sum(v.dispatched) AS dispatched,
+                 sum(v.remaining) AS remaining, sum(v.available) AS available, sum(v.reserved) AS reserved
+          FROM scoped w
+          CROSS JOIN LATERAL (${lotMetrics}) lots
+          CROSS JOIN LATERAL jsonb_to_recordset(lots.lot_totals_by_unit)
+            AS v(unit text, transit numeric, received numeric, dispatched numeric, remaining numeric, available numeric, reserved numeric)
+          GROUP BY v.unit
+        )
+        SELECT (SELECT count(*)::int FROM scoped) AS total_warehouses,
+               coalesce(jsonb_agg(to_jsonb(grouped) ORDER BY grouped.unit), '[]'::jsonb) AS lot_totals_by_unit
+        FROM grouped`;
 
       // Filter options
       const countries = await sql`
@@ -151,7 +138,7 @@ export async function GET(request: NextRequest) {
         WHERE w.deleted_at IS NULL AND c.id IS NOT NULL ${scopeCondition}
         ORDER BY c.name`;
 
-      return { rows, total: countResult[0]?.total ?? 0, summary: summary[0] ?? {}, countries };
+      return { rows, total: countResult[0]?.total ?? 0, summary: summary ?? {}, countries };
     });
 
     if (!data) throw new Error("Unable to load warehouse data.");
@@ -169,9 +156,7 @@ export async function GET(request: NextRequest) {
       },
       summary: {
         totalWarehouses: data.summary.total_warehouses ?? 0,
-        totalStockIn: Number(data.summary.total_stock_in ?? 0),
-        totalStockOut: Number(data.summary.total_stock_out ?? 0),
-        remainingStock: Number(data.summary.remaining_stock ?? 0),
+        lotTotalsByUnit: data.summary.lot_totals_by_unit ?? [],
       },
       filterOptions: { countries: data.countries },
     });

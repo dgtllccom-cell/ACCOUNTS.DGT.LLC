@@ -489,7 +489,19 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
       : [];
     const lotIds = lots.map((l: any) => l.id);
     const lotStock = lotIds.length
-      ? await sql`select ls.lot_id, ls.state, ls.warehouse_id, ls.qty from public.lot_stock ls where ls.lot_id = any(${lotIds}::uuid[]) and ls.qty > 0`
+      ? await sql`
+        select ls.id, ls.lot_id, ls.state, ls.warehouse_id, ls.qty, ls.location_label,
+               coalesce(active.transfer_no, arrival.reference_no) as transfer_no
+        from public.lot_stock ls
+        left join public.goods_transfers active on active.id = ls.reference_id and active.lot_id = ls.lot_id
+        left join lateral (
+          select m.reference_no from public.lot_movements m
+          where ls.warehouse_id is not null and m.lot_id = ls.lot_id and m.to_warehouse_id = ls.warehouse_id
+            and m.to_rack_bin = ls.rack_bin and m.to_state = 'available' and m.transfer_id is not null
+            and m.movement_type <> 'hold'
+          order by m.created_at desc, m.id desc limit 1
+        ) arrival on true
+        where ls.lot_id = any(${lotIds}::uuid[]) and ls.qty > 0`
       : [];
 
     const confs = poIds.length || lpIds.length
@@ -806,7 +818,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           s.state === "available" ? "available" : s.state === "reserved" ? "reserved" : s.state === "sold" || s.state === "exported" ? "sold" : "transit";
         rows.push(
           mk({
-            id: `LT-${lot.id}-${s.state}-${s.warehouse_id ?? ""}`,
+            id: `LT-${lot.id}-${s.id}`,
             lineKey: lot.lot_ref || lot.id,
             stage: st,
             productName: lot.goods_name || lp.goods_name || "",
@@ -819,8 +831,8 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
             receivedQuantity: st === "transit" ? 0 : num(s.qty),
             outstandingQuantity: st === "transit" ? num(s.qty) : 0,
             warehouseId: s.warehouse_id || null,
-            warehouseName: s.warehouse_id ? whName.get(s.warehouse_id) ?? null : null,
-            transferNo: lot.lot_ref || null,
+            warehouseName: s.warehouse_id ? whName.get(s.warehouse_id) ?? null : s.location_label || null,
+            transferNo: s.transfer_no || null,
             // this lot's share of its own recorded weight (a part-sold lot shows only the part in this state)
             grossWeight: lotWeight(lot.gross_weight_kg, s.qty, lot.qty_purchased) ?? lpGross,
             netWeight: lotWeight(lot.net_weight_kg, s.qty, lot.qty_purchased) ?? lpNet,

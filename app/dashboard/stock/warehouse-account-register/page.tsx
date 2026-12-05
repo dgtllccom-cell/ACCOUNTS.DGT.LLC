@@ -14,6 +14,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
+import { formatWarehouseLotTotals, type WarehouseLotUnitTotal } from "@/lib/stock/warehouse-register-display";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 
 const fmtNum = (n: number) =>
@@ -33,8 +34,10 @@ type WarehouseRow = {
   remaining_stock: number;
   reserved_stock: number;
   available_stock: number;
-  gross_weight_kg: number;
-  net_weight_kg: number;
+  gross_weight_kg: number | null;
+  net_weight_kg: number | null;
+  lot_totals_by_unit: WarehouseLotUnitTotal[];
+  inventory_unit: string | null;
   last_movement_date: string | null;
   status: string;
 };
@@ -43,9 +46,7 @@ type ApiResponse = {
   rows: WarehouseRow[];
   summary: {
     totalWarehouses: number;
-    totalStockIn: number;
-    totalStockOut: number;
-    remainingStock: number;
+    lotTotalsByUnit: WarehouseLotUnitTotal[];
   };
   pagination: { page: number; limit: number; totalRecords: number; totalPages: number };
   filterOptions: { countries: { id: string; name: string; flag_emoji: string }[] };
@@ -144,7 +145,7 @@ export default function WarehouseAccountRegisterPage() {
           <div>
             <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("kpi_stock_in", "Total Stock IN")}</span>
             <span className="font-mono text-lg font-black text-emerald-700 dark:text-emerald-400" dir="ltr">
-              {fmtNum(summary?.totalStockIn ?? 0)}
+              {formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "received")}
             </span>
           </div>
         </div>
@@ -155,7 +156,7 @@ export default function WarehouseAccountRegisterPage() {
           <div>
             <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("kpi_stock_out", "Total Stock OUT")}</span>
             <span className="font-mono text-lg font-black text-rose-700 dark:text-rose-400" dir="ltr">
-              {fmtNum(summary?.totalStockOut ?? 0)}
+              {formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "dispatched")}
             </span>
           </div>
         </div>
@@ -166,7 +167,7 @@ export default function WarehouseAccountRegisterPage() {
           <div>
             <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("kpi_remaining", "Remaining Stock")}</span>
             <span className="font-mono text-lg font-black text-blue-700 dark:text-blue-400" dir="ltr">
-              {fmtNum(summary?.remainingStock ?? 0)}
+              {formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "remaining")}
             </span>
           </div>
         </div>
@@ -260,6 +261,7 @@ export default function WarehouseAccountRegisterPage() {
           </span>
         </div>
 
+        <p className="px-4 pb-2 text-xs text-slate-500">{s.tGlobal("gtj.col_lot", "Lot")} · {s.tGlobal("gtj.show_history", "Movement history")}</p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1300px] border-collapse text-xs">
             <thead>
@@ -282,6 +284,7 @@ export default function WarehouseAccountRegisterPage() {
                 </th>
                 <th className="px-2.5 py-2 text-end">{s.t("col_reserved", "Reserved")}</th>
                 <th className="px-2.5 py-2 text-end">{s.t("col_available", "Available")}</th>
+                <th className="px-2.5 py-2 text-end">{s.tGlobal("gtj.state_in_transit", "In Transit")}</th>
                 <th className="px-2.5 py-2 text-end">{s.t("col_gross_kg", "Gross (Kg)")}</th>
                 <th className="px-2.5 py-2 text-end">{s.t("col_net_kg", "Net (Kg)")}</th>
                 <th className="px-2.5 py-2 text-start">{s.t("col_last_movement", "Last Movement")}</th>
@@ -291,13 +294,13 @@ export default function WarehouseAccountRegisterPage() {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="p-10 text-center text-slate-400">
+                  <td colSpan={17} className="p-10 text-center text-slate-400">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="p-10 text-center font-medium text-slate-400">
+                  <td colSpan={17} className="p-10 text-center font-medium text-slate-400">
                     {s.t("empty", "No warehouses found.")}
                   </td>
                 </tr>
@@ -344,25 +347,28 @@ export default function WarehouseAccountRegisterPage() {
                         {r.city_branch_name || "—"}
                       </td>
                       <td className="bg-emerald-50/35 px-2.5 py-2 text-end font-mono font-black text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400" dir="ltr">
-                        {fmtNum(Number(r.total_stock_in))}
+                        {formatWarehouseLotTotals(r.lot_totals_by_unit, "received")}
                       </td>
                       <td className="bg-rose-50/35 px-2.5 py-2 text-end font-mono font-black text-rose-700 dark:bg-rose-950/20 dark:text-rose-400" dir="ltr">
-                        {fmtNum(Number(r.total_stock_out))}
+                        {formatWarehouseLotTotals(r.lot_totals_by_unit, "dispatched")}
                       </td>
                       <td className="bg-blue-50/35 px-2.5 py-2 text-end font-mono font-black text-blue-700 dark:bg-blue-950/20 dark:text-blue-400" dir="ltr">
-                        {fmtNum(Number(r.remaining_stock))}
+                        {r.lot_totals_by_unit.length ? formatWarehouseLotTotals(r.lot_totals_by_unit, "remaining") : r.inventory_unit ? `${fmtNum(Number(r.remaining_stock))} ${r.inventory_unit}` : "—"}
                       </td>
                       <td className="px-2.5 py-2 text-end font-mono text-[11px] text-amber-700 dark:text-amber-400" dir="ltr">
-                        {fmtNum(Number(r.reserved_stock))}
+                        {r.lot_totals_by_unit.length ? formatWarehouseLotTotals(r.lot_totals_by_unit, "reserved") : r.inventory_unit ? `${fmtNum(Number(r.reserved_stock))} ${r.inventory_unit}` : "—"}
                       </td>
                       <td className="px-2.5 py-2 text-end font-mono text-[11px] text-slate-700 dark:text-slate-300" dir="ltr">
-                        {fmtNum(Number(r.available_stock))}
+                        {r.lot_totals_by_unit.length ? formatWarehouseLotTotals(r.lot_totals_by_unit, "available") : r.inventory_unit ? `${fmtNum(Number(r.available_stock))} ${r.inventory_unit}` : "—"}
+                      </td>
+                      <td className="px-2.5 py-2 text-end font-mono text-[11px]" dir="ltr">
+                        {formatWarehouseLotTotals(r.lot_totals_by_unit, "transit")}
                       </td>
                       <td className="px-2.5 py-2 text-end font-mono text-[11px] text-slate-700 dark:text-slate-300" dir="ltr">
-                        {fmtNum(Number(r.gross_weight_kg))}
+                        {r.gross_weight_kg == null ? "—" : fmtNum(Number(r.gross_weight_kg))}
                       </td>
                       <td className="px-2.5 py-2 text-end font-mono text-[11px] text-slate-700 dark:text-slate-300" dir="ltr">
-                        {fmtNum(Number(r.net_weight_kg))}
+                        {r.net_weight_kg == null ? "—" : fmtNum(Number(r.net_weight_kg))}
                       </td>
                       <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">
                         {r.last_movement_date

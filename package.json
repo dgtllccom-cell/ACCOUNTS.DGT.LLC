@@ -102,6 +102,7 @@
     "zod": "^3.24.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
     "@eslint/eslintrc": "^3.3.1",
     "@playwright/test": "^1.52.0",
     "@swc/core": "^1.15.33",

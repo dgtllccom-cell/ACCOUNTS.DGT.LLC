@@ -8,7 +8,7 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { isGlobalSession } from "@/lib/permissions/middleware";
 import { loadBalance } from "@/lib/services/stock-balance-report-service";
-import { buildDestinationGroups, buildPurchaseRows, destinationTotals, type RawLaneLoad, type RawTransfer } from "@/lib/stock/purchase-movements";
+import { buildDestinationGroups, buildPurchaseRows, destinationTotals, type CurrentLotPosition, type RawLaneLoad, type RawTransfer } from "@/lib/stock/purchase-movements";
 import { loadTotals, normalizeBalanceRow, normalizeLoadRow, registerTotals } from "@/lib/stock/warehouse-register";
 
 const PURCHASE_SOURCES = ["purchase_booking", "local_purchase"];
@@ -25,6 +25,9 @@ export async function GET(request: NextRequest) {
     authorizeApiScope(session, { resource: "purchases", action: "read", countryId: null, countryBranchId: null, cityBranchId: null });
     // language contract: warehouse, goods, purchase and branch names are business data, returned as saved; labels are translated in the page.
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
+    // Only inspect the lot state for purchase bills already visible to this caller.
+    const { bills } = await loadBalance(session, { lang });
+    const localIds = bills.filter((bill) => bill.type === "local").map((bill) => bill.id);
 
     const db = await withLocalPg(async (sql) => {
       const balanceRows = await sql`
@@ -98,12 +101,36 @@ export async function GET(request: NextRequest) {
           limit 5000`
         : [];
 
+      const positions = hasGoodsTransfers && localIds.length
+        ? await sql`
+          select pl.local_purchase_id::text as local_purchase_id, pl.lot_ref,
+                 s.id::text as slot_id, s.state, s.qty as quantity, pl.qty_purchased as purchased_quantity,
+                 pl.unit_name as unit, pl.goods_name, pl.gross_weight_kg, pl.net_weight_kg,
+                 w.warehouse_name, s.location_label, coalesce(active.transfer_no, last_arrival.reference_no) as transfer_no,
+                 coalesce(active.created_at, last_arrival.created_at, s.updated_at) as position_date
+          from public.purchase_lots pl
+          left join public.lot_stock s on s.lot_id = pl.id and s.qty > 0
+          left join public.warehouses w on w.id = s.warehouse_id
+          left join public.goods_transfers active on active.id = s.reference_id and active.lot_id = pl.id
+          left join lateral (
+            select m.reference_no, m.created_at
+            from public.lot_movements m
+            where s.warehouse_id is not null and m.lot_id = pl.id and m.to_warehouse_id = s.warehouse_id
+              and m.to_rack_bin = s.rack_bin and m.to_state = 'available' and m.transfer_id is not null
+              and m.movement_type <> 'hold'
+            order by m.created_at desc, m.id desc
+            limit 1
+          ) last_arrival on true
+          where pl.local_purchase_id = any(${localIds}::uuid[]) and pl.source_lot_id is null
+          `
+        : [];
+
       const loadingDates = await sql`
         select plr.id::text as id, coalesce(plr.loaded_at::date, plr.created_at::date) as loading_date
         from public.purchase_loading_records plr
         where plr.deleted_at is null`;
 
-      return { balanceRows, loadRows, transfers: [...stockTransfers, ...goodsTransfers], loadingDates };
+      return { balanceRows, loadRows, transfers: [...stockTransfers, ...goodsTransfers], loadingDates, positions };
     });
     if (!db) throw new Error("Unable to load the stock database.");
 
@@ -113,14 +140,13 @@ export async function GET(request: NextRequest) {
     const loads = scopedLoads.map(normalizeLoadRow);
 
     // Purchase bills are scope-filtered in SQL by loadBalance; transfers and loadings only attach to bills the caller can see.
-    const { bills } = await loadBalance(session, { lang });
     const dates: Record<string, string> = {};
     for (const r of db.loadingDates as Record<string, unknown>[]) {
       const d = r.loading_date instanceof Date ? r.loading_date.toISOString().slice(0, 10) : String(r.loading_date ?? "").slice(0, 10);
       if (d) dates[String(r.id)] = d;
     }
     const purchases = buildPurchaseRows(bills, scopedLoads as unknown as RawLaneLoad[], db.transfers as unknown as RawTransfer[], dates);
-    const destinations = buildDestinationGroups(purchases);
+    const destinations = buildDestinationGroups(purchases, db.positions as unknown as CurrentLotPosition[]);
 
     const isSuperAdmin = (session.roles ?? []).includes("super_admin") || isGlobalSession(session);
     const isCountryAdmin = (session.roles ?? []).includes("country_admin");

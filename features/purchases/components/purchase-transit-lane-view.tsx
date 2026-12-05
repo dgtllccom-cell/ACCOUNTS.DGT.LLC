@@ -75,6 +75,16 @@ import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 
 type Row = Record<string, any>;
 type Detail = { load: Row; events: Row[]; expenses: Row[]; canAct: boolean };
+type WarehouseTransferRow = {
+  id: string; purchase_id: string; transfer_no: string; bill_no: string | null; lot_ref: string;
+  goods_name: string; unit_name: string; quantity: string | number; source_warehouse: string | null;
+  destination_warehouse: string | null; status: string; vehicle_no: string | null;
+  created_at: string; completed_at: string | null; in_transit_qty: string | number;
+};
+const WAREHOUSE_LOG_LABEL: Record<string, string> = {
+  en: "Warehouse Transfer History", ur: "گودام ٹرانسفر ہسٹری", ar: "سجل تحويلات المستودع",
+  fa: "سابقه انتقال انبار", ps: "د ګودام د لېږد تاریخچه",
+};
 
 const STATUS_TONE: Record<string, string> = {
   loaded: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
@@ -120,6 +130,7 @@ export function PurchaseTransitLaneView({
   const isBranchUser = !isSuperAdmin && !isCountryAdmin;
 
   const [rows, setRows] = useState<Row[]>([]);
+  const [warehouseTransfers, setWarehouseTransfers] = useState<WarehouseTransferRow[]>([]);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [laneStock, setLaneStock] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -162,14 +173,16 @@ export function PurchaseTransitLaneView({
       if (sourceType) qs.set("sourceType", sourceType);
       if (deep.po) qs.set("purchaseOrderId", deep.po);
       if (deep.sourceId) qs.set("sourceId", deep.sourceId);
-      const d = await apiGet<{ rows: Row[]; summary: Record<string, number>; laneStockQty: number }>(
+      const d = await apiGet<{ rows: Row[]; summary: Record<string, number>; laneStockQty: number; warehouseTransfers?: WarehouseTransferRow[] }>(
         `/api/erp/purchases/lane?${qs.toString()}`
       );
       setRows(d.rows ?? []);
+      setWarehouseTransfers(d.warehouseTransfers ?? []);
       setSummary(d.summary ?? {});
       setLaneStock(d.laneStockQty ?? 0);
       setSelected(new Set());
     } catch (e) {
+      setWarehouseTransfers([]);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
@@ -466,6 +479,27 @@ export function PurchaseTransitLaneView({
           </div>; })}
         </div>}
 
+        {!loading && warehouseTransfers.length > 0 && (
+          <details open className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900" data-testid="lane-linked-warehouse-transfers">
+            <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold">{WAREHOUSE_LOG_LABEL[lang ?? "en"] ?? WAREHOUSE_LOG_LABEL.en} ({warehouseTransfers.length})</summary>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+              {warehouseTransfers.map((r) => (
+                <li key={r.id} className="grid grid-cols-1 gap-1 p-2 text-xs sm:grid-cols-4">
+                  <Link className="inline-flex min-h-11 flex-wrap items-center gap-1 font-mono font-bold text-blue-700 dark:text-blue-300" href={`/dashboard/purchase/local-purchase/${r.purchase_id}/goods-transfer`}>
+                    <bdi>{r.bill_no ?? "—"}</bdi> · <bdi>{r.transfer_no}</bdi>
+                  </Link>
+                  <div className="self-center"><bdi>{r.lot_ref}</bdi> · <bdi>{r.goods_name}</bdi><br /><bdi>{Number(r.quantity).toLocaleString(lang)} {r.unit_name}</bdi></div>
+                  <div className="self-center"><bdi>{r.source_warehouse ?? "—"}</bdi> → <bdi>{r.destination_warehouse ?? "—"}</bdi><br /><bdi>{r.vehicle_no ?? "—"}</bdi></div>
+                  <div className="self-center">
+                    <bdi>{r.status === "received" ? stLabel("arrived") : stLabel(r.status)}</bdi>
+                    {Number(r.in_transit_qty) > 0 && <bdi> · {Number(r.in_transit_qty).toLocaleString(lang)} {r.unit_name} · {stLabel("in_transit")}</bdi>}
+                    <br /><bdi>{(r.completed_at ?? r.created_at).slice(0, 10)}</bdi>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {/* Content Body */}
         {loading ? (
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm dark:border-slate-800 dark:bg-slate-900">

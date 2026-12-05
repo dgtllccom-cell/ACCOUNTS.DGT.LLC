@@ -179,8 +179,7 @@ export default function WarehouseStockRegisterPage() {
   const [rows, setRows] = useState<WarehouseBalanceRow[]>([]);
   const [purchaseRows, setPurchaseRows] = useState<PurchaseRow[]>([]);
   const [destinations, setDestinations] = useState<DestinationGroup[]>([]);
-  const [destTotals, setDestTotals] = useState<Partial<Record<DestinationCategory, number>>>({});
-  const [view, setView] = useState<"purchase" | "destination">("purchase");
+  const [view, setView] = useState<"purchase" | "destination" | "in_transit">("purchase");
   const [openDest, setOpenDest] = useState<Set<string>>(new Set());
   const [loadTotals, setLoadTotals] = useState<LoadTotals>({ bills: 0, loaded: 0, inLanes: 0 });
   const [totals, setTotals] = useState({ lines: 0, onHand: 0, reserved: 0, available: 0 });
@@ -204,7 +203,6 @@ export default function WarehouseStockRegisterPage() {
           setTotals(body.data.totals);
           setPurchaseRows(body.data.purchases ?? []);
           setDestinations(body.data.destinations ?? []);
-          setDestTotals(body.data.destinationTotals ?? {});
           setLoadTotals(body.data.loadTotals ?? { bills: 0, loaded: 0, inLanes: 0 });
         }
       })
@@ -213,7 +211,6 @@ export default function WarehouseStockRegisterPage() {
           setRows([]);
           setPurchaseRows([]);
           setDestinations([]);
-          setDestTotals({});
           setFailed(true);
         }
       })
@@ -261,10 +258,14 @@ export default function WarehouseStockRegisterPage() {
   const shownDestinations = useMemo(
     () =>
       destinations
-        .map((g) => ({ ...g, rows: g.rows.filter((r) => matches([g.destination, r.purchaseNo, r.refNo, r.goodsName, r.lot, r.brand, r.size])) }))
+        .filter((g) => view !== "in_transit" || g.category === "in_transit")
+        .map((g) => {
+          const rows = g.rows.filter((r) => matches([g.destination, r.purchaseNo, r.refNo, r.goodsName, r.lot, r.brand, r.size]));
+          return { ...g, rows, gross: rows.reduce((n, r) => n + r.gross, 0), net: rows.reduce((n, r) => n + r.net, 0) };
+        })
         .filter((g) => g.rows.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [destinations, q]
+    [destinations, q, view]
   );
 
   const unitLabel = useMemo(() => {
@@ -296,6 +297,17 @@ export default function WarehouseStockRegisterPage() {
   const showBranch = isSuperAdmin || isCountryAdmin;
   const totalCols = 12 + (showBranch ? 1 : 0);
   const uLabel = (u: string) => (u ? translateValue(lang, u) : DASH);
+  const unitTotals = (items: ReadonlyArray<{ qty: number; unit: string }>) => {
+    const totals = new Map<string, { unit: string; qty: number }>();
+    for (const row of items) {
+      const key = row.unit.trim().toLowerCase();
+      const prev = totals.get(key);
+      totals.set(key, { unit: prev?.unit ?? row.unit, qty: (prev?.qty ?? 0) + row.qty });
+    }
+    return [...totals.values()].map((r) => r.unit.trim() ? `${fmt(r.qty)} ${uLabel(r.unit)}` : DASH).join(" · ") || DASH;
+  };
+  const destinationCards = DESTINATION_CATEGORIES.filter((c) => view !== "in_transit" || c === "in_transit")
+    .map((c) => ({ category: c, label: t(CATEGORY_LABEL[c]), value: unitTotals(shownDestinations.filter((g) => g.category === c).flatMap((g) => g.rows)) }));
 
   const toggleDest = (key: string) =>
     setOpenDest((prev) => {
@@ -407,13 +419,13 @@ export default function WarehouseStockRegisterPage() {
       return;
     }
     const rows = shownDestinations.flatMap((g) => [
-      { destination: g.destination === DASH ? t(CATEGORY_LABEL[g.category]) : `${t(CATEGORY_LABEL[g.category])} · ${g.destination}`, type: "", no: "", date: "", entry: "", movedOn: "", goods: "", brand: "", size: "", lot: "", qty: fmt(g.qty), gross: fmt(g.gross), net: fmt(g.net), status: "" },
+      { destination: g.destination === DASH ? t(CATEGORY_LABEL[g.category]) : `${t(CATEGORY_LABEL[g.category])} · ${g.destination}`, type: "", no: "", date: "", entry: "", movedOn: "", goods: "", brand: "", size: "", lot: "", qty: unitTotals(g.rows), gross: fmt(g.gross), net: fmt(g.net), status: "" },
       ...g.rows.map((r) => ({ destination: "", type: kind(r.kind), no: r.purchaseNo, date: r.purchaseDate || DASH, entry: r.refNo, movedOn: r.date || DASH, goods: r.goodsName, brand: r.brand, size: r.size, lot: r.lot, qty: qty(r.qty, r.unit), gross: fmt(r.gross), net: fmt(r.net), status: statusLabel(r.status) })),
     ]);
     openUniversalPrintReport({
       moduleType: "inventory", reportType: "register", orientation: "landscape", lang,
-      title: t("WAREHOUSE STOCK REGISTER"), subtitle: t("DESTINATION & RE-EXPORT STOCK"),
-      kpis: DESTINATION_CATEGORIES.map((c) => ({ label: t(CATEGORY_LABEL[c]), value: fmt(destTotals[c] ?? 0) })),
+      title: t("WAREHOUSE STOCK REGISTER"), subtitle: t(view === "in_transit" ? "IN TRANSIT" : "DESTINATION & RE-EXPORT STOCK"),
+      kpis: destinationCards.map(({ label, value }) => ({ label, value })),
       columns: [
         { key: "destination", label: t("DESTINATION") }, { key: "type", label: "" }, { key: "no", label: t("PURCHASE NO.") }, { key: "date", label: t("PURCHASE DATE") },
         { key: "entry", label: t("ENTRY NO.") }, { key: "movedOn", label: t("DATE") }, { key: "goods", label: t("GOODS NAME") }, { key: "brand", label: t("BRAND") },
@@ -630,10 +642,10 @@ export default function WarehouseStockRegisterPage() {
         </section>
       )}
 
-      {view === "destination" && (
+      {view !== "purchase" && (
         <section className="grid grid-cols-2 gap-2 md:grid-cols-5">
-          {DESTINATION_CATEGORIES.map((c) => (
-            <Kpi key={c} label={t(CATEGORY_LABEL[c])} value={fmt(destTotals[c] ?? 0)} unit={unitLabel} tone={CATEGORY_TONE[c]} />
+          {destinationCards.map(({ category, label, value }) => (
+            <Kpi key={category} label={label} value={value} unit="" tone={CATEGORY_TONE[category]} />
           ))}
         </section>
       )}
@@ -644,19 +656,19 @@ export default function WarehouseStockRegisterPage() {
           className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-slate-100 px-2.5 py-1.5"
           role="tablist"
         >
-          <div className="flex items-center gap-1">
-            {(["purchase", "destination"] as const).map((v) => (
+          <div className="flex flex-wrap items-center gap-1">
+            {(["purchase", "destination", "in_transit"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => setView(v)}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition ${
+                className={`min-h-11 rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition ${
                   view === v ? "bg-teal-800 text-white shadow-xs" : "text-slate-600 hover:bg-white"
                 }`}
               >
-                {v === "purchase" ? t("PURCHASE STOCK DETAILS") : t("DESTINATION & RE-EXPORT STOCK")}
+                {v === "purchase" ? t("PURCHASE STOCK DETAILS") : v === "in_transit" ? t("IN TRANSIT") : t("DESTINATION & RE-EXPORT STOCK")}
               </button>
             ))}
           </div>
@@ -956,7 +968,7 @@ export default function WarehouseStockRegisterPage() {
         )}
 
         {/* ══ DESTINATION & RE-EXPORT VIEW ══ */}
-        {view === "destination" && (
+        {view !== "purchase" && (
           <div className="max-h-[660px] overflow-auto">
             <table className="w-full min-w-[1220px] border-collapse text-[10.5px]">
               <thead className="sticky top-0 z-10 bg-teal-900 text-[9.5px] font-black uppercase text-white">
@@ -1011,7 +1023,7 @@ export default function WarehouseStockRegisterPage() {
                           {g.destination !== DASH && <span className="font-semibold text-slate-700"> · {g.destination}</span>}
                           <span className="ms-2 text-[10px] font-normal text-slate-500">({g.rows.length})</span>
                         </td>
-                        <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(g.qty)}</td>
+                        <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{unitTotals(g.rows)}</td>
                         <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(g.gross)}</td>
                         <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(g.net)}</td>
                         <td className="px-2 py-1" />
