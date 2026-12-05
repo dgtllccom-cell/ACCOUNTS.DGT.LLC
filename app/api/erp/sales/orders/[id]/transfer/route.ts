@@ -6,6 +6,7 @@ import { finalizeSaleStock } from "@/lib/services/goods-transfer-service";
 import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
+import { assertLocalBillReportWritten } from "@/lib/sales/local-bill-report";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { assertFinancialAccess } from "@/lib/permissions/middleware";
@@ -138,6 +139,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     if (localPosting && !isLocalSalesFormData(formData)) {
       throw new ApiClientError("Local sales order not found.", { status: 404, code: "LOCAL_SALES_ORDER_NOT_FOUND" });
     }
+    if (localPosting) assertLocalBillReportWritten(form); // mandatory Bill report, validated on the server too
     if (localPosting) {
       // Do not replay a previous response before validating the user's current source/scope.
       const lockResponse = await lockTransfer();

@@ -159,6 +159,11 @@ function formatDisplayDateShort(isoDate: string) {
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+/** "03 Dec 2026" -> "03 Dec" for list cells (full date with year stays in reports, PDF and CSV). */
+function shortListDate(full: string) {
+  return String(full || "").replace(/\s+\d{4}$/, "");
+}
+
 function formatDisplayDateWithDay(isoDate: string) {
   if (!isoDate) return "";
   const parts = isoDate.slice(0, 10).split("-").map(Number);
@@ -3664,7 +3669,15 @@ export function CashEntryForm({
             label: t(lang, "common.export", "Export CSV"),
             icon: <Download className="h-4 w-4" />,
             onClick: () => handleExportCsv()
-          }
+          },
+          // Branch Admin only (prototype r5): the user's OWN password, changed through the existing secure profile flow
+          // (email-link reset). Nothing is read, shown or sent from here.
+          ...(effectiveScopeMode === "branch" && !isSuperAdmin ? [{
+            key: "change-password",
+            label: t(lang, "roz2.change_password", "Change Password"),
+            icon: <Lock className="h-4 w-4" />,
+            onClick: () => { window.location.assign("/dashboard/settings/profile"); }
+          }] : [])
         ]}
       />
     </div>
@@ -5476,12 +5489,10 @@ export function CashEntryForm({
               {/* Password is never shown: dots only, and the change flow is the existing profile page (prototype r5). */}
               <div className="flex items-center justify-between gap-2" data-testid="branch-admin-password-row">
                 <span className="text-slate-400 font-medium">{t(lang, "roz2.password", "Password")}</span>
-                <span className="flex items-center gap-2">
-                  <span className="font-black tracking-widest text-slate-700 dark:text-slate-300" aria-hidden="true">••••••••</span>
-                  <a href="/dashboard/settings/profile" className="rounded-md border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-blue-600 hover:bg-blue-50 dark:border-slate-700 dark:text-blue-400">{t(lang, "roz2.change_password", "Change Password")}</a>
-                </span>
+                <span className="font-black tracking-widest text-slate-700 dark:text-slate-300" aria-hidden="true">••••••••••</span>
               </div>
             </div>
+            <a href="/dashboard/settings/profile" data-testid="branch-admin-change-password" className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Lock className="h-3.5 w-3.5" />{t(lang, "roz2.change_password", "Change Password")}</a>
           </div>
         </div>
       )}
@@ -6975,8 +6986,10 @@ export function CashEntryForm({
                           </td>
 
                           {/* Column 2 – Entry Date & Time */}
-                          <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap" dir="ltr">
-                            {dateStr} {timeStr}
+                          {/* Lists show the short date ("03 Dec") with the time small underneath; reports / PDF / CSV keep the full date with year. */}
+                          <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap" dir="ltr" title={`${dateStr} ${timeStr}`.trim()} data-testid="roz-list-date">
+                            <b className="font-bold">{shortListDate(dateStr)}</b>
+                            {timeStr ? <div className="text-[10px] font-medium text-slate-400">{timeStr}</div> : null}
                           </td>
 
                           {/* Column 3 – Branch */}
