@@ -40,11 +40,16 @@ const expensesBillPayloadSchema = z.object({
     billTitle: z.string(),
     referenceNo: z.string().nullable().optional(),
     debitLedgerId: z.string().uuid().nullable().optional(),
-    creditLedgerId: z.string().uuid().nullable().optional()
-  }),
+    creditLedgerId: z.string().uuid().nullable().optional(),
+    // linked mode (Purchase / Sales Expenses → Add Bill): the debit account is resolved server-side from the linked bill
+    billExpenseId: z.string().uuid().nullable().optional(),
+    expenseKind: z.enum(["clearing_agent", "shipping_line", "other"]).nullable().optional()
+  }).refine((h) => !h.billExpenseId || !!h.expenseKind, { message: "expenseKind is required with a linked bill", path: ["expenseKind"] })
+    .refine((h) => !h.billExpenseId || !!h.creditLedgerId, { message: "choose the credit (cash / bank) account", path: ["creditLedgerId"] }),
   entries: z.array(expensesBillLineSchema).min(1)
 });
 
+import { resolveLinkedBill } from "@/lib/expenses/linked-expense-bill";
 import { acquireIdempotencyLock, commitIdempotencySuccess, releaseIdempotencyLock, buildReplayedResponse } from "@/lib/api/idempotency";
 import { translateMasterRecord } from "@/lib/services/translation-trigger-service";
 import { NextRequest } from "next/server";
@@ -162,6 +167,12 @@ export async function POST(req: NextRequest) {
         const total = sumGrand(calculated);
         if (!(total.total > 0)) throw new ApiClientError("The bill total must be greater than zero.", { status: 422, code: "ZERO_TOTAL" });
 
+        // Linked mode: the debit account is the linked bill's own account — never what the client sent.
+        const linked = header.billExpenseId && header.expenseKind
+          ? await resolveLinkedBill(tx, session, { billExpenseId: header.billExpenseId, expenseKind: header.expenseKind, branch: header.branch })
+          : null;
+        if (linked) header.debitLedgerId = linked.debitLedgerId;
+
         let billId = header.id;
         let createdNewHeader = false;
         if (billId) {
@@ -190,6 +201,10 @@ export async function POST(req: NextRequest) {
             returning id`;
           billId = h.id as string;
           createdNewHeader = true;
+        }
+
+        if (linked) {
+          await tx`update public.expenses_bills set bill_expense_id = ${linked.billExpenseId}::uuid, expense_kind = ${linked.expenseKind} where id = ${billId}::uuid`;
         }
 
         for (const c of calculated) {
@@ -240,6 +255,8 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const limit = Number(searchParams.get("limit") || 50);
     const category = searchParams.get("category");
+    const billExpenseId = (searchParams.get("billExpenseId") || "").trim();
+    if (billExpenseId && !/^[0-9a-f-]{36}$/i.test(billExpenseId)) return NextResponse.json({ error: "Invalid billExpenseId" }, { status: 400 });
     // bills linked to given references (a customer order's bills: reference_no = the order number) — same scope rules below
     const referenceNos = [...new Set((searchParams.get("referenceNos") || "").split(",").map((r) => r.trim()).filter(Boolean))].slice(0, 200);
     if (category && expensesDenied(session, "read", category)) {
@@ -283,6 +300,7 @@ export async function GET(req: Request) {
         where b.deleted_at is null
           and (${category}::text is null or b.bill_title = ${category})
           ${referenceNos.length ? sql`and b.reference_no = any(${referenceNos}::text[])` : sql``}
+          ${billExpenseId ? sql`and b.bill_expense_id = ${billExpenseId}::uuid` : sql``}
           ${section === "shipping" ? sql`and b.bill_title = any(${shippingTitles})` : section === "business" ? sql`and not (b.bill_title = any(${shippingTitles}))` : sql``}
           and ${allowedBranchIds ? sql`b.branch_id = ANY(${allowedBranchIds}::uuid[])` : sql`true`}
         order by b.created_at desc
@@ -309,6 +327,9 @@ export async function GET(req: Request) {
     }
     if (referenceNos.length) {
       query = query.in("reference_no", referenceNos);
+    }
+    if (billExpenseId) {
+      query = query.eq("bill_expense_id", billExpenseId);
     }
     if (allowedBranchIds) {
       query = query.in("branch_id", allowedBranchIds);
