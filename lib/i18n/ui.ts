@@ -14821,6 +14821,9 @@ export type UiKey =
   | "c360.pb_validity"
   | "c360.pb_days_left"
   | "c360.pb_expired"
+  | "cj.prevDate"
+  | "cj.nextDate"
+  | "cj.today"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43503,6 +43506,9 @@ const en: Dict = {
   "c360.pb_validity": "Licence validity",
   "c360.pb_days_left": "days left",
   "c360.pb_expired": "Expired",
+  "cj.prevDate": "Previous Date",
+  "cj.nextDate": "Next Date",
+  "cj.today": "Today",
 };
 
 const ur: Dict = {
@@ -72151,6 +72157,9 @@ const ur: Dict = {
   "c360.pb_validity": "لائسنس کی میعاد",
   "c360.pb_days_left": "دن باقی",
   "c360.pb_expired": "میعاد ختم",
+  "cj.prevDate": "پچھلی تاریخ",
+  "cj.nextDate": "اگلی تاریخ",
+  "cj.today": "آج",
 };
 
 const ar: Dict = {
@@ -100800,6 +100809,9 @@ const ar: Dict = {
   "c360.pb_validity": "صلاحية الرخصة",
   "c360.pb_days_left": "يوم متبقٍ",
   "c360.pb_expired": "منتهية",
+  "cj.prevDate": "التاريخ السابق",
+  "cj.nextDate": "التاريخ التالي",
+  "cj.today": "اليوم",
 };
 
 const fa: Dict = {
@@ -129448,6 +129460,9 @@ const fa: Dict = {
   "c360.pb_validity": "اعتبار مجوز",
   "c360.pb_days_left": "روز باقی‌مانده",
   "c360.pb_expired": "منقضی شده",
+  "cj.prevDate": "تاریخ قبلی",
+  "cj.nextDate": "تاریخ بعدی",
+  "cj.today": "امروز",
 };
 
 const ps: Dict = {
@@ -158103,6 +158118,9 @@ const ps: Dict = {
   "c360.pb_validity": "د جواز اعتبار",
   "c360.pb_days_left": "ورځې پاتې",
   "c360.pb_expired": "پای ته رسېدلی",
+  "cj.prevDate": "مخکینۍ نېټه",
+  "cj.nextDate": "راتلونکې نېټه",
+  "cj.today": "نن",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
