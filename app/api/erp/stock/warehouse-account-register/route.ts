@@ -6,6 +6,7 @@ import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { isGlobalSession } from "@/lib/permissions/middleware";
+import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource } from "@/lib/stock/warehouse-register-scope";
 
 const querySchema = z.object({
   countryId: z.string().uuid().optional(),
@@ -25,40 +26,32 @@ export async function GET(request: NextRequest) {
 
     const isSuperAdmin = (session.roles ?? []).includes("super_admin") || isGlobalSession(session);
     const isCountryAdmin = (session.roles ?? []).includes("country_admin");
-    const sessionCountryId: string | null = (session as Record<string, unknown>).countryId as string | null ?? null;
-    const sessionBranchId: string | null = (session as Record<string, unknown>).countryBranchId as string | null ?? null;
-
     const data = await withLocalPg(async (sql) => {
-      // Build scope filter
-      const scopeCondition = isSuperAdmin
-        ? sql``
-        : isCountryAdmin && sessionCountryId
-        ? sql`AND w.country_id = ${sessionCountryId}::uuid`
-        : sessionBranchId
-        ? sql`AND w.country_branch_id = ${sessionBranchId}::uuid`
-        : sql`AND 1=0`;
-
-      const countryFilter = q.countryId ? sql`AND w.country_id = ${q.countryId}::uuid` : sql``;
-      const typeFilter = q.warehouseType && q.warehouseType !== "all"
-        ? sql`AND lower(coalesce(w.warehouse_type, '')) LIKE ${"%" + q.warehouseType.toLowerCase() + "%"}`
-        : sql``;
+      const source = warehouseRegisterSource(sql);
+      const scopeCondition = warehouseRegisterScope(sql, session);
+      const accountNumber = warehouseAccountNumber(sql);
+      const countryFilter = q.countryId ? sql`AND c.id = ${q.countryId}::uuid` : sql``;
+      const type = q.warehouseType?.toLowerCase();
+      const typeFilter = type === "warehouse"
+        ? sql`AND coalesce(w.warehouse_type, '') NOT ILIKE '%cold%'`
+        : type && type !== "all" ? sql`AND w.warehouse_type ILIKE ${"%" + type + "%"}` : sql``;
       const searchFilter = q.search
-        ? sql`AND (lower(w.warehouse_name) LIKE ${"%" + q.search.toLowerCase() + "%"} OR lower(coalesce(w.account_no, '')) LIKE ${"%" + q.search.toLowerCase() + "%"})`
+        ? sql`AND (lower(w.warehouse_name) LIKE ${"%" + q.search.toLowerCase() + "%"} OR lower(coalesce(${accountNumber}, '')) LIKE ${"%" + q.search.toLowerCase() + "%"} OR lower(coalesce(account.code, '')) LIKE ${"%" + q.search.toLowerCase() + "%"})`
         : sql``;
 
       const rows = await sql`
         SELECT
           w.id::text AS warehouse_id,
-          coalesce(w.account_no, 'WH-???') AS account_no,
+          coalesce(${accountNumber}, '') AS account_no,
           w.warehouse_name,
           coalesce(w.warehouse_type, 'Warehouse') AS warehouse_type,
           coalesce(c.name, '') AS country_name,
-          coalesce(c.flag_emoji, '') AS country_flag,
-          w.country_id::text AS country_id,
+          coalesce(to_jsonb(c)->>'flag_emoji', '') AS country_flag,
+          c.id::text AS country_id,
           coalesce(cb.name, '') AS main_branch_name,
-          w.country_branch_id::text AS country_branch_id,
+          account.country_branch_id::text AS country_branch_id,
           coalesce(cib.name, cib.city_name, '') AS city_branch_name,
-          w.city_branch_id::text AS city_branch_id,
+          account.city_branch_id::text AS city_branch_id,
           w.full_address,
           w.contact_number,
           w.status,
@@ -104,17 +97,14 @@ export async function GET(request: NextRequest) {
           coalesce((
             SELECT sum(pll.gross_weight)
             FROM public.purchase_lane_loads pll
-            WHERE pll.disposition_warehouse_id = w.id AND pll.deleted_at IS NULL
+            WHERE pll.disposition_warehouse_id = w.id AND pll.disposition_final AND pll.disposition = 'warehouse' AND pll.deleted_at IS NULL
           ), 0) AS gross_weight_kg,
           coalesce((
             SELECT sum(pll.net_weight)
             FROM public.purchase_lane_loads pll
-            WHERE pll.disposition_warehouse_id = w.id AND pll.deleted_at IS NULL
+            WHERE pll.disposition_warehouse_id = w.id AND pll.disposition_final AND pll.disposition = 'warehouse' AND pll.deleted_at IS NULL
           ), 0) AS net_weight_kg
-        FROM public.warehouses w
-        LEFT JOIN public.countries c ON c.id = w.country_id
-        LEFT JOIN public.country_branches cb ON cb.id = w.country_branch_id
-        LEFT JOIN public.city_branches cib ON cib.id = w.city_branch_id
+        ${source}
         WHERE w.deleted_at IS NULL
           ${scopeCondition}
           ${countryFilter}
@@ -125,8 +115,7 @@ export async function GET(request: NextRequest) {
 
       const countResult = await sql`
         SELECT count(*)::int AS total
-        FROM public.warehouses w
-        LEFT JOIN public.countries c ON c.id = w.country_id
+        ${source}
         WHERE w.deleted_at IS NULL
           ${scopeCondition}
           ${countryFilter}
@@ -149,7 +138,7 @@ export async function GET(request: NextRequest) {
             SELECT sum(pib.quantity_on_hand) FROM public.product_inventory_balances pib
             WHERE pib.warehouse_id = w.id
           )), 0) AS remaining_stock
-        FROM public.warehouses w
+        ${source}
         WHERE w.deleted_at IS NULL
           ${scopeCondition}
           ${countryFilter}
@@ -157,10 +146,9 @@ export async function GET(request: NextRequest) {
 
       // Filter options
       const countries = await sql`
-        SELECT DISTINCT c.id::text AS id, c.name, coalesce(c.flag_emoji, '') AS flag_emoji
-        FROM public.warehouses w
-        JOIN public.countries c ON c.id = w.country_id
-        WHERE w.deleted_at IS NULL ${scopeCondition}
+        SELECT DISTINCT c.id::text AS id, c.name, coalesce(to_jsonb(c)->>'flag_emoji', '') AS flag_emoji
+        ${source}
+        WHERE w.deleted_at IS NULL AND c.id IS NOT NULL ${scopeCondition}
         ORDER BY c.name`;
 
       return { rows, total: countResult[0]?.total ?? 0, summary: summary[0] ?? {}, countries };

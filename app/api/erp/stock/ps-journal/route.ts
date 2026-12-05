@@ -1,10 +1,14 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiOk, handleApiError } from "@/lib/api/response";
+import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { requireErpSession } from "@/lib/auth/session";
+import { authorizeApiScope, recordInSessionScope } from "@/lib/api/scope-middleware";
+import { withLocalPg } from "@/lib/db/local-postgres";
 import { getRequestLanguage } from "@/lib/i18n/server";
+import { parseJsonish } from "@/lib/stock-journal/model";
 import { loadPsStockJournalEndpoint } from "@/lib/services/ps-stock-journal-service";
+import { loadSaleInvoiceTypes } from "@/lib/services/sale-invoice-types";
 import type { PsStockStatusFilter } from "@/lib/stock/ps-journal-model";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +36,11 @@ const querySchema = z.object({
   lotDateTo: z.string().trim().max(20).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(500).default(25),
+});
+
+const patchSaleInvoiceTypeSchema = z.object({
+  salesOrderId: uuidSchema,
+  invoiceTypeCode: z.string().trim().min(1).max(80),
 });
 
 export async function GET(request: NextRequest) {
@@ -71,6 +80,84 @@ export async function GET(request: NextRequest) {
     });
 
     return apiOk(payload);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await requireErpSession();
+    const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
+    const body = patchSaleInvoiceTypeSchema.parse(await request.json());
+
+    const types = await loadSaleInvoiceTypes({ includeInactive: false, lang, raw: true });
+    const chosen = types.find(
+      (t) => t.code.toLowerCase() === body.invoiceTypeCode.toLowerCase() || t.name.toLowerCase() === body.invoiceTypeCode.toLowerCase(),
+    );
+    if (!chosen) {
+      throw new ApiClientError("Selected invoice type does not exist in the setup table.", {
+        status: 422,
+        code: "INVALID_INVOICE_TYPE",
+      });
+    }
+
+    const updated = await withLocalPg(async (sql) => {
+      const [order] = await sql`
+        SELECT id::text AS id, country_id::text AS country_id, country_branch_id::text AS country_branch_id,
+               city_branch_id::text AS city_branch_id, form_data
+        FROM public.sales_orders
+        WHERE id = ${body.salesOrderId}::uuid AND deleted_at IS NULL
+        LIMIT 1
+      `;
+      if (!order) {
+        throw new ApiClientError("Sales entry not found.", { status: 404, code: "NOT_FOUND" });
+      }
+      authorizeApiScope(session, {
+        resource: "sales",
+        action: "update",
+        countryId: order.country_id ?? null,
+        countryBranchId: order.country_branch_id ?? null,
+        cityBranchId: order.city_branch_id ?? null,
+      });
+      if (!recordInSessionScope(session, order)) {
+        throw new ApiClientError("You do not have permission to update this sales entry.", {
+          status: 403,
+          code: "FORBIDDEN",
+        });
+      }
+
+      const fd = parseJsonish(order.form_data) || {};
+      const form = fd.form && typeof fd.form === "object" ? fd.form : {};
+      const nextFd = {
+        ...fd,
+        form: {
+          ...form,
+          invoiceType: chosen.name,
+          invoiceTypeCode: chosen.code,
+          invoiceDocType: chosen.doc_type,
+        },
+      };
+
+      await sql`
+        ALTER TABLE public.sales_orders ADD COLUMN IF NOT EXISTS invoice_type text
+      `;
+      await sql`
+        UPDATE public.sales_orders
+        SET invoice_type = ${chosen.code},
+            form_data = ${sql.json(nextFd)},
+            updated_at = now()
+        WHERE id = ${body.salesOrderId}::uuid
+      `;
+      return {
+        salesOrderId: body.salesOrderId,
+        invoiceTypeCode: chosen.code,
+        invoiceTypeName: chosen.name,
+        docType: chosen.doc_type,
+      };
+    });
+
+    return apiOk(updated);
   } catch (error) {
     return handleApiError(error);
   }

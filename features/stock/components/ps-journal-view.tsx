@@ -11,25 +11,44 @@
  *   - Enforces role-based permissions server-side on both register and lot detail views
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
   Boxes,
   Building2,
   ChevronDown,
+  ChevronRight,
+  FileText,
   Globe2,
   Loader2,
+  Package,
+  Printer,
   Search,
+  Ship,
   ShoppingCart,
   X,
 } from "lucide-react";
-import { apiGet } from "@/lib/api/client";
+import { apiFetch, apiGet } from "@/lib/api/client";
+import type { SaleInvoiceTypeRow } from "@/lib/services/sale-invoice-types";
 import { SavedText } from "@/components/i18n/saved-text";
+import { LoadingSlipViewer, type LoadingSlipData } from "@/components/reports/loading-slip-viewer";
 import { StockSummaryCard, UnitQtyChips } from "@/components/reports/stock-summary-card";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
+import type { BrandingScope } from "@/lib/reports/resolve-document-branding";
+import type { TradeDocType, TradeTxnKind } from "@/lib/reports/trade-documents";
+import type { LotStockStatementPayload } from "@/lib/services/lot-stock-statement-service";
+import { printStore } from "@/lib/store/print-store";
+import { renderLotStockStatementHtml } from "@/lib/stock/lot-stock-statement-html";
+import { TradeDocumentCenter } from "@/features/reports/components/trade-document-center";
+import {
+  PsContainersSubTable,
+  PsPurchaseEntryDetailModal,
+  PsSalesEntryDetailModal,
+  type LotDocActionKind,
+} from "@/features/stock/components/ps-lot-stock-report-modals";
 import {
   StockAdvancedSearchModal,
   countActivePsFilters,
@@ -44,6 +63,8 @@ import {
   type PsLotDetailView,
   type PsLotRow,
   type PsPlaceSummaryRow,
+  type PsPurchasedDetailItem,
+  type PsSaleItem,
   type StockRoleTier,
 } from "@/lib/stock/ps-journal-model";
 
@@ -71,15 +92,30 @@ interface PsLotDetailResponse {
   mode: "lot_detail";
   role: StockRoleTier;
   detail: PsLotDetailView;
+  invoiceTypes?: SaleInvoiceTypeRow[];
+  canEditInvoiceType?: boolean;
+  canViewFinancials?: boolean;
   filterOptions: PsFilterOptionSet;
+}
+
+interface LotEntryDocumentResponse {
+  mode: "entry_document";
+  entryKind: "purchase_booking" | "local_purchase" | "sales_order";
+  txnKind: TradeTxnKind;
+  source: "purchase_order" | "local_purchase" | "sales_order";
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  record: Record<string, any>;
+  scope: BrandingScope;
+  loadingSlip: LoadingSlipData;
 }
 
 const fmtNum = (v: number, digits = 2) =>
   v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-const fmtQtyPlain = (qty: number, unit: string) => {
-  const formatted = qty.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  return !unit || unit === "UNIT" ? formatted : `${formatted} ${unit}`;
+const fmtQtyPlain = (qty: number, unit: string, minus = false) => {
+  const formatted = Math.abs(qty).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const prefix = minus && qty !== 0 ? "− " : "";
+  return !unit || unit === "UNIT" ? `${prefix}${formatted}` : `${prefix}${formatted} ${unit}`;
 };
 
 export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }) {
@@ -98,11 +134,29 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
   // Lot Detail Drilldown state
   const [activeLotKey, setActiveLotKey] = useState<string | null>(null);
   const [lotDetail, setLotDetail] = useState<PsLotDetailView | null>(null);
+  const [invoiceTypes, setInvoiceTypes] = useState<SaleInvoiceTypeRow[]>([]);
+  const [canEditInvoiceType, setCanEditInvoiceType] = useState(false);
   const [lotLoading, setLotLoading] = useState(false);
   const [lotError, setLotError] = useState<string | null>(null);
   const [lotSearch, setLotSearch] = useState("");
   const [lotDateFrom, setLotDateFrom] = useState("");
   const [lotDateTo, setLotDateTo] = useState("");
+  const [expandedPurchaseIds, setExpandedPurchaseIds] = useState<Record<string, boolean>>({});
+  const [expandedSaleIds, setExpandedSaleIds] = useState<Record<string, boolean>>({});
+  const [selectedPurchaseModal, setSelectedPurchaseModal] = useState<PsPurchasedDetailItem | null>(null);
+  const [selectedSaleModal, setSelectedSaleModal] = useState<PsSaleItem | null>(null);
+  const [savingInvoiceSaleId, setSavingInvoiceSaleId] = useState<string | null>(null);
+  const [printingStatement, setPrintingStatement] = useState(false);
+  const [docBusyKey, setDocBusyKey] = useState<string | null>(null);
+  const [tradeDocModal, setTradeDocModal] = useState<{
+    txnKind: TradeTxnKind;
+    source: "purchase_order" | "local_purchase" | "sales_order";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    record: Record<string, any>;
+    scope: BrandingScope;
+    initialDocType: TradeDocType;
+  } | null>(null);
+  const [loadingSlipModal, setLoadingSlipModal] = useState<LoadingSlipData | null>(null);
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -158,6 +212,8 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
 
       const res = await apiGet<PsLotDetailResponse>(`/api/erp/stock/ps-journal?${qs.toString()}`);
       setLotDetail(res.detail);
+      setInvoiceTypes(res.invoiceTypes ?? []);
+      setCanEditInvoiceType(Boolean(res.canEditInvoiceType));
     } catch (e) {
       setLotError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -170,6 +226,160 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
       void loadDetail();
     }
   }, [activeLotKey, loadDetail]);
+
+  const handlePrintLotStatement = useCallback(async () => {
+    if (!activeLotKey || printingStatement) return;
+    setPrintingStatement(true);
+    setLotError(null);
+    try {
+      const qs = new URLSearchParams({
+        lotKey: activeLotKey,
+        lang: s.lang,
+      });
+      if (filters.countryId) qs.set("countryId", filters.countryId);
+      if (filters.branchId) qs.set("branchId", filters.branchId);
+      const res = await apiGet<{ mode: "lot_statement"; statement: LotStockStatementPayload }>(
+        `/api/erp/stock/ps-journal/statement?${qs.toString()}`,
+      );
+      const st = res.statement;
+      const html = renderLotStockStatementHtml(st, { lang: s.lang, orientation: "portrait" });
+      const title = `${s.t("lss_title", "Lot Stock Statement")} — ${st.lot.lotNo}`;
+      printStore.openPrint(html, title, {
+        lang: s.lang,
+        rebuild: ({ lang, orientation }) => renderLotStockStatementHtml(st, { lang, orientation }),
+      });
+    } catch (e) {
+      setLotError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPrintingStatement(false);
+    }
+  }, [activeLotKey, filters.branchId, filters.countryId, printingStatement, s]);
+
+  const handleInvoiceTypeChange = useCallback(
+    async (sale: PsSaleItem, nextCode: string) => {
+      if (!sale.salesOrderId || !nextCode) return;
+      setSavingInvoiceSaleId(sale.id);
+      setLotError(null);
+      try {
+        const res = await apiFetch<{
+          invoiceTypeCode: string;
+          invoiceTypeName: string;
+          invoiceDocType: string;
+        }>(`/api/erp/stock/ps-journal?lang=${encodeURIComponent(s.lang)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            salesOrderId: sale.salesOrderId,
+            invoiceTypeCode: nextCode,
+          }),
+        });
+        setLotDetail((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            soldItems: prev.soldItems.map((si) =>
+              si.salesOrderId === sale.salesOrderId
+                ? {
+                    ...si,
+                    invoiceTypeCode: res.invoiceTypeCode,
+                    invoiceTypeName: res.invoiceTypeName,
+                    invoiceDocType: res.invoiceDocType,
+                  }
+                : si,
+            ),
+          };
+        });
+      } catch (e) {
+        setLotError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setSavingInvoiceSaleId(null);
+      }
+    },
+    [s.lang],
+  );
+
+  const openPurchaseEntryDocument = useCallback(
+    async (item: PsPurchasedDetailItem, action: LotDocActionKind, docTypeOverride?: TradeDocType) => {
+      if (!item.purchaseBillId || item.sourceKind === "opening_stock") return;
+      const entryKind = item.sourceKind === "local_purchase" ? "local_purchase" : "purchase_booking";
+      const busyId = `p:${item.chunkId}:${action}`;
+      setDocBusyKey(busyId);
+      setLotError(null);
+      try {
+        const qs = new URLSearchParams({
+          entryKind,
+          entryId: item.purchaseBillId,
+          lang: s.lang,
+        });
+        if (item.loadingId) qs.set("loadingId", item.loadingId);
+        const payload = await apiGet<LotEntryDocumentResponse>(
+          `/api/erp/stock/ps-journal/statement?${qs.toString()}`,
+        );
+        if (action === "bill_of_loading") {
+          setLoadingSlipModal(payload.loadingSlip);
+        } else {
+          setTradeDocModal({
+            txnKind: payload.txnKind,
+            source: payload.source,
+            record: payload.record,
+            scope: payload.scope,
+            initialDocType:
+              docTypeOverride ??
+              (action === "packing_list"
+                ? "packing_list"
+                : entryKind === "local_purchase"
+                  ? "purchase_invoice"
+                  : "purchase_order"),
+          });
+        }
+      } catch (e) {
+        setLotError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setDocBusyKey(null);
+      }
+    },
+    [s.lang],
+  );
+
+  const openSaleEntryDocument = useCallback(
+    async (sale: PsSaleItem, action: LotDocActionKind) => {
+      if (!sale.salesOrderId) return;
+      const busyId = `s:${sale.id}:${action}`;
+      setDocBusyKey(busyId);
+      setLotError(null);
+      try {
+        const qs = new URLSearchParams({
+          entryKind: "sales_order",
+          entryId: sale.salesOrderId,
+          lang: s.lang,
+        });
+        const payload = await apiGet<LotEntryDocumentResponse>(
+          `/api/erp/stock/ps-journal/statement?${qs.toString()}`,
+        );
+        if (action === "bill_of_loading") {
+          setLoadingSlipModal(payload.loadingSlip);
+        } else {
+          const docType = (
+            action === "packing_list"
+              ? "packing_list"
+              : sale.invoiceDocType || "sales_invoice"
+          ) as TradeDocType;
+          setTradeDocModal({
+            txnKind: payload.txnKind,
+            source: payload.source,
+            record: payload.record,
+            scope: payload.scope,
+            initialDocType: docType,
+          });
+        }
+      } catch (e) {
+        setLotError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setDocBusyKey(null);
+      }
+    },
+    [s.lang],
+  );
 
   const cards = data?.cards;
   const roleTier = data?.role ?? "super_admin";
@@ -308,6 +518,8 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
   // ── LOT DETAIL DRILLDOWN VIEW (Summary on Left, Purchased Items above Sold Items on Right) ──
   if (activeLotKey) {
     const lot = lotDetail?.lot;
+    const hasSalesQty = lot ? Object.values(lot.sQtyByUnit).some((q) => Math.abs(q) > 0) : false;
+
     return (
       <div
         dir={s.dir}
@@ -326,6 +538,10 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                 setLotSearch("");
                 setLotDateFrom("");
                 setLotDateTo("");
+                setExpandedPurchaseIds({});
+                setExpandedSaleIds({});
+                setSelectedPurchaseModal(null);
+                setSelectedSaleModal(null);
               }}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-black text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
@@ -337,7 +553,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                 {s.t("psj_title", "P/S Journal — Purchase & Sales")} › {s.t("lot_detail_title", "Lot Stock Report")}
               </div>
               <h1 className="font-mono text-lg font-black text-blue-800 dark:text-blue-300" dir="ltr">
-                {lot?.lotName ?? activeLotKey}
+                {lot?.lotDisplayName || lot?.lotName || activeLotKey}
               </h1>
             </div>
           </div>
@@ -350,8 +566,8 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                 data-testid="psj-lot-search"
                 value={lotSearch}
                 onChange={(e) => setLotSearch(e.target.value)}
-                placeholder={s.t("ph_lot_detail_search", "Search bill, account, B/L...")}
-                className="h-8 w-48 rounded-lg border border-slate-300 bg-white pe-2.5 ps-8 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800"
+                placeholder={s.t("ph_lot_detail_search", "Search bill, account, B/L, container...")}
+                className="h-8 w-56 rounded-lg border border-slate-300 bg-white pe-2.5 ps-8 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
             <input
@@ -368,6 +584,20 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
               onChange={(e) => setLotDateTo(e.target.value)}
               className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800"
             />
+            <button
+              type="button"
+              data-testid="psj-print-lot-btn"
+              disabled={printingStatement || !lot}
+              onClick={() => void handlePrintLotStatement()}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-blue-900 px-3.5 text-xs font-black text-white shadow-xs hover:bg-blue-950 disabled:opacity-50 dark:bg-blue-700 dark:hover:bg-blue-600"
+            >
+              {printingStatement ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <Printer className="h-3.5 w-3.5" aria-hidden />
+              )}
+              <span>{s.t("btn_print_lot", "Print lot")}</span>
+            </button>
             <UniversalPrintActionButton variant="menu" reportConfig={lotDetailPrintConfig} />
           </div>
         </div>
@@ -383,7 +613,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
             <Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-400" />
           </div>
         ) : lot ? (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
             {/* LEFT: Lot Summary Panel */}
             <aside className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="border-b border-slate-100 pb-2.5 dark:border-slate-800">
@@ -391,7 +621,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   {s.t("lot_summary_heading", "Lot Summary")}
                 </span>
                 <div className="mt-0.5 font-mono text-base font-black text-slate-950 dark:text-white" dir="ltr">
-                  {lot.lotName}
+                  {lot.lotDisplayName || lot.lotName}
                 </div>
                 <div className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">{lot.goodsName}</div>
               </div>
@@ -413,14 +643,16 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   <dt className="text-slate-500">{s.t("col_origin", "Origin")}</dt>
                   <dd className="font-bold">{lot.origin}</dd>
                 </div>
-                {(lot.brand || lot.size) && (
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-500">
-                      {s.t("col_brand", "Brand")} / {s.t("col_size", "Size")}
-                    </dt>
-                    <dd className="font-bold">{[lot.brand, lot.size].filter(Boolean).join(" · ")}</dd>
-                  </div>
-                )}
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-500">
+                    {s.t("col_brand", "Brand")} / {s.t("col_size", "Size")}
+                  </dt>
+                  <dd className="font-bold">
+                    {[lot.brand !== "—" ? lot.brand : "", lot.size !== "—" ? lot.size : ""]
+                      .filter(Boolean)
+                      .join(" · ") || "—"}
+                  </dd>
+                </div>
               </dl>
 
               {/* Green Purchase Summary */}
@@ -440,16 +672,16 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                 </div>
               </div>
 
-              {/* Red Sales Summary */}
+              {/* Red Sales Summary (minus) */}
               <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900/60 dark:bg-rose-950/30">
                 <div className="flex items-center justify-between text-xs font-black text-rose-800 dark:text-rose-300">
-                  <span>{s.t("band_sales", "Sales (S)")}</span>
+                  <span>{s.t("band_sales_minus", "Sales (S) — minus")}</span>
                   <span>
                     {lotDetail?.soldItems.length ?? 0} {s.t("lbl_entries", "entries")}
                   </span>
                 </div>
                 <div className="mt-1.5 font-mono text-sm font-black text-rose-700 dark:text-rose-200" dir="ltr">
-                  {formatUnitQty(lot.sQtyByUnit)}
+                  {hasSalesQty ? `− ${formatUnitQty(lot.sQtyByUnit)}` : formatUnitQty(lot.sQtyByUnit)}
                 </div>
                 <div className="mt-1 flex justify-between text-[11px] font-semibold text-rose-800/80 dark:text-rose-300/80" dir="ltr">
                   <span>G: {fmtNum(lot.sGrossKg)} kg</span>
@@ -495,6 +727,9 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                 >
                   {formatUnitQty(lot.balQtyByUnit)}
                 </div>
+                <div className="mt-0.5 text-[11px] font-bold text-blue-700/80 dark:text-blue-300/80">
+                  = {s.t("lss_purchase_minus_sales", "Purchase − Sales")}
+                </div>
                 <div className="mt-1 flex justify-between text-[11px] font-semibold text-blue-800/80 dark:text-blue-300/80" dir="ltr">
                   <span>G: {fmtNum(lot.balGrossKg)} kg</span>
                   <span>N: {fmtNum(lot.balNetKg)} kg</span>
@@ -527,149 +762,419 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   </span>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] border-collapse text-xs" data-testid="psj-lot-purchased-table">
+                  <table className="w-full min-w-[1140px] border-collapse text-xs" data-testid="psj-lot-purchased-table">
                     <thead className="border-b border-emerald-200 bg-emerald-50/80 text-[11px] font-black text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
                       <tr className="divide-x divide-emerald-200/80 dark:divide-emerald-900/50">
-                        <th className="px-2.5 py-2 text-start">{s.t("col_entry_ref", "Entry Reference")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_entry_type", "Type")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_purchase_entry", "Purchase Entry")}</th>
                         <th className="px-2.5 py-2 text-start">{s.t("col_date", "Date")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_account", "Account No. / Name")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_bl_container", "B/L · Container")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_goods_name", "Goods Name")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_size", "Size")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_brand", "Brand")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_origin", "Origin")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_purchase_account", "Purchase Account No. / Name")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_supplier_shipper", "Supplier (Shipper)")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_loading_bl", "Loading / B-L")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_goods_name", "Goods")}</th>
                         <th className="px-2.5 py-2 text-end">{s.t("lbl_qty", "Qty")}</th>
-                        <th className="px-2.5 py-2 text-end">{s.t("lbl_gross_wt_kg", "Gross Wt (Kg)")}</th>
-                        <th className="px-2.5 py-2 text-end">{s.t("lbl_net_wt_kg", "Net Wt (Kg)")}</th>
+                        <th className="px-2.5 py-2 text-end">{s.t("col_gross_net_kg", "Gross / Net Kg")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_documents", "Documents")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       {(lotDetail?.purchasedItems ?? []).length === 0 ? (
                         <tr>
-                          <td colSpan={12} className="p-6 text-center text-slate-400">
+                          <td colSpan={9} className="p-6 text-center text-slate-400">
                             {s.t("no_purchased_items", "No purchased item entries recorded on this lot.")}
                           </td>
                         </tr>
                       ) : (
-                        (lotDetail?.purchasedItems ?? []).map((p) => (
-                          <tr key={p.chunkId} className="divide-x divide-slate-200 hover:bg-emerald-50/30 dark:divide-slate-800 dark:hover:bg-slate-800/40">
-                            <td className="whitespace-nowrap px-2.5 py-2 font-mono font-bold text-emerald-800 dark:text-emerald-300" dir="ltr">
-                              {p.entryRef}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-[11px] font-semibold">{p.entryType}</td>
-                            <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px]" dir="ltr">
-                              {p.date ?? "—"}
-                            </td>
-                            <td className="px-2.5 py-2">
-                              <div className="font-semibold text-slate-900 dark:text-slate-100">
-                                <SavedText value={p.accountName} lang={s.lang} kind="name" fallback="—" />
-                              </div>
-                              {p.accountNo && p.accountNo !== "—" ? (
-                                <div className="font-mono text-[10px] text-slate-500" dir="ltr">
-                                  {p.accountNo}
-                                </div>
-                              ) : null}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px]" dir="ltr">
-                              {[p.blNo !== "—" ? p.blNo : "", p.containerNo !== "—" ? p.containerNo : ""]
-                                .filter(Boolean)
-                                .join(" · ") || "—"}
-                            </td>
-                            <td className="px-2.5 py-2 font-bold">{p.goodsName}</td>
-                            <td className="px-2.5 py-2">{p.size}</td>
-                            <td className="px-2.5 py-2">{p.brand}</td>
-                            <td className="px-2.5 py-2">{p.origin}</td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono font-black text-emerald-700 dark:text-emerald-300" dir="ltr">
-                              {fmtQtyPlain(p.qty, p.unit)}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono" dir="ltr">
-                              {fmtNum(p.grossKg)}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono" dir="ltr">
-                              {fmtNum(p.netKg)}
-                            </td>
-                          </tr>
-                        ))
+                        (lotDetail?.purchasedItems ?? []).map((p) => {
+                          const isExpanded = Boolean(expandedPurchaseIds[p.chunkId]);
+                          const cntCount = p.containers?.length ?? 0;
+                          const canOpenDoc = Boolean(p.purchaseBillId && p.sourceKind !== "opening_stock");
+
+                          return (
+                            <Fragment key={p.chunkId}>
+                              <tr className="divide-x divide-slate-200 hover:bg-emerald-50/30 dark:divide-slate-800 dark:hover:bg-slate-800/40">
+                                <td className="whitespace-nowrap px-2.5 py-2">
+                                  <div className="flex items-start gap-1.5">
+                                    <button
+                                      type="button"
+                                      aria-label={s.t("btn_toggle_containers", "Toggle containers")}
+                                      onClick={() =>
+                                        setExpandedPurchaseIds((prev) => ({
+                                          ...prev,
+                                          [p.chunkId]: !prev[p.chunkId],
+                                        }))
+                                      }
+                                      className="mt-0.5 cursor-pointer rounded p-0.5 text-slate-500 hover:bg-emerald-100 hover:text-emerald-800 dark:hover:bg-slate-800"
+                                    >
+                                      {isExpanded ? (
+                                        <ChevronDown className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <ChevronRight className={`h-3.5 w-3.5 ${s.isRtl ? "rotate-180" : ""}`} />
+                                      )}
+                                    </button>
+                                    <div>
+                                      <button
+                                        type="button"
+                                        data-testid={`psj-open-purchase-${p.entryRef}`}
+                                        onClick={() => setSelectedPurchaseModal(p)}
+                                        className="cursor-pointer font-mono font-black text-emerald-800 underline decoration-dotted hover:text-emerald-950 dark:text-emerald-300"
+                                        dir="ltr"
+                                      >
+                                        {p.entryRef}
+                                      </button>
+                                      <div className="text-[10px] font-semibold text-slate-500">{p.entryType}</div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px]" dir="ltr">
+                                  {p.date ?? "—"}
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  {p.purchaseAccountNo && p.purchaseAccountNo !== "—" ? (
+                                    <div className="font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200" dir="ltr">
+                                      {p.purchaseAccountNo}
+                                    </div>
+                                  ) : null}
+                                  <div className="font-semibold text-slate-700 dark:text-slate-300">
+                                    <SavedText value={p.purchaseAccountName} lang={s.lang} kind="name" fallback="—" />
+                                  </div>
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                    <SavedText value={p.supplierName} lang={s.lang} kind="name" fallback="—" />
+                                  </div>
+                                  {p.supplierAccountNo && p.supplierAccountNo !== "—" ? (
+                                    <div className="font-mono text-[10px] text-slate-500" dir="ltr">
+                                      {p.supplierAccountNo}
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 text-[11px]" dir="ltr">
+                                  {p.loadingNo ? (
+                                    <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                      {p.loadingNo}
+                                    </div>
+                                  ) : null}
+                                  {p.blNo && p.blNo !== "—" ? (
+                                    <div className="font-mono text-[10px] text-slate-500">B/L {p.blNo}</div>
+                                  ) : null}
+                                  {cntCount > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedPurchaseIds((prev) => ({
+                                          ...prev,
+                                          [p.chunkId]: !prev[p.chunkId],
+                                        }))
+                                      }
+                                      className="mt-0.5 inline-flex cursor-pointer items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                    >
+                                      {cntCount} {s.t("lss_containers", "containers")}
+                                    </button>
+                                  ) : !p.loadingNo && (!p.blNo || p.blNo === "—") ? (
+                                    <span>—</span>
+                                  ) : null}
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  <div className="font-bold text-slate-900 dark:text-slate-100">{p.goodsName}</div>
+                                  <div className="text-[10px] text-slate-500">
+                                    {[
+                                      p.brand && p.brand !== "—" ? p.brand : "",
+                                      p.size && p.size !== "—" ? p.size : "",
+                                      p.origin && p.origin !== "—" ? p.origin : "",
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ") || "—"}
+                                  </div>
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono font-black text-emerald-700 dark:text-emerald-300" dir="ltr">
+                                  {fmtQtyPlain(p.qty, p.unit, false)}
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono text-[11px]" dir="ltr">
+                                  <div>G: {fmtNum(p.grossKg)}</div>
+                                  <div className="text-slate-500">N: {fmtNum(p.netKg)}</div>
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={!canOpenDoc || Boolean(docBusyKey)}
+                                      onClick={() => void openPurchaseEntryDocument(p, "primary_doc", "purchase_order")}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50/70 px-2 py-1 text-[10px] font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-45 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+                                    >
+                                      <FileText className="h-3 w-3" />
+                                      <span>{s.t("doc_purchase_booking", "Purchase Booking")}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={!canOpenDoc || Boolean(docBusyKey)}
+                                      onClick={() => void openPurchaseEntryDocument(p, "packing_list", "packing_list")}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                    >
+                                      <Package className="h-3 w-3" />
+                                      <span>{s.t("doc_packing_list", "Packing list")}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={!canOpenDoc || Boolean(docBusyKey)}
+                                      onClick={() => void openPurchaseEntryDocument(p, "bill_of_loading")}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-blue-300 bg-blue-50/70 px-2 py-1 text-[10px] font-bold text-blue-900 hover:bg-blue-100 disabled:opacity-45 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200"
+                                    >
+                                      <Ship className="h-3 w-3" />
+                                      <span>{s.t("doc_bill_of_loading", "Bill of Loading")}</span>
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                              {isExpanded && (
+                                <tr>
+                                  <td colSpan={9} className="p-0">
+                                    <PsContainersSubTable
+                                      containers={p.containers}
+                                      isMinus={false}
+                                      tr={(k, fb) => s.t(k, fb)}
+                                    />
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
                 </div>
               </section>
 
-              {/* 2. Sold Items Table (Red) */}
+              {/* 2. Sold Items Table (Red — minus) */}
               <section className="overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-xs dark:border-rose-900/60 dark:bg-slate-900">
                 <div className="flex items-center justify-between bg-rose-700 px-4 py-2.5 text-white">
                   <h2 className="text-xs font-black uppercase tracking-wider">
-                    {s.t("sec_sold_items", "Sold Items")}
+                    {s.t("sec_sold_items_minus", "Sold Items (goods out · minus)")}
                   </h2>
                   <span className="text-[11px] font-bold">
                     {lotDetail?.soldItems.length ?? 0} {s.t("lbl_records", "records")}
                   </span>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] border-collapse text-xs" data-testid="psj-lot-sold-table">
+                  <table className="w-full min-w-[1220px] border-collapse text-xs" data-testid="psj-lot-sold-table">
                     <thead className="border-b border-rose-200 bg-rose-50/80 text-[11px] font-black text-rose-950 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
                       <tr className="divide-x divide-rose-200/80 dark:divide-rose-900/50">
-                        <th className="px-2.5 py-2 text-start">{s.t("col_entry_ref", "Entry Reference")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_entry_type", "Type")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_sales_entry", "Sales Entry")}</th>
                         <th className="px-2.5 py-2 text-start">{s.t("col_date", "Date")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_account", "Account No. / Name")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_bl_container", "B/L · Container")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_goods_name", "Goods Name")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_size", "Size")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_brand", "Brand")}</th>
-                        <th className="px-2.5 py-2 text-start">{s.t("col_origin", "Origin")}</th>
-                        <th className="px-2.5 py-2 text-end">{s.t("lbl_qty", "Qty")}</th>
-                        <th className="px-2.5 py-2 text-end">{s.t("lbl_gross_wt_kg", "Gross Wt (Kg)")}</th>
-                        <th className="px-2.5 py-2 text-end">{s.t("lbl_net_wt_kg", "Net Wt (Kg)")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_customer", "Customer No. / Name")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_notify_party", "Notify Party")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_linked_purchase", "Linked Purchase")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_loading_bl", "Loading / B-L")}</th>
+                        <th className="px-2.5 py-2 text-end">{s.t("col_qty_out", "Qty Out")}</th>
+                        <th className="px-2.5 py-2 text-end">{s.t("col_gross_net_kg", "Gross / Net Kg")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_invoice_type", "Invoice Type")}</th>
+                        <th className="px-2.5 py-2 text-start">{s.t("col_documents", "Documents")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       {(lotDetail?.soldItems ?? []).length === 0 ? (
                         <tr>
-                          <td colSpan={12} className="p-6 text-center text-slate-400">
+                          <td colSpan={10} className="p-6 text-center text-slate-400">
                             {s.t("no_sold_items", "No sales recorded against this lot yet.")}
                           </td>
                         </tr>
                       ) : (
-                        (lotDetail?.soldItems ?? []).map((si) => (
-                          <tr key={si.id} className="divide-x divide-slate-200 hover:bg-rose-50/30 dark:divide-slate-800 dark:hover:bg-slate-800/40">
-                            <td className="whitespace-nowrap px-2.5 py-2 font-mono font-bold text-rose-700 dark:text-rose-300" dir="ltr">
-                              {si.salesBillNo}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-[11px] font-semibold">{si.saleType}</td>
-                            <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px]" dir="ltr">
-                              {si.date ?? "—"}
-                            </td>
-                            <td className="px-2.5 py-2">
-                              <div className="font-semibold text-slate-900 dark:text-slate-100">
-                                <SavedText value={si.accountName} lang={s.lang} kind="name" fallback="—" />
-                              </div>
-                              {si.accountNo && si.accountNo !== "—" ? (
-                                <div className="font-mono text-[10px] text-slate-500" dir="ltr">
-                                  {si.accountNo}
-                                </div>
-                              ) : null}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px]" dir="ltr">
-                              {[si.blNo, si.containerNo].filter(Boolean).join(" · ") || "—"}
-                            </td>
-                            <td className="px-2.5 py-2 font-bold">{si.goodsName}</td>
-                            <td className="px-2.5 py-2">{si.size || "—"}</td>
-                            <td className="px-2.5 py-2">{si.brand || "—"}</td>
-                            <td className="px-2.5 py-2">{si.origin || "—"}</td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono font-black text-rose-700 dark:text-rose-300" dir="ltr">
-                              {fmtQtyPlain(si.qty, si.unit)}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono" dir="ltr">
-                              {fmtNum(si.grossKg)}
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono" dir="ltr">
-                              {fmtNum(si.netKg)}
-                            </td>
-                          </tr>
-                        ))
+                        (lotDetail?.soldItems ?? []).map((si) => {
+                          const isExpanded = Boolean(expandedSaleIds[si.id]);
+                          const cntCount = si.containers?.length ?? 0;
+                          const canOpenDoc = Boolean(si.salesOrderId);
+                          const selectedCode =
+                            si.invoiceTypeCode ||
+                            invoiceTypes.find((t) => t.name === si.invoiceTypeName)?.code ||
+                            invoiceTypes[0]?.code ||
+                            "";
+
+                          return (
+                            <Fragment key={si.id}>
+                              <tr className="divide-x divide-slate-200 hover:bg-rose-50/30 dark:divide-slate-800 dark:hover:bg-slate-800/40">
+                                <td className="whitespace-nowrap px-2.5 py-2">
+                                  <div className="flex items-start gap-1.5">
+                                    <button
+                                      type="button"
+                                      aria-label={s.t("btn_toggle_containers", "Toggle containers")}
+                                      onClick={() =>
+                                        setExpandedSaleIds((prev) => ({
+                                          ...prev,
+                                          [si.id]: !prev[si.id],
+                                        }))
+                                      }
+                                      className="mt-0.5 cursor-pointer rounded p-0.5 text-slate-500 hover:bg-rose-100 hover:text-rose-800 dark:hover:bg-slate-800"
+                                    >
+                                      {isExpanded ? (
+                                        <ChevronDown className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <ChevronRight className={`h-3.5 w-3.5 ${s.isRtl ? "rotate-180" : ""}`} />
+                                      )}
+                                    </button>
+                                    <div>
+                                      <button
+                                        type="button"
+                                        data-testid={`psj-open-sale-${si.salesBillNo}`}
+                                        onClick={() => setSelectedSaleModal(si)}
+                                        className="cursor-pointer font-mono font-black text-rose-700 underline decoration-dotted hover:text-rose-950 dark:text-rose-300"
+                                        dir="ltr"
+                                      >
+                                        {si.salesBillNo}
+                                      </button>
+                                      <div className="text-[10px] font-semibold text-slate-500">{si.saleType}</div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px]" dir="ltr">
+                                  {si.date ?? "—"}
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  {si.accountNo && si.accountNo !== "—" ? (
+                                    <div className="font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200" dir="ltr">
+                                      {si.accountNo}
+                                    </div>
+                                  ) : null}
+                                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                    <SavedText value={si.accountName} lang={s.lang} kind="name" fallback="—" />
+                                  </div>
+                                  {si.customerAddress ? (
+                                    <div className="text-[10px] text-slate-500">{si.customerAddress}</div>
+                                  ) : null}
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  <SavedText value={si.notifyParty || "—"} lang={s.lang} kind="name" fallback="—" />
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2">
+                                  {si.linkedPurchaseNo ? (
+                                    <div>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const target = (lotDetail?.purchasedItems ?? []).find(
+                                            (p) =>
+                                              (si.linkedPurchaseBillId &&
+                                                p.purchaseBillId === si.linkedPurchaseBillId) ||
+                                              p.entryRef === si.linkedPurchaseNo ||
+                                              p.purchaseBillNo === si.linkedPurchaseNo,
+                                          );
+                                          if (target) setSelectedPurchaseModal(target);
+                                        }}
+                                        className="cursor-pointer font-mono font-bold text-emerald-700 underline decoration-dotted hover:text-emerald-950 dark:text-emerald-300"
+                                        dir="ltr"
+                                      >
+                                        {si.linkedPurchaseNo}
+                                      </button>
+                                      {si.linkedPurchaseAccountNo && si.linkedPurchaseAccountNo !== "—" ? (
+                                        <div className="font-mono text-[10px] text-slate-500" dir="ltr">
+                                          {si.linkedPurchaseAccountNo}
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  ) : (
+                                    <span>—</span>
+                                  )}
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 text-[11px]" dir="ltr">
+                                  {si.loadingNo ? (
+                                    <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                      {si.loadingNo}
+                                    </div>
+                                  ) : null}
+                                  {si.blNo && si.blNo !== "—" ? (
+                                    <div className="font-mono text-[10px] text-slate-500">B/L {si.blNo}</div>
+                                  ) : null}
+                                  {cntCount > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedSaleIds((prev) => ({
+                                          ...prev,
+                                          [si.id]: !prev[si.id],
+                                        }))
+                                      }
+                                      className="mt-0.5 inline-flex cursor-pointer items-center rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+                                    >
+                                      {cntCount} {s.t("lss_containers", "containers")}
+                                    </button>
+                                  ) : !si.loadingNo && (!si.blNo || si.blNo === "—") ? (
+                                    <span>—</span>
+                                  ) : null}
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono font-black text-rose-700 dark:text-rose-300" dir="ltr">
+                                  {fmtQtyPlain(si.qty, si.unit, true)}
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2 text-end font-mono text-[11px]" dir="ltr">
+                                  <div>G: {fmtNum(si.grossKg)}</div>
+                                  <div className="text-slate-500">N: {fmtNum(si.netKg)}</div>
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  {invoiceTypes.length > 0 && si.salesOrderId && canEditInvoiceType ? (
+                                    <select
+                                      aria-label={s.t("col_invoice_type", "Invoice Type")}
+                                      data-testid={`psj-invoice-type-${si.salesBillNo}`}
+                                      disabled={savingInvoiceSaleId === si.id}
+                                      value={selectedCode}
+                                      onChange={(e) => void handleInvoiceTypeChange(si, e.target.value)}
+                                      className="h-7 rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                    >
+                                      {invoiceTypes.map((opt) => (
+                                        <option key={opt.id} value={opt.code}>
+                                          {opt.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                                      {si.invoiceTypeName || invoiceTypes[0]?.name || s.t("doc_invoice", "Invoice")}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={!canOpenDoc || Boolean(docBusyKey)}
+                                      onClick={() => void openSaleEntryDocument(si, "primary_doc")}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-rose-300 bg-rose-50/70 px-2 py-1 text-[10px] font-bold text-rose-900 hover:bg-rose-100 disabled:opacity-45 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                                    >
+                                      <FileText className="h-3 w-3" />
+                                      <span>{s.t("doc_invoice", "Invoice")}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={!canOpenDoc || Boolean(docBusyKey)}
+                                      onClick={() => void openSaleEntryDocument(si, "packing_list")}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                    >
+                                      <Package className="h-3 w-3" />
+                                      <span>{s.t("doc_packing_list", "Packing list")}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={!canOpenDoc || Boolean(docBusyKey)}
+                                      onClick={() => void openSaleEntryDocument(si, "bill_of_loading")}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-blue-300 bg-blue-50/70 px-2 py-1 text-[10px] font-bold text-blue-900 hover:bg-blue-100 disabled:opacity-45 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200"
+                                    >
+                                      <Ship className="h-3 w-3" />
+                                      <span>{s.t("doc_bill_of_loading", "Bill of Loading")}</span>
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                              {isExpanded && (
+                                <tr>
+                                  <td colSpan={10} className="p-0">
+                                    <PsContainersSubTable
+                                      containers={si.containers ?? []}
+                                      isMinus={true}
+                                      tr={(k, fb) => s.t(k, fb)}
+                                    />
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -678,6 +1183,68 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
             </div>
           </div>
         ) : null}
+
+        {/* Purchase Entry Detail Modal */}
+        <PsPurchaseEntryDetailModal
+          item={selectedPurchaseModal}
+          lang={s.lang}
+          tr={(k, fb) => s.t(k, fb)}
+          onClose={() => setSelectedPurchaseModal(null)}
+          onOpenSale={(salesBillNo, salesOrderId) => {
+            const found = (lotDetail?.soldItems ?? []).find(
+              (si) => (salesOrderId && si.salesOrderId === salesOrderId) || si.salesBillNo === salesBillNo,
+            );
+            if (found) {
+              setSelectedPurchaseModal(null);
+              setSelectedSaleModal(found);
+            }
+          }}
+          onOpenDocument={(pItem, action, dt) => void openPurchaseEntryDocument(pItem, action, dt)}
+          docBusyKey={docBusyKey}
+        />
+
+        {/* Sales Entry Detail Modal */}
+        <PsSalesEntryDetailModal
+          item={selectedSaleModal}
+          lang={s.lang}
+          tr={(k, fb) => s.t(k, fb)}
+          onClose={() => setSelectedSaleModal(null)}
+          onOpenPurchase={(purchaseBillId, purchaseNo) => {
+            const found = (lotDetail?.purchasedItems ?? []).find(
+              (p) =>
+                (purchaseBillId && p.purchaseBillId === purchaseBillId) ||
+                p.entryRef === purchaseNo ||
+                p.purchaseBillNo === purchaseNo,
+            );
+            if (found) {
+              setSelectedSaleModal(null);
+              setSelectedPurchaseModal(found);
+            }
+          }}
+          onOpenDocument={(sItem, action) => void openSaleEntryDocument(sItem, action)}
+          docBusyKey={docBusyKey}
+        />
+
+        {/* Shared Commercial Document Center (Purchase Booking / Sales Invoice / Packing List / Proforma) */}
+        {tradeDocModal && (
+          <TradeDocumentCenter
+            open={true}
+            onClose={() => setTradeDocModal(null)}
+            txnKind={tradeDocModal.txnKind}
+            source={tradeDocModal.source}
+            record={tradeDocModal.record}
+            scope={tradeDocModal.scope}
+            initialDocType={tradeDocModal.initialDocType}
+          />
+        )}
+
+        {/* Shared Bill of Loading / Loading Slip Viewer (with Containers Table + Customer Update Toggle) */}
+        {loadingSlipModal && (
+          <LoadingSlipViewer
+            data={loadingSlipModal}
+            onClose={() => setLoadingSlipModal(null)}
+          />
+        )}
       </div>
     );
   }
