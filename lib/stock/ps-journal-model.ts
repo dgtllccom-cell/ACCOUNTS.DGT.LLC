@@ -48,6 +48,17 @@ export interface PsAdvancedFilters {
   dateTo?: string;
 }
 
+export interface PsContainerItem {
+  no: number;
+  containerNo: string;
+  seal: string;
+  size: string;
+  qty: number;
+  unit: string;
+  grossKg: number;
+  netKg: number;
+}
+
 export interface PsSaleItem {
   id: string;
   salesOrderId: string | null;
@@ -57,8 +68,22 @@ export interface PsSaleItem {
   date: string | null;
   accountNo: string;
   accountName: string;
+  customerAddress?: string;
+  notifyParty?: string;
+  notifyPartyAddress?: string;
+  linkedPurchaseBillId?: string | null;
+  linkedPurchaseNo?: string;
+  linkedPurchaseAccountNo?: string;
+  linkedPurchaseAccountName?: string;
+  linkedSupplierName?: string;
+  loadingId?: string | null;
+  loadingNo?: string;
   blNo: string;
   containerNo: string;
+  containers?: PsContainerItem[];
+  invoiceTypeCode?: string;
+  invoiceTypeName?: string;
+  invoiceDocType?: string;
   goodsName: string;
   brand: string;
   size: string;
@@ -93,10 +118,16 @@ export interface PsStockChunk {
   lotName: string;
   entryNo?: number;
   hasExplicitLot?: boolean;
+  loadingId?: string | null;
+  loadingNo?: string;
   blNo: string;
   containerNo: string;
+  containers?: PsContainerItem[];
+  purchaseAccountNo?: string;
+  purchaseAccountName?: string;
   supplierAccountNo: string;
   supplierAccountName: string;
+  supplierShipperName?: string;
   goodsId: string | null;
   goodsName: string;
   brand: string;
@@ -183,16 +214,35 @@ export interface PsLotRow {
   status: Exclude<PsStockStatusFilter, "">;
 }
 
+export interface PsPurchasedSoldAllocation {
+  saleId: string;
+  salesOrderId: string | null;
+  salesBillNo: string;
+  customerNo?: string;
+  customerName: string;
+  qty: number;
+  unit: string;
+}
+
 export interface PsPurchasedDetailItem {
   chunkId: string;
+  sourceKind: PsStockChunk["sourceKind"];
+  purchaseBillId: string | null;
   entryRef: string;
   purchaseBillNo: string;
   entryType: string;
   date: string | null;
+  purchaseAccountNo: string;
+  purchaseAccountName: string;
+  supplierAccountNo: string;
+  supplierName: string;
   accountNo: string;
   accountName: string;
+  loadingId: string | null;
+  loadingNo: string;
   blNo: string;
   containerNo: string;
+  containers: PsContainerItem[];
   goodsName: string;
   size: string;
   brand: string;
@@ -203,6 +253,8 @@ export interface PsPurchasedDetailItem {
   netKg: number;
   transferredQty: number;
   adjustedQty: number;
+  soldAllocations: PsPurchasedSoldAllocation[];
+  remainingQty: number;
 }
 
 export interface PsLotDetailView {
@@ -1073,72 +1125,181 @@ export function buildPsLotDetailView(
   const df = detailFilters?.dateFrom;
   const dt = detailFilters?.dateTo;
 
-  const purchasedItems: PsPurchasedDetailItem[] = matching
-    .filter((ch) => ch.sourceKind !== "unlinked_sale")
-    .map((ch) => ({
-      chunkId: ch.chunkId,
-      entryRef: ch.entryRef || ch.purchaseBillNo || "—",
-      purchaseBillNo: ch.purchaseBillNo || "—",
-      entryType: ch.entryTypeLabel,
-      date: ch.purchaseDate,
-      accountNo: ch.supplierAccountNo || "—",
-      accountName: ch.supplierAccountName || "—",
-      blNo: ch.blNo || "—",
-      containerNo: ch.containerNo || "—",
-      goodsName: ch.goodsName || "—",
-      size: ch.size || "—",
-      brand: ch.brand || "—",
-      origin: ch.origin || "—",
-      unit: normalizeStockUnit(ch.unit),
-      qty: ch.purchasedQty,
-      grossKg: ch.purchasedGrossKg,
-      netKg: ch.purchasedNetKg,
-      transferredQty: ch.transferredQty,
-      adjustedQty: ch.adjustedQty,
-    }))
-    .filter((item) => {
-      if (!withinDateRange(item.date, df, dt)) return false;
-      if (!q) return true;
-      return [
-        item.entryRef,
-        item.purchaseBillNo,
-        item.entryType,
-        item.accountNo,
-        item.accountName,
-        item.blNo,
-        item.containerNo,
-        item.goodsName,
-        item.brand,
-        item.size,
-        item.origin,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
-    });
+  // Group purchased chunks by (purchaseBillId + B/L or chunkId) when multiple container loading chunks share one purchase + B/L
+  const groupedPurchases = new Map<string, PsPurchasedDetailItem>();
+  for (const ch of matching) {
+    if (ch.sourceKind === "unlinked_sale") continue;
+    const unit = normalizeStockUnit(ch.unit);
+    const groupKey =
+      ch.sourceKind === "purchase_booking" && ch.purchaseBillId && ch.blNo && ch.blNo !== "—"
+        ? `po:${ch.purchaseBillId}:bl:${ch.blNo.toUpperCase()}:${unit}`
+        : ch.chunkId;
 
-  const soldItems: PsSaleItem[] = matching
-    .flatMap((ch) => ch.sales)
-    .filter((s) => {
-      if (!withinDateRange(s.date, df, dt)) return false;
-      if (!q) return true;
-      return [
-        s.salesBillNo,
-        s.manualBillNo,
-        s.saleType,
-        s.accountNo,
-        s.accountName,
-        s.blNo,
-        s.containerNo,
-        s.goodsName,
-        s.brand,
-        s.size,
-        s.origin,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
-    });
+    const chContainers: PsContainerItem[] =
+      ch.containers && ch.containers.length > 0
+        ? ch.containers
+        : ch.containerNo && ch.containerNo !== "—"
+          ? [
+              {
+                no: 1,
+                containerNo: ch.containerNo,
+                seal: "—",
+                size: "—",
+                qty: ch.purchasedQty,
+                unit,
+                grossKg: ch.purchasedGrossKg,
+                netKg: ch.purchasedNetKg,
+              },
+            ]
+          : [];
+
+    const chAllocs: PsPurchasedSoldAllocation[] = ch.sales.map((s) => ({
+      saleId: s.id,
+      salesOrderId: s.salesOrderId,
+      salesBillNo: s.salesBillNo,
+      customerNo: s.accountNo,
+      customerName: s.accountName,
+      qty: s.qty,
+      unit: normalizeStockUnit(s.unit || unit),
+    }));
+    const chRem = chunkRemainingTotals(ch).qty;
+
+    const existing = groupedPurchases.get(groupKey);
+    if (!existing) {
+      const pAccNo = ch.purchaseAccountNo || ch.supplierAccountNo || "—";
+      const pAccName = ch.purchaseAccountName || ch.supplierAccountName || "—";
+      const supName = ch.supplierShipperName || ch.supplierAccountName || "—";
+      groupedPurchases.set(groupKey, {
+        chunkId: ch.chunkId,
+        sourceKind: ch.sourceKind,
+        purchaseBillId: ch.purchaseBillId,
+        entryRef: ch.entryRef || ch.purchaseBillNo || "—",
+        purchaseBillNo: ch.purchaseBillNo || "—",
+        entryType: ch.entryTypeLabel,
+        date: ch.purchaseDate,
+        purchaseAccountNo: pAccNo,
+        purchaseAccountName: pAccName,
+        supplierAccountNo: ch.supplierAccountNo || "—",
+        supplierName: supName,
+        accountNo: pAccNo !== "—" ? pAccNo : ch.supplierAccountNo || "—",
+        accountName: pAccName !== "—" ? pAccName : supName,
+        loadingId: ch.loadingId ?? null,
+        loadingNo: ch.loadingNo || "",
+        blNo: ch.blNo || "—",
+        containerNo: ch.containerNo || "—",
+        containers: chContainers.map((c, idx) => ({ ...c, no: idx + 1 })),
+        goodsName: ch.goodsName || "—",
+        size: ch.size || "—",
+        brand: ch.brand || "—",
+        origin: ch.origin || "—",
+        unit,
+        qty: ch.purchasedQty,
+        grossKg: ch.purchasedGrossKg,
+        netKg: ch.purchasedNetKg,
+        transferredQty: ch.transferredQty,
+        adjustedQty: ch.adjustedQty,
+        soldAllocations: chAllocs,
+        remainingQty: chRem,
+      });
+    } else {
+      existing.qty = q4(existing.qty + ch.purchasedQty);
+      existing.grossKg = q4(existing.grossKg + ch.purchasedGrossKg);
+      existing.netKg = q4(existing.netKg + ch.purchasedNetKg);
+      existing.transferredQty = q4(existing.transferredQty + ch.transferredQty);
+      existing.adjustedQty = q4(existing.adjustedQty + ch.adjustedQty);
+      existing.remainingQty = q4(existing.remainingQty + chRem);
+      for (const c of chContainers) {
+        existing.containers.push({ ...c, no: existing.containers.length + 1 });
+      }
+      for (const a of chAllocs) {
+        const dup = existing.soldAllocations.find(
+          (x) => (x.salesOrderId && x.salesOrderId === a.salesOrderId) || x.salesBillNo === a.salesBillNo,
+        );
+        if (dup) dup.qty = q4(dup.qty + a.qty);
+        else existing.soldAllocations.push(a);
+      }
+    }
+  }
+
+  const purchasedItems: PsPurchasedDetailItem[] = [...groupedPurchases.values()].filter((item) => {
+    if (!withinDateRange(item.date, df, dt)) return false;
+    if (!q) return true;
+    const contText = item.containers.map((c) => `${c.containerNo} ${c.seal}`).join(" ");
+    return [
+      item.entryRef,
+      item.purchaseBillNo,
+      item.entryType,
+      item.purchaseAccountNo,
+      item.purchaseAccountName,
+      item.supplierName,
+      item.loadingNo,
+      item.blNo,
+      item.containerNo,
+      contText,
+      item.goodsName,
+      item.brand,
+      item.size,
+      item.origin,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
+
+  // Consolidate multiple sales chunks belonging to the same salesOrderId on this lot so container splits don't duplicate the sales row
+  const groupedSales = new Map<string, PsSaleItem>();
+  for (const ch of matching) {
+    for (const s of ch.sales) {
+      const sKey = s.salesOrderId ? `so:${s.salesOrderId}` : s.id;
+      const existing = groupedSales.get(sKey);
+      const linkedNo = s.linkedPurchaseNo || (ch.purchaseBillNo !== "—" ? ch.purchaseBillNo : "");
+      const linkedAccNo = s.linkedPurchaseAccountNo || ch.purchaseAccountNo || ch.supplierAccountNo || "";
+      const linkedAccName = s.linkedPurchaseAccountName || ch.purchaseAccountName || ch.supplierAccountName || "";
+      const linkedSup = s.linkedSupplierName || ch.supplierShipperName || ch.supplierAccountName || "";
+      if (!existing) {
+        groupedSales.set(sKey, {
+          ...s,
+          linkedPurchaseBillId: s.linkedPurchaseBillId ?? ch.purchaseBillId,
+          linkedPurchaseNo: linkedNo,
+          linkedPurchaseAccountNo: linkedAccNo,
+          linkedPurchaseAccountName: linkedAccName,
+          linkedSupplierName: linkedSup,
+          containers: s.containers ? [...s.containers] : [],
+        });
+      } else {
+        existing.qty = q4(existing.qty + s.qty);
+        existing.grossKg = q4(existing.grossKg + s.grossKg);
+        existing.netKg = q4(existing.netKg + s.netKg);
+      }
+    }
+  }
+
+  const soldItems: PsSaleItem[] = [...groupedSales.values()].filter((s) => {
+    if (!withinDateRange(s.date, df, dt)) return false;
+    if (!q) return true;
+    const contText = (s.containers ?? []).map((c) => `${c.containerNo} ${c.seal}`).join(" ");
+    return [
+      s.salesBillNo,
+      s.manualBillNo,
+      s.saleType,
+      s.accountNo,
+      s.accountName,
+      s.notifyParty ?? "",
+      s.linkedPurchaseNo ?? "",
+      s.linkedPurchaseAccountNo ?? "",
+      s.loadingNo ?? "",
+      s.blNo,
+      s.containerNo,
+      contText,
+      s.goodsName,
+      s.brand,
+      s.size,
+      s.origin,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
 
   return {
     lot,
