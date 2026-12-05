@@ -5473,6 +5473,14 @@ export function CashEntryForm({
                 <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.email", "Email")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-[11px] truncate">{session.user.email}</span></div>
               ) : null}
               <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.role", "Role")}</span><span className="font-semibold text-slate-700 dark:text-slate-300">{userRoleLabel}</span></div>
+              {/* Password is never shown: dots only, and the change flow is the existing profile page (prototype r5). */}
+              <div className="flex items-center justify-between gap-2" data-testid="branch-admin-password-row">
+                <span className="text-slate-400 font-medium">{t(lang, "roz2.password", "Password")}</span>
+                <span className="flex items-center gap-2">
+                  <span className="font-black tracking-widest text-slate-700 dark:text-slate-300" aria-hidden="true">••••••••</span>
+                  <a href="/dashboard/settings/profile" className="rounded-md border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-blue-600 hover:bg-blue-50 dark:border-slate-700 dark:text-blue-400">{t(lang, "roz2.change_password", "Change Password")}</a>
+                </span>
+              </div>
             </div>
           </div>
         </div>

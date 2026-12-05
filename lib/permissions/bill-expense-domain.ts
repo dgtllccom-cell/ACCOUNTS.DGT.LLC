@@ -70,3 +70,18 @@ export function modulesForSection(section: ExpenseSection): readonly string[] {
 export function canChooseExpenseSection(session: ErpSession): boolean {
   return Boolean(session.isSuperAdmin) || (!isShippingDomainOnly(session) && !isBusinessDomainOnly(session));
 }
+
+/**
+ * Reopening (voiding the posting of) a transferred expense line, which is the only way to edit or remove it afterwards,
+ * is Super Admin only (owner PDF, Expenses package rule 3). Country / Branch Admin see a locked bill.
+ */
+export function canReopenTransferredExpense(session: Pick<ErpSession, "isSuperAdmin">): boolean {
+  return Boolean(session.isSuperAdmin);
+}
+
+/** Throws a 403 unless the login may reopen a transferred expense line. */
+export function assertCanReopenTransferredExpense(session: Pick<ErpSession, "isSuperAdmin">): void {
+  if (!canReopenTransferredExpense(session)) {
+    throw new ApiClientError("A transferred expense bill is locked. Only a Super Admin can reopen, edit or remove it.", { status: 403, code: "LOCKED_SUPER_ADMIN_ONLY" });
+  }
+}
