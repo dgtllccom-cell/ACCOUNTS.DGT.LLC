@@ -157,6 +157,20 @@ const PRINT_LABELS: Record<string, [string, string, string, string, string]> = {
     "هر مشتری از ارز محلی خود استفاده می‌کند. ستون‌های پایانی نرخ ارز و مبالغ معادل به دلار آمریکا شامل بدهکار، بستانکار و مانده دلاری را نشان می‌دهند.",
     "هر پېرودونکی خپله محلي اسعار کاروي. وروستۍ ستنې د اسعارو نرخ او په امریکایي ډالرو (USD) کې معادلې پیسې لکه ډالر ډیبټ، کریډټ او بیلانس ښیي.",
   ],
+  reporting_basis_desc_local: [
+    "Each customer uses its own local currency. All figures are shown in that currency.",
+    "ہر کسٹمر اپنی مقامی کرنسی استعمال کرتا ہے۔ تمام رقوم اسی کرنسی میں دکھائی گئی ہیں۔",
+    "يستخدم كل عميل عملته المحلية الخاصة. تُعرض جميع المبالغ بهذه العملة.",
+    "هر مشتری از ارز محلی خود استفاده می‌کند. همه مبالغ به همان ارز نمایش داده می‌شوند.",
+    "هر پېرودونکی خپله محلي اسعار کاروي. ټولې پیسې په همدې اسعارو کې ښودل کیږي.",
+  ],
+  portrait_basis_note_local: [
+    "Figures are in the customer's local currency.",
+    "رقوم کسٹمر کی مقامی کرنسی میں ہیں۔",
+    "المبالغ بالعملة المحلية للعميل.",
+    "مبالغ به ارز محلی مشتری هستند.",
+    "پیسې د پېرودونکي په محلي اسعارو دي.",
+  ],
   local_currency_lbl: [
     "Local Currency",
     "مقامی کرنسی",
@@ -273,8 +287,10 @@ function formatRowDate(raw: string | null | undefined, portrait: boolean): strin
 
 export function buildLedgerStatementPrintHtml(
   data: LedgerPrintData,
-  opts: { lang: string; orientation: LedgerPrintOrientation }
+  // showUsd = false (Country / Branch Admin): no exchange-rate or USD columns, no "@ rate" tags and no USD wording.
+  opts: { lang: string; orientation: LedgerPrintOrientation; showUsd?: boolean }
 ): string {
+  const showUsd = opts.showUsd !== false;
   const lang = opts.lang || "en";
   const isRtl = RTL.has(lang);
   const portrait = opts.orientation === "portrait";
@@ -350,7 +366,15 @@ export function buildLedgerStatementPrintHtml(
     { key: "balUsd", label: L("col_bal_usd_short", "Bal. USD"), w: 8.5, cls: "num" },
   ];
 
-  const cols = portrait ? portraitCols : landscapeCols;
+  const USD_COL_KEYS = new Set(["exRate", "drUsd", "crUsd", "balUsd"]);
+  const baseCols = portrait ? portraitCols : landscapeCols;
+  const cols: Col[] = showUsd
+    ? baseCols
+    : (() => {
+        const kept = baseCols.filter((c) => !USD_COL_KEYS.has(c.key));
+        const total = kept.reduce((sum, c) => sum + c.w, 0) || 1;
+        return kept.map((c) => ({ ...c, w: Number(((c.w * 100) / total).toFixed(3)) })); // widths still fill the A4 table
+      })();
   const span = cols.length;
 
   // ── Compute Per-Row USD Equivalent Values & Running USD Balance from Saved Rates Only ──
@@ -445,7 +469,7 @@ export function buildLedgerStatementPrintHtml(
       case "details": {
         const main = `<span class="desc">${esc(l.description || "—")}</span>`;
         const fxTag =
-          foreign(l) && l.usdRate
+          showUsd && foreign(l) && l.usdRate
             ? ` <span class="fx-meta">(${esc(l.currency)} @ ${ltr(l.usdRate)})</span>`
             : "";
         return main + fxTag;
@@ -526,8 +550,8 @@ export function buildLedgerStatementPrintHtml(
 
   const basisMetaHtml = `
         <div class="l-basis-meta">
-          <div class="l-basis-kv"><span class="bk">${esc(L("local_currency_lbl", "Local Currency"))}</span><span class="bv">${esc(L("local_currency_val", ": Per customer (e.g., AED, USD, EUR, etc.)"))}</span></div>
-          <div class="l-basis-kv"><span class="bk">${esc(L("usd_equivalent_lbl", "USD Equivalent"))}</span><span class="bv">${esc(L("usd_equivalent_val", ": Ex. Rate, DR USD, CR USD, Balance USD"))}</span></div>
+          <div class="l-basis-kv"><span class="bk">${esc(L("local_currency_lbl", "Local Currency"))}</span><span class="bv">${esc(showUsd ? L("local_currency_val", ": Per customer (e.g., AED, USD, EUR, etc.)") : L("local_currency_val", ": Per customer (e.g., AED, USD, EUR, etc.)").replace(/USD[,،]?\s*/, ""))}</span></div>
+          ${showUsd ? `<div class="l-basis-kv"><span class="bk">${esc(L("usd_equivalent_lbl", "USD Equivalent"))}</span><span class="bv">${esc(L("usd_equivalent_val", ": Ex. Rate, DR USD, CR USD, Balance USD"))}</span></div>` : ""}
         </div>`;
 
   // ── Top Section HTML: Landscape (Reference Image 1) vs Portrait (Reference Image 2) ──
@@ -571,7 +595,7 @@ export function buildLedgerStatementPrintHtml(
 
   <section class="p-basis-card">
     <div class="p-basis-title">${infoIconSvg}<span>${esc(L("reporting_basis", "REPORTING BASIS"))}</span></div>
-    <div class="p-basis-note">${esc(L("portrait_basis_note", "Local figures use the customer currency; USD columns use saved per-entry rates."))}</div>
+    <div class="p-basis-note">${esc(showUsd ? L("portrait_basis_note", "Local figures use the customer currency; USD columns use saved per-entry rates.") : L("portrait_basis_note_local", "Figures are in the customer's local currency."))}</div>
     ${basisMetaHtml}
   </section>
 `
@@ -620,7 +644,7 @@ export function buildLedgerStatementPrintHtml(
     <div class="l-card">
       <div class="l-card-hdr">${infoIconSvg}<span>${esc(L("reporting_basis", "REPORTING BASIS"))}</span></div>
       <div class="l-basis-body">
-        <p class="l-basis-text">${esc(L("reporting_basis_desc", "Each customer uses its own local currency. The final columns show the exchange rate and the equivalent amounts in USD, including USD Debit, USD Credit, and USD Balance."))}</p>
+        <p class="l-basis-text">${esc(showUsd ? L("reporting_basis_desc", "Each customer uses its own local currency. The final columns show the exchange rate and the equivalent amounts in USD, including USD Debit, USD Credit, and USD Balance.") : L("reporting_basis_desc_local", "Each customer uses its own local currency. All figures are shown in that currency."))}</p>
         ${basisMetaHtml}
       </div>
     </div>

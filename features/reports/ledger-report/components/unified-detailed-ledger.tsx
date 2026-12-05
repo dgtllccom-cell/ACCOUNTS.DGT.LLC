@@ -276,7 +276,7 @@ export function UnifiedDetailedLedgerView() {
 
   const exportCsv = () => {
     if (!calculatedTotals.lines.length) return;
-    const headers = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", "USD Rate", "Debit USD", "Credit USD"];
+    const headers = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])];
     const rows = calculatedTotals.lines.map((line) => [
       line.entryDate?.split("T")[0] || "",
       line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "",
@@ -288,9 +288,7 @@ export function UnifiedDetailedLedgerView() {
       line.debit || 0,
       line.credit || 0,
       line.runningBalance || 0,
-      line.usdRate || 0,
-      line.drUsd || 0,
-      line.crUsd || 0
+      ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
     ]);
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const encodedUri = encodeURI(csvContent);
@@ -380,7 +378,7 @@ export function UnifiedDetailedLedgerView() {
 
   /** Print = the shared A4 preview (orientation / language switch, "Page x of N", Print and Download PDF); PDF = the same document rendered straight to a file. */
   async function deliverStatement(data: LedgerPrintData, orientation: LedgerPrintOrientation, mode: "print" | "pdf") {
-    const build = (l: string, o: LedgerPrintOrientation) => buildLedgerStatementPrintHtml(data, { lang: l, orientation: o });
+    const build = (l: string, o: LedgerPrintOrientation) => buildLedgerStatementPrintHtml(data, { lang: l, orientation: o, showUsd });
     const title = `${tr("Detailed Ledger Statement")} - ${data.account.name}`;
     if (mode === "print") {
       printStore.openPrint(build(lang, orientation), title, { lang, rebuild: ({ lang: l, orientation: o }) => build(l, o) });
