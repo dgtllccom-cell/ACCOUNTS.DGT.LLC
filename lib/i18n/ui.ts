@@ -14825,6 +14825,12 @@ export type UiKey =
   | "c360.pb_validity"
   | "c360.pb_days_left"
   | "c360.pb_expired"
+  | "bexp.hdr_branch_details"
+  | "bexp.hdr_bill_info"
+  | "bexp.hdr_summary"
+  | "bexp.col_lines"
+  | "bexp.add_new_entry"
+  | "bexp.f_add_row"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43511,6 +43517,12 @@ const en: Dict = {
   "c360.pb_validity": "Licence validity",
   "c360.pb_days_left": "days left",
   "c360.pb_expired": "Expired",
+  "bexp.hdr_branch_details": "1. Branch Details",
+  "bexp.hdr_bill_info": "2. Bill Info",
+  "bexp.hdr_summary": "3. Summary",
+  "bexp.col_lines": "Entries",
+  "bexp.add_new_entry": "Add New Entry",
+  "bexp.f_add_row": "Add Row",
 };
 
 const ur: Dict = {
@@ -72163,6 +72175,12 @@ const ur: Dict = {
   "c360.pb_validity": "لائسنس کی میعاد",
   "c360.pb_days_left": "دن باقی",
   "c360.pb_expired": "میعاد ختم",
+  "bexp.hdr_branch_details": "1. برانچ کی تفصیل",
+  "bexp.hdr_bill_info": "2. بل کی معلومات",
+  "bexp.hdr_summary": "3. خلاصہ",
+  "bexp.col_lines": "اندراجات",
+  "bexp.add_new_entry": "نیا اندراج شامل کریں",
+  "bexp.f_add_row": "قطار شامل کریں",
 };
 
 const ar: Dict = {
@@ -100816,6 +100834,12 @@ const ar: Dict = {
   "c360.pb_validity": "صلاحية الرخصة",
   "c360.pb_days_left": "يوم متبقٍ",
   "c360.pb_expired": "منتهية",
+  "bexp.hdr_branch_details": "1. تفاصيل الفرع",
+  "bexp.hdr_bill_info": "2. معلومات الفاتورة",
+  "bexp.hdr_summary": "3. الملخص",
+  "bexp.col_lines": "القيود",
+  "bexp.add_new_entry": "إضافة قيد جديد",
+  "bexp.f_add_row": "إضافة صف",
 };
 
 const fa: Dict = {
@@ -129468,6 +129492,12 @@ const fa: Dict = {
   "c360.pb_validity": "اعتبار مجوز",
   "c360.pb_days_left": "روز باقی‌مانده",
   "c360.pb_expired": "منقضی شده",
+  "bexp.hdr_branch_details": "1. جزئیات شعبه",
+  "bexp.hdr_bill_info": "2. اطلاعات صورتحساب",
+  "bexp.hdr_summary": "3. خلاصه",
+  "bexp.col_lines": "ورودی‌ها",
+  "bexp.add_new_entry": "افزودن ورودی جدید",
+  "bexp.f_add_row": "افزودن ردیف",
 };
 
 const ps: Dict = {
@@ -158127,6 +158157,12 @@ const ps: Dict = {
   "c360.pb_validity": "د جواز اعتبار",
   "c360.pb_days_left": "ورځې پاتې",
   "c360.pb_expired": "پای ته رسېدلی",
+  "bexp.hdr_branch_details": "1. د څانګې جزئيات",
+  "bexp.hdr_bill_info": "2. د بل معلومات",
+  "bexp.hdr_summary": "3. لنډیز",
+  "bexp.col_lines": "درجونه",
+  "bexp.add_new_entry": "نوی درج اضافه کړئ",
+  "bexp.f_add_row": "قطار اضافه کړئ",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

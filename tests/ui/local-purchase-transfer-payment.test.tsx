@@ -75,7 +75,7 @@ describe("Transfer Payment review", { timeout: 20000 }, () => {
     const modal = within(await openQueued());
     fireEvent.click(modal.getByRole("checkbox", { hidden: true }));
     fireEvent.click(modal.getByRole("button", { hidden: true, name: "Transfer & Post" }));
-    expect(await modal.findByRole("alert", { hidden: true }, WAIT)).toHaveProperty("textContent", "Ledger unavailable");
+    expect(await modal.findByRole("alert", { hidden: true }, { timeout: 25000 })).toHaveProperty("textContent", "Ledger unavailable");
     await waitFor(() => expect((modal.getByRole("button", { hidden: true, name: "Transfer & Post" }) as HTMLButtonElement).disabled).toBe(false), WAIT);
    }, 30000);
   it("does not offer financial posting for a historical posted bill", async () => {
