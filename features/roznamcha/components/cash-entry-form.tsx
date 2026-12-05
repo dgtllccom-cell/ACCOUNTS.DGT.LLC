@@ -1538,6 +1538,24 @@ export function CashEntryForm({
     setEntryDate(nextStr);
   };
 
+  /** The one Roznamcha date control (calendar, Previous / Next day, Today, Day | From – To), used in the header and in the Serial & Date card. */
+  const renderDateNav = () => (
+    <RoznamchaDateNav
+      lang={lang}
+      mode={tableDateMode}
+      day={tableDate || entryDate}
+      from={tableFromDate}
+      to={tableToDate}
+      onDay={(iso) => { setTableDateMode("day"); setTableDate(iso); setEntryDate(iso); }}
+      onRange={(f, t2) => { setTableFromDate(f); setTableToDate(t2); }}
+      onMode={(m) => {
+        setTableDateMode(m);
+        if (m === "day") { const d = tableDate || entryDate || todayIso(); setTableDate(d); setEntryDate(d); }
+        else if (!tableFromDate || !tableToDate) { const d = tableDate || entryDate || todayIso(); setTableFromDate(d); setTableToDate(d); }
+      }}
+    />
+  );
+
   const setTableDatePreset = (preset: "today" | "yesterday" | "this_week" | "this_month" | "last_30_days") => {
     const now = new Date();
     const yyyy = now.getFullYear();
@@ -3442,20 +3460,7 @@ export function CashEntryForm({
       <RoznamchaReportsDropdown lang={lang} />
 
       {/* 2. Date: calendar, Previous / Next day, Today and From – To (all three Roznamcha views share this control) */}
-      <RoznamchaDateNav
-        lang={lang}
-        mode={tableDateMode}
-        day={tableDate || entryDate}
-        from={tableFromDate}
-        to={tableToDate}
-        onDay={(iso) => { setTableDateMode("day"); setTableDate(iso); setEntryDate(iso); }}
-        onRange={(f, t2) => { setTableFromDate(f); setTableToDate(t2); }}
-        onMode={(m) => {
-          setTableDateMode(m);
-          if (m === "day") { const d = tableDate || entryDate || todayIso(); setTableDate(d); setEntryDate(d); }
-          else if (!tableFromDate || !tableToDate) { const d = tableDate || entryDate || todayIso(); setTableFromDate(d); setTableToDate(d); }
-        }}
-      />
+      {renderDateNav()}
 
       {/* 3. Serial Info */}
       <div className="relative inline-block">
@@ -5187,23 +5192,7 @@ export function CashEntryForm({
                 <Calendar className="h-3.5 w-3.5 text-slate-500" />
                 <span>{tr("cj.selectedDate", "Selected Date")}</span>
               </span>
-              <label className="relative inline-flex items-center gap-1 font-extrabold text-slate-900 dark:text-white cursor-pointer hover:text-blue-600">
-                <span>{formatDisplayDateShort(tableDateMode === "day" ? (tableDate || entryDate) : entryDate)}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                <input
-                  type="date"
-                  value={tableDateMode === "day" ? (tableDate || entryDate) : entryDate}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val) {
-                      setTableDateMode("day");
-                      setTableDate(val);
-                      setEntryDate(val);
-                    }
-                  }}
-                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                />
-              </label>
+              {renderDateNav()}
             </div>
           </div>
 
