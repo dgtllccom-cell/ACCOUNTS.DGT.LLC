@@ -30,7 +30,7 @@ import { translateValue } from "@/lib/i18n/table-values";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import { canViewSalesFx } from "@/lib/sales/fx-visibility";
-import { loadSaleInvoiceTypes } from "@/app/api/erp/settings/sale-invoice-types/route";
+import { loadSaleInvoiceTypes } from "@/lib/services/sale-invoice-types";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import { proportional, treatmentFigures, treatmentSplit } from "@/lib/stock-balance/model";
 import { allocateLoadings, EPS, extractPoGoodsLines, parseJsonish, q4, type LoadingFact } from "@/lib/stock-journal/model";

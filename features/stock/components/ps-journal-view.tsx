@@ -30,7 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch, apiGet } from "@/lib/api/client";
-import type { SaleInvoiceTypeRow } from "@/app/api/erp/settings/sale-invoice-types/route";
+import type { SaleInvoiceTypeRow } from "@/lib/services/sale-invoice-types";
 import { SavedText } from "@/components/i18n/saved-text";
 import { LoadingSlipViewer, type LoadingSlipData } from "@/components/reports/loading-slip-viewer";
 import { StockSummaryCard, UnitQtyChips } from "@/components/reports/stock-summary-card";
