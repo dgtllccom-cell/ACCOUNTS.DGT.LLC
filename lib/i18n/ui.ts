@@ -955,6 +955,10 @@ export type UiKey =
   | "roz2.branch_code"
   | "roz2.branch_currency"
   | "roz2.user_details"
+  | "rozdate.prev_day"
+  | "rozdate.next_day"
+  | "rozdate.day_mode"
+  | "rozdate.range_mode"
   | "lgdet.debit_only"
   | "lgdet.credit_only"
   | "lgdet.export_excel"
@@ -21323,6 +21327,10 @@ const en: Dict = {
   "roz2.branch_code": "Branch Code",
   "roz2.branch_currency": "Branch Currency",
   "roz2.user_details": "User Details",
+  "rozdate.prev_day": "Previous day",
+  "rozdate.next_day": "Next day",
+  "rozdate.day_mode": "Day",
+  "rozdate.range_mode": "From – To",
   "lgdet.debit_only": "Debit only",
   "lgdet.credit_only": "Credit only",
   "lgdet.export_excel": "Export Excel",
@@ -50184,6 +50192,10 @@ const ur: Dict = {
   "roz2.branch_code": "برانچ کوڈ",
   "roz2.branch_currency": "برانچ کرنسی",
   "roz2.user_details": "یوزر کی تفصیل",
+  "rozdate.prev_day": "پچھلا دن",
+  "rozdate.next_day": "اگلا دن",
+  "rozdate.day_mode": "دن",
+  "rozdate.range_mode": "سے – تک",
   "lgdet.debit_only": "صرف ڈیبٹ",
   "lgdet.credit_only": "صرف کریڈٹ",
   "lgdet.export_excel": "ایکسل میں ایکسپورٹ",
@@ -78766,6 +78778,10 @@ const ar: Dict = {
   "roz2.branch_code": "رمز الفرع",
   "roz2.branch_currency": "عملة الفرع",
   "roz2.user_details": "تفاصيل المستخدم",
+  "rozdate.prev_day": "اليوم السابق",
+  "rozdate.next_day": "اليوم التالي",
+  "rozdate.day_mode": "يوم",
+  "rozdate.range_mode": "من – إلى",
   "lgdet.debit_only": "المدين فقط",
   "lgdet.credit_only": "الدائن فقط",
   "lgdet.export_excel": "تصدير إلى Excel",
@@ -107338,6 +107354,10 @@ const fa: Dict = {
   "roz2.branch_code": "کد شعبه",
   "roz2.branch_currency": "ارز شعبه",
   "roz2.user_details": "جزئیات کاربر",
+  "rozdate.prev_day": "روز قبل",
+  "rozdate.next_day": "روز بعد",
+  "rozdate.day_mode": "روز",
+  "rozdate.range_mode": "از – تا",
   "lgdet.debit_only": "فقط بدهکار",
   "lgdet.credit_only": "فقط بستانکار",
   "lgdet.export_excel": "خروجی اکسل",
@@ -135948,6 +135968,10 @@ const ps: Dict = {
   "roz2.branch_code": "د څانګې کوډ",
   "roz2.branch_currency": "د څانګې اسعارو",
   "roz2.user_details": "د کاروونکي جزئيات",
+  "rozdate.prev_day": "تیره ورځ",
+  "rozdate.next_day": "بله ورځ",
+  "rozdate.day_mode": "ورځ",
+  "rozdate.range_mode": "له – تر",
   "lgdet.debit_only": "یوازې ډیبټ",
   "lgdet.credit_only": "یوازې کریډټ",
   "lgdet.export_excel": "ایکسیل ته صادرول",
