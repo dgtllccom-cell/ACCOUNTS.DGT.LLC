@@ -370,7 +370,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
         creditDays, creditFrom, creditToDate, advancePercent: advancePct, advanceAmount, remainingAmount,
         brokerUsed: brokerYes, broker: brokerYes ? (brokerAcc?.accountName || "") : "",
         brokerAccountNo: brokerYes ? (brokerAcc?.accountCode || "") : "",
-        remarks, billReport, goodsName: items.map((i) => i.name).join(", "),
+        remarks, billReport, billReportRequired: true, goodsName: items.map((i) => i.name).join(", "),
       },
       goodsEntries,
       totals: { grandFinal: totals.grand, grandPrimaryFinal: totals.grand, subtotal: totals.sub, tax: totals.tax, totalNet: totals.netKg, totalGross: totals.grossKg },
