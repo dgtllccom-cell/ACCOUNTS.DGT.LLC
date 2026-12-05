@@ -14856,6 +14856,25 @@ export type UiKey =
   | "c360.pr_form_bank"
   | "c360.pr_form_journal"
   | "c360.pr_form_warehouse"
+  | "csd.wu_subtitle"
+  | "csd.wu_close"
+  | "csd.wu_failed"
+  | "csd.wu_loading"
+  | "csd.wu_times"
+  | "csd.wu_forms"
+  | "csd.wu_branches"
+  | "csd.wu_date"
+  | "csd.wu_form"
+  | "csd.wu_for_whom"
+  | "csd.wu_user"
+  | "csd.wu_branch"
+  | "csd.wu_none"
+  | "csd.party_supplier"
+  | "csd.party_account"
+  | "csd.party_bank_account"
+  | "csd.party_transfer"
+  | "csd.party_warehouse"
+  | "csd.party_customer"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43573,6 +43592,25 @@ const en: Dict = {
   "c360.pr_form_bank": "Bank",
   "c360.pr_form_journal": "Roznamcha / Journal",
   "c360.pr_form_warehouse": "Warehouse",
+  "csd.wu_subtitle": "Where this company is used",
+  "csd.wu_close": "Close",
+  "csd.wu_failed": "Usage could not be loaded.",
+  "csd.wu_loading": "Loading…",
+  "csd.wu_times": "Times used",
+  "csd.wu_forms": "Forms",
+  "csd.wu_branches": "Branches",
+  "csd.wu_date": "Date",
+  "csd.wu_form": "Used in (form)",
+  "csd.wu_for_whom": "For whom",
+  "csd.wu_user": "Done by user",
+  "csd.wu_branch": "Branch",
+  "csd.wu_none": "This company is not used in any form yet.",
+  "csd.party_supplier": "Supplier",
+  "csd.party_account": "Account",
+  "csd.party_bank_account": "Bank Account",
+  "csd.party_transfer": "Transfer",
+  "csd.party_warehouse": "Warehouse",
+  "csd.party_customer": "Customer",
 };
 
 const ur: Dict = {
@@ -72256,6 +72294,25 @@ const ur: Dict = {
   "c360.pr_form_bank": "بینک",
   "c360.pr_form_journal": "روزنامچہ / جرنل",
   "c360.pr_form_warehouse": "گودام",
+  "csd.wu_subtitle": "یہ کمپنی کہاں استعمال ہوئی",
+  "csd.wu_close": "بند کریں",
+  "csd.wu_failed": "استعمال کی تفصیل لوڈ نہیں ہو سکی۔",
+  "csd.wu_loading": "لوڈ ہو رہا ہے…",
+  "csd.wu_times": "کتنی بار استعمال",
+  "csd.wu_forms": "فارمز",
+  "csd.wu_branches": "برانچیں",
+  "csd.wu_date": "تاریخ",
+  "csd.wu_form": "کس فارم میں",
+  "csd.wu_for_whom": "کس کے لیے",
+  "csd.wu_user": "کس صارف نے کیا",
+  "csd.wu_branch": "برانچ",
+  "csd.wu_none": "یہ کمپنی ابھی کسی فارم میں استعمال نہیں ہوئی۔",
+  "csd.party_supplier": "سپلائر",
+  "csd.party_account": "اکاؤنٹ",
+  "csd.party_bank_account": "بینک اکاؤنٹ",
+  "csd.party_transfer": "ٹرانسفر",
+  "csd.party_warehouse": "گودام",
+  "csd.party_customer": "کسٹمر",
 };
 
 const ar: Dict = {
@@ -100940,6 +100997,25 @@ const ar: Dict = {
   "c360.pr_form_bank": "البنك",
   "c360.pr_form_journal": "اليومية",
   "c360.pr_form_warehouse": "المستودع",
+  "csd.wu_subtitle": "أين تُستخدم هذه الشركة",
+  "csd.wu_close": "إغلاق",
+  "csd.wu_failed": "تعذّر تحميل الاستخدام.",
+  "csd.wu_loading": "جارٍ التحميل…",
+  "csd.wu_times": "مرات الاستخدام",
+  "csd.wu_forms": "النماذج",
+  "csd.wu_branches": "الفروع",
+  "csd.wu_date": "التاريخ",
+  "csd.wu_form": "استُخدمت في (النموذج)",
+  "csd.wu_for_whom": "لمن",
+  "csd.wu_user": "بواسطة المستخدم",
+  "csd.wu_branch": "الفرع",
+  "csd.wu_none": "لم تُستخدم هذه الشركة في أي نموذج بعد.",
+  "csd.party_supplier": "المورّد",
+  "csd.party_account": "الحساب",
+  "csd.party_bank_account": "الحساب البنكي",
+  "csd.party_transfer": "تحويل",
+  "csd.party_warehouse": "المستودع",
+  "csd.party_customer": "العميل",
 };
 
 const fa: Dict = {
@@ -129623,6 +129699,25 @@ const fa: Dict = {
   "c360.pr_form_bank": "بانک",
   "c360.pr_form_journal": "روزنامچه / دفتر روزنامه",
   "c360.pr_form_warehouse": "انبار",
+  "csd.wu_subtitle": "این شرکت کجا استفاده شده",
+  "csd.wu_close": "بستن",
+  "csd.wu_failed": "استفاده بارگذاری نشد.",
+  "csd.wu_loading": "در حال بارگذاری…",
+  "csd.wu_times": "دفعات استفاده",
+  "csd.wu_forms": "فرم‌ها",
+  "csd.wu_branches": "شعبه‌ها",
+  "csd.wu_date": "تاریخ",
+  "csd.wu_form": "استفاده در (فرم)",
+  "csd.wu_for_whom": "برای چه کسی",
+  "csd.wu_user": "انجام‌شده توسط کاربر",
+  "csd.wu_branch": "شعبه",
+  "csd.wu_none": "این شرکت هنوز در هیچ فرمی استفاده نشده.",
+  "csd.party_supplier": "تأمین‌کننده",
+  "csd.party_account": "حساب",
+  "csd.party_bank_account": "حساب بانکی",
+  "csd.party_transfer": "انتقال",
+  "csd.party_warehouse": "انبار",
+  "csd.party_customer": "مشتری",
 };
 
 const ps: Dict = {
@@ -158313,6 +158408,25 @@ const ps: Dict = {
   "c360.pr_form_bank": "بانک",
   "c360.pr_form_journal": "روزنامچه / ژورنال",
   "c360.pr_form_warehouse": "ګودام",
+  "csd.wu_subtitle": "دا شرکت چېرته کارول شوی",
+  "csd.wu_close": "بندول",
+  "csd.wu_failed": "کارونه بار نه شوه.",
+  "csd.wu_loading": "بارېږي…",
+  "csd.wu_times": "د کارونې شمېر",
+  "csd.wu_forms": "فورمونه",
+  "csd.wu_branches": "څانګې",
+  "csd.wu_date": "نېټه",
+  "csd.wu_form": "په کوم فورم کې",
+  "csd.wu_for_whom": "د چا لپاره",
+  "csd.wu_user": "د کاروونکي له خوا",
+  "csd.wu_branch": "څانګه",
+  "csd.wu_none": "دا شرکت تر اوسه په هېڅ فورم کې نه دی کارول شوی.",
+  "csd.party_supplier": "عرضه کوونکی",
+  "csd.party_account": "حساب",
+  "csd.party_bank_account": "بانکي حساب",
+  "csd.party_transfer": "لېږد",
+  "csd.party_warehouse": "ګودام",
+  "csd.party_customer": "پېرودونکی",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

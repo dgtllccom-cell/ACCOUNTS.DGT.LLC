@@ -123,3 +123,42 @@ export async function getCompanyDashboard(session: ErpSession): Promise<CompanyD
     return { branches, countries, totals, formTotals, usage };
   });
 }
+
+/** One use of a company (owner brief p.10): no amounts, no entry numbers beyond the record's own name. */
+export type CompanyUse = { date: string | null; form: UsageForm; partyType: string; partyName: string | null; userName: string | null; userRole: string | null; branch: string | null };
+
+/**
+ * Where a company is used — read-only, newest first, at most 500 rows. The caller has already passed
+ * assertCompanyAccess (role scope) for this company.
+ */
+export async function getCompanyUses(companyId: string): Promise<CompanyUse[]> {
+  const rows = await withLocalPg(async (sql) => (await sql`
+    with u as (
+      select created_at, 'purchase'::text form, 'supplier'::text party_type, entry_serial::text party_name, created_by, coalesce(city_branch_id, country_branch_id) branch_id
+        from public.purchase_orders where supplier_company_id = ${companyId}::uuid and deleted_at is null
+      union all select created_at, 'local_purchase', 'supplier', supplier_name, created_by, coalesce(city_branch_id, country_branch_id)
+        from public.local_purchases where company_id = ${companyId}::uuid and deleted_at is null
+      union all select created_at, 'accounts', 'account', name, created_by, coalesce(city_branch_id, country_branch_id)
+        from public.enterprise_accounts where company_id = ${companyId}::uuid and deleted_at is null
+      union all select created_at, 'bank', 'bank_account', bank_name, null::uuid, null::uuid
+        from public.banks where owner_company_id = ${companyId}::uuid and deleted_at is null
+      union all select created_at, 'journal', 'transfer', entry_no::text, null::uuid, branch_id
+        from public.journal_entries where company_id = ${companyId}::uuid and deleted_at is null
+      union all select created_at, 'warehouse', 'warehouse', warehouse_name, created_by, null::uuid
+        from public.warehouses where company_id = ${companyId}::uuid and deleted_at is null
+    )
+    select u.created_at as date, u.form, u.party_type, u.party_name,
+           coalesce(p.full_name, p.user_code) as user_name,
+           (select ura.role from public.user_role_assignments ura where ura.user_id = u.created_by and ura.deleted_at is null order by ura.created_at limit 1) as user_role,
+           coalesce(cb.name, mb.name) as branch
+    from u
+    left join public.profiles p on p.id = u.created_by
+    left join public.city_branches cb on cb.id = u.branch_id
+    left join public.country_branches mb on mb.id = u.branch_id
+    order by u.created_at desc nulls last
+    limit 500`) as any[]);
+  return (rows ?? []).map((r) => ({
+    date: r.date ? new Date(r.date).toISOString().slice(0, 10) : null, form: r.form, partyType: r.party_type, partyName: r.party_name ?? null,
+    userName: r.user_name ?? null, userRole: r.user_role ?? null, branch: r.branch ?? null,
+  }));
+}
