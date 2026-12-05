@@ -13,7 +13,6 @@ import {
   Building2,
   CalendarDays,
   ChevronDown,
-  ChevronLeft,
   Download,
   FileText,
   Menu,
@@ -88,6 +87,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { RoznamchaDateNav } from "@/features/roznamcha/components/roznamcha-date-nav";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { LocationBackdrop } from "@/components/location-backdrop";
 import { VoiceFormFill } from "@/components/voice-form-fill";
@@ -257,14 +257,6 @@ type LatestRateResponse = {
 
 type CashEntryScopeMode = "auto" | "super_admin" | "country" | "branch";
 type CashEntryViewScope = Exclude<CashEntryScopeMode, "auto">;
-
-/** Shift an ISO yyyy-mm-dd date by whole days (local calendar, no timezone drift). */
-function shiftIsoDay(iso: string, days: number) {
-  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  dt.setDate(dt.getDate() + days);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-}
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -1545,6 +1537,24 @@ export function CashEntryForm({
     setTableDate(nextStr);
     setEntryDate(nextStr);
   };
+
+  /** The one Roznamcha date control (calendar, Previous / Next day, Today, Day | From – To), used in the header and in the Serial & Date card. */
+  const renderDateNav = () => (
+    <RoznamchaDateNav
+      lang={lang}
+      mode={tableDateMode}
+      day={tableDate || entryDate}
+      from={tableFromDate}
+      to={tableToDate}
+      onDay={(iso) => { setTableDateMode("day"); setTableDate(iso); setEntryDate(iso); }}
+      onRange={(f, t2) => { setTableFromDate(f); setTableToDate(t2); }}
+      onMode={(m) => {
+        setTableDateMode(m);
+        if (m === "day") { const d = tableDate || entryDate || todayIso(); setTableDate(d); setEntryDate(d); }
+        else if (!tableFromDate || !tableToDate) { const d = tableDate || entryDate || todayIso(); setTableFromDate(d); setTableToDate(d); }
+      }}
+    />
+  );
 
   const setTableDatePreset = (preset: "today" | "yesterday" | "this_week" | "this_month" | "last_30_days") => {
     const now = new Date();
@@ -3449,57 +3459,8 @@ export function CashEntryForm({
       {/* 1. General Roznamcha Reports */}
       <RoznamchaReportsDropdown lang={lang} />
 
-      {/* 2. Date navigation: Previous day · calendar · Next day · Today (view and post on any past date) */}
-      <button
-        type="button"
-        data-testid="roz-prev-day"
-        onClick={() => { const v = shiftIsoDay((tableDateMode === "day" ? (tableDate || entryDate) : entryDate) || todayIso(), -1); setTableDateMode("day"); setTableDate(v); setEntryDate(v); }}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 shadow-2xs"
-        title={tr("cj.prevDate", "Previous Date")}
-        aria-label={tr("cj.prevDate", "Previous Date")}
-      >
-        <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
-      </button>
-      <label className="relative inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition shadow-2xs">
-        <Calendar className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-        <span className="whitespace-nowrap">{formatDisplayDateWithDay(tableDateMode === "day" ? (tableDate || entryDate) : entryDate)}</span>
-        <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />
-        <input
-          type="date"
-          value={tableDateMode === "day" ? (tableDate || entryDate) : entryDate}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (val) {
-              setTableDateMode("day");
-              setTableDate(val);
-              setEntryDate(val);
-            }
-          }}
-          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-          aria-label={t(lang, "common.date", "Date")}
-        />
-      </label>
-      <button
-        type="button"
-        data-testid="roz-next-day"
-        disabled={((tableDateMode === "day" ? (tableDate || entryDate) : entryDate) || todayIso()) >= todayIso()}
-        onClick={() => { const v = shiftIsoDay((tableDateMode === "day" ? (tableDate || entryDate) : entryDate) || todayIso(), 1); setTableDateMode("day"); setTableDate(v); setEntryDate(v); }}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 shadow-2xs"
-        title={tr("cj.nextDate", "Next Date")}
-        aria-label={tr("cj.nextDate", "Next Date")}
-      >
-        <ChevronRight className="h-4 w-4 rtl:rotate-180" />
-      </button>
-      {((tableDateMode === "day" ? (tableDate || entryDate) : entryDate) || todayIso()) !== todayIso() && (
-        <button
-          type="button"
-          data-testid="roz-today"
-          onClick={() => { const v = todayIso(); setTableDateMode("day"); setTableDate(v); setEntryDate(v); }}
-          className="inline-flex h-8 items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 shadow-2xs"
-        >
-          {tr("cj.today", "Today")}
-        </button>
-      )}
+      {/* 2. Date: calendar, Previous / Next day, Today and From – To (all three Roznamcha views share this control) */}
+      {renderDateNav()}
 
       {/* 3. Serial Info */}
       <div className="relative inline-block">
@@ -5231,23 +5192,7 @@ export function CashEntryForm({
                 <Calendar className="h-3.5 w-3.5 text-slate-500" />
                 <span>{tr("cj.selectedDate", "Selected Date")}</span>
               </span>
-              <label className="relative inline-flex items-center gap-1 font-extrabold text-slate-900 dark:text-white cursor-pointer hover:text-blue-600">
-                <span>{formatDisplayDateShort(tableDateMode === "day" ? (tableDate || entryDate) : entryDate)}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                <input
-                  type="date"
-                  value={tableDateMode === "day" ? (tableDate || entryDate) : entryDate}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val) {
-                      setTableDateMode("day");
-                      setTableDate(val);
-                      setEntryDate(val);
-                    }
-                  }}
-                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                />
-              </label>
+              {renderDateNav()}
             </div>
           </div>
 
@@ -6870,35 +6815,6 @@ export function CashEntryForm({
             </h3>
           </div>
 
-          {tableDateMode === "range" && (
-            <div className="flex items-center gap-2">
-              <ErpDatePicker
-                mode="range"
-                size="sm"
-                lang={lang}
-                value={{
-                  from: tableFromDate || null,
-                  to: tableToDate || null,
-                }}
-                onApply={(val) => {
-                  setTableFromDate(val.from ?? "");
-                  setTableToDate(val.to ?? "");
-                }}
-                applyLabel="update"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setTableDateMode("day");
-                  setTableDate(todayIso());
-                  setEntryDate(todayIso());
-                }}
-                className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
-              >
-                {t(lang, "roz.today", "Today")}
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Table Header Bar: Clean title & entry count */}

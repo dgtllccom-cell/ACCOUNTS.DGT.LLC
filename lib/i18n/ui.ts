@@ -955,6 +955,10 @@ export type UiKey =
   | "roz2.branch_code"
   | "roz2.branch_currency"
   | "roz2.user_details"
+  | "rozdate.prev_day"
+  | "rozdate.next_day"
+  | "rozdate.day_mode"
+  | "rozdate.range_mode"
   | "lgdet.debit_only"
   | "lgdet.credit_only"
   | "lgdet.export_excel"
@@ -14821,9 +14825,6 @@ export type UiKey =
   | "c360.pb_validity"
   | "c360.pb_days_left"
   | "c360.pb_expired"
-  | "cj.prevDate"
-  | "cj.nextDate"
-  | "cj.today"
   | "bexp.hdr_branch_details"
   | "bexp.hdr_bill_info"
   | "bexp.hdr_summary"
@@ -21332,6 +21333,10 @@ const en: Dict = {
   "roz2.branch_code": "Branch Code",
   "roz2.branch_currency": "Branch Currency",
   "roz2.user_details": "User Details",
+  "rozdate.prev_day": "Previous day",
+  "rozdate.next_day": "Next day",
+  "rozdate.day_mode": "Day",
+  "rozdate.range_mode": "From – To",
   "lgdet.debit_only": "Debit only",
   "lgdet.credit_only": "Credit only",
   "lgdet.export_excel": "Export Excel",
@@ -43512,9 +43517,6 @@ const en: Dict = {
   "c360.pb_validity": "Licence validity",
   "c360.pb_days_left": "days left",
   "c360.pb_expired": "Expired",
-  "cj.prevDate": "Previous Date",
-  "cj.nextDate": "Next Date",
-  "cj.today": "Today",
   "bexp.hdr_branch_details": "1. Branch Details",
   "bexp.hdr_bill_info": "2. Bill Info",
   "bexp.hdr_summary": "3. Summary",
@@ -50202,6 +50204,10 @@ const ur: Dict = {
   "roz2.branch_code": "برانچ کوڈ",
   "roz2.branch_currency": "برانچ کرنسی",
   "roz2.user_details": "یوزر کی تفصیل",
+  "rozdate.prev_day": "پچھلا دن",
+  "rozdate.next_day": "اگلا دن",
+  "rozdate.day_mode": "دن",
+  "rozdate.range_mode": "سے – تک",
   "lgdet.debit_only": "صرف ڈیبٹ",
   "lgdet.credit_only": "صرف کریڈٹ",
   "lgdet.export_excel": "ایکسل میں ایکسپورٹ",
@@ -72169,9 +72175,6 @@ const ur: Dict = {
   "c360.pb_validity": "لائسنس کی میعاد",
   "c360.pb_days_left": "دن باقی",
   "c360.pb_expired": "میعاد ختم",
-  "cj.prevDate": "پچھلی تاریخ",
-  "cj.nextDate": "اگلی تاریخ",
-  "cj.today": "آج",
   "bexp.hdr_branch_details": "1. برانچ کی تفصیل",
   "bexp.hdr_bill_info": "2. بل کی معلومات",
   "bexp.hdr_summary": "3. خلاصہ",
@@ -78793,6 +78796,10 @@ const ar: Dict = {
   "roz2.branch_code": "رمز الفرع",
   "roz2.branch_currency": "عملة الفرع",
   "roz2.user_details": "تفاصيل المستخدم",
+  "rozdate.prev_day": "اليوم السابق",
+  "rozdate.next_day": "اليوم التالي",
+  "rozdate.day_mode": "يوم",
+  "rozdate.range_mode": "من – إلى",
   "lgdet.debit_only": "المدين فقط",
   "lgdet.credit_only": "الدائن فقط",
   "lgdet.export_excel": "تصدير إلى Excel",
@@ -100827,9 +100834,6 @@ const ar: Dict = {
   "c360.pb_validity": "صلاحية الرخصة",
   "c360.pb_days_left": "يوم متبقٍ",
   "c360.pb_expired": "منتهية",
-  "cj.prevDate": "التاريخ السابق",
-  "cj.nextDate": "التاريخ التالي",
-  "cj.today": "اليوم",
   "bexp.hdr_branch_details": "1. تفاصيل الفرع",
   "bexp.hdr_bill_info": "2. معلومات الفاتورة",
   "bexp.hdr_summary": "3. الملخص",
@@ -107374,6 +107378,10 @@ const fa: Dict = {
   "roz2.branch_code": "کد شعبه",
   "roz2.branch_currency": "ارز شعبه",
   "roz2.user_details": "جزئیات کاربر",
+  "rozdate.prev_day": "روز قبل",
+  "rozdate.next_day": "روز بعد",
+  "rozdate.day_mode": "روز",
+  "rozdate.range_mode": "از – تا",
   "lgdet.debit_only": "فقط بدهکار",
   "lgdet.credit_only": "فقط بستانکار",
   "lgdet.export_excel": "خروجی اکسل",
@@ -129484,9 +129492,6 @@ const fa: Dict = {
   "c360.pb_validity": "اعتبار مجوز",
   "c360.pb_days_left": "روز باقی‌مانده",
   "c360.pb_expired": "منقضی شده",
-  "cj.prevDate": "تاریخ قبلی",
-  "cj.nextDate": "تاریخ بعدی",
-  "cj.today": "امروز",
   "bexp.hdr_branch_details": "1. جزئیات شعبه",
   "bexp.hdr_bill_info": "2. اطلاعات صورتحساب",
   "bexp.hdr_summary": "3. خلاصه",
@@ -135993,6 +135998,10 @@ const ps: Dict = {
   "roz2.branch_code": "د څانګې کوډ",
   "roz2.branch_currency": "د څانګې اسعارو",
   "roz2.user_details": "د کاروونکي جزئيات",
+  "rozdate.prev_day": "تیره ورځ",
+  "rozdate.next_day": "بله ورځ",
+  "rozdate.day_mode": "ورځ",
+  "rozdate.range_mode": "له – تر",
   "lgdet.debit_only": "یوازې ډیبټ",
   "lgdet.credit_only": "یوازې کریډټ",
   "lgdet.export_excel": "ایکسیل ته صادرول",
@@ -158148,9 +158157,6 @@ const ps: Dict = {
   "c360.pb_validity": "د جواز اعتبار",
   "c360.pb_days_left": "ورځې پاتې",
   "c360.pb_expired": "پای ته رسېدلی",
-  "cj.prevDate": "مخکینۍ نېټه",
-  "cj.nextDate": "راتلونکې نېټه",
-  "cj.today": "نن",
   "bexp.hdr_branch_details": "1. د څانګې جزئيات",
   "bexp.hdr_bill_info": "2. د بل معلومات",
   "bexp.hdr_summary": "3. لنډیز",
