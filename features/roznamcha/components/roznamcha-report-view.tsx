@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { RoznamchaDayStep } from "@/features/roznamcha/components/roznamcha-date-nav";
 import { ReportPageHeader } from "@/components/reports/report-page-header";
 import { ReportTd, ReportTh } from "@/components/reports/report-primitives";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -596,16 +597,20 @@ export function RoznamchaReportView({
             <div className="grid gap-3 xl:grid-cols-[minmax(240px,1fr)_220px_220px_260px_minmax(240px,1fr)_auto] xl:items-end">
               <div className="space-y-1">
                 <Label className="text-[11px] text-muted-foreground">{t(lang, "datepick.date_range", "Date Range")}</Label>
-                <ErpDatePicker
-                  mode="range"
-                  lang={effectiveLang}
-                  size="sm"
-                  value={{ from: fromDate || null, to: toDate || null }}
-                  onApply={(v) => {
-                    setFromDate(v.from ?? monthStartIso());
-                    setToDate(v.to ?? todayIso());
-                  }}
-                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <ErpDatePicker
+                    mode="range"
+                    lang={effectiveLang}
+                    size="sm"
+                    value={{ from: fromDate || null, to: toDate || null }}
+                    onApply={(v) => {
+                      setFromDate(v.from ?? monthStartIso());
+                      setToDate(v.to ?? todayIso());
+                    }}
+                  />
+                  {/* Previous / Next day and Today: jump the report to one day (From = To) */}
+                  <RoznamchaDayStep lang={effectiveLang} day={toDate || fromDate} onDay={(iso) => { setFromDate(iso); setToDate(iso); }} />
+                </div>
               </div>
               <SearchSelect
                 label={t(lang, "roz.country")}
