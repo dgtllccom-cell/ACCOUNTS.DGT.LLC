@@ -282,6 +282,8 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   ...Object.fromEntries(Object.entries(EXTRA_ROUTE_PERMISSIONS).filter(([k]) => !(k in BASE_ROUTE_PERMISSION_MAP)))
 };
 
+export const SHARED_LOCATION_ROUTES: readonly string[] = ["/dashboard/settings/locations", "/dashboard/settings/ports"];
+
 /** Pages every authenticated login may open (their own data / generic shells). */
 export const SHARED_ROUTES: readonly string[] = [
   "/dashboard", "/dashboard/search", "/dashboard/settings/profile", "/dashboard/general-office/my-profile", "/dashboard/walkthrough-video", "/dashboard/user-tasks"
@@ -378,6 +380,9 @@ export function isDefaultDenyLogin(roles: readonly string[] | null | undefined):
 export function evaluateRouteAccess(input: RouteAccessInput): RouteDecision {
   const path = input.pathname.split("?")[0].replace(/\/+$/, "") || "/dashboard";
   const permSet = new Set<string>([...(input.permissions ?? []), ...(input.roles ?? [])]);
+  if (matchesPrefix(path, "/dashboard/ledger/super-admin") && !input.roles?.includes("super_admin")) {
+    return { allowed: false, reason: "no_permission" };
+  }
   if (permSet.has("super_admin")) return { allowed: true, reason: "super" };
   if (isClearingMenu(input) && !clearingMenuAllowsPath(path)) return { allowed: false, reason: "no_permission" };
   if (isTruckTrial(input) && !truckTrialAllowsPath(path)) return { allowed: false, reason: "no_permission" };
@@ -409,7 +414,7 @@ export function evaluateRouteAccess(input: RouteAccessInput): RouteDecision {
   if (strict && !strictUserManager && FINANCIAL_ROUTE_PREFIXES.some((p) => matchesPrefix(path, p))) return { allowed: false, reason: "financial_denied" };
   if (input.canViewFinancials === false && AMOUNT_ROUTE_PREFIXES.some((p) => matchesPrefix(path, p))) return { allowed: false, reason: "financial_denied" };
 
-  if (SHARED_ROUTES.includes(path)) return { allowed: true, reason: "shared" };
+  if (SHARED_ROUTES.includes(path) || SHARED_LOCATION_ROUTES.includes(path)) return { allowed: true, reason: "shared" };
 
   const grants = (reqs: string[], routeKey: string) => {
     if (permSet.has("route:" + routeKey) || permSet.has("route:" + path)) return true;
