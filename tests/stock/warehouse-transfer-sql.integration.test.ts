@@ -6,7 +6,7 @@ it("conserves 2,500 cartons through the real warehouse SQL workflow", () => {
   const out = execFileSync(process.execPath, ["scripts/dev/warehouse-goods-transfer-pglite.mjs"], {
     cwd: process.cwd(),
     encoding: "utf8",
-    env: { PATH: process.env.PATH, TZ: "UTC" },
+    env: { PATH: process.env.PATH, NODE_ENV: "test", TZ: "UTC" },
     timeout: 45_000,
   });
   expect(out).toMatch(/PASS: isolated PostgreSQL engine.*2,500 Cartons conserved/);
