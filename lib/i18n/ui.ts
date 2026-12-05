@@ -14805,6 +14805,16 @@ export type UiKey =
   | "cmf.st3_3_sub"
   | "cmf.type_customer_lbl"
   | "cmf.type_internal_lbl"
+  | "c360.pb_type"
+  | "c360.pb_owner"
+  | "c360.pb_branches"
+  | "c360.pb_copy"
+  | "c360.pb_times_used"
+  | "c360.pb_places_used"
+  | "c360.pb_numbers"
+  | "c360.pb_validity"
+  | "c360.pb_days_left"
+  | "c360.pb_expired"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43471,6 +43481,16 @@ const en: Dict = {
   "cmf.st3_3_sub": "Check, then save",
   "cmf.type_customer_lbl": "Customer Company",
   "cmf.type_internal_lbl": "Internal / Branch Company",
+  "c360.pb_type": "Type",
+  "c360.pb_owner": "Owner",
+  "c360.pb_branches": "Branches",
+  "c360.pb_copy": "Copy as message",
+  "c360.pb_times_used": "Times used",
+  "c360.pb_places_used": "Places used",
+  "c360.pb_numbers": "Numbers",
+  "c360.pb_validity": "Licence validity",
+  "c360.pb_days_left": "days left",
+  "c360.pb_expired": "Expired",
 };
 
 const ur: Dict = {
@@ -72103,6 +72123,16 @@ const ur: Dict = {
   "cmf.st3_3_sub": "چیک کریں، پھر محفوظ کریں",
   "cmf.type_customer_lbl": "کسٹمر کمپنی",
   "cmf.type_internal_lbl": "اندرونی / برانچ کمپنی",
+  "c360.pb_type": "قسم",
+  "c360.pb_owner": "مالک",
+  "c360.pb_branches": "برانچیں",
+  "c360.pb_copy": "پیغام کے طور پر کاپی کریں",
+  "c360.pb_times_used": "کتنی بار استعمال ہوئی",
+  "c360.pb_places_used": "استعمال کی جگہیں",
+  "c360.pb_numbers": "نمبرز",
+  "c360.pb_validity": "لائسنس کی میعاد",
+  "c360.pb_days_left": "دن باقی",
+  "c360.pb_expired": "میعاد ختم",
 };
 
 const ar: Dict = {
@@ -100736,6 +100766,16 @@ const ar: Dict = {
   "cmf.st3_3_sub": "تحقق ثم احفظ",
   "cmf.type_customer_lbl": "شركة عميل",
   "cmf.type_internal_lbl": "شركة داخلية / فرع",
+  "c360.pb_type": "النوع",
+  "c360.pb_owner": "المالك",
+  "c360.pb_branches": "الفروع",
+  "c360.pb_copy": "نسخ كرسالة",
+  "c360.pb_times_used": "عدد مرات الاستخدام",
+  "c360.pb_places_used": "أماكن الاستخدام",
+  "c360.pb_numbers": "الأرقام",
+  "c360.pb_validity": "صلاحية الرخصة",
+  "c360.pb_days_left": "يوم متبقٍ",
+  "c360.pb_expired": "منتهية",
 };
 
 const fa: Dict = {
@@ -129368,6 +129408,16 @@ const fa: Dict = {
   "cmf.st3_3_sub": "بررسی، سپس ذخیره",
   "cmf.type_customer_lbl": "شرکت مشتری",
   "cmf.type_internal_lbl": "شرکت داخلی / شعبه",
+  "c360.pb_type": "نوع",
+  "c360.pb_owner": "مالک",
+  "c360.pb_branches": "شعبه‌ها",
+  "c360.pb_copy": "کپی به‌صورت پیام",
+  "c360.pb_times_used": "دفعات استفاده",
+  "c360.pb_places_used": "محل‌های استفاده",
+  "c360.pb_numbers": "شماره‌ها",
+  "c360.pb_validity": "اعتبار مجوز",
+  "c360.pb_days_left": "روز باقی‌مانده",
+  "c360.pb_expired": "منقضی شده",
 };
 
 const ps: Dict = {
@@ -158007,6 +158057,16 @@ const ps: Dict = {
   "cmf.st3_3_sub": "وګورئ، بیا یې خوندي کړئ",
   "cmf.type_customer_lbl": "د پیرودونکي شرکت",
   "cmf.type_internal_lbl": "داخلي / د څانګې شرکت",
+  "c360.pb_type": "ډول",
+  "c360.pb_owner": "خاوند",
+  "c360.pb_branches": "څانګې",
+  "c360.pb_copy": "د پیغام په توګه کاپي",
+  "c360.pb_times_used": "د کارونې شمېر",
+  "c360.pb_places_used": "د کارونې ځایونه",
+  "c360.pb_numbers": "شمېرې",
+  "c360.pb_validity": "د جواز اعتبار",
+  "c360.pb_days_left": "ورځې پاتې",
+  "c360.pb_expired": "پای ته رسېدلی",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
