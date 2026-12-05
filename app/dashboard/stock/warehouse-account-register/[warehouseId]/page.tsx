@@ -17,7 +17,7 @@ import { apiGet } from "@/lib/api/client";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 
 const fmtNum = (n: number) =>
-  Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 3 }) : "0";
+  Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "0";
 const fmtDate = (v: unknown) => (v ? String(v).slice(0, 16).replace("T", " ") : "—");
 
 type Movement = {
@@ -32,6 +32,8 @@ type Movement = {
   unit_cost: number;
   total_amount: number;
   reference_no: string | null;
+  purchase_bill_no: string | null;
+  unit: string | null;
   notes: string | null;
   goods_name: string;
   variation_name: string;
@@ -253,16 +255,17 @@ export default function WarehouseDetailPage() {
             <option value="all">{s.t("type_all_movements", "All Movements")}</option>
             <option value="STOCK_IN">{s.t("type_stock_in", "Stock IN")}</option>
             <option value="STOCK_OUT">{s.t("type_stock_out", "Stock OUT")}</option>
+            <option value="WAREHOUSE_CONFIRMATION">{s.tGlobal("pjb.st_confirmed", "Confirmed")}</option>
             <option value="ADJUSTMENT">{s.t("type_adjustment", "Adjustment")}</option>
             <option value="TRANSFER">{s.t("type_transfer", "Transfer")}</option>
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-bold text-slate-500">{s.t("filter_goods", "Goods")}</label>
+          <label className="text-[11px] font-bold text-slate-500">{s.t("filter_goods", "Goods")} / {s.tGlobal("sbr.col_purchase_bill_no", "Purchase Bill Number")}</label>
           <div className="flex gap-1">
             <input type="text" value={goodsInput} onChange={(e) => setGoodsInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { setGoods(goodsInput); setPage(1); } }}
-              placeholder={s.t("filter_goods_ph", "Product name...")}
+              placeholder={s.tGlobal("sbr.col_purchase_bill_no", "Purchase Bill Number")}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800" />
             <button type="button" onClick={() => { setGoods(goodsInput); setPage(1); }}
               className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-white dark:bg-slate-600">
@@ -301,7 +304,9 @@ export default function WarehouseDetailPage() {
                 <th className="px-2 py-2 text-start">{s.t("col_date", "Date & Time")}</th>
                 <th className="px-2 py-2 text-start">{s.t("col_movement_type", "Movement")}</th>
                 <th className="px-2 py-2 text-start">{s.t("col_goods", "Goods")}</th>
+                <th className="px-2 py-2 text-start">{s.tGlobal("sbr.col_purchase_bill_no", "Purchase Bill Number")}</th>
                 <th className="px-2 py-2 text-start">{s.t("col_reference", "Reference")}</th>
+                <th className="px-2 py-2 text-end">{s.tGlobal("sbr.col_qty", "Quantity")}</th>
                 <th className="bg-emerald-50/60 px-2 py-2 text-end text-emerald-900 dark:bg-emerald-950/30">{s.t("col_stock_in", "Stock IN")}</th>
                 <th className="bg-rose-50/60 px-2 py-2 text-end text-rose-900 dark:bg-rose-950/30">{s.t("col_stock_out", "Stock OUT")}</th>
                 <th className="bg-blue-50/60 px-2 py-2 text-end text-blue-900 dark:bg-blue-950/30">{s.t("col_balance", "Balance")}</th>
@@ -312,13 +317,15 @@ export default function WarehouseDetailPage() {
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {loading && movements.length === 0 ? (
-                <tr><td colSpan={11} className="p-10 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" /></td></tr>
+                <tr><td colSpan={13} className="p-10 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" /></td></tr>
               ) : movements.length === 0 ? (
-                <tr><td colSpan={11} className="p-10 text-center font-medium text-slate-400">{s.t("empty_movements", "No movements found.")}</td></tr>
+                <tr><td colSpan={13} className="p-10 text-center font-medium text-slate-400">{s.t("empty_movements", "No movements found.")}</td></tr>
               ) : (
                 movements.map((m, idx) => {
                   const rowNum = startIdx + idx;
                   const isIn = m.movement_type === "STOCK_IN";
+                  const isOut = m.movement_type === "STOCK_OUT";
+                  const isConfirmation = m.movement_type === "WAREHOUSE_CONFIRMATION";
                   const qty = Number(m.quantity ?? 0);
                   return (
                     <tr key={m.id} className="divide-x divide-slate-200 hover:bg-slate-50/80 dark:divide-slate-800 dark:hover:bg-slate-800/40">
@@ -328,7 +335,7 @@ export default function WarehouseDetailPage() {
                       </td>
                       <td className="px-2 py-2">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${MOVEMENT_TYPE_STYLE[m.movement_type] ?? "bg-slate-100 text-slate-700"}`}>
-                          {m.movement_type.replace("_", " ")}
+                          {isConfirmation ? s.tGlobal("pjb.st_confirmed", "Confirmed") : m.movement_type.replace("_", " ")}
                         </span>
                       </td>
                       <td className="px-2 py-2 font-semibold text-slate-800 dark:text-slate-200">
@@ -336,16 +343,22 @@ export default function WarehouseDetailPage() {
                         {m.variation_name ? <span className="ml-1 text-[10px] text-slate-400">{m.variation_name}</span> : null}
                       </td>
                       <td className="px-2 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300" dir="ltr">
+                        {m.purchase_bill_no || "—"}
+                      </td>
+                      <td className="px-2 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300" dir="ltr">
                         {m.reference_no || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-2 text-end font-mono" dir="ltr">
+                        {fmtNum(qty)}{m.unit ? ` ${m.unit}` : ""}
                       </td>
                       <td className="bg-emerald-50/35 px-2 py-2 text-end font-mono font-black text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400" dir="ltr">
                         {isIn ? fmtNum(qty) : "—"}
                       </td>
                       <td className="bg-rose-50/35 px-2 py-2 text-end font-mono font-black text-rose-700 dark:bg-rose-950/20 dark:text-rose-400" dir="ltr">
-                        {!isIn ? fmtNum(qty) : "—"}
+                        {isOut ? fmtNum(qty) : "—"}
                       </td>
                       <td className="bg-blue-50/35 px-2 py-2 text-end font-mono font-black text-blue-700 dark:bg-blue-950/20 dark:text-blue-400" dir="ltr">
-                        {fmtNum(Number(m.running_balance ?? 0))}
+                        {isConfirmation ? "—" : fmtNum(Number(m.running_balance ?? 0))}
                       </td>
                       <td className="px-2 py-2 text-[10px] text-slate-500 dark:text-slate-400" dir="ltr">
                         {[m.super_admin_serial, m.country_serial, m.entry_serial].filter(Boolean).join(" / ") || "—"}

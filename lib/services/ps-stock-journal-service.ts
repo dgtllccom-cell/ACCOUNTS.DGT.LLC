@@ -28,7 +28,9 @@ import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { translateValue } from "@/lib/i18n/table-values";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
-import { isGlobalSession } from "@/lib/permissions/middleware";
+import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
+import { canViewSalesFx } from "@/lib/sales/fx-visibility";
+import { loadSaleInvoiceTypes } from "@/lib/services/sale-invoice-types";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import { proportional, treatmentFigures, treatmentSplit } from "@/lib/stock-balance/model";
 import { allocateLoadings, EPS, extractPoGoodsLines, parseJsonish, q4, type LoadingFact } from "@/lib/stock-journal/model";
@@ -39,6 +41,7 @@ import {
   buildPsLotDetailView,
   normalizeStockUnit,
   type PsAdvancedFilters,
+  type PsContainerItem,
   type PsSaleItem,
   type PsStockChunk,
   type StockRoleTier,
@@ -120,7 +123,15 @@ function parseBranchParam(branchParam?: string): { countryBranchId?: string; cit
   return { raw: b };
 }
 
-function extractSaleHeader(so: Row) {
+function formatSalesLoadingNo(entryNo: unknown): string {
+  const s = cleanDash(entryNo);
+  if (!s) return "";
+  if (/^[A-Za-z]/.test(s)) return s;
+  const n = Number(s);
+  return Number.isFinite(n) && n > 0 ? `LE-${String(Math.trunc(n)).padStart(6, "0")}` : s;
+}
+
+function extractSaleHeader(so: Row, slrs: Row[] = [], invoiceTypes: Array<{ code: string; name: string; doc_type: string }> = []) {
   const fd = parseJsonish(so?.form_data);
   const form = fd?.form && typeof fd.form === "object" ? fd.form : {};
   const customerName =
@@ -129,8 +140,21 @@ function extractSaleHeader(so: Row) {
     cleanDash(form.customerAccountNo ?? so?.account_number ?? so?.customer_number) || "";
   const salesAcctName = cleanDash(form.salesAccountName) || "";
   const salesAcctNo = cleanDash(form.salesAccountNo) || "";
-  const blNo = cleanDash(form.blNumber ?? form.blNo ?? form.billOfLadingNo);
-  const containerNo = cleanDash(form.containerNo ?? form.containerNumber ?? form.truckNo ?? form.truckBillNo);
+  const customerAddress = cleanDash(
+    form.customerCompanyAddress ?? form.customerAddress ?? form.buyerAddress ?? form.cityBranchName ?? so?.city_branch_name,
+  );
+  const firstSlr = slrs[0] ?? null;
+  const firstDetails = parseJsonish(firstSlr?.details) || {};
+  const slrParties = firstDetails?.parties && typeof firstDetails.parties === "object" ? firstDetails.parties : {};
+  const notifyParty = cleanDash(
+    slrParties.notifyParty ?? form.notifyPartyName ?? form.notifyParty ?? form.consigneeName ?? customerName,
+  );
+  const notifyPartyAddress = cleanDash(form.notifyPartyAddress ?? customerAddress);
+  const loadingNo = firstSlr ? formatSalesLoadingNo(firstSlr.entry_no) : cleanDash(form.loadingRecordNo ?? form.loadingNo);
+  const blNo = cleanDash(firstDetails.bl ?? form.blNumber ?? form.blNo ?? form.billOfLadingNo);
+  const containerNo = cleanDash(
+    firstSlr?.container_number ?? form.containerNo ?? form.containerNumber ?? form.truckNo ?? form.truckBillNo,
+  );
   const manualBillNo = cleanDash(form.manualBillNumber ?? form.billNo ?? so?.sales_contract_no);
   const rawType = cleanDash(form.saleType ?? form.saleSource ?? form.saleMode);
   const saleType =
@@ -146,14 +170,51 @@ function extractSaleHeader(so: Row) {
       ? [form]
       : [];
 
+  const defaultUnit = normalizeStockUnit(goodsEntries[0]?.qtyName ?? goodsEntries[0]?.unit ?? form.qtyName);
+  const containers: PsContainerItem[] = slrs.map((r: Row, idx: number) => {
+    const det = parseJsonish(r.details) || {};
+    const gArr: Row[] = Array.isArray(r.goods) ? r.goods : parseJsonish(r.goods) || [];
+    const cQty = gArr.reduce((acc, g) => acc + num(g?.quantity), 0);
+    const cGross = gArr.reduce((acc, g) => acc + num(g?.gross), 0);
+    const cNet = gArr.reduce((acc, g) => acc + num(g?.net), 0);
+    const cUnit = normalizeStockUnit(gArr[0]?.unit || defaultUnit);
+    return {
+      no: idx + 1,
+      containerNo: cleanDash(r.container_number) || "—",
+      seal: cleanDash(det.seal ?? r.seal_number) || "—",
+      size: cleanDash(r.container_type ?? det.size) || "—",
+      qty: q4(cQty),
+      unit: cUnit,
+      grossKg: q4(cGross),
+      netKg: q4(cNet),
+    };
+  });
+
+  const storedTypeRaw = cleanDash(so?.invoice_type ?? form.invoiceTypeCode ?? form.invoiceType);
+  const matchedType =
+    invoiceTypes.find(
+      (t) =>
+        storedTypeRaw &&
+        (t.code.toLowerCase() === storedTypeRaw.toLowerCase() || t.name.toLowerCase() === storedTypeRaw.toLowerCase()),
+    ) || invoiceTypes[0];
+
   return {
     fd,
     form,
     customerName,
     accountNo: customerNo || salesAcctNo || "—",
     accountName: customerName !== "—" ? customerName : salesAcctName || "—",
+    customerAddress,
+    notifyParty,
+    notifyPartyAddress,
+    loadingId: firstSlr?.id ?? null,
+    loadingNo,
     blNo,
     containerNo,
+    containers,
+    invoiceTypeCode: matchedType?.code ?? storedTypeRaw ?? "",
+    invoiceTypeName: matchedType?.name ?? storedTypeRaw ?? "",
+    invoiceDocType: matchedType?.doc_type ?? cleanDash(form.invoiceDocType) ?? "sales_invoice",
     manualBillNo,
     saleType,
     date,
@@ -318,6 +379,10 @@ export async function loadCanonicalPsStockChunks(
         ? sql`
             SELECT plr.id::text AS id, plr.purchase_order_id::text AS purchase_order_id,
                    plr.loading_record_no, plr.lot_name, plr.container_number, plr.bl_number, plr.vehicle_no,
+                   to_jsonb(plr)->>'container_type' AS container_type,
+                   to_jsonb(plr)->>'seal_number' AS seal_number,
+                   (to_jsonb(plr)->>'gross_weight')::float8 AS gross_weight,
+                   (to_jsonb(plr)->>'net_weight')::float8 AS net_weight,
                    plr.loading_status, plr.created_at, plr.loaded_at,
                    plr.loaded_quantity, plr.received_quantity, plr.damaged_quantity, plr.shortage_quantity,
                    plr.receiving_warehouse_id::text AS receiving_warehouse_id, plr.receiving_goods_id::text AS receiving_goods_id,
@@ -421,6 +486,7 @@ export async function loadCanonicalPsStockChunks(
     const salesOrders = await sql`
       SELECT s.id::text AS id, s.sales_order_no, s.sales_contract_no, s.order_date, s.created_at,
              s.customer_name, s.account_number, s.customer_number,
+             to_jsonb(s)->>'invoice_type' AS invoice_type,
              s.purchase_order_id::text AS purchase_order_id,
              s.country_id::text AS country_id, s.country_branch_id::text AS country_branch_id, s.city_branch_id::text AS city_branch_id,
              s.quantity, s.total_weight, s.sales_status, s.delivery_status, s.form_data,
@@ -441,6 +507,18 @@ export async function loadCanonicalPsStockChunks(
       LIMIT 2500
     `;
 
+    const soIds = salesOrders.map((s: Row) => s.id);
+    const salesLoadings = soIds.length
+      ? await sql`
+          SELECT sl.id::text AS id, sl.entry_no, sl.sales_order_id::text AS sales_order_id,
+                 sl.container_number, sl.container_type, sl.loading_date, sl.received_date,
+                 sl.details, sl.goods
+          FROM public.sales_loading_records sl
+          WHERE sl.sales_order_id = ANY(${soIds}::uuid[])
+          ORDER BY sl.loading_date ASC, sl.entry_no ASC
+        `.catch(() => [] as Row[])
+      : [];
+
     return {
       countries,
       countryBranches,
@@ -456,6 +534,7 @@ export async function loadCanonicalPsStockChunks(
       treatments,
       pibOpening,
       salesOrders,
+      salesLoadings,
     };
   });
 
@@ -528,6 +607,8 @@ export async function loadCanonicalPsStockChunks(
   const trByPo = groupBy(raw.treatments, (r: Row) => r.purchase_order_id);
   const trByLp = groupBy(raw.treatments, (r: Row) => r.local_purchase_id);
   const soById = new Map<string, Row>(raw.salesOrders.map((s: Row) => [s.id, s]));
+  const slrsBySo = groupBy(raw.salesLoadings ?? [], (r: Row) => r.sales_order_id);
+  const invoiceTypes = await loadSaleInvoiceTypes({ includeInactive: false, lang: opts.lang }).catch(() => []);
 
   // Track which sales_orders have already been attributed via explicit transfer records so we NEVER double-count
   const consumedSaleOrders = new Set<string>();
@@ -555,6 +636,10 @@ export async function loadCanonicalPsStockChunks(
     const poBillNo = cleanDash(po.purchase_order_no) || `PO-${po.id.slice(0, 8)}`;
     const manualNo = cleanDash(form.manualBillNumber ?? form.billNo ?? po.purchase_contract_no);
     const poDate = dateOnly(form.purchaseDate ?? form.receiptDate ?? po.created_at);
+    const pAccId = cleanDash(form.purchaseAccountId);
+    const purchaseAccountNo = cleanDash(form.purchaseAccountNo) || "—";
+    const purchaseAccountName =
+      (pAccId && acctMap.get(pAccId)) || cleanDash(form.purchaseAccountName ?? form.buyerName) || "—";
     const sAccId = cleanDash(form.salesAccountId ?? form.supplierAccountId);
     const supplierName =
       (sAccId && acctMap.get(sAccId)) ||
@@ -653,8 +738,41 @@ export async function loadCanonicalPsStockChunks(
         const whName = (whId && whNameMap.get(whId)) || "";
         const blNo = cleanDash(plr?.bl_number) || formBl;
         const containerNo = cleanDash(plr?.container_number || plr?.vehicle_no) || formContainer;
+        const plrPayload = parseJsonish(plr?.report_payload) || {};
+        const plrParties = plrPayload?.parties && typeof plrPayload.parties === "object" ? plrPayload.parties : {};
+        const shipperName = cleanDash(plrParties.shipper ?? form.supplierName ?? supplierName) || supplierName;
+        const loadingNo = cleanDash(plr?.loading_record_no);
 
         const pW = weightFor(lc.loaded);
+        const plrGross = num(plr?.gross_weight) > EPS ? num(plr?.gross_weight) : pW.gross;
+        const plrNet = num(plr?.net_weight) > EPS ? num(plr?.net_weight) : pW.net;
+        const payloadContainers: Row[] = Array.isArray(plrPayload?.containers) ? plrPayload.containers : [];
+        const plrContainers: PsContainerItem[] =
+          payloadContainers.length > 0
+            ? payloadContainers.map((c: Row, cIdx: number) => ({
+                no: cIdx + 1,
+                containerNo: cleanDash(c.containerNumber ?? c.containerNo ?? c.container_number) || "—",
+                seal: cleanDash(c.seal ?? c.sealNumber ?? c.seal_number ?? plr?.seal_number) || "—",
+                size: cleanDash(c.size ?? c.containerType ?? c.container_type ?? plr?.container_type ?? form.containerSize) || "—",
+                qty: q4(num(c.quantity ?? c.qty) || lc.loaded / payloadContainers.length),
+                unit,
+                grossKg: q4(num(c.grossWeight ?? c.gross) || plrGross / payloadContainers.length),
+                netKg: q4(num(c.netWeight ?? c.net) || plrNet / payloadContainers.length),
+              }))
+            : containerNo
+              ? [
+                  {
+                    no: 1,
+                    containerNo,
+                    seal: cleanDash(plr?.seal_number ?? plrPayload?.sealNumber ?? plrPayload?.seal) || "—",
+                    size: cleanDash(plr?.container_type ?? plrPayload?.containerType ?? form.containerSize) || "—",
+                    qty: q4(lc.loaded),
+                    unit,
+                    grossKg: q4(plrGross),
+                    netKg: q4(plrNet),
+                  },
+                ]
+              : [];
         const lossFromLoad = q4(lc.damaged + lc.shortage);
 
         // Treatment losses on this lot/line
@@ -692,7 +810,7 @@ export async function loadCanonicalPsStockChunks(
           if (isSaleAllocation && num(j.quantity) > EPS) {
             const so = j.sales_order_id ? soById.get(j.sales_order_id) : null;
             if (j.sales_order_id) consumedSaleOrders.add(j.sales_order_id);
-            const sh = so ? extractSaleHeader(so) : null;
+            const sh = so ? extractSaleHeader(so, slrsBySo.get(so.id) ?? [], invoiceTypes) : null;
             const sq = q4(num(j.quantity));
             const sW = weightFor(sq);
             sales.push({
@@ -709,8 +827,22 @@ export async function loadCanonicalPsStockChunks(
               date: sh?.date ?? dateOnly(j.issued_at ?? j.confirmed_at),
               accountNo: sh?.accountNo ?? "—",
               accountName: sh?.accountName || cleanDash(j.customer_name) || "—",
+              customerAddress: sh?.customerAddress ?? "",
+              notifyParty: sh?.notifyParty ?? "",
+              notifyPartyAddress: sh?.notifyPartyAddress ?? "",
+              linkedPurchaseBillId: po.id,
+              linkedPurchaseNo: poBillNo,
+              linkedPurchaseAccountNo: purchaseAccountNo,
+              linkedPurchaseAccountName: purchaseAccountName,
+              linkedSupplierName: shipperName,
+              loadingId: sh?.loadingId ?? null,
+              loadingNo: sh?.loadingNo ?? "",
               blNo: sh?.blNo || blNo,
               containerNo: sh?.containerNo || containerNo,
+              containers: sh?.containers ?? [],
+              invoiceTypeCode: sh?.invoiceTypeCode ?? "",
+              invoiceTypeName: sh?.invoiceTypeName ?? "",
+              invoiceDocType: sh?.invoiceDocType ?? "sales_invoice",
               goodsName: localizedGoods,
               brand: lineBrand,
               size: cleanDash(line.size),
@@ -730,8 +862,8 @@ export async function loadCanonicalPsStockChunks(
           purchaseBillNo: poBillNo,
           manualBillNo: manualNo !== poBillNo ? manualNo : "",
           purchaseDate: dateOnly(plr?.loaded_at ?? plr?.created_at) ?? poDate,
-          entryRef: cleanDash(plr?.loading_record_no) ? `${poBillNo} / ${cleanDash(plr?.loading_record_no)}` : poBillNo,
-          entryTypeLabel: "Purchase Booking (Loaded)",
+          entryRef: poBillNo,
+          entryTypeLabel: "Purchase Booking",
           countryId: po.country_id,
           countryName,
           countryCode: str(po.country_code),
@@ -747,10 +879,16 @@ export async function loadCanonicalPsStockChunks(
           lotName,
           entryNo: idx + 1,
           hasExplicitLot: Boolean(explicitPlrLot),
+          loadingId: lc.loadingId,
+          loadingNo,
           blNo,
           containerNo,
+          containers: plrContainers,
+          purchaseAccountNo,
+          purchaseAccountName,
           supplierAccountNo: supplierNo,
           supplierAccountName: supplierName,
+          supplierShipperName: shipperName,
           goodsId: line.goodsId,
           goodsName: localizedGoods,
           brand: lineBrand,
@@ -814,8 +952,11 @@ export async function loadCanonicalPsStockChunks(
           hasExplicitLot: Boolean(bookedLot),
           blNo: formBl,
           containerNo: formContainer,
+          purchaseAccountNo,
+          purchaseAccountName,
           supplierAccountNo: supplierNo,
           supplierAccountName: supplierName,
+          supplierShipperName: supplierName,
           goodsId: line.goodsId,
           goodsName: localizedGoods,
           brand: lineBrand,
@@ -942,7 +1083,7 @@ export async function loadCanonicalPsStockChunks(
         if (sq <= EPS) continue;
         const so = t.sales_order_id ? soById.get(t.sales_order_id) : null;
         if (t.sales_order_id) consumedSaleOrders.add(t.sales_order_id);
-        const sh = so ? extractSaleHeader(so) : null;
+        const sh = so ? extractSaleHeader(so, slrsBySo.get(so.id) ?? [], invoiceTypes) : null;
         const sW = wFor(sq);
         sales.push({
           id: `gt:${t.id}`,
@@ -953,8 +1094,22 @@ export async function loadCanonicalPsStockChunks(
           date: sh?.date ?? dateOnly(t.completed_at ?? t.created_at),
           accountNo: sh?.accountNo ?? "—",
           accountName: sh?.accountName ?? "—",
+          customerAddress: sh?.customerAddress ?? "",
+          notifyParty: sh?.notifyParty ?? "",
+          notifyPartyAddress: sh?.notifyPartyAddress ?? "",
+          linkedPurchaseBillId: lp.id,
+          linkedPurchaseNo: lpBillNo,
+          linkedPurchaseAccountNo: cleanDash(lp.purchase_account_no) || supplierNo,
+          linkedPurchaseAccountName: cleanDash(lp.purchase_account_name) || supplierName,
+          linkedSupplierName: supplierName,
+          loadingId: sh?.loadingId ?? null,
+          loadingNo: sh?.loadingNo ?? "",
           blNo: sh?.blNo ?? "",
           containerNo: sh?.containerNo || cleanDash(lp.truck_no),
+          containers: sh?.containers ?? [],
+          invoiceTypeCode: sh?.invoiceTypeCode ?? "",
+          invoiceTypeName: sh?.invoiceTypeName ?? "",
+          invoiceDocType: sh?.invoiceDocType ?? "sales_invoice",
           goodsName: localizedGoods,
           brand: lpBrand,
           size: cleanDash(lot.size || lp.size),
@@ -973,7 +1128,7 @@ export async function loadCanonicalPsStockChunks(
         purchaseBillNo: lpBillNo,
         manualBillNo: manualNo !== lpBillNo ? manualNo : "",
         purchaseDate: lpDate,
-        entryRef: lot.lot_ref ? `${lpBillNo} / ${lot.lot_ref}` : lpBillNo,
+        entryRef: lpBillNo,
         entryTypeLabel: "Local Purchase",
         countryId: lp.country_id,
         countryName,
@@ -990,10 +1145,14 @@ export async function loadCanonicalPsStockChunks(
         lotName,
         entryNo: lotIdx + 1,
         hasExplicitLot: Boolean(explicitLpLot),
+        loadingNo: cleanDash(lot.lot_ref),
         blNo: "",
         containerNo: cleanDash(lp.truck_no),
+        purchaseAccountNo: cleanDash(lp.purchase_account_no) || "—",
+        purchaseAccountName: cleanDash(lp.purchase_account_name) || "—",
         supplierAccountNo: supplierNo,
         supplierAccountName: supplierName,
+        supplierShipperName: supplierName,
         goodsId: lot.goods_id ?? lp.goods_id ?? null,
         goodsName: localizedGoods,
         brand: lpBrand,
@@ -1082,7 +1241,7 @@ export async function loadCanonicalPsStockChunks(
   // ── 4. Reconcile remaining Sales Orders (not already attributed via jst / goods_transfers) ──
   for (const so of raw.salesOrders) {
     if (consumedSaleOrders.has(so.id)) continue;
-    const sh = extractSaleHeader(so);
+    const sh = extractSaleHeader(so, slrsBySo.get(so.id) ?? [], invoiceTypes);
     const soNo = cleanDash(so.sales_order_no) || `SO-${so.id.slice(0, 8)}`;
 
     const lines =
@@ -1135,8 +1294,22 @@ export async function loadCanonicalPsStockChunks(
         date: sh.date,
         accountNo: sh.accountNo,
         accountName: sh.accountName,
+        customerAddress: sh.customerAddress,
+        notifyParty: sh.notifyParty,
+        notifyPartyAddress: sh.notifyPartyAddress,
+        linkedPurchaseBillId: targetChunk?.purchaseBillId ?? null,
+        linkedPurchaseNo: targetChunk && targetChunk.purchaseBillNo !== "—" ? targetChunk.purchaseBillNo : "",
+        linkedPurchaseAccountNo: targetChunk?.purchaseAccountNo || targetChunk?.supplierAccountNo || "",
+        linkedPurchaseAccountName: targetChunk?.purchaseAccountName || targetChunk?.supplierAccountName || "",
+        linkedSupplierName: targetChunk?.supplierShipperName || targetChunk?.supplierAccountName || "",
+        loadingId: sh.loadingId,
+        loadingNo: sh.loadingNo,
         blNo: cleanDash(ge.blNo) || sh.blNo || targetChunk?.blNo || "",
         containerNo: cleanDash(ge.containerNo) || sh.containerNo || targetChunk?.containerNo || "",
+        containers: sh.containers,
+        invoiceTypeCode: sh.invoiceTypeCode,
+        invoiceTypeName: sh.invoiceTypeName,
+        invoiceDocType: sh.invoiceDocType,
         goodsName:
           (ge.goodsId && goodsMap.get(String(ge.goodsId))) ||
           cleanDash(ge.goodsName) ||
@@ -1300,10 +1473,16 @@ export async function loadPsStockJournalEndpoint(
         code: "NOT_FOUND",
       });
     }
+    const invoiceTypes = await loadSaleInvoiceTypes({ includeInactive: false, lang: params.lang }).catch(() => []);
+    const canEditInvoiceType = Boolean(session.isSuperAdmin || hasRolePermission(session, "sales", "update"));
+    const canViewFinancials = canViewSalesFx(session);
     return {
       mode: "lot_detail" as const,
       role: filterOptions.role,
       detail,
+      invoiceTypes,
+      canEditInvoiceType,
+      canViewFinancials,
       filterOptions,
     };
   }

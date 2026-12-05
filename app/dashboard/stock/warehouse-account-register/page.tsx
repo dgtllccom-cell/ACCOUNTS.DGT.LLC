@@ -313,7 +313,7 @@ export default function WarehouseAccountRegisterPage() {
                           href={`/dashboard/stock/warehouse-account-register/${r.warehouse_id}`}
                           className="font-mono font-black text-indigo-600 hover:underline dark:text-indigo-400"
                         >
-                          {r.account_no}
+                          {r.account_no || "—"}
                         </Link>
                       </td>
                       <td className="px-2.5 py-2">
