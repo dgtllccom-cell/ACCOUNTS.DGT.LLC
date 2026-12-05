@@ -166,6 +166,8 @@ export function CompanyIncorporationForm({
   const [accountsLoading, setAccountsLoading] = useState(false);
   // responsive: on phones/tablets switch between Form and Live Report; desktop shows both side by side
   const [mobileView, setMobileView] = useState<"form" | "report">("form");
+  /** Owner brief p.6–8: Type & Identity → Location & Contacts → Review & Save. Steps only group the existing sections. */
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   // legal identity
   const [legalName, setLegalName] = useState("");
   const [tradeName, setTradeName] = useState("");
@@ -492,7 +494,21 @@ export function CompanyIncorporationForm({
     return issues;
   }, [legalName, companyType, owner, countryId, baseCurrency, incorporationDate, licenseExpiryDate, s]);
 
+  const missing = useMemo(() => {
+    const out: { label: string; step: 1 | 2 | 3 }[] = [];
+    if (companyType !== "internal" && !owner) out.push({ label: s.t("miss_owner", "Select the customer who owns this company"), step: 1 });
+    if (!legalName.trim()) out.push({ label: s.t("miss_legal_name", "Company legal name is required"), step: 1 });
+    if (!baseCurrency.trim()) out.push({ label: s.t("miss_currency", "Select the base currency"), step: 1 });
+    if (incorporationDate && incorporationDate > new Date().toISOString().slice(0, 10)) out.push({ label: s.t("miss_reg_future", "Registration date cannot be in the future"), step: 1 });
+    if (incorporationDate && licenseExpiryDate && licenseExpiryDate <= incorporationDate) out.push({ label: s.t("miss_expiry_order", "License expiry must be after the registration date"), step: 1 });
+    if (!(addressCountryId || countryId)) out.push({ label: s.t("miss_country", "Select the country"), step: 2 });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyType, owner, legalName, baseCurrency, incorporationDate, licenseExpiryDate, addressCountryId, countryId, s.lang]);
+  const [showMissing, setShowMissing] = useState(false);
+
   async function save(acknowledgeDuplicates = false) {
+    if (missing.length) { setShowMissing(true); setStep(missing[0].step); return; }
     setError(null);
     setJustSaved(false);
     if (validation.length) {
@@ -699,24 +715,35 @@ export function CompanyIncorporationForm({
         )}
       </div>
 
-      {/* Step indicator — the existing sections grouped into five clear steps (visual guide, non-blocking). */}
+      {/* Step indicator — 3 steps (owner brief p.6): each step groups the existing sections; click to move. */}
       <div className="overflow-x-auto">
-        <ol className="flex min-w-max items-center gap-1 rounded-2xl border border-slate-200 bg-white px-2 py-2 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          {[
-            s.t("step1", "Select Customer / Account"),
-            s.t("step2", "Company Details"),
-            s.t("step3", "Tax & Location"),
-            s.t("step4", "Contacts & Contracts"),
-            s.t("step5", "Review & Save"),
-          ].map((lbl, i) => (
-            <li key={i} className="flex items-center gap-1">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">{i + 1}</span>
-              <span className="whitespace-nowrap px-1 font-semibold text-slate-700 dark:text-slate-300">{lbl}</span>
-              {i < 4 && <span className="mx-1 h-px w-5 bg-slate-300 dark:bg-slate-700" />}
+        <ol data-testid="company-steps" className="grid min-w-max grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-2 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          {([
+            [1, s.t("st3_1", "Type & Identity"), s.t("st3_1_sub", "Who and legal details")],
+            [2, s.t("st3_2", "Location & Contacts"), s.t("st3_2_sub", "Address, branches, contacts")],
+            [3, s.t("st3_3", "Review & Save"), s.t("st3_3_sub", "Check, then save")],
+          ] as const).map(([n, lbl, sub]) => (
+            <li key={n}>
+              <button type="button" data-testid={`company-step-${n}`} onClick={() => setStep(n)} className={cn("flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-start", step === n && "bg-blue-50 dark:bg-blue-950/40")}>
+                <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold", step > n ? "bg-emerald-600 text-white" : step === n ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200")}>{step > n ? "✓" : n}</span>
+                <span><span className="block whitespace-nowrap font-bold text-slate-800 dark:text-slate-100">{lbl}</span><span className="block whitespace-nowrap text-[10px] text-slate-500">{sub}</span></span>
+              </button>
             </li>
           ))}
         </ol>
       </div>
+
+      {/* Validation box with "Go to step" (owner brief p.8) */}
+      {missing.length > 0 && showMissing && (
+        <div role="alert" data-testid="company-missing" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <div className="font-bold">{s.t("fix_points", "Please fix these points:")} {missing.length}</div>
+          <ul className="mt-1 space-y-0.5">
+            {missing.map((m, i) => (
+              <li key={i}>• {m.label} <button type="button" onClick={() => setStep(m.step)} className="ms-1 font-bold underline">{s.t("go_to_step", "Go to step")} {m.step}</button></li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Phone / tablet: switch between the Form and the Live Report. Desktop shows both side by side. */}
       <div className="flex gap-2 lg:hidden">
@@ -742,6 +769,7 @@ export function CompanyIncorporationForm({
         </div>
       )}
 
+      <div className={cn("space-y-4", step !== 1 && "hidden")} data-testid="company-step-panel-1">
       {/* 1. Company type */}
       <section className={card}>
         <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">{s.t("sec_type", "1. Company Type")}</h3>
@@ -1055,6 +1083,8 @@ export function CompanyIncorporationForm({
         )}
       </section>
 
+      </div>
+      <div className={cn("space-y-4", step !== 2 && "hidden")} data-testid="company-step-panel-2">
       {/* Country, address and (internal) branches */}
       <section className={card}>
         <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">{s.t("sec_location", "Country, Address & Branches")}</h3>
@@ -1191,6 +1221,30 @@ export function CompanyIncorporationForm({
         )}
       </section>
 
+      </div>
+      <div className={cn("space-y-4", step !== 3 && "hidden")} data-testid="company-step-panel-3">
+      {/* Review (owner brief p.7) */}
+      <section className={card} data-testid="company-review">
+        <h3 className="mb-2 text-sm font-bold text-slate-900 dark:text-white">{s.t("review_docs", "Review & documents")}</h3>
+        <div className="grid gap-x-6 text-xs sm:grid-cols-2">
+          {([
+            [s.t("rv_type", "Type"), companyType === "internal" ? s.t("type_internal_lbl", "Internal / Branch Company") : s.t("type_customer_lbl", "Customer Company")],
+            [s.t("rv_owner", "Owner"), companyType === "internal" ? s.t("own_company_lbl", "Own company") : owner?.name],
+            [s.t("rv_legal_name", "Legal name"), legalName],
+            [s.t("rv_trade_name", "Trade name"), tradeName],
+            [s.t("rv_currency", "Base currency"), baseCurrency],
+            [s.t("rv_expiry", "License expiry"), licenseExpiryDate],
+            [s.t("rv_numbers", "Numbers"), [registrationNumber, taxNumber, ...taxRegs.map((r) => r.value)].filter((v) => v && v.trim()).join(", ")],
+            [s.t("rv_location", "State / city"), [stateName, cityName].filter(Boolean).join(", ")],
+            [s.t("rv_contacts", "Contacts"), contacts.filter((c) => c.value.trim()).map((c) => c.value).join(", ")],
+          ] as const).map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3 border-b border-slate-100 py-1.5 dark:border-slate-800">
+              <span className="text-slate-500">{k}</span>
+              <span className={cn("text-end font-semibold", !v && "text-amber-600")}>{v || s.t("not_added", "Not added")}</span>
+            </div>
+          ))}
+        </div>
+      </section>
       {/* Documents — existing Document Management, no second storage */}
       <section className={card}>
         <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
@@ -1236,16 +1290,28 @@ export function CompanyIncorporationForm({
             {s.t("close", "Close")}
           </button>
         )}
+        {step > 1 && (
+          <button type="button" data-testid="company-back" onClick={() => setStep((step - 1) as 1 | 2)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+            ← {s.t("back", "Back")}
+          </button>
+        )}
+        {step < 3 && (
+          <button type="button" data-testid="company-next" onClick={() => setStep((step + 1) as 2 | 3)} className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-700">
+            {s.t("next", "Next")} →
+          </button>
+        )}
         <button
           type="button"
           data-testid="save-company"
           disabled={saving}
+          hidden={step !== 3}
           onClick={() => void save(false)}
           className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {savedId ? s.t("save_changes", "Save Changes") : s.t("save_company", "Save Company")}
         </button>
+      </div>
       </div>
         </div>
         {/* RIGHT COLUMN — Live Registration Report (read-only existing records + the new company draft). */}
@@ -1281,6 +1347,48 @@ export function CompanyIncorporationForm({
                     <FileText className="h-3.5 w-3.5" /> {s.t("view_full_report", "View Full Report")}
                   </button>
                 </div>
+
+                {/* Live company report banner (owner brief p.6): logo initials, name, type, % complete, counts + license validity */}
+                {(() => {
+                  const checks = [Boolean(legalName.trim()), Boolean(baseCurrency), companyType === "internal" || Boolean(owner), Boolean(addressCountryId || countryId), Boolean(stateName || cityName), contacts.some((c) => c.value.trim()), Boolean(registrationNumber.trim() || taxNumber.trim() || taxRegs.some((r) => r.value.trim())), Boolean(licenseExpiryDate)];
+                  const pct = Math.round((checks.filter(Boolean).length / checks.length) * 100);
+                  const nameShown = legalName.trim() || s.t("company_name_ph", "Company name");
+                  const initials = nameShown.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+                  const numbersCount = [registrationNumber, taxNumber, ...taxRegs.map((r) => r.value)].filter((v) => v && v.trim()).length;
+                  const start = incorporationDate ? new Date(incorporationDate).getTime() : null;
+                  const end = licenseExpiryDate ? new Date(licenseExpiryDate).getTime() : null;
+                  const daysLeft = end ? Math.ceil((end - Date.now()) / 86400000) : null;
+                  const progress = start && end && end > start ? Math.min(100, Math.max(0, Math.round(((Date.now() - start) / (end - start)) * 100))) : 0;
+                  return (
+                    <div className="space-y-3">
+                      <div data-testid="live-banner" className="rounded-xl bg-gradient-to-br from-blue-700 to-blue-900 p-3 text-white">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500 text-sm font-black">{initials}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] uppercase tracking-wide opacity-70">{s.t("live_company_report", "Live company report")}</div>
+                            <div className="truncate text-sm font-black">{nameShown}</div>
+                            <span className="rounded-full bg-violet-200 px-2 text-[10px] font-bold text-violet-900">{companyType === "internal" ? s.t("type_internal_lbl", "Internal / Branch Company") : s.t("type_customer_lbl", "Customer Company")}</span>
+                          </div>
+                          <span data-testid="live-pct" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-4 border-emerald-400 bg-white text-[11px] font-black text-slate-900">{pct}%</span>
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+                          <div className="rounded-lg bg-white/10 py-1"><div className="text-base font-black">{linkedCity.length}</div><div className="text-[10px] opacity-80">{s.t("branches_lbl", "Branches")}</div></div>
+                          <div className="rounded-lg bg-white/10 py-1"><div className="text-base font-black">{numbersCount}</div><div className="text-[10px] opacity-80">{s.t("numbers_lbl", "Numbers")}</div></div>
+                        </div>
+                      </div>
+                      <div data-testid="license-validity" className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span>{s.t("license_validity", "License validity")}</span>
+                          {daysLeft === null ? <span className="rounded-full bg-amber-50 px-2 text-[10px] text-amber-700">{s.t("add_expiry_date", "Add expiry date")}</span>
+                            : daysLeft < 0 ? <span className="rounded-full bg-rose-50 px-2 text-[10px] text-rose-700">{s.t("lic_expired_lbl", "Expired")}</span>
+                            : <span className="rounded-full bg-emerald-50 px-2 text-[10px] text-emerald-700">{s.t("lic_valid_lbl", "Valid")} · {daysLeft} {s.t("days_left", "days left")}</span>}
+                        </div>
+                        <div className="mt-2 h-1.5 rounded bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded bg-emerald-600" style={{ width: `${progress}%` }} /></div>
+                        <div className="mt-1 text-[10px] text-slate-500">{incorporationDate || "—"} → {licenseExpiryDate || "—"}</div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* 1. Selected Account Details */}
                 <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
