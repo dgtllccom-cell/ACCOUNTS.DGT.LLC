@@ -34,7 +34,12 @@ type Row = {
   country_name: string | null;
   license_expiry_date: string | null;
   company_status: string | null;
+  registrations?: { type?: string | null; value?: string | null }[] | null;
+  owner_code?: string | null;
 };
+
+/** Per-company usage from the Company Setup dashboard (GET /api/erp/companies/dashboard). */
+export type RegistryUsage = Record<string, { total: number; forms: { label: string; n: number }[]; branches: number }>;
 
 const PAGE = 15;
 const daysTo = (d: string | null) => (d ? Math.round((new Date(d.slice(0, 10) + "T00:00:00Z").getTime() - Date.now()) / 86_400_000) : null);
@@ -43,10 +48,16 @@ export function CompanyRegistry({
   onRegisterNew,
   onEditCompany,
   onOpen360,
+  usage,
+  onWhereUsed,
+  onPrint,
 }: {
   onRegisterNew?: (ownerPersonId?: string) => void;
   onEditCompany?: (companyId: string) => void;
   onOpen360?: (companyId: string) => void;
+  usage?: RegistryUsage;
+  onWhereUsed?: (companyId: string) => void;
+  onPrint?: (companyId: string) => void;
 } = {}) {
   const router = useRouter();
   const s = useErpScreen("creg");
@@ -60,6 +71,7 @@ export function CompanyRegistry({
   const [page, setPage] = useState(1);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [handoff, setHandoff] = useState<Row | null>(null);
+  const [moreNumbers, setMoreNumbers] = useState<Row | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,6 +148,34 @@ export function CompanyRegistry({
     };
   }, [rows]);
 
+  /** Registration · License · Tax: all company numbers in ONE column (brief p.3), first 3 then "+N". */
+  const numbersOf = (r: Row) => {
+    const list = (Array.isArray(r.registrations) ? r.registrations : [])
+      .filter((x) => x?.value)
+      .map((x) => ({ type: String(x.type || "").trim(), value: String(x.value) }));
+    if (r.registration_number && !list.some((x) => x.value === r.registration_number)) list.unshift({ type: "REG", value: r.registration_number });
+    if (r.tax_number && !list.some((x) => x.value === r.tax_number)) list.push({ type: "TRN", value: r.tax_number });
+    return list;
+  };
+  async function toggleActive(r: Row) {
+    const next = status(r) === "active" ? "suspended" : "active";
+    const res = await fetch(`/api/erp/companies/${encodeURIComponent(r.id)}`, {
+      method: "PATCH", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ companyStatus: next }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      window.alert(body?.error?.message || s.t("status_failed", "The status could not be changed."));
+      return;
+    }
+    await load();
+  }
+  const expiryChip = (dd: number | null) =>
+    dd === null ? null : dd < 0
+      ? <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">{s.t("lic_expired", "Expired")}</span>
+      : dd <= 30
+        ? <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">{s.t("lic_in_days", "in")} {dd} {s.t("lic_days", "days")}</span>
+        : <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">{s.t("lic_valid", "Valid")}</span>;
+
   const typeLabel = (r: Row) => (r.effective_company_type ? optionLabel(COMPANY_TYPES, r.effective_company_type, s.lang) : s.t("unclassified", "Unclassified"));
   const printRows = filtered.map((r, i) => ({
     sr: i + 1,
@@ -154,25 +194,7 @@ export function CompanyRegistry({
 
   return (
     <div dir={s.dir} className="space-y-4 font-sans text-slate-900 dark:text-slate-100">
-      {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {[
-          { k: "total", label: s.t("kpi_total_companies", "Total Companies"), val: kpi.total, icon: Building2, tone: "text-blue-600" },
-          { k: "customer", label: s.t("kpi_customer", "Customer Companies"), val: kpi.customer, icon: Users, tone: "text-indigo-600" },
-          { k: "internal", label: s.t("kpi_internal", "Internal / Branch Companies"), val: kpi.internal, icon: Building2, tone: "text-teal-600" },
-          { k: "expiring", label: s.t("kpi_expiring", "Licenses expiring ≤ 30 days"), val: kpi.expiring, icon: AlertTriangle, tone: "text-amber-600" },
-          { k: "expired", label: s.t("kpi_expired", "Expired"), val: kpi.expired, icon: AlertTriangle, tone: "text-rose-600" },
-        ].map((c) => (
-          <div key={c.k} data-testid={`kpi-${c.k}`} className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-slate-500">{c.label}</span>
-              <c.icon className={cn("h-4 w-4", c.tone)} />
-            </div>
-            <div className="mt-1 text-xl font-bold tabular-nums">{c.val}</div>
-          </div>
-        ))}
-      </div>
-
+      {/* KPI cards are replaced by the Company Setup dashboard cards (owner brief p.3) */}
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
         <div className="relative min-w-[220px] flex-1">
@@ -238,16 +260,17 @@ export function CompanyRegistry({
           <thead className="bg-slate-50 text-slate-500 dark:bg-slate-950">
             <tr>
               {[
-                s.t("col_code", "Code"),
-                s.t("col_company", "Company"),
+                s.t("col_company_serial", "Company / Serial"),
                 s.t("company_type", "Company Type"),
                 s.t("col_owner", "Owner"),
-                s.t("col_registration", "Registration No."),
-                s.t("col_trn", "TRN"),
+                s.t("col_numbers", "Registration · License · Tax"),
                 s.t("col_country", "Country"),
                 s.t("col_expiry", "License Expiry"),
+                s.t("col_branches", "Branches"),
+                s.t("col_times_used", "Times used"),
+                s.t("col_used_in", "Used in"),
                 s.t("col_status", "Status"),
-                s.t("tip_actions", "Actions"),
+                "",
               ].map((h) => (
                 <Th key={h} className={cn("px-3 py-2.5 font-semibold", s.textStart)}>{h}</Th>
               ))}
@@ -256,43 +279,69 @@ export function CompanyRegistry({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={10} className="px-3 py-8 text-center text-slate-500">
+                <td colSpan={11} className="px-3 py-8 text-center text-slate-500">
                   <Loader2 className="me-2 inline h-4 w-4 animate-spin" /> {s.t("loading", "Loading company registry...")}
                 </td>
               </tr>
             ) : error ? (
               <tr>
-                <td colSpan={10} className="px-3 py-8 text-center text-rose-600">{error}</td>
+                <td colSpan={11} className="px-3 py-8 text-center text-rose-600">{error}</td>
               </tr>
             ) : pageRows.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-3 py-8 text-center text-slate-500">{s.t("no_results", "No company accounts found matching your filters.")}</td>
+                <td colSpan={11} className="px-3 py-8 text-center text-slate-500">{s.t("no_results", "No company accounts found matching your filters.")}</td>
               </tr>
             ) : (
               pageRows.map((r) => {
                 const dd = daysTo(r.license_expiry_date);
                 return (
                   <tr key={r.id} data-testid="company-row" className="border-t border-slate-100 hover:bg-slate-50/70 dark:border-slate-800 dark:hover:bg-slate-800/40">
-                    <td className="px-3 py-2 font-mono font-semibold">{r.company_code || "—"}</td>
                     <td className="px-3 py-2">
                       <button type="button" onClick={() => open360(r.id)} className="text-start font-semibold text-blue-700 hover:underline dark:text-blue-300">
                         {r.legal_name || r.name}
                       </button>
-                      {r.trade_name && r.trade_name !== (r.legal_name || r.name) && <div className="text-[11px] text-slate-500">{r.trade_name}</div>}
+                      <div className="font-mono text-[10px] text-slate-400">{r.company_code ? `${s.t("serial", "Serial")} ${r.company_code}` : s.t("no_serial", "No serial yet")}</div>
                     </td>
-                    <td className="px-3 py-2">{typeLabel(r)}</td>
-                    <td className="px-3 py-2">{r.owner_name || "—"}</td>
-                    <td className="px-3 py-2 font-mono">{r.registration_number || "—"}</td>
-                    <td className="px-3 py-2 font-mono">{r.tax_number || "—"}</td>
-                    <td className="px-3 py-2">{r.country_name || "—"}</td>
+                    <td className="px-3 py-2"><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", r.effective_company_type === "internal" ? "bg-blue-50 text-blue-700" : "bg-violet-50 text-violet-700")}>{typeLabel(r)}</span></td>
                     <td className="px-3 py-2">
-                      {r.license_expiry_date ? (
-                        <span className={cn(dd !== null && dd < 0 ? "font-bold text-rose-600" : dd !== null && dd <= 30 ? "font-bold text-amber-600" : "")}>
-                          {r.license_expiry_date.slice(0, 10)}
+                      {r.effective_company_type === "internal" ? <span className="text-slate-500">{s.t("own_company", "Own company")}</span> : r.owner_name ? (
+                        <span className="flex items-center gap-1.5">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-700">{r.owner_name.slice(0, 1).toUpperCase()}</span>
+                          <span><span className="block font-semibold">{r.owner_name}</span>{r.owner_code && <span className="block font-mono text-[10px] text-slate-400">{r.owner_code}</span>}</span>
                         </span>
-                      ) : (
-                        "—"
-                      )}
+                      ) : "—"}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[11px]">
+                      {(() => {
+                        const nums = numbersOf(r);
+                        if (!nums.length) return "—";
+                        return (
+                          <>
+                            {nums.slice(0, 3).map((n, i) => <div key={i}><span className="me-1 text-[9px] text-slate-400">{n.type}</span>{n.value}</div>)}
+                            {nums.length > 3 && <button type="button" onClick={() => setMoreNumbers(r)} className="text-[10px] font-bold text-blue-700">+{nums.length - 3} · {s.t("view", "View")}</button>}
+                          </>
+                        );
+                      })()}
+                    </td>
+                    <td className="px-3 py-2">{r.country_name ? <>📍 {r.country_name}</> : "—"}</td>
+                    <td className="px-3 py-2">
+                      {r.license_expiry_date ? <div className="space-y-0.5"><div>{r.license_expiry_date.slice(0, 10)}</div>{expiryChip(dd)}</div> : "—"}
+                    </td>
+                    <td className="px-3 py-2 text-center"><span className="rounded-full bg-blue-50 px-2 font-bold text-blue-700">{usage?.[r.id]?.branches ?? 0}</span></td>
+                    <td className="px-3 py-2 text-center">
+                      <button type="button" onClick={() => onWhereUsed?.(r.id)} className="rounded-full bg-blue-50 px-2 font-bold text-blue-700">{usage?.[r.id]?.total ?? 0}</button>
+                    </td>
+                    <td className="px-3 py-2">
+                      {(() => {
+                        const forms = (usage?.[r.id]?.forms ?? []).filter((f) => f.n > 0);
+                        if (!forms.length) return <span className="text-slate-300">—</span>;
+                        return (
+                          <div className="flex flex-wrap gap-1">
+                            {forms.slice(0, 2).map((f) => <span key={f.label} className="rounded-md bg-blue-50 px-1.5 text-[10px] text-blue-700">{f.label} {f.n}</span>)}
+                            {forms.length > 2 && <button type="button" onClick={() => onWhereUsed?.(r.id)} className="rounded-md border border-blue-200 px-1.5 text-[10px] font-bold text-blue-700">+{forms.length - 2} · {s.t("view", "View")}</button>}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="px-3 py-2">
                       <span className={cn("rounded px-1.5 py-0.5 font-semibold ring-1 ring-inset", STATUS_TONE[status(r)] ?? STATUS_TONE.active)}>
@@ -301,13 +350,7 @@ export function CompanyRegistry({
                     </td>
                     <td className="relative px-3 py-2">
                       <div className="flex items-center gap-1">
-                        <button type="button" data-testid="row-360" title={s.t("open_360", "Company 360")} onClick={() => open360(r.id)} className="rounded-md border border-slate-200 p-1.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
-                          <Eye className="h-3.5 w-3.5 text-blue-600" />
-                        </button>
-                        <button type="button" data-testid="row-edit" title={s.t("edit", "Edit")} onClick={() => edit(r.id)} className="rounded-md border border-slate-200 p-1.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
-                          <PencilLine className="h-3.5 w-3.5" />
-                        </button>
-                        <button type="button" title={s.t("tip_actions", "Actions")} onClick={() => setMenuId(menuId === r.id ? null : r.id)} className="rounded-md border border-slate-200 p-1.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
+                        <button type="button" data-testid="row-menu" title={s.t("tip_actions", "Actions")} onClick={() => setMenuId(menuId === r.id ? null : r.id)} className="rounded-md border border-slate-200 p-1.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
                           <MoreVertical className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -315,6 +358,18 @@ export function CompanyRegistry({
                         <>
                           <div className="fixed inset-0 z-40" onClick={() => setMenuId(null)} />
                           <div className="absolute end-3 top-10 z-50 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                            {([
+                              ["row-360", <Eye key="i" className="h-4 w-4 text-blue-600" />, s.t("menu_view", "View company profile"), () => open360(r.id)],
+                              ["row-edit", <PencilLine key="i" className="h-4 w-4" />, s.t("menu_edit", "Edit company"), () => edit(r.id)],
+                              ["row-used", <Building2 key="i" className="h-4 w-4 text-teal-600" />, s.t("menu_where_used", "Where it is used"), () => (onWhereUsed ? onWhereUsed(r.id) : open360(r.id))],
+                              ["row-print", <Building2 key="i" className="h-4 w-4 text-slate-500" />, s.t("menu_print", "Print profile"), () => (onPrint ? onPrint(r.id) : open360(r.id))],
+                              ["row-toggle", <AlertTriangle key="i" className="h-4 w-4 text-amber-600" />, status(r) === "active" ? s.t("menu_deactivate", "Deactivate") : s.t("menu_activate", "Activate"), () => void toggleActive(r)],
+                            ] as const).map(([tid, icon, label, fn]) => (
+                              <button key={tid} type="button" data-testid={tid} onClick={() => { setMenuId(null); fn(); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                                {icon} {label}
+                              </button>
+                            ))}
+                            <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                             {r.effective_company_type === "customer" && r.owner_person_id && (
                               <button type="button" onClick={() => { setMenuId(null); addSister(r.owner_person_id ?? undefined); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40">
                                 <Plus className="h-4 w-4" /> {s.t("add_sister", "Add Sister Company")}
@@ -348,6 +403,18 @@ export function CompanyRegistry({
           <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="rounded-lg border border-slate-300 px-2.5 py-1 disabled:opacity-40 dark:border-slate-700">›</button>
         </div>
       </div>
+
+      {moreNumbers && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setMoreNumbers(null)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-4 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 text-sm font-bold">{moreNumbers.legal_name || moreNumbers.name}</div>
+            {numbersOf(moreNumbers).map((n, i) => (
+              <div key={i} className="flex justify-between border-t border-slate-100 py-1.5 text-xs dark:border-slate-800"><span className="text-slate-500">{n.type || "—"}</span><span className="font-mono font-semibold">{n.value}</span></div>
+            ))}
+            <button type="button" onClick={() => setMoreNumbers(null)} className="mt-3 w-full rounded-lg border border-slate-200 py-1.5 text-xs font-bold dark:border-slate-700">{s.t("close", "Close")}</button>
+          </div>
+        </div>
+      )}
 
       {handoff && (
         <TaskHandoverModal

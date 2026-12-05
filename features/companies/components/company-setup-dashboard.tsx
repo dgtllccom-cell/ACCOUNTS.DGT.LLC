@@ -16,7 +16,9 @@ import { cn } from "@/lib/utils";
 const FORMS: UsageForm[] = ["purchase", "local_purchase", "accounts", "bank", "journal", "warehouse"];
 type Tab = "companies" | "branches" | "used";
 
-export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; companiesTab: React.ReactNode }) {
+import type { RegistryUsage } from "@/features/companies/components/company-registry";
+
+export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; companiesTab: (ctx: { usage: RegistryUsage; showWhereUsed: (companyId: string) => void }) => React.ReactNode }) {
   const s = useErpScreen("csd", lang);
   const [data, setData] = useState<CompanyDashboard | null>(null);
   const [error, setError] = useState(false);
@@ -32,6 +34,15 @@ export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; c
   const formLabel = (f: UsageForm) => s.t(`form_${f}`, ({ purchase: "Purchase", local_purchase: "Local Purchase", accounts: "Accounts", bank: "Bank", journal: "Roznamcha / Journal", warehouse: "Warehouse" } as const)[f]);
   const maxForm = useMemo(() => Math.max(1, ...FORMS.map((f) => data?.formTotals?.[f] ?? 0)), [data]);
   const t = data?.totals;
+  const registryUsage = useMemo<RegistryUsage>(() => {
+    const out: RegistryUsage = {};
+    const branchCount = new Map<string, number>();
+    for (const g of data?.branches ?? []) for (const b of g.items) if (b.companyId) branchCount.set(b.companyId, (branchCount.get(b.companyId) ?? 0) + 1);
+    for (const u of data?.usage ?? []) out[u.companyId] = { total: u.total, branches: branchCount.get(u.companyId) ?? 0, forms: FORMS.map((f) => ({ label: formLabel(f), n: u.counts[f] })).sort((a, b) => b.n - a.n) };
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, s.lang]);
+  const [focusCompany, setFocusCompany] = useState<string | null>(null);
   const stat = (n: number | undefined, label: string) => (
     <div className="rounded-lg border border-slate-200 p-2 text-center dark:border-slate-700">
       <div className="text-lg font-black text-slate-900 dark:text-white">{n ?? "—"}</div>
@@ -127,7 +138,7 @@ export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; c
         ))}
       </div>
 
-      {tab === "companies" && companiesTab}
+      {tab === "companies" && companiesTab({ usage: registryUsage, showWhereUsed: (id) => { setFocusCompany(id); setTab("used"); } })}
 
       {tab === "branches" && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" data-testid="csd-branches-table">
@@ -160,7 +171,7 @@ export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; c
             </thead>
             <tbody>
               {(data?.usage ?? []).map((u) => (
-                <tr key={u.companyId} className="border-t border-slate-100 dark:border-slate-800">
+                <tr key={u.companyId} className={cn("border-t border-slate-100 dark:border-slate-800", focusCompany === u.companyId && "bg-amber-50 dark:bg-amber-950/30")}>
                   <td className="px-3 py-2"><div className="font-bold">{u.name}</div><div className="text-[10px] text-slate-400">{u.companyType === "internal" ? s.t("type_internal", "Internal / Branch Company") : s.t("type_customer", "Customer Company")}</div></td>
                   {FORMS.map((f) => <td key={f} className="px-3 py-2 text-center">{u.counts[f] ? <span className="rounded-full bg-blue-50 px-1.5 font-bold text-blue-700 dark:bg-blue-950">{u.counts[f]}</span> : <span className="text-slate-300">—</span>}</td>)}
                   <td className="px-3 py-2 text-center font-black">{u.total}</td>

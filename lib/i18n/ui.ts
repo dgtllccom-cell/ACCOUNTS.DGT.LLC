@@ -14743,6 +14743,27 @@ export type UiKey =
   | "csd.form_bank"
   | "csd.form_journal"
   | "csd.form_warehouse"
+  | "creg.status_failed"
+  | "creg.lic_expired"
+  | "creg.lic_in_days"
+  | "creg.lic_days"
+  | "creg.lic_valid"
+  | "creg.col_company_serial"
+  | "creg.col_numbers"
+  | "creg.col_branches"
+  | "creg.col_times_used"
+  | "creg.col_used_in"
+  | "creg.serial"
+  | "creg.no_serial"
+  | "creg.own_company"
+  | "creg.view"
+  | "creg.menu_view"
+  | "creg.menu_edit"
+  | "creg.menu_where_used"
+  | "creg.menu_print"
+  | "creg.menu_deactivate"
+  | "creg.menu_activate"
+  | "creg.close"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43347,6 +43368,27 @@ const en: Dict = {
   "csd.form_bank": "Bank",
   "csd.form_journal": "Roznamcha / Journal",
   "csd.form_warehouse": "Warehouse",
+  "creg.status_failed": "The status could not be changed.",
+  "creg.lic_expired": "Expired",
+  "creg.lic_in_days": "in",
+  "creg.lic_days": "days",
+  "creg.lic_valid": "Valid",
+  "creg.col_company_serial": "Company / Serial",
+  "creg.col_numbers": "Registration · License · Tax",
+  "creg.col_branches": "Branches",
+  "creg.col_times_used": "Times used",
+  "creg.col_used_in": "Used in",
+  "creg.serial": "Serial",
+  "creg.no_serial": "No serial yet",
+  "creg.own_company": "Own company",
+  "creg.view": "View",
+  "creg.menu_view": "View company profile",
+  "creg.menu_edit": "Edit company",
+  "creg.menu_where_used": "Where it is used",
+  "creg.menu_print": "Print profile",
+  "creg.menu_deactivate": "Deactivate",
+  "creg.menu_activate": "Activate",
+  "creg.close": "Close",
 };
 
 const ur: Dict = {
@@ -71917,6 +71959,27 @@ const ur: Dict = {
   "csd.form_bank": "بینک",
   "csd.form_journal": "روزنامچہ / جرنل",
   "csd.form_warehouse": "گودام",
+  "creg.status_failed": "حیثیت تبدیل نہیں ہو سکی۔",
+  "creg.lic_expired": "میعاد ختم",
+  "creg.lic_in_days": "باقی",
+  "creg.lic_days": "دن",
+  "creg.lic_valid": "مؤثر",
+  "creg.col_company_serial": "کمپنی / سیریل",
+  "creg.col_numbers": "رجسٹریشن · لائسنس · ٹیکس",
+  "creg.col_branches": "برانچیں",
+  "creg.col_times_used": "استعمال کی تعداد",
+  "creg.col_used_in": "کہاں استعمال ہوا",
+  "creg.serial": "سیریل",
+  "creg.no_serial": "ابھی سیریل نہیں",
+  "creg.own_company": "اپنی کمپنی",
+  "creg.view": "دیکھیں",
+  "creg.menu_view": "کمپنی پروفائل دیکھیں",
+  "creg.menu_edit": "کمپنی میں ترمیم",
+  "creg.menu_where_used": "کہاں استعمال ہوئی",
+  "creg.menu_print": "پروفائل پرنٹ کریں",
+  "creg.menu_deactivate": "غیر فعال کریں",
+  "creg.menu_activate": "فعال کریں",
+  "creg.close": "بند کریں",
 };
 
 const ar: Dict = {
@@ -100488,6 +100551,27 @@ const ar: Dict = {
   "csd.form_bank": "البنك",
   "csd.form_journal": "اليومية / القيود",
   "csd.form_warehouse": "المستودع",
+  "creg.status_failed": "تعذر تغيير الحالة.",
+  "creg.lic_expired": "منتهية",
+  "creg.lic_in_days": "خلال",
+  "creg.lic_days": "يومًا",
+  "creg.lic_valid": "سارية",
+  "creg.col_company_serial": "الشركة / الرقم التسلسلي",
+  "creg.col_numbers": "التسجيل · الرخصة · الضريبة",
+  "creg.col_branches": "الفروع",
+  "creg.col_times_used": "مرات الاستخدام",
+  "creg.col_used_in": "مستخدمة في",
+  "creg.serial": "تسلسلي",
+  "creg.no_serial": "لا يوجد رقم تسلسلي بعد",
+  "creg.own_company": "شركتنا",
+  "creg.view": "عرض",
+  "creg.menu_view": "عرض ملف الشركة",
+  "creg.menu_edit": "تعديل الشركة",
+  "creg.menu_where_used": "أين تُستخدم",
+  "creg.menu_print": "طباعة الملف",
+  "creg.menu_deactivate": "إلغاء التفعيل",
+  "creg.menu_activate": "تفعيل",
+  "creg.close": "إغلاق",
 };
 
 const fa: Dict = {
@@ -129058,6 +129142,27 @@ const fa: Dict = {
   "csd.form_bank": "بانک",
   "csd.form_journal": "روزنامچه / دفتر روزنامه",
   "csd.form_warehouse": "انبار",
+  "creg.status_failed": "وضعیت تغییر نکرد.",
+  "creg.lic_expired": "منقضی",
+  "creg.lic_in_days": "تا",
+  "creg.lic_days": "روز",
+  "creg.lic_valid": "معتبر",
+  "creg.col_company_serial": "شرکت / سریال",
+  "creg.col_numbers": "ثبت · مجوز · مالیات",
+  "creg.col_branches": "شعبه‌ها",
+  "creg.col_times_used": "دفعات استفاده",
+  "creg.col_used_in": "استفاده در",
+  "creg.serial": "سریال",
+  "creg.no_serial": "هنوز سریال ندارد",
+  "creg.own_company": "شرکت خودمان",
+  "creg.view": "مشاهده",
+  "creg.menu_view": "مشاهده پروفایل شرکت",
+  "creg.menu_edit": "ویرایش شرکت",
+  "creg.menu_where_used": "کجا استفاده شده",
+  "creg.menu_print": "چاپ پروفایل",
+  "creg.menu_deactivate": "غیرفعال‌سازی",
+  "creg.menu_activate": "فعال‌سازی",
+  "creg.close": "بستن",
 };
 
 const ps: Dict = {
@@ -157635,6 +157740,27 @@ const ps: Dict = {
   "csd.form_bank": "بانک",
   "csd.form_journal": "روزنامچه / ژورنال",
   "csd.form_warehouse": "ګودام",
+  "creg.status_failed": "حالت بدل نه شو.",
+  "creg.lic_expired": "پای ته رسېدلی",
+  "creg.lic_in_days": "په",
+  "creg.lic_days": "ورځو کې",
+  "creg.lic_valid": "باوري",
+  "creg.col_company_serial": "شرکت / سریال",
+  "creg.col_numbers": "ثبت · جواز · مالیه",
+  "creg.col_branches": "څانګې",
+  "creg.col_times_used": "د کارونې شمېر",
+  "creg.col_used_in": "کارول شوې په",
+  "creg.serial": "سریال",
+  "creg.no_serial": "تر اوسه سریال نشته",
+  "creg.own_company": "خپل شرکت",
+  "creg.view": "وګورئ",
+  "creg.menu_view": "د شرکت پروفایل وګورئ",
+  "creg.menu_edit": "شرکت سم کړئ",
+  "creg.menu_where_used": "چېرته کارول شوی",
+  "creg.menu_print": "پروفایل چاپ کړئ",
+  "creg.menu_deactivate": "غیرفعال کړئ",
+  "creg.menu_activate": "فعال کړئ",
+  "creg.close": "بند کړئ",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
