@@ -22,7 +22,8 @@ const isUuid = (v: string | null) => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4
 export function sourceAccountRef(sourceTable: string | null | undefined, row: any): SourceAccountRef {
   const f = (row?.form_data && typeof row.form_data === "object" ? row.form_data?.form : null) ?? {};
   if (sourceTable === "purchase_orders") return { ledgerId: clean(f.purchaseAccountLedgerId), accountId: clean(f.purchaseAccountId), accountNo: clean(f.purchaseAccountNo) };
-  if (sourceTable === "sales_orders") return { ledgerId: clean(f.salesAccountLedgerId) ?? clean(row?.customer_ledger_id), accountId: clean(row?.customer_account_id), accountNo: clean(f.salesAccountNo) ?? clean(row?.account_number) };
+  // Sales: the SALES account of the bill (the account that made the sale) — never the customer's own account.
+  if (sourceTable === "sales_orders") return { ledgerId: clean(f.salesAccountLedgerId), accountNo: clean(f.salesAccountNo) };
   if (sourceTable === "local_purchases") return { accountNo: clean(row?.purchase_account_no) };
   return { ledgerId: clean(row?.ledger_id), accountId: clean(row?.account_id), accountNo: clean(row?.account_number) };
 }
@@ -56,7 +57,7 @@ export async function resolveLedgerFromRef(tx: any, ref: SourceAccountRef, count
 export async function resolveSourceDebitLedger(tx: any, be: { source_table: string | null; source_id: string; country_id: string | null }): Promise<string | null> {
   let src: any = null;
   if (be.source_table === "purchase_orders") [src] = await tx`select form_data from public.purchase_orders where id = ${be.source_id}::uuid limit 1`;
-  else if (be.source_table === "sales_orders") [src] = await tx`select form_data, customer_ledger_id, customer_account_id, account_number from public.sales_orders where id = ${be.source_id}::uuid limit 1`;
+  else if (be.source_table === "sales_orders") [src] = await tx`select form_data from public.sales_orders where id = ${be.source_id}::uuid limit 1`;
   else if (be.source_table === "local_purchases") [src] = await tx`select purchase_account_no from public.local_purchases where id = ${be.source_id}::uuid limit 1`;
   else if (be.source_table === "shipping_bl_records") [src] = await tx`select account_number from public.shipping_bl_records where id = ${be.source_id}::uuid limit 1`;
   else if (be.source_table === "clearing_payment_bills") src = null;

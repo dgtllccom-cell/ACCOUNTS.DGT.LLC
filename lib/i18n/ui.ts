@@ -3851,6 +3851,23 @@ export type UiKey =
   | "bexp.posting_post"
   | "bexp.posting_void"
   | "bexp.posting_locked_super_admin"
+  | "ebl.card_src_purchase"
+  | "ebl.card_src_sales"
+  | "ebl.card_src_other"
+  | "ebl.card_new_bill"
+  | "ebl.src_bill_no"
+  | "ebl.src_manual"
+  | "ebl.src_date"
+  | "ebl.src_party"
+  | "ebl.src_goods"
+  | "ebl.src_amount"
+  | "ebl.src_branch"
+  | "ebl.src_country"
+  | "ebl.expense_bill_no"
+  | "ebl.bill_no_on_save"
+  | "ebl.debit_purchase"
+  | "ebl.debit_sales"
+  | "ebl.credit_hint"
   | "ebl.no_account"
   | "ebl.title"
   | "ebl.kind"
@@ -33488,6 +33505,23 @@ const en: Dict = {
 
   "bexp.posting_void": "Void posting",
   "bexp.posting_locked_super_admin": "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.",
+  "ebl.card_src_purchase": "1. Purchase Bill",
+  "ebl.card_src_sales": "1. Sales Bill",
+  "ebl.card_src_other": "1. Source Bill",
+  "ebl.card_new_bill": "2. New Expense Bill",
+  "ebl.src_bill_no": "Bill No.",
+  "ebl.src_manual": "Manual Bill / Contract",
+  "ebl.src_date": "Bill date",
+  "ebl.src_party": "Party / Account",
+  "ebl.src_goods": "Goods / Details",
+  "ebl.src_amount": "Original bill amount",
+  "ebl.src_branch": "Branch",
+  "ebl.src_country": "Country",
+  "ebl.expense_bill_no": "Expense bill no.",
+  "ebl.bill_no_on_save": "Assigned automatically when saved",
+  "ebl.debit_purchase": "Debit: the purchase account of this bill (the account that took the goods). It cannot be changed.",
+  "ebl.debit_sales": "Debit: the sales account of this bill (the account that made the sale). It cannot be changed.",
+  "ebl.credit_hint": "Credit: the cash / bank account the expense is paid from.",
   "ebl.no_account": "This bill has no account to debit yet — set the bill's account first.",
   "ebl.title": "Expenses Bill",
   "ebl.kind": "Expense for",
@@ -61821,6 +61855,23 @@ const ur: Dict = {
 
   "bexp.posting_void": "پوسٹنگ منسوخ کریں",
   "bexp.posting_locked_super_admin": "مقفل۔ منتقل شدہ بل کو صرف سپر ایڈمن دوبارہ کھول، ایڈٹ یا حذف کر سکتا ہے۔",
+  "ebl.card_src_purchase": "1. پرچیز بل",
+  "ebl.card_src_sales": "1. سیلز بل",
+  "ebl.card_src_other": "1. اصل بل",
+  "ebl.card_new_bill": "2. نیا ایکسپنس بل",
+  "ebl.src_bill_no": "بل نمبر",
+  "ebl.src_manual": "دستی بل / کنٹریکٹ",
+  "ebl.src_date": "بل کی تاریخ",
+  "ebl.src_party": "پارٹی / اکاؤنٹ",
+  "ebl.src_goods": "مال / تفصیل",
+  "ebl.src_amount": "اصل بل کی رقم",
+  "ebl.src_branch": "برانچ",
+  "ebl.src_country": "ملک",
+  "ebl.expense_bill_no": "ایکسپنس بل نمبر",
+  "ebl.bill_no_on_save": "محفوظ کرتے ہی خود بنتا ہے",
+  "ebl.debit_purchase": "ڈیبٹ: اس بل کا پرچیز اکاؤنٹ (جس نے مال لیا)۔ بدلا نہیں جا سکتا۔",
+  "ebl.debit_sales": "ڈیبٹ: اس بل کا سیلز اکاؤنٹ (جس نے سیل کیا)۔ بدلا نہیں جا سکتا۔",
+  "ebl.credit_hint": "کریڈٹ: وہ کیش / بینک اکاؤنٹ جس سے خرچہ ادا ہوگا۔",
   "ebl.no_account": "اس بل کا ڈیبٹ اکاؤنٹ ابھی طے نہیں — پہلے بل کا اکاؤنٹ طے کریں۔",
   "ebl.title": "ایکسپنسز بل",
   "ebl.kind": "خرچہ کس کا",
@@ -90455,6 +90506,23 @@ const ar: Dict = {
 
   "bexp.posting_void": "إلغاء الترحيل",
   "bexp.posting_locked_super_admin": "مقفل. يمكن لمدير النظام الأعلى فقط إعادة فتح الفاتورة المحوّلة أو تعديلها أو حذفها.",
+  "ebl.card_src_purchase": "1. فاتورة الشراء",
+  "ebl.card_src_sales": "1. فاتورة البيع",
+  "ebl.card_src_other": "1. الفاتورة الأصلية",
+  "ebl.card_new_bill": "2. فاتورة مصروفات جديدة",
+  "ebl.src_bill_no": "رقم الفاتورة",
+  "ebl.src_manual": "فاتورة يدوية / عقد",
+  "ebl.src_date": "تاريخ الفاتورة",
+  "ebl.src_party": "الطرف / الحساب",
+  "ebl.src_goods": "البضاعة / التفاصيل",
+  "ebl.src_amount": "مبلغ الفاتورة الأصلي",
+  "ebl.src_branch": "الفرع",
+  "ebl.src_country": "الدولة",
+  "ebl.expense_bill_no": "رقم فاتورة المصروفات",
+  "ebl.bill_no_on_save": "يُعيَّن تلقائياً عند الحفظ",
+  "ebl.debit_purchase": "مدين: حساب الشراء لهذه الفاتورة (الحساب الذي استلم البضاعة). لا يمكن تغييره.",
+  "ebl.debit_sales": "مدين: حساب البيع لهذه الفاتورة (الحساب الذي نفّذ البيع). لا يمكن تغييره.",
+  "ebl.credit_hint": "دائن: حساب النقد / البنك الذي يُدفع منه المصروف.",
   "ebl.no_account": "لا يوجد حساب مدين لهذه الفاتورة بعد — حدّد حساب الفاتورة أولاً.",
   "ebl.title": "فاتورة المصروفات",
   "ebl.kind": "المصروف لـ",
@@ -119139,6 +119207,23 @@ const fa: Dict = {
 
   "bexp.posting_void": "ابطال ثبت",
   "bexp.posting_locked_super_admin": "قفل شده. فقط سوپر ادمین می‌تواند صورتحساب منتقل‌شده را دوباره باز، ویرایش یا حذف کند.",
+  "ebl.card_src_purchase": "1. صورتحساب خرید",
+  "ebl.card_src_sales": "1. صورتحساب فروش",
+  "ebl.card_src_other": "1. صورتحساب اصلی",
+  "ebl.card_new_bill": "2. صورتحساب هزینه جدید",
+  "ebl.src_bill_no": "شماره صورتحساب",
+  "ebl.src_manual": "صورتحساب دستی / قرارداد",
+  "ebl.src_date": "تاریخ صورتحساب",
+  "ebl.src_party": "طرف / حساب",
+  "ebl.src_goods": "کالا / جزئیات",
+  "ebl.src_amount": "مبلغ اصلی صورتحساب",
+  "ebl.src_branch": "شعبه",
+  "ebl.src_country": "کشور",
+  "ebl.expense_bill_no": "شماره صورتحساب هزینه",
+  "ebl.bill_no_on_save": "هنگام ذخیره خودکار ساخته می‌شود",
+  "ebl.debit_purchase": "بدهکار: حساب خرید این صورتحساب (حسابی که کالا را گرفته). قابل تغییر نیست.",
+  "ebl.debit_sales": "بدهکار: حساب فروش این صورتحساب (حسابی که فروش کرده). قابل تغییر نیست.",
+  "ebl.credit_hint": "بستانکار: حساب نقد / بانکی که هزینه از آن پرداخت می‌شود.",
   "ebl.no_account": "این صورتحساب هنوز حساب بدهکار ندارد — ابتدا حساب صورتحساب را تعیین کنید.",
   "ebl.title": "صورتحساب هزینه‌ها",
   "ebl.kind": "هزینه برای",
@@ -147819,6 +147904,23 @@ const ps: Dict = {
 
   "bexp.posting_void": "پوسټ لغوه کړئ",
   "bexp.posting_locked_super_admin": "قفل شوی. یوازې سوپر اډمین کولی شي لیږدول شوی بل بیا خلاص، سمون یا حذف کړي.",
+  "ebl.card_src_purchase": "1. د پیرود بل",
+  "ebl.card_src_sales": "1. د پلور بل",
+  "ebl.card_src_other": "1. اصلي بل",
+  "ebl.card_new_bill": "2. نوی د لګښت بل",
+  "ebl.src_bill_no": "د بل شمېره",
+  "ebl.src_manual": "لاسي بل / قرارداد",
+  "ebl.src_date": "د بل نېټه",
+  "ebl.src_party": "ډله / حساب",
+  "ebl.src_goods": "توکي / جزئیات",
+  "ebl.src_amount": "د اصلي بل اندازه",
+  "ebl.src_branch": "څانګه",
+  "ebl.src_country": "هیواد",
+  "ebl.expense_bill_no": "د لګښت بل شمېره",
+  "ebl.bill_no_on_save": "د خوندي کولو پر مهال په اتوماتیک ډول جوړېږي",
+  "ebl.debit_purchase": "ډیبیټ: د دې بل د پیرود حساب (هغه حساب چې توکي یې اخیستي). نشي بدلېدلی.",
+  "ebl.debit_sales": "ډیبیټ: د دې بل د پلور حساب (هغه حساب چې پلور یې کړی). نشي بدلېدلی.",
+  "ebl.credit_hint": "کریډیټ: هغه نغد / بانک حساب چې لګښت ترې ورکول کېږي.",
   "ebl.no_account": "دې بل ته لا د ډیبیټ حساب نشته — لومړی د بل حساب وټاکئ.",
   "ebl.title": "د لګښتونو بل",
   "ebl.kind": "لګښت د",

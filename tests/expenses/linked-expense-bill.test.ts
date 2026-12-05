@@ -9,7 +9,9 @@ describe("linked expense bill", () => {
   });
   it("finds the account where each source bill keeps it", () => {
     expect(sourceAccountRef("purchase_orders", { form_data: { form: { purchaseAccountLedgerId: " L1 ", purchaseAccountNo: "A-9" } } })).toMatchObject({ ledgerId: "L1", accountNo: "A-9" });
-    expect(sourceAccountRef("sales_orders", { form_data: { form: { salesAccountLedgerId: "S1" } }, account_number: "C-1" })).toMatchObject({ ledgerId: "S1", accountNo: "C-1" });
+    expect(sourceAccountRef("sales_orders", { form_data: { form: { salesAccountLedgerId: "S1" } }, account_number: "C-1" })).toEqual({ ledgerId: "S1", accountNo: null });
+    // the customer's own account is never used as the debit account of a sales bill's expenses
+    expect(sourceAccountRef("sales_orders", { form_data: { form: {} }, customer_ledger_id: "CUST", account_number: "C-1" })).toEqual({ ledgerId: null, accountNo: null });
     expect(sourceAccountRef("local_purchases", { purchase_account_no: "P-5" })).toEqual({ accountNo: "P-5" });
     expect(sourceAccountRef("purchase_orders", null)).toEqual({ ledgerId: null, accountId: null, accountNo: null });
   });

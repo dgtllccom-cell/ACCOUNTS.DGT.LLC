@@ -140,13 +140,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       }
 
       // Linked expense bills (the "New Expense Bill" flow) + the automatic DEBIT account they all use.
-      let debitAccount: { ledgerId: string; name: string } | null = null;
+      let debitAccount: { ledgerId: string; name: string; code: string | null; currency: string | null } | null = null;
       let linkedBills: any[] = [];
       try {
         const ledgerId = await resolveSourceDebitLedger(sql, be as any);
         if (ledgerId) {
-          const [l] = await sql`select name from public.ledgers where id = ${ledgerId}::uuid limit 1`;
-          debitAccount = { ledgerId, name: String(l?.name ?? "") };
+          const [l] = await sql`select name, code, currency from public.ledgers where id = ${ledgerId}::uuid limit 1`;
+          debitAccount = { ledgerId, name: String(l?.name ?? ""), code: l?.code ?? null, currency: l?.currency ?? null };
         }
       } catch { debitAccount = null; }
       try {

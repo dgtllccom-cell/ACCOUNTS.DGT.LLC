@@ -230,6 +230,12 @@ export type LinkedExpenseBill = {
   cityBranchId: string | null;
   debitLedgerId: string;
   debitLedgerName: string;
+  debitLedgerCode?: string | null;
+  debitLedgerCurrency?: string | null;
+  /** which kind of source bill this is — decides the card titles ("Purchase Bill" / "Sales Bill") and the debit hint */
+  sourceKind: "purchase" | "sales" | "other";
+  /** card 1: the original bill's own details, as [label key, value] */
+  sourceRows: Array<{ key: string; value: string }>;
 };
 
 export function ExpensesBillEntryForm({
@@ -1139,7 +1145,25 @@ export function ExpensesBillEntryForm({
           {/* TOP REPORTS ROW (5 Steps) */}
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
             
+            {/* Linked mode — card 1 is the ORIGINAL bill (Purchase / Sales) this expense bill belongs to */}
+            {linkedBill && (
+              <Card data-testid="linked-source-card" className="shadow-sm border-t-4 border-t-indigo-500">
+                <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
+                  <CardTitle className="text-xs uppercase font-bold text-slate-600 flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5" /> {linkedBill.sourceKind === "purchase" ? tt("ebl.card_src_purchase", "1. Purchase Bill") : linkedBill.sourceKind === "sales" ? tt("ebl.card_src_sales", "1. Sales Bill") : tt("ebl.card_src_other", "1. Source Bill")}</CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 space-y-1.5">
+                  {linkedBill.sourceRows.map((r) => (
+                    <div key={r.key} className="flex justify-between items-start gap-2 text-xs">
+                      <span className="text-slate-500 font-medium">{tt(r.key, r.key)}</span>
+                      <span className="font-semibold text-slate-800 text-end">{r.value || "—"}</span>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
             {/* Report 1: Branch & Session Details */}
+            {!linkedBill && (
             <Card className="shadow-sm border-t-4 border-t-indigo-500 opacity-90 hover:opacity-100 transition-opacity">
               <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
                 <CardTitle className="text-xs uppercase font-bold text-slate-600 flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5" /> {tt("exp.branch_session", "1. Branch & Session Details")}</CardTitle>
@@ -1239,16 +1263,19 @@ export function ExpensesBillEntryForm({
               </CardContent>
             </Card>
 
+            )}
+
             {/* Report 2: Bill Info */}
             <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-amber-400"}`}>
               <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
-                <CardTitle className="text-xs uppercase font-bold text-slate-600 flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> {tt("exp.bill_info", "2. Bill Info")}</CardTitle>
+                <CardTitle className="text-xs uppercase font-bold text-slate-600 flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> {linkedBill ? tt("ebl.card_new_bill", "2. New Expense Bill") : tt("exp.bill_info", "2. Bill Info")}</CardTitle>
               </CardHeader>
               <CardContent className="p-3 space-y-2">
                 {linkedBill && (
                   <div data-testid="linked-bill-block" className="text-[11px] bg-blue-50 p-1.5 rounded border border-blue-100 text-slate-700 space-y-0.5">
-                    <div className="flex justify-between"><span className="text-slate-500">{tt("ebl.linked_bill", "Linked bill")}</span><span className="font-bold">{linkedBill.billNo}</span></div>
                     <div className="flex justify-between"><span className="text-slate-500">{tt("ebl.kind", "Expense for")}</span><span className="font-bold">{tt(`ebl.kind_${linkedBill.kind}`, linkedBill.kind)}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">{tt("common.user", "User")}</span><span className="font-semibold">{sessionInfo?.user?.fullName || "—"}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">{tt("exp.base_currency", "Base Currency")}</span><span className="font-semibold">{branchCurrency || "—"}</span></div>
                   </div>
                 )}
                 <div className={`flex justify-between items-center text-xs pb-2 border-b border-slate-100 ${linkedBill ? "hidden" : ""}`}>
@@ -1319,7 +1346,7 @@ export function ExpensesBillEntryForm({
               <CardContent className="p-3 flex flex-col flex-1">
                 <div className="space-y-2 flex-1 flex flex-col">
                   {linkedBill ? (
-                    <div data-testid="linked-debit-account" className="rounded border border-blue-100 bg-blue-50/60 p-2 text-xs font-bold text-blue-700">{linkedBill.debitLedgerName}</div>
+                    <div data-testid="linked-debit-account" className="rounded border border-blue-100 bg-blue-50/60 p-2 text-xs font-bold text-blue-700">{linkedBill.debitLedgerName}{(linkedBill.debitLedgerCode || linkedBill.debitLedgerCurrency) && (<div className="mt-1 flex justify-between text-[11px] font-normal text-slate-600"><span>{linkedBill.debitLedgerCode || ""}</span><span className="font-semibold">{linkedBill.debitLedgerCurrency || ""}</span></div>)}</div>
                   ) : isDebitSearchOpen ? (
                     <div className="w-full rounded border border-blue-200 bg-blue-50/50 p-1 mb-2">
                        <SearchableSelect
@@ -1350,7 +1377,7 @@ export function ExpensesBillEntryForm({
                   )}
 
                   <div className="text-[11px] text-slate-500 bg-blue-50 p-1.5 rounded border border-blue-100 mt-auto">
-                    {linkedBill ? tt("ebl.debit_auto", "Debit account is taken from the linked bill and cannot be changed.") : tt("exp.debit_account_hint", "This account will be debited for the expense amount.")}
+                    {linkedBill ? (linkedBill.sourceKind === "sales" ? tt("ebl.debit_sales", "Debit: the sales account of this bill (the account that made the sale). It cannot be changed.") : tt("ebl.debit_purchase", "Debit: the purchase account of this bill (the account that took the goods). It cannot be changed.")) : tt("exp.debit_account_hint", "This account will be debited for the expense amount.")}
                   </div>
                 </div>
               </CardContent>
@@ -1398,7 +1425,7 @@ export function ExpensesBillEntryForm({
                   )}
 
                   <div className="text-[11px] text-slate-500 bg-emerald-50 p-1.5 rounded border border-emerald-100 mt-auto">
-                    {tt("exp.credit_account_hint", "This account will be credited (e.g. Cash or Bank).")}
+                    {linkedBill ? tt("ebl.credit_hint", "Credit: the cash / bank account the expense is paid from.") : tt("exp.credit_account_hint", "This account will be credited (e.g. Cash or Bank).")}
                   </div>
                 </div>
               </CardContent>
@@ -1413,6 +1440,12 @@ export function ExpensesBillEntryForm({
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-3 flex flex-col h-full">
+                {linkedBill && (
+                  <div data-testid="linked-expense-bill-no" className="mb-2 rounded border border-amber-200 bg-amber-50/60 p-1.5 text-[11px]">
+                    <div className="flex justify-between"><span className="text-slate-500">{tt("ebl.expense_bill_no", "Expense bill no.")}</span><span className="font-mono font-bold text-slate-800">{billSerial === "AUTO" ? "AUTO" : billSerial}</span></div>
+                    <div className="mt-0.5 text-slate-500">{tt("ebl.bill_no_on_save", "Assigned automatically when saved")}</div>
+                  </div>
+                )}
                 {billMode === "attached" ? (
                   <div className="space-y-1 mb-2">
                     <Label className="text-[11px] font-bold text-slate-600">{tt("exp.reference_no", "Reference No")}</Label>

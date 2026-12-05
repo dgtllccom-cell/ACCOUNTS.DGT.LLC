@@ -20,7 +20,9 @@ import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-
 
 const linked = {
   billExpenseId: "11111111-1111-4111-8111-111111111111", billNo: "LP-JRN-00000056", kind: "customs" as const, sourceModule: "local_purchase",
-  countryId: null, countryBranchId: null, cityBranchId: null, debitLedgerId: "22222222-2222-4222-8222-222222222222", debitLedgerName: "Walnut Purchase A/c"
+  countryId: null, countryBranchId: null, cityBranchId: null, debitLedgerId: "22222222-2222-4222-8222-222222222222", debitLedgerName: "Walnut Purchase A/c",
+  debitLedgerCode: "UAE-AC-0001", debitLedgerCurrency: "AED", sourceKind: "purchase" as const,
+  sourceRows: [{ key: "ebl.src_bill_no", value: "LP-JRN-00000056" }, { key: "ebl.src_party", value: "Walnut Supplier" }, { key: "ebl.src_amount", value: "AED 354,000.00" }]
 };
 
 beforeEach(() => {
@@ -35,9 +37,12 @@ describe("Expenses Bill form — linked mode", () => {
     window.localStorage.setItem("erp_lang", lang); // the active language is the reactive source of truth
     window.dispatchEvent(new Event("erp_language_changed"));
     render(<ExpensesBillEntryForm lang={lang} linkedBill={linked} />);
-    expect((await screen.findByTestId("linked-bill-block")).textContent).toContain("LP-JRN-00000056");
+    // card 1 = the ORIGINAL purchase bill, card 3 = its purchase account, card 5 = the new expense bill number
+    expect((await screen.findByTestId("linked-source-card")).textContent).toContain("LP-JRN-00000056");
+    expect(screen.getByTestId("linked-source-card").textContent).toContain(t(lang, "ebl.card_src_purchase", "1. Purchase Bill"));
+    expect(screen.getByTestId("linked-expense-bill-no").textContent).toContain("AUTO");
     expect(screen.getByTestId("linked-bill-block").textContent).toContain(t(lang, "ebl.kind_customs", "Customs"));
-    expect(screen.getByTestId("linked-debit-account").textContent).toBe("Walnut Purchase A/c");
+    expect(screen.getByTestId("linked-debit-account").textContent).toContain("Walnut Purchase A/c");
     expect(document.body.textContent).not.toMatch(/ebl\./);
   });
 });

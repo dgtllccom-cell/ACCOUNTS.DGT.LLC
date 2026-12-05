@@ -1094,7 +1094,7 @@ function BillExpenseDetailModal({
   const lt = (k: string, fb: string) => uiT(s.lang as SupportedLanguage, k as never, fb);
   const linkedBills: Array<{ id: string; serialNo: string; billDate: string; billTitle: string; kind: ExpenseKind | null; currency: string; transferred: boolean; total: number }> = data?.linkedBills ?? [];
   const linkedTotal = linkedBills.reduce((a, b) => a + (b.total || 0), 0);
-  const debitAccount: { ledgerId: string; name: string } | null = data?.debitAccount ?? null;
+  const debitAccount: { ledgerId: string; name: string; code?: string | null; currency?: string | null } | null = data?.debitAccount ?? null;
   const [chooserOpen, setChooserOpen] = useState(false);
   const [pickKind, setPickKind] = useState<ExpenseKind>("customs");
   const [linkedKind, setLinkedKind] = useState<ExpenseKind | null>(null);
@@ -1366,7 +1366,19 @@ function BillExpenseDetailModal({
                     linkedBill={{
                       billExpenseId: be.id, billNo: be.billNo ?? "", kind: linkedKind, sourceModule: be.sourceModule,
                       countryId: be.countryId ?? null, countryBranchId: be.countryBranchId ?? null, cityBranchId: be.cityBranchId ?? null,
-                      debitLedgerId: debitAccount.ledgerId, debitLedgerName: debitAccount.name
+                      debitLedgerId: debitAccount.ledgerId, debitLedgerName: debitAccount.name,
+                      debitLedgerCode: debitAccount.code ?? null, debitLedgerCurrency: debitAccount.currency ?? null,
+                      sourceKind: be.sourceModule === "purchase_booking" || be.sourceModule === "local_purchase" ? "purchase" : be.sourceModule === "sales_booking" || be.sourceModule === "local_sales" ? "sales" : "other",
+                      sourceRows: [
+                        { key: "ebl.src_bill_no", value: String(be.billNo ?? "") },
+                        { key: "ebl.src_manual", value: String(be.manualBillNo ?? "") },
+                        { key: "ebl.src_date", value: be.transactionDate ? new Date(be.transactionDate).toLocaleDateString("en-GB") : "" },
+                        { key: "ebl.src_party", value: String(be.partyName || be.partyAccountNo || "") },
+                        { key: "ebl.src_goods", value: String(src?.goods_name || src?.product_summary || "") },
+                        { key: "ebl.src_amount", value: `${be.currency ?? ""} ${money(be.originalBillAmount)}` },
+                        { key: "ebl.src_branch", value: String(be.branchLabel ?? "") },
+                        { key: "ebl.src_country", value: String(be.countryName ?? "") }
+                      ]
                     }}
                     onLinkedClose={() => { setLinkedKind(null); void reload(); onChanged(); }}
                     onLinkedSaved={() => { setLinkedKind(null); void reload(); onChanged(); }}
