@@ -14707,6 +14707,42 @@ export type UiKey =
   | "pbk.update_item"
   | "pbk.user_admin"
   | "pbk.view"
+  | "csd.active"
+  | "csd.branches"
+  | "csd.branches_sub"
+  | "csd.city"
+  | "csd.col_branch"
+  | "csd.col_company"
+  | "csd.col_country"
+  | "csd.col_status"
+  | "csd.col_total"
+  | "csd.col_user_details"
+  | "csd.companies"
+  | "csd.companies_at_work"
+  | "csd.companies_at_work_sub"
+  | "csd.country_layout"
+  | "csd.country_layout_sub"
+  | "csd.customers"
+  | "csd.licence_expiring"
+  | "csd.load_error"
+  | "csd.main"
+  | "csd.not_used"
+  | "csd.open_table"
+  | "csd.tab_branches"
+  | "csd.tab_companies"
+  | "csd.tab_used"
+  | "csd.times_used"
+  | "csd.type_customer"
+  | "csd.type_internal"
+  | "csd.users"
+  | "csd.warehouses"
+  | "csd.working"
+  | "csd.form_purchase"
+  | "csd.form_local_purchase"
+  | "csd.form_accounts"
+  | "csd.form_bank"
+  | "csd.form_journal"
+  | "csd.form_warehouse"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43275,6 +43311,42 @@ const en: Dict = {
   "war.col_notes": "Notes",
   "war.empty_movements": "No movements found.",
   "war.err_load": "Failed to load",
+  "csd.active": "Active",
+  "csd.branches": "Branches",
+  "csd.branches_sub": "Country and branch",
+  "csd.city": "City",
+  "csd.col_branch": "Branch",
+  "csd.col_company": "Company",
+  "csd.col_country": "Country",
+  "csd.col_status": "Status",
+  "csd.col_total": "Total",
+  "csd.col_user_details": "User details",
+  "csd.companies": "Companies",
+  "csd.companies_at_work": "Companies at work",
+  "csd.companies_at_work_sub": "Working and entries",
+  "csd.country_layout": "Country layout",
+  "csd.country_layout_sub": "Click a country to see more",
+  "csd.customers": "Customers",
+  "csd.licence_expiring": "licence(s) expiring ≤ 30 days",
+  "csd.load_error": "Dashboard could not be loaded.",
+  "csd.main": "Main",
+  "csd.not_used": "Not used",
+  "csd.open_table": "Open table",
+  "csd.tab_branches": "Branches & users",
+  "csd.tab_companies": "Companies",
+  "csd.tab_used": "Where used",
+  "csd.times_used": "Times used",
+  "csd.type_customer": "Customer Company",
+  "csd.type_internal": "Internal / Branch Company",
+  "csd.users": "Users",
+  "csd.warehouses": "Warehouses",
+  "csd.working": "Working",
+  "csd.form_purchase": "Purchase",
+  "csd.form_local_purchase": "Local Purchase",
+  "csd.form_accounts": "Accounts",
+  "csd.form_bank": "Bank",
+  "csd.form_journal": "Roznamcha / Journal",
+  "csd.form_warehouse": "Warehouse",
 };
 
 const ur: Dict = {
@@ -71809,6 +71881,42 @@ const ur: Dict = {
   "isb.unit_price_cur": "ریٹ ({c})",
   "isb.where_it_went": "وہری یت وینت",
   "isb.write_shipping": "وریتی ثی شیپپینگ ریپورت…",
+  "csd.active": "فعال",
+  "csd.branches": "برانچیں",
+  "csd.branches_sub": "ملک اور برانچ",
+  "csd.city": "شہری",
+  "csd.col_branch": "برانچ",
+  "csd.col_company": "کمپنی",
+  "csd.col_country": "ملک",
+  "csd.col_status": "حیثیت",
+  "csd.col_total": "کل",
+  "csd.col_user_details": "صارف کی تفصیل",
+  "csd.companies": "کمپنیاں",
+  "csd.companies_at_work": "کام میں کمپنیاں",
+  "csd.companies_at_work_sub": "کام اور اندراجات",
+  "csd.country_layout": "ملکی خاکہ",
+  "csd.country_layout_sub": "مزید دیکھنے کے لیے ملک پر کلک کریں",
+  "csd.customers": "کسٹمرز",
+  "csd.licence_expiring": "لائسنس 30 دن میں ختم ہو رہے ہیں",
+  "csd.load_error": "ڈیش بورڈ لوڈ نہیں ہو سکا۔",
+  "csd.main": "مرکزی",
+  "csd.not_used": "غیر استعمال شدہ",
+  "csd.open_table": "ٹیبل کھولیں",
+  "csd.tab_branches": "برانچیں اور صارفین",
+  "csd.tab_companies": "کمپنیاں",
+  "csd.tab_used": "کہاں استعمال ہوا",
+  "csd.times_used": "استعمال کی تعداد",
+  "csd.type_customer": "کسٹمر کمپنی",
+  "csd.type_internal": "اندرونی / برانچ کمپنی",
+  "csd.users": "صارفین",
+  "csd.warehouses": "گودام",
+  "csd.working": "زیرِ کار",
+  "csd.form_purchase": "خریداری",
+  "csd.form_local_purchase": "مقامی خریداری",
+  "csd.form_accounts": "اکاؤنٹس",
+  "csd.form_bank": "بینک",
+  "csd.form_journal": "روزنامچہ / جرنل",
+  "csd.form_warehouse": "گودام",
 };
 
 const ar: Dict = {
@@ -100344,6 +100452,42 @@ const ar: Dict = {
   "isb.unit_price_cur": "السعر ({c})",
   "isb.where_it_went": "وہری یت وینت",
   "isb.write_shipping": "وریتی ثی شیببینج ریبورت…",
+  "csd.active": "نشط",
+  "csd.branches": "الفروع",
+  "csd.branches_sub": "الدولة والفرع",
+  "csd.city": "مدينة",
+  "csd.col_branch": "الفرع",
+  "csd.col_company": "الشركة",
+  "csd.col_country": "الدولة",
+  "csd.col_status": "الحالة",
+  "csd.col_total": "الإجمالي",
+  "csd.col_user_details": "تفاصيل المستخدمين",
+  "csd.companies": "الشركات",
+  "csd.companies_at_work": "الشركات قيد العمل",
+  "csd.companies_at_work_sub": "العمل والقيود",
+  "csd.country_layout": "توزيع الدول",
+  "csd.country_layout_sub": "انقر على دولة لعرض المزيد",
+  "csd.customers": "العملاء",
+  "csd.licence_expiring": "رخص تنتهي خلال 30 يومًا",
+  "csd.load_error": "تعذر تحميل لوحة المعلومات.",
+  "csd.main": "رئيسي",
+  "csd.not_used": "غير مستخدمة",
+  "csd.open_table": "فتح الجدول",
+  "csd.tab_branches": "الفروع والمستخدمون",
+  "csd.tab_companies": "الشركات",
+  "csd.tab_used": "أماكن الاستخدام",
+  "csd.times_used": "مرات الاستخدام",
+  "csd.type_customer": "شركة عميل",
+  "csd.type_internal": "شركة داخلية / فرع",
+  "csd.users": "المستخدمون",
+  "csd.warehouses": "المستودعات",
+  "csd.working": "قيد العمل",
+  "csd.form_purchase": "المشتريات",
+  "csd.form_local_purchase": "المشتريات المحلية",
+  "csd.form_accounts": "الحسابات",
+  "csd.form_bank": "البنك",
+  "csd.form_journal": "اليومية / القيود",
+  "csd.form_warehouse": "المستودع",
 };
 
 const fa: Dict = {
@@ -128878,6 +129022,42 @@ const fa: Dict = {
   "isb.unit_price_cur": "نرخ ({c})",
   "isb.where_it_went": "وہری یت وینت",
   "isb.write_shipping": "وریتی ثی شیپپینگ ریپورت…",
+  "csd.active": "فعال",
+  "csd.branches": "شعبه‌ها",
+  "csd.branches_sub": "کشور و شعبه",
+  "csd.city": "شهری",
+  "csd.col_branch": "شعبه",
+  "csd.col_company": "شرکت",
+  "csd.col_country": "کشور",
+  "csd.col_status": "وضعیت",
+  "csd.col_total": "مجموع",
+  "csd.col_user_details": "جزئیات کاربران",
+  "csd.companies": "شرکت‌ها",
+  "csd.companies_at_work": "شرکت‌های فعال در کار",
+  "csd.companies_at_work_sub": "کار و ثبت‌ها",
+  "csd.country_layout": "نمای کشورها",
+  "csd.country_layout_sub": "برای جزئیات بیشتر روی کشور کلیک کنید",
+  "csd.customers": "مشتریان",
+  "csd.licence_expiring": "مجوز در ۳۰ روز آینده منقضی می‌شود",
+  "csd.load_error": "داشبورد بارگذاری نشد.",
+  "csd.main": "اصلی",
+  "csd.not_used": "استفاده‌نشده",
+  "csd.open_table": "باز کردن جدول",
+  "csd.tab_branches": "شعبه‌ها و کاربران",
+  "csd.tab_companies": "شرکت‌ها",
+  "csd.tab_used": "محل استفاده",
+  "csd.times_used": "دفعات استفاده",
+  "csd.type_customer": "شرکت مشتری",
+  "csd.type_internal": "شرکت داخلی / شعبه",
+  "csd.users": "کاربران",
+  "csd.warehouses": "انبارها",
+  "csd.working": "در حال کار",
+  "csd.form_purchase": "خرید",
+  "csd.form_local_purchase": "خرید محلی",
+  "csd.form_accounts": "حساب‌ها",
+  "csd.form_bank": "بانک",
+  "csd.form_journal": "روزنامچه / دفتر روزنامه",
+  "csd.form_warehouse": "انبار",
 };
 
 const ps: Dict = {
@@ -157419,6 +157599,42 @@ const ps: Dict = {
   "isb.unit_price_cur": "نرخ ({c})",
   "isb.where_it_went": "وہری یت وینت",
   "isb.write_shipping": "وریتی ثی شیپپینگ ریپورت…",
+  "csd.active": "فعال",
+  "csd.branches": "څانګې",
+  "csd.branches_sub": "هېواد او څانګه",
+  "csd.city": "ښاري",
+  "csd.col_branch": "څانګه",
+  "csd.col_company": "شرکت",
+  "csd.col_country": "هېواد",
+  "csd.col_status": "حالت",
+  "csd.col_total": "ټول",
+  "csd.col_user_details": "د کاروونکو جزئیات",
+  "csd.companies": "شرکتونه",
+  "csd.companies_at_work": "په کار کې شرکتونه",
+  "csd.companies_at_work_sub": "کار او ثبتونه",
+  "csd.country_layout": "د هېوادونو ترتیب",
+  "csd.country_layout_sub": "د نورو لپاره پر هېواد کلیک وکړئ",
+  "csd.customers": "پیرودونکي",
+  "csd.licence_expiring": "جواز په ۳۰ ورځو کې پای ته رسېږي",
+  "csd.load_error": "ډشبورډ بار نه شو.",
+  "csd.main": "اصلي",
+  "csd.not_used": "نه کارول شوي",
+  "csd.open_table": "جدول پرانیزئ",
+  "csd.tab_branches": "څانګې او کاروونکي",
+  "csd.tab_companies": "شرکتونه",
+  "csd.tab_used": "چېرته کارول شوی",
+  "csd.times_used": "د کارونې شمېر",
+  "csd.type_customer": "د پیرودونکي شرکت",
+  "csd.type_internal": "داخلي / د څانګې شرکت",
+  "csd.users": "کاروونکي",
+  "csd.warehouses": "ګودامونه",
+  "csd.working": "په کار کې",
+  "csd.form_purchase": "پېرود",
+  "csd.form_local_purchase": "سیمه‌ییز پېرود",
+  "csd.form_accounts": "حسابونه",
+  "csd.form_bank": "بانک",
+  "csd.form_journal": "روزنامچه / ژورنال",
+  "csd.form_warehouse": "ګودام",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
