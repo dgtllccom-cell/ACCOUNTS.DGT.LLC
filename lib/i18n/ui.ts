@@ -14831,6 +14831,31 @@ export type UiKey =
   | "bexp.col_lines"
   | "bexp.add_new_entry"
   | "bexp.f_add_row"
+  | "c360.pr_title"
+  | "c360.pr_serial"
+  | "c360.pr_sec_company"
+  | "c360.pr_sec_numbers"
+  | "c360.pr_sec_validity"
+  | "c360.pr_sec_location"
+  | "c360.pr_sec_branches"
+  | "c360.pr_sec_used"
+  | "c360.pr_type"
+  | "c360.pr_number"
+  | "c360.pr_renewal"
+  | "c360.pr_valid"
+  | "c360.pr_own_company"
+  | "c360.pr_users"
+  | "c360.pr_warehouses"
+  | "c360.pr_not_used"
+  | "c360.pr_prepared"
+  | "c360.pr_checked"
+  | "c360.pr_approved"
+  | "c360.pr_form_purchase"
+  | "c360.pr_form_local_purchase"
+  | "c360.pr_form_accounts"
+  | "c360.pr_form_bank"
+  | "c360.pr_form_journal"
+  | "c360.pr_form_warehouse"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43523,6 +43548,31 @@ const en: Dict = {
   "bexp.col_lines": "Entries",
   "bexp.add_new_entry": "Add New Entry",
   "bexp.f_add_row": "Add Row",
+  "c360.pr_title": "Company Profile",
+  "c360.pr_serial": "Serial",
+  "c360.pr_sec_company": "Company",
+  "c360.pr_sec_numbers": "Registration, License & Tax Numbers",
+  "c360.pr_sec_validity": "License Validity",
+  "c360.pr_sec_location": "Location & Contacts",
+  "c360.pr_sec_branches": "Country & Branches",
+  "c360.pr_sec_used": "Where It Is Used",
+  "c360.pr_type": "Type",
+  "c360.pr_number": "Number",
+  "c360.pr_renewal": "Renewal date",
+  "c360.pr_valid": "Valid",
+  "c360.pr_own_company": "Own company of the group.",
+  "c360.pr_users": "Users",
+  "c360.pr_warehouses": "Warehouses",
+  "c360.pr_not_used": "Not used in any form yet.",
+  "c360.pr_prepared": "Prepared by",
+  "c360.pr_checked": "Checked by",
+  "c360.pr_approved": "Approved by",
+  "c360.pr_form_purchase": "Purchase",
+  "c360.pr_form_local_purchase": "Local Purchase",
+  "c360.pr_form_accounts": "Accounts",
+  "c360.pr_form_bank": "Bank",
+  "c360.pr_form_journal": "Roznamcha / Journal",
+  "c360.pr_form_warehouse": "Warehouse",
 };
 
 const ur: Dict = {
@@ -72181,6 +72231,31 @@ const ur: Dict = {
   "bexp.col_lines": "اندراجات",
   "bexp.add_new_entry": "نیا اندراج شامل کریں",
   "bexp.f_add_row": "قطار شامل کریں",
+  "c360.pr_title": "کمپنی پروفائل",
+  "c360.pr_serial": "سیریل",
+  "c360.pr_sec_company": "کمپنی",
+  "c360.pr_sec_numbers": "رجسٹریشن، لائسنس اور ٹیکس نمبرز",
+  "c360.pr_sec_validity": "لائسنس کی میعاد",
+  "c360.pr_sec_location": "مقام اور رابطے",
+  "c360.pr_sec_branches": "ملک اور برانچیں",
+  "c360.pr_sec_used": "کہاں استعمال ہوئی",
+  "c360.pr_type": "قسم",
+  "c360.pr_number": "نمبر",
+  "c360.pr_renewal": "تجدید کی تاریخ",
+  "c360.pr_valid": "درست",
+  "c360.pr_own_company": "گروپ کی اپنی کمپنی۔",
+  "c360.pr_users": "صارفین",
+  "c360.pr_warehouses": "گودام",
+  "c360.pr_not_used": "ابھی کسی فارم میں استعمال نہیں ہوئی۔",
+  "c360.pr_prepared": "تیار کنندہ",
+  "c360.pr_checked": "جانچ کنندہ",
+  "c360.pr_approved": "منظور کنندہ",
+  "c360.pr_form_purchase": "خریداری",
+  "c360.pr_form_local_purchase": "مقامی خریداری",
+  "c360.pr_form_accounts": "اکاؤنٹس",
+  "c360.pr_form_bank": "بینک",
+  "c360.pr_form_journal": "روزنامچہ / جرنل",
+  "c360.pr_form_warehouse": "گودام",
 };
 
 const ar: Dict = {
@@ -100840,6 +100915,31 @@ const ar: Dict = {
   "bexp.col_lines": "القيود",
   "bexp.add_new_entry": "إضافة قيد جديد",
   "bexp.f_add_row": "إضافة صف",
+  "c360.pr_title": "ملف الشركة",
+  "c360.pr_serial": "الرقم التسلسلي",
+  "c360.pr_sec_company": "الشركة",
+  "c360.pr_sec_numbers": "أرقام التسجيل والترخيص والضريبة",
+  "c360.pr_sec_validity": "صلاحية الرخصة",
+  "c360.pr_sec_location": "الموقع وجهات الاتصال",
+  "c360.pr_sec_branches": "الدولة والفروع",
+  "c360.pr_sec_used": "أين تُستخدم",
+  "c360.pr_type": "النوع",
+  "c360.pr_number": "الرقم",
+  "c360.pr_renewal": "تاريخ التجديد",
+  "c360.pr_valid": "صالحة",
+  "c360.pr_own_company": "شركة تابعة للمجموعة.",
+  "c360.pr_users": "المستخدمون",
+  "c360.pr_warehouses": "المستودعات",
+  "c360.pr_not_used": "لم تُستخدم في أي نموذج بعد.",
+  "c360.pr_prepared": "أعدّه",
+  "c360.pr_checked": "راجعه",
+  "c360.pr_approved": "اعتمده",
+  "c360.pr_form_purchase": "المشتريات",
+  "c360.pr_form_local_purchase": "المشتريات المحلية",
+  "c360.pr_form_accounts": "الحسابات",
+  "c360.pr_form_bank": "البنك",
+  "c360.pr_form_journal": "اليومية",
+  "c360.pr_form_warehouse": "المستودع",
 };
 
 const fa: Dict = {
@@ -129498,6 +129598,31 @@ const fa: Dict = {
   "bexp.col_lines": "ورودی‌ها",
   "bexp.add_new_entry": "افزودن ورودی جدید",
   "bexp.f_add_row": "افزودن ردیف",
+  "c360.pr_title": "پروفایل شرکت",
+  "c360.pr_serial": "سریال",
+  "c360.pr_sec_company": "شرکت",
+  "c360.pr_sec_numbers": "شماره‌های ثبت، مجوز و مالیات",
+  "c360.pr_sec_validity": "اعتبار مجوز",
+  "c360.pr_sec_location": "موقعیت و تماس‌ها",
+  "c360.pr_sec_branches": "کشور و شعبه‌ها",
+  "c360.pr_sec_used": "محل استفاده",
+  "c360.pr_type": "نوع",
+  "c360.pr_number": "شماره",
+  "c360.pr_renewal": "تاریخ تمدید",
+  "c360.pr_valid": "معتبر",
+  "c360.pr_own_company": "شرکت خودِ گروه.",
+  "c360.pr_users": "کاربران",
+  "c360.pr_warehouses": "انبارها",
+  "c360.pr_not_used": "هنوز در هیچ فرمی استفاده نشده.",
+  "c360.pr_prepared": "تهیه‌کننده",
+  "c360.pr_checked": "بررسی‌کننده",
+  "c360.pr_approved": "تأییدکننده",
+  "c360.pr_form_purchase": "خرید",
+  "c360.pr_form_local_purchase": "خرید محلی",
+  "c360.pr_form_accounts": "حساب‌ها",
+  "c360.pr_form_bank": "بانک",
+  "c360.pr_form_journal": "روزنامچه / دفتر روزنامه",
+  "c360.pr_form_warehouse": "انبار",
 };
 
 const ps: Dict = {
@@ -158163,6 +158288,31 @@ const ps: Dict = {
   "bexp.col_lines": "درجونه",
   "bexp.add_new_entry": "نوی درج اضافه کړئ",
   "bexp.f_add_row": "قطار اضافه کړئ",
+  "c360.pr_title": "د شرکت پروفایل",
+  "c360.pr_serial": "سریال",
+  "c360.pr_sec_company": "شرکت",
+  "c360.pr_sec_numbers": "د ثبت، جواز او مالیې شمېرې",
+  "c360.pr_sec_validity": "د جواز اعتبار",
+  "c360.pr_sec_location": "ځای او اړیکې",
+  "c360.pr_sec_branches": "هېواد او څانګې",
+  "c360.pr_sec_used": "چېرته کارول شوې",
+  "c360.pr_type": "ډول",
+  "c360.pr_number": "شمېره",
+  "c360.pr_renewal": "د نوي کولو نېټه",
+  "c360.pr_valid": "باوري",
+  "c360.pr_own_company": "د ګروپ خپل شرکت.",
+  "c360.pr_users": "کاروونکي",
+  "c360.pr_warehouses": "ګودامونه",
+  "c360.pr_not_used": "تر اوسه په هېڅ فورم کې نه ده کارول شوې.",
+  "c360.pr_prepared": "چمتو کوونکی",
+  "c360.pr_checked": "کتونکی",
+  "c360.pr_approved": "منظوروونکی",
+  "c360.pr_form_purchase": "پېرود",
+  "c360.pr_form_local_purchase": "محلي پېرود",
+  "c360.pr_form_accounts": "حسابونه",
+  "c360.pr_form_bank": "بانک",
+  "c360.pr_form_journal": "روزنامچه / ژورنال",
+  "c360.pr_form_warehouse": "ګودام",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
