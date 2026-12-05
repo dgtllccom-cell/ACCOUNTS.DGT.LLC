@@ -21,11 +21,11 @@ const querySchema = z.object({
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { warehouseId: string } }
+  { params }: { params: Promise<{ warehouseId: string }> }
 ) {
   try {
     const session = await requireErpSession();
-    const { warehouseId } = params;
+    const { warehouseId } = await params;
     if (!UUID.test(warehouseId)) return apiError("INVALID_ID", "A valid warehouse ID is required", 400);
 
     const sp = request.nextUrl.searchParams;
