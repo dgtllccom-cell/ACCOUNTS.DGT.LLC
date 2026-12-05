@@ -568,6 +568,7 @@ export function PaymentReportView({
   return (
     <>
       <UniversalReportShell
+        compactHeader
         title={s.t("title", "Payment Report")}
         subtitle={s.t("subtitle", "Track. Reconcile. Keep Business Moving.")}
         locationLine={[context.branchName, context.city, context.country].filter((x) => x && x !== "—").join(", ")}
