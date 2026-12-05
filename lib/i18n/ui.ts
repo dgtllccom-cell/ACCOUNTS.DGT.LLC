@@ -14764,6 +14764,47 @@ export type UiKey =
   | "creg.menu_deactivate"
   | "creg.menu_activate"
   | "creg.close"
+  | "cmf.add_expiry_date"
+  | "cmf.add_new_customer"
+  | "cmf.back"
+  | "cmf.branches_lbl"
+  | "cmf.company_code"
+  | "cmf.company_name_ph"
+  | "cmf.days_left"
+  | "cmf.fix_points"
+  | "cmf.go_to_step"
+  | "cmf.lic_expired_lbl"
+  | "cmf.lic_valid_lbl"
+  | "cmf.license_validity"
+  | "cmf.live_company_report"
+  | "cmf.miss_country"
+  | "cmf.miss_currency"
+  | "cmf.miss_expiry_order"
+  | "cmf.miss_legal_name"
+  | "cmf.miss_owner"
+  | "cmf.miss_reg_future"
+  | "cmf.next"
+  | "cmf.not_added"
+  | "cmf.numbers_lbl"
+  | "cmf.own_company_lbl"
+  | "cmf.review_docs"
+  | "cmf.rv_contacts"
+  | "cmf.rv_currency"
+  | "cmf.rv_expiry"
+  | "cmf.rv_legal_name"
+  | "cmf.rv_location"
+  | "cmf.rv_numbers"
+  | "cmf.rv_owner"
+  | "cmf.rv_trade_name"
+  | "cmf.rv_type"
+  | "cmf.st3_1"
+  | "cmf.st3_1_sub"
+  | "cmf.st3_2"
+  | "cmf.st3_2_sub"
+  | "cmf.st3_3"
+  | "cmf.st3_3_sub"
+  | "cmf.type_customer_lbl"
+  | "cmf.type_internal_lbl"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43389,6 +43430,47 @@ const en: Dict = {
   "creg.menu_deactivate": "Deactivate",
   "creg.menu_activate": "Activate",
   "creg.close": "Close",
+  "cmf.add_expiry_date": "Add expiry date",
+  "cmf.add_new_customer": "+ New Customer",
+  "cmf.back": "Back",
+  "cmf.branches_lbl": "Branches",
+  "cmf.company_code": "Company Code",
+  "cmf.company_name_ph": "Company name",
+  "cmf.days_left": "days left",
+  "cmf.fix_points": "Please fix these points:",
+  "cmf.go_to_step": "Go to step",
+  "cmf.lic_expired_lbl": "Expired",
+  "cmf.lic_valid_lbl": "Valid",
+  "cmf.license_validity": "License validity",
+  "cmf.live_company_report": "Live company report",
+  "cmf.miss_country": "Select the country",
+  "cmf.miss_currency": "Select the base currency",
+  "cmf.miss_expiry_order": "License expiry must be after the registration date",
+  "cmf.miss_legal_name": "Company legal name is required",
+  "cmf.miss_owner": "Select the customer who owns this company",
+  "cmf.miss_reg_future": "Registration date cannot be in the future",
+  "cmf.next": "Next",
+  "cmf.not_added": "Not added",
+  "cmf.numbers_lbl": "Numbers",
+  "cmf.own_company_lbl": "Own company",
+  "cmf.review_docs": "Review & documents",
+  "cmf.rv_contacts": "Contacts",
+  "cmf.rv_currency": "Base currency",
+  "cmf.rv_expiry": "License expiry",
+  "cmf.rv_legal_name": "Legal name",
+  "cmf.rv_location": "State / city",
+  "cmf.rv_numbers": "Numbers",
+  "cmf.rv_owner": "Owner",
+  "cmf.rv_trade_name": "Trade name",
+  "cmf.rv_type": "Type",
+  "cmf.st3_1": "Type & Identity",
+  "cmf.st3_1_sub": "Who and legal details",
+  "cmf.st3_2": "Location & Contacts",
+  "cmf.st3_2_sub": "Address, branches, contacts",
+  "cmf.st3_3": "Review & Save",
+  "cmf.st3_3_sub": "Check, then save",
+  "cmf.type_customer_lbl": "Customer Company",
+  "cmf.type_internal_lbl": "Internal / Branch Company",
 };
 
 const ur: Dict = {
@@ -71980,6 +72062,47 @@ const ur: Dict = {
   "creg.menu_deactivate": "غیر فعال کریں",
   "creg.menu_activate": "فعال کریں",
   "creg.close": "بند کریں",
+  "cmf.add_expiry_date": "میعاد کی تاریخ درج کریں",
+  "cmf.add_new_customer": "+ نیا کسٹمر",
+  "cmf.back": "واپس",
+  "cmf.branches_lbl": "برانچیں",
+  "cmf.company_code": "کمپنی کوڈ",
+  "cmf.company_name_ph": "کمپنی کا نام",
+  "cmf.days_left": "دن باقی",
+  "cmf.fix_points": "براہِ کرم یہ نکات درست کریں:",
+  "cmf.go_to_step": "مرحلے پر جائیں",
+  "cmf.lic_expired_lbl": "میعاد ختم",
+  "cmf.lic_valid_lbl": "مؤثر",
+  "cmf.license_validity": "لائسنس کی میعاد",
+  "cmf.live_company_report": "کمپنی کی لائیو رپورٹ",
+  "cmf.miss_country": "ملک منتخب کریں",
+  "cmf.miss_currency": "بنیادی کرنسی منتخب کریں",
+  "cmf.miss_expiry_order": "لائسنس کی میعاد رجسٹریشن کی تاریخ کے بعد ہونی چاہیے",
+  "cmf.miss_legal_name": "کمپنی کا قانونی نام ضروری ہے",
+  "cmf.miss_owner": "اس کمپنی کا مالک کسٹمر منتخب کریں",
+  "cmf.miss_reg_future": "رجسٹریشن کی تاریخ مستقبل میں نہیں ہو سکتی",
+  "cmf.next": "اگلا",
+  "cmf.not_added": "شامل نہیں",
+  "cmf.numbers_lbl": "نمبرز",
+  "cmf.own_company_lbl": "اپنی کمپنی",
+  "cmf.review_docs": "جائزہ اور دستاویزات",
+  "cmf.rv_contacts": "رابطے",
+  "cmf.rv_currency": "بنیادی کرنسی",
+  "cmf.rv_expiry": "لائسنس کی میعاد",
+  "cmf.rv_legal_name": "قانونی نام",
+  "cmf.rv_location": "صوبہ / شہر",
+  "cmf.rv_numbers": "نمبرز",
+  "cmf.rv_owner": "مالک",
+  "cmf.rv_trade_name": "تجارتی نام",
+  "cmf.rv_type": "قسم",
+  "cmf.st3_1": "قسم اور شناخت",
+  "cmf.st3_1_sub": "کون اور قانونی تفصیل",
+  "cmf.st3_2": "مقام اور رابطے",
+  "cmf.st3_2_sub": "پتہ، برانچیں، رابطے",
+  "cmf.st3_3": "جائزہ اور محفوظ کریں",
+  "cmf.st3_3_sub": "چیک کریں، پھر محفوظ کریں",
+  "cmf.type_customer_lbl": "کسٹمر کمپنی",
+  "cmf.type_internal_lbl": "اندرونی / برانچ کمپنی",
 };
 
 const ar: Dict = {
@@ -100572,6 +100695,47 @@ const ar: Dict = {
   "creg.menu_deactivate": "إلغاء التفعيل",
   "creg.menu_activate": "تفعيل",
   "creg.close": "إغلاق",
+  "cmf.add_expiry_date": "أضف تاريخ الانتهاء",
+  "cmf.add_new_customer": "+ عميل جديد",
+  "cmf.back": "رجوع",
+  "cmf.branches_lbl": "الفروع",
+  "cmf.company_code": "رمز الشركة",
+  "cmf.company_name_ph": "اسم الشركة",
+  "cmf.days_left": "يومًا متبقيًا",
+  "cmf.fix_points": "يرجى تصحيح هذه النقاط:",
+  "cmf.go_to_step": "انتقل إلى الخطوة",
+  "cmf.lic_expired_lbl": "منتهية",
+  "cmf.lic_valid_lbl": "سارية",
+  "cmf.license_validity": "صلاحية الرخصة",
+  "cmf.live_company_report": "تقرير الشركة المباشر",
+  "cmf.miss_country": "اختر الدولة",
+  "cmf.miss_currency": "اختر العملة الأساسية",
+  "cmf.miss_expiry_order": "يجب أن يكون انتهاء الرخصة بعد تاريخ التسجيل",
+  "cmf.miss_legal_name": "الاسم القانوني للشركة مطلوب",
+  "cmf.miss_owner": "اختر العميل المالك لهذه الشركة",
+  "cmf.miss_reg_future": "لا يمكن أن يكون تاريخ التسجيل في المستقبل",
+  "cmf.next": "التالي",
+  "cmf.not_added": "غير مضاف",
+  "cmf.numbers_lbl": "الأرقام",
+  "cmf.own_company_lbl": "شركتنا",
+  "cmf.review_docs": "المراجعة والمستندات",
+  "cmf.rv_contacts": "جهات الاتصال",
+  "cmf.rv_currency": "العملة الأساسية",
+  "cmf.rv_expiry": "انتهاء الرخصة",
+  "cmf.rv_legal_name": "الاسم القانوني",
+  "cmf.rv_location": "الولاية / المدينة",
+  "cmf.rv_numbers": "الأرقام",
+  "cmf.rv_owner": "المالك",
+  "cmf.rv_trade_name": "الاسم التجاري",
+  "cmf.rv_type": "النوع",
+  "cmf.st3_1": "النوع والهوية",
+  "cmf.st3_1_sub": "من والتفاصيل القانونية",
+  "cmf.st3_2": "الموقع وجهات الاتصال",
+  "cmf.st3_2_sub": "العنوان والفروع وجهات الاتصال",
+  "cmf.st3_3": "المراجعة والحفظ",
+  "cmf.st3_3_sub": "تحقق ثم احفظ",
+  "cmf.type_customer_lbl": "شركة عميل",
+  "cmf.type_internal_lbl": "شركة داخلية / فرع",
 };
 
 const fa: Dict = {
@@ -129163,6 +129327,47 @@ const fa: Dict = {
   "creg.menu_deactivate": "غیرفعال‌سازی",
   "creg.menu_activate": "فعال‌سازی",
   "creg.close": "بستن",
+  "cmf.add_expiry_date": "تاریخ انقضا را وارد کنید",
+  "cmf.add_new_customer": "+ مشتری جدید",
+  "cmf.back": "بازگشت",
+  "cmf.branches_lbl": "شعبه‌ها",
+  "cmf.company_code": "کد شرکت",
+  "cmf.company_name_ph": "نام شرکت",
+  "cmf.days_left": "روز مانده",
+  "cmf.fix_points": "لطفاً این موارد را اصلاح کنید:",
+  "cmf.go_to_step": "رفتن به مرحله",
+  "cmf.lic_expired_lbl": "منقضی",
+  "cmf.lic_valid_lbl": "معتبر",
+  "cmf.license_validity": "اعتبار مجوز",
+  "cmf.live_company_report": "گزارش زنده شرکت",
+  "cmf.miss_country": "کشور را انتخاب کنید",
+  "cmf.miss_currency": "ارز پایه را انتخاب کنید",
+  "cmf.miss_expiry_order": "انقضای مجوز باید بعد از تاریخ ثبت باشد",
+  "cmf.miss_legal_name": "نام حقوقی شرکت الزامی است",
+  "cmf.miss_owner": "مشتری مالک این شرکت را انتخاب کنید",
+  "cmf.miss_reg_future": "تاریخ ثبت نمی‌تواند در آینده باشد",
+  "cmf.next": "بعدی",
+  "cmf.not_added": "اضافه نشده",
+  "cmf.numbers_lbl": "شماره‌ها",
+  "cmf.own_company_lbl": "شرکت خودمان",
+  "cmf.review_docs": "بازبینی و اسناد",
+  "cmf.rv_contacts": "تماس‌ها",
+  "cmf.rv_currency": "ارز پایه",
+  "cmf.rv_expiry": "انقضای مجوز",
+  "cmf.rv_legal_name": "نام حقوقی",
+  "cmf.rv_location": "استان / شهر",
+  "cmf.rv_numbers": "شماره‌ها",
+  "cmf.rv_owner": "مالک",
+  "cmf.rv_trade_name": "نام تجاری",
+  "cmf.rv_type": "نوع",
+  "cmf.st3_1": "نوع و هویت",
+  "cmf.st3_1_sub": "چه کسی و جزئیات حقوقی",
+  "cmf.st3_2": "مکان و تماس‌ها",
+  "cmf.st3_2_sub": "نشانی، شعبه‌ها، تماس‌ها",
+  "cmf.st3_3": "بازبینی و ذخیره",
+  "cmf.st3_3_sub": "بررسی، سپس ذخیره",
+  "cmf.type_customer_lbl": "شرکت مشتری",
+  "cmf.type_internal_lbl": "شرکت داخلی / شعبه",
 };
 
 const ps: Dict = {
@@ -157761,6 +157966,47 @@ const ps: Dict = {
   "creg.menu_deactivate": "غیرفعال کړئ",
   "creg.menu_activate": "فعال کړئ",
   "creg.close": "بند کړئ",
+  "cmf.add_expiry_date": "د پای نېټه ورزیاته کړئ",
+  "cmf.add_new_customer": "+ نوی پیرودونکی",
+  "cmf.back": "شاته",
+  "cmf.branches_lbl": "څانګې",
+  "cmf.company_code": "د شرکت کوډ",
+  "cmf.company_name_ph": "د شرکت نوم",
+  "cmf.days_left": "ورځې پاتې",
+  "cmf.fix_points": "مهرباني وکړئ دا ټکي سم کړئ:",
+  "cmf.go_to_step": "مرحلې ته لاړ شئ",
+  "cmf.lic_expired_lbl": "پای ته رسېدلی",
+  "cmf.lic_valid_lbl": "باوري",
+  "cmf.license_validity": "د جواز اعتبار",
+  "cmf.live_company_report": "د شرکت ژوندی راپور",
+  "cmf.miss_country": "هېواد وټاکئ",
+  "cmf.miss_currency": "اساسي اسعار وټاکئ",
+  "cmf.miss_expiry_order": "د جواز پای باید د ثبت له نېټې وروسته وي",
+  "cmf.miss_legal_name": "د شرکت قانوني نوم اړین دی",
+  "cmf.miss_owner": "د دې شرکت مالک پیرودونکی وټاکئ",
+  "cmf.miss_reg_future": "د ثبت نېټه په راتلونکي کې نه شي کېدای",
+  "cmf.next": "بل",
+  "cmf.not_added": "نه دی ورزیات شوی",
+  "cmf.numbers_lbl": "شمېرې",
+  "cmf.own_company_lbl": "خپل شرکت",
+  "cmf.review_docs": "کتنه او اسناد",
+  "cmf.rv_contacts": "اړیکې",
+  "cmf.rv_currency": "اساسي اسعار",
+  "cmf.rv_expiry": "د جواز پای",
+  "cmf.rv_legal_name": "قانوني نوم",
+  "cmf.rv_location": "ولایت / ښار",
+  "cmf.rv_numbers": "شمېرې",
+  "cmf.rv_owner": "مالک",
+  "cmf.rv_trade_name": "سوداګریز نوم",
+  "cmf.rv_type": "ډول",
+  "cmf.st3_1": "ډول او پېژندنه",
+  "cmf.st3_1_sub": "څوک او قانوني جزئیات",
+  "cmf.st3_2": "ځای او اړیکې",
+  "cmf.st3_2_sub": "پته، څانګې، اړیکې",
+  "cmf.st3_3": "کتنه او خوندي کول",
+  "cmf.st3_3_sub": "وګورئ، بیا یې خوندي کړئ",
+  "cmf.type_customer_lbl": "د پیرودونکي شرکت",
+  "cmf.type_internal_lbl": "داخلي / د څانګې شرکت",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
