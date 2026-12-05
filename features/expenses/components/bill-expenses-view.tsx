@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
   FileText, Receipt, RefreshCw, Printer, Plus, Eye, Trash2, MoreHorizontal,
-  Link2, Building2, Calculator, BadgePercent, Search, CheckCircle2, Undo2, BookCheck, Loader2, ScanLine
+  Link2, Building2, Calculator, BadgePercent, Search, CheckCircle2, Undo2, BookCheck, Loader2, ScanLine, Lock
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -974,6 +974,7 @@ function BillExpenseDetailModal({
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const canReopen = useErpScope().isSuperAdmin; // transferred bills are locked for Country / Branch Admin
   const [err, setErr] = useState<string | null>(null);
   const [form, setForm] = useState({ expenseType: "shipping", details: "", currency: "", amount: "", exchangeRate: "", taxMode: "exempt" as TaxMode, taxCode: "" });
   const formRef = useRef<HTMLDivElement>(null);
@@ -1346,7 +1347,9 @@ function BillExpenseDetailModal({
                               )}
                             </td>
                             <td className="px-3 py-2 text-center">
-                              {l.postingStatus === "posted" ? (
+                              {l.postingStatus === "posted" && !canReopen ? (
+                                <span className="inline-flex h-6 w-6 items-center justify-center text-slate-400" data-testid="expense-line-locked" title={s.t("posting_locked_super_admin", "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.")}><Lock className="h-3 w-3" /></span>
+                              ) : l.postingStatus === "posted" ? (
                                 <Button variant="ghost" size="icon" className="h-6 w-6 text-amber-500 hover:bg-amber-50 hover:text-amber-700" onClick={() => voidLine(l.id)} disabled={busy} title={s.t("posting_void", "Void posting")}>
                                   <Undo2 className="h-3 w-3" />
                                 </Button>
