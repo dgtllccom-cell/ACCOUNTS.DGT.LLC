@@ -14824,6 +14824,12 @@ export type UiKey =
   | "cj.prevDate"
   | "cj.nextDate"
   | "cj.today"
+  | "bexp.hdr_branch_details"
+  | "bexp.hdr_bill_info"
+  | "bexp.hdr_summary"
+  | "bexp.col_lines"
+  | "bexp.add_new_entry"
+  | "bexp.f_add_row"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -43509,6 +43515,12 @@ const en: Dict = {
   "cj.prevDate": "Previous Date",
   "cj.nextDate": "Next Date",
   "cj.today": "Today",
+  "bexp.hdr_branch_details": "1. Branch Details",
+  "bexp.hdr_bill_info": "2. Bill Info",
+  "bexp.hdr_summary": "3. Summary",
+  "bexp.col_lines": "Entries",
+  "bexp.add_new_entry": "Add New Entry",
+  "bexp.f_add_row": "Add Row",
 };
 
 const ur: Dict = {
@@ -72160,6 +72172,12 @@ const ur: Dict = {
   "cj.prevDate": "پچھلی تاریخ",
   "cj.nextDate": "اگلی تاریخ",
   "cj.today": "آج",
+  "bexp.hdr_branch_details": "1. برانچ کی تفصیل",
+  "bexp.hdr_bill_info": "2. بل کی معلومات",
+  "bexp.hdr_summary": "3. خلاصہ",
+  "bexp.col_lines": "اندراجات",
+  "bexp.add_new_entry": "نیا اندراج شامل کریں",
+  "bexp.f_add_row": "قطار شامل کریں",
 };
 
 const ar: Dict = {
@@ -100812,6 +100830,12 @@ const ar: Dict = {
   "cj.prevDate": "التاريخ السابق",
   "cj.nextDate": "التاريخ التالي",
   "cj.today": "اليوم",
+  "bexp.hdr_branch_details": "1. تفاصيل الفرع",
+  "bexp.hdr_bill_info": "2. معلومات الفاتورة",
+  "bexp.hdr_summary": "3. الملخص",
+  "bexp.col_lines": "القيود",
+  "bexp.add_new_entry": "إضافة قيد جديد",
+  "bexp.f_add_row": "إضافة صف",
 };
 
 const fa: Dict = {
@@ -129463,6 +129487,12 @@ const fa: Dict = {
   "cj.prevDate": "تاریخ قبلی",
   "cj.nextDate": "تاریخ بعدی",
   "cj.today": "امروز",
+  "bexp.hdr_branch_details": "1. جزئیات شعبه",
+  "bexp.hdr_bill_info": "2. اطلاعات صورتحساب",
+  "bexp.hdr_summary": "3. خلاصه",
+  "bexp.col_lines": "ورودی‌ها",
+  "bexp.add_new_entry": "افزودن ورودی جدید",
+  "bexp.f_add_row": "افزودن ردیف",
 };
 
 const ps: Dict = {
@@ -158121,6 +158151,12 @@ const ps: Dict = {
   "cj.prevDate": "مخکینۍ نېټه",
   "cj.nextDate": "راتلونکې نېټه",
   "cj.today": "نن",
+  "bexp.hdr_branch_details": "1. د څانګې جزئيات",
+  "bexp.hdr_bill_info": "2. د بل معلومات",
+  "bexp.hdr_summary": "3. لنډیز",
+  "bexp.col_lines": "درجونه",
+  "bexp.add_new_entry": "نوی درج اضافه کړئ",
+  "bexp.f_add_row": "قطار اضافه کړئ",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
