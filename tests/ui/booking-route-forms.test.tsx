@@ -48,7 +48,7 @@ describe("Sales Booking — shipping step", () => {
     }
     render(<Step />);
     const loading = within(screen.getByTestId("sales-booking-loading-route"));
-    await waitFor(() => expect(latest.loadingLocationId).toBe("l-jea"));
+    await waitFor(() => expect(latest.loadingLocationId).toBe("l-jea"), WAIT);
     expect(latest).toMatchObject({ loadingCountryId: "c-ae", loadingCountry: "United Arab Emirates", loadingPort: "Jebel Ali Port",
       receivedCountryId: "c-pk", receivedLocationId: "l-khi", receivedPort: "Karachi Port" });
 
@@ -98,11 +98,14 @@ describe("Purchase Booking — shipping step", () => {
     expect((loading.getByLabelText("Loading Port") as HTMLSelectElement).value).toBe("l-jea");
     const receiving = within(screen.getByTestId("purchase-booking-receiving-route"));
     fireEvent.change(receiving.getByLabelText(/Receiving Country/), { target: { value: "c-pk" } });
-    await waitFor(() => expect(optionTexts(receiving.getByLabelText("Receiving Port"))).toContain("Karachi Port"));
+    await waitFor(() => expect(optionTexts(receiving.getByLabelText("Receiving Port"))).toContain("Karachi Port"), WAIT);
   });
 });
 
-describe("Sales Loading entry", () => {
+// The async location lists load after a click; the default 1 s waitFor is too short when CI runs the whole suite at once
+// (it failed once at the production release check). Longer waits only; every assertion is unchanged.
+const WAIT = { timeout: 10000 };
+describe("Sales Loading entry", { timeout: 30000 }, () => {
   it("defaults each container's route from the booking and saves names + ids", async () => {
     const order = toLoadingOrder({ id: "e73b8a60-042e-4ff5-a7e1-fce71c64a502", sales_order_no: "SB-ROUTE-1", order_date: "2026-11-27",
       form_data: { form: { shippingMode: "By Sea", loadingCountry: "United Arab Emirates", loadingPort: "Jebel Ali Port", receivedCountry: "Pakistan", receivedCountryId: "c-pk", receivedPort: "Karachi Port", receivedLocationId: "l-khi" },
@@ -111,9 +114,9 @@ describe("Sales Loading entry", () => {
     const entry = within(screen.getByTestId("sales-loading-entry"));
     for (const next of ["Next: Parties", "Next: Goods", "Next: New Loading"]) fireEvent.click(entry.getByRole("button", { name: next }));
     const loading = within(entry.getByTestId("sales-loading-route-0"));
-    await waitFor(() => expect((loading.getByLabelText("Loading Port") as HTMLSelectElement).value).toBe("l-jea"));
+    await waitFor(() => expect((loading.getByLabelText("Loading Port") as HTMLSelectElement).value).toBe("l-jea"), WAIT);
     fireEvent.change(loading.getByLabelText("Loading Country"), { target: { value: "c-pk" } });
-    await waitFor(() => expect(optionTexts(loading.getByLabelText("Loading Port"))).toContain("Karachi Port"));
+    await waitFor(() => expect(optionTexts(loading.getByLabelText("Loading Port"))).toContain("Karachi Port"), WAIT);
     fireEvent.change(loading.getByLabelText("Loading Port"), { target: { value: "l-khi" } });
 
     fireEvent.change(entry.getByLabelText("Container Number *"), { target: { value: "ROUTE1234567" } });

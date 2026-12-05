@@ -16,6 +16,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { CompanyRegistry } from "@/features/companies/components/company-registry";
 import { CompanyIncorporationForm } from "@/features/companies/components/company-incorporation-form";
 import { Company360Panel } from "@/features/companies/components/company-360-panel";
+import { CompanySetupDashboard } from "@/features/companies/components/company-setup-dashboard";
 import { EntryMethodSelector } from "@/features/document-intelligence/components/entry-method-selector";
 import { cn } from "@/lib/utils";
 
@@ -111,7 +112,7 @@ export function CompanySetupManager({ initialCompanyId, initialAction, lang: ini
         </div>
       </div>
 
-      {view === "table" && <CompanyRegistry onRegisterNew={toNew} onEditCompany={toEdit} onOpen360={to360} />}
+      {view === "table" && <CompanySetupDashboard lang={s.lang} companiesTab={({ usage, showWhereUsed }) => <CompanyRegistry onRegisterNew={toNew} onEditCompany={toEdit} onOpen360={to360} usage={usage} onWhereUsed={showWhereUsed} />} />}
 
       {view === "360" && companyId && <Company360Panel key={companyId} companyId={companyId} onEdit={toEdit} onAddSister={toNew} onClose={toTable} />}
 
