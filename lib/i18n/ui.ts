@@ -955,6 +955,11 @@ export type UiKey =
   | "roz2.branch_code"
   | "roz2.branch_currency"
   | "roz2.user_details"
+  | "lgdet.debit_only"
+  | "lgdet.credit_only"
+  | "lgdet.export_excel"
+  | "roz2.password"
+  | "roz2.change_password"
   | "roz2.your_login_profile"
   | "roz2.role"
   | "roz2.city"
@@ -3841,6 +3846,7 @@ export type UiKey =
   | "bexp.posting_view_journal"
   | "bexp.posting_post"
   | "bexp.posting_void"
+  | "bexp.posting_locked_super_admin"
   | "bexp.posting_title"
   | "bexp.posting_intro"
   | "bexp.posting_expense_account"
@@ -21317,6 +21323,11 @@ const en: Dict = {
   "roz2.branch_code": "Branch Code",
   "roz2.branch_currency": "Branch Currency",
   "roz2.user_details": "User Details",
+  "lgdet.debit_only": "Debit only",
+  "lgdet.credit_only": "Credit only",
+  "lgdet.export_excel": "Export Excel",
+  "roz2.password": "Password",
+  "roz2.change_password": "Change Password",
   "roz2.your_login_profile": "Your login and profile",
   "roz2.role": "Role",
   "roz2.city": "City",
@@ -33436,6 +33447,7 @@ const en: Dict = {
 
 
   "bexp.posting_void": "Void posting",
+  "bexp.posting_locked_super_admin": "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.",
 
 
   "bexp.posting_title": "Post Expense to Accounts",
@@ -50172,6 +50184,11 @@ const ur: Dict = {
   "roz2.branch_code": "برانچ کوڈ",
   "roz2.branch_currency": "برانچ کرنسی",
   "roz2.user_details": "یوزر کی تفصیل",
+  "lgdet.debit_only": "صرف ڈیبٹ",
+  "lgdet.credit_only": "صرف کریڈٹ",
+  "lgdet.export_excel": "ایکسل میں ایکسپورٹ",
+  "roz2.password": "پاس ورڈ",
+  "roz2.change_password": "پاس ورڈ تبدیل کریں",
   "roz2.your_login_profile": "آپ کا لاگ ان اور پروفائل",
   "roz2.role": "کردار",
   "roz2.city": "شہر",
@@ -61727,6 +61744,7 @@ const ur: Dict = {
 
 
   "bexp.posting_void": "پوسٹنگ منسوخ کریں",
+  "bexp.posting_locked_super_admin": "مقفل۔ منتقل شدہ بل کو صرف سپر ایڈمن دوبارہ کھول، ایڈٹ یا حذف کر سکتا ہے۔",
 
 
   "bexp.posting_title": "اخراجات اکاؤنٹس میں پوسٹ کریں",
@@ -78748,6 +78766,11 @@ const ar: Dict = {
   "roz2.branch_code": "رمز الفرع",
   "roz2.branch_currency": "عملة الفرع",
   "roz2.user_details": "تفاصيل المستخدم",
+  "lgdet.debit_only": "المدين فقط",
+  "lgdet.credit_only": "الدائن فقط",
+  "lgdet.export_excel": "تصدير إلى Excel",
+  "roz2.password": "كلمة المرور",
+  "roz2.change_password": "تغيير كلمة المرور",
   "roz2.your_login_profile": "تسجيل الدخول والملف الشخصي",
   "roz2.role": "الدور",
   "roz2.city": "المدينة",
@@ -90319,6 +90342,7 @@ const ar: Dict = {
 
 
   "bexp.posting_void": "إلغاء الترحيل",
+  "bexp.posting_locked_super_admin": "مقفل. يمكن لمدير النظام الأعلى فقط إعادة فتح الفاتورة المحوّلة أو تعديلها أو حذفها.",
 
 
   "bexp.posting_title": "ترحيل المصروف إلى الحسابات",
@@ -107314,6 +107338,11 @@ const fa: Dict = {
   "roz2.branch_code": "کد شعبه",
   "roz2.branch_currency": "ارز شعبه",
   "roz2.user_details": "جزئیات کاربر",
+  "lgdet.debit_only": "فقط بدهکار",
+  "lgdet.credit_only": "فقط بستانکار",
+  "lgdet.export_excel": "خروجی اکسل",
+  "roz2.password": "گذرواژه",
+  "roz2.change_password": "تغییر گذرواژه",
   "roz2.your_login_profile": "ورود و نمایه شما",
   "roz2.role": "نقش",
   "roz2.city": "شهر",
@@ -118961,6 +118990,7 @@ const fa: Dict = {
 
 
   "bexp.posting_void": "ابطال ثبت",
+  "bexp.posting_locked_super_admin": "قفل شده. فقط سوپر ادمین می‌تواند صورتحساب منتقل‌شده را دوباره باز، ویرایش یا حذف کند.",
 
 
   "bexp.posting_title": "ثبت هزینه در حساب‌ها",
@@ -135918,6 +135948,11 @@ const ps: Dict = {
   "roz2.branch_code": "د څانګې کوډ",
   "roz2.branch_currency": "د څانګې اسعارو",
   "roz2.user_details": "د کاروونکي جزئيات",
+  "lgdet.debit_only": "یوازې ډیبټ",
+  "lgdet.credit_only": "یوازې کریډټ",
+  "lgdet.export_excel": "ایکسیل ته صادرول",
+  "roz2.password": "پټنوم",
+  "roz2.change_password": "پټنوم بدل کړئ",
   "roz2.your_login_profile": "ستاسو ننوتل او پروفایل",
   "roz2.role": "رول",
   "roz2.city": "ښار",
@@ -147599,6 +147634,7 @@ const ps: Dict = {
 
 
   "bexp.posting_void": "پوسټ لغوه کړئ",
+  "bexp.posting_locked_super_admin": "قفل شوی. یوازې سوپر اډمین کولی شي لیږدول شوی بل بیا خلاص، سمون یا حذف کړي.",
 
 
   "bexp.posting_title": "لګښت حسابونو ته پوسټ کړئ",

@@ -6,7 +6,7 @@ import { auditApiAction } from "@/lib/api/audit";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { withKeyedLock } from "@/lib/db/keyed-lock";
-import { assertBillExpenseModuleAllowed } from "@/lib/permissions/bill-expense-domain";
+import { assertBillExpenseModuleAllowed, assertCanReopenTransferredExpense } from "@/lib/permissions/bill-expense-domain";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   try {
     const session = await requireErpSession();
     authorize(session, { resource: "roznamcha", action: "post" });
+    assertCanReopenTransferredExpense(session); // locked for Country / Branch Admin; only Super Admin reopens
     const { id, lineId } = await context.params;
     const scope = resolveReportScope(session);
 
