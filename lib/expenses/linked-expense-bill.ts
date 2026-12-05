@@ -41,9 +41,10 @@ export async function resolveLedgerFromRef(tx: any, ref: SourceAccountRef, count
   }
   const no = clean(ref.accountNo);
   if (no) {
+    // an account number (e.g. UAE-AC-0001) is the ledger's own `code`
     const [l] = await tx`
-      select l.id from public.ledgers l left join public.accounts a on a.id = l.account_id
-      where l.deleted_at is null and (l.code = ${no} or a.account_number = ${no})
+      select l.id from public.ledgers l
+      where l.deleted_at is null and l.code = ${no}
         and (${countryId}::uuid is null or l.country_id is null or l.country_id = ${countryId}::uuid)
       order by l.created_at asc limit 1`;
     if (l) return l.id as string;

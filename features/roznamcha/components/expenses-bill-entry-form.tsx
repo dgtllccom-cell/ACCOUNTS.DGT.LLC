@@ -337,10 +337,10 @@ export function ExpensesBillEntryForm({
   const [billMode, setBillMode] = useState<string>("standard");
 
   useEffect(() => {
-    if (initialBillCategory) {
+    if (initialBillCategory && !linkedBill) {
       setBillTitle(initialBillCategory);
     }
-  }, [initialBillCategory]);
+  }, [initialBillCategory, linkedBill]);
 
   const detailsRef = useRef<HTMLInputElement>(null);
 
