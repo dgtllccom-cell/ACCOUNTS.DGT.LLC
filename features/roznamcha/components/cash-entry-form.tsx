@@ -87,6 +87,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { RoznamchaDateNav } from "@/features/roznamcha/components/roznamcha-date-nav";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { LocationBackdrop } from "@/components/location-backdrop";
 import { VoiceFormFill } from "@/components/voice-form-fill";
@@ -157,6 +158,11 @@ function formatDisplayDateShort(isoDate: string) {
   if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return isoDate;
   const d = new Date(parts[0], parts[1] - 1, parts[2]);
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+/** "03 Dec 2026" -> "03 Dec" for list cells (full date with year stays in reports, PDF and CSV). */
+function shortListDate(full: string) {
+  return String(full || "").replace(/\s+\d{4}$/, "");
 }
 
 function formatDisplayDateWithDay(isoDate: string) {
@@ -1531,6 +1537,24 @@ export function CashEntryForm({
     setTableDate(nextStr);
     setEntryDate(nextStr);
   };
+
+  /** The one Roznamcha date control (calendar, Previous / Next day, Today, Day | From – To), used in the header and in the Serial & Date card. */
+  const renderDateNav = () => (
+    <RoznamchaDateNav
+      lang={lang}
+      mode={tableDateMode}
+      day={tableDate || entryDate}
+      from={tableFromDate}
+      to={tableToDate}
+      onDay={(iso) => { setTableDateMode("day"); setTableDate(iso); setEntryDate(iso); }}
+      onRange={(f, t2) => { setTableFromDate(f); setTableToDate(t2); }}
+      onMode={(m) => {
+        setTableDateMode(m);
+        if (m === "day") { const d = tableDate || entryDate || todayIso(); setTableDate(d); setEntryDate(d); }
+        else if (!tableFromDate || !tableToDate) { const d = tableDate || entryDate || todayIso(); setTableFromDate(d); setTableToDate(d); }
+      }}
+    />
+  );
 
   const setTableDatePreset = (preset: "today" | "yesterday" | "this_week" | "this_month" | "last_30_days") => {
     const now = new Date();
@@ -3435,26 +3459,8 @@ export function CashEntryForm({
       {/* 1. General Roznamcha Reports */}
       <RoznamchaReportsDropdown lang={lang} />
 
-      {/* 2. Date Picker */}
-      <label className="relative inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition shadow-2xs">
-        <Calendar className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-        <span className="whitespace-nowrap">{formatDisplayDateWithDay(tableDateMode === "day" ? (tableDate || entryDate) : entryDate)}</span>
-        <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />
-        <input
-          type="date"
-          value={tableDateMode === "day" ? (tableDate || entryDate) : entryDate}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (val) {
-              setTableDateMode("day");
-              setTableDate(val);
-              setEntryDate(val);
-            }
-          }}
-          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-          aria-label={t(lang, "common.date", "Date")}
-        />
-      </label>
+      {/* 2. Date: calendar, Previous / Next day, Today and From – To (all three Roznamcha views share this control) */}
+      {renderDateNav()}
 
       {/* 3. Serial Info */}
       <div className="relative inline-block">
@@ -3664,7 +3670,15 @@ export function CashEntryForm({
             label: t(lang, "common.export", "Export CSV"),
             icon: <Download className="h-4 w-4" />,
             onClick: () => handleExportCsv()
-          }
+          },
+          // Branch Admin only (prototype r5): the user's OWN password, changed through the existing secure profile flow
+          // (email-link reset). Nothing is read, shown or sent from here.
+          ...(effectiveScopeMode === "branch" && !isSuperAdmin ? [{
+            key: "change-password",
+            label: t(lang, "roz2.change_password", "Change Password"),
+            icon: <Lock className="h-4 w-4" />,
+            onClick: () => { window.location.assign("/dashboard/settings/profile"); }
+          }] : [])
         ]}
       />
     </div>
@@ -5178,23 +5192,7 @@ export function CashEntryForm({
                 <Calendar className="h-3.5 w-3.5 text-slate-500" />
                 <span>{tr("cj.selectedDate", "Selected Date")}</span>
               </span>
-              <label className="relative inline-flex items-center gap-1 font-extrabold text-slate-900 dark:text-white cursor-pointer hover:text-blue-600">
-                <span>{formatDisplayDateShort(tableDateMode === "day" ? (tableDate || entryDate) : entryDate)}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                <input
-                  type="date"
-                  value={tableDateMode === "day" ? (tableDate || entryDate) : entryDate}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val) {
-                      setTableDateMode("day");
-                      setTableDate(val);
-                      setEntryDate(val);
-                    }
-                  }}
-                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                />
-              </label>
+              {renderDateNav()}
             </div>
           </div>
 
@@ -5473,7 +5471,13 @@ export function CashEntryForm({
                 <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.email", "Email")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-[11px] truncate">{session.user.email}</span></div>
               ) : null}
               <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.role", "Role")}</span><span className="font-semibold text-slate-700 dark:text-slate-300">{userRoleLabel}</span></div>
+              {/* Password is never shown: dots only, and the change flow is the existing profile page (prototype r5). */}
+              <div className="flex items-center justify-between gap-2" data-testid="branch-admin-password-row">
+                <span className="text-slate-400 font-medium">{t(lang, "roz2.password", "Password")}</span>
+                <span className="font-black tracking-widest text-slate-700 dark:text-slate-300" aria-hidden="true">••••••••••</span>
+              </div>
             </div>
+            <a href="/dashboard/settings/profile" data-testid="branch-admin-change-password" className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Lock className="h-3.5 w-3.5" />{t(lang, "roz2.change_password", "Change Password")}</a>
           </div>
         </div>
       )}
@@ -6811,35 +6815,6 @@ export function CashEntryForm({
             </h3>
           </div>
 
-          {tableDateMode === "range" && (
-            <div className="flex items-center gap-2">
-              <ErpDatePicker
-                mode="range"
-                size="sm"
-                lang={lang}
-                value={{
-                  from: tableFromDate || null,
-                  to: tableToDate || null,
-                }}
-                onApply={(val) => {
-                  setTableFromDate(val.from ?? "");
-                  setTableToDate(val.to ?? "");
-                }}
-                applyLabel="update"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setTableDateMode("day");
-                  setTableDate(todayIso());
-                  setEntryDate(todayIso());
-                }}
-                className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
-              >
-                {t(lang, "roz.today", "Today")}
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Table Header Bar: Clean title & entry count */}
@@ -6967,8 +6942,10 @@ export function CashEntryForm({
                           </td>
 
                           {/* Column 2 – Entry Date & Time */}
-                          <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap" dir="ltr">
-                            {dateStr} {timeStr}
+                          {/* Lists show the short date ("03 Dec") with the time small underneath; reports / PDF / CSV keep the full date with year. */}
+                          <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap" dir="ltr" title={`${dateStr} ${timeStr}`.trim()} data-testid="roz-list-date">
+                            <b className="font-bold">{shortListDate(dateStr)}</b>
+                            {timeStr ? <div className="text-[10px] font-medium text-slate-400">{timeStr}</div> : null}
                           </td>
 
                           {/* Column 3 – Branch */}

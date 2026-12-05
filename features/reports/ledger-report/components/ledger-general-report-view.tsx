@@ -505,8 +505,8 @@ export function LedgerReportView({
           debit: res.lines.reduce((sum, row) => sum + row.debit, 0),
           credit: res.lines.reduce((sum, row) => sum + row.credit, 0),
           balance: res.lines.length ? res.lines[res.lines.length - 1]!.runningBalance : 0,
-          usdDebit: res.lines.reduce((sum, row) => sum + (row.debit > 0 ? row.usdAmount : 0), 0),
-          usdCredit: res.lines.reduce((sum, row) => sum + (row.credit > 0 ? row.usdAmount : 0), 0)
+          usdDebit: res.lines.reduce((sum, row) => sum + (row.debit > 0 ? (row.usdAmount || 0) : 0), 0),
+          usdCredit: res.lines.reduce((sum, row) => sum + (row.credit > 0 ? (row.usdAmount || 0) : 0), 0)
         }
       });
       setSelectedLedger(res.header ? rows.find((row) => row.ledgerId === nextLedgerId) ?? null : null);

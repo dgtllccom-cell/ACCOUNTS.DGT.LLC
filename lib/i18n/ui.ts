@@ -955,6 +955,15 @@ export type UiKey =
   | "roz2.branch_code"
   | "roz2.branch_currency"
   | "roz2.user_details"
+  | "rozdate.prev_day"
+  | "rozdate.next_day"
+  | "rozdate.day_mode"
+  | "rozdate.range_mode"
+  | "lgdet.debit_only"
+  | "lgdet.credit_only"
+  | "lgdet.export_excel"
+  | "roz2.password"
+  | "roz2.change_password"
   | "roz2.your_login_profile"
   | "roz2.role"
   | "roz2.city"
@@ -3841,6 +3850,7 @@ export type UiKey =
   | "bexp.posting_view_journal"
   | "bexp.posting_post"
   | "bexp.posting_void"
+  | "bexp.posting_locked_super_admin"
   | "bexp.posting_title"
   | "bexp.posting_intro"
   | "bexp.posting_expense_account"
@@ -14707,6 +14717,120 @@ export type UiKey =
   | "pbk.update_item"
   | "pbk.user_admin"
   | "pbk.view"
+  | "csd.active"
+  | "csd.branches"
+  | "csd.branches_sub"
+  | "csd.city"
+  | "csd.col_branch"
+  | "csd.col_company"
+  | "csd.col_country"
+  | "csd.col_status"
+  | "csd.col_total"
+  | "csd.col_user_details"
+  | "csd.companies"
+  | "csd.companies_at_work"
+  | "csd.companies_at_work_sub"
+  | "csd.country_layout"
+  | "csd.country_layout_sub"
+  | "csd.customers"
+  | "csd.licence_expiring"
+  | "csd.load_error"
+  | "csd.main"
+  | "csd.not_used"
+  | "csd.open_table"
+  | "csd.tab_branches"
+  | "csd.tab_companies"
+  | "csd.tab_used"
+  | "csd.times_used"
+  | "csd.type_customer"
+  | "csd.type_internal"
+  | "csd.users"
+  | "csd.warehouses"
+  | "csd.working"
+  | "csd.form_purchase"
+  | "csd.form_local_purchase"
+  | "csd.form_accounts"
+  | "csd.form_bank"
+  | "csd.form_journal"
+  | "csd.form_warehouse"
+  | "creg.status_failed"
+  | "creg.lic_expired"
+  | "creg.lic_in_days"
+  | "creg.lic_days"
+  | "creg.lic_valid"
+  | "creg.col_company_serial"
+  | "creg.col_numbers"
+  | "creg.col_branches"
+  | "creg.col_times_used"
+  | "creg.col_used_in"
+  | "creg.serial"
+  | "creg.no_serial"
+  | "creg.own_company"
+  | "creg.view"
+  | "creg.menu_view"
+  | "creg.menu_edit"
+  | "creg.menu_where_used"
+  | "creg.menu_print"
+  | "creg.menu_deactivate"
+  | "creg.menu_activate"
+  | "creg.close"
+  | "cmf.add_expiry_date"
+  | "cmf.add_new_customer"
+  | "cmf.back"
+  | "cmf.branches_lbl"
+  | "cmf.company_code"
+  | "cmf.company_name_ph"
+  | "cmf.days_left"
+  | "cmf.fix_points"
+  | "cmf.go_to_step"
+  | "cmf.lic_expired_lbl"
+  | "cmf.lic_valid_lbl"
+  | "cmf.license_validity"
+  | "cmf.live_company_report"
+  | "cmf.miss_country"
+  | "cmf.miss_currency"
+  | "cmf.miss_expiry_order"
+  | "cmf.miss_legal_name"
+  | "cmf.miss_owner"
+  | "cmf.miss_reg_future"
+  | "cmf.next"
+  | "cmf.not_added"
+  | "cmf.numbers_lbl"
+  | "cmf.own_company_lbl"
+  | "cmf.review_docs"
+  | "cmf.rv_contacts"
+  | "cmf.rv_currency"
+  | "cmf.rv_expiry"
+  | "cmf.rv_legal_name"
+  | "cmf.rv_location"
+  | "cmf.rv_numbers"
+  | "cmf.rv_owner"
+  | "cmf.rv_trade_name"
+  | "cmf.rv_type"
+  | "cmf.st3_1"
+  | "cmf.st3_1_sub"
+  | "cmf.st3_2"
+  | "cmf.st3_2_sub"
+  | "cmf.st3_3"
+  | "cmf.st3_3_sub"
+  | "cmf.type_customer_lbl"
+  | "cmf.type_internal_lbl"
+  | "c360.pb_type"
+  | "c360.pb_owner"
+  | "c360.pb_branches"
+  | "c360.pb_copy"
+  | "c360.pb_times_used"
+  | "c360.pb_places_used"
+  | "c360.pb_numbers"
+  | "c360.pb_validity"
+  | "c360.pb_days_left"
+  | "c360.pb_expired"
+  | "bexp.hdr_branch_details"
+  | "bexp.hdr_bill_info"
+  | "bexp.hdr_summary"
+  | "bexp.col_lines"
+  | "bexp.add_new_entry"
+  | "bexp.f_add_row"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -21209,6 +21333,15 @@ const en: Dict = {
   "roz2.branch_code": "Branch Code",
   "roz2.branch_currency": "Branch Currency",
   "roz2.user_details": "User Details",
+  "rozdate.prev_day": "Previous day",
+  "rozdate.next_day": "Next day",
+  "rozdate.day_mode": "Day",
+  "rozdate.range_mode": "From – To",
+  "lgdet.debit_only": "Debit only",
+  "lgdet.credit_only": "Credit only",
+  "lgdet.export_excel": "Export Excel",
+  "roz2.password": "Password",
+  "roz2.change_password": "Change Password",
   "roz2.your_login_profile": "Your login and profile",
   "roz2.role": "Role",
   "roz2.city": "City",
@@ -33328,6 +33461,7 @@ const en: Dict = {
 
 
   "bexp.posting_void": "Void posting",
+  "bexp.posting_locked_super_admin": "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.",
 
 
   "bexp.posting_title": "Post Expense to Accounts",
@@ -43374,6 +43508,120 @@ const en: Dict = {
   "war.col_notes": "Notes",
   "war.empty_movements": "No movements found.",
   "war.err_load": "Failed to load",
+  "csd.active": "Active",
+  "csd.branches": "Branches",
+  "csd.branches_sub": "Country and branch",
+  "csd.city": "City",
+  "csd.col_branch": "Branch",
+  "csd.col_company": "Company",
+  "csd.col_country": "Country",
+  "csd.col_status": "Status",
+  "csd.col_total": "Total",
+  "csd.col_user_details": "User details",
+  "csd.companies": "Companies",
+  "csd.companies_at_work": "Companies at work",
+  "csd.companies_at_work_sub": "Working and entries",
+  "csd.country_layout": "Country layout",
+  "csd.country_layout_sub": "Click a country to see more",
+  "csd.customers": "Customers",
+  "csd.licence_expiring": "licence(s) expiring ≤ 30 days",
+  "csd.load_error": "Dashboard could not be loaded.",
+  "csd.main": "Main",
+  "csd.not_used": "Not used",
+  "csd.open_table": "Open table",
+  "csd.tab_branches": "Branches & users",
+  "csd.tab_companies": "Companies",
+  "csd.tab_used": "Where used",
+  "csd.times_used": "Times used",
+  "csd.type_customer": "Customer Company",
+  "csd.type_internal": "Internal / Branch Company",
+  "csd.users": "Users",
+  "csd.warehouses": "Warehouses",
+  "csd.working": "Working",
+  "csd.form_purchase": "Purchase",
+  "csd.form_local_purchase": "Local Purchase",
+  "csd.form_accounts": "Accounts",
+  "csd.form_bank": "Bank",
+  "csd.form_journal": "Roznamcha / Journal",
+  "csd.form_warehouse": "Warehouse",
+  "creg.status_failed": "The status could not be changed.",
+  "creg.lic_expired": "Expired",
+  "creg.lic_in_days": "in",
+  "creg.lic_days": "days",
+  "creg.lic_valid": "Valid",
+  "creg.col_company_serial": "Company / Serial",
+  "creg.col_numbers": "Registration · License · Tax",
+  "creg.col_branches": "Branches",
+  "creg.col_times_used": "Times used",
+  "creg.col_used_in": "Used in",
+  "creg.serial": "Serial",
+  "creg.no_serial": "No serial yet",
+  "creg.own_company": "Own company",
+  "creg.view": "View",
+  "creg.menu_view": "View company profile",
+  "creg.menu_edit": "Edit company",
+  "creg.menu_where_used": "Where it is used",
+  "creg.menu_print": "Print profile",
+  "creg.menu_deactivate": "Deactivate",
+  "creg.menu_activate": "Activate",
+  "creg.close": "Close",
+  "cmf.add_expiry_date": "Add expiry date",
+  "cmf.add_new_customer": "+ New Customer",
+  "cmf.back": "Back",
+  "cmf.branches_lbl": "Branches",
+  "cmf.company_code": "Company Code",
+  "cmf.company_name_ph": "Company name",
+  "cmf.days_left": "days left",
+  "cmf.fix_points": "Please fix these points:",
+  "cmf.go_to_step": "Go to step",
+  "cmf.lic_expired_lbl": "Expired",
+  "cmf.lic_valid_lbl": "Valid",
+  "cmf.license_validity": "License validity",
+  "cmf.live_company_report": "Live company report",
+  "cmf.miss_country": "Select the country",
+  "cmf.miss_currency": "Select the base currency",
+  "cmf.miss_expiry_order": "License expiry must be after the registration date",
+  "cmf.miss_legal_name": "Company legal name is required",
+  "cmf.miss_owner": "Select the customer who owns this company",
+  "cmf.miss_reg_future": "Registration date cannot be in the future",
+  "cmf.next": "Next",
+  "cmf.not_added": "Not added",
+  "cmf.numbers_lbl": "Numbers",
+  "cmf.own_company_lbl": "Own company",
+  "cmf.review_docs": "Review & documents",
+  "cmf.rv_contacts": "Contacts",
+  "cmf.rv_currency": "Base currency",
+  "cmf.rv_expiry": "License expiry",
+  "cmf.rv_legal_name": "Legal name",
+  "cmf.rv_location": "State / city",
+  "cmf.rv_numbers": "Numbers",
+  "cmf.rv_owner": "Owner",
+  "cmf.rv_trade_name": "Trade name",
+  "cmf.rv_type": "Type",
+  "cmf.st3_1": "Type & Identity",
+  "cmf.st3_1_sub": "Who and legal details",
+  "cmf.st3_2": "Location & Contacts",
+  "cmf.st3_2_sub": "Address, branches, contacts",
+  "cmf.st3_3": "Review & Save",
+  "cmf.st3_3_sub": "Check, then save",
+  "cmf.type_customer_lbl": "Customer Company",
+  "cmf.type_internal_lbl": "Internal / Branch Company",
+  "c360.pb_type": "Type",
+  "c360.pb_owner": "Owner",
+  "c360.pb_branches": "Branches",
+  "c360.pb_copy": "Copy as message",
+  "c360.pb_times_used": "Times used",
+  "c360.pb_places_used": "Places used",
+  "c360.pb_numbers": "Numbers",
+  "c360.pb_validity": "Licence validity",
+  "c360.pb_days_left": "days left",
+  "c360.pb_expired": "Expired",
+  "bexp.hdr_branch_details": "1. Branch Details",
+  "bexp.hdr_bill_info": "2. Bill Info",
+  "bexp.hdr_summary": "3. Summary",
+  "bexp.col_lines": "Entries",
+  "bexp.add_new_entry": "Add New Entry",
+  "bexp.f_add_row": "Add Row",
 };
 
 const ur: Dict = {
@@ -50055,6 +50303,15 @@ const ur: Dict = {
   "roz2.branch_code": "برانچ کوڈ",
   "roz2.branch_currency": "برانچ کرنسی",
   "roz2.user_details": "یوزر کی تفصیل",
+  "rozdate.prev_day": "پچھلا دن",
+  "rozdate.next_day": "اگلا دن",
+  "rozdate.day_mode": "دن",
+  "rozdate.range_mode": "سے – تک",
+  "lgdet.debit_only": "صرف ڈیبٹ",
+  "lgdet.credit_only": "صرف کریڈٹ",
+  "lgdet.export_excel": "ایکسل میں ایکسپورٹ",
+  "roz2.password": "پاس ورڈ",
+  "roz2.change_password": "پاس ورڈ تبدیل کریں",
   "roz2.your_login_profile": "آپ کا لاگ ان اور پروفائل",
   "roz2.role": "کردار",
   "roz2.city": "شہر",
@@ -61610,6 +61867,7 @@ const ur: Dict = {
 
 
   "bexp.posting_void": "پوسٹنگ منسوخ کریں",
+  "bexp.posting_locked_super_admin": "مقفل۔ منتقل شدہ بل کو صرف سپر ایڈمن دوبارہ کھول، ایڈٹ یا حذف کر سکتا ہے۔",
 
 
   "bexp.posting_title": "اخراجات اکاؤنٹس میں پوسٹ کریں",
@@ -72007,6 +72265,120 @@ const ur: Dict = {
   "isb.unit_price_cur": "ریٹ ({c})",
   "isb.where_it_went": "وہری یت وینت",
   "isb.write_shipping": "وریتی ثی شیپپینگ ریپورت…",
+  "csd.active": "فعال",
+  "csd.branches": "برانچیں",
+  "csd.branches_sub": "ملک اور برانچ",
+  "csd.city": "شہری",
+  "csd.col_branch": "برانچ",
+  "csd.col_company": "کمپنی",
+  "csd.col_country": "ملک",
+  "csd.col_status": "حیثیت",
+  "csd.col_total": "کل",
+  "csd.col_user_details": "صارف کی تفصیل",
+  "csd.companies": "کمپنیاں",
+  "csd.companies_at_work": "کام میں کمپنیاں",
+  "csd.companies_at_work_sub": "کام اور اندراجات",
+  "csd.country_layout": "ملکی خاکہ",
+  "csd.country_layout_sub": "مزید دیکھنے کے لیے ملک پر کلک کریں",
+  "csd.customers": "کسٹمرز",
+  "csd.licence_expiring": "لائسنس 30 دن میں ختم ہو رہے ہیں",
+  "csd.load_error": "ڈیش بورڈ لوڈ نہیں ہو سکا۔",
+  "csd.main": "مرکزی",
+  "csd.not_used": "غیر استعمال شدہ",
+  "csd.open_table": "ٹیبل کھولیں",
+  "csd.tab_branches": "برانچیں اور صارفین",
+  "csd.tab_companies": "کمپنیاں",
+  "csd.tab_used": "کہاں استعمال ہوا",
+  "csd.times_used": "استعمال کی تعداد",
+  "csd.type_customer": "کسٹمر کمپنی",
+  "csd.type_internal": "اندرونی / برانچ کمپنی",
+  "csd.users": "صارفین",
+  "csd.warehouses": "گودام",
+  "csd.working": "زیرِ کار",
+  "csd.form_purchase": "خریداری",
+  "csd.form_local_purchase": "مقامی خریداری",
+  "csd.form_accounts": "اکاؤنٹس",
+  "csd.form_bank": "بینک",
+  "csd.form_journal": "روزنامچہ / جرنل",
+  "csd.form_warehouse": "گودام",
+  "creg.status_failed": "حیثیت تبدیل نہیں ہو سکی۔",
+  "creg.lic_expired": "میعاد ختم",
+  "creg.lic_in_days": "باقی",
+  "creg.lic_days": "دن",
+  "creg.lic_valid": "مؤثر",
+  "creg.col_company_serial": "کمپنی / سیریل",
+  "creg.col_numbers": "رجسٹریشن · لائسنس · ٹیکس",
+  "creg.col_branches": "برانچیں",
+  "creg.col_times_used": "استعمال کی تعداد",
+  "creg.col_used_in": "کہاں استعمال ہوا",
+  "creg.serial": "سیریل",
+  "creg.no_serial": "ابھی سیریل نہیں",
+  "creg.own_company": "اپنی کمپنی",
+  "creg.view": "دیکھیں",
+  "creg.menu_view": "کمپنی پروفائل دیکھیں",
+  "creg.menu_edit": "کمپنی میں ترمیم",
+  "creg.menu_where_used": "کہاں استعمال ہوئی",
+  "creg.menu_print": "پروفائل پرنٹ کریں",
+  "creg.menu_deactivate": "غیر فعال کریں",
+  "creg.menu_activate": "فعال کریں",
+  "creg.close": "بند کریں",
+  "cmf.add_expiry_date": "میعاد کی تاریخ درج کریں",
+  "cmf.add_new_customer": "+ نیا کسٹمر",
+  "cmf.back": "واپس",
+  "cmf.branches_lbl": "برانچیں",
+  "cmf.company_code": "کمپنی کوڈ",
+  "cmf.company_name_ph": "کمپنی کا نام",
+  "cmf.days_left": "دن باقی",
+  "cmf.fix_points": "براہِ کرم یہ نکات درست کریں:",
+  "cmf.go_to_step": "مرحلے پر جائیں",
+  "cmf.lic_expired_lbl": "میعاد ختم",
+  "cmf.lic_valid_lbl": "مؤثر",
+  "cmf.license_validity": "لائسنس کی میعاد",
+  "cmf.live_company_report": "کمپنی کی لائیو رپورٹ",
+  "cmf.miss_country": "ملک منتخب کریں",
+  "cmf.miss_currency": "بنیادی کرنسی منتخب کریں",
+  "cmf.miss_expiry_order": "لائسنس کی میعاد رجسٹریشن کی تاریخ کے بعد ہونی چاہیے",
+  "cmf.miss_legal_name": "کمپنی کا قانونی نام ضروری ہے",
+  "cmf.miss_owner": "اس کمپنی کا مالک کسٹمر منتخب کریں",
+  "cmf.miss_reg_future": "رجسٹریشن کی تاریخ مستقبل میں نہیں ہو سکتی",
+  "cmf.next": "اگلا",
+  "cmf.not_added": "شامل نہیں",
+  "cmf.numbers_lbl": "نمبرز",
+  "cmf.own_company_lbl": "اپنی کمپنی",
+  "cmf.review_docs": "جائزہ اور دستاویزات",
+  "cmf.rv_contacts": "رابطے",
+  "cmf.rv_currency": "بنیادی کرنسی",
+  "cmf.rv_expiry": "لائسنس کی میعاد",
+  "cmf.rv_legal_name": "قانونی نام",
+  "cmf.rv_location": "صوبہ / شہر",
+  "cmf.rv_numbers": "نمبرز",
+  "cmf.rv_owner": "مالک",
+  "cmf.rv_trade_name": "تجارتی نام",
+  "cmf.rv_type": "قسم",
+  "cmf.st3_1": "قسم اور شناخت",
+  "cmf.st3_1_sub": "کون اور قانونی تفصیل",
+  "cmf.st3_2": "مقام اور رابطے",
+  "cmf.st3_2_sub": "پتہ، برانچیں، رابطے",
+  "cmf.st3_3": "جائزہ اور محفوظ کریں",
+  "cmf.st3_3_sub": "چیک کریں، پھر محفوظ کریں",
+  "cmf.type_customer_lbl": "کسٹمر کمپنی",
+  "cmf.type_internal_lbl": "اندرونی / برانچ کمپنی",
+  "c360.pb_type": "قسم",
+  "c360.pb_owner": "مالک",
+  "c360.pb_branches": "برانچیں",
+  "c360.pb_copy": "پیغام کے طور پر کاپی کریں",
+  "c360.pb_times_used": "کتنی بار استعمال ہوئی",
+  "c360.pb_places_used": "استعمال کی جگہیں",
+  "c360.pb_numbers": "نمبرز",
+  "c360.pb_validity": "لائسنس کی میعاد",
+  "c360.pb_days_left": "دن باقی",
+  "c360.pb_expired": "میعاد ختم",
+  "bexp.hdr_branch_details": "1. برانچ کی تفصیل",
+  "bexp.hdr_bill_info": "2. بل کی معلومات",
+  "bexp.hdr_summary": "3. خلاصہ",
+  "bexp.col_lines": "اندراجات",
+  "bexp.add_new_entry": "نیا اندراج شامل کریں",
+  "bexp.f_add_row": "قطار شامل کریں",
 };
 
 const ar: Dict = {
@@ -78622,6 +78994,15 @@ const ar: Dict = {
   "roz2.branch_code": "رمز الفرع",
   "roz2.branch_currency": "عملة الفرع",
   "roz2.user_details": "تفاصيل المستخدم",
+  "rozdate.prev_day": "اليوم السابق",
+  "rozdate.next_day": "اليوم التالي",
+  "rozdate.day_mode": "يوم",
+  "rozdate.range_mode": "من – إلى",
+  "lgdet.debit_only": "المدين فقط",
+  "lgdet.credit_only": "الدائن فقط",
+  "lgdet.export_excel": "تصدير إلى Excel",
+  "roz2.password": "كلمة المرور",
+  "roz2.change_password": "تغيير كلمة المرور",
   "roz2.your_login_profile": "تسجيل الدخول والملف الشخصي",
   "roz2.role": "الدور",
   "roz2.city": "المدينة",
@@ -90193,6 +90574,7 @@ const ar: Dict = {
 
 
   "bexp.posting_void": "إلغاء الترحيل",
+  "bexp.posting_locked_super_admin": "مقفل. يمكن لمدير النظام الأعلى فقط إعادة فتح الفاتورة المحوّلة أو تعديلها أو حذفها.",
 
 
   "bexp.posting_title": "ترحيل المصروف إلى الحسابات",
@@ -100641,6 +101023,120 @@ const ar: Dict = {
   "isb.unit_price_cur": "السعر ({c})",
   "isb.where_it_went": "وہری یت وینت",
   "isb.write_shipping": "وریتی ثی شیببینج ریبورت…",
+  "csd.active": "نشط",
+  "csd.branches": "الفروع",
+  "csd.branches_sub": "الدولة والفرع",
+  "csd.city": "مدينة",
+  "csd.col_branch": "الفرع",
+  "csd.col_company": "الشركة",
+  "csd.col_country": "الدولة",
+  "csd.col_status": "الحالة",
+  "csd.col_total": "الإجمالي",
+  "csd.col_user_details": "تفاصيل المستخدمين",
+  "csd.companies": "الشركات",
+  "csd.companies_at_work": "الشركات قيد العمل",
+  "csd.companies_at_work_sub": "العمل والقيود",
+  "csd.country_layout": "توزيع الدول",
+  "csd.country_layout_sub": "انقر على دولة لعرض المزيد",
+  "csd.customers": "العملاء",
+  "csd.licence_expiring": "رخص تنتهي خلال 30 يومًا",
+  "csd.load_error": "تعذر تحميل لوحة المعلومات.",
+  "csd.main": "رئيسي",
+  "csd.not_used": "غير مستخدمة",
+  "csd.open_table": "فتح الجدول",
+  "csd.tab_branches": "الفروع والمستخدمون",
+  "csd.tab_companies": "الشركات",
+  "csd.tab_used": "أماكن الاستخدام",
+  "csd.times_used": "مرات الاستخدام",
+  "csd.type_customer": "شركة عميل",
+  "csd.type_internal": "شركة داخلية / فرع",
+  "csd.users": "المستخدمون",
+  "csd.warehouses": "المستودعات",
+  "csd.working": "قيد العمل",
+  "csd.form_purchase": "المشتريات",
+  "csd.form_local_purchase": "المشتريات المحلية",
+  "csd.form_accounts": "الحسابات",
+  "csd.form_bank": "البنك",
+  "csd.form_journal": "اليومية / القيود",
+  "csd.form_warehouse": "المستودع",
+  "creg.status_failed": "تعذر تغيير الحالة.",
+  "creg.lic_expired": "منتهية",
+  "creg.lic_in_days": "خلال",
+  "creg.lic_days": "يومًا",
+  "creg.lic_valid": "سارية",
+  "creg.col_company_serial": "الشركة / الرقم التسلسلي",
+  "creg.col_numbers": "التسجيل · الرخصة · الضريبة",
+  "creg.col_branches": "الفروع",
+  "creg.col_times_used": "مرات الاستخدام",
+  "creg.col_used_in": "مستخدمة في",
+  "creg.serial": "تسلسلي",
+  "creg.no_serial": "لا يوجد رقم تسلسلي بعد",
+  "creg.own_company": "شركتنا",
+  "creg.view": "عرض",
+  "creg.menu_view": "عرض ملف الشركة",
+  "creg.menu_edit": "تعديل الشركة",
+  "creg.menu_where_used": "أين تُستخدم",
+  "creg.menu_print": "طباعة الملف",
+  "creg.menu_deactivate": "إلغاء التفعيل",
+  "creg.menu_activate": "تفعيل",
+  "creg.close": "إغلاق",
+  "cmf.add_expiry_date": "أضف تاريخ الانتهاء",
+  "cmf.add_new_customer": "+ عميل جديد",
+  "cmf.back": "رجوع",
+  "cmf.branches_lbl": "الفروع",
+  "cmf.company_code": "رمز الشركة",
+  "cmf.company_name_ph": "اسم الشركة",
+  "cmf.days_left": "يومًا متبقيًا",
+  "cmf.fix_points": "يرجى تصحيح هذه النقاط:",
+  "cmf.go_to_step": "انتقل إلى الخطوة",
+  "cmf.lic_expired_lbl": "منتهية",
+  "cmf.lic_valid_lbl": "سارية",
+  "cmf.license_validity": "صلاحية الرخصة",
+  "cmf.live_company_report": "تقرير الشركة المباشر",
+  "cmf.miss_country": "اختر الدولة",
+  "cmf.miss_currency": "اختر العملة الأساسية",
+  "cmf.miss_expiry_order": "يجب أن يكون انتهاء الرخصة بعد تاريخ التسجيل",
+  "cmf.miss_legal_name": "الاسم القانوني للشركة مطلوب",
+  "cmf.miss_owner": "اختر العميل المالك لهذه الشركة",
+  "cmf.miss_reg_future": "لا يمكن أن يكون تاريخ التسجيل في المستقبل",
+  "cmf.next": "التالي",
+  "cmf.not_added": "غير مضاف",
+  "cmf.numbers_lbl": "الأرقام",
+  "cmf.own_company_lbl": "شركتنا",
+  "cmf.review_docs": "المراجعة والمستندات",
+  "cmf.rv_contacts": "جهات الاتصال",
+  "cmf.rv_currency": "العملة الأساسية",
+  "cmf.rv_expiry": "انتهاء الرخصة",
+  "cmf.rv_legal_name": "الاسم القانوني",
+  "cmf.rv_location": "الولاية / المدينة",
+  "cmf.rv_numbers": "الأرقام",
+  "cmf.rv_owner": "المالك",
+  "cmf.rv_trade_name": "الاسم التجاري",
+  "cmf.rv_type": "النوع",
+  "cmf.st3_1": "النوع والهوية",
+  "cmf.st3_1_sub": "من والتفاصيل القانونية",
+  "cmf.st3_2": "الموقع وجهات الاتصال",
+  "cmf.st3_2_sub": "العنوان والفروع وجهات الاتصال",
+  "cmf.st3_3": "المراجعة والحفظ",
+  "cmf.st3_3_sub": "تحقق ثم احفظ",
+  "cmf.type_customer_lbl": "شركة عميل",
+  "cmf.type_internal_lbl": "شركة داخلية / فرع",
+  "c360.pb_type": "النوع",
+  "c360.pb_owner": "المالك",
+  "c360.pb_branches": "الفروع",
+  "c360.pb_copy": "نسخ كرسالة",
+  "c360.pb_times_used": "عدد مرات الاستخدام",
+  "c360.pb_places_used": "أماكن الاستخدام",
+  "c360.pb_numbers": "الأرقام",
+  "c360.pb_validity": "صلاحية الرخصة",
+  "c360.pb_days_left": "يوم متبقٍ",
+  "c360.pb_expired": "منتهية",
+  "bexp.hdr_branch_details": "1. تفاصيل الفرع",
+  "bexp.hdr_bill_info": "2. معلومات الفاتورة",
+  "bexp.hdr_summary": "3. الملخص",
+  "bexp.col_lines": "القيود",
+  "bexp.add_new_entry": "إضافة قيد جديد",
+  "bexp.f_add_row": "إضافة صف",
 };
 
 const fa: Dict = {
@@ -107179,6 +107675,15 @@ const fa: Dict = {
   "roz2.branch_code": "کد شعبه",
   "roz2.branch_currency": "ارز شعبه",
   "roz2.user_details": "جزئیات کاربر",
+  "rozdate.prev_day": "روز قبل",
+  "rozdate.next_day": "روز بعد",
+  "rozdate.day_mode": "روز",
+  "rozdate.range_mode": "از – تا",
+  "lgdet.debit_only": "فقط بدهکار",
+  "lgdet.credit_only": "فقط بستانکار",
+  "lgdet.export_excel": "خروجی اکسل",
+  "roz2.password": "گذرواژه",
+  "roz2.change_password": "تغییر گذرواژه",
   "roz2.your_login_profile": "ورود و نمایه شما",
   "roz2.role": "نقش",
   "roz2.city": "شهر",
@@ -118826,6 +119331,7 @@ const fa: Dict = {
 
 
   "bexp.posting_void": "ابطال ثبت",
+  "bexp.posting_locked_super_admin": "قفل شده. فقط سوپر ادمین می‌تواند صورتحساب منتقل‌شده را دوباره باز، ویرایش یا حذف کند.",
 
 
   "bexp.posting_title": "ثبت هزینه در حساب‌ها",
@@ -129274,6 +129780,120 @@ const fa: Dict = {
   "isb.unit_price_cur": "نرخ ({c})",
   "isb.where_it_went": "وہری یت وینت",
   "isb.write_shipping": "وریتی ثی شیپپینگ ریپورت…",
+  "csd.active": "فعال",
+  "csd.branches": "شعبه‌ها",
+  "csd.branches_sub": "کشور و شعبه",
+  "csd.city": "شهری",
+  "csd.col_branch": "شعبه",
+  "csd.col_company": "شرکت",
+  "csd.col_country": "کشور",
+  "csd.col_status": "وضعیت",
+  "csd.col_total": "مجموع",
+  "csd.col_user_details": "جزئیات کاربران",
+  "csd.companies": "شرکت‌ها",
+  "csd.companies_at_work": "شرکت‌های فعال در کار",
+  "csd.companies_at_work_sub": "کار و ثبت‌ها",
+  "csd.country_layout": "نمای کشورها",
+  "csd.country_layout_sub": "برای جزئیات بیشتر روی کشور کلیک کنید",
+  "csd.customers": "مشتریان",
+  "csd.licence_expiring": "مجوز در ۳۰ روز آینده منقضی می‌شود",
+  "csd.load_error": "داشبورد بارگذاری نشد.",
+  "csd.main": "اصلی",
+  "csd.not_used": "استفاده‌نشده",
+  "csd.open_table": "باز کردن جدول",
+  "csd.tab_branches": "شعبه‌ها و کاربران",
+  "csd.tab_companies": "شرکت‌ها",
+  "csd.tab_used": "محل استفاده",
+  "csd.times_used": "دفعات استفاده",
+  "csd.type_customer": "شرکت مشتری",
+  "csd.type_internal": "شرکت داخلی / شعبه",
+  "csd.users": "کاربران",
+  "csd.warehouses": "انبارها",
+  "csd.working": "در حال کار",
+  "csd.form_purchase": "خرید",
+  "csd.form_local_purchase": "خرید محلی",
+  "csd.form_accounts": "حساب‌ها",
+  "csd.form_bank": "بانک",
+  "csd.form_journal": "روزنامچه / دفتر روزنامه",
+  "csd.form_warehouse": "انبار",
+  "creg.status_failed": "وضعیت تغییر نکرد.",
+  "creg.lic_expired": "منقضی",
+  "creg.lic_in_days": "تا",
+  "creg.lic_days": "روز",
+  "creg.lic_valid": "معتبر",
+  "creg.col_company_serial": "شرکت / سریال",
+  "creg.col_numbers": "ثبت · مجوز · مالیات",
+  "creg.col_branches": "شعبه‌ها",
+  "creg.col_times_used": "دفعات استفاده",
+  "creg.col_used_in": "استفاده در",
+  "creg.serial": "سریال",
+  "creg.no_serial": "هنوز سریال ندارد",
+  "creg.own_company": "شرکت خودمان",
+  "creg.view": "مشاهده",
+  "creg.menu_view": "مشاهده پروفایل شرکت",
+  "creg.menu_edit": "ویرایش شرکت",
+  "creg.menu_where_used": "کجا استفاده شده",
+  "creg.menu_print": "چاپ پروفایل",
+  "creg.menu_deactivate": "غیرفعال‌سازی",
+  "creg.menu_activate": "فعال‌سازی",
+  "creg.close": "بستن",
+  "cmf.add_expiry_date": "تاریخ انقضا را وارد کنید",
+  "cmf.add_new_customer": "+ مشتری جدید",
+  "cmf.back": "بازگشت",
+  "cmf.branches_lbl": "شعبه‌ها",
+  "cmf.company_code": "کد شرکت",
+  "cmf.company_name_ph": "نام شرکت",
+  "cmf.days_left": "روز مانده",
+  "cmf.fix_points": "لطفاً این موارد را اصلاح کنید:",
+  "cmf.go_to_step": "رفتن به مرحله",
+  "cmf.lic_expired_lbl": "منقضی",
+  "cmf.lic_valid_lbl": "معتبر",
+  "cmf.license_validity": "اعتبار مجوز",
+  "cmf.live_company_report": "گزارش زنده شرکت",
+  "cmf.miss_country": "کشور را انتخاب کنید",
+  "cmf.miss_currency": "ارز پایه را انتخاب کنید",
+  "cmf.miss_expiry_order": "انقضای مجوز باید بعد از تاریخ ثبت باشد",
+  "cmf.miss_legal_name": "نام حقوقی شرکت الزامی است",
+  "cmf.miss_owner": "مشتری مالک این شرکت را انتخاب کنید",
+  "cmf.miss_reg_future": "تاریخ ثبت نمی‌تواند در آینده باشد",
+  "cmf.next": "بعدی",
+  "cmf.not_added": "اضافه نشده",
+  "cmf.numbers_lbl": "شماره‌ها",
+  "cmf.own_company_lbl": "شرکت خودمان",
+  "cmf.review_docs": "بازبینی و اسناد",
+  "cmf.rv_contacts": "تماس‌ها",
+  "cmf.rv_currency": "ارز پایه",
+  "cmf.rv_expiry": "انقضای مجوز",
+  "cmf.rv_legal_name": "نام حقوقی",
+  "cmf.rv_location": "استان / شهر",
+  "cmf.rv_numbers": "شماره‌ها",
+  "cmf.rv_owner": "مالک",
+  "cmf.rv_trade_name": "نام تجاری",
+  "cmf.rv_type": "نوع",
+  "cmf.st3_1": "نوع و هویت",
+  "cmf.st3_1_sub": "چه کسی و جزئیات حقوقی",
+  "cmf.st3_2": "مکان و تماس‌ها",
+  "cmf.st3_2_sub": "نشانی، شعبه‌ها، تماس‌ها",
+  "cmf.st3_3": "بازبینی و ذخیره",
+  "cmf.st3_3_sub": "بررسی، سپس ذخیره",
+  "cmf.type_customer_lbl": "شرکت مشتری",
+  "cmf.type_internal_lbl": "شرکت داخلی / شعبه",
+  "c360.pb_type": "نوع",
+  "c360.pb_owner": "مالک",
+  "c360.pb_branches": "شعبه‌ها",
+  "c360.pb_copy": "کپی به‌صورت پیام",
+  "c360.pb_times_used": "دفعات استفاده",
+  "c360.pb_places_used": "محل‌های استفاده",
+  "c360.pb_numbers": "شماره‌ها",
+  "c360.pb_validity": "اعتبار مجوز",
+  "c360.pb_days_left": "روز باقی‌مانده",
+  "c360.pb_expired": "منقضی شده",
+  "bexp.hdr_branch_details": "1. جزئیات شعبه",
+  "bexp.hdr_bill_info": "2. اطلاعات صورتحساب",
+  "bexp.hdr_summary": "3. خلاصه",
+  "bexp.col_lines": "ورودی‌ها",
+  "bexp.add_new_entry": "افزودن ورودی جدید",
+  "bexp.f_add_row": "افزودن ردیف",
 };
 
 const ps: Dict = {
@@ -135774,6 +136394,15 @@ const ps: Dict = {
   "roz2.branch_code": "د څانګې کوډ",
   "roz2.branch_currency": "د څانګې اسعارو",
   "roz2.user_details": "د کاروونکي جزئيات",
+  "rozdate.prev_day": "تیره ورځ",
+  "rozdate.next_day": "بله ورځ",
+  "rozdate.day_mode": "ورځ",
+  "rozdate.range_mode": "له – تر",
+  "lgdet.debit_only": "یوازې ډیبټ",
+  "lgdet.credit_only": "یوازې کریډټ",
+  "lgdet.export_excel": "ایکسیل ته صادرول",
+  "roz2.password": "پټنوم",
+  "roz2.change_password": "پټنوم بدل کړئ",
   "roz2.your_login_profile": "ستاسو ننوتل او پروفایل",
   "roz2.role": "رول",
   "roz2.city": "ښار",
@@ -147455,6 +148084,7 @@ const ps: Dict = {
 
 
   "bexp.posting_void": "پوسټ لغوه کړئ",
+  "bexp.posting_locked_super_admin": "قفل شوی. یوازې سوپر اډمین کولی شي لیږدول شوی بل بیا خلاص، سمون یا حذف کړي.",
 
 
   "bexp.posting_title": "لګښت حسابونو ته پوسټ کړئ",
@@ -157914,6 +158544,120 @@ const ps: Dict = {
   "isb.unit_price_cur": "نرخ ({c})",
   "isb.where_it_went": "وہری یت وینت",
   "isb.write_shipping": "وریتی ثی شیپپینگ ریپورت…",
+  "csd.active": "فعال",
+  "csd.branches": "څانګې",
+  "csd.branches_sub": "هېواد او څانګه",
+  "csd.city": "ښاري",
+  "csd.col_branch": "څانګه",
+  "csd.col_company": "شرکت",
+  "csd.col_country": "هېواد",
+  "csd.col_status": "حالت",
+  "csd.col_total": "ټول",
+  "csd.col_user_details": "د کاروونکو جزئیات",
+  "csd.companies": "شرکتونه",
+  "csd.companies_at_work": "په کار کې شرکتونه",
+  "csd.companies_at_work_sub": "کار او ثبتونه",
+  "csd.country_layout": "د هېوادونو ترتیب",
+  "csd.country_layout_sub": "د نورو لپاره پر هېواد کلیک وکړئ",
+  "csd.customers": "پیرودونکي",
+  "csd.licence_expiring": "جواز په ۳۰ ورځو کې پای ته رسېږي",
+  "csd.load_error": "ډشبورډ بار نه شو.",
+  "csd.main": "اصلي",
+  "csd.not_used": "نه کارول شوي",
+  "csd.open_table": "جدول پرانیزئ",
+  "csd.tab_branches": "څانګې او کاروونکي",
+  "csd.tab_companies": "شرکتونه",
+  "csd.tab_used": "چېرته کارول شوی",
+  "csd.times_used": "د کارونې شمېر",
+  "csd.type_customer": "د پیرودونکي شرکت",
+  "csd.type_internal": "داخلي / د څانګې شرکت",
+  "csd.users": "کاروونکي",
+  "csd.warehouses": "ګودامونه",
+  "csd.working": "په کار کې",
+  "csd.form_purchase": "پېرود",
+  "csd.form_local_purchase": "سیمه‌ییز پېرود",
+  "csd.form_accounts": "حسابونه",
+  "csd.form_bank": "بانک",
+  "csd.form_journal": "روزنامچه / ژورنال",
+  "csd.form_warehouse": "ګودام",
+  "creg.status_failed": "حالت بدل نه شو.",
+  "creg.lic_expired": "پای ته رسېدلی",
+  "creg.lic_in_days": "په",
+  "creg.lic_days": "ورځو کې",
+  "creg.lic_valid": "باوري",
+  "creg.col_company_serial": "شرکت / سریال",
+  "creg.col_numbers": "ثبت · جواز · مالیه",
+  "creg.col_branches": "څانګې",
+  "creg.col_times_used": "د کارونې شمېر",
+  "creg.col_used_in": "کارول شوې په",
+  "creg.serial": "سریال",
+  "creg.no_serial": "تر اوسه سریال نشته",
+  "creg.own_company": "خپل شرکت",
+  "creg.view": "وګورئ",
+  "creg.menu_view": "د شرکت پروفایل وګورئ",
+  "creg.menu_edit": "شرکت سم کړئ",
+  "creg.menu_where_used": "چېرته کارول شوی",
+  "creg.menu_print": "پروفایل چاپ کړئ",
+  "creg.menu_deactivate": "غیرفعال کړئ",
+  "creg.menu_activate": "فعال کړئ",
+  "creg.close": "بند کړئ",
+  "cmf.add_expiry_date": "د پای نېټه ورزیاته کړئ",
+  "cmf.add_new_customer": "+ نوی پیرودونکی",
+  "cmf.back": "شاته",
+  "cmf.branches_lbl": "څانګې",
+  "cmf.company_code": "د شرکت کوډ",
+  "cmf.company_name_ph": "د شرکت نوم",
+  "cmf.days_left": "ورځې پاتې",
+  "cmf.fix_points": "مهرباني وکړئ دا ټکي سم کړئ:",
+  "cmf.go_to_step": "مرحلې ته لاړ شئ",
+  "cmf.lic_expired_lbl": "پای ته رسېدلی",
+  "cmf.lic_valid_lbl": "باوري",
+  "cmf.license_validity": "د جواز اعتبار",
+  "cmf.live_company_report": "د شرکت ژوندی راپور",
+  "cmf.miss_country": "هېواد وټاکئ",
+  "cmf.miss_currency": "اساسي اسعار وټاکئ",
+  "cmf.miss_expiry_order": "د جواز پای باید د ثبت له نېټې وروسته وي",
+  "cmf.miss_legal_name": "د شرکت قانوني نوم اړین دی",
+  "cmf.miss_owner": "د دې شرکت مالک پیرودونکی وټاکئ",
+  "cmf.miss_reg_future": "د ثبت نېټه په راتلونکي کې نه شي کېدای",
+  "cmf.next": "بل",
+  "cmf.not_added": "نه دی ورزیات شوی",
+  "cmf.numbers_lbl": "شمېرې",
+  "cmf.own_company_lbl": "خپل شرکت",
+  "cmf.review_docs": "کتنه او اسناد",
+  "cmf.rv_contacts": "اړیکې",
+  "cmf.rv_currency": "اساسي اسعار",
+  "cmf.rv_expiry": "د جواز پای",
+  "cmf.rv_legal_name": "قانوني نوم",
+  "cmf.rv_location": "ولایت / ښار",
+  "cmf.rv_numbers": "شمېرې",
+  "cmf.rv_owner": "مالک",
+  "cmf.rv_trade_name": "سوداګریز نوم",
+  "cmf.rv_type": "ډول",
+  "cmf.st3_1": "ډول او پېژندنه",
+  "cmf.st3_1_sub": "څوک او قانوني جزئیات",
+  "cmf.st3_2": "ځای او اړیکې",
+  "cmf.st3_2_sub": "پته، څانګې، اړیکې",
+  "cmf.st3_3": "کتنه او خوندي کول",
+  "cmf.st3_3_sub": "وګورئ، بیا یې خوندي کړئ",
+  "cmf.type_customer_lbl": "د پیرودونکي شرکت",
+  "cmf.type_internal_lbl": "داخلي / د څانګې شرکت",
+  "c360.pb_type": "ډول",
+  "c360.pb_owner": "خاوند",
+  "c360.pb_branches": "څانګې",
+  "c360.pb_copy": "د پیغام په توګه کاپي",
+  "c360.pb_times_used": "د کارونې شمېر",
+  "c360.pb_places_used": "د کارونې ځایونه",
+  "c360.pb_numbers": "شمېرې",
+  "c360.pb_validity": "د جواز اعتبار",
+  "c360.pb_days_left": "ورځې پاتې",
+  "c360.pb_expired": "پای ته رسېدلی",
+  "bexp.hdr_branch_details": "1. د څانګې جزئيات",
+  "bexp.hdr_bill_info": "2. د بل معلومات",
+  "bexp.hdr_summary": "3. لنډیز",
+  "bexp.col_lines": "درجونه",
+  "bexp.add_new_entry": "نوی درج اضافه کړئ",
+  "bexp.f_add_row": "قطار اضافه کړئ",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

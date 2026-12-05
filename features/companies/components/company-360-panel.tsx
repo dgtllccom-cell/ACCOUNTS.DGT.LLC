@@ -276,6 +276,56 @@ export function Company360Panel({
         </div>
       </div>
 
+      {/* Profile banner (owner brief p.10): counts, licence validity, copy as message */}
+      {(() => {
+        const regs: any[] = Array.isArray(c.registrations) ? c.registrations : [];
+        const used = data.purchaseOrders.length + data.invoices.length + data.clearingOrders.length + data.accounts.length + data.bankMaster.length;
+        const places = [data.purchaseOrders, data.invoices, data.clearingOrders, data.accounts, data.bankMaster].filter((x) => x.length > 0).length;
+        const start = c.incorporation_date ? new Date(c.incorporation_date).getTime() : null;
+        const end = c.license_expiry_date ? new Date(c.license_expiry_date).getTime() : null;
+        const daysLeft = end ? Math.ceil((end - Date.now()) / 86400000) : null;
+        const pct = start && end && end > start ? Math.min(100, Math.max(0, ((Date.now() - start) / (end - start)) * 100)) : null;
+        const initials = String(c.legal_name || c.name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase();
+        const copy = () => {
+          const lines = [
+            `${c.legal_name || c.name}${c.company_code ? ` (${c.company_code})` : ""}`,
+            type ? `${s.t("pb_type", "Type")}: ${optionLabel(COMPANY_TYPES, type, s.lang)}` : "",
+            data.owner ? `${s.t("pb_owner", "Owner")}: ${data.owner.customer_name}` : "",
+            ...regs.map((r: any) => `${r.number ?? r.registration_number ?? ""}`).filter(Boolean),
+            c.license_expiry_date ? `${s.t("license_expiry", "License Expiry")}: ${d(c.license_expiry_date)}` : "",
+            `${s.t("pb_branches", "Branches")}: ${data.branches.length}`,
+          ].filter(Boolean);
+          void navigator.clipboard?.writeText(lines.join("\n"));
+        };
+        const stat = (label: string, value: number) => (
+          <div className="rounded-xl bg-white/15 px-3 py-2 text-center"><div className="text-lg font-bold">{value}</div><div className="text-[11px] opacity-90">{label}</div></div>
+        );
+        return (
+          <div data-testid="c360-banner" className="rounded-2xl bg-gradient-to-br from-blue-700 to-blue-500 p-4 text-white">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-lg font-bold">{initials}</div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-base font-bold">{c.legal_name || c.name}</div>
+                <div className="text-xs opacity-90">{[c.company_code, type ? optionLabel(COMPANY_TYPES, type, s.lang) : null, optionLabel(COMPANY_STATUS_OPTIONS, status, s.lang)].filter(Boolean).join(" · ")}</div>
+              </div>
+              <button type="button" data-testid="c360-copy" onClick={copy} className="rounded-lg bg-white/20 px-3 py-1.5 text-xs font-semibold hover:bg-white/30">{s.t("pb_copy", "Copy as message")}</button>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {stat(s.t("pb_branches", "Branches"), data.branches.length)}
+              {stat(s.t("pb_times_used", "Times used"), used)}
+              {stat(s.t("pb_places_used", "Places used"), places)}
+              {stat(s.t("pb_numbers", "Numbers"), regs.length)}
+            </div>
+            {pct !== null && (
+              <div className="mt-3">
+                <div className="flex justify-between text-[11px] opacity-90"><span>{s.t("pb_validity", "Licence validity")}</span><span>{daysLeft !== null && daysLeft >= 0 ? `${daysLeft} ${s.t("pb_days_left", "days left")}` : s.t("pb_expired", "Expired")}</span></div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/25"><div className={cn("h-full", daysLeft !== null && daysLeft <= 30 ? "bg-amber-300" : "bg-emerald-300")} style={{ width: `${pct}%` }} /></div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Compliance */}
       <section className={card}>
         <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">

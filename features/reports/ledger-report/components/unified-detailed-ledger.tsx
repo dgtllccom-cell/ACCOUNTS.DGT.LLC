@@ -105,7 +105,7 @@ export function UnifiedDetailedLedgerView() {
   const [selectedLedgerId, setSelectedLedgerId] = useState<string | null>(null);
 
   // Extra Unified Filters (Country / Branch / User)
-  const [filterType, setFilterType] = useState<"none" | "country" | "branch" | "user">("none");
+  const [filterType, setFilterType] = useState<"none" | "country" | "branch" | "user" | "debit" | "credit">("none");
   const [filterValue, setFilterValue] = useState("");
 
   // Data
@@ -250,9 +250,33 @@ export function UnifiedDetailedLedgerView() {
     setFilterValue("");
   };
 
+  // Excel export (approved prototype: Print / PDF / Excel / CSV). Same rows as the CSV; USD columns only for Super Admin.
+  const exportExcel = async () => {
+    if (!calculatedTotals.lines.length) return;
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Ledger");
+    const head = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])];
+    ws.addRow(head).font = { bold: true };
+    for (const line of calculatedTotals.lines) {
+      ws.addRow([
+        line.entryDate?.split("T")[0] || "",
+        line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "",
+        line.createdByName || "", line.branchName || "", line.sourceTable || "", line.referenceNo || "", line.description || "",
+        line.debit || 0, line.credit || 0, line.runningBalance || 0,
+        ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
+      ]);
+    }
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `ledger_${header?.accountCode || "statement"}_${fromDate}_${toDate}.xlsx`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  };
+
   const exportCsv = () => {
     if (!calculatedTotals.lines.length) return;
-    const headers = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", "USD Rate", "Debit USD", "Credit USD"];
+    const headers = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])];
     const rows = calculatedTotals.lines.map((line) => [
       line.entryDate?.split("T")[0] || "",
       line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "",
@@ -264,9 +288,7 @@ export function UnifiedDetailedLedgerView() {
       line.debit || 0,
       line.credit || 0,
       line.runningBalance || 0,
-      line.usdRate || 0,
-      line.drUsd || 0,
-      line.crUsd || 0
+      ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
     ]);
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const encodedUri = encodeURI(csvContent);
@@ -279,7 +301,7 @@ export function UnifiedDetailedLedgerView() {
   };
 
   const filterDropdownOptions = useMemo(() => {
-    if (filterType === "none" || !lines) return [];
+    if (filterType === "none" || filterType === "debit" || filterType === "credit" || !lines) return [];
     const values = new Set<string>();
     lines.forEach((line) => {
       if (filterType === "user" && line.createdByName) values.add(line.createdByName);
@@ -300,6 +322,8 @@ export function UnifiedDetailedLedgerView() {
     const creditNormal = header?.normalBalance === "credit";
 
     const filteredLines = lines.filter((line) => {
+      if (filterType === "debit") return (line.debit || 0) > 0; // "Debit only" (approved prototype)
+      if (filterType === "credit") return (line.credit || 0) > 0; // "Credit only"
       if (filterType === "none" || !filterValue) return true;
       if (filterType === "user") return line.createdByName === filterValue;
       if (filterType === "branch") return line.branchName === filterValue;
@@ -354,7 +378,7 @@ export function UnifiedDetailedLedgerView() {
 
   /** Print = the shared A4 preview (orientation / language switch, "Page x of N", Print and Download PDF); PDF = the same document rendered straight to a file. */
   async function deliverStatement(data: LedgerPrintData, orientation: LedgerPrintOrientation, mode: "print" | "pdf") {
-    const build = (l: string, o: LedgerPrintOrientation) => buildLedgerStatementPrintHtml(data, { lang: l, orientation: o });
+    const build = (l: string, o: LedgerPrintOrientation) => buildLedgerStatementPrintHtml(data, { lang: l, orientation: o, showUsd });
     const title = `${tr("Detailed Ledger Statement")} - ${data.account.name}`;
     if (mode === "print") {
       printStore.openPrint(build(lang, orientation), title, { lang, rebuild: ({ lang: l, orientation: o }) => build(l, o) });
@@ -374,7 +398,7 @@ export function UnifiedDetailedLedgerView() {
     if (!header) return;
     const printedBy = sessionInfo?.user?.fullName || sessionInfo?.user?.email || null;
     const brand = await resolveLedgerBranding(header, lang, printedBy);
-    const filtered = filterType !== "none" && filterValue;
+    const filtered = filterType === "debit" || filterType === "credit" || (filterType !== "none" && filterValue);
 
     const rawContacts = (header as any).contacts;
     let parsedContacts: Array<{ type?: string; value?: string }> = [];
@@ -546,6 +570,9 @@ export function UnifiedDetailedLedgerView() {
                   {centralT(lang, "pdfprev.landscape", "Landscape")} · A4
                 </button>
                     <div className="mt-1 border-t border-slate-100 dark:border-slate-800" />
+                <button type="button" role="menuitem" data-testid="ledger-export-excel" onClick={() => { setActionsOpen(false); void exportExcel(); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {centralT(lang, "lgdet.export_excel", "Export Excel")}
+                </button>
                 <button type="button" role="menuitem" data-testid="ledger-export-csv" onClick={() => { setActionsOpen(false); exportCsv(); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
                   {tr("Export CSV")}
                 </button>
@@ -613,12 +640,14 @@ export function UnifiedDetailedLedgerView() {
               }}
             >
               <option value="none">{tr("Filter By (All)")}</option>
+              <option value="debit">{centralT(lang, "lgdet.debit_only", "Debit only")}</option>
+              <option value="credit">{centralT(lang, "lgdet.credit_only", "Credit only")}</option>
               {isSuperAdmin && <option value="country">{tr("Country")}</option>}
               <option value="branch">{tr("Branch")}</option>
               <option value="user">{tr("User")}</option>
             </select>
 
-            {filterType !== "none" && (
+            {filterType !== "none" && filterType !== "debit" && filterType !== "credit" && (
               <div className="w-[160px]">
                 <SearchSelect
                   label=""
