@@ -9,7 +9,8 @@ import { t } from "@/lib/i18n/ui";
  * masked in the UI (the server already strips the values for them — see tests/sales/fx-visibility.test.ts).
  * Checked across all five languages so the masking never regresses into a raw key or English fallback.
  */
-const session = vi.hoisted(() => ({ current: { scopes: { isSuperAdmin: false }, roles: [], canViewFinancials: false } }));
+type FakeSession = { scopes: { isSuperAdmin: boolean }; roles: string[]; canViewFinancials: boolean };
+const session = vi.hoisted(() => ({ current: { scopes: { isSuperAdmin: false }, roles: [], canViewFinancials: false } as FakeSession }));
 vi.mock("@/lib/api/client", () => ({
   apiGet: vi.fn(async (url: string) => (String(url).includes("/auth/session") ? session.current : (() => { throw new Error("n/a"); })())),
   apiPost: vi.fn(async () => { throw new Error("This test denies writes"); }),
