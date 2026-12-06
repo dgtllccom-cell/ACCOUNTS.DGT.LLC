@@ -19,7 +19,7 @@ vi.mock("@/lib/db/local-postgres", () => {
   const sql = (parts: TemplateStringsArray, ...args: unknown[]) => {
     const values = args.flatMap(a => fragment(a) ? a.values : [a]);
     const text = parts.reduce((s, part, i) => !i ? part : s + (fragment(args[i - 1]) ? (args[i - 1] as Fragment).text : "?") + part, "");
-    return /^\s*(select id, entry_no|select o.id|select loc\.\*|select l\.loading_date|select goods|insert|update)/i.test(text)
+    return /^\s*(select id, entry_no|select o.id|select loc\.\*|select l\.loading_date|select goods|select container_number|insert|update)/i.test(text)
       ? mocks.query(text, values) : { text, values };
   };
   sql.begin = (fn: (conn: typeof sql) => unknown) => fn(sql);
@@ -89,7 +89,9 @@ it("saves Local containers against the original Sales order without a receipt, j
   expect(mocks.query.mock.calls[0][0]).toMatch(/city_branch_id = any[\s\S]+i.status = 'finalized'[\s\S]+for update of o/);
   expect(mocks.query.mock.calls[2][0]).toContain("insert into public.sales_loading_records");
   expect(mocks.query.mock.calls[2][1].slice(0, 2)).toEqual([id, "LS-342"]);
-  expect(mocks.query).toHaveBeenCalledTimes(3);
+  // order lock, existing loads, the insert, then its audit row (brief §9: create / edit / delete are audited)
+  expect(mocks.query).toHaveBeenCalledTimes(4);
+  expect(mocks.query.mock.calls[3][0]).toContain("insert into public.audit_logs");
   // one record: the truck, its destination (an attribute of the entry) and a single quantity on the goods line
   const [, , containerNumber, containerType, , , details, goods] = mocks.query.mock.calls[2][1];
   expect([containerNumber, containerType]).toEqual(["DXB11111", "Truck"]);
@@ -102,7 +104,7 @@ it("numbers a repeat load of the same truck instead of refusing it, still inside
   expect((await POST(write("POST", localPost))).status).toBe(201);
   expect(mocks.query.mock.calls[2][1][2]).toBe("DXB11111 (2)");
   expect(JSON.parse(mocks.query.mock.calls[2][1][6]).vehicle).toBe("DXB 11111");
-  expect(mocks.query).toHaveBeenCalledTimes(3);
+  expect(mocks.query).toHaveBeenCalledTimes(4);
 });
 
 it("refuses a Local loading whose destination is missing or incomplete, with no insert", async () => {
@@ -121,7 +123,9 @@ it("refuses a Local loading whose destination is missing or incomplete, with no 
 
 it("keeps a Sales Booking loading valid without a destination, and maps a residual unique violation to the duplicate-container 409", async () => {
   const booking = { source: "booking", orderId: id, containers: [{ containerNumber: "MSKU1234567", containerType: "40 FT", loadingDate: "2026-11-25", items: [{ line: 0, quantity: 10, gross: 10, net: 9 }] }] };
-  mocks.query.mockResolvedValueOnce([{ ...existingOrder, form_data: { ...existingOrder.form_data, form: { paymentType: "Cash" } } }]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "container" }]);
+  mocks.query.mockResolvedValueOnce([{ ...existingOrder, form_data: { ...existingOrder.form_data, form: { paymentType: "Cash" } } }]).mockResolvedValueOnce([])
+    // a Booking container is also checked against every other bill (brief §9) before the insert
+    .mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "container" }]);
   expect((await POST(write("POST", booking))).status).toBe(201);
   mocks.query.mockReset();
   mocks.query.mockResolvedValueOnce([existingOrder]).mockResolvedValueOnce([]).mockRejectedValueOnce(Object.assign(new Error("duplicate key value violates unique constraint"), { code: "23505" }));
