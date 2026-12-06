@@ -12,7 +12,7 @@ function contact(contacts: unknown, types: string[]): string | undefined {
 }
 
 /** Call only after authorizing the sale. Resolve the buyer through the saved order's account ID. */
-export async function readSalesInvoiceBuyer(accountId?: string | null): Promise<TradeParty | null> {
+export async function readSalesInvoiceBuyer(accountId?: string | null, selectedCompanyId?: unknown): Promise<TradeParty | null> {
   if (!accountId) return null;
   const admin = createSupabaseAdminClient() as any;
   const { data: account, error } = await admin.from("enterprise_accounts")
@@ -21,9 +21,13 @@ export async function readSalesInvoiceBuyer(accountId?: string | null): Promise<
   if (error) throw error;
   if (!account) return null;
 
-  const links = Array.isArray(account.linked_companies) ? account.linked_companies : [];
+  const links: { id?: string; companyId?: string; isPrimary?: boolean }[] =
+    Array.isArray(account.linked_companies) ? account.linked_companies : [];
+  const companyIds = [...new Set<string>([account.company_id, ...links.map(link => link?.id || link?.companyId)].filter(Boolean))];
   const primary = links.find(link => link?.isPrimary === true);
-  const companyId = primary?.id || primary?.companyId || account.company_id;
+  const companyId = typeof selectedCompanyId === "string" && selectedCompanyId
+    ? companyIds.find(id => id === selectedCompanyId)
+    : primary?.id || primary?.companyId || account.company_id || (companyIds.length === 1 ? companyIds[0] : null);
   const companyResult = companyId ? await admin.from("companies")
     .select("legal_name,name,address,contacts,tax_number,registration_number")
     .eq("id", companyId).is("deleted_at", null).maybeSingle() : null;
