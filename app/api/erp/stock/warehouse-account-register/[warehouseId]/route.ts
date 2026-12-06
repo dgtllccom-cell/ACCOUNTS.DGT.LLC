@@ -7,6 +7,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { isGlobalSession } from "@/lib/permissions/middleware";
 import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource } from "@/lib/stock/warehouse-register-scope";
+import { computeWarehouseSummaryBundle } from "@/lib/services/warehouse-charges-server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,6 +43,8 @@ export async function GET(
       const [warehouse] = await sql`
         SELECT
           w.id::text AS warehouse_id,
+          account.id::text AS account_id,
+          coalesce(account.name, w.warehouse_name) AS account_name,
           coalesce(${accountNumber}, '') AS account_no,
           w.warehouse_name,
           coalesce(w.warehouse_type, 'Warehouse') AS warehouse_type,
@@ -55,6 +58,7 @@ export async function GET(
           account.city_branch_id::text AS city_branch_id,
           coalesce(c.name, '') AS country_name,
           coalesce(to_jsonb(c)->>'flag_emoji', '') AS country_flag,
+          coalesce(c.currency_code, 'AED') AS currency,
           coalesce(cb.name, '') AS main_branch_name,
           coalesce(cib.name, cib.city_name, '') AS city_branch_name,
           w.created_at
@@ -69,7 +73,15 @@ export async function GET(
           coalesce(sum(CASE WHEN sm.movement_type = 'STOCK_IN' THEN sm.quantity ELSE 0 END), 0) AS total_in,
           coalesce(sum(CASE WHEN sm.movement_type = 'STOCK_OUT' THEN sm.quantity ELSE 0 END), 0) AS total_out,
           count(DISTINCT sm.id)::int AS total_movements,
-          max(sm.movement_date) AS last_movement
+          max(sm.movement_date) AS last_movement,
+          coalesce((
+            SELECT sum(pll.gross_weight) FROM public.purchase_lane_loads pll
+            WHERE pll.disposition_warehouse_id = ${warehouseId}::uuid AND pll.disposition_final AND pll.disposition = 'warehouse' AND pll.deleted_at IS NULL
+          ), 0) AS gross_weight_kg,
+          coalesce((
+            SELECT sum(pll.net_weight) FROM public.purchase_lane_loads pll
+            WHERE pll.disposition_warehouse_id = ${warehouseId}::uuid AND pll.disposition_final AND pll.disposition = 'warehouse' AND pll.deleted_at IS NULL
+          ), 0) AS net_weight_kg
         FROM public.stock_movements sm
         WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL`;
 
@@ -97,12 +109,18 @@ export async function GET(
       // another physical move when the receipt was already at this warehouse.
       const movementsQuery = sql`
         WITH ledger AS (
-          SELECT sm.id, sm.super_admin_serial, sm.country_serial, sm.branch_serial, sm.entry_serial,
+          SELECT sm.id::text AS id, sm.super_admin_serial, sm.country_serial, sm.branch_serial, sm.entry_serial,
                  sm.movement_type, sm.movement_date, sm.quantity, sm.unit_cost, sm.total_amount,
                  sm.reference_no, sm.notes, coalesce(g.goods_name, '') AS goods_name,
                  concat_ws(' / ', nullif(gv.brand, ''), nullif(gv.size, '')) AS variation_name,
                  coalesce(po.purchase_order_no, lane.purchase_ref_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))) AS purchase_bill_no,
-                 coalesce(journal.unit, lane.unit, lot.unit_name) AS unit,
+                 coalesce(journal.unit, lane.unit, lot.unit_name, 'UNIT') AS unit,
+                 coalesce(lot.lot_no, lot.lot_ref, '') AS lot_no,
+                 coalesce(nullif(lane.vehicle_number, ''), nullif(lane.container_number, ''), sm.reference_no, '') AS container_or_truck,
+                 coalesce(lane.seal_no, '') AS seal_no,
+                 coalesce(lane.gross_weight, 0) AS gross_kg,
+                 coalesce(lane.net_weight, 0) AS net_kg,
+                 coalesce(p.full_name, sm.notes, '') AS party_name,
                  coalesce(p.full_name, '') AS created_by_name, sm.created_at
           FROM public.stock_movements sm
           LEFT JOIN public.goods g ON g.id = sm.goods_id
@@ -118,7 +136,10 @@ export async function GET(
             LIMIT 1
           ) journal ON true
           LEFT JOIN LATERAL (
-            SELECT l.purchase_ref_no, l.unit
+            SELECT l.purchase_ref_no, l.unit, l.gross_weight, l.net_weight,
+                   to_jsonb(l)->>'vehicle_number' AS vehicle_number,
+                   to_jsonb(l)->>'container_number' AS container_number,
+                   to_jsonb(l)->>'seal_no' AS seal_no
             FROM public.purchase_lane_loads l
             WHERE l.deleted_at IS NULL AND
                   (l.stock_movement_id = sm.id OR
@@ -136,9 +157,10 @@ export async function GET(
 
           UNION ALL
 
-          SELECT j.id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION', j.confirmed_at,
+          SELECT j.id::text AS id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION', j.confirmed_at,
                  j.quantity, NULL, NULL, j.transfer_no, j.remarks, j.goods_name, '',
-                 coalesce(po.purchase_order_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))), j.unit, coalesce(p.full_name, ''), j.created_at
+                 coalesce(po.purchase_order_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))), j.unit,
+                 '', j.transfer_no, '', 0, 0, coalesce(p.full_name, ''), coalesce(p.full_name, ''), j.created_at
           FROM public.journal_stock_transfers j
           LEFT JOIN public.purchase_orders po ON po.id = j.purchase_order_id
           LEFT JOIN public.local_purchases lp ON lp.id = j.local_purchase_id
@@ -149,10 +171,11 @@ export async function GET(
 
           UNION ALL
 
-          SELECT transfer.id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION',
+          SELECT transfer.id::text AS id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION',
                  coalesce(transfer.completed_at, transfer.created_at),
                  transfer.qty, NULL, NULL, transfer.transfer_no, transfer.notes, lot.goods_name, '',
-                 coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8)), lot.unit_name, coalesce(p.full_name, ''), transfer.created_at
+                 coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8)), lot.unit_name,
+                 coalesce(lot.lot_no, lot.lot_ref, ''), transfer.transfer_no, '', 0, 0, coalesce(p.full_name, ''), coalesce(p.full_name, ''), transfer.created_at
           FROM public.goods_transfers transfer
           JOIN public.purchase_lots lot ON lot.id = transfer.lot_id
           JOIN public.local_purchases lp ON lp.id = transfer.local_purchase_id
@@ -201,13 +224,29 @@ export async function GET(
         ORDER BY pll.created_at DESC
         LIMIT 500`;
 
+      const chargeBundle = await computeWarehouseSummaryBundle(sql, warehouseId, warehouse.account_id ?? null, {
+        dateFrom: q.dateFrom,
+        dateTo: q.dateTo,
+        fallbackCurrency: warehouse.currency || "AED",
+      }).catch(() => null);
+
       return {
-        warehouse,
+        warehouse: {
+          ...warehouse,
+          capacity: chargeBundle?.rates?.capacity || "",
+        },
         stockSummary,
         balanceSummary,
         movements,
         laneLoads,
         total: countRow?.total ?? 0,
+        chargesSummary: chargeBundle?.summary ?? null,
+        traceability: chargeBundle
+          ? {
+              receipts: Object.fromEntries(chargeBundle.traceability.receiptsById.entries()),
+              loadings: Object.fromEntries(chargeBundle.traceability.loadingsById.entries()),
+            }
+          : { receipts: {}, loadings: {} },
       };
     });
 
@@ -226,7 +265,11 @@ export async function GET(
         available: Number(data.balanceSummary?.available ?? 0),
         productCount: data.balanceSummary?.product_count ?? 0,
         lastMovement: data.stockSummary?.last_movement ?? null,
+        grossWeightKg: Number(data.stockSummary?.gross_weight_kg ?? 0),
+        netWeightKg: Number(data.stockSummary?.net_weight_kg ?? 0),
       },
+      chargesSummary: data.chargesSummary,
+      traceability: data.traceability,
       movements: data.movements,
       laneLoads: data.laneLoads,
       pagination: {
