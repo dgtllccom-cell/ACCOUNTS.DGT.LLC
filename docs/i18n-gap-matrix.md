@@ -1,8 +1,8 @@
 # i18n gap matrix — UI dictionary (`lib/i18n/ui.ts`)
 
-_Generated 2026-12-05T09:50:32.868Z by `scripts/i18n-autofill.mts`._
+_Generated 2026-12-06T00:16:30.921Z by `scripts/i18n-autofill.mts`._
 
-Keys per language block: **25723**
+Keys per language block: **25915**
 
 | Language | Gaps before | Auto-filled | Gaps remaining |
 |---|--:|--:|--:|

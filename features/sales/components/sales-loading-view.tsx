@@ -182,7 +182,11 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
   let rowIndex = 0;
   const rowCount = visible.reduce((n, r) => n + Math.max(1, r.records.length), 0);
 
-  if (selectedEntry && data.canLoad) return <div dir={dir}><SalesLoadingEntry key={selectedEntry.order.id} source={source} order={selectedEntry.order} records={selectedEntry.records} tt={tt} onBack={exitEntry} onSaved={() => { exitEntry(); setNotice(true); if (!directOrderId) void refresh(); }}/></div>;
+  const entryScreen = selectedEntry && data.canLoad
+    ? <SalesLoadingEntry key={selectedEntry.order.id} source={source} order={selectedEntry.order} records={selectedEntry.records} tt={tt} onBack={exitEntry} onSaved={() => { exitEntry(); setNotice(true); if (!directOrderId) void refresh(); }}/>
+    : null;
+  // Sales Booking keeps its full-page entry; Local Sales opens the side panel over the register (below).
+  if (entryScreen && !local) return <div dir={dir}>{entryScreen}</div>;
 
   return <div dir={dir} className="space-y-3" data-testid="sales-loading-dashboard">
     <div className={`${card} flex flex-wrap items-center gap-2`}>
@@ -209,7 +213,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
       <div className="flex items-center justify-between bg-gradient-to-r from-blue-700 to-blue-800 px-3 py-2 text-white"><h2 className="flex items-center gap-2 text-sm font-bold uppercase"><Truck className="h-5 w-5"/>{(local ? tt("", "Local Sales Loading List") : tt("sales_loading.list", "Sales Loading List"))}{filter.country ? ` (${countryChoices.find(option => option.value === filter.country)?.label ?? "–"})` : ""}</h2><span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{rowCount} {tt("sales_loading.records", "Records")}</span></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[1250px] text-xs"><thead className="bg-slate-100 text-[11px] dark:bg-slate-800"><tr>{[
         ["", "#"], ["sales_loading.entry_no", "Loading Entry No. / Date"], local ? ["", "Local Sales Bill No. / Date"] : ["sales_loading.booking_no", "Sales Booking No. / Date"], ["sales_loading.vessel_bl", "Vessel Name / B/L Number"], ["sales_loading.branch", "Branch Name (Main / City Branch)"], ["sales_loading.posted_by", "User Name (Posted By)"], ["sales_loading.purchase_dr", "Purchase DR (Acc. No. / Name)"], ["sales_loading.sales_cr", "Sales CR (Acc. No. / Name)"], ["sales_loading.goods", "Goods Name (Brand / Size)"], ["sales_loading.lot", "Lot Name"], ["sales_loading.qty_unit", "Qty (Unit)"], ["sales_loading.weight", "Weight (KG) Gross / Net"], ["sales_loading.load_route", "Loading Country / Port"], ["sales_loading.receive_route", "Received Country / Port"], ["sales_loading.actions", "Actions"],
-      ].map(([key, fallback]) => <th key={key} scope="col" className="border-e border-slate-200 px-2 py-2.5 text-start font-bold dark:border-slate-700">{key ? tt(key, fallback) : fallback}</th>)}</tr></thead><tbody>
+      ].map(([key, fallback]) => <th key={key || fallback} scope="col" className="border-e border-slate-200 px-2 py-2.5 text-start font-bold dark:border-slate-700">{key ? tt(key, fallback) : fallback}</th>)}</tr></thead><tbody>
         {!visible.length && <tr><td colSpan={15} className="p-8 text-center text-slate-500">{isLoading ? tt("sales_loading.wait", "Loading sales bookings…") : data.complete ? tt("sales_loading.empty", "No matching sales loading records") : "–"}</td></tr>}
         {visible.flatMap(({ order, records, status }) => (records.length ? records : [undefined]).map(r => {
           const rowId = r?.id ?? order.id;
@@ -248,6 +252,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
       {(detailRecord ? [detailRecord] : detail.records).map(record => <ReceiveRecord key={record.id} source={source} record={record} tt={tt} canLoad={data.canLoad && detail.order.canLoad !== false} onSaved={() => { setView(null); setNotice(true); void refresh(); }}/>) }
       {detail.records.length === 0 && <p className="text-sm text-slate-500">{tt("plrf.no_loading_yet", "No Loading Records Yet")}</p>}
     </Dialog>}
+    {local && entryScreen}
   </div>;
 }
 
