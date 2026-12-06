@@ -160,4 +160,26 @@ describe("purchase movements: destination & re-export register", () => {
     const groups = buildDestinationGroups(buildPurchaseRows([booking], [lane({ source_id: "plr1", purchase_order_id: "po1" })], []));
     expect(groups.map((g) => [g.category, g.qty])).toEqual([["in_transit", 100]]);
   });
+
+  it("separates transfer history from stock during partial dispatch, receiving and correction", () => {
+    const local = bill({ id: "lp1", type: "local", billNo: "LP-TEST-WH", entries: [entry({})] });
+    const transferHistory = [
+      transfer({ id: "old", journal: "goods", local_purchase_id: "lp1", transfer_no: "GT-1", destination: "own_warehouse", status: "completed", quantity: 2500 }),
+      transfer({ id: "move", journal: "goods", local_purchase_id: "lp1", transfer_no: "GT-2", destination: "dgt_warehouse", status: "received", quantity: 1000 }),
+      transfer({ id: "undo", journal: "goods", local_purchase_id: "lp1", transfer_no: "GT-3", destination: "own_warehouse", status: "returned", quantity: 1000 }),
+    ];
+    const purchases = buildPurchaseRows([local], [], transferHistory);
+    expect(purchases[0].movements.map((x) => x.refNo)).toEqual(["GT-1", "GT-2", "GT-3"]);
+    const base = { local_purchase_id: "lp1", lot_ref: "LOT-TEST", purchased_quantity: 2500,
+      unit: "Cartons", goods_name: "Test Goods", gross_weight_kg: 25625, net_weight_kg: 25000,
+      location_label: null, transfer_no: null, position_date: "2026-12-05" };
+    const dam = { ...base, slot_id: "a", state: "available", quantity: 1500, warehouse_name: "DAMAAN" };
+    const moving = { ...base, slot_id: "b", state: "in_transit", quantity: 1000, warehouse_name: null, transfer_no: "GT-2" };
+    const dispatched = destinationTotals(buildDestinationGroups(purchases, [dam, moving]));
+    expect(dispatched).toMatchObject({ warehouse: 1500, in_transit: 1000 });
+    const received = buildDestinationGroups(purchases, [dam, { ...moving, state: "available", warehouse_name: "Asad" }]);
+    expect(received.map((g) => [g.destination, g.qty])).toEqual([["Asad", 1000], ["DAMAAN", 1500]]);
+    const corrected = buildDestinationGroups(purchases, [{ ...dam, quantity: 2500 }]);
+    expect(corrected.map((g) => [g.destination, g.qty, g.gross, g.net])).toEqual([["DAMAAN", 2500, 25625, 25000]]);
+  });
 });

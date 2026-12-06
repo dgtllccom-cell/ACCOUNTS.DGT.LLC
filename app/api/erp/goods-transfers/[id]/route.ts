@@ -7,11 +7,15 @@ import { requireErpSession } from "@/lib/auth/session";
 import { writeAuditLog } from "@/lib/api/supabase";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { assertWarehouseTransferAccess } from "@/lib/services/warehouse-transfer-access";
 import { advanceExportStock, cancelTransfer, postCostOfSales, receiveTransfer } from "@/lib/services/goods-transfer-service";
 
 const bodySchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("receive"), rack: z.string().optional() }),
-  z.object({ action: z.literal("cancel"), reason: z.string().trim().min(3, "A reason is required.") }),
+  z.object({ action: z.literal("receive"), rack: z.string().trim().max(120).optional(), unloading: z.object({
+    receivedDate: z.string().length(10), unloadingDate: z.string().length(10), details: z.string().trim().max(2000).optional(),
+  }).optional() }),
+  z.object({ action: z.literal("cancel"), reason: z.string().trim().min(3, "A reason is required.").max(2000) }),
+  z.object({ action: z.literal("reverse_warehouse"), stockAtSourceConfirmed: z.boolean().optional(), reason: z.string().trim().min(3, "A reason is required.").max(2000) }),
   z.object({ action: z.literal("advance"), to: z.enum(["loading", "in_transit"]) }),
   z.object({ action: z.literal("post_cost"), cogsLedgerId: z.string().uuid() }),
 ]);
@@ -29,19 +33,29 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         select t.id, t.dest_country_id, p.country_id, p.country_branch_id, p.city_branch_id
         from public.goods_transfers t join public.local_purchases p on p.id = t.local_purchase_id where t.id = ${id}::uuid`;
       if (!t) throw new ApiClientError("Transfer not found.", { status: 404, code: "TRANSFER_NOT_FOUND" });
-      // Receiving happens at the destination warehouse's country; everything else is the purchase's own scope.
-      authorizeApiScope(session, {
-        resource: "purchases", action: body.action === "post_cost" ? "post" : "update",
-        countryId: body.action === "receive" ? (t.dest_country_id ?? t.country_id) : t.country_id,
-        countryBranchId: body.action === "receive" ? null : t.country_branch_id,
-        cityBranchId: body.action === "receive" ? null : (t.city_branch_id ?? null),
-      });
+      // A warehouse receipt is authorized against the real destination inside the same
+      // transaction (including assigned branch and warehouse), not merely its country.
+      const sourceScope = {
+        countryId: t.country_id, countryBranchId: t.country_branch_id, cityBranchId: t.city_branch_id ?? null,
+      };
+      if (body.action !== "receive") {
+        authorizeApiScope(session, { resource: "purchases", action: body.action === "post_cost" ? "post" : "update", ...sourceScope });
+      }
+      if (body.action === "reverse_warehouse") {
+        authorizeApiScope(session, { resource: "approvals", action: "approve", ...sourceScope });
+      }
       return sql.begin(async (tx) => {
-        if (body.action === "receive") return receiveTransfer(tx, id, { rack: body.rack, userId: session.userId });
-        if (body.action === "cancel") return cancelTransfer(tx, id, { reason: body.reason, userId: session.userId });
-        if (body.action === "advance") return { transfer: await advanceExportStock(tx, { transferId: id, to: body.to, userId: session.userId }) };
-        // same posting identity the purchase / sales transfer routes set for the Roznamcha triggers
         await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: session.userId, role: "authenticated" })}, true)`;
+        if (body.action === "receive") return receiveTransfer(tx, id, {
+          rack: body.rack, unloading: body.unloading, userId: session.userId,
+          authorizeWarehouse: (wh) => assertWarehouseTransferAccess(session, wh),
+        });
+        if (body.action === "cancel") return cancelTransfer(tx, id, { reason: body.reason, userId: session.userId });
+        if (body.action === "reverse_warehouse") return cancelTransfer(tx, id, {
+          reason: body.reason, userId: session.userId, warehouseReversal: true, stockAtSourceConfirmed: body.stockAtSourceConfirmed,
+          authorizeWarehouse: (wh) => assertWarehouseTransferAccess(session, wh, { approval: true }),
+        });
+        if (body.action === "advance") return { transfer: await advanceExportStock(tx, { transferId: id, to: body.to, userId: session.userId }) };
         return postCostOfSales(tx, { transferId: id, cogsLedgerId: body.cogsLedgerId, userId: session.userId });
       });
     });

@@ -442,7 +442,38 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
     for (const s of LANE_STATUSES) summary[s] = 0;
     for (const r of rows) summary[r.lane_status] = (summary[r.lane_status] ?? 0) + 1;
     const laneStock = rows.filter((r: any) => r.lane_status !== "completed").reduce((a: number, r: any) => a + num(r.lane_stock_qty), 0);
-    return { rows, summary, laneStockQty: laneStock };
+    // Project the existing Goods Transfer journal into this screen, without minting a lane,
+    // duplicating any stock mutation, or including historic amounts in the lane stock total.
+    const showWarehouse = !f.purchaseOrderId && (!f.sourceType || f.sourceType === "local_purchase") &&
+      (!f.status || f.status === "in_transit" || f.status === "arrived" || f.status === "completed");
+    const installed = showWarehouse &&
+      (await sql`select to_regclass('public.goods_transfers') is not null as ok`)[0]?.ok === true;
+    const warehouseTransfers = installed ? await sql`
+      select t.id::text, t.local_purchase_id::text as purchase_id, t.transfer_no,
+             coalesce(p.journal_serial_no, p.manual_bill_no, p.entry_serial) as bill_no,
+             pl.lot_ref, pl.goods_name, pl.unit_name, t.qty as quantity,
+             origin.warehouse_name as source_warehouse, dest.warehouse_name as destination_warehouse,
+             t.status, t.created_at, t.completed_at, t.transport->>'vehicleNo' as vehicle_no,
+             coalesce(active.quantity, 0) as in_transit_qty
+      from public.local_purchases p
+      join public.goods_transfers t on t.local_purchase_id = p.id and t.dest_warehouse_id is not null
+      join public.purchase_lots pl on pl.id = t.lot_id
+      left join public.warehouses origin on origin.id = t.source_warehouse_id
+      left join public.warehouses dest on dest.id = t.dest_warehouse_id
+      left join lateral (
+        select sum(s.qty) as quantity from public.lot_stock s
+        where s.lot_id = t.lot_id and s.reference_id = t.id and s.state = 'in_transit'
+      ) active on true
+      where p.deleted_at is null and ${sqlScopeCondition(sql, sessionSqlScope(session), "p")}
+        and t.purpose in ('own_warehouse','dgt_warehouse') and t.status <> 'draft'
+        ${f.sourceId ? sql`and p.id = ${f.sourceId}::uuid` : sql``}
+        ${f.status === "in_transit" ? sql`and active.quantity > 0` :
+          f.status ? sql`and t.status in ('received','completed')` : sql``}
+        ${term ? sql`and (p.journal_serial_no ilike ${"%" + term + "%"} or p.manual_bill_no ilike ${"%" + term + "%"}
+          or t.transfer_no ilike ${"%" + term + "%"} or pl.lot_ref ilike ${"%" + term + "%"} or pl.goods_name ilike ${"%" + term + "%"})` : sql``}
+      order by t.created_at desc, t.id
+      limit ${Math.min(Math.max(f.limit ?? 300, 1), 1000)}` : [];
+    return { rows, summary, laneStockQty: laneStock, warehouseTransfers };
   });
 }
 
@@ -768,6 +799,17 @@ export async function chooseDisposition(session: ErpSession, id: string, req: Di
       const qtyInLane = num(l.lane_stock_qty);
 
       if (out.stockEffect === "warehouse_in") {
+        if (l.source_type === "local_purchase") {
+          // Serialize legacy receiving with the Local Purchase Goods Transfer writer.
+          // A managed bill has one stock ledger; receiving it here would add a second inventory mirror.
+          const purchaseId = l.local_purchase_id ?? l.source_id;
+          await tx`select id from public.local_purchases where id = ${purchaseId}::uuid for update`;
+          const [schema] = await tx`select to_regclass('public.purchase_lots') is not null as managed`;
+          if (schema?.managed) {
+            const [managed] = await tx`select id from public.purchase_lots where local_purchase_id = ${purchaseId}::uuid limit 1`;
+            if (managed) throw fail("This bill has managed lots. Receive its stock in Local Purchase → Goods Transfer, not from the lane.", "MANAGED_WAREHOUSE_RECEIPT", 409);
+          }
+        }
         const wh = (await tx`select id, country_id from public.warehouses where id = ${req.warehouseId}::uuid and deleted_at is null`)[0];
         if (!wh) throw fail("The selected warehouse does not exist.", "WAREHOUSE_INVALID");
         const goodsId = await resolveGoodsId(tx, l, req.goodsId);
