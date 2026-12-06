@@ -314,6 +314,10 @@ export type UiKey =
   | "plane.preview_branch"
 
   | "invtpl.center_template_tab"
+  | "invtpl.invoice_templates"
+  | "invtpl.print_templates"
+  | "invtpl.open_existing_entry"
+  | "invtpl.high_contrast"
   | "invtpl.choose_template"
   | "invtpl.col_discount"
   | "invtpl.default_badge"
@@ -28616,6 +28620,10 @@ const en: Dict = {
   "tdoc.contract_terms": "Contract Terms & Conditions",
   "tdoc.system_generated": "System-generated document",
   "tdoc.center_title": "Commercial Document Center",
+  "invtpl.invoice_templates": "Invoice Templates",
+  "invtpl.print_templates": "Print Templates",
+  "invtpl.open_existing_entry": "Open an existing entry and choose Invoice Templates.",
+  "invtpl.high_contrast": "High Contrast",
   "tdoc.center_hint": "Generate a professional document from this transaction. The same source record is used — no duplicate transaction is created.",
   "tdoc.document_type": "Document Type",
   "tdoc.language": "Language",
@@ -57704,6 +57712,10 @@ const ur: Dict = {
   "tdoc.contract_terms": "معاہدے کی شرائط و ضوابط",
   "tdoc.system_generated": "سسٹم سے تیار کردہ دستاویز",
   "tdoc.center_title": "کمرشل دستاویز مرکز",
+  "invtpl.invoice_templates": "انوائس ٹیمپلیٹس",
+  "invtpl.print_templates": "پرنٹ ٹیمپلیٹس",
+  "invtpl.open_existing_entry": "موجودہ اندراج کھولیں اور انوائس ٹیمپلیٹس منتخب کریں۔",
+  "invtpl.high_contrast": "زیادہ کنٹراسٹ",
   "tdoc.center_hint": "اس لین دین سے پیشہ ورانہ دستاویز بنائیں۔ وہی ماخذ ریکارڈ استعمال ہوتا ہے — کوئی نقلی لین دین نہیں بنتا۔",
   "tdoc.document_type": "ڈاکومنٹ ٹائپ",
   "tdoc.language": "زبان",
@@ -86773,6 +86785,10 @@ const ar: Dict = {
   "tdoc.contract_terms": "شروط العقد وأحكامه",
   "tdoc.system_generated": "مستند مُنشأ بواسطة النظام",
   "tdoc.center_title": "مركز المستندات التجارية",
+  "invtpl.invoice_templates": "قوالب الفواتير",
+  "invtpl.print_templates": "قوالب الطباعة",
+  "invtpl.open_existing_entry": "افتح سجلاً موجوداً واختر قوالب الفواتير.",
+  "invtpl.high_contrast": "تباين عالٍ",
   "tdoc.center_hint": "أنشئ مستنداً احترافياً من هذه المعاملة. يُستخدم نفس السجل المصدر — لا يتم إنشاء معاملة مكررة.",
   "tdoc.document_type": "نوع الوثيقة",
   "tdoc.language": "اللغة",
@@ -115892,6 +115908,10 @@ const fa: Dict = {
   "tdoc.contract_terms": "شرایط و مقررات قرارداد",
   "tdoc.system_generated": "سند تولیدشده توسط سیستم",
   "tdoc.center_title": "مرکز اسناد تجاری",
+  "invtpl.invoice_templates": "قالب‌های فاکتور",
+  "invtpl.print_templates": "قالب‌های چاپ",
+  "invtpl.open_existing_entry": "یک رکورد موجود را باز کنید و قالب‌های فاکتور را انتخاب کنید.",
+  "invtpl.high_contrast": "کنتراست بالا",
   "tdoc.center_hint": "یک سند حرفه‌ای از این تراکنش بسازید. همان رکورد مبدأ استفاده می‌شود — تراکنش تکراری ایجاد نمی‌شود.",
   "tdoc.document_type": "نوع سند",
   "tdoc.language": "زبان",
@@ -145009,6 +145029,10 @@ const ps: Dict = {
   "tdoc.contract_terms": "د تړون شرایط او قواعد",
   "tdoc.system_generated": "د سیسټم لخوا جوړ شوی سند",
   "tdoc.center_title": "د سوداګریزو اسنادو مرکز",
+  "invtpl.invoice_templates": "د انوایس قالبونه",
+  "invtpl.print_templates": "د چاپ قالبونه",
+  "invtpl.open_existing_entry": "یو موجود ریکارډ پرانیزئ او د انوایس قالبونه وټاکئ.",
+  "invtpl.high_contrast": "لوړ توپیر",
   "tdoc.center_hint": "له دې معاملې څخه مسلکي سند جوړ کړئ. هماغه سرچینه ریکارډ کارول کیږي — کوم نقل معامله نه جوړیږي.",
   "tdoc.document_type": "د سند ډول",
   "tdoc.language": "ژبه",

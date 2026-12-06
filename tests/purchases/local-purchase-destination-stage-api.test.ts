@@ -133,4 +133,47 @@ describe("POST local-purchase destination-stage (loading) with the New Loading E
     expect(e).not.toHaveProperty("destination");
     expect(e).not.toHaveProperty("driverMobile");
   });
+
+  it("edits an existing entry in-place via entryId even on a fully loaded bill without doubling quantity", async () => {
+    install(makePurchase({
+      loading_status: "completed",
+      loading_details: {
+        entries: [{
+          id: "entry-1",
+          entryNo: 1,
+          loadingNumber: "LD-01",
+          truckNo: "TRK-1",
+          loadedQuantity: 1000,
+          createdAt: "2026-12-05T10:00:00Z",
+          createdBy: "user-1",
+        }],
+      },
+    }));
+    const res = await send({
+      entryId: "entry-1",
+      loadingDate: "2026-12-06",
+      truckNo: "TRK-2",
+      driverName: "Ali",
+      driverMobile: "0501112233",
+      loadedQuantity: 1000,
+      destination: { kind: "warehouse", warehouse: { name: "DAMAAN Warehouse", mobile: "+971500000001" } },
+    });
+    expect(res.error).toBeUndefined();
+    const saved = savedDetails();
+    expect(saved.entries).toHaveLength(1);
+    expect(saved.cumulativeLoadedQuantity).toBe(1000);
+    expect(saved.remainingQuantity).toBe(0);
+    expect(saved.entries[0]).toMatchObject({
+      id: "entry-1",
+      entryNo: 1,
+      loadingNumber: "LD-01",
+      truckNo: "TRK-2",
+      warehouseName: "DAMAAN Warehouse",
+    });
+
+    // Rejects overloading when edited quantity exceeds booked total
+    install(makePurchase({ loading_details: { entries: [{ id: "entry-1", loadedQuantity: 700 }, { id: "entry-2", loadedQuantity: 300 }] } }));
+    const over = await send({ entryId: "entry-1", loadedQuantity: 800, truckNo: "TRK-2", destination: warehouse });
+    expect(over.error).toMatchObject({ status: 422, code: "OVERLOADING" });
+  });
 });

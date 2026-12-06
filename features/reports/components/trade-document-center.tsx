@@ -276,7 +276,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
 
   return (
     <SimpleModal
-      title={tt("tdoc.center_title", "Commercial Document Center")}
+      title={tt("invtpl.invoice_templates", "Invoice Templates")}
       onClose={onClose}
       className="w-full max-w-[1440px]"
     >
