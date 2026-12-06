@@ -98,6 +98,8 @@ export type LoadingRecord = {
   id: string; entry_no: string | number; sales_order_id: string; sales_booking_no: string; container_number: string;
   container_type: string; loading_date: string; received_date: string | null; details: Record<string, string>;
   goods: LoadedLine[]; created_by_name: string | null;
+  /** Booking loadings: where the loading went in the P/S Transit Lane (absent = not transferred yet). */
+  lane?: { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null };
 };
 export type LoadingOrder = ReturnType<typeof toLoadingOrder>;
 export class LoadingValidationError extends Error {

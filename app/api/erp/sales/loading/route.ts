@@ -11,6 +11,7 @@ import { localizeJoinedNames, localizeRecordNames } from "@/lib/i18n/localize-re
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { documentScope, invoiceVerification, paymentEligibility } from "@/lib/sales/loading-sql";
 import { canManageSalesLoading } from "@/lib/sales/loading-permissions";
+import { laneStatesForSalesLoadingRecords } from "@/lib/services/purchase-lane-service";
 import { SALES_LOADING_MAX_RECORDS, SALES_LOADING_PAGE_SIZE, type LoadingRegisterLocation } from "@/lib/sales/loading-pagination";
 import { createSalesLoadingSchema, loadingDestinationIssues, loadingPartiesSchema, loadingReadiness, LoadingValidationError, planSalesLoading, receivingSchema, salesLoadingSource, toLoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
 
@@ -109,6 +110,11 @@ export async function GET(req: NextRequest) {
           loading_date::text as loading_date, received_date::text as received_date, details, goods, created_by_name
         from public.sales_loading_records where sales_order_id = any(${orderIds}::uuid[])
         order by loading_date desc, entry_no desc limit ${SALES_LOADING_MAX_RECORDS + 1}` : [];
+      // Where each Booking loading was transferred (P/S Transit Lane), shown in Load Details → Loading History.
+      if (documentSource === "booking" && records.length && records.length <= SALES_LOADING_MAX_RECORDS) {
+        const lanes = await laneStatesForSalesLoadingRecords(sql as never, records.map(r => r.id)).catch(() => null);
+        for (const r of records) { const lane = lanes?.[r.id]; if (lane) r.lane = lane; }
+      }
       // Distinct authorized locations are independent of the selected page or filters;
       // a quieter branch is always selectable, even if its booking isn't in the first chunk.
       let locations: LoadingRegisterLocation[] | null = null;

@@ -15,7 +15,7 @@ vi.mock("@/lib/db/local-postgres", () => {
   const sql = (parts: TemplateStringsArray, ...args: unknown[]) => {
     const values = args.flatMap((a) => (fragment(a) ? a.values : [a]));
     const text = parts.reduce((s, part, i) => (!i ? part : s + (fragment(args[i - 1]) ? (args[i - 1] as Fragment).text : "?") + part), "");
-    return /^\s*(select l\.id|select goods|select 1|insert|update|delete)/i.test(text) ? mocks.query(text, values) : { text, values };
+    return /^\s*(select l\.id|select goods|select 1|select transfer_destination|insert|update|delete)/i.test(text) ? mocks.query(text, values) : { text, values };
   };
   sql.begin = (fn: (conn: typeof sql) => unknown) => fn(sql);
   sql.json = (val: unknown) => JSON.stringify(val);
@@ -44,7 +44,7 @@ it("refuses edit and delete for a role outside Super / Country / Branch Admin, b
 
 it("edits a loading: the old quantity is free again (limit = remaining + old), keeps the number, stamps who updated it, audits", async () => {
   // 1,300 contract; another loading holds 500 → this one may go up to 800 (its old 800 is free again).
-  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([{ goods: [{ line: 0, quantity: 500 }], container_number: "OTHER0000001" }])
+  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ goods: [{ line: 0, quantity: 500 }], container_number: "OTHER0000001" }])
     .mockResolvedValueOnce([]).mockResolvedValueOnce([{ id, entry_no: 2 }]).mockResolvedValueOnce([]);
   const res = await PATCH(req("PATCH", { container: container(800) }), ctx);
   expect(res.status).toBe(200);
@@ -56,12 +56,12 @@ it("edits a loading: the old quantity is free again (limit = remaining + old), k
 });
 
 it("refuses an edit above remaining + old quantity and a container used by another loading", async () => {
-  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([{ goods: [{ line: 0, quantity: 500 }], container_number: "OTHER0000001" }]);
+  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ goods: [{ line: 0, quantity: 500 }], container_number: "OTHER0000001" }]);
   const over = await PATCH(req("PATCH", { container: container(801) }), ctx);
   expect(over.status).toBe(409);
   expect((await over.json()).error.code).toBe("OVERLOAD");
   mocks.query.mockReset();
-  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ "?column?": 1 }]);
+  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ "?column?": 1 }]);
   const clash = await PATCH(req("PATCH", { container: container(100, "CAAU8020851") }), ctx);
   expect(clash.status).toBe(409);
   expect((await clash.json()).error.code).toBe("DUPLICATE_CONTAINER");
@@ -75,12 +75,23 @@ it("By Sea rules are re-checked on the server: container format and seal", async
 });
 
 it("deletes a loading in scope and audits the old quantity; an unknown / out-of-scope one is 404", async () => {
-  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
   expect((await DELETE(req("DELETE"), ctx)).status).toBe(200);
-  expect(mocks.query.mock.calls[1][0]).toMatch(/delete from public\.sales_loading_records/);
-  expect(mocks.query.mock.calls[2][0]).toContain("sales_loading.delete");
-  expect(JSON.parse(mocks.query.mock.calls[2][1].find((v: unknown) => typeof v === "string" && v.includes("quantity")))).toMatchObject({ quantity: 800, containerNumber: "MSKU1234567" });
+  expect(mocks.query.mock.calls[2][0]).toMatch(/delete from public\.sales_loading_records/);
+  expect(mocks.query.mock.calls[3][0]).toContain("sales_loading.delete");
+  expect(JSON.parse(mocks.query.mock.calls[3][1].find((v: unknown) => typeof v === "string" && v.includes("quantity")))).toMatchObject({ quantity: 800, containerNumber: "MSKU1234567" });
   mocks.query.mockReset();
   mocks.query.mockResolvedValueOnce([]);
   expect((await DELETE(req("DELETE"), ctx)).status).toBe(404);
+});
+
+it("refuses edit and delete once the loading was transferred onward (its quantity is in the next module)", async () => {
+  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([{ transfer_destination: "remaining_payment" }]);
+  const edit = await PATCH(req("PATCH", { container: container(100) }), ctx);
+  expect(edit.status).toBe(409);
+  expect((await edit.json()).error.code).toBe("LOADING_TRANSFERRED");
+  mocks.query.mockReset();
+  mocks.query.mockResolvedValueOnce([saved]).mockResolvedValueOnce([{ transfer_destination: "own_branch" }]);
+  expect((await DELETE(req("DELETE"), ctx)).status).toBe(409);
+  expect(mocks.query.mock.calls.some(([text]) => /^\s*(update|delete)/i.test(text))).toBe(false);
 });

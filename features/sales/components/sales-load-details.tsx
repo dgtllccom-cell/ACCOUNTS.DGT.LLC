@@ -8,7 +8,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, ChevronDown, Copy, Eye, FileText, MapPin, MoreVertical, Pencil, Plus, Ship, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Check, ChevronDown, Copy, Eye, FileText, MapPin, MoreVertical, Pencil, Plus, Ship, Trash2, X } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ import {
   type LoadContainerDraft, type LoadIssue, type LoadStep1, type SalesTransportMode,
 } from "@/lib/sales/load-details-model";
 import { openBillOfLoading } from "@/lib/reports/open-bill-of-loading";
+import { PS_TRANSFER_DESTINATIONS, RESPONSIBILITIES, isModuleDestination, transferProblems, type TransferRequest, type TransferType } from "@/lib/purchases/lane-rules";
 
 type Order = LoadingOrder & { readiness?: string; canLoad?: boolean };
 type CompanyLite = { id: string; name: string; country: string; city: string };
@@ -74,6 +75,8 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
   const [bill, setBill] = useState<BillParties | null>(null);
   const [pin, setPin] = useState<"dr" | "cr" | null>(null);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  const [transferFor, setTransferFor] = useState<LoadingRecord | null>(null);
+  const [destinationLink, setDestinationLink] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -224,7 +227,8 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
           <Plus className="h-3.5 w-3.5" />{tt("new_loading", "New Loading")}
         </button>
       </div>
-      {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">{notice}</p>}
+      {notice && <p role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">{notice}
+        {destinationLink && <a href={destinationLink} data-testid="sld-open-destination" className="rounded-md bg-emerald-600 px-2 py-1 text-white hover:bg-emerald-700">{t(lang, "plane.open_destination" as never, "Open in Destination Module")} ↗</a>}</p>}
       {serverError && !panel && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{serverError}</p>}
 
       <div className={cn("grid items-start gap-4", panel ? "lg:grid-cols-[380px_minmax(0,1fr)]" : "grid-cols-1")}>
@@ -431,7 +435,8 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                   const r = records.find((x) => x.id === row.id)!;
                   return <tr key={row.id} className={cn("border-t border-slate-100 dark:border-slate-800", panel?.recordId === row.id && "bg-amber-50 dark:bg-amber-950/30")}>
                     <td className="px-2 py-2">{String(i + 1).padStart(2, "0")}</td>
-                    <td className="px-2 py-2"><button type="button" className="font-black text-blue-700 hover:underline" onClick={() => viewBill(r)}>{row.entryNo}</button></td>
+                    <td className="px-2 py-2"><button type="button" className="font-black text-blue-700 hover:underline" onClick={() => viewBill(r)}>{row.entryNo}</button>
+                      {r.lane?.transferDestination && <div data-testid="sld-transferred" className="mt-0.5 inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-black text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"><ArrowRightLeft className="h-3 w-3" />{destinationLabel(r.lane.transferDestination, lang)}</div>}</td>
                     <td className="px-2 py-2">{row.date}</td>
                     <td className="px-2 py-2 font-bold text-blue-700">{String(r.details.bl ?? "") || "–"}</td>
                     <td className="px-2 py-2"><b>{r.container_number}</b><div className="text-[10px] text-slate-500">{r.container_type}{r.details.seal ? ` · ${r.details.seal}` : ""}</div></td>
@@ -443,9 +448,10 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                     <td className="px-2 py-2">{r.created_by_name || "–"}{r.details.updatedByName ? <div className="text-[10px] text-slate-500">{tt("updated_by", "Updated by")} {String(r.details.updatedByName)}</div> : null}</td>
                     <td className="px-2 py-2"><RowMenu label={tt("actions", "Actions")} items={[
                       { label: tt("view", "View"), icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => viewBill(r) },
-                      { label: tt("edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5" />, disabled: !canManage, title: !canManage ? tt("no_permission", "You do not have permission") : undefined, onSelect: () => startEdit(r) },
+                      { label: tt("transfer", "Transfer"), icon: <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-600" />, disabled: !canLoad || Boolean(r.lane?.transferDestination && isModuleDestination(r.lane.transferDestination)), title: r.lane?.transferDestination ? tt("transferred_lock", "Already transferred — edit and delete are closed") : undefined, onSelect: () => { setServerError(""); setTransferFor(r); } },
+                      { label: tt("edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5" />, disabled: !canManage || Boolean(r.lane?.transferDestination), title: r.lane?.transferDestination ? tt("transferred_lock", "Already transferred — edit and delete are closed") : !canManage ? tt("no_permission", "You do not have permission") : undefined, onSelect: () => startEdit(r) },
                       { label: tt("new_copy", "New loading (copy shipping)"), icon: <Copy className="h-3.5 w-3.5" />, disabled: !canLoad || totals.remaining <= 1e-8, onSelect: () => startNewLoading(r) },
-                      { label: tt("delete", "Delete"), icon: <Trash2 className="h-3.5 w-3.5 text-rose-600" />, disabled: !canManage, danger: true, onSelect: () => setConfirmDelete(r) },
+                      { label: tt("delete", "Delete"), icon: <Trash2 className="h-3.5 w-3.5 text-rose-600" />, disabled: !canManage || Boolean(r.lane?.transferDestination), danger: true, onSelect: () => setConfirmDelete(r) },
                     ]} /></td>
                   </tr>;
                 })}
@@ -472,6 +478,8 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
             <button type="button" data-testid="sld-confirm-delete" disabled={saving} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50" onClick={() => void doDelete(confirmDelete)}><Trash2 className="h-3.5 w-3.5" />{tt("delete", "Delete")}</button></div>
         </Modal>
       )}
+      {transferFor && <TransferDialog record={transferFor} order={order} unit={unit} tt={tt} lang={lang} dir={dir} onClose={() => setTransferFor(null)}
+        onDone={async (dest, link) => { setTransferFor(null); setDestinationLink(link); setNotice(tt("transfer_done", "Loading {no} transferred to {dest}", { no: loadingNo(transferFor.entry_no), dest: destinationLabel(dest, lang) })); await onChanged(); }} />}
       {notifyOpen && <NotifyPartyModal orderId={order.id} tt={tt} dir={dir} existing={bill?.notify ?? []} onClose={() => setNotifyOpen(false)}
         onAdd={async (n) => { const ok = await saveParties({ notify: [...(bill?.notify ?? []), n] }); if (ok) { setNotifyOpen(false); setNotice(tt("notify_added", "Notify party \"{name}\" added", { name: n.companyName })); } }} />}
     </div>
@@ -635,6 +643,109 @@ function NotifyPartyModal({ orderId, tt, dir, existing, onClose, onAdd }: { orde
       </div>}
       {error && <p role="alert" className="font-bold text-rose-700">{error}</p>}
       <div className="flex justify-end gap-2"><button type="button" className={btn} onClick={onClose}>{tt("cancel", "Cancel")}</button><button type="button" data-testid="sld-notify-add" className={green} disabled={!account || !companyId} onClick={() => void add()}>{tt("add_notify", "Add notify party")}</button></div>
+    </div>
+  </Modal>;
+}
+
+
+/** Destination names: the P/S Transit Lane's own five-language labels (namespace plane.*). */
+export function destinationLabel(dest: string, lang: string) {
+  const L = (k: string, fb: string) => t(lang, `plane.${k}` as never, fb);
+  switch (dest) {
+    case "general_purchase_expenses": return L("dest_expenses_p", "General Purchase Expenses");
+    case "general_sales_expenses": return L("dest_expenses_s", "General Sales Expenses");
+    case "remaining_payment": return L("dest_payment", "Remaining Payment");
+    case "jc_journal_voucher": return L("dest_jc", "JC (Journal Clearing / Voucher)");
+    case "pc_petty_cash": return L("dest_pc", "PC (Petty Cash / Payment Certificate)");
+    case "own_branch": return L("tt_own_branch", "Own branch");
+    case "other_branch": return L("tt_other_branch", "Another country or city branch");
+    case "internal_agent": return L("tt_internal_agent", "Internal clearing agent");
+    case "external_agent": return L("tt_external_agent", "External clearing agent / logistics partner");
+    case "other_user": return L("tt_other_user", "Another authorised user");
+    case "self_managed": return L("tt_self", "Self-managed clearance");
+    default: return dest;
+  }
+}
+
+type Opt = { id: string; name: string };
+/**
+ * Transfer ONE loading onward (owner 06-Dec-2026): the same destinations as the P/S Transit Lane. Only this loading's
+ * quantity moves (10 containers, 2 loaded → 2 go on; Remaining pays and invoices 2). The server re-checks everything.
+ */
+function TransferDialog({ record, order, unit, tt, lang, dir, onClose, onDone }: {
+  record: LoadingRecord; order: Order; unit: string; tt: Tt; lang: string; dir: string; onClose: () => void; onDone: (dest: string, link: string | null) => void | Promise<void>;
+}) {
+  const P = (k: string, fb: string) => t(lang, `plane.${k}` as never, fb);
+  const [type, setType] = useState<TransferType>("remaining_payment");
+  const [countryId, setCountryId] = useState(""); const [countryBranchId, setCountryBranchId] = useState(""); const [cityBranchId, setCityBranchId] = useState("");
+  const [agentId, setAgentId] = useState(""); const [agentName, setAgentName] = useState(""); const [userId, setUserId] = useState("");
+  const [expectedLocation, setExpectedLocation] = useState(String(record.details.receivedPort ?? "")); const [responsibility, setResponsibility] = useState("custody"); const [note, setNote] = useState("");
+  const [countries, setCountries] = useState<Opt[]>([]); const [mains, setMains] = useState<Opt[]>([]); const [cities, setCities] = useState<Opt[]>([]);
+  const [agents, setAgents] = useState<Opt[]>([]); const [users, setUsers] = useState<Opt[]>([]);
+  const [problems, setProblems] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const get = async (url: string, key: string) => { try { const j = await (await fetch(url)).json(); const rows = (j?.data?.[key] ?? j?.[key] ?? []) as Array<Record<string, unknown>>; return rows.map((r) => ({ id: String(r.id), name: String(r.name ?? r.full_name ?? r.agent_name ?? r.city_name ?? r.id) })); } catch { return []; } };
+  useEffect(() => { if (type === "other_branch") void get("/api/branch-management/countries", "countries").then(setCountries); }, [type]);
+  useEffect(() => { setMains([]); setCountryBranchId(""); if (countryId) void get(`/api/branch-management/country-branches?countryId=${countryId}`, "countryBranches").then(setMains); }, [countryId]);
+  useEffect(() => { setCities([]); setCityBranchId(""); if (countryBranchId) void get(`/api/branch-management/city-branches?countryBranchId=${countryBranchId}`, "cityBranches").then(setCities); }, [countryBranchId]);
+  useEffect(() => {
+    if (type === "internal_agent" || type === "external_agent") void get("/api/erp/clearing-agents?limit=200", "clearingAgents").then(setAgents);
+    if (type === "other_user") void get("/api/erp/users/eligible-assignees", "users").then(setUsers);
+  }, [type]);
+  const isMod = isModuleDestination(type);
+  const req: TransferRequest = {
+    type, countryId: countryId || null,
+    countryBranchId: type === "own_branch" ? (order.mainBranchId || null) : countryBranchId || null,
+    cityBranchId: type === "own_branch" ? (order.cityBranchId || null) : cityBranchId || null,
+    agentId: agentId || null, agentName: agentName || null, userId: userId || null,
+    expectedLocation: expectedLocation || null, responsibility: responsibility || "custody", note: note || null,
+  };
+  const qty = record.goods.reduce((s2, g) => s2 + (Number(g.quantity) || 0), 0);
+  const submit = async () => {
+    const p = transferProblems(req);
+    setProblems(p);
+    if (p.length) return;
+    setBusy(true); setError("");
+    try {
+      const res = await fetch(`/api/erp/sales/loading/${record.id}/transfer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transfer: req }) });
+      if (!res.ok) { setError((await errMessage(res)) || tt("e_transfer", "Could not transfer the loading.")); return; }
+      const data = (await res.json())?.data;
+      await onDone(type, data?.destinationRoute ?? null);
+    } finally { setBusy(false); }
+  };
+  const bad = (k: string) => problems.includes(k) ? "!border-rose-400" : "";
+  const destinations = PS_TRANSFER_DESTINATIONS.filter((d) => d !== "general_purchase_expenses");
+  return <Modal title={tt("transfer_title", "Transfer loading {no}", { no: loadingNo(record.entry_no) })} onClose={onClose} closeLabel={tt("close", "Close")} dir={dir}>
+    <div className="grid gap-3 text-xs" data-testid="sld-transfer-modal">
+      <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 dark:border-indigo-900 dark:bg-indigo-950/30">
+        <div className="font-black">{order.bookingNo} · {record.container_number} · <span dir="ltr">{fmt(qty)} {unit}</span></div>
+        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">{tt("transfer_help", "Only this loading's quantity moves on. In Remaining Payment the payment and invoice are made for this quantity only.")}</p>
+      </div>
+      <label className={label}>{P("confirm_destination_select", "Select Applicable Destination")}
+        <select data-testid="sld-transfer-type" className={cn(input, bad("type"))} value={type} onChange={(e) => { setType(e.target.value as TransferType); setProblems([]); }}>
+          {destinations.map((d) => <option key={d} value={d}>{destinationLabel(d, lang)}</option>)}
+        </select>
+      </label>
+      {type === "own_branch" && <p className="text-[11px] font-semibold text-slate-600">{tt("own_branch_note", "The bill's own branch keeps it: {branch}", { branch: [order.mainBranch, order.cityBranch].filter(Boolean).join(" / ") || "–" })}</p>}
+      {type === "other_branch" && <div className="grid gap-2 sm:grid-cols-3">
+        <label className={label}>{P("country", "Country")}<select className={cn(input, bad("country"))} value={countryId} onChange={(e) => setCountryId(e.target.value)}><option value="">{P("select", "Select")}</option>{countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className={label}>{P("main_branch", "Main branch")}<select className={cn(input, bad("branch"))} value={countryBranchId} onChange={(e) => setCountryBranchId(e.target.value)}><option value="">{P("select", "Select")}</option>{mains.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className={label}>{P("city_branch", "City branch")}<select className={input} value={cityBranchId} onChange={(e) => setCityBranchId(e.target.value)}><option value="">{P("select", "Select")}</option>{cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      </div>}
+      {(type === "internal_agent" || type === "external_agent") && <div className="grid gap-2 sm:grid-cols-2">
+        <label className={label}>{P("agent", "Agent")}<select className={cn(input, bad("agent"))} value={agentId} onChange={(e) => setAgentId(e.target.value)}><option value="">{P("select", "Select")}</option>{agents.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        {type === "external_agent" && <label className={label}>{P("agent_name", "Or type the partner's name")}<input className={cn(input, bad("agent"))} value={agentName} onChange={(e) => setAgentName(e.target.value)} /></label>}
+      </div>}
+      {type === "other_user" && <label className={label}>{P("user", "User")}<select className={cn(input, bad("user"))} value={userId} onChange={(e) => setUserId(e.target.value)}><option value="">{P("select", "Select")}</option>{users.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+      {!isMod && <div className="grid gap-2 sm:grid-cols-2">
+        <label className={label}>{P("responsibility", "Responsibility")}<select className={cn(input, bad("responsibility"))} value={responsibility} onChange={(e) => setResponsibility(e.target.value)}>
+          {RESPONSIBILITIES.map((r) => <option key={r} value={r}>{r === "custody" ? P("resp_custody", "Custody of the load") : r === "transport" ? P("resp_transport", "Transport") : r === "customs_clearance" ? P("resp_customs", "Customs clearance") : P("resp_full", "Full handling")}</option>)}
+        </select></label>
+        {type !== "self_managed" && <label className={label}>{P("expected_location", "Expected location")}<input className={cn(input, bad("expectedLocation"))} value={expectedLocation} onChange={(e) => setExpectedLocation(e.target.value)} /></label>}
+      </div>}
+      <label className={label}>{P("note", "Note")}<input className={input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      {(problems.length > 0 || error) && <p role="alert" data-testid="sld-transfer-errors" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-bold text-rose-800">{problems.length ? tt("e_transfer_fields", "Complete the highlighted fields") : error}</p>}
+      <div className="flex justify-end gap-2"><button type="button" className={btn} onClick={onClose}>{tt("cancel", "Cancel")}</button>
+        <button type="button" data-testid="sld-transfer-confirm" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-black text-white hover:bg-indigo-700 disabled:opacity-50" disabled={busy} onClick={() => void submit()}><ArrowRightLeft className="h-3.5 w-3.5" />{tt("confirm_transfer", "Confirm Transfer")}</button></div>
     </div>
   </Modal>;
 }
