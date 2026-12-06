@@ -8,6 +8,7 @@
  * Split-panel layout: left = settings, right = live template preview mockup.
  */
 
+import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
 import { useEffect, useRef, useState } from "react";
 import { FileText, Package, FileSpreadsheet, Loader2, Star, CheckCircle2, Eye } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
@@ -247,9 +248,12 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
     setBusy(true);
     setPreviewError(null);
     try {
-      const branding = await resolveDocumentBranding(scope || {}, lang);
+      const [branding, salesInvoiceBuyer] = await Promise.all([
+        resolveDocumentBranding(scope || {}, lang),
+        source === "sales_order" ? fetchSalesInvoiceBuyer(record.id).catch(() => null) : null,
+      ]);
       const opts: MapOptions = {
-        docType, lang, branding, orientation, autoPrint: false,
+        docType, lang, branding, orientation, autoPrint: false, salesInvoiceBuyer,
         bank: bankIdx >= 0 ? banks[bankIdx] : null,
       };
       const input =
