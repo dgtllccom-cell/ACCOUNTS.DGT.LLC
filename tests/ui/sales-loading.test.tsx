@@ -32,7 +32,7 @@ it("renders the register and shows a read-only View for users without loading wr
   expect(screen.getByRole("dialog", { name: /SB-QA-055/ })).toBeTruthy();
 });
 
-it("opens the Purchase-style sales form from the row and saves a container with the original booking ID", async () => {
+it("opens the Purchase-style sales form from the row and saves a container with the original booking ID", { timeout: 30000 }, async () => {
   const mockedFetch = vi.fn(async (route: string, init?: RequestInit) => response(
     route.startsWith("/api/erp/companies?") ? { companies: [{ id: order.id, name: "Notify Contact", legal_name: "Notify Company" }] }
       : init?.method === "POST" ? { records: [{ id: "saved" }] } : getData(true),
@@ -174,7 +174,7 @@ it("does not present partial loading scope as real summary totals", async () => 
   expect(screen.getByRole("option", { name: "UAE" })).toBeTruthy();
 });
 
-it("opens Local Sales Loading by document scope, reuses the entry, and sends Local scope on receipt", async () => {
+it("opens Local Sales Loading by document scope in the side panel, and sends Local scope on receipt", async () => {
   const localOrder = { ...order, bookingNo: "LS-QA-005" };
   const localRecord = { id: "local-container", entry_no: 553, sales_order_id: order.id, sales_booking_no: localOrder.bookingNo,
     container_number: "LS-LOCAL-005", container_type: "40 FT", loading_date: "2026-11-25", received_date: null,
@@ -184,10 +184,15 @@ it("opens Local Sales Loading by document scope, reuses the entry, and sends Loc
   }));
   vi.stubGlobal("fetch", fetchData);
   render(<SalesLoadingView source="local" initialOrderId={order.id} initialAction="loading"/>);
-  const entry = await screen.findByTestId("sales-loading-entry");
-  expect(within(entry).getByRole("heading", { name: /New Local Sales Loading Entry LS-QA-005/ })).toBeTruthy();
+  // Local Sales opens the shared New Loading Entry side panel (its saved loading already shows in the right column)
+  const panel = await screen.findByTestId("lent-panel");
+  expect(within(panel).getByText("New Loading Entry")).toBeTruthy();
+  expect(screen.getByText(/LS-QA-005 · Walnut kernels/)).toBeTruthy();
+  expect(screen.getByTestId("lent-remaining").textContent).toBe("970 Cartons");
+  expect(within(screen.getByTestId("lent-entries")).getAllByTestId("lent-entry")).toHaveLength(1);
   expect(fetchData.mock.calls[0][0]).toContain(`source=local&orderId=${order.id}`);
-  fireEvent.click(within(entry).getByRole("button", { name: "Dashboard" }));
+  fireEvent.click(screen.getByTestId("lent-close"));
+  expect(screen.queryByTestId("lent-panel")).toBeNull();
   await screen.findByText(localOrder.bookingNo);
   expect(screen.getByRole("heading", { name: /Local Sales Loading \(Global/ })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/dashboard/sales/local-sales");

@@ -33,7 +33,7 @@ import { canViewSalesFx } from "@/lib/sales/fx-visibility";
 import { loadSaleInvoiceTypes } from "@/lib/services/sale-invoice-types";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import { proportional, treatmentFigures, treatmentSplit } from "@/lib/stock-balance/model";
-import { allocateLoadings, EPS, extractPoGoodsLines, parseJsonish, q4, type LoadingFact } from "@/lib/stock-journal/model";
+import { allocateLoadings, EPS, extractPoGoodsLines, loadingFactFromRow, parseJsonish, q4, truckOrContainerOf, type LoadingFact } from "@/lib/stock-journal/model";
 import {
   buildJournalBookingStockView,
   buildJournalLocalPurchaseStockView,
@@ -63,11 +63,6 @@ const dateOnly = (v: unknown): string | null => {
   if (!v) return null;
   const d = new Date(v as string | Date);
   return Number.isNaN(d.getTime()) ? str(v).slice(0, 10) || null : d.toISOString().slice(0, 10);
-};
-const iso = (v: unknown): string | null => {
-  if (!v) return null;
-  const d = new Date(v as string | Date);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
 export function resolveStockRoleTier(session: ErpSession): StockRoleTier {
@@ -653,25 +648,9 @@ export async function loadCanonicalPsStockChunks(
     const countryName = cleanDash(po.country_name || form.branchCountry || form.countryName) || "—";
 
     const plrList = plrByPo.get(po.id) ?? [];
-    const facts: LoadingFact[] = plrList.map((p: Row) => ({
-      id: p.id,
-      no: str(p.loading_record_no),
-      containerNo: str(p.container_number),
-      vehicleNo: str(p.vehicle_no),
-      blNumber: str(p.bl_number),
-      createdAt: iso(p.created_at) || "",
-      loadedAt: iso(p.loaded_at),
-      loaded: num(p.loaded_quantity),
-      received: p.received_quantity == null ? null : num(p.received_quantity),
-      damaged: num(p.damaged_quantity),
-      shortage: num(p.shortage_quantity),
-      loadingStatus: str(p.loading_status),
-      receivingWarehouseId: p.receiving_warehouse_id || null,
-      receivingGoodsId: p.receiving_goods_id || null,
-      customsStatus: "not_recorded",
-      customsSource: "none",
-      payload: p.report_payload,
-    }));
+    // the SAME LoadingFact builder as Journal Booking Stock / Stock Balance: the current truck (a shifted load is on its new truck) cannot differ
+    const facts: LoadingFact[] = plrList.map((p: Row) => loadingFactFromRow(p));
+    const factById = new Map<string, LoadingFact>(facts.map((f) => [f.id, f]));
     const plrById = new Map<string, Row>(plrList.map((p: Row) => [p.id, p]));
     const { chunks: loadedChunks } = allocateLoadings(lines, facts);
 
@@ -737,7 +716,8 @@ export async function loadCanonicalPsStockChunks(
         const whId = plr?.receiving_warehouse_id || null;
         const whName = (whId && whNameMap.get(whId)) || "";
         const blNo = cleanDash(plr?.bl_number) || formBl;
-        const containerNo = cleanDash(plr?.container_number || plr?.vehicle_no) || formContainer;
+        const loadedFact = factById.get(lc.loadingId);
+        const containerNo = cleanDash(loadedFact ? truckOrContainerOf(loadedFact) : "") || formContainer;
         const plrPayload = parseJsonish(plr?.report_payload) || {};
         const plrParties = plrPayload?.parties && typeof plrPayload.parties === "object" ? plrPayload.parties : {};
         const shipperName = cleanDash(plrParties.shipper ?? form.supplierName ?? supplierName) || supplierName;

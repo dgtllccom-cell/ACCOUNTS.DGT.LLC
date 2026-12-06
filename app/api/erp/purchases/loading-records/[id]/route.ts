@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiError, apiOk, handleApiError } from "@/lib/api/response";
+import { ApiClientError, apiError, apiOk, handleApiError } from "@/lib/api/response";
+import { parseDestination, validateDestination } from "@/lib/loading/entry-model";
 import { authorizeLogistics } from "@/lib/api/scope-middleware";
 import { writeAuditLog } from "@/lib/api/supabase";
 import { requireErpSession } from "@/lib/auth/session";
@@ -72,7 +73,31 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (body.shipmentStatus !== undefined) payload.shipment_status = body.shipmentStatus;
     if (body.carrierName !== undefined) payload.carrier_name = body.carrierName;
     if (body.remarks !== undefined) payload.remarks = body.remarks;
-    if (body.reportPayload !== undefined) payload.report_payload = body.reportPayload;
+    if (body.reportPayload !== undefined) {
+      // Edit Entry echoes back the destination the New Loading panel stored. A structured destination is re-validated with the shared
+      // model and only its sanitised copy is stored (never trust the client). An explicit clear (null) drops the key; a present-but-
+      // unparseable value is refused rather than stored verbatim, so junk can never reach the Journal reader.
+      let reportPayload: Record<string, any> = body.reportPayload;
+      if ("destination" in reportPayload) {
+        const raw = reportPayload.destination;
+        const dest = parseDestination(raw);
+        if (dest) {
+          const check = validateDestination(dest, { truckNo: String(existing.vehicle_no || reportPayload.truckNo || "") });
+          if (!check.ok) {
+            throw new ApiClientError(`Invalid loading destination details (${Object.keys(check.errors).join(", ")}).`, {
+              status: 400, code: "INVALID_DESTINATION", details: { errors: check.errors }
+            });
+          }
+          reportPayload = { ...reportPayload, destination: dest };
+        } else if (raw === null || raw === undefined) {
+          const { destination: _drop, ...rest } = reportPayload;
+          reportPayload = rest;
+        } else {
+          throw new ApiClientError("Invalid loading destination details (unrecognised).", { status: 400, code: "INVALID_DESTINATION" });
+        }
+      }
+      payload.report_payload = reportPayload;
+    }
     const opCols: Array<[keyof typeof body, string]> = [
       ["blNumber", "bl_number"], ["grossWeight", "gross_weight"], ["tareWeight", "tare_weight"], ["netWeight", "net_weight"], ["sealNumber", "seal_number"],
       ["vesselName", "vessel_name"], ["voyageNo", "voyage_no"], ["awbNumber", "awb_number"], ["flightDetails", "flight_details"],
