@@ -14843,6 +14843,23 @@ export type UiKey =
   | "sld.container_no"
   | "sld.size"
   | "sld.size_short"
+  | "sld.transfer"
+  | "sld.transferred_lock"
+  | "sld.transfer_done"
+  | "sld.transfer_title"
+  | "sld.transfer_help"
+  | "sld.own_branch_note"
+  | "sld.e_transfer"
+  | "sld.e_transfer_fields"
+  | "sld.confirm_transfer"
+  | "sld.pay_for_loading"
+  | "sld.loading_value"
+  | "sld.advance_share"
+  | "sld.already_paid"
+  | "sld.payable_now"
+  | "sld.use_amount"
+  | "sld.loading_settled"
+  | "sld.payable_unknown"
   | "sld.seal_no"
   | "sld.gross_kg"
   | "sld.tare_kg"
@@ -43979,6 +43996,23 @@ const en: Dict = {
   "sld.container_no": "Container no.",
   "sld.size": "Container size / type",
   "sld.size_short": "Size",
+  "sld.transfer": "Transfer",
+  "sld.transferred_lock": "Already transferred — edit and delete are closed",
+  "sld.transfer_done": "Loading {no} transferred to {dest}",
+  "sld.transfer_title": "Transfer loading {no}",
+  "sld.transfer_help": "Only this loading's quantity moves on. In Remaining Payment the payment and invoice are made for this quantity only.",
+  "sld.own_branch_note": "The bill's own branch keeps it: {branch}",
+  "sld.e_transfer": "Could not transfer the loading.",
+  "sld.e_transfer_fields": "Complete the highlighted fields",
+  "sld.confirm_transfer": "Confirm Transfer",
+  "sld.pay_for_loading": "Payment for loading",
+  "sld.loading_value": "Loading value",
+  "sld.advance_share": "Advance share",
+  "sld.already_paid": "Already paid",
+  "sld.payable_now": "Payable now",
+  "sld.use_amount": "Use this amount",
+  "sld.loading_settled": "This loading is already paid.",
+  "sld.payable_unknown": "The amount for this loading could not be worked out; enter it manually.",
   "sld.seal_no": "Seal no.",
   "sld.gross_kg": "Gross (kg)",
   "sld.tare_kg": "Tare (kg)",
@@ -73081,6 +73115,23 @@ const ur: Dict = {
   "sld.container_no": "کنٹینر نمبر",
   "sld.size": "کنٹینر سائز / قسم",
   "sld.size_short": "سائز",
+  "sld.transfer": "ٹرانسفر",
+  "sld.transferred_lock": "ٹرانسفر ہو چکا — ترمیم اور حذف بند ہیں",
+  "sld.transfer_done": "لوڈنگ {no} کو {dest} میں ٹرانسفر کر دیا گیا",
+  "sld.transfer_title": "لوڈنگ {no} ٹرانسفر کریں",
+  "sld.transfer_help": "صرف اسی لوڈنگ کی مقدار آگے جاتی ہے۔ ریمیننگ پیمنٹ میں ادائیگی اور انوائس صرف اسی مقدار کی بنتی ہے۔",
+  "sld.own_branch_note": "بل کی اپنی برانچ اسے رکھے گی: {branch}",
+  "sld.e_transfer": "لوڈنگ ٹرانسفر نہیں ہو سکی۔",
+  "sld.e_transfer_fields": "نشان زدہ خانے مکمل کریں",
+  "sld.confirm_transfer": "ٹرانسفر کی تصدیق کریں",
+  "sld.pay_for_loading": "لوڈنگ کی ادائیگی",
+  "sld.loading_value": "لوڈنگ کی مالیت",
+  "sld.advance_share": "ایڈوانس کا حصہ",
+  "sld.already_paid": "پہلے ادا شدہ",
+  "sld.payable_now": "ابھی قابل ادائیگی",
+  "sld.use_amount": "یہ رقم استعمال کریں",
+  "sld.loading_settled": "اس لوڈنگ کی ادائیگی ہو چکی ہے۔",
+  "sld.payable_unknown": "اس لوڈنگ کی رقم معلوم نہیں ہو سکی؛ خود درج کریں۔",
   "sld.seal_no": "سیل نمبر",
   "sld.gross_kg": "کل وزن (کلو)",
   "sld.tare_kg": "خالی وزن (کلو)",
@@ -102184,6 +102235,23 @@ const ar: Dict = {
   "sld.container_no": "رقم الحاوية",
   "sld.size": "حجم / نوع الحاوية",
   "sld.size_short": "الحجم",
+  "sld.transfer": "تحويل",
+  "sld.transferred_lock": "تم التحويل — التعديل والحذف مغلقان",
+  "sld.transfer_done": "تم تحويل التحميل {no} إلى {dest}",
+  "sld.transfer_title": "تحويل التحميل {no}",
+  "sld.transfer_help": "تنتقل كمية هذا التحميل فقط. في الدفعة المتبقية يُنشأ الدفع والفاتورة لهذه الكمية فقط.",
+  "sld.own_branch_note": "يحتفظ به فرع الفاتورة نفسه: {branch}",
+  "sld.e_transfer": "تعذّر تحويل التحميل.",
+  "sld.e_transfer_fields": "أكمل الحقول المحدّدة",
+  "sld.confirm_transfer": "تأكيد التحويل",
+  "sld.pay_for_loading": "دفعة التحميل",
+  "sld.loading_value": "قيمة التحميل",
+  "sld.advance_share": "حصة الدفعة المقدمة",
+  "sld.already_paid": "المدفوع سابقاً",
+  "sld.payable_now": "المستحق الآن",
+  "sld.use_amount": "استخدم هذا المبلغ",
+  "sld.loading_settled": "تم دفع هذا التحميل بالفعل.",
+  "sld.payable_unknown": "تعذّر حساب مبلغ هذا التحميل؛ أدخله يدوياً.",
   "sld.seal_no": "رقم الختم",
   "sld.gross_kg": "الوزن الإجمالي (كغ)",
   "sld.tare_kg": "الوزن الفارغ (كغ)",
@@ -131286,6 +131354,23 @@ const fa: Dict = {
   "sld.container_no": "شماره کانتینر",
   "sld.size": "اندازه / نوع کانتینر",
   "sld.size_short": "اندازه",
+  "sld.transfer": "انتقال",
+  "sld.transferred_lock": "منتقل شده — ویرایش و حذف بسته است",
+  "sld.transfer_done": "بارگیری {no} به {dest} منتقل شد",
+  "sld.transfer_title": "انتقال بارگیری {no}",
+  "sld.transfer_help": "فقط مقدار همین بارگیری منتقل می‌شود. در پرداخت باقی‌مانده، پرداخت و فاکتور فقط برای همین مقدار صادر می‌شود.",
+  "sld.own_branch_note": "شعبه خود صورتحساب آن را نگه می‌دارد: {branch}",
+  "sld.e_transfer": "انتقال بارگیری انجام نشد.",
+  "sld.e_transfer_fields": "فیلدهای مشخص‌شده را کامل کنید",
+  "sld.confirm_transfer": "تأیید انتقال",
+  "sld.pay_for_loading": "پرداخت بارگیری",
+  "sld.loading_value": "ارزش بارگیری",
+  "sld.advance_share": "سهم پیش‌پرداخت",
+  "sld.already_paid": "قبلاً پرداخت‌شده",
+  "sld.payable_now": "قابل پرداخت اکنون",
+  "sld.use_amount": "این مبلغ را استفاده کنید",
+  "sld.loading_settled": "این بارگیری قبلاً پرداخت شده است.",
+  "sld.payable_unknown": "مبلغ این بارگیری محاسبه نشد؛ آن را دستی وارد کنید.",
   "sld.seal_no": "شماره پلمب",
   "sld.gross_kg": "وزن ناخالص (کیلو)",
   "sld.tare_kg": "وزن خالی (کیلو)",
@@ -160395,6 +160480,23 @@ const ps: Dict = {
   "sld.container_no": "د کانټینر شمېره",
   "sld.size": "د کانټینر اندازه / ډول",
   "sld.size_short": "کچه",
+  "sld.transfer": "لېږد",
+  "sld.transferred_lock": "لېږدول شوی — سمون او ړنګول بند دي",
+  "sld.transfer_done": "بار {no} {dest} ته ولېږدول شو",
+  "sld.transfer_title": "د بار {no} لېږد",
+  "sld.transfer_help": "یوازې د همدې بار مقدار مخکې ځي. په پاتې تادیه کې تادیه او بل یوازې د همدې مقدار لپاره جوړېږي.",
+  "sld.own_branch_note": "د بل خپله څانګه یې ساتي: {branch}",
+  "sld.e_transfer": "بار ونه لېږدول شو.",
+  "sld.e_transfer_fields": "نښه شوې خانې بشپړې کړئ",
+  "sld.confirm_transfer": "لېږد تایید کړئ",
+  "sld.pay_for_loading": "د بار تادیه",
+  "sld.loading_value": "د بار ارزښت",
+  "sld.advance_share": "د مخکینۍ تادیې برخه",
+  "sld.already_paid": "مخکې ورکړل شوی",
+  "sld.payable_now": "اوس د ورکړې وړ",
+  "sld.use_amount": "دا مبلغ وکاروئ",
+  "sld.loading_settled": "د دې بار تادیه شوې ده.",
+  "sld.payable_unknown": "د دې بار مبلغ معلوم نه شو؛ پخپله یې ولیکئ.",
   "sld.seal_no": "د مهر شمېره",
   "sld.gross_kg": "ټول وزن (کیلو)",
   "sld.tare_kg": "تش وزن (کیلو)",

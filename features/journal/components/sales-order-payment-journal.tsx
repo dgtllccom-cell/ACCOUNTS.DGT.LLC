@@ -1,6 +1,7 @@
 "use client";
  
 import { PaymentSummaryStrip } from "@/features/journal/components/payment-summary-strip";
+import { LoadingPayableBanner } from "@/features/sales/components/loading-payable-banner";
 import { buildPaymentEntryModel, orderPaymentPercent, paymentAmountsOf, paymentSummaryFigures } from "@/lib/journal/purchase-payment-entry-model";
 import { pl } from "@/lib/reports/print-label";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
@@ -4762,6 +4763,9 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           onClose={() => setSelectedId("")}
           busy={processingPayment}
         >
+          {/* Opened from a transferred Sales loading: pay only that loading (owner 06-Dec-2026). */}
+          <LoadingPayableBanner salesOrderNo={selected.sales_order_no} lang={currentLanguage}
+            onUse={(amount, currency) => setReviewedReceiptInput({ ...reviewedDraft, amount: String(amount), currency })} />
           <LinkedSalesRoznamchaForm
             lang={currentLanguage}
             bill={selected.sales_order_no}
