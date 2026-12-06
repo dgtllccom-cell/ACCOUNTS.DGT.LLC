@@ -32,8 +32,10 @@ const api = "http://test/api/erp/sales/loading";
 const existingOrder = { id, sales_order_no: "LS-342", ledger_posting_status: "posted", total_goods_original: 100, paid_amount: 0,
   form_data: { form: { saleSource: "local", paymentType: "Cash" }, transferTrace: { paymentKind: "cash" },
     goodsEntries: [{ goodsName: "Walnuts", qtyNo: 100 }] } };
-const localPost = { source: "local", orderId: id, containers: [{ containerNumber: "TEST", containerType: "40 FT", loadingDate: "2026-11-25", receivedDate: null,
-  items: [{ line: 0, quantity: 10, gross: 10, net: 9 }] }] };
+const warehouse = { kind: "warehouse", warehouse: { name: "Main Warehouse", mobile: "+971500000001" } };
+const truckLoad = { containerNumber: "DXB 11111", containerType: "Truck", loadingDate: "2026-11-25", receivedDate: null, truckRegistrationType: "temporary", vehicle: "DXB 11111",
+  truckName: "Truck A", destination: warehouse, items: [{ line: 0, quantity: 10, gross: 0, net: 0 }] };
+const localPost = { source: "local", orderId: id, containers: [truckLoad] };
 const write = (method: string, body: unknown) => new NextRequest(api, { method, body: JSON.stringify(body) });
 beforeEach(() => {
   vi.resetAllMocks();
@@ -88,6 +90,44 @@ it("saves Local containers against the original Sales order without a receipt, j
   expect(mocks.query.mock.calls[2][0]).toContain("insert into public.sales_loading_records");
   expect(mocks.query.mock.calls[2][1].slice(0, 2)).toEqual([id, "LS-342"]);
   expect(mocks.query).toHaveBeenCalledTimes(3);
+  // one record: the truck, its destination (an attribute of the entry) and a single quantity on the goods line
+  const [, , containerNumber, containerType, , , details, goods] = mocks.query.mock.calls[2][1];
+  expect([containerNumber, containerType]).toEqual(["DXB11111", "Truck"]);
+  expect(JSON.parse(details)).toMatchObject({ vehicle: "DXB 11111", truckName: "Truck A", truckRegistrationType: "temporary", destination: warehouse });
+  expect(JSON.parse(goods)).toMatchObject([{ line: 0, quantity: 10 }]);
+});
+
+it("numbers a repeat load of the same truck instead of refusing it, still inside the 3-query transaction", async () => {
+  mocks.query.mockResolvedValueOnce([existingOrder]).mockResolvedValueOnce([{ goods: [{ line: 0, quantity: 10 }], container_number: "DXB11111" }]).mockResolvedValueOnce([{ id: "container" }]);
+  expect((await POST(write("POST", localPost))).status).toBe(201);
+  expect(mocks.query.mock.calls[2][1][2]).toBe("DXB11111 (2)");
+  expect(JSON.parse(mocks.query.mock.calls[2][1][6]).vehicle).toBe("DXB 11111");
+  expect(mocks.query).toHaveBeenCalledTimes(3);
+});
+
+it("refuses a Local loading whose destination is missing or incomplete, with no insert", async () => {
+  const { destination, ...withoutDestination } = truckLoad;
+  for (const containers of [[withoutDestination], [{ ...truckLoad, destination: { kind: "warehouse", warehouse: { name: "Main Warehouse" } } }],
+    [{ ...truckLoad, destination: { kind: "shift", shift: { toTruckNo: "dxb 11111", toDriverMobile: "+971500000009" } } }],
+    [{ ...truckLoad, destination: { kind: "export", export: { mode: "sea", fields: { containerNo: "C1" } } } }]]) {
+    mocks.query.mockReset();
+    mocks.query.mockResolvedValueOnce([existingOrder]).mockResolvedValueOnce([]);
+    const response = await POST(write("POST", { ...localPost, containers }));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("INVALID_DESTINATION");
+    expect(mocks.query.mock.calls.flat().join(" ")).not.toMatch(/insert into/);
+  }
+});
+
+it("keeps a Sales Booking loading valid without a destination, and maps a residual unique violation to the duplicate-container 409", async () => {
+  const booking = { source: "booking", orderId: id, containers: [{ containerNumber: "MSKU1234567", containerType: "40 FT", loadingDate: "2026-11-25", items: [{ line: 0, quantity: 10, gross: 10, net: 9 }] }] };
+  mocks.query.mockResolvedValueOnce([{ ...existingOrder, form_data: { ...existingOrder.form_data, form: { paymentType: "Cash" } } }]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "container" }]);
+  expect((await POST(write("POST", booking))).status).toBe(201);
+  mocks.query.mockReset();
+  mocks.query.mockResolvedValueOnce([existingOrder]).mockResolvedValueOnce([]).mockRejectedValueOnce(Object.assign(new Error("duplicate key value violates unique constraint"), { code: "23505" }));
+  const response = await POST(write("POST", localPost));
+  expect(response.status).toBe(409);
+  expect((await response.json()).error.code).toBe("DUPLICATE_CONTAINER");
 });
 
 it("updates existing BL parties without changing receiving or the sales booking", async () => {

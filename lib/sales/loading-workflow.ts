@@ -1,10 +1,16 @@
 import { z } from "zod";
 import { convertedSalesAmount, getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { parseJsonish } from "@/lib/stock-journal/model";
+import {
+  LENT_ERR, normalizeTruckNo, parseDestination, parseNumber, storedEntryFields, validateDestination,
+  type ExportMode, type LoadingDestination, type LoadingEntryValues, type PanelEntry,
+} from "@/lib/loading/entry-model";
 
 export const CONTAINER_TYPES = ["20 FT", "40 FT", "20 FT Reefer", "40 FT Reefer", "Reefer Container", "Non Reefer", "Open Top", "Flat Rack", "LCL / Bulk", "Truck"] as const;
 const safeText = (length: number) => z.string().trim().max(length).default("");
 const measurement = z.number().finite().positive().max(1e12);
+// Weights are optional on a loading entry (the panel pre-fills them from the booking); net <= gross still holds below.
+const weight = z.number().finite().nonnegative().max(1e12).default(0);
 export const receivingSchema = z.object({
   receivedCountry: safeText(160), receivedPort: safeText(160),
   receivedDate: z.string().date().nullable().default(null),
@@ -30,8 +36,10 @@ export const loadContainerSchema = receivingSchema.extend({
   // Truck from the central Truck Registration (registered = picked by id, data filled from the registry) or a temporary truck typed in.
   truckRegistrationType: z.enum(["registered", "temporary", ""]).default(""),
   truckId: z.union([z.string().uuid(), z.literal("")]).default(""),
+  truckName: safeText(160),
   truckOwner: safeText(160), transportCompany: safeText(160),
-  items: z.array(z.object({ line: z.number().int().min(0), quantity: measurement, gross: measurement, net: measurement })).min(1).max(100),
+  destination: z.unknown().optional().transform((val) => (val !== undefined ? (parseDestination(val) ?? undefined) : undefined)),
+  items: z.array(z.object({ line: z.number().int().min(0), quantity: measurement, gross: weight, net: weight })).min(1).max(100),
 }).superRefine((c, ctx) => {
   if (c.truckRegistrationType === "registered" && !c.truckId) ctx.addIssue({ code: "custom", path: ["truckId"], message: "Select the registered truck" });
   if (c.truckRegistrationType === "temporary" && !c.vehicle) ctx.addIssue({ code: "custom", path: ["vehicle"], message: "Enter the temporary truck number" });
@@ -45,7 +53,16 @@ export const loadContainerSchema = receivingSchema.extend({
 });
 export const salesLoadingSource = z.enum(["booking", "local"]).default("booking");
 export type SalesLoadingSource = z.infer<typeof salesLoadingSource>;
-export const createSalesLoadingSchema = z.object({ source: salesLoadingSource, orderId: z.string().uuid(), containers: z.array(loadContainerSchema).min(1).max(30) });
+export const createSalesLoadingSchema = z.object({ source: salesLoadingSource, orderId: z.string().uuid(), containers: z.array(loadContainerSchema).min(1).max(30) })
+  // Weights are blank-able only on the Local panel (it pre-fills them from the booking and lets the operator clear one).
+  // Booking container loading keeps the stricter rule it always had: every goods line needs a real gross and net weight.
+  .superRefine((input, ctx) => {
+    if (input.source === "local") return;
+    input.containers.forEach((c, ci) => c.items.forEach((it, ii) => {
+      if (!(it.gross > 0)) ctx.addIssue({ code: "custom", path: ["containers", ci, "items", ii, "gross"], message: "Enter the gross weight" });
+      if (!(it.net > 0)) ctx.addIssue({ code: "custom", path: ["containers", ci, "items", ii, "net"], message: "Enter the net weight" });
+    }));
+  });
 export type SalesLoadingInput = z.infer<typeof createSalesLoadingSchema>;
 export type SalesLoadingContainer = SalesLoadingInput["containers"][number];
 export type LoadingStatus = "pending" | "partial" | "loaded";
@@ -107,14 +124,37 @@ export function loadingProgress(goods: LoadingLine[], existing: { goods: LoadedL
   return { loadedByLine, status: (complete ? "loaded" : hasLoad ? "partial" : "pending") as LoadingStatus };
 }
 
-/** Called inside the order's row lock so concurrent requests cannot exceed booking quantities. */
-export function planSalesLoading(goods: LoadingLine[], existing: Pick<LoadingRecord, "goods" | "container_number">[], containers: SalesLoadingContainer[]) {
+const CONTAINER_NUMBER_MAX = 160;
+/**
+ * A truck can take several partial loads on one booking, but sales_loading_records is UNIQUE(sales_order_id, container_number).
+ * Without a schema change the repeat load keeps the truck number and gets a running suffix: "DXB11111", "DXB11111 (2)", ...
+ * (the real truck number stays in details.vehicle). Containers of any other type still may not repeat.
+ */
+export function repeatTruckNumber(base: string, taken: ReadonlySet<string>) {
+  for (let n = 2; ; n++) {
+    const suffix = ` (${n})`;
+    const candidate = base.slice(0, CONTAINER_NUMBER_MAX - suffix.length) + suffix;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/**
+ * Called inside the order's row lock so concurrent requests cannot exceed booking quantities.
+ * Only a Local Sales truck may take several partial loads on one booking (the repeat keeps the truck
+ * number and gets a running suffix). A Booking container, and any non-truck container, is still unique:
+ * a repeat is refused with DUPLICATE_CONTAINER, which is also the double-submit guard the route relies on.
+ */
+export function planSalesLoading(goods: LoadingLine[], existing: Pick<LoadingRecord, "goods" | "container_number">[], containers: SalesLoadingContainer[], source: SalesLoadingSource = "booking") {
   const byLine = new Map(goods.map(line => [line.line, line]));
   const consumed = loadingProgress(goods, existing).loadedByLine;
   const numbers = new Set(existing.map(record => record.container_number));
   return containers.map(container => {
-    if (numbers.has(container.containerNumber)) throw new LoadingValidationError("DUPLICATE_CONTAINER", "This container already belongs to the booking");
-    numbers.add(container.containerNumber);
+    let containerNumber = container.containerNumber;
+    if (numbers.has(containerNumber)) {
+      if (source !== "local" || container.containerType !== "Truck") throw new LoadingValidationError("DUPLICATE_CONTAINER", "This container already belongs to the booking");
+      containerNumber = repeatTruckNumber(containerNumber, numbers);
+    }
+    numbers.add(containerNumber);
     const items = container.items.map(item => {
       const source = byLine.get(item.line);
       if (!source) throw new LoadingValidationError("INVALID_LINE", "The selected line does not belong to this Sales Booking");
@@ -123,7 +163,72 @@ export function planSalesLoading(goods: LoadingLine[], existing: Pick<LoadingRec
       consumed.set(item.line, used);
       return { line: source.line, goods: source.goods, brand: source.brand, size: source.size, hs: source.hs, lot: source.lot, unit: source.unit, quantity: item.quantity, gross: item.gross, net: item.net };
     });
-    return { ...container, items };
+    return { ...container, containerNumber, items };
+  });
+}
+
+/**
+ * Destination rules of a Sales loading entry, re-checked on the server (never trust the client form).
+ * Local Sales must always say where the goods go; a Booking loading may leave it out. null = nothing wrong.
+ */
+export function loadingDestinationIssues(source: SalesLoadingSource, destination: LoadingDestination | undefined, truckNo: string) {
+  if (!destination) return source === "local" ? { "destination.kind": LENT_ERR.required } : null;
+  const result = validateDestination(destination, { truckNo });
+  return result.ok ? null : result.errors;
+}
+
+/** Existing details keys a destination's export fields also fill, so the register's B/L, vessel, port and search columns keep working. */
+const EXPORT_DETAIL_KEYS: Record<ExportMode, Record<string, string>> = {
+  sea: { sealNo: "seal", vesselVoyage: "vessel", blNo: "bl", portOfLoading: "loadingPort", portOfUnloading: "receivedPort" },
+  road: { destinationCountry: "receivedCountry" },
+  train: { wagonNo: "rail", fromStation: "loadingPort", toStation: "receivedPort" },
+  air: { awbNo: "awb", flightNo: "flight", fromAirport: "loadingPort", toAirport: "receivedPort" },
+};
+function exportDetails(destination: LoadingDestination) {
+  const mode = destination.export?.mode;
+  const fields = destination.export?.fields ?? {};
+  if (destination.kind !== "export" || !mode) return {};
+  return Object.fromEntries(Object.entries(EXPORT_DETAIL_KEYS[mode]).filter(([key]) => fields[key]).map(([key, detail]) => [detail, fields[key]]));
+}
+
+/**
+ * Local Sales loading panel -> the ONE container the existing POST /api/erp/sales/loading takes. One entry = one quantity on one
+ * goods line (counted once toward "loaded"); a shift / export / warehouse choice only rides along as details.destination.
+ * Registered trucks keep their id (the route re-reads the registry); anything else is a temporary truck.
+ */
+export function localLoadingContainer(order: LoadingOrder, loadedByLine: ReadonlyMap<number, number>, values: LoadingEntryValues) {
+  const open = (g: LoadingLine) => g.quantity - (loadedByLine.get(g.line) ?? 0) > 1e-8;
+  const line = (values.goodsKey === undefined ? undefined : order.goods.find(g => String(g.line) === values.goodsKey)) ?? order.goods.find(open) ?? order.goods[0];
+  if (!line) return null;
+  const stored = storedEntryFields(values);
+  const truckNo = normalizeTruckNo(values.truckNo);
+  const kg = (v: string) => { const n = parseNumber(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  return {
+    containerNumber: truckNo, containerType: "Truck" as const, loadingDate: values.loadingDate, receivedDate: null,
+    loadingCountry: order.loadingCountry, loadingPort: order.loadingPort, receivedCountry: order.receivedCountry, receivedPort: order.receivedPort,
+    loadingCountryId: order.loadingCountryId, loadingLocationId: order.loadingLocationId, receivedCountryId: order.receivedCountryId, receivedLocationId: order.receivedLocationId,
+    truckRegistrationType: stored.truckId ? "registered" as const : "temporary" as const, truckId: stored.truckId ?? "", truckName: stored.truckName ?? "",
+    vehicle: truckNo, driver: values.driverName, driverMobile: stored.driverMobile ?? "", remarks: values.remarks,
+    ...exportDetails(stored.destination), destination: stored.destination,
+    items: [{ line: line.line, quantity: parseNumber(values.quantity), gross: kg(values.grossWeight), net: kg(values.netWeight) }],
+  };
+}
+
+/**
+ * Saved Sales loading records -> the panel's entries, OLDEST first (the panel treats a later position as newer for entries of the same
+ * date, and the truck board adds a shift in the order it happened). One record is one entry with its quantity counted once.
+ */
+export function localLoadingPanelEntries(records: Pick<LoadingRecord, "id" | "entry_no" | "container_number" | "loading_date" | "received_date" | "details" | "goods">[], fallbackUnit = ""): PanelEntry[] {
+  const sum = (record: { goods: LoadedLine[] }, key: "quantity" | "gross" | "net") => record.goods.reduce((total, g) => total + number(g[key]), 0);
+  return [...records].sort((a, b) => (Number(a.entry_no) || 0) - (Number(b.entry_no) || 0)).map(record => {
+    const details = record.details as Record<string, unknown>;
+    const gross = sum(record, "gross"), net = sum(record, "net");
+    return {
+      id: record.id, truckNo: text(details.vehicle) || record.container_number, truckName: text(details.truckName) || undefined, driverName: text(details.driver) || undefined,
+      loadingDate: String(record.loading_date).slice(0, 10), quantity: sum(record, "quantity"), unit: record.goods[0]?.unit || fallbackUnit,
+      gross: gross > 0 ? gross : undefined, net: net > 0 ? net : undefined, destination: parseDestination(details.destination),
+      status: record.received_date ? "received" : undefined, createdAt: String(record.entry_no).padStart(12, "0"),
+    };
   });
 }
 

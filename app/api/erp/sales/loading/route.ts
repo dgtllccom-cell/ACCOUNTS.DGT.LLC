@@ -11,7 +11,7 @@ import { localizeJoinedNames, localizeRecordNames } from "@/lib/i18n/localize-re
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
 import { SALES_LOADING_MAX_RECORDS, SALES_LOADING_PAGE_SIZE, type LoadingRegisterLocation } from "@/lib/sales/loading-pagination";
-import { ACCOUNT_TRANSFER_LOADING_LABELS, IMMEDIATE_LOADING_LABELS, INVOICE_LOADING_LABELS, createSalesLoadingSchema, loadingPartiesSchema, loadingReadiness, LoadingValidationError, planSalesLoading, receivingSchema, salesLoadingSource, toLoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
+import { ACCOUNT_TRANSFER_LOADING_LABELS, IMMEDIATE_LOADING_LABELS, INVOICE_LOADING_LABELS, createSalesLoadingSchema, loadingDestinationIssues, loadingPartiesSchema, loadingReadiness, LoadingValidationError, planSalesLoading, receivingSchema, salesLoadingSource, toLoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
 
 export const dynamic = "force-dynamic";
 const uuid = z.string().uuid().optional();
@@ -192,7 +192,7 @@ export async function POST(req: NextRequest) {
       if (readiness !== "ready") throw new ApiClientError("This booking has not met its loading requirements.", { status: 409, code: readiness.toUpperCase() });
       const existing = await tx<Pick<LoadingRecord, "goods" | "container_number">[]>`
         select goods, container_number from public.sales_loading_records where sales_order_id = ${orderId}::uuid`;
-      const planned = planSalesLoading(toLoadingOrder(order, false).goods, existing, containers);
+      const planned = planSalesLoading(toLoadingOrder(order, false).goods, existing, containers, documentSource);
       // A registered truck must be an active truck of the central Truck Registration; its number, driver and owner are
       // taken from the registry (never trusted from the form). A temporary truck keeps what the operator typed.
       const truckIds = [...new Set(planned.filter(c => c.truckRegistrationType === "registered").map(c => c.truckId))];
@@ -211,6 +211,9 @@ export async function POST(req: NextRequest) {
       }
       const saved = [];
       for (const { items, containerNumber, containerType, loadingDate, receivedDate, parties, ...details } of planned) {
+        // Re-check the destination's required fields on the final truck (after the registry re-read); a Local loading must have one.
+        const issues = loadingDestinationIssues(documentSource, details.destination, details.vehicle || containerNumber);
+        if (issues) throw new ApiClientError("The loading destination is incomplete.", { status: 400, code: "INVALID_DESTINATION", details: issues });
         const [row] = await tx`
           insert into public.sales_loading_records
             (sales_order_id, sales_booking_no, container_number, container_type, loading_date,
@@ -227,6 +230,8 @@ export async function POST(req: NextRequest) {
     return apiCreated({ records: result });
   } catch (error) {
     if (error instanceof LoadingValidationError) return handleApiError(new ApiClientError(error.message, { status: 409, code: error.reason }));
+    // A residual UNIQUE(sales_order_id, container_number) violation is the same refusal as a duplicate container.
+    if ((error as { code?: string })?.code === "23505") return handleApiError(new ApiClientError("This container already belongs to the booking", { status: 409, code: "DUPLICATE_CONTAINER" }));
     return handleApiError(error);
   }
 }

@@ -24,7 +24,8 @@ function parseFormData(value: unknown): any {
   try { return JSON.parse(value); } catch { return {}; }
 }
 
-function goodsTotals(goods: unknown) {
+/** One record = one quantity: a shift / export / warehouse destination is an attribute of the record, never a second quantity row. */
+export function goodsTotals(goods: unknown) {
   const lines = Array.isArray(goods) ? goods : [];
   const total = (keys: string[]) => lines.reduce((sum: number, g: any) => {
     const value = keys.map(key => Number(g?.[key])).find(n => Number.isFinite(n));
