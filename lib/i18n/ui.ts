@@ -14794,6 +14794,7 @@ export type UiKey =
   | "cmf.miss_owner"
   | "cmf.miss_reg_future"
   | "cmf.next"
+  | "cmf.step_of"
   | "cmf.not_added"
   | "cmf.numbers_lbl"
   | "cmf.own_company_lbl"
@@ -43716,6 +43717,7 @@ const en: Dict = {
   "cmf.miss_owner": "Select the customer who owns this company",
   "cmf.miss_reg_future": "Registration date cannot be in the future",
   "cmf.next": "Next",
+  "cmf.step_of": "Step",
   "cmf.not_added": "Not added",
   "cmf.numbers_lbl": "Numbers",
   "cmf.own_company_lbl": "Own company",
@@ -72604,6 +72606,7 @@ const ur: Dict = {
   "cmf.miss_owner": "اس کمپنی کا مالک کسٹمر منتخب کریں",
   "cmf.miss_reg_future": "رجسٹریشن کی تاریخ مستقبل میں نہیں ہو سکتی",
   "cmf.next": "اگلا",
+  "cmf.step_of": "مرحلہ",
   "cmf.not_added": "شامل نہیں",
   "cmf.numbers_lbl": "نمبرز",
   "cmf.own_company_lbl": "اپنی کمپنی",
@@ -101493,6 +101496,7 @@ const ar: Dict = {
   "cmf.miss_owner": "اختر العميل المالك لهذه الشركة",
   "cmf.miss_reg_future": "لا يمكن أن يكون تاريخ التسجيل في المستقبل",
   "cmf.next": "التالي",
+  "cmf.step_of": "الخطوة",
   "cmf.not_added": "غير مضاف",
   "cmf.numbers_lbl": "الأرقام",
   "cmf.own_company_lbl": "شركتنا",
@@ -130381,6 +130385,7 @@ const fa: Dict = {
   "cmf.miss_owner": "مشتری مالک این شرکت را انتخاب کنید",
   "cmf.miss_reg_future": "تاریخ ثبت نمی‌تواند در آینده باشد",
   "cmf.next": "بعدی",
+  "cmf.step_of": "مرحله",
   "cmf.not_added": "اضافه نشده",
   "cmf.numbers_lbl": "شماره‌ها",
   "cmf.own_company_lbl": "شرکت خودمان",
@@ -159276,6 +159281,7 @@ const ps: Dict = {
   "cmf.miss_owner": "د دې شرکت مالک پیرودونکی وټاکئ",
   "cmf.miss_reg_future": "د ثبت نېټه په راتلونکي کې نه شي کېدای",
   "cmf.next": "بل",
+  "cmf.step_of": "پړاو",
   "cmf.not_added": "نه دی ورزیات شوی",
   "cmf.numbers_lbl": "شمېرې",
   "cmf.own_company_lbl": "خپل شرکت",

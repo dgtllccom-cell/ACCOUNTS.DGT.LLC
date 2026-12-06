@@ -1284,7 +1284,10 @@ export function CompanyIncorporationForm({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-2 pb-6">
+      {/* Owner 06-Dec-2026: Back / Next / Save stay on screen on every step (sticky), not only at the end of a long form. */}
+      <div data-testid="company-step-footer" className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{s.t("step_of", "Step")} {step} / 3</span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
         {onClose && (
           <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
             {s.t("close", "Close")}
@@ -1311,6 +1314,7 @@ export function CompanyIncorporationForm({
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {savedId ? s.t("save_changes", "Save Changes") : s.t("save_company", "Save Company")}
         </button>
+        </div>
       </div>
       </div>
         </div>
