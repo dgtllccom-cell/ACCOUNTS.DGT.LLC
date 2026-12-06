@@ -4267,7 +4267,7 @@ export function PurchaseOrderWizard({
               className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FileText className="h-3.5 w-3.5 text-blue-500" />
-              <span>{t(lang, "tdoc.center_title", "Commercial Document Center")}</span>
+              <span>{t(lang, "invtpl.invoice_templates", "Invoice Templates")}</span>
             </button>
             <button
               type="button"

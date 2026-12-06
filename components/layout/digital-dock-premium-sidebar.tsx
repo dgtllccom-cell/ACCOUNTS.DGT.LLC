@@ -297,6 +297,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Loading Booking"), href: "/dashboard/purchase/purchase-loading-records", icon: Truck, upgraded: true },
           { label: nt("Confirmed Booking"), href: "/dashboard/purchase/purchase-confirm", icon: CheckCircle2, upgraded: true },
           { label: nt("Confirm Purchase"), href: "/dashboard/purchase/confirm-purchase", icon: CheckCircle2, isNew: true },
+          { label: nt("Invoice Templates"), href: "/dashboard/purchase/purchase-order?templates=1", icon: FileSpreadsheet },
         ],
       },
       {
@@ -309,6 +310,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Local Purchase Payment Transfer"), href: "/dashboard/purchase/local-purchase-transfer-payment", icon: ArrowRightLeft, upgraded: true },
           { label: nt("Local Purchase Loading"), href: "/dashboard/purchase/local-purchase-loading", icon: Truck, upgraded: true },
           { label: nt("Local Purchase Journal Report"), href: "/dashboard/purchase/local-purchase-journal-report", icon: FileBarChart },
+          { label: nt("Invoice Templates"), href: "/dashboard/purchase/local-purchase?templates=1", icon: FileSpreadsheet },
         ],
       },
       {
@@ -329,6 +331,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Sales Loading"), href: "/dashboard/sales/sales-loading", icon: Truck },
           { label: nt("Confirmed Sales Orders"), href: "/dashboard/sales/sales-confirm", icon: CheckSquare },
           { label: nt("Sales Booking Journal Report"), href: "/dashboard/sales/sales-booking-journal-report", icon: FileBarChart },
+          { label: nt("Invoice Templates"), href: "/dashboard/sales/sales-order?templates=1", icon: FileSpreadsheet },
         ],
       },
       {
@@ -340,6 +343,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Local Sales Transfer Payment"), href: LOCAL_SALES_TRANSFER_REGISTER_HREF, icon: ArrowRightLeft },
           { label: nt("Local Sales Loading"), href: LOCAL_SALES_LOADING_HREF, icon: Truck },
           { label: nt("Sales Order & Payment Transfer"), href: "/dashboard/sales/sales-order", icon: Receipt },
+          { label: nt("Invoice Templates"), href: "/dashboard/sales/sales-order?templates=1&source=local", icon: FileSpreadsheet },
         ],
       },
       {
@@ -639,7 +643,8 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     label: nt("Invoice & Templates"),
     icon: FileText,
     children: [
-      { label: nt("Invoice Templates"), href: "/dashboard/roznamcha/reports/invoice", icon: FileSpreadsheet },
+      { label: nt("Invoices"), href: "/dashboard/roznamcha/reports/invoice", icon: FileSpreadsheet },
+      { label: nt("Print Templates"), href: "/dashboard/print-reports", icon: FileText },
     ],
   },
   {
@@ -780,6 +785,12 @@ function isPathActive(href: string | undefined, currentPath: string): boolean {
   // The opt-in transfer register and legacy Sales Order Management share a
   // pathname, but only one may be highlighted, including from their reports.
   const matched = (cleanPath === cleanHref || cleanPath.startsWith(cleanHref + "/"));
+  const linkTemplates = new URLSearchParams(href.split("?")[1]);
+  const currentTemplates = new URLSearchParams(currentPath.split("?")[1]);
+  if (cleanPath === cleanHref && (linkTemplates.has("templates") || currentTemplates.has("templates"))) {
+    return linkTemplates.get("templates") === currentTemplates.get("templates")
+      && linkTemplates.get("source") === currentTemplates.get("source");
+  }
   if ((cleanHref === SALES_ORDER_PATH || cleanHref === SALES_LOADING_PATH) && matched) {
     const link = new URLSearchParams(href.split("?")[1]);
     const current = new URLSearchParams(currentPath.split("?")[1]);
@@ -1139,14 +1150,17 @@ function DigitalDockPremiumSidebarContent({
   const searchParams = useSearchParams();
   const salesOrderPath = pathname === SALES_ORDER_PATH || pathname.startsWith(SALES_ORDER_PATH + "/");
   const transferMode = salesOrderPath && searchParams?.get("transfer") === "1";
-  const localMode = (transferMode || pathname === SALES_LOADING_PATH) && searchParams?.get("source") === "local";
+  const templatesMode = searchParams?.get("templates") === "1";
+  const localMode = (templatesMode || transferMode || pathname === SALES_LOADING_PATH) && searchParams?.get("source") === "local";
   // Daily Payment Entry: the four Payment Options share the journal pages and differ only by ?source= (booking / local).
   const paymentOptionSource = isPaymentJournalPath(pathname) ? paymentSourceParam(searchParams?.get("source")) : undefined;
-  const menuQuery = [transferMode ? "transfer=1" : "", localMode ? "source=local" : "", paymentOptionSource ? `source=${paymentOptionSource}` : ""].filter(Boolean).join("&");
+  const menuQuery = [transferMode ? "transfer=1" : "", templatesMode ? "templates=1" : "", localMode ? "source=local" : "", paymentOptionSource ? `source=${paymentOptionSource}` : ""].filter(Boolean).join("&");
   const menuPath = menuQuery ? `${pathname}?${menuQuery}` : pathname;
   const lang = useActiveLanguage();
   const tr = (s: string) => s === "Sales Transfer Payment"
     ? tUi(lang, "nav.sales_transfer_payment")
+    : s === "Invoice Templates" ? tUi(lang, "invtpl.invoice_templates", "Invoice Templates")
+    : s === "Print Templates" ? tUi(lang, "invtpl.print_templates", "Print Templates")
     : s === "Sales Loading" ? tUi(lang, "nav.sales_loading") : translateHeader(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);

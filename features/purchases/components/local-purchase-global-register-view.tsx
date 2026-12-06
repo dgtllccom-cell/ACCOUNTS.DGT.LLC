@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
@@ -53,6 +54,7 @@ export interface LocalPurchaseGlobalRegisterViewProps {
   onNewPurchase: () => void;
   onEditPurchase: (purchase: any) => void;
   onViewVoucher: (purchase: any) => void;
+  onInvoiceTemplates: (purchase: any) => void;
   onDeletePurchase: (purchaseId: string) => Promise<void>;
 }
 
@@ -66,6 +68,7 @@ export function LocalPurchaseGlobalRegisterView({
   onNewPurchase,
   onEditPurchase,
   onViewVoucher,
+  onInvoiceTemplates,
   onDeletePurchase,
 }: LocalPurchaseGlobalRegisterViewProps) {
   const activeLang = useActiveLanguage();
@@ -1655,6 +1658,12 @@ export function LocalPurchaseGlobalRegisterView({
                             >
                               <FileText className="h-3.5 w-3.5 text-indigo-600" />
                               <span>{tr("View Voucher")}</span>
+                            </button>
+                            <button type="button"
+                              onClick={() => { setActiveRowMenuId(null); onInvoiceTemplates(r); }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                              <FileText className="h-3.5 w-3.5 text-blue-600" />
+                              {tUi(lang, "invtpl.invoice_templates", "Invoice Templates")}
                             </button>
 
                             <button

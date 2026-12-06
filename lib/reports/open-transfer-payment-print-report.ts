@@ -1,4 +1,5 @@
 import { generateReportHtml, escapeHtml, formatMoney, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
+import { printStore } from "@/lib/store/print-store";
 
 export type TransferPaymentRecord = {
   id: string;
@@ -149,10 +150,5 @@ export function openTransferPaymentPrintReport(input: {
     lang
   });
 
-  const printWindow = window.open("", "_blank");
-  if (printWindow) {
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-  }
+  printStore.openPrint(html, "Purchase Transfer Payment Voucher", { lang, templateKey: "purchase-transfer-payment" });
 }

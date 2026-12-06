@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
+import { TradeDocumentCenter } from "@/features/reports/components/trade-document-center";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -342,6 +343,27 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
   const [postError, setPostError] = useState("");
   const [draftSavedNo, setDraftSavedNo] = useState("");
   const [posted, setPosted] = useState<PostedResult | null>(null);
+  const [savedOrderId, setSavedOrderId] = useState<string | null>(null);
+  const [invoiceRecord, setInvoiceRecord] = useState<Record<string, any> | null>(null);
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
+  const [invoiceError, setInvoiceError] = useState(false);
+
+  async function openInvoiceTemplates() {
+    if (!savedOrderId || invoiceBusy) return;
+    setInvoiceBusy(true);
+    setInvoiceError(false);
+    try {
+      const response = await apiGet<{ order: Record<string, any> }>(
+        `/api/erp/sales/orders/${encodeURIComponent(savedOrderId)}`
+      );
+      if (!response?.order) throw new Error("Missing saved order");
+      setInvoiceRecord(response.order);
+    } catch {
+      setInvoiceError(true);
+    } finally {
+      setInvoiceBusy(false);
+    }
+  }
 
   const langForApi = (["en", "ur", "ar", "fa", "ps"].includes(lang) ? lang : "en") as "en" | "ur" | "ar" | "fa" | "ps";
 
@@ -401,6 +423,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
     setSavingDraft(true); setPostError(""); setDraftSavedNo("");
     try {
       const res = await apiPost<any>("/api/erp/sales/orders", buildOrderPayload(false));
+      setSavedOrderId(res?.salesOrderId || res?.data?.salesOrderId || null);
       setDraftSavedNo(res?.salesOrderNo || res?.data?.salesOrderNo || tt("ls.saved", "Saved"));
     } catch (e: any) {
       setPostError(e?.message || tt("ls.err_save", "Could not save the draft."));
@@ -415,6 +438,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
       const id = created?.salesOrderId || created?.data?.salesOrderId;
       const soNo = created?.salesOrderNo || created?.data?.salesOrderNo;
       if (!id) throw new Error(tt("ls.err_no_id", "The booking could not be created."));
+      setSavedOrderId(id);
       const tr = await apiPost<any>(`/api/erp/sales/orders/${id}/transfer`, { source: "local", remarks });
       const v = (tr?.transferVerification || tr?.data?.transferVerification || {}) as any;
       const sc = (v?.scopeSerials || {}) as any;
@@ -444,6 +468,12 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      {invoiceRecord && <TradeDocumentCenter open onClose={() => setInvoiceRecord(null)} txnKind="sales" source="sales_order"
+        record={invoiceRecord} scope={{
+          countryId: invoiceRecord.country_id ?? null,
+          countryBranchId: invoiceRecord.country_branch_id ?? null,
+          cityBranchId: invoiceRecord.city_branch_id ?? null,
+        }} />}
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-3 min-w-0">
@@ -461,7 +491,11 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted)}>
             {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{tt("ls.save_draft", "Save draft")}
           </Button>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5"><Printer className="h-3.5 w-3.5" />{tt("ls.print", "Print")}</Button>
+          <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5"
+            onClick={openInvoiceTemplates} disabled={!savedOrderId || invoiceBusy}>
+            <Printer className="h-3.5 w-3.5" />{tt("invtpl.invoice_templates", "Invoice Templates")}
+          </Button>
+          {invoiceError && <span role="alert" className="text-xs text-rose-700">{tt("tdoc.preview_failed", "Could not build this document. Please try again.")}</span>}
         </div>
       </div>
 
