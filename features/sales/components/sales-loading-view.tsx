@@ -9,6 +9,7 @@ import { loadingProgress, loadingValues, type LoadedLine, type LoadingOrder, typ
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { loadSalesLoadingPages, type LoadingRegisterData, type LoadingRegisterOrder } from "@/lib/sales/loading-pagination";
 import { SalesLoadingEntry, type LoadingText } from "./sales-loading-entry";
+import { LocalSalesLoadingQueueView } from "./local-sales-loading-queue-view";
 import { SalesLoadDetails } from "./sales-load-details";
 import { billLedger, billTotals } from "@/lib/sales/load-details-model";
 import { LoadingPartiesFields } from "@/components/erp/loading-parties";
@@ -197,8 +198,23 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
       canManage={Boolean(data.canManage) && detailsRow.order.canLoad !== false} financials={data.financials} startNew={loadDetails?.startNew}
       onBack={() => { setLoadDetails(null); if (directOrderId) setDirectOrderId(""); }} onChanged={refresh} />;
   }
+  const detailDialog = detail ? <Dialog title={`${tt("sales_loading.view", "View")} · ${detail.order.bookingNo}`} onClose={() => setView(null)} tt={tt}>
+      <p className={`font-semibold ${tones[detail.status]}`}>{statusLabel(detail.status)}</p>
+      {detail.order.readiness !== "ready" && readinessKeys[detail.order.readiness] && <p className="my-2 rounded bg-amber-50 p-2 text-sm text-amber-800">{tt(...readinessKeys[detail.order.readiness])}</p>}
+      <p className="my-2 text-sm">{detail.order.customer}</p>
+      {(detailRecord ? [detailRecord] : detail.records).map(record => <ReceiveRecord key={record.id} source={source} record={record} tt={tt} canLoad={data.canLoad && detail.order.canLoad !== false} onSaved={() => { setView(null); setNotice(true); void refresh(); }}/>) }
+      {detail.records.length === 0 && <p className="text-sm text-slate-500">{tt("plrf.no_loading_yet", "No Loading Records Yet")}</p>}
+    </Dialog> : null;
   // Local Sales opens the side panel over the register (below).
   if (entryScreen && !local) return <div dir={dir}>{entryScreen}</div>;
+  if (local) {
+    return <LocalSalesLoadingQueueView lang={lang} dir={dir} tt={tt} rows={orders} locations={data.locations}
+      canLoad={data.canLoad} financials={data.financials} isLoading={isLoading} error={error} notice={notice}
+      complete={data.complete} directOrderId={directOrderId} entryMissing={Boolean(entryOrderId && !selectedEntry)}
+      onExitDirectEntry={exitEntry} onRefresh={() => void refresh()}
+      onOpenLoading={id => setEntryOrderId(id)} onOpenView={id => setView({ order: id })}
+      entryScreen={entryScreen} detailDialog={detailDialog} />;
+  }
 
   return <div dir={dir} className="space-y-3" data-testid="sales-loading-dashboard">
     <div className={`${card} flex flex-wrap items-center gap-2`}>
@@ -288,13 +304,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
       {!choices.length && !isLoading && <p className="text-sm text-slate-500">{tt("sales_loading.none_ready", "No transferred booking is ready for loading.")}</p>}
       <button className={green} disabled={!picked}>{tt("sales_loading.loading", "Loading")}</button>
     </form></Dialog>}
-    {detail && <Dialog title={`${tt("sales_loading.view", "View")} · ${detail.order.bookingNo}`} onClose={() => setView(null)} tt={tt}>
-      <p className={`font-semibold ${tones[detail.status]}`}>{statusLabel(detail.status)}</p>
-      {detail.order.readiness !== "ready" && readinessKeys[detail.order.readiness] && <p className="my-2 rounded bg-amber-50 p-2 text-sm text-amber-800">{tt(...readinessKeys[detail.order.readiness])}</p>}
-      <p className="my-2 text-sm">{detail.order.customer}</p>
-      {(detailRecord ? [detailRecord] : detail.records).map(record => <ReceiveRecord key={record.id} source={source} record={record} tt={tt} canLoad={data.canLoad && detail.order.canLoad !== false} onSaved={() => { setView(null); setNotice(true); void refresh(); }}/>) }
-      {detail.records.length === 0 && <p className="text-sm text-slate-500">{tt("plrf.no_loading_yet", "No Loading Records Yet")}</p>}
-    </Dialog>}
+    {detailDialog}
     {local && entryScreen}
   </div>;
 }
