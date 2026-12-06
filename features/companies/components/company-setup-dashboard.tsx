@@ -17,6 +17,7 @@ const FORMS: UsageForm[] = ["purchase", "local_purchase", "accounts", "bank", "j
 type Tab = "companies" | "branches" | "used";
 
 import type { RegistryUsage } from "@/features/companies/components/company-registry";
+import { CompanyWhereUsedPopup } from "@/features/companies/components/company-where-used-popup";
 
 export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; companiesTab: (ctx: { usage: RegistryUsage; showWhereUsed: (companyId: string) => void }) => React.ReactNode }) {
   const s = useErpScreen("csd", lang);
@@ -43,6 +44,7 @@ export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, s.lang]);
   const [focusCompany, setFocusCompany] = useState<string | null>(null);
+  const [usedPopup, setUsedPopup] = useState<string | null>(null);
   const stat = (n: number | undefined, label: string) => (
     <div className="rounded-lg border border-slate-200 p-2 text-center dark:border-slate-700">
       <div className="text-lg font-black text-slate-900 dark:text-white">{n ?? "—"}</div>
@@ -138,7 +140,8 @@ export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; c
         ))}
       </div>
 
-      {tab === "companies" && companiesTab({ usage: registryUsage, showWhereUsed: (id) => { setFocusCompany(id); setTab("used"); } })}
+      {tab === "companies" && companiesTab({ usage: registryUsage, showWhereUsed: (id) => { setFocusCompany(id); setUsedPopup(id); } })}
+      {usedPopup && <CompanyWhereUsedPopup companyId={usedPopup} companyName={data?.usage.find((u) => u.companyId === usedPopup)?.name ?? ""} lang={lang} onClose={() => setUsedPopup(null)} />}
 
       {tab === "branches" && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" data-testid="csd-branches-table">
@@ -172,7 +175,7 @@ export function CompanySetupDashboard({ lang, companiesTab }: { lang?: string; c
             <tbody>
               {(data?.usage ?? []).map((u) => (
                 <tr key={u.companyId} className={cn("border-t border-slate-100 dark:border-slate-800", focusCompany === u.companyId && "bg-amber-50 dark:bg-amber-950/30")}>
-                  <td className="px-3 py-2"><div className="font-bold">{u.name}</div><div className="text-[10px] text-slate-400">{u.companyType === "internal" ? s.t("type_internal", "Internal / Branch Company") : s.t("type_customer", "Customer Company")}</div></td>
+                  <td className="px-3 py-2"><button type="button" onClick={() => setUsedPopup(u.companyId)} className="font-bold text-blue-700 hover:underline dark:text-blue-300">{u.name}</button><div className="text-[10px] text-slate-400">{u.companyType === "internal" ? s.t("type_internal", "Internal / Branch Company") : s.t("type_customer", "Customer Company")}</div></td>
                   {FORMS.map((f) => <td key={f} className="px-3 py-2 text-center">{u.counts[f] ? <span className="rounded-full bg-blue-50 px-1.5 font-bold text-blue-700 dark:bg-blue-950">{u.counts[f]}</span> : <span className="text-slate-300">—</span>}</td>)}
                   <td className="px-3 py-2 text-center font-black">{u.total}</td>
                 </tr>

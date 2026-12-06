@@ -141,10 +141,27 @@ export function Company360Panel({
     }
   }
 
-  function print() {
+  async function print() {
     if (!data) return;
     const c = data.company;
+    // Branch users / warehouses and where-used counts come from the read-only Company Setup dashboard (role-scoped).
+    let dash: any = null;
+    try { dash = await apiGet<any>("/api/erp/companies/dashboard"); } catch { dash = null; }
+    const branchItems: any[] = (dash?.branches ?? []).flatMap((g: any) => (g.items ?? []).filter((b: any) => b.companyId === c.id).map((b: any) => ({ ...b, countryName: g.countryName })));
+    const use = (dash?.usage ?? []).find((u: any) => u.companyId === c.id);
+    const formLabel: Record<string, string> = {
+      purchase: s.t("pr_form_purchase", "Purchase"), local_purchase: s.t("pr_form_local_purchase", "Local Purchase"), accounts: s.t("pr_form_accounts", "Accounts"),
+      bank: s.t("pr_form_bank", "Bank"), journal: s.t("pr_form_journal", "Roznamcha / Journal"), warehouse: s.t("pr_form_warehouse", "Warehouse"),
+    };
+    const regs: any[] = Array.isArray(c.registrations) ? c.registrations : [];
     openCompany360Report({
+      registrations: regs.map((r: any) => ({ type: String(r.type ?? r.label ?? "—"), number: String(r.value ?? r.number ?? "") })).filter((r) => r.number),
+      branchRows: branchItems.length
+        ? branchItems.map((b: any) => ({ country: b.countryName, type: b.level === "main" ? s.t("main_branch", "Main Branch") : s.t("city_branch", "City Branch"), branch: b.name, users: b.users?.length ?? 0, warehouses: b.warehouses }))
+        : data.branches.map((b) => ({ country: c.country_name, type: b.level === "country_branch" ? s.t("main_branch", "Main Branch") : s.t("city_branch", "City Branch"), branch: b.name, city: b.city_name })),
+      whereUsed: use ? Object.entries(use.counts as Record<string, number>).map(([k, n]) => ({ label: formLabel[k] ?? k, count: Number(n) })) : undefined,
+      renewalDate: c.license_renewal_date ? d(c.license_renewal_date) : null,
+      contacts: c.phone || c.mobile || null,
       lang: s.lang,
       company: {
         id: c.id,
