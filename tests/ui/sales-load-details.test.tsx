@@ -116,3 +116,15 @@ it("renders right-to-left in Urdu with no English chrome", async () => {
   for (const en of ["Load Details Form", "Loading History", "Current Bill Loading Report", "Purchase Account (DR)", "Add notify party", "New Loading"]) expect(screen.queryByText(en)).toBeNull();
   expect(screen.getByText("لوڈ تفصیلات فارم")).toBeTruthy();
 });
+
+it("opens the row 3-dot menu in a floating layer outside the scrolling table, so it is never clipped", async () => {
+  mount([record("a", 1, 500, "MSKU1234567")]);
+  const history = screen.getByTestId("sld-history");
+  fireEvent.click(within(history).getByRole("button", { name: "Actions" }));
+  const menu = screen.getByRole("menu");
+  expect(history.contains(menu)).toBe(false);
+  expect(menu.parentElement).toBe(document.body);
+  expect(menu.style.position).toBe("fixed");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("menu")).toBeNull();
+});
