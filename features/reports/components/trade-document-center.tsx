@@ -9,6 +9,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
+import type { TradeParty } from "@/lib/reports/trade-documents/types";
 import { FileText, Package, FileSpreadsheet, Loader2, Star, CheckCircle2, Eye } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { Button } from "@/components/ui/button";
@@ -120,6 +122,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   const activeLang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(activeLang, key as never, fallback);
   const source: Source = resolveTradeSource({ source: props.source, txnKind, record });
+  const buyerOrderId = source === "sales_order" ? record.id : undefined;
   const bankCompanyId = resolveBankCompanyId({ companyId, source, record });
 
   const [docType, setDocType] = useState<TradeDocType>(props.initialDocType ?? "commercial_invoice");
@@ -130,6 +133,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   const [bankIdx, setBankIdx] = useState<number>(-1);
   const [loading, setLoading] = useState(true);
   const [branding, setBranding] = useState<Awaited<ReturnType<typeof resolveDocumentBranding>> | null>(null);
+  const [buyerSnapshot, setBuyerSnapshot] = useState<{ orderId: string; details: TradeParty | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [templateId, setTemplateId] = useState<InvoiceTemplateId>("classic");
@@ -209,12 +213,13 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   }
 
   useEffect(() => {
-    if (!open) { setBanks([]); setBranding(null); return; }
+    if (!open) { setBanks([]); setBranding(null); setBuyerSnapshot(null); return; }
     let alive = true;
     setLoading(true);
     setBranding(null);
     (async () => {
       const list: BeneficiaryBank[] = [];
+      const buyerRequest = fetchSalesInvoiceBuyer(buyerOrderId).catch(() => null);
       try {
         const brand = await resolveDocumentBranding(scope || {}, lang);
         if (alive) setBranding(brand);
@@ -228,19 +233,22 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
           }
         } catch { /* ignore */ }
       }
+      const buyer = await buyerRequest;
       if (!alive) return;
+      setBuyerSnapshot(buyerOrderId ? { orderId: buyerOrderId, details: buyer } : null);
       setBanks(list);
       setBankIdx(list.length ? 0 : -1);
       setLoading(false);
     })();
     return () => { alive = false; };
-  }, [open, bankCompanyId, scopeKey, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, bankCompanyId, scopeKey, lang, buyerOrderId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const invoice = useMemo(() => {
-    if (!open || loading || resolvingDefault || !branding) return null;
+    if (!open || loading || resolvingDefault || !branding || (buyerOrderId && buyerSnapshot?.orderId !== buyerOrderId)) return null;
     try {
       const opts: MapOptions = {
         docType, lang, branding, orientation, autoPrint: false,
+        salesInvoiceBuyer: buyerOrderId ? buyerSnapshot?.details : null,
         bank: bankIdx >= 0 ? banks[bankIdx] : null,
       };
       const input = source === "sales_order" ? salesOrderToTradeInput(record, opts)
@@ -253,7 +261,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
       return null;
     }
   }, [open, loading, resolvingDefault, branding, docType, lang, orientation, bankIdx, banks,
-    source, record, templateId, showLogo, showBankDetails, showTerms]);
+    source, record, buyerOrderId, buyerSnapshot, templateId, showLogo, showBankDetails, showTerms]);
   const previewHtml = invoice?.html;
 
   async function handlePreview() {
