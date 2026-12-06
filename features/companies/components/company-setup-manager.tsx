@@ -132,7 +132,7 @@ export function CompanySetupManager({ initialCompanyId, initialAction, lang: ini
 
       {view === "table" && <CompanySetupDashboard lang={s.lang} companiesTab={({ usage, showWhereUsed }) => <CompanyRegistry onRegisterNew={toNew} onEditCompany={toEdit} onOpen360={to360} usage={usage} onWhereUsed={showWhereUsed} />} />}
 
-      {view === "360" && companyId && <div className="mx-auto w-full max-w-6xl"><Company360Panel key={companyId} companyId={companyId} onEdit={toEdit} onAddSister={toNew} onClose={toTable} topBar={slots} /></div>}
+      {view === "360" && companyId && <div data-testid="c360-a4-frame" className="mx-auto w-full max-w-[210mm]"><Company360Panel key={companyId} companyId={companyId} onEdit={toEdit} onAddSister={toNew} onClose={toTable} topBar={slots} /></div>}
 
       {view === "form" && (
         <EntryMethodSelector targetModule="companies" domain="business" lang={s.lang} skipGate={Boolean(companyId)}>
