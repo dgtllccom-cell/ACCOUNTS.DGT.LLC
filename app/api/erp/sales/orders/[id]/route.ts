@@ -19,6 +19,7 @@ import { assertBookingCurrency, assertConfiguredSalesSettlement, assertSalesWith
 import { trustedTranslationMap } from "@/lib/i18n/localize-records";
 import { getDbUrl, withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { readSalesTransferProof, readSalesTransferReceipts } from "@/lib/sales/sales-transfer-proof";
+import { readSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer";
 import { readSalesTransferContext } from "@/lib/sales/sales-transfer-context";
 
 const paramsSchema = z.object({
@@ -68,9 +69,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const params = paramsSchema.parse(await context.params);
 
     const transferView = request.nextUrl.searchParams.get("transfer") === "1";
+    const invoiceBuyerView = request.nextUrl.searchParams.get("invoiceBuyer") === "1";
     if (transferView) assertFinancialAccess(session);
     const supabase = await createApiSupabaseClient();
-    const direct = transferView ? await withLocalPg(async sql => {
+    const direct = transferView || invoiceBuyerView ? await withLocalPg(async sql => {
       const rows = await sql`select * from public.sales_orders where id = ${params.id}::uuid and deleted_at is null limit 1`;
       return rows[0] || null;
     }) : null;
@@ -110,6 +112,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
 
     if (transferView && request.nextUrl.searchParams.get("source") === "local" && !isLocalSalesFormData((row as any).form_data)) {
       throw new ApiClientError("Local sales order not found.", { status: 404, code: "LOCAL_SALES_ORDER_NOT_FOUND" });
+    }
+
+    if (invoiceBuyerView) {
+      return apiOk({ buyer: await readSalesInvoiceBuyer(row.customer_account_id) });
     }
 
     // record_translations sits over per-language base tables with RLS gated on
