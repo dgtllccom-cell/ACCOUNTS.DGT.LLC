@@ -8,6 +8,8 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import type { TopBarSlots } from "@/components/layout/use-top-bar-slots";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { AlertTriangle, BellPlus, Building2, FileText, GitBranch, Loader2, Pencil, Plus, Printer, ShieldCheck, X } from "lucide-react";
@@ -52,11 +54,14 @@ export function Company360Panel({
   onEdit,
   onAddSister,
   onClose,
+  topBar,
 }: {
   companyId: string;
   onEdit?: (id: string) => void;
   onAddSister?: (ownerPersonId?: string) => void;
   onClose?: () => void;
+  /** When given (Company Setup), the name and Edit / Print go into the ERP top bar instead of a separate header strip. */
+  topBar?: TopBarSlots;
 }) {
   const router = useRouter();
   const s = useErpScreen("c360");
@@ -253,9 +258,45 @@ export function Company360Panel({
     </div>
   );
 
+  const inTopBar = Boolean(topBar?.title && topBar?.actions);
+  const headerButtons = (compact: boolean) => {
+    const base = compact ? "h-7 rounded-lg px-2.5 text-[11px]" : "rounded-lg px-3 py-1.5 text-xs";
+    const icon = compact ? "h-3 w-3" : "h-3.5 w-3.5";
+    return (
+      <>
+        {onEdit && (
+          <button type="button" data-testid="c360-edit" onClick={() => onEdit(c.id)} className={cn("inline-flex items-center gap-1.5 border border-slate-300 font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800", base)}>
+            <Pencil className={icon} /> {s.t("edit", "Edit")}
+          </button>
+        )}
+        {type === "customer" && c.owner_person_id && onAddSister && (
+          <button type="button" data-testid="c360-add-sister" onClick={() => onAddSister(c.owner_person_id)} className={cn("inline-flex items-center gap-1.5 border border-emerald-300 font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/40", base)}>
+            <Plus className={icon} /> {s.t("add_sister", "Add Sister Company")}
+          </button>
+        )}
+        <button type="button" data-testid="c360-print" onClick={print} className={cn("inline-flex items-center gap-1.5 bg-slate-900 font-semibold text-white hover:bg-slate-800 dark:bg-slate-700", base)}>
+          <Printer className={icon} /> {s.t("print", "Print / PDF")}
+        </button>
+      </>
+    );
+  };
+
   return (
     <div dir={s.dir} data-testid="company-360" className="space-y-4 font-sans">
-      {/* Header */}
+      {/* Header — owner 06-Dec-2026: in Company Setup it lives in the ERP top bar (Back · name · Edit · Print · ✕), not a second strip. */}
+      {inTopBar ? (
+        <>
+          {createPortal(
+            <div data-testid="c360-topbar-title" className="flex min-w-0 items-center gap-2">
+              <h2 data-testid="c360-name" className="truncate text-xs font-black text-slate-900 dark:text-white sm:text-sm">{c.legal_name || c.name}</h2>
+              {c.company_code && <span className="hidden shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:inline">{c.company_code}</span>}
+              <span className={cn("hidden shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset sm:inline", STATUS_TONE[status] ?? STATUS_TONE.active)}>{optionLabel(COMPANY_STATUS_OPTIONS, status, s.lang)}</span>
+            </div>,
+            topBar!.title!
+          )}
+          {createPortal(<div className="order-1 flex flex-wrap items-center gap-1.5">{headerButtons(true)}</div>, topBar!.actions!)}
+        </>
+      ) : (
       <div className={cn(card, "flex flex-wrap items-start justify-between gap-3")}>
         <div className="flex min-w-0 items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-slate-700">
@@ -272,19 +313,7 @@ export function Company360Panel({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {onEdit && (
-            <button type="button" data-testid="c360-edit" onClick={() => onEdit(c.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-              <Pencil className="h-3.5 w-3.5" /> {s.t("edit", "Edit")}
-            </button>
-          )}
-          {type === "customer" && c.owner_person_id && onAddSister && (
-            <button type="button" data-testid="c360-add-sister" onClick={() => onAddSister(c.owner_person_id)} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/40">
-              <Plus className="h-3.5 w-3.5" /> {s.t("add_sister", "Add Sister Company")}
-            </button>
-          )}
-          <button type="button" data-testid="c360-print" onClick={print} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-700">
-            <Printer className="h-3.5 w-3.5" /> {s.t("print", "Print / PDF")}
-          </button>
+          {headerButtons(false)}
           {onClose && (
             <button type="button" aria-label={s.t("close", "Close")} onClick={onClose} className="rounded-lg border border-slate-300 p-1.5 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
               <X className="h-4 w-4" />
@@ -292,6 +321,7 @@ export function Company360Panel({
           )}
         </div>
       </div>
+      )}
 
       {/* Profile banner (owner brief p.10): counts, licence validity, copy as message */}
       {(() => {
