@@ -6,7 +6,7 @@ import {
   type ExportMode, type LoadingDestination, type LoadingEntryValues, type PanelEntry,
 } from "@/lib/loading/entry-model";
 
-export const CONTAINER_TYPES = ["20 FT", "40 FT", "20 FT Reefer", "40 FT Reefer", "Reefer Container", "Non Reefer", "Open Top", "Flat Rack", "LCL / Bulk", "Truck"] as const;
+export const CONTAINER_TYPES = ["20 FT", "40 FT", "40 FT HC", "LCL / Loose", "20 FT Reefer", "40 FT Reefer", "Reefer Container", "Non Reefer", "Open Top", "Flat Rack", "LCL / Bulk", "Truck"] as const;
 const safeText = (length: number) => z.string().trim().max(length).default("");
 const measurement = z.number().finite().positive().max(1e12);
 // Weights are optional on a loading entry (the panel pre-fills them from the booking); net <= gross still holds below.
@@ -38,12 +38,34 @@ export const loadContainerSchema = receivingSchema.extend({
   truckId: z.union([z.string().uuid(), z.literal("")]).default(""),
   truckName: safeText(160),
   truckOwner: safeText(160), transportCompany: safeText(160),
+  // Load Details Form (Sales Loading brief, Dec 2026): transport mode, B/L date, departure / arrival, line id, tare, transport remarks.
+  transportMode: z.enum(["By Sea", "By Road", "By Air", ""]).default(""),
+  blDate: z.union([z.string().date(), z.literal("")]).default(""),
+  departureDate: z.union([z.string().date(), z.literal("")]).default(""),
+  expectedArrival: z.union([z.string().date(), z.literal("")]).default(""),
+  shippingLineId: safeText(80), tare: safeText(40), transportRemarks: safeText(1000),
   destination: z.unknown().optional().transform((val) => (val !== undefined ? (parseDestination(val) ?? undefined) : undefined)),
   items: z.array(z.object({ line: z.number().int().min(0), quantity: measurement, gross: weight, net: weight })).min(1).max(100),
 }).superRefine((c, ctx) => {
   if (c.truckRegistrationType === "registered" && !c.truckId) ctx.addIssue({ code: "custom", path: ["truckId"], message: "Select the registered truck" });
   if (c.truckRegistrationType === "temporary" && !c.vehicle) ctx.addIssue({ code: "custom", path: ["vehicle"], message: "Enter the temporary truck number" });
   if (c.receivedDate && c.receivedDate < c.loadingDate) ctx.addIssue({ code: "custom", path: ["receivedDate"], message: "Received date cannot precede loading date" });
+  if (c.departureDate && c.expectedArrival && c.expectedArrival < c.departureDate) ctx.addIssue({ code: "custom", path: ["expectedArrival"], message: "Expected arrival cannot precede departure" });
+  // Load Details Form rules (brief §3–4), only when the form says how it ships: By Sea needs B/L, B/L date, vessel and a
+  // 4-letter + 7-digit container number; every container needs a seal; gross − tare = net. Older clients send no mode.
+  if (c.transportMode) {
+    if (c.transportMode === "By Sea") {
+      if (!c.bl) ctx.addIssue({ code: "custom", path: ["bl"], message: "Enter the B/L number" });
+      if (!c.blDate) ctx.addIssue({ code: "custom", path: ["blDate"], message: "Enter the B/L date" });
+      if (!c.vessel) ctx.addIssue({ code: "custom", path: ["vessel"], message: "Enter the vessel name" });
+      if (c.containerType !== "LCL / Loose" && c.containerType !== "Truck" && !/^[A-Z]{4}\d{7}$/.test(c.containerNumber)) ctx.addIssue({ code: "custom", path: ["containerNumber"], message: "Container number must be 4 letters + 7 digits" });
+    }
+    if (!c.seal) ctx.addIssue({ code: "custom", path: ["seal"], message: "Enter the seal number" });
+    const tare = c.tare ? Number(c.tare) : 0;
+    if (!Number.isFinite(tare) || tare < 0) ctx.addIssue({ code: "custom", path: ["tare"], message: "Tare weight cannot be negative" });
+    const gross = c.items.reduce((t, it) => t + it.gross, 0), net = c.items.reduce((t, it) => t + it.net, 0);
+    if (c.tare && Number.isFinite(tare) && Math.abs(gross - tare - net) > 0.001) ctx.addIssue({ code: "custom", path: ["tare"], message: "Gross − tare must equal net" });
+  }
   const seen = new Set<number>();
   c.items.forEach((it, i) => {
     if (seen.has(it.line)) ctx.addIssue({ code: "custom", path: ["items", i, "line"], message: "A goods line can appear only once per container" });
