@@ -28,7 +28,7 @@ describe("Local Sales posting boundaries", () => {
   });
 
   it("keeps credit and cash separate, and labels Account Transfer in reviewed flow only", () => {
-    expect(resolveReviewedSalesPaymentRoute("Credit")).toMatchObject({ paymentKind: "credit", path: "/dashboard/journal/sales-order-payment/charges" });
+    expect(resolveReviewedSalesPaymentRoute("Credit")).toMatchObject({ paymentKind: "credit", path: "/dashboard/journal/sales-order-payment/credit" });
     expect(resolveReviewedSalesPaymentRoute("Cash")).toMatchObject({ paymentKind: "cash", path: "/dashboard/journal/sales-order-payment/advance" });
     expect(resolveReviewedSalesPaymentRoute("Account Transfer")).toMatchObject({ paymentKind: "transfer", paymentLabel: "Account Transfer" });
     expect(resolveReviewedSalesPaymentRoute("Invoice")).toMatchObject({ paymentKind: "invoice" });

@@ -822,7 +822,7 @@ export function CrmPayablesReceivablesView({ onBackToOverview }: CrmPayablesRece
                           <Link
                             href={
                               item.category === "credit"
-                                ? "/dashboard/journal/purchase-order-payment/charges"
+                                ? "/dashboard/journal/purchase-order-payment/credit"
                                 : item.category === "remaining"
                                 ? "/dashboard/journal/purchase-order-payment/remaining"
                                 : item.category === "endorsement"
@@ -987,7 +987,7 @@ export function CrmPayablesReceivablesView({ onBackToOverview }: CrmPayablesRece
                           <Link
                             href={
                               item.category === "credit"
-                                ? "/dashboard/journal/sales-order-payment/charges"
+                                ? "/dashboard/journal/sales-order-payment/credit"
                                 : item.category === "remaining"
                                 ? "/dashboard/journal/sales-order-payment/remaining"
                                 : "/dashboard/journal/sales-order-payment/advance"

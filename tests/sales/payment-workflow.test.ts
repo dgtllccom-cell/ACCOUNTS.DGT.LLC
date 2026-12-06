@@ -9,11 +9,12 @@ describe.each([{ label: "Sales Booking", local: false }, { label: "Local Sale", 
     expect(url.pathname).toBe("/dashboard/business-edit-invoice");
     expect(Object.fromEntries(url.searchParams)).toEqual({ sourceId: original.orderId, module: local ? "local_sales" : "sales_booking", billNo: original.billNo });
   });
-  it.each([["Credit", "charges", null], ["Cash", "advance", "cash"], ["Account Transfer", "advance", "account-transfer"]])("routes %s through the existing Sales Payment page", (type, path, queue) => {
+  it.each([["Credit", "credit", null], ["Cash", "advance", "cash"], ["Account Transfer", "advance", "account-transfer"]])("routes %s through the existing Sales Payment page", (type, path, queue) => {
     const url = new URL(salesWorkflowDestination(type, original)!.href, "https://example.com");
     expect(url.pathname).toBe(`/dashboard/journal/sales-order-payment/${path}`);
     expect(url.searchParams.get("salesOrderNo")).toBe(original.billNo);
     expect(url.searchParams.get("payment")).toBe(queue);
+    expect(url.searchParams.get("source")).toBe(local ? "local" : "booking");
   });
 });
 
@@ -81,7 +82,7 @@ describe("linked Sales Roznamcha entry points", () => {
       sourceTable: "sales_orders", sourceModule, docType: "commercial_invoice", txnKind: "sales", status: "finalized" };
     const url = new URL(salesInvoiceReceiptHref(invoice)!, "https://example.com");
     expect(url.pathname).toBe("/dashboard/journal/sales-order-payment/remaining");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ orderId: invoice.sourceId, invoiceId: invoice.id });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ orderId: invoice.sourceId, invoiceId: invoice.id, source: sourceModule === "local_sales" ? "local" : "booking" });
     for (const invalid of [{ status: "draft" }, { status: "void" }, { docType: "packing_list" }, { txnKind: "purchase" }, { sourceModule: "purchase_booking" }, { sourceTable: "purchase_orders" }, { sourceId: undefined }]) {
       expect(salesInvoiceReceiptHref({ ...invoice, ...invalid })).toBeNull();
     }

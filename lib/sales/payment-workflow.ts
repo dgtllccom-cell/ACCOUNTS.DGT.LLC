@@ -27,7 +27,9 @@ export function salesWorkflowDestination(paymentType: unknown, context: { billNo
   }
   if (payment === "cash" || payment === "account-transfer") params.set("payment", payment);
   if (context.billNo) params.set("salesOrderNo", context.billNo);
-  const path = payment === "credit" ? "/dashboard/journal/sales-order-payment/charges" : "/dashboard/journal/sales-order-payment/advance";
+  const path = payment === "credit" ? "/dashboard/journal/sales-order-payment/credit" : "/dashboard/journal/sales-order-payment/advance";
+  // Daily Payment Entry option: Local Sales or Sales Booking (left out when the caller does not know the source).
+  if (context.local !== undefined) params.set("source", context.local ? "local" : "booking");
   const label = payment === "credit" ? "Credit Payment / Receipt" : payment === "cash" ? "Cash Payment" : "Account Transfer";
   return { payment, label, href: params.size ? `${path}?${params}` : path };
 }
@@ -192,6 +194,6 @@ export function salesInvoiceReceiptHref(invoice: { id: string; sourceId?: string
       invoice.status !== "finalized" || !SALES_RECEIPT_INVOICE_TYPES.includes(invoice.docType) ||
       !invoice.sourceId) return null;
   return `/dashboard/journal/sales-order-payment/remaining?${new URLSearchParams({
-    orderId: invoice.sourceId, invoiceId: invoice.id,
+    orderId: invoice.sourceId, invoiceId: invoice.id, source: invoice.sourceModule === "local_sales" ? "local" : "booking",
   })}`;
 }

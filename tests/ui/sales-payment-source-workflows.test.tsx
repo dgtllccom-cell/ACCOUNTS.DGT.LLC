@@ -3,7 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import AdvancePage from "@/app/dashboard/journal/sales-order-payment/advance/page";
-import CreditPage from "@/app/dashboard/journal/sales-order-payment/charges/page";
+import CreditPage from "@/app/dashboard/journal/sales-order-payment/credit/page";
 import RemainingPage from "@/app/dashboard/journal/sales-order-payment/remaining/page";
 import FinalPage from "@/app/dashboard/journal/sales-order-payment/final/page";
 
@@ -61,9 +61,9 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("Four Sales payment journal entrypoints with both source types", () => {
   it.each([
     ["Advance", () => AdvancePage({ searchParams: Promise.resolve({}) }), ["AD"]],
-    ["Credit", () => CreditPage(), ["CR"]],
+    ["Credit", () => CreditPage({ searchParams: Promise.resolve({}) }), ["CR"]],
     ["Remaining", () => RemainingPage({ searchParams: Promise.resolve({}) }), ["RE"]],
-    ["Final", () => FinalPage(), [...tags]],
+    ["Final", () => FinalPage({ searchParams: Promise.resolve({}) }), [...tags]],
   ] as const)("%s displays eligible Sales Booking and Local Sales rows and filters each source", async (_label, page, included) => {
     render(await page());
     await screen.findByText(`S#SB-${included[0]}`);
@@ -91,7 +91,7 @@ it.each(["SB", "LS"] as const)("reprints the same persisted %s receipt twice via
     }] });
     return body([]);
   });
-  render(FinalPage());
+  render(await FinalPage({ searchParams: Promise.resolve({}) }));
   const bill = await screen.findByRole("button", { name: `S#${source}-CL` });
   fireEvent.click(bill.closest("tr")!);
   const actions = await screen.findByLabelText("Payment actions");
@@ -119,7 +119,7 @@ it.each([
       id: "persisted-fx", kind: "remaining", entry_date: "2026-11-25", amount: 73.4,
       currency_code: currency, exchange_rate: 1, status: "posted", reference_no: "QA-73",
     }] }) : body([]));
-  render(FinalPage());
+  render(await FinalPage({ searchParams: Promise.resolve({}) }));
   fireEvent.click((await screen.findByRole("button", { name: "S#LS-RE" })).closest("tr")!);
   const paymentRow = (await screen.findByText("Ref: QA-73")).closest("tr")!;
   expect(paymentRow.textContent).toContain(expectedOriginal);
@@ -151,7 +151,7 @@ it.each([
   fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
     ? body({ salesOrders: fixtureOrders, nextCursor: null }) : body([]));
   render(lane === "remaining" ? await RemainingPage({ searchParams: Promise.resolve({}) }) :
-    lane === "credit" ? CreditPage() : await AdvancePage({ searchParams: Promise.resolve({ payment: lane }) }));
+    lane === "credit" ? await CreditPage({ searchParams: Promise.resolve({}) }) : await AdvancePage({ searchParams: Promise.resolve({ payment: lane }) }));
   await screen.findByRole("button", { name: "S#SB-CENT" });
   for (const source of ["SB", "LS"]) {
     expect(screen.queryByRole("button", { name: `S#${source}-ZERO` })).toBeNull();
@@ -241,7 +241,7 @@ it("keeps a zero-balance bill visible for Final reconciliation without a payment
   const record = cents("LS", "ZERO", "Cash", false);
   fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
     ? body({ salesOrders: [record], nextCursor: null }) : body({ payments: [] }));
-  render(FinalPage());
+  render(await FinalPage({ searchParams: Promise.resolve({}) }));
   fireEvent.click((await screen.findByRole("button", { name: "S#LS-ZERO" })).closest("tr")!);
   expect(await screen.findByText(/No payment transactions posted yet/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /payment entry/i })).toBeNull();
@@ -311,9 +311,9 @@ it.each([
 
 describe.each(["SB", "LS"] as const)("existing %s payment routes", source => {
   it.each([
-    ["Credit Payment", "Credit", 0, 0, () => CreditPage()],
+    ["Credit Payment", "Credit", 0, 0, () => CreditPage({ searchParams: Promise.resolve({}) })],
     ["Remaining Payment", "Advance", 30, 30, () => RemainingPage({ searchParams: Promise.resolve({}) })],
-    ["Final Payment", "Credit", 0, 0, () => FinalPage()],
+    ["Final Payment", "Credit", 0, 0, () => FinalPage({ searchParams: Promise.resolve({}) })],
   ] as const)("keeps the %s stage when opening the classic form", async (stage, method, advance, paid, page) => {
     const original = order(source, "OLD", method, advance, paid);
     // Classic balances are already expressed in the order total's currency.
@@ -335,5 +335,15 @@ describe.each(["SB", "LS"] as const)("existing %s payment routes", source => {
     fireEvent.change(channel, { target: { value: "bank_transfer" } });
     expect((screen.getByLabelText("Payment Condition") as HTMLInputElement).value).toBe(stage);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+});
+
+describe("Daily Payment Entry options fix the source (no All / Booking / Local pills)", () => {
+  it.each([["local", "LS", "SB"], ["booking", "SB", "LS"]] as const)("?source=%s shows only its own bills", async (source, shown, hidden) => {
+    render(await CreditPage({ searchParams: Promise.resolve({ source }) }));
+    await screen.findByText(`S#${shown}-CR`);
+    expect(screen.queryByText(`S#${hidden}-CR`)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^All Sources \(/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Local Sales \(/i })).toBeNull();
   });
 });
