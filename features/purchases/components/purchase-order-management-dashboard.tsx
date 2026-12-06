@@ -1656,6 +1656,7 @@ export function PurchaseOrderManagementDashboard() {
   const [transferDropdownOpen, setTransferDropdownOpen] = useState(false);
   const [moreActionsDropdownOpen, setMoreActionsDropdownOpen] = useState(false);
   const [tradeDocsOpen, setTradeDocsOpen] = useState(false);
+  const [tradeDocsRow, setTradeDocsRow] = useState<PurchaseReport | null>(null);
   const [tradeDocsInitialType, setTradeDocsInitialType] = useState<"commercial_invoice" | "packing_list" | "proforma_invoice">("commercial_invoice");
   const [drawerReportType, setDrawerReportType] = useState<"branch" | "totaling" | "payment">("branch");
 
@@ -2478,6 +2479,19 @@ export function PurchaseOrderManagementDashboard() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      setTradeDocsRow(row);
+                                      setTradeDocsInitialType("commercial_invoice");
+                                      setTradeDocsOpen(true);
+                                      close();
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                                  >
+                                    <FileText className="h-3.5 w-3.5 text-blue-600" />
+                                    {tUi(activeLang, "invtpl.invoice_templates", "Invoice Templates")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
                                       setSelectedId(row.id);
                                       setIsDrawerOpen(true);
                                       close();
@@ -2740,18 +2754,20 @@ export function PurchaseOrderManagementDashboard() {
                         type="button"
                         onClick={() => {
                           setMoreActionsDropdownOpen(false);
+                          setTradeDocsRow(selected);
                           setTradeDocsInitialType("commercial_invoice");
                           setTradeDocsOpen(true);
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-900"
                       >
                         <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                        {tUi(activeLang, "tdoc.center_title", "Commercial Document Center")}
+                        {tUi(activeLang, "invtpl.invoice_templates", "Invoice Templates")}
                       </button>
                       <button
                         type="button"
                         onClick={() => {
                           setMoreActionsDropdownOpen(false);
+                          setTradeDocsRow(selected);
                           setTradeDocsInitialType("proforma_invoice");
                           setTradeDocsOpen(true);
                         }}
@@ -3453,25 +3469,25 @@ export function PurchaseOrderManagementDashboard() {
         </DetailDrawer>
       )}
 
-      {tradeDocsOpen && selected && (
+      {tradeDocsOpen && tradeDocsRow && (
         <TradeDocumentCenter
           open={tradeDocsOpen}
-          onClose={() => setTradeDocsOpen(false)}
+          onClose={() => { setTradeDocsOpen(false); setTradeDocsRow(null); }}
           initialDocType={tradeDocsInitialType}
           txnKind="purchase"
           record={{
-            ...(selected as any),
+            ...(tradeDocsRow as any),
             // The mapper reads snake_case fields; this list row carries camelCase, so the number and date are aliased here.
-            purchase_order_no: (selected as any).purchase_order_no || (selected as any).purchaseBookingOrderNumber || null,
-            created_at: (selected as any).created_at || (selected as any).createdAt || (selected as any).bookingDate || null,
+            purchase_order_no: (tradeDocsRow as any).purchase_order_no || (tradeDocsRow as any).purchaseBookingOrderNumber || null,
+            created_at: (tradeDocsRow as any).created_at || (tradeDocsRow as any).createdAt || (tradeDocsRow as any).bookingDate || null,
           }}
-          companyId={(selected as any).form_data?.form?.purchaseCompanyId || null}
+          companyId={(tradeDocsRow as any).form_data?.form?.purchaseCompanyId || null}
           scope={{
-            countryId: (selected as any).country_id || null,
-            countryBranchId: (selected as any).country_branch_id || null,
-            cityBranchId: (selected as any).city_branch_id || null,
-            countryName: (selected as any).country_name || (selected as any).countryName || null,
-            branchName: (selected as any).branch_name || (selected as any).branchName || null,
+            countryId: (tradeDocsRow as any).country_id || null,
+            countryBranchId: (tradeDocsRow as any).country_branch_id || null,
+            cityBranchId: (tradeDocsRow as any).city_branch_id || null,
+            countryName: (tradeDocsRow as any).country_name || (tradeDocsRow as any).countryName || null,
+            branchName: (tradeDocsRow as any).branch_name || (tradeDocsRow as any).branchName || null,
           }}
         />
       )}

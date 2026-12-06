@@ -1,5 +1,6 @@
 import { escapeHtml, formatMoney, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { numberToWords } from "@/lib/utils/number-to-words";
+import { printStore } from "@/lib/store/print-store";
 
 export type PaymentVoucherPrintData = {
   id: string;
@@ -569,12 +570,8 @@ export function openPaymentVoucherPrintReport(input: {
 </body>
 </html>`;
 
-  const win = window.open("", "_blank");
-  if (!win) {
-    alert("Please allow pop-ups to print payment voucher.");
-    return;
-  }
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
+  printStore.openPrint(html, voucherTitle, {
+    lang,
+    templateKey: isSupplier ? "payment-voucher" : "customer-receipt",
+  });
 }
