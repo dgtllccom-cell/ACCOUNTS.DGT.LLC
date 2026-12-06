@@ -128,3 +128,40 @@ it("opens the row 3-dot menu in a floating layer outside the scrolling table, so
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("menu")).toBeNull();
 });
+
+it("Transfer sends only this loading to Remaining Payment, shows the destination link, and then locks Edit / Delete", async () => {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => ok(url.endsWith("/transfer") && init?.method === "POST"
+    ? { result: { to: "assigned" }, destinationRoute: "/dashboard/journal/sales-order-payment/remaining?orderId=o&fromLoading=true&loadingRecordId=a" } : bill));
+  vi.stubGlobal("fetch", fetchMock);
+  const onChanged = vi.fn();
+  const { rerender } = render(<SalesLoadDetails order={order} records={[record("a", 1, 500, "MSKU1234567")]} canLoad canManage financials={false} onBack={() => {}} onChanged={onChanged} />);
+  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Transfer" }));
+  const modal = within(screen.getByTestId("sld-transfer-modal"));
+  expect((modal.getByTestId("sld-transfer-type") as HTMLSelectElement).value).toBe("remaining_payment");
+  expect(modal.queryByRole("option", { name: "General Purchase Expenses" })).toBeNull();
+  fireEvent.click(modal.getByTestId("sld-transfer-confirm"));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => u === "/api/erp/sales/loading/a/transfer" && i?.method === "POST")).toBe(true));
+  const body = JSON.parse(String(fetchMock.mock.calls.find(([u]) => String(u).endsWith("/transfer"))?.[1]?.body));
+  expect(body.transfer.type).toBe("remaining_payment");
+  expect(await screen.findByText(/transferred to Remaining Payment/)).toBeTruthy();
+  expect(screen.getByTestId("sld-open-destination").getAttribute("href")).toContain("loadingRecordId=a");
+  expect(onChanged).toHaveBeenCalled();
+  // after refresh the record carries its lane state: badge shown, Transfer / Edit / Delete closed
+  const transferred = { ...record("a", 1, 500, "MSKU1234567"), lane: { laneId: "l", laneStatus: "assigned", transferDestination: "remaining_payment", assignedTo: null } };
+  rerender(<SalesLoadDetails order={order} records={[transferred]} canLoad canManage financials={false} onBack={() => {}} onChanged={onChanged} />);
+  expect(within(screen.getByTestId("sld-history")).getByTestId("sld-transferred").textContent).toContain("Remaining Payment");
+  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  for (const name of ["Transfer", "Edit", "Delete"]) expect((screen.getByRole("menuitem", { name }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("a branch / agent transfer needs its fields before it is sent", async () => {
+  const { fetchMock } = mount([record("a", 1, 500, "MSKU1234567")]);
+  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Transfer" }));
+  const modal = within(screen.getByTestId("sld-transfer-modal"));
+  fireEvent.change(modal.getByTestId("sld-transfer-type"), { target: { value: "other_branch" } });
+  fireEvent.click(modal.getByTestId("sld-transfer-confirm"));
+  expect(modal.getByTestId("sld-transfer-errors").textContent).toMatch(/highlighted/);
+  expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/transfer"))).toBe(false);
+});

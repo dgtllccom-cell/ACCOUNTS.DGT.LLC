@@ -34,6 +34,13 @@ async function lockRecord(tx: any, id: string, scope: ReturnType<typeof sessionS
   return row as (LoadingRecord & { form_data: unknown; sales_order_no: string; city_branch_id: string | null }) | undefined;
 }
 
+
+/** A loading already transferred onward (P/S Transit Lane) cannot be edited or deleted: its quantity is in the next module. */
+async function assertNotTransferred(tx: any, id: string) {
+  const [lane] = await tx`select transfer_destination from public.purchase_lane_loads where source_type = 'sales_booking' and source_id = ${id}::uuid and deleted_at is null and transfer_destination is not null limit 1`;
+  if (lane) throw new ApiClientError("This loading was already transferred, so it cannot be edited or deleted.", { status: 409, code: "LOADING_TRANSFERRED" });
+}
+
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
@@ -45,6 +52,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const result = await withLocalPg((sql) => sql.begin(async (tx) => {
       const before = await lockRecord(tx, id, scope);
       if (!before) throw notFound();
+      await assertNotTransferred(tx, id);
       // Everything else on the bill; this loading's old quantity is free again (limit = remaining + old quantity).
       const others = await tx<Pick<LoadingRecord, "goods" | "container_number">[]>`
         select goods, container_number from public.sales_loading_records where sales_order_id = ${before.sales_order_id}::uuid and id <> ${id}::uuid`;
@@ -88,6 +96,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     const result = await withLocalPg((sql) => sql.begin(async (tx) => {
       const before = await lockRecord(tx, id, scope);
       if (!before) throw notFound();
+      await assertNotTransferred(tx, id);
       await tx`delete from public.sales_loading_records where id = ${id}::uuid`;
       await tx`insert into public.audit_logs (actor_id, action, entity_table, entity_id, before, after)
         values (${session.userId}::uuid, 'sales_loading.delete', 'sales_loading_records', ${id}::uuid,

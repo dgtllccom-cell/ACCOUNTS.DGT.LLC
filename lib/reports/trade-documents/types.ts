@@ -19,6 +19,8 @@ export type TradeParty = {
   name?: string | null;
   accountCode?: string | null;
   accountName?: string | null;
+  accountNumber?: string | null;
+  registrationNumber?: string | null;
   address?: string | null;
   phone?: string | null;
   email?: string | null;

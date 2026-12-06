@@ -948,3 +948,81 @@ export async function listPurchaseLaneTracking(session: ErpSession, filter: { id
       order by l.created_at desc,l.id limit 100`;
   });
 }
+
+// ───────────────────────────── Sales Booking loading → lane (owner 06-Dec-2026) ─────────────────────────────
+
+/**
+ * One lane record per SALES loading (sales_loading_records row), exactly like a purchase loading record: source_type
+ * 'sales_booking', source_id = the loading record, sales_order_id = its booking. So "10 containers, 2 loaded → transfer 2"
+ * moves only those 2: the lane settlement values each loading by its own quantity. Loading never posts to the ledger.
+ */
+export async function ensureLaneFromSalesLoadingRecord(sql: Sql, recordId: string, session: ErpSession): Promise<{ id: string; created: boolean } | null> {
+  const rows = await sql`
+    insert into public.purchase_lane_loads (
+      source_type, source_id, sales_order_id, purchase_ref_no, loading_record_no, supplier_name, goods_name,
+      bl_number, container_number, container_type, loading_date, loaded_quantity, unit, gross_weight, tare_weight, net_weight,
+      origin_text, destination_text, transport_mode, lane_status, current_location, owner_type,
+      owner_country_id, owner_country_branch_id, owner_city_branch_id, lane_stock_qty,
+      country_id, country_branch_id, city_branch_id, created_by)
+    select
+      'sales_booking', slr.id, so.id, so.sales_order_no, 'LE-' || lpad(slr.entry_no::text, 6, '0'),
+      coalesce(so.customer_name, so.form_data->'form'->>'salesAccountName'),
+      (select string_agg(distinct nullif(g->>'goods', ''), ', ') from jsonb_array_elements(slr.goods) g),
+      nullif(slr.details->>'bl', ''), slr.container_number, slr.container_type, slr.loading_date,
+      (select coalesce(sum((g->>'quantity')::numeric), 0) from jsonb_array_elements(slr.goods) g),
+      (select max(nullif(g->>'unit', '')) from jsonb_array_elements(slr.goods) g),
+      (select nullif(sum(coalesce((g->>'gross')::numeric, 0)), 0) from jsonb_array_elements(slr.goods) g),
+      nullif(slr.details->>'tare', '')::numeric,
+      (select nullif(sum(coalesce((g->>'net')::numeric, 0)), 0) from jsonb_array_elements(slr.goods) g),
+      concat_ws(', ', nullif(slr.details->>'loadingPort', ''), nullif(slr.details->>'loadingCountry', '')),
+      concat_ws(', ', nullif(slr.details->>'receivedPort', ''), nullif(slr.details->>'receivedCountry', '')),
+      nullif(slr.details->>'transportMode', ''),
+      case when slr.received_date is not null then 'arrived' else 'loaded' end,
+      nullif(slr.details->>'loadingPort', ''), 'branch',
+      so.country_id, so.country_branch_id, so.city_branch_id,
+      (select coalesce(sum((g->>'quantity')::numeric), 0) from jsonb_array_elements(slr.goods) g),
+      so.country_id, so.country_branch_id, so.city_branch_id, ${session.userId}::uuid
+    from public.sales_loading_records slr
+    join public.sales_orders so on so.id = slr.sales_order_id and so.deleted_at is null
+    where slr.id = ${recordId}::uuid
+    on conflict (source_type, source_id) where deleted_at is null
+    do update set
+      loaded_quantity = excluded.loaded_quantity, lane_stock_qty = case when purchase_lane_loads.transfer_destination is null then excluded.lane_stock_qty else purchase_lane_loads.lane_stock_qty end,
+      container_number = excluded.container_number, container_type = excluded.container_type, bl_number = excluded.bl_number,
+      gross_weight = excluded.gross_weight, tare_weight = excluded.tare_weight, net_weight = excluded.net_weight,
+      origin_text = excluded.origin_text, destination_text = excluded.destination_text, loading_date = excluded.loading_date, updated_at = now()
+    returning id, (xmax = 0) as created`;
+  if (!rows[0]) return null;
+  if (rows[0].created) await addEvent(sql, { id: rows[0].id }, { type: "loaded", to: "loaded", detail: { source: "sales_booking", salesLoadingRecordId: recordId } }, session);
+  return { id: rows[0].id, created: Boolean(rows[0].created) };
+}
+
+/** Transfer ONE Sales loading (creates its lane record in the same transaction). Same rules / audit events as the lane screen. */
+export async function transferSalesLoading(session: ErpSession, recordId: string, req: TransferRequest) {
+  const problems = transferProblems(req);
+  if (problems.length) throw fail("The transfer is incomplete: " + problems.join(", "), "TRANSFER_INCOMPLETE", 422, { problems });
+  if (!uuidRe.test(recordId)) throw fail("Select a loading.", "NO_LOADS");
+  return withLocalPg(async (sql: Sql) =>
+    sql.begin(async (tx: Sql) => {
+      const ensured = await ensureLaneFromSalesLoadingRecord(tx, recordId, session);
+      if (!ensured) throw fail("That loading was not found, so it cannot be transferred.", "SOURCE_NOT_FOUND", 404);
+      const [result] = await applyTransfer(tx, session, [ensured.id], req);
+      return { ...result, laneId: ensured.id };
+    })
+  );
+}
+
+/** Lane state of Sales loadings (by loading record id) — the Loading History shows where each one went. */
+export async function laneStatesForSalesLoadingRecords(sql: Sql, recordIds: string[]) {
+  if (!recordIds.length) return {} as Record<string, { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null }>;
+  const rows = await sql`
+    select l.id, l.source_id, l.lane_status, l.transfer_destination,
+      coalesce(l.owner_agent_name, l.owner_user_name,
+        (select cb.name from public.city_branches cb where cb.id = l.owner_city_branch_id),
+        (select b.name from public.country_branches b where b.id = l.owner_country_branch_id)) as assigned_to
+    from public.purchase_lane_loads l
+    where l.deleted_at is null and l.source_type = 'sales_booking' and l.source_id = any(${recordIds}::uuid[])`;
+  const out: Record<string, { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null }> = {};
+  for (const r of rows) out[String(r.source_id)] = { laneId: String(r.id), laneStatus: String(r.lane_status), transferDestination: r.transfer_destination ?? null, assignedTo: r.assigned_to ?? null };
+  return out;
+}
