@@ -199,9 +199,9 @@ it("opens Local Sales Loading by document scope in the side panel, and sends Loc
   fireEvent.click(screen.getByTestId("lent-close"));
   expect(screen.queryByTestId("lent-panel")).toBeNull();
   await screen.findByText(localOrder.bookingNo);
-  expect(screen.getByRole("heading", { name: /Local Sales Loading \(Global/ })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/dashboard/sales/local-sales");
-  expect(screen.getByRole("columnheader", { name: /Local Sales Bill No/ })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: /LOCAL SALES LOADING QUEUE/i })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /NEW LOCAL SALE/i })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: /BILL NO\. \/ DATE/i })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Actions" }));
   fireEvent.click(screen.getByRole("button", { name: "View" }));
   const details = within(screen.getByRole("dialog", { name: /LS-QA-005/ }));
