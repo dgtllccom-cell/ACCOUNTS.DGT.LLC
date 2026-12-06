@@ -34,6 +34,7 @@ const destinationStageSchema = z.object({
   stage: z.enum(["warehouse_transfer", "loading", "export"]),
   loadingEntry: z
     .object({
+      entryId: z.string().trim().max(120).optional(),
       loadingDate: z.string().trim().max(40).optional(),
       loadingNumber: z.string().trim().max(80).optional(),
       truckId: z.union([z.string().uuid(), z.literal("")]).optional(),
@@ -201,10 +202,21 @@ export async function POST(request: NextRequest) {
           const existingEntries: any[] = Array.isArray(loadingDetails.entries) ? [...loadingDetails.entries] : [];
 
           const bookedQty = Number(purchase.numbers ?? purchase.quantity_kgs ?? 0);
-          const previouslyLoaded = existingEntries.reduce((sum, e) => sum + Number(e.loadedQuantity ?? 0), 0);
+          const editEntryId = String(loadingEntry?.entryId ?? "").trim();
+          const editIdx = editEntryId
+            ? existingEntries.findIndex((e) => String(e?.id ?? "") === editEntryId)
+            : -1;
+          if (editEntryId && editIdx < 0) {
+            throw new ApiClientError("Loading entry not found.", { status: 404, code: "ENTRY_NOT_FOUND" });
+          }
+          const prevEntry = editIdx >= 0 ? existingEntries[editIdx] : null;
+          const previouslyLoaded = existingEntries.reduce(
+            (sum, e, idx) => (idx === editIdx ? sum : sum + Number(e?.loadedQuantity ?? 0)),
+            0,
+          );
           const remaining = remainingLocalPurchaseQuantity(bookedQty, previouslyLoaded);
 
-          if (remaining <= 0 && existingEntries.length > 0) {
+          if (!editEntryId && remaining <= 0 && existingEntries.length > 0) {
             throw new ApiClientError("This bill is already fully loaded.", { status: 409, code: "ALREADY_COMPLETED" });
           }
 
@@ -222,11 +234,11 @@ export async function POST(request: NextRequest) {
             );
           }
 
-          const entrySeq = existingEntries.length + 1;
+          const entrySeq = prevEntry ? Number(prevEntry.entryNo || editIdx + 1) : existingEntries.length + 1;
           const voucherSerial = purchase.journal_serial_no || purchase.manual_bill_no || `LP-${purchaseId.slice(0, 5).toUpperCase()}`;
-          const entryId = crypto.randomUUID();
-          const loadingNo = loadingEntry?.loadingNumber || `LD-${voucherSerial}-${String(entrySeq).padStart(2, "0")}`;
-          const entryDate = loadingEntry?.loadingDate || new Date().toISOString().slice(0, 10);
+          const entryId = prevEntry ? String(prevEntry.id) : crypto.randomUUID();
+          const loadingNo = loadingEntry?.loadingNumber || prevEntry?.loadingNumber || `LD-${voucherSerial}-${String(entrySeq).padStart(2, "0")}`;
+          const entryDate = loadingEntry?.loadingDate || prevEntry?.loadingDate || new Date().toISOString().slice(0, 10);
           const truck = loadingEntry?.truckNo || purchase.truck_no || "—";
           const driver = loadingEntry?.driverName || purchase.driver_name || "—";
 
@@ -281,11 +293,13 @@ export async function POST(request: NextRequest) {
             netWeight: entryNet,
             remarks: loadingEntry?.remarks || "Local purchase loading entry",
             responsibleUser: session.fullName || "User",
-            createdAt: nowIso,
-            createdBy: session.userId,
+            createdAt: prevEntry?.createdAt ?? nowIso,
+            createdBy: prevEntry?.createdBy ?? session.userId,
+            ...(prevEntry ? { updatedAt: nowIso, updatedBy: session.userId } : {}),
           };
 
-          existingEntries.push(entryRecord);
+          if (editIdx >= 0) existingEntries[editIdx] = entryRecord;
+          else existingEntries.push(entryRecord);
           loadingDetails.entries = existingEntries;
           loadingDetails.cumulativeLoadedQuantity = newCumulative;
           loadingDetails.remainingQuantity = newRemaining;
