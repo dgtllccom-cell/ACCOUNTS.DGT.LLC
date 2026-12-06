@@ -55,7 +55,7 @@ describe("Local Purchase payment routing table", () => {
   it("opens the workflow for each condition", () => {
     expect(localPurchasePaymentRoute("Advance (20%)")).toMatchObject({ path: "/dashboard/journal/purchase-order-payment/advance", paymentKind: "advance" });
     // /credit redirects to Remaining (next.config.ts), so Credit must open /charges.
-    expect(localPurchasePaymentRoute("Credit (Due: 2026-12-19)")).toMatchObject({ path: "/dashboard/journal/purchase-order-payment/charges", paymentKind: "credit" });
+    expect(localPurchasePaymentRoute("Credit (Due: 2026-12-19)")).toMatchObject({ path: "/dashboard/journal/purchase-order-payment/credit", paymentKind: "credit" });
     expect(localPurchasePaymentRoute("Invoice Payment")).toMatchObject({ path: "/dashboard/journal/purchase-order-payment/remaining", paymentKind: "remaining", paymentType: "invoice" });
     expect(localPurchasePaymentRoute("Final Payment")).toMatchObject({ path: "/dashboard/journal/purchase-order-payment/remaining", paymentKind: "remaining", paymentType: null });
     expect(localPurchasePaymentRoute("Cash (x)")).toMatchObject({ workflow: "cash_roznamcha", paymentType: "cash" });
@@ -69,9 +69,9 @@ describe("Local Purchase payment routing table", () => {
 
   it("builds a journal link that carries the bill number and the source preset", () => {
     const href = localPurchasePaymentHref(LOCAL_PURCHASE_PAYMENT_ROUTES.bank, "LP-JRN-00000001");
-    expect(href).toBe("/dashboard/journal/purchase-order-payment/remaining?purchaseOrderNo=LP-JRN-00000001&paymentType=bank");
+    expect(href).toBe("/dashboard/journal/purchase-order-payment/remaining?purchaseOrderNo=LP-JRN-00000001&paymentType=bank&source=local");
     expect(localPurchasePaymentHref(LOCAL_PURCHASE_PAYMENT_ROUTES.credit, "LP JRN/1")).toBe(
-      "/dashboard/journal/purchase-order-payment/charges?purchaseOrderNo=LP+JRN%2F1",
+      "/dashboard/journal/purchase-order-payment/credit?purchaseOrderNo=LP+JRN%2F1&source=local",
     );
   });
 });
