@@ -1060,7 +1060,7 @@ export function SourceFilteredTable({
       : (sourceFilter === "all" ? generalRows.length === 0 : rows.length === 0);
 
   return (
-    <div dir={invoiceLabels.dir} className="mx-2 sm:mx-6 mb-6 min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+    <div dir={invoiceLabels.dir} data-testid="payment-register" className="dgt-pay-register mx-2 sm:mx-6 mb-6 min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
       {/* ── Blue Selector Bar Matching Design ── */}
       {activeMode === "advance" ? (
         <>
