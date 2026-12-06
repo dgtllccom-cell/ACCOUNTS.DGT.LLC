@@ -115,7 +115,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     }
 
     if (invoiceBuyerView) {
-      return apiOk({ buyer: await readSalesInvoiceBuyer(row.customer_account_id) });
+      type BuyerForm = { customerCompanyId?: unknown };
+      const order = row as { customer_account_id?: string; form_data?: BuyerForm & { form?: BuyerForm } };
+      const form = order.form_data?.form ?? order.form_data;
+      return apiOk({ buyer: await readSalesInvoiceBuyer(order.customer_account_id, form?.customerCompanyId) });
     }
 
     // record_translations sits over per-language base tables with RLS gated on
