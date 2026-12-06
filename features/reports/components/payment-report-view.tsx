@@ -36,6 +36,8 @@ import {
 } from "@/lib/reports/universal-report-print";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { SimpleModal } from "@/components/ui/simple-modal";
+import { ColumnCustomizerButton } from "./column-customizer-button";
+import { useReportColumnPrefs } from "@/features/reports/hooks/use-report-column-prefs";
 import { openPaymentVoucherPrintReport } from "@/lib/reports/open-payment-voucher-print";
 
 export type PaymentRow = {
@@ -456,8 +458,19 @@ export function PaymentReportView({
   };
 
   // ── PDF / print — feed the SAME data to the shared A4 engine ──
-  const buildPrintInput = () => {
-    const pdfCols: UrpColumn[] = [
+  const actionColumn = shellColumns.find((column) => column.key === "actions");
+  const columnPrefs = useReportColumnPrefs({
+    storageKey: `payment-report:${selectedReport}`,
+    viewerId: context.userId,
+    allColumns: shellColumns.filter((column) => column.key !== "actions"),
+  });
+  const visibleTableColumns = columnPrefs.visibleColumns.flatMap(({ key }) =>
+    shellColumns.filter((column) => column.key === key)
+  );
+  if (actionColumn) visibleTableColumns.push(actionColumn);
+
+  const printColumns = (): UrpColumn[] => {
+    const columns: UrpColumn[] = [
       { key: "refNo", label: s.t("col_ref", "Payment / Ref No") },
       { key: "orderNo", label: s.t("col_order", "Order #") },
       { key: "date", label: s.t("col_date", "Date"), format: "date" },
@@ -471,13 +484,28 @@ export function PaymentReportView({
       { key: "statusLabel", label: s.t("col_status", "Status"), align: "center" },
       { key: "createdBy", label: s.t("col_created_by", "Created By") },
     ];
-    const rows = (data?.rows ?? []).map((r) => ({
+    const byKey = new Map(columns.map((column) => [column.key, column]));
+    const exportKeys: Record<string, string[]> = {
+      refNo: ["refNo", "orderNo"], flow: ["moduleLabel"],
+      paymentKind: ["kindLabel"], status: ["statusLabel"],
+    };
+    return columnPrefs.visibleColumns.flatMap(({ key }) =>
+      (exportKeys[key] ?? [key]).flatMap((exportKey) => {
+        const column = byKey.get(exportKey);
+        return column ? [column] : [];
+      })
+    );
+  };
+
+  const exportRows = () => (data?.rows ?? []).map((r) => ({
       ...r,
-      date: r.date ? new Date(r.date).toLocaleDateString("en-GB") : "",
-      moduleLabel: r.flow === "supplier_payment" ? "Purchase" : "Sales",
+      moduleLabel: flowLabel(r.flow),
       kindLabel: kindLabel(r.paymentKind),
       statusLabel: statusLabel(r.status),
     }));
+
+  const buildPrintInput = () => {
+    const pdfCols = printColumns();
     const appliedFilters = [
       applied.dateFrom || applied.dateTo ? { label: s.tGlobal("urs.f_date_range", "Date Range"), value: `${applied.dateFrom || "…"} → ${applied.dateTo || "…"}` } : null,
       applied.countryId ? { label: s.tGlobal("urs.f_country", "Country"), value: countries.find((c) => c.id === applied.countryId)?.name ?? applied.countryId } : null,
@@ -506,8 +534,10 @@ export function PaymentReportView({
       table: {
         title: s.t("table_title", "Payment Entries"),
         columns: pdfCols,
-        rows,
-        totals: { amount: (data?.rows ?? []).reduce((a, r) => a + (Number(r.amount) || 0), 0) },
+        rows: exportRows(),
+        totals: pdfCols.some((column) => column.key === "amount")
+          ? { amount: (data?.rows ?? []).reduce((a, r) => a + (Number(r.amount) || 0), 0) }
+          : undefined,
       },
       labels: {
         branchUser: s.tGlobal("urs.card_branch_user", "Branch & User Details"),
@@ -525,36 +555,16 @@ export function PaymentReportView({
   };
 
   const exportCsv = () => {
-    const header = [
-      s.t("col_ref", "Payment / Ref No"),
-      s.t("col_order", "Order #"),
-      s.t("col_date", "Date"),
-      s.t("col_country", "Country"),
-      s.t("col_branch", "Branch"),
-      s.t("col_party", "Party"),
-      s.t("col_module", "Category"),
-      s.t("col_kind", "Payment Nature"),
-      s.t("col_currency", "Currency"),
-      s.t("col_amount", "Amount"),
-      s.t("col_status", "Status"),
-      s.t("col_created_by", "Created By"),
-    ].join(",");
-    const lines = (data?.rows ?? []).map((r) =>
-      [
-        `"${r.refNo}"`,
-        `"${r.orderNo || ""}"`,
-        r.date ? new Date(r.date).toLocaleDateString("en-GB") : "",
-        `"${r.country}"`,
-        `"${r.branch}"`,
-        `"${r.party}"`,
-        `"${r.flow === "supplier_payment" ? "Purchase" : "Sales"}"`,
-        `"${kindLabel(r.paymentKind)}"`,
-        r.currency,
-        money(r.amount),
-        statusLabel(r.status),
-        `"${r.createdBy}"`,
-      ].join(",")
-    );
+    const columns = printColumns();
+    const quote = (value: unknown) => {
+      const text = String(value ?? "");
+      const safe = /^[\t\r\n]|^\s*[=+@-]/.test(text) && typeof value !== "number" ? "'" + text : text;
+      return '"' + safe.replace(/"/g, '""') + '"';
+    };
+    const header = columns.map((column) => quote(column.label)).join(",");
+    const lines = exportRows().map((row) => columns.map(({ key }) =>
+      quote(row[key as keyof typeof row])
+    ).join(","));
     const blob = new Blob(["\ufeff" + [header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -611,7 +621,8 @@ export function PaymentReportView({
         table={{
           title: s.t("table_title", "Payment Entries"),
           subtitle: s.t("table_sub", "Every supplier payment and customer receipt in scope"),
-          columns: shellColumns,
+          columns: visibleTableColumns,
+          toolbar: <ColumnCustomizerButton prefs={columnPrefs} />,
           rows: (data?.rows ?? []) as unknown as Array<Record<string, unknown>>,
           totalCount: data?.total ?? 0,
         }}

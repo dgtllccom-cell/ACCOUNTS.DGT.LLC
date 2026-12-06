@@ -111,4 +111,23 @@ describe("register detail views", () => {
     expect(localLoadingEntriesOf("{bad json", "X", "Bags")).toEqual([]);
     expect(localLoadingEntriesOf({ entries: [{ loadedQuantity: 0 }] }, "X", "Bags")).toEqual([]);
   });
+
+  it("reads a stored destination object (warehouse / shift / export) and an old plain-text destination, never [object Object]", () => {
+    const entries = [
+      { id: "e1", loadedQuantity: 10, truckNo: "TRK-A", warehouseName: "Dubai Main", destination: { kind: "warehouse", warehouse: { id: "w1", name: "Dubai Main" } } },
+      { id: "e2", loadedQuantity: 5, truckNo: "TRK-A", destination: { kind: "shift", shift: { toTruckNo: "TRK-B" } } },
+      { id: "e3", loadedQuantity: 8, truckNo: "TRK-C", destination: { kind: "export", export: { mode: "sea", fields: { blNo: "BL-7" } } } },
+      { id: "e4", loadedQuantity: 3, truckNo: "TRK-D", destination: "Jebel Ali port" },
+      { id: "e5", loadedQuantity: 2, truckNo: "TRK-E", warehouseName: "Sharjah Store" },
+    ];
+    const rows = localLoadingEntriesOf({ entries }, "Rice", "Bags");
+    expect(rows[0]).toMatchObject({ receivingPort: "Dubai Main", warehouse: "Dubai Main" });
+    expect(rows[1]).toMatchObject({ receivingPort: "TRK-B", warehouse: DASH });
+    expect(rows[2]).toMatchObject({ receivingPort: "BL-7", warehouse: DASH });
+    expect(rows[3]).toMatchObject({ receivingPort: "Jebel Ali port", warehouse: "Jebel Ali port" });
+    expect(rows[4]).toMatchObject({ receivingPort: "Sharjah Store", warehouse: "Sharjah Store" });
+    // The same entries when loading_details arrives as a JSON string, as the database returns it.
+    expect(localLoadingEntriesOf(JSON.stringify({ entries }), "Rice", "Bags")).toEqual(rows);
+    expect(JSON.stringify(rows)).not.toContain("[object Object]");
+  });
 });

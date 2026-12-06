@@ -131,6 +131,7 @@ export type UniversalReportShellProps = {
     columns: ReportTableColumn[];
     rows: Array<Record<string, unknown>>;
     totalCount?: number;
+    toolbar?: React.ReactNode;
     footerRow?: Record<string, unknown>;
   };
 
@@ -552,8 +553,8 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
         </div>
 
         {/* ── 4. Detailed data table ────────────────────────────────────── */}
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/70">
+        <div className={cn("rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900", !props.table.toolbar && "overflow-hidden")}>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/70">
             <div className={cn("flex items-center gap-2.5", s.textStart)}>
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
                 <ClipboardList className="h-3.5 w-3.5" />
@@ -563,9 +564,12 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
                 {props.table.subtitle ? <p className="text-[11px] font-medium text-slate-400">{props.table.subtitle}</p> : null}
               </div>
             </div>
-            <span className="text-[11px] font-semibold text-slate-400">
-              {s.t("rows_count", "{n} records").replace("{n}", String(props.table.totalCount ?? props.table.rows.length))}
-            </span>
+            <div className="ms-auto flex items-center gap-3">
+              <span className="text-[11px] font-semibold text-slate-400">
+                {s.t("rows_count", "{n} records").replace("{n}", String(props.table.totalCount ?? props.table.rows.length))}
+              </span>
+              {props.table.toolbar}
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs">

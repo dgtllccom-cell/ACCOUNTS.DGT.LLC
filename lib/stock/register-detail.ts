@@ -4,6 +4,8 @@
  * Remaining balance = original quantity - transferred quantity - quantity sold straight from the lot (what has not yet left the purchase).
  */
 
+import { destinationReference, parseDestination } from "@/lib/loading/entry-model";
+
 export const DASH = "—";
 
 const txt = (v: unknown): string => {
@@ -267,33 +269,38 @@ export function localLoadingEntriesOf(loadingDetails: unknown, fallbackGoods: st
   const entries = ld && typeof ld === "object" && Array.isArray((ld as Row).entries) ? ((ld as Row).entries as Row[]) : [];
   return entries
     .filter((e) => e && typeof e === "object" && (num(e.loadedQuantity) ?? 0) > 0)
-    .map((e, i) => ({
-      id: String(e.id ?? `entry-${i + 1}`),
-      loadingNo: txt(e.loadingNumber ?? (e.entryNo ? `#${e.entryNo}` : null)),
-      loadingDate: day(e.loadingDate ?? e.createdAt),
-      goodsName: txt(e.goodsName ?? fallbackGoods),
-      qty: num(e.loadedQuantity),
-      unit: txt(e.quantityName ?? fallbackUnit) === DASH ? "" : txt(e.quantityName ?? fallbackUnit),
-      gross: num(e.grossWeight),
-      net: num(e.netWeight),
-      container: txt(e.containerNo ?? e.blOrContainerNo),
-      truck: txt(e.truckNo),
-      driver: txt(e.driverName),
-      bl: txt(e.blNo ?? e.blOrContainerNo),
-      loadingPort: txt(e.route),
-      receivingPort: txt(e.destination ?? e.warehouseName),
-      status: txt(e.status ?? "loaded"),
-      disposition: txt(e.transportDetails ?? e.remarks),
-      linkable: false,
-      driverPhone: txt(e.driverPhone ?? e.driverMobile),
-      containerType: txt(e.containerType),
-      transportMode: txt(e.transportDetails ?? e.shipmentType),
-      tare: num(e.tareWeight ?? e.emptyWeight),
-      currentLocation: txt(e.currentLocation),
-      warehouse: txt(e.warehouseName ?? e.destination),
-      responsible: txt(e.responsibleUser),
-      remarks: txt(e.remarks),
-    }));
+    .map((e, i) => {
+      // A new entry stores a destination OBJECT (warehouse / shift / export); an old one a plain string.
+      const dest = parseDestination(e.destination);
+      const legacyDest = typeof e.destination === "string" && !dest ? e.destination : undefined;
+      return {
+        id: String(e.id ?? `entry-${i + 1}`),
+        loadingNo: txt(e.loadingNumber ?? (e.entryNo ? `#${e.entryNo}` : null)),
+        loadingDate: day(e.loadingDate ?? e.createdAt),
+        goodsName: txt(e.goodsName ?? fallbackGoods),
+        qty: num(e.loadedQuantity),
+        unit: txt(e.quantityName ?? fallbackUnit) === DASH ? "" : txt(e.quantityName ?? fallbackUnit),
+        gross: num(e.grossWeight),
+        net: num(e.netWeight),
+        container: txt(e.containerNo ?? e.blOrContainerNo),
+        truck: txt(e.truckNo),
+        driver: txt(e.driverName),
+        bl: txt(e.blNo ?? e.blOrContainerNo),
+        loadingPort: txt(e.route),
+        receivingPort: txt(dest ? destinationReference(dest) || dest.warehouse?.name : legacyDest ?? e.warehouseName),
+        status: txt(e.status ?? "loaded"),
+        disposition: txt(e.transportDetails ?? e.remarks),
+        linkable: false,
+        driverPhone: txt(e.driverPhone ?? e.driverMobile),
+        containerType: txt(e.containerType),
+        transportMode: txt(e.transportDetails ?? e.shipmentType),
+        tare: num(e.tareWeight ?? e.emptyWeight),
+        currentLocation: txt(e.currentLocation),
+        warehouse: txt(e.warehouseName ?? dest?.warehouse?.name ?? legacyDest),
+        responsible: txt(e.responsibleUser),
+        remarks: txt(e.remarks),
+      };
+    });
 }
 
 /** One sales order that sold goods of this bill (linked through its lot / purchase reference). */

@@ -19,7 +19,7 @@ import { SimpleModal } from "@/components/ui/simple-modal";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import type { CardTotals, StockJournalRow, StockJournalSummary } from "@/lib/services/stock-journal-service";
-import type { DestinationType, StockStage } from "@/lib/stock-journal/model";
+import type { DestinationType, StockStage, StockStatus } from "@/lib/stock-journal/model";
 
 export type StockTab = "all" | "booking" | "confirmed_booking" | "transit" | "receiving" | "ready" | "available" | "sold";
 export type DashboardStageProp = StockTab;
@@ -158,6 +158,41 @@ const STAGE_STYLE: Record<StockStage, { cls: string; icon: React.ComponentType<a
   reserved: { cls: "bg-violet-100 text-violet-900 border-violet-300 dark:bg-violet-950/60 dark:text-violet-200 dark:border-violet-800", icon: Ship },
   sold: { cls: "bg-slate-200 text-slate-900 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-500", icon: PackageCheck },
 };
+
+/**
+ * Stock-status chip of a loaded row: Loaded / In transit / At port / In warehouse. DISPLAY ONLY - it comes from the loading entry's
+ * destination (server: loadingStockStatus) and never changes a stage or a quantity. Labels: lent.st_* (EN / UR / AR / FA / PS).
+ */
+const STOCK_STATUS: Record<StockStatus, { key: string; fallback: string; cls: string }> = {
+  loaded: { key: "lent.st_loaded", fallback: "Loaded", cls: "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" },
+  in_transit: { key: "lent.st_in_transit", fallback: "In transit", cls: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300" },
+  at_port: { key: "lent.st_at_port", fallback: "At port", cls: "border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300" },
+  in_warehouse: { key: "lent.st_in_warehouse", fallback: "In warehouse", cls: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" },
+};
+
+/** A row's chip: the server's status, else "In transit" for a transit row (older rows / Local Purchase), else none (booking, available, sold ...). */
+export const rowStockStatus = (r: Pick<StockJournalRow, "stage" | "stockStatus">): StockStatus | null => r.stockStatus ?? (r.stage === "transit" ? "in_transit" : null);
+const stockStatusLabel = (lang: string, st: StockStatus) => t(lang, STOCK_STATUS[st].key, STOCK_STATUS[st].fallback);
+/** Plain-text Warehouse column (CSV / print): the warehouse name and the status label. */
+export const warehouseText = (r: StockJournalRow, lang: string) => {
+  const st = rowStockStatus(r);
+  return [r.warehouseName, st ? stockStatusLabel(lang, st) : ""].filter(Boolean).join(" · ") || "—";
+};
+
+export function WarehouseCell({ r, lang }: { r: StockJournalRow; lang: string }) {
+  const st = rowStockStatus(r);
+  if (!r.warehouseName && !st) return <>—</>;
+  return (
+    <>
+      {r.warehouseName ? <div>{r.warehouseName}</div> : null}
+      {st ? (
+        <span data-testid="sj-stock-status" data-status={st} className={`inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-bold ${STOCK_STATUS[st].cls}`}>
+          {stockStatusLabel(lang, st)}
+        </span>
+      ) : null}
+    </>
+  );
+}
 
 function CustomsBadge({ status, stage }: { status: string; stage: StockStage }) {
   if (status === "cleared") {
@@ -795,7 +830,7 @@ export function JournalBookingStockDashboard({
         (() => { const l = paymentLine(r); return l ? `Paid ${fmtNum(l.paid)} of ${fmtNum(l.of)} ${l.ccy}; Balance ${fmtNum(l.balance)}${r.paymentHold ? "; awaiting remaining payment" : ""}` : ""; })(),
         r.shipDetails || r.truckOrContainer || "",
         customsLabel(r.customsStatus),
-        r.warehouseName || (r.stage === "transit" ? "In Transit" : "—"),
+        warehouseText(r, s.lang),
       ]
         .map(q)
         .join(",")
@@ -887,7 +922,7 @@ export function JournalBookingStockDashboard({
           <td>${(() => { const l = paymentLine(r); return l ? `${s.t("pay_paid", "Paid")} ${fmtNum(l.paid)} / ${fmtNum(l.of)} ${l.ccy}<br><b>${s.t("pay_balance", "Balance")} ${fmtNum(l.balance)}</b>${r.paymentHold ? `<br><small>${s.t("pay_awaiting", "Awaiting Remaining Payment")}</small>` : ""}` : "—"; })()}</td>
           <td>${r.shipDetails || r.truckOrContainer || "—"}</td>
           <td class="center">${customsLabel(r.customsStatus)}</td>
-          <td>${r.warehouseName || (r.stage === "transit" ? "In Transit" : "—")}</td>
+          <td>${warehouseText(r, s.lang)}</td>
         </tr>
       `
         )
@@ -1949,7 +1984,7 @@ export function JournalBookingStockDashboard({
 
                       {/* 16. Warehouse */}
                       <td className="px-3 py-3 text-[12px] font-medium text-slate-700 dark:text-slate-300">
-                        {r.warehouseName || (r.stage === "transit" ? "In Transit" : "—")}
+                        <WarehouseCell r={r} lang={s.lang} />
                       </td>
 
                       {/* 17. Actions */}
