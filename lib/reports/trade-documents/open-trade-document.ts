@@ -17,6 +17,7 @@ export function openTradeDocument(input: TradeDocumentInput): void {
   const title = t((input.lang || "en") as SupportedLanguage, titleKey as never, titleFb);
   printStore.openPrint(buildTradeDocumentHtml(input), `${title} — ${input.docNo}`, {
     lang: input.lang || "en",
+    documentKind: "invoice",
     // in-preview language / orientation switch rebuilds from the same source input
     rebuild: ({ lang, orientation }) =>
       buildTradeDocumentHtml({ ...input, lang: lang as SupportedLanguage, orientation }),

@@ -3390,6 +3390,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep(true) },
                   { key: "print", label: t(lang, "sbk.print"), icon: SBK_ICONS.Printer, onClick: printBookingA4 },
                   { key: "pdf", label: t(lang, "sbk.download_pdf"), icon: SBK_ICONS.Download, onClick: printBookingA4 },
+                  ...(savedOrderId ? [{ key: "invoice-templates", label: t(lang, "invtpl.invoice_templates", "Invoice Templates"), icon: SBK_ICONS.Printer, onClick: () => setTradeDocsOpen(true) }] : []),
                   { key: "a4", label: t(lang, "sbk.open_a4"), icon: SBK_ICONS.FilePlus2, onClick: () => handleOpenA4Report(false) },
                 ]}
               />

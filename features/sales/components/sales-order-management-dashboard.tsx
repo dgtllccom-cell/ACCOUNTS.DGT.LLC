@@ -10,6 +10,7 @@ import { apiGet, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { deriveSalesBookingPostingState } from "@/lib/services/sales-booking-posting-state";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { resolveVerifiedTranslation, translationPendingLabel } from "@/lib/i18n/verified-record-translations";
 import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -115,7 +116,7 @@ function salesOrdersToPayRows(list: SalesOrder[]): PayRow[] {
   });
 }
 
-export function SalesOrderManagementDashboard({ initialStage, transferOnly = false, localTransfer = false }: { initialStage?: string; transferOnly?: boolean; localTransfer?: boolean }) {
+export function SalesOrderManagementDashboard({ initialStage, transferOnly = false, localTransfer = false, templateSource }: { initialStage?: string; transferOnly?: boolean; localTransfer?: boolean; templateSource?: "local" | "booking" }) {
   const activeLang = useActiveLanguage();
   const router = useRouter();
   const scope = useErpScope();
@@ -210,7 +211,10 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
       }
       const res = await apiGet<SalesOrderList>(`/api/erp/sales/orders?${qp.toString()}`);
       if (transferOnly && version !== requestVersion.current) return;
-      setOrders(res.salesOrders || []);
+      const fetched = res.salesOrders || [];
+      setOrders(templateSource ? fetched.filter((order) =>
+        isLocalSalesFormData(order.form_data) === (templateSource === "local")
+      ) : fetched);
       if (transferOnly) {
         const nextOffset = validNextOffset(res.nextOffset, offset);
         if (nextOffset !== null && res.nextCursor) transferCursors.current.set(nextOffset, res.nextCursor);
@@ -230,7 +234,7 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
   useEffect(() => {
     loadOrders().catch(() => null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, transferFilters, transferOnly, localTransfer]);
+  }, [search, transferFilters, transferOnly, localTransfer, templateSource]);
 
   useEffect(() => {
     if (!transferOnly || !filtersOpen || transferFacets !== null) return;
@@ -706,7 +710,7 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                             variant="outline"
                             size="sm"
                             className="h-8 w-8 p-0 border-slate-300 dark:border-slate-700 text-blue-600 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-                            title={t(activeLang, "tdoc.center_title", "Commercial Document Center")}
+                            title={t(activeLang, "invtpl.invoice_templates", "Invoice Templates")}
                           >
                             <FileText className="h-3.5 w-3.5" />
                           </Button>

@@ -8,6 +8,8 @@ type PrintState = {
    *  / orientation by rebuilding the HTML from source. */
   rebuild?: ((opts: { lang: string; orientation: "portrait" | "landscape" }) => string) | null;
   lang?: string;
+  documentKind?: "invoice";
+  templateKey?: string;
 };
 
 type PrintListener = (state: PrintState) => void;
@@ -39,7 +41,7 @@ class PrintStore {
   openPrint = (
     htmlContent: string,
     title: string = "Print Document",
-    extra?: { rebuild?: PrintState["rebuild"]; lang?: string },
+    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey">,
   ) => {
     this.setState({
       isOpen: true,
@@ -47,6 +49,8 @@ class PrintStore {
       title,
       rebuild: extra?.rebuild ?? null,
       lang: extra?.lang ?? "en",
+      documentKind: extra?.documentKind,
+      templateKey: extra?.templateKey,
     });
   };
 
