@@ -7,6 +7,7 @@
  * New loading copying the shipping, Delete). Every saved loading reduces Remaining to Load. Loading never posts to the ledger.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronDown, Copy, Eye, FileText, MapPin, MoreVertical, Pencil, Plus, Ship, Trash2, X } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -490,22 +491,44 @@ function Place({ c, p, d, received }: { c: string; p: string; d: string; receive
 }
 
 type MenuItem = { label: string; icon?: React.ReactNode; disabled?: boolean; title?: string; danger?: boolean; onSelect: () => void };
+/**
+ * Row 3-dot menu. It opens in a floating layer (portal, fixed position from the button), so the scrolling table box
+ * can never clip it (owner 06-Dec-2026: the menu inside Load Details was cut off). It flips up near the bottom edge
+ * and keeps inside the screen in LTR and RTL.
+ */
 export function RowMenu({ label: aria, items }: { label: string; items: MenuItem[] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const WIDTH = 224;
+  const open = () => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const rtl = document.documentElement.dir === "rtl" || btnRef.current?.closest("[dir='rtl']") != null;
+    const height = items.length * 36 + 10;
+    const left = Math.max(6, Math.min(window.innerWidth - WIDTH - 6, rtl ? r.left : r.right - WIDTH));
+    const top = r.bottom + height + 6 < window.innerHeight ? r.bottom + 4 : Math.max(6, r.top - height - 4);
+    setPos({ top, left });
+  };
   useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    if (!pos) return;
+    const close = (e: Event) => { if (!menuRef.current?.contains(e.target as Node) && !btnRef.current?.contains(e.target as Node)) setPos(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPos(null); };
+    const gone = () => setPos(null);
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-  return <div ref={ref} className="relative inline-block">
-    <button type="button" aria-label={aria} aria-expanded={open} className="grid h-7 w-7 place-items-center rounded-md border border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900" onClick={() => setOpen((v) => !v)}><MoreVertical className="h-3.5 w-3.5" /></button>
-    {open && <div role="menu" className="absolute end-0 z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-950">
-      {items.map((it) => <button key={it.label} type="button" role="menuitem" disabled={it.disabled} title={it.title} onClick={() => { setOpen(false); it.onSelect(); }}
-        className={cn("flex w-full items-center gap-2 px-3 py-2 text-start text-xs font-bold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-slate-800", it.danger && "text-rose-700")}>{it.icon}{it.label}</button>)}
-    </div>}
-  </div>;
+    document.addEventListener("keydown", esc);
+    window.addEventListener("resize", gone);
+    window.addEventListener("scroll", gone, true);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); window.removeEventListener("resize", gone); window.removeEventListener("scroll", gone, true); };
+  }, [pos]);
+  return <>
+    <button ref={btnRef} type="button" aria-label={aria} aria-haspopup="menu" aria-expanded={Boolean(pos)} className="grid h-7 w-7 place-items-center rounded-md border border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900" onClick={() => (pos ? setPos(null) : open())}><MoreVertical className="h-3.5 w-3.5" /></button>
+    {pos && typeof document !== "undefined" && createPortal(
+      <div ref={menuRef} role="menu" style={{ position: "fixed", top: pos.top, left: pos.left, width: WIDTH }} className="z-[130] rounded-lg border border-slate-200 bg-white py-1 shadow-2xl dark:border-slate-700 dark:bg-slate-950">
+        {items.map((it) => <button key={it.label} type="button" role="menuitem" disabled={it.disabled} title={it.title} onClick={() => { setPos(null); it.onSelect(); }}
+          className={cn("flex w-full items-center gap-2 px-3 py-2 text-start text-xs font-bold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-slate-800", it.danger && "text-rose-700")}>{it.icon}{it.label}</button>)}
+      </div>, document.body)}
+  </>;
 }
 
 function Modal({ title, children, onClose, closeLabel, dir }: { title: string; children: React.ReactNode; onClose: () => void; closeLabel: string; dir: string }) {
