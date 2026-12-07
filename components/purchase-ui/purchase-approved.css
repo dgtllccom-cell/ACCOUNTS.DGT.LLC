@@ -468,3 +468,16 @@ button.dgt-pa-country:hover{background:#fff;border-color:#8ae0b0;box-shadow:0 1p
 .dark .dgt-pay-register table thead th{color:#cbd5e1}
 .dark .dgt-pay-register table tbody td{border-color:#1e293b!important}
 .dark .dgt-pay-register table tbody tr{border-bottom-color:#1e293b}
+
+/* Register polish (design): pill action buttons, tabular figures, soft row hover, sticky header. Visual only. */
+.dgt-pay-register table tbody td.font-mono,.dgt-pay-register table tbody td .font-mono{font-variant-numeric:tabular-nums}
+.dgt-pay-register table tbody tr{transition:background-color .12s ease}
+.dgt-pay-register table tbody tr:hover{background:#f8fafc}
+.dgt-pay-register table tbody td button{border-radius:9999px!important;padding:.4rem 1.05rem!important;font-size:12.5px!important;letter-spacing:.01em}
+.dgt-pay-register .overflow-x-auto{border-top:1px solid #e2e8f0}
+.dgt-pay-register table thead th{position:sticky;top:0;z-index:1}
+.dark .dgt-pay-register table tbody tr:hover{background:#111c33}
+@media (max-width:640px){
+  .dgt-pay-register table tbody td{font-size:12.5px;padding-top:.75rem!important;padding-bottom:.75rem!important}
+  .dgt-pay-register table thead th{font-size:11px!important}
+}
