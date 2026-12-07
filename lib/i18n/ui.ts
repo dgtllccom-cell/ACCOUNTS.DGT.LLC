@@ -14334,6 +14334,8 @@ export type UiKey =
   | "sbk.contact"
   | "sbk.email"
   | "sbk.no_company_linked"
+  | "sbk.lot_waiting_title"
+  | "sbk.lot_waiting_hint"
   | "sbk.account_other_branch"
   | "sbk.posting_load_failed"
   | "sbk.goods_lotwise"
@@ -15275,6 +15277,8 @@ const en: Dict = {
   "sbk.contact": "Contact",
   "sbk.email": "Email",
   "sbk.no_company_linked": "No company is linked to this account.",
+  "sbk.lot_waiting_title": "Goods from stock",
+  "sbk.lot_waiting_hint": "They are filled in Step 2 (Goods) after you choose the accounts and press Next.",
   "sbk.account_other_branch": "This account belongs to another branch. Choose an account of this booking's branch.",
   "sbk.posting_load_failed": "The posted rows could not be loaded. Try again.",
   "sbk.goods_lotwise": "Goods and Lotwise Report",
@@ -44608,6 +44612,8 @@ const ur: Dict = {
   "sbk.contact": "رابطہ",
   "sbk.email": "ای میل",
   "sbk.no_company_linked": "اس اکاؤنٹ سے کوئی کمپنی منسلک نہیں۔",
+  "sbk.lot_waiting_title": "اسٹاک سے سامان",
+  "sbk.lot_waiting_hint": "اکاؤنٹ منتخب کر کے آگے بڑھیں، یہ سامان مرحلہ 2 (سامان) میں بھر جائے گا۔",
   "sbk.account_other_branch": "یہ اکاؤنٹ کسی دوسری برانچ کا ہے۔ اس بکنگ کی برانچ کا اکاؤنٹ منتخب کریں۔",
   "sbk.posting_load_failed": "پوسٹ شدہ اندراجات لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔",
   "sbk.goods_lotwise": "سامان اور لاٹ وار رپورٹ",
@@ -73908,6 +73914,8 @@ const ar: Dict = {
   "sbk.contact": "جهة الاتصال",
   "sbk.email": "البريد الإلكتروني",
   "sbk.no_company_linked": "لا توجد شركة مرتبطة بهذا الحساب.",
+  "sbk.lot_waiting_title": "بضاعة من المخزون",
+  "sbk.lot_waiting_hint": "تُعبأ في الخطوة 2 (البضائع) بعد اختيار الحسابات والضغط على التالي.",
   "sbk.account_other_branch": "هذا الحساب يتبع فرعًا آخر. اختر حسابًا من فرع هذا الحجز.",
   "sbk.posting_load_failed": "تعذر تحميل القيود المرحّلة. حاول مرة أخرى.",
   "sbk.goods_lotwise": "تقرير البضائع حسب الدفعة",
@@ -103209,6 +103217,8 @@ const fa: Dict = {
   "sbk.contact": "تماس",
   "sbk.email": "ایمیل",
   "sbk.no_company_linked": "هیچ شرکتی به این حساب وصل نیست.",
+  "sbk.lot_waiting_title": "کالا از موجودی",
+  "sbk.lot_waiting_hint": "پس از انتخاب حساب‌ها و زدن «بعدی»، در مرحله ۲ (کالا) پر می‌شود.",
   "sbk.account_other_branch": "این حساب متعلق به شعبه دیگری است. حسابی از شعبه همین رزرو انتخاب کنید.",
   "sbk.posting_load_failed": "ردیف‌های ثبت‌شده بارگیری نشد. دوباره تلاش کنید.",
   "sbk.goods_lotwise": "گزارش کالا و لات‌به‌لات",
@@ -132509,6 +132519,8 @@ const ps: Dict = {
   "sbk.contact": "اړیکه",
   "sbk.email": "برېښنالیک",
   "sbk.no_company_linked": "له دې حساب سره هېڅ شرکت نښلول شوی نه دی.",
+  "sbk.lot_waiting_title": "له زېرمې توکي",
+  "sbk.lot_waiting_hint": "د حسابونو له ټاکلو او «بل» له کېکاږلو وروسته، په ۲ پړاو (توکي) کې ډکېږي.",
   "sbk.account_other_branch": "دا حساب د بلې څانګې دی. د همدې بکنګ د څانګې حساب وټاکئ.",
   "sbk.posting_load_failed": "ثبت شوي قطارونه ونه لوستل شول. بیا هڅه وکړئ.",
   "sbk.goods_lotwise": "د توکو او لاټ په لاټ راپور",

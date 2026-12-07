@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { Building2, ChevronRight, Coins, FileText, Users } from "lucide-react";
+import { Building2, ChevronRight, Coins, FileText, Package, Users } from "lucide-react";
 import { VoiceFormFill } from "@/components/voice-form-fill";
 import { SearchSelect } from "@/components/ui/search-select";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
@@ -98,6 +98,18 @@ export function SalesBookingStep1({
           ...(f.customerName ? { customerAccountName: String(f.customerName) } : {}),
           ...(f.currencyCode ? { salesCurrency: String(f.currencyCode).toUpperCase().slice(0, 3) } : {}),
         }))} />
+
+      {/* opened from a stock lot (Goods Transfer Journal): the goods are filled in Step 2, once the accounts are saved */}
+      {goodsEntries.length === 0 && form.goodsName && (form.stockLotNo || form.managedLotId) && (
+        <div data-testid="sbk-lot-waiting" className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-[11px] text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+          <Package className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="min-w-0">
+            <span className="font-semibold">{s("sbk.lot_waiting_title")}: </span>
+            <bdi className="break-words">{[form.goodsName, form.stockLotNo, form.qtyNo > 0 ? `${form.qtyNo} ${form.qtyName || ""}`.trim() : null].filter(Boolean).join(" · ")}</bdi>
+            <span className="block text-blue-800 dark:text-blue-200">{s("sbk.lot_waiting_hint")}</span>
+          </p>
+        </div>
+      )}
 
       <SbkSection icon={Users} tone="green">{s("sbk.accounts")}</SbkSection>
       <SbkField label={s("sbk.customer_account_dr")} required>
