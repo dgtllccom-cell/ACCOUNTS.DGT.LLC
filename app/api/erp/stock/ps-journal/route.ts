@@ -8,7 +8,7 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { parseJsonish } from "@/lib/stock-journal/model";
 import { loadPsStockJournalEndpoint } from "@/lib/services/ps-stock-journal-service";
-import { loadSaleInvoiceTypes } from "@/app/api/erp/settings/sale-invoice-types/route";
+import { loadSaleInvoiceTypes } from "@/lib/services/sale-invoice-types";
 import type { PsStockStatusFilter } from "@/lib/stock/ps-journal-model";
 
 export const dynamic = "force-dynamic";

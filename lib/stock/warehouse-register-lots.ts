@@ -1,9 +1,40 @@
 import type postgres from "postgres";
 import type { ErpSession } from "@/lib/auth/session";
-import { warehouseRegisterRecordScope } from "./warehouse-register-scope";
+import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 
 type Sql = ReturnType<typeof postgres>;
 type WarehouseRef = string | postgres.PendingQuery<postgres.Row[]>;
+
+/**
+ * A receiving branch may read the stock at its authorized warehouse even when the
+ * lot belongs to the source branch. Require the immutable receipt/correction at this
+ * endpoint and its server-written destination scope; a dispatch target alone is
+ * not a receipt. Do not apply this helper outside an authorized warehouse query.
+ */
+export function warehouseLotEndpointScope(
+  sql: Sql,
+  session: ErpSession,
+  warehouse: WarehouseRef,
+  historyAt?: postgres.PendingQuery<postgres.Row[]>,
+) {
+  const scope = sessionSqlScope(session);
+  if (scope.kind === "all") return sql``;
+  const originalLotScope = sqlScopeCondition(sql, scope, "lot");
+  if (scope.kind === "none" || scope.kind === "country") return sql`AND ${originalLotScope}`;
+  const destinationScope = sqlScopeCondition(sql, scope, "proven_transfer", { prefix: "dest_" });
+  return sql`AND (${originalLotScope} OR EXISTS (
+    SELECT 1
+    FROM public.lot_movements proven_receipt
+    JOIN public.goods_transfers proven_transfer ON proven_transfer.id = proven_receipt.transfer_id
+      AND proven_transfer.lot_id = lot.id AND proven_transfer.dest_warehouse_id = ${warehouse}::uuid
+      AND proven_transfer.dest_country_id = lot.country_id
+    WHERE proven_receipt.lot_id = lot.id AND proven_receipt.to_warehouse_id = ${warehouse}::uuid
+      AND proven_receipt.from_warehouse_id IS DISTINCT FROM proven_receipt.to_warehouse_id
+      AND proven_receipt.movement_type IN ('warehouse_receipt', 'warehouse_correction')
+      AND ${destinationScope}
+      ${historyAt ? sql`AND proven_receipt.created_at <= ${historyAt}` : sql``}
+  ))`;
+}
 
 /**
  * Current quantities come from the conserved lot slots, never completed transfer
@@ -25,7 +56,7 @@ export function warehouseLotStateQuery(sql: Sql, session: ErpSession, warehouse:
       (ls.state IN ('available', 'reserved', 'loading') AND ls.warehouse_id = ${warehouse}::uuid) OR
       (ls.state = 'in_transit' AND transit.source_warehouse_id = ${warehouse}::uuid)
     )
-    ${warehouseRegisterRecordScope(sql, session, "lot")}
+    ${warehouseLotEndpointScope(sql, session, warehouse)}
   `;
 }
 
@@ -42,7 +73,7 @@ export function warehouseLotMetrics(
       FROM public.lot_movements lm
       JOIN public.purchase_lots lot ON lot.id = lm.lot_id
       WHERE (lm.to_warehouse_id = ${warehouse}::uuid OR lm.from_warehouse_id = ${warehouse}::uuid)
-      ${warehouseRegisterRecordScope(sql, session, "lot")}
+      ${warehouseLotEndpointScope(sql, session, warehouse, sql`lm.created_at`)}
       ${dates.dateFrom ? sql`AND lm.created_at::date >= ${dates.dateFrom}::date` : sql``}
       ${dates.dateTo ? sql`AND lm.created_at::date <= ${dates.dateTo}::date` : sql``}
     ),
@@ -89,7 +120,7 @@ export function warehouseManagedLotDetails(sql: Sql, session: ErpSession, wareho
       FROM public.lot_movements lm
       JOIN public.purchase_lots lot ON lot.id = lm.lot_id
       WHERE (lm.to_warehouse_id = ${warehouse}::uuid OR lm.from_warehouse_id = ${warehouse}::uuid)
-        ${warehouseRegisterRecordScope(sql, session, "lot")}
+        ${warehouseLotEndpointScope(sql, session, warehouse, sql`lm.created_at`)}
       GROUP BY lm.lot_id
     ),
     current_state AS (
@@ -103,7 +134,7 @@ export function warehouseManagedLotDetails(sql: Sql, session: ErpSession, wareho
       FROM states GROUP BY lot_id
     )
     SELECT lot.id::text AS id, lot.lot_ref, lot.goods_name, lot.unit_name,
-           lp.id::text AS purchase_id,
+           CASE WHEN ${sqlScopeCondition(sql, sessionSqlScope(session), "lot")} THEN lp.id::text END AS purchase_id,
            coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), '')) AS purchase_bill_no,
            latest.transfer_no, latest.movement_type, latest.created_by_name,
            coalesce(history.received_qty, 0) AS received_qty,
@@ -126,6 +157,7 @@ export function warehouseManagedLotDetails(sql: Sql, session: ErpSession, wareho
       LEFT JOIN public.goods_transfers gt ON gt.id = lm.transfer_id AND gt.lot_id = lm.lot_id
       LEFT JOIN public.profiles p ON p.id = lm.created_by
       WHERE lm.lot_id = lot.id AND (lm.to_warehouse_id = ${warehouse}::uuid OR lm.from_warehouse_id = ${warehouse}::uuid)
+        ${warehouseLotEndpointScope(sql, session, warehouse, sql`lm.created_at`)}
       ORDER BY lm.created_at DESC, lm.id DESC
       LIMIT 1
     ) latest ON true

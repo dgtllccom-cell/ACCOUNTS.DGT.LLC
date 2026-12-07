@@ -20,7 +20,7 @@ import { translateValue } from "@/lib/i18n/table-values";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import { assertRecordAccess } from "@/lib/services/stock-journal-service";
-import { allocateLoadings, extractPoGoodsLines, parseJsonish, receivingFacts, type LoadingFact } from "@/lib/stock-journal/model";
+import { allocateLoadings, extractPoGoodsLines, loadingFactFromRow, parseJsonish, receivingFacts, type LoadingFact } from "@/lib/stock-journal/model";
 import {
   EPS, add, entryLabel, maxTreatable, mergeUnitTotals, normalizeUnit, proportional, q4, remainingOf, statusOf, topUnit, totalsOf, treatmentFigures, treatmentSplit, zero,
   type BalanceEntry, type BillTotals, type BillType, type StockStatus, type Weighted,
@@ -458,11 +458,7 @@ export async function loadBalance(session: ErpSession, f: BalanceFilters) {
   for (const po of data.pos) {
     const { lines, form } = extractPoGoodsLines(po.form_data);
     const extras = bookingExtras(po.form_data, lines.length);
-    const facts: LoadingFact[] = (plrByPo.get(po.id) ?? []).map((p: any) => ({
-      id: p.id, no: p.loading_record_no || "", containerNo: p.container_number || "", vehicleNo: p.vehicle_no || "", blNumber: p.bl_number || "", createdAt: iso(p.created_at) || "", loadedAt: iso(p.loaded_at),
-      loaded: num(p.loaded_quantity), received: p.received_quantity == null ? null : num(p.received_quantity), damaged: num(p.damaged_quantity), shortage: num(p.shortage_quantity), loadingStatus: p.loading_status || "",
-      receivingWarehouseId: p.receiving_warehouse_id || null, receivingGoodsId: p.receiving_goods_id || null, customsStatus: "not_recorded", customsSource: "none", payload: p.report_payload,
-    }));
+    const facts: LoadingFact[] = (plrByPo.get(po.id) ?? []).map((p: any) => loadingFactFromRow(p));
     const factById = new Map(facts.map((x) => [x.id, x]));
     const lotNameById = new Map<string, string>((plrByPo.get(po.id) ?? []).map((p: any) => [p.id, str(p.lot_name) || str(p.loading_record_no)]));
     const { chunks } = allocateLoadings(lines, facts);

@@ -27,9 +27,25 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { CompanyPicker } from "@/features/companies/components/company-picker";
 import { ShippingLinePicker } from "@/features/shipping/components/shipping-line-picker";
 import { LANE_STATUS_LABEL, allowedNextStatuses, bulkTransferActions, canCreateNewLoading, isGenuineLoadingRow, loadingRowAction, remainingToLoad, type LaneStatus } from "@/lib/purchases/lane-rules";
+import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
+import {
+  parseDestination,
+  parseNumber,
+  remainingOf,
+  storedEntryFields,
+  type LoadingEntryValues,
+  type PanelEntry,
+} from "@/lib/loading/entry-model";
 
 type TransportModeUi = "By Road" | "By Sea" | "By Air" | "By Rail";
 import { ensureLaneForLoading, fetchLaneStates, laneReportHref, type LaneState } from "@/lib/purchases/lane-client";
+
+/** What the New Loading panel stores on an entry (destination, truck). An Edit Entry save carries them through so the old form's PATCH does not wipe them. */
+function panelKeysOf(payload: any): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of ["destination", "truckNo", "truckName", "truckId", "driverMobile"]) if (payload?.[key] != null && payload[key] !== "") out[key] = payload[key];
+  return out;
+}
 function asRecordArray<T = any>(value: unknown): T[] {
   if (Array.isArray(value)) return value.filter(Boolean) as T[];
   if (value && typeof value === "object") {
@@ -316,6 +332,12 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
   const [transportRemarksInput, setTransportRemarksInput] = useState("");
   const [savingNewLoading, setSavingNewLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("");
+  // Only two kinds of message reach the banner: a refusal / validation failure (red) and the "saved" notice of the New Loading panel (green).
+  // Every other loadingMessage write is a legacy untranslated note that was never displayed and stays that way.
+  const [failedMessage, setFailedMessage] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
+  const failLoading = (message: string) => { setLoadingMessage(message); setFailedMessage(message); };
+  const bannerMessage = loadingMessage && (loadingMessage === failedMessage || loadingMessage === savedMessage) ? loadingMessage : "";
   const [expandedPoNos, setExpandedPoNos] = useState<Record<string, boolean>>({});
 
   const togglePoExpand = (poNo: string) => {
@@ -585,6 +607,26 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
     };
   }, [record.purchase_order_id, record.purchase_order_no, record.id, savingNewLoading]);
 
+  // Every non-cancelled loading of THIS bill: what the New Loading panel counts (null until fetched -> the panel uses the history above).
+  const [billRows, setBillRows] = useState<LoadingRecord[] | null>(null);
+  useEffect(() => {
+    if (!showNewLoading || editingLoadingId || !record.purchase_order_no) return;
+    let alive = true;
+    setBillRows(null);
+    void (async () => {
+      try {
+        const res = await fetch(`/api/erp/purchases/loading-records?q=${encodeURIComponent(record.purchase_order_no || "")}&limit=1000`);
+        const data = await res.json();
+        const rows: LoadingRecord[] | null = data?.ok && Array.isArray(data.data?.records) ? data.data.records : null;
+        if (!alive || !rows) return;
+        setBillRows(rows.filter((r) =>
+          isGenuineLoadingRow(r) && r.loading_status !== "cancelled" &&
+          ((record.purchase_order_id && r.purchase_order_id === record.purchase_order_id) || (record.purchase_order_no && r.purchase_order_no === record.purchase_order_no))));
+      } catch { /* keep the history fallback */ }
+    })();
+    return () => { alive = false; };
+  }, [showNewLoading, editingLoadingId, record.purchase_order_id, record.purchase_order_no]);
+
   const itemLoadBalances = useMemo(() => {
     const balances: Record<string, { loaded: number }> = {};
     if (Array.isArray(history)) {
@@ -758,12 +800,12 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
 
   async function saveNewLoading() {
     if (!newQuantity) {
-      setLoadingMessage(tt("plr.enter_qty", "Enter loading quantity first."));
+      failLoading(tt("plr.enter_qty", "Enter loading quantity first."));
       return;
     }
     const replacedQty = editingLoadingId ? Number(history.find((x) => x.id === editingLoadingId)?.report_payload?.loadedQuantity || history.find((x) => x.id === editingLoadingId)?.loadedQuantity || 0) : 0;
     if (totalQuantity > 0 && newQuantity > remainingBeforeEntry + replacedQty + 0.0001) {
-      setLoadingMessage(tt("plr.err_exceeds_remaining", "Loading quantity is more than the quantity still to load.") + ` (${(remainingBeforeEntry + replacedQty).toLocaleString()} ${unitLabel})`);
+      failLoading(tt("plr.err_exceeds_remaining", "Loading quantity is more than the quantity still to load.") + ` (${(remainingBeforeEntry + replacedQty).toLocaleString()} ${unitLabel})`);
       return;
     }
     setSavingNewLoading(true);
@@ -822,6 +864,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
           destinationText: [receivingCountryState, receivingPortState].filter(Boolean).join(" / ") || null,
           lotName: allotName || null,
           reportPayload: {
+            ...panelKeysOf(editingLoadingId ? history.find((x) => x.id === editingLoadingId)?.report_payload : null),
             parties,
             sourceRecordId: record.id,
             sourceLoadingRecordNo: record.loading_record_no,
@@ -870,10 +913,12 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
         })
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.ok) throw new Error(payload.error?.message || payload.error || "Loading entry was not saved.");
+      if (!response.ok || !payload.ok) throw new Error(payload.error?.message || payload.error || tt("lent.err_generic", "The loading could not be recorded. Please try again."));
       
       const totalContainers = Math.max(1, Number(containerCount) || 1);
       setEditingLoadingId(null);
+      // Only Edit Entry saves through this form now: back to the list. (A still-open "new" state would pop the New Loading panel.)
+      setShowNewLoading(false);
       if (currentContainerIndex < totalContainers) {
         resetWeightOverrides();
         const nextIdx = currentContainerIndex + 1;
@@ -925,10 +970,156 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
       window.dispatchEvent(new CustomEvent("erp:purchase-loading-saved"));
       onSaved?.();
     } catch (error) {
-      setLoadingMessage(error instanceof Error ? error.message : "Loading entry was not saved.");
+      failLoading(error instanceof Error ? error.message : tt("lent.err_generic", "The loading could not be recorded. Please try again."));
     } finally {
       setSavingNewLoading(false);
     }
+  }
+
+  // ── New Loading side panel (components/erp/loading-entry-panel.tsx) ──
+  // It counts what the server counts: every non-cancelled loading of THIS bill. The history table above only keeps "loaded" rows of the
+  // latest 150 across ALL bills, so it under-counts once rows are received.
+  const billLoadingRows = billRows ?? history;
+  const rowQuantity = (r: LoadingRecord) => Number(r.loaded_quantity || r.report_payload?.loadedQuantity || r.report_payload?.loadingQuantity || 0);
+  const panelLoaded = billRows ? billRows.reduce((sum, r) => sum + rowQuantity(r), 0) : previousLoadedQuantity;
+  const panelRemaining = remainingOf(totalQuantity, panelLoaded);
+  const goodsLineName = (g: any) => String(g?.itemName || g?.goodsName || g?.item || "").trim();
+  const panelEntries: PanelEntry[] = billLoadingRows.filter((r) => rowQuantity(r) > 0).map((r) => {
+    const status = String(r.loading_status || "");
+    return {
+      id: r.id,
+      truckNo: String(r.vehicle_no || r.report_payload?.truckNo || r.container_number || ""),
+      truckName: r.report_payload?.truckName ? String(r.report_payload.truckName) : undefined,
+      driverName: r.driver_name ? String(r.driver_name) : undefined,
+      loadingDate: String(r.report_payload?.loadingDate || r.loaded_at || "").slice(0, 10),
+      quantity: rowQuantity(r),
+      unit: String(r.report_payload?.qtyName || unitLabel),
+      gross: r.gross_weight != null ? Number(r.gross_weight) : undefined,
+      net: r.net_weight != null ? Number(r.net_weight) : undefined,
+      destination: parseDestination(r.report_payload?.destination),
+      // display-only stock status: the panel maps received / in transit onto the Journal Booking Stock statuses
+      status: status === "dispatched" || status === "partially_received" ? "in_transit" : status,
+      createdAt: r.created_at || undefined,
+    };
+  });
+  const goodsLoadedQuantity = (name: string) => billLoadingRows.reduce((sum, r) => {
+    const lines = asRecordArray<any>(r.report_payload?.goodsEntries).filter((line) => goodsLineName(line) === name);
+    if (lines.length) return sum + lines.reduce((acc, line) => acc + Number(line.quantityNo || line.loadedQuantity || line.loadingQuantity || line.quantity || 0), 0);
+    return String(r.report_payload?.goodsName || "").trim() === name ? sum + rowQuantity(r) : sum;
+  }, 0);
+  // Several goods lines: the quantity cap follows the chosen line, never above what is left on the whole bill.
+  const panelGoodsOptions = goods.length > 1
+    ? goods.map((g: any, index: number) => ({
+        key: String(index),
+        label: goodsLineName(g) || String(index + 1),
+        remaining: Math.min(panelRemaining, remainingOf(Number(g.qtyNo || g.quantity || 0), goodsLoadedQuantity(goodsLineName(g)))),
+      }))
+    : undefined;
+  // Gross/net pre-fill: this goods line's own per-unit weights (never the whole-contract weight). Several lines -> left blank, not estimated.
+  const billTotalWeights = goods.length > 1 || !(totalQuantity > 0)
+    ? null
+    : loadingWeights(totalQuantity, loadingWeightProfile(goods, form, goodsLineName(goods[0]) || String(form.goodsName || "")));
+  const panelBillWeights = billTotalWeights && (billTotalWeights.gross != null || billTotalWeights.net != null)
+    ? { gross: billTotalWeights.gross ?? 0, net: billTotalWeights.net ?? 0 }
+    : undefined;
+
+  /** New Loading panel -> the existing POST /api/erp/purchases/loading-records (its own approval/payment gates, remaining cap and row lock stay in force). */
+  async function submitPanelLoading(values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> {
+    const qty = parseNumber(values.quantity);
+    const gross = parseNumber(values.grossWeight);
+    const net = parseNumber(values.netWeight);
+    const extra = storedEntryFields(values);
+    const exp = extra.destination.kind === "export" ? extra.destination.export : undefined;
+    const f: Record<string, string> = exp?.fields ?? {};
+    const goodsLine = goods[Number(values.goodsKey ?? 0)] ?? goods[0] ?? {};
+    const goodsLabel = goodsLineName(goodsLine) || String(form.goodsName || "");
+    const lineUnit = String(goodsLine.qtyName || goodsLine.unit || unitLabel);
+    const transportModeOf: Record<string, TransportModeUi> = { sea: "By Sea", road: "By Road", train: "By Rail", air: "By Air" };
+    const fromPlace = f.portOfLoading || f.fromStation || f.fromAirport || "";
+    const toPlace = f.portOfUnloading || f.toStation || f.toAirport || "";
+    const billLoadingPort = loadingPort !== "-" ? loadingPort : "";
+    const billReceivingPort = receivingPort !== "-" ? receivingPort : "";
+    const containerNo = (exp?.mode === "sea" && f.containerNo) || values.truckNo;
+    try {
+      const response = await fetch("/api/erp/purchases/loading-records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          countryId: record.country_id ?? null,
+          countryBranchId: record.country_branch_id ?? null,
+          cityBranchId: record.city_branch_id ?? null,
+          purchaseOrderId: record.purchase_order_id ?? null,
+          purchaseOrderNo: record.purchase_order_no ?? null,
+          containerNumber: containerNo,
+          containerType: exp?.mode === "sea" ? (record.container_type || null) : null,
+          loadingStatus: "loaded",
+          loadedAt: new Date(values.loadingDate).toISOString(),
+          loadingLocation: fromPlace || billLoadingPort || null,
+          receivingLocation: toPlace || billReceivingPort || null,
+          shipmentStatus: remainingOf(totalQuantity, panelLoaded + qty) > 0 ? "partial_loaded" : "fully_loaded",
+          carrierName: f.vesselVoyage || f.flightNo || record.carrier_name || null,
+          remarks: values.remarks || null,
+          loadedContainers: 1,
+          loadedQuantity: qty,
+          transportMode: exp ? transportModeOf[exp.mode] : "By Road",
+          vehicleNo: values.truckNo,
+          truckId: extra.truckId ?? null,
+          truckName: extra.truckName ?? null,
+          driverName: values.driverName || null,
+          driverMobile: extra.driverMobile ?? null,
+          transportReference: f.gatePassNo || null,
+          // Operational cargo data only — never a currency, rate or amount.
+          blNumber: f.blNo || null,
+          grossWeight: Number.isFinite(gross) ? gross : undefined,
+          netWeight: Number.isFinite(net) ? net : undefined,
+          tareWeight: Number.isFinite(gross) && Number.isFinite(net) && gross >= net ? Math.round((gross - net) * 100) / 100 : undefined,
+          sealNumber: f.sealNo || null,
+          vesselName: exp?.mode === "sea" ? (f.vesselVoyage || null) : null,
+          awbNumber: f.awbNo || null,
+          flightDetails: f.flightNo || null,
+          railReference: [f.wagonNo, f.trainNo].filter(Boolean).join(" / ") || null,
+          originText: [loadingCountryState, fromPlace || loadingPortState].filter(Boolean).join(" / ") || null,
+          destinationText: [f.destinationCountry || receivingCountryState, toPlace || receivingPortState].filter(Boolean).join(" / ") || null,
+          lotName: goodsLine.allotName || null,
+          // The server re-validates this with the shared model (validateDestination) and stores the sanitised copy in report_payload.
+          destination: extra.destination,
+          reportPayload: {
+            sourceRecordId: record.id,
+            sourceLoadingRecordNo: record.loading_record_no,
+            entryCount: 1,
+            action: "new_loading_entry",
+            truckNo: values.truckNo,
+            loadedQuantity: qty,
+            loadingQuantity: qty,
+            runningLoadedQuantity: panelLoaded + qty,
+            balanceQuantity: remainingOf(totalQuantity, panelLoaded + qty),
+            loadingDate: values.loadingDate,
+            goodsName: goodsLabel,
+            qtyName: lineUnit,
+            quantityNo: qty,
+            grossWeight: Number.isFinite(gross) ? gross : undefined,
+            netWeight: Number.isFinite(net) ? net : undefined,
+            blNumber: f.blNo || "",
+            containerNumber: containerNo,
+            sealNumber: f.sealNo || "",
+            goodsEntries: [{ goodsName: goodsLabel, quantityNo: qty, qtyName: lineUnit, allotName: goodsLine.allotName || undefined }],
+          },
+        }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.ok) {
+        const refusal = typeof json.error === "string" ? json.error : json.error?.message;
+        return { ok: false, error: refusal || tt("lent.err_generic", "The loading could not be recorded. Please try again.") };
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : tt("lent.err_generic", "The loading could not be recorded. Please try again.") };
+    }
+    const savedNotice = `${tt("plr.saved_loading", "Saved Loading")} ${record.purchase_order_no || ""}`.trim();
+    setLoadingMessage(savedNotice);
+    setSavedMessage(savedNotice);
+    window.dispatchEvent(new CustomEvent("erp:purchase-loading-saved"));
+    onSaved?.();
+    return { ok: true };
   }
 
   return (
@@ -1035,9 +1226,38 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 md:p-6 w-full">
+        {bannerMessage ? (
+          <p
+            role="status"
+            data-testid="ld-message"
+            className={cn("mb-4 rounded-lg border px-3 py-2 text-xs font-semibold", bannerMessage === failedMessage
+              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300")}
+          >
+            {bannerMessage}
+          </p>
+        ) : null}
         <div id="loading-record-detail-sheet" className="w-full space-y-6">
-          <div className={cn("grid gap-6 items-start w-full", showNewLoading ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
-            {showNewLoading && (
+          <div className={cn("grid gap-6 items-start w-full", (showNewLoading && editingLoadingId) ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
+            {showNewLoading && !editingLoadingId && (
+              <LoadingEntryPanel
+                open
+                onClose={() => setShowNewLoading(false)}
+                lang={activeLang}
+                header={{
+                  billNo: poRow.purchase_order_no || record.purchase_order_no || record.loading_record_no || "",
+                  goodsName: goods.map(goodsLineName).filter(Boolean).join(", ") || String(form.goodsName || ""),
+                  unit: unitLabel,
+                }}
+                booked={totalQuantity}
+                loaded={panelLoaded}
+                entries={panelEntries}
+                billWeights={panelBillWeights}
+                goodsOptions={panelGoodsOptions}
+                onSubmit={submitPanelLoading}
+              />
+            )}
+            {showNewLoading && editingLoadingId && (
               <div className="flex flex-col gap-4 animate-in slide-in-from-left-4 fade-in duration-300">
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
                   <div className="mb-4 flex flex-col gap-2">
@@ -2201,7 +2421,7 @@ const containerTypes = ["20 FT", "40 FT", "20 FT Reefer", "40 FT Reefer", "Non R
  * inventory system (see POST .../loading-records/[id]/receive) — no parallel stock system.
  * Supports partial receiving: can be opened again on the same record until fully received.
  */
-function ReceivingModal({ record, onClose, onReceived }: { record: LoadingRecord; onClose: () => void; onReceived?: () => void }) {
+export function ReceivingModal({ record, onClose, onReceived }: { record: LoadingRecord; onClose: () => void; onReceived?: () => void }) {
   const activeLang = useActiveLanguage();
   const tt = buildTt(activeLang);
   const th = (key: string) => translateHeader(activeLang, key);
@@ -2212,7 +2432,8 @@ function ReceivingModal({ record, onClose, onReceived }: { record: LoadingRecord
   const remainingToReceive = Math.max(0, loadedQuantity - alreadyReceived);
 
   const [warehouses, setWarehouses] = useState<Array<{ id: string; warehouse_name: string; warehouse_code: string }>>([]);
-  const [warehouseId, setWarehouseId] = useState("");
+  // The warehouse planned in the New Loading panel is only PRE-SELECTED here (display); stock reaches a warehouse only when this form posts the receipt.
+  const [warehouseId, setWarehouseId] = useState(() => parseDestination(record.report_payload?.destination)?.warehouse?.id ?? "");
   const [receivedQuantity, setReceivedQuantity] = useState(String(remainingToReceive || ""));
   const [unitCost, setUnitCost] = useState("");
   const [remarks, setRemarks] = useState("");
@@ -2225,7 +2446,11 @@ function ReceivingModal({ record, onClose, onReceived }: { record: LoadingRecord
       try {
         const res = await fetch("/api/erp/master-data/warehouses");
         const data = await res.json();
-        if (!cancelled) setWarehouses(Array.isArray(data.warehouses) ? data.warehouses : []);
+        const list: Array<{ id: string; warehouse_name: string; warehouse_code: string }> = Array.isArray(data.warehouses) ? data.warehouses : [];
+        if (cancelled) return;
+        setWarehouses(list);
+        // a planned warehouse that is no longer in the master is not carried into the receipt
+        setWarehouseId((current) => (current && !list.some((w) => w.id === current) ? "" : current));
       } catch { /* non-fatal — user can still see the error if they try to submit without one */ }
     })();
     return () => { cancelled = true; };

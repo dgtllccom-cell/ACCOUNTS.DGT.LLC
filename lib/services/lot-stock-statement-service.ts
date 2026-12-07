@@ -14,7 +14,7 @@ import {
   type UnitQty,
 } from "@/lib/stock/ps-journal-model";
 import { loadCanonicalPsStockChunks } from "@/lib/services/ps-stock-journal-service";
-import { loadSaleInvoiceTypes } from "@/app/api/erp/settings/sale-invoice-types/route";
+import { loadSaleInvoiceTypes } from "@/lib/services/sale-invoice-types";
 import type { LoadingSlipData } from "@/components/reports/loading-slip-viewer";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

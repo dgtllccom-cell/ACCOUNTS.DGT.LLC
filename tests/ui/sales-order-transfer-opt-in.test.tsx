@@ -52,6 +52,18 @@ describe("Sales Transfer is an opt-in lane on the existing register", () => {
     expect(screen.queryByRole("button", { name: "View" })).toBeNull();
   });
 
+  it("uses the existing scoped sales list and shows only the requested invoice source", async () => {
+    apiGet.mockResolvedValue({ salesOrders: [posted, {
+      ...posted, id: "order-local", sales_order_no: "LS-0043",
+      form_data: { form: { saleSource: "local" } },
+    }] });
+    render(<SalesOrderManagementDashboard templateSource="local" />);
+    expect(await screen.findByText("LS-0043")).toBeTruthy();
+    expect(screen.queryByText("SB-0042")).toBeNull();
+    expect(apiGet).toHaveBeenCalledWith("/api/erp/sales/orders?");
+    expect(screen.getByTitle("Invoice Templates")).toBeTruthy();
+  });
+
   it("adds a review action on an unposted completed booking without changing its default lane", async () => {
     apiGet.mockResolvedValue({ salesOrders: [{ ...posted, ledger_posting_status: "draft" }] });
     render(<SalesOrderManagementDashboard />);

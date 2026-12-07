@@ -18,6 +18,8 @@ import { FileSpreadsheet, BookOpen, Globe, Download, ChevronDown, RotateCcw, Sea
 export interface SourceFilteredTableProps {
   sourceFilter: "all" | "purchase_booking" | "local_purchase";
   onSourceChange: (source: "all" | "purchase_booking" | "local_purchase") => void;
+  /** Daily Payment Entry option page: the source is fixed by the menu, so the All / Booking / Local pills are hidden. */
+  sourceLocked?: boolean;
   rows: any[];
   counts: { all: number; booking: number; local: number };
   lang: LanguageCode;
@@ -37,6 +39,7 @@ export interface SourceFilteredTableProps {
 export function SourceFilteredTable({
   sourceFilter,
   onSourceChange,
+  sourceLocked = false,
   rows,
   counts,
   lang,
@@ -1057,7 +1060,7 @@ export function SourceFilteredTable({
       : (sourceFilter === "all" ? generalRows.length === 0 : rows.length === 0);
 
   return (
-    <div dir={invoiceLabels.dir} className="mx-2 sm:mx-6 mb-6 min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+    <div dir={invoiceLabels.dir} data-testid="payment-register" className="dgt-pay-register mx-2 sm:mx-6 mb-6 min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
       {/* ── Blue Selector Bar Matching Design ── */}
       {activeMode === "advance" ? (
         <>
@@ -1111,7 +1114,7 @@ export function SourceFilteredTable({
             <span className="text-base font-black tracking-wide">
               Remaining Payment Records
             </span>
-            <div className="inline-flex rounded-lg bg-blue-900/60 p-1 border border-blue-400/30 ml-2">
+            {!sourceLocked && <div className="inline-flex rounded-lg bg-blue-900/60 p-1 border border-blue-400/30 ml-2">
               <button
                 type="button"
                 onClick={() => onSourceChange("all")}
@@ -1148,7 +1151,7 @@ export function SourceFilteredTable({
               >
                 Local Purchase ({activeCounts.local})
               </button>
-            </div>
+            </div>}
           </div>
 
           {/* Right: Show: [All Branches v] */}
@@ -1179,7 +1182,7 @@ export function SourceFilteredTable({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          {!sourceLocked && <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-blue-100">Source:</span>
             <div className="inline-flex rounded-lg bg-blue-900/60 p-1 border border-blue-400/30">
               <button
@@ -1219,7 +1222,7 @@ export function SourceFilteredTable({
                 Local Purchase ({activeCounts.local})
               </button>
             </div>
-          </div>
+          </div>}
         </div>
       )}
 

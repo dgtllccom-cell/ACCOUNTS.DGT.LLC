@@ -10,6 +10,15 @@
  */
 
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
+import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
+import {
+  destinationReference,
+  parseDestination,
+  storedEntryFields,
+  type LoadingEntryValues,
+  type PanelEntry,
+} from "@/lib/loading/entry-model";
+import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -45,6 +54,8 @@ import {
   CheckSquare,
   Square,
   ChevronRight,
+  Pencil,
+  Plus,
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
@@ -76,7 +87,7 @@ function formatDisplayDateTime(raw: unknown): string {
   const d = new Date(String(raw));
   if (Number.isNaN(d.getTime())) return String(raw);
   const datePart = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  const timePart = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const timePart = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" });
   return `${datePart} ${timePart}`;
 }
 
@@ -354,6 +365,11 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
 
   // Right-side "Transfer to" panel state
   const [warehouseAction, setWarehouseAction] = useState<WarehouseHistoryAction | null>(null);
+  // Shared Loading Entry Side Panel state (for adding or editing a loading entry in-place)
+  const [loadingPanelOpen, setLoadingPanelOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<Json | null>(null);
+  const [loadingPanelBusy, setLoadingPanelBusy] = useState(false);
+  const [historyTab, setHistoryTab] = useState<"loading" | "transfers" | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -555,6 +571,120 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const isPaid = remainingAmt <= 0.005 && finalCost > 0;
   const isPartial = !isPaid && paidAmt > 0;
   const advancePercent = finalCost > 0 ? Number(purchase.advanceAmount ?? 0) / finalCost * 100 : 0;
+
+  const loadingStats = localPurchaseLoadingStats({
+    ...purchase,
+    numbers: purchase?.numbers ?? totals.qty,
+    loading_details: purchase?.loadingDetails,
+  });
+  const visibleHistory = historyTab ?? (loadingStats.entries.length || !transfers.length ? "loading" : "transfers");
+
+  const describeEntryDestination = (entry: Json) => {
+    const destObj = parseDestination(entry?.destination);
+    if (!destObj) return String(entry?.transportDetails || entry?.route || "—");
+    if (destObj.kind === "warehouse") {
+      return [
+        s.tGlobal("lent.to_warehouse", "To warehouse"),
+        destObj.warehouse?.name,
+        destObj.warehouse?.mobile,
+      ].filter(Boolean).join(" · ");
+    }
+    if (destObj.kind === "shift") {
+      return [
+        s.tGlobal("lent.shifted_to", "Shifted to"),
+        destObj.shift?.toTruckNo,
+        destObj.shift?.toTruckName ? `(${destObj.shift.toTruckName})` : "",
+        destObj.shift?.toDriverMobile,
+      ].filter(Boolean).join(" · ");
+    }
+    const ref = destinationReference(destObj);
+    const modeKey = destObj.export?.mode ? `lent.mode_${destObj.export.mode}` : "lent.dest_export";
+    return [s.tGlobal(modeKey, destObj.export?.mode || "Export"), ref].filter(Boolean).join(" · ");
+  };
+
+  const entryDefaults = (entry: Json | null): Partial<LoadingEntryValues> => {
+    if (!entry) {
+      return {
+        warehouseId: String(purchase?.warehouseId || ""),
+        warehouseName: String(purchase?.warehouseName || ""),
+      };
+    }
+    const destObj = parseDestination(entry.destination);
+    return {
+      truckId: entry.truckId ? String(entry.truckId) : "",
+      truckNo: String(entry.truckNo || ""),
+      truckName: String(entry.truckName || ""),
+      driverName: String(entry.driverName || ""),
+      driverMobile: String(entry.driverMobile || entry.driverPhone || ""),
+      loadingDate: String(entry.loadingDate || "").slice(0, 10),
+      quantity: String(entry.loadedQuantity ?? ""),
+      grossWeight: entry.grossWeight != null ? String(entry.grossWeight) : "",
+      netWeight: entry.netWeight != null ? String(entry.netWeight) : "",
+      remarks: String(entry.remarks || ""),
+      ...(destObj?.kind ? { destinationKind: destObj.kind } : {}),
+      ...(destObj?.kind === "warehouse"
+        ? {
+            warehouseId: String(destObj.warehouse?.id || ""),
+            warehouseName: String(destObj.warehouse?.name || ""),
+            warehouseMobile: String(destObj.warehouse?.mobile || ""),
+            warehouseOther: Boolean(destObj.warehouse?.other),
+          }
+        : {}),
+      ...(destObj?.kind === "shift"
+        ? {
+            shiftToTruckNo: String(destObj.shift?.toTruckNo || ""),
+            shiftToTruckName: String(destObj.shift?.toTruckName || ""),
+            shiftToDriverMobile: String(destObj.shift?.toDriverMobile || ""),
+            shiftDate: String(destObj.shift?.date || ""),
+          }
+        : {}),
+      ...(destObj?.kind === "export"
+        ? {
+            exportMode: destObj.export?.mode ?? "sea",
+            exportFields: { ...(destObj.export?.fields ?? {}) },
+          }
+        : {}),
+    };
+  };
+
+  const submitLoadingPanelEntry = async (values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const numQty = Number(values.quantity);
+    if (!Number.isFinite(numQty) || numQty <= 0) {
+      return { ok: false, error: s.tGlobal("lent.err_number", "Enter a valid number.") };
+    }
+    const bookedQty = Number(loadingStats.booked || 0);
+    const propGross = bookedQty > 0 ? (numQty / bookedQty) * Number(purchase?.totalGrossWeight || totals.gross || 0) : 0;
+    const propNet = bookedQty > 0 ? (numQty / bookedQty) * Number(purchase?.netWeight || totals.net || 0) : 0;
+    setLoadingPanelBusy(true);
+    try {
+      const res = await api("POST", "/api/erp/purchases/local-purchase/destination-stage", {
+        purchaseId,
+        stage: "loading",
+        loadingEntry: {
+          ...(editingEntry?.id ? { entryId: String(editingEntry.id) } : {}),
+          loadingDate: values.loadingDate,
+          truckNo: values.truckNo,
+          driverName: values.driverName,
+          loadedQuantity: numQty,
+          grossWeight: values.grossWeight ? Number(values.grossWeight) : propGross,
+          netWeight: values.netWeight ? Number(values.netWeight) : propNet,
+          remarks: values.remarks,
+          ...storedEntryFields(values),
+        },
+      });
+      if (!res.ok) {
+        return { ok: false, error: res.error || s.tGlobal("lent.err_generic", "The loading could not be recorded. Please try again.") };
+      }
+      setLoadingPanelOpen(false);
+      setEditingEntry(null);
+      setHistoryTab("loading");
+      setToast({ kind: "ok", text: s.tGlobal("sld.saved", "Loading saved") });
+      await load();
+      return { ok: true };
+    } finally {
+      setLoadingPanelBusy(false);
+    }
+  };
 
   return (
     <div
@@ -794,8 +924,8 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
           </section>
         ) : null}
 
-        {/* Main 2-Column Content Grid */}
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        {/* Main Single-Column Content */}
+        <div className="space-y-3.5">
           {/* LEFT COLUMN: Tab Navigation & Details */}
           <div className="space-y-3.5">
             {/* 5-Tab Navigation Bar */}
@@ -1213,93 +1343,195 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
           />
         </div>
 
-        {/* Bottom Full-Width Section: Transfer History */}
+        {/* Loading details and posted stock movements have distinct histories. */}
         <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-          <div className="flex items-center gap-2 border-b border-slate-200 bg-gradient-to-r from-[#e8f0fe] via-[#f1f5f9] to-white px-4 py-2.5">
-            <Clock className="h-4 w-4 text-[#1e4b8f]" />
-            <h2 className="text-sm font-black text-[#0f2942]">{s.t("sec_transfer_history", "Transfer History")}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-[#e8f0fe] via-[#f1f5f9] to-white px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={visibleHistory === "loading"}
+                onClick={() => setHistoryTab("loading")}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 aria-pressed:border-blue-600 aria-pressed:text-blue-800"
+              >
+                <Truck className="h-4 w-4" />
+                {s.tGlobal("nav.purchase_loading_records", "Purchase Loading Records")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={visibleHistory === "transfers"}
+                onClick={() => setHistoryTab("transfers")}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 aria-pressed:border-blue-600 aria-pressed:text-blue-800"
+              >
+                <Clock className="h-4 w-4" />
+                {s.t("sec_transfer_history", "Transfer History")}
+              </button>
+            </div>
+            {visibleHistory === "loading" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">
+                  {qtyFmt(loadingStats.loaded)} / {qtyFmt(loadingStats.booked)} {purchase?.quantityName || ""} · {s.tGlobal("lent.remaining", "remaining")}: {qtyFmt(loadingStats.remaining)}
+                </span>
+                {loadingStats.remaining > 0 ? (
+                  <button
+                    type="button"
+                    data-testid="gtj-add-loading-btn"
+                    onClick={() => { setEditingEntry(null); setLoadingPanelOpen(true); }}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#1e4b8f] px-3 text-xs font-bold text-white shadow-2xs hover:bg-[#153668]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {s.tGlobal("lent.title", "New Loading Entry")}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700">
-                  <th className="px-3 py-2.5 text-center">#</th>
-                  <th className="px-3 py-2.5 text-start">{s.t("col_transfer_no", "Transfer No")}</th>
-                  <th className="px-3 py-2.5 text-start">{s.t("th_transfer_date", "Transfer Date")}</th>
-                  <th className="px-3 py-2.5 text-start">{s.t("th_from", "From")}</th>
-                  <th className="px-3 py-2.5 text-start">{s.t("th_to_branch_user", "To (Branch/User)")}</th>
-                  <th className="px-3 py-2.5 text-start">{s.t("th_transfer_type", "Transfer Type")}</th>
-                  <th className="px-3 py-2.5 text-end">{s.t("th_qty", "Qty")}</th>
-                  <th className="px-3 py-2.5 text-end">{s.t("th_net_wt_kg", "Net Wt (Kg)")}</th>
-                  <th className="px-3 py-2.5 text-center">{s.t("th_status", "Status")}</th>
-                  <th className="px-3 py-2.5 text-start">{s.t("th_note", "Note")}</th>
-                  <th className="px-3 py-2.5 text-start">{s.t("th_by", "By")}</th>
-                  <th className="px-3 py-2.5 text-center">⋮</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {transfers.length > 0 ? (
-                  transfers.map((t, idx) => {
-                    const lot = lotById.get(t.lot_id);
-                    const sale = (data?.sales as Json[] | undefined)?.find((x) => x.id === t.sales_order_id);
-                    const destText =
-                      t.purpose === "third_party_warehouse"
-                        ? `${t.provider_name} — ${t.provider_city}`
-                        : t.dest_warehouse_name
-                        ? [t.dest_warehouse_name, t.dest_warehouse_code ? `(${t.dest_warehouse_code})` : ""].filter(Boolean).join(" ")
-                        : sale
-                        ? `${sale.sales_order_no} · ${sale.customer_name ?? ""}`
-                        : "—";
-                    const typeText = warehouseTransferIntentLabel(s, t) ?? purposeLabel(t.purpose);
-                    const proportionalNet = Number(lot?.qty_purchased) > 0 && lot?.net_weight_kg != null
-                      ? Number(lot.net_weight_kg) * Number(t.qty) / Number(lot.qty_purchased)
-                      : null;
-                    return (
-                      <tr key={t.id} className="hover:bg-slate-50/80">
-                        <td className="px-3 py-2.5 text-center font-bold text-slate-700">{idx + 1}</td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-semibold">{t.transfer_no || "—"}</td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-800">
-                          {formatDisplayDateTime(t.created_at)}
-                        </td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-800">
-                          {t.source_warehouse_name || t.source_location_label || voucherNo}
-                          {(t.source_warehouse_name || t.source_location_label) && <small className="block text-slate-500">{voucherNo}</small>}
-                        </td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-800">{destText}</td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-800">{typeText}</td>
-                        <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
-                          {qtyFmt(t.qty)}
-                        </td>
-                        <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
-                          {proportionalNet != null && Number.isFinite(proportionalNet) ? fmt(proportionalNet) : "—"}
-                        </td>
-                        <td className="px-3 py-2.5 text-center">
-                          <StatusPill s={s} status={t.status} />
-                        </td>
-                        <td className="px-3 py-2.5 font-medium text-slate-700">
-                          {t.notes || "—"}
-                          {t.cancel_reason && <small className="block text-slate-500">{t.cancel_reason}</small>}
-                        </td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-800">{t.created_by_name || "—"}</td>
-                        <td className="px-3 py-2.5 text-center">
-                          <WarehouseHistoryMenu s={s} transfer={t}
-                            canReverse={data.canApproveWarehouseCorrections === true}
-                            canReceive={data.canReceiveWarehouseTransfers === true}
-                            onOpen={setWarehouseAction} />
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={13} className="px-3 py-5 text-center text-slate-500">
-                      {s.t("no_results", "No matching records.")}
-                    </td>
+            {visibleHistory === "loading" ? (
+              loadingStats.entries.length > 0 ? (
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700">
+                      <th className="px-3 py-2.5 text-center">#</th>
+                      <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_loading_date", "Loading date")}</th>
+                      <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_truck_no", "Truck number")}</th>
+                      <th className="px-3 py-2.5 text-start">{s.t("col_destination", "Destination")}</th>
+                      <th className="px-3 py-2.5 text-end">{s.t("th_qty", "Qty")}</th>
+                      <th className="px-3 py-2.5 text-end">{s.t("th_net_wt_kg", "Net Wt (Kg)")}</th>
+                      <th className="px-3 py-2.5 text-center">{s.t("th_status", "Status")}</th>
+                      <th className="px-3 py-2.5 text-start">{s.t("th_note", "Note")}</th>
+                      <th className="px-3 py-2.5 text-center">{s.tGlobal("common.actions", "Actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {loadingStats.entries.map((entry: Json, idx: number) => {
+                      // This planning entry cannot prove receipt, warehouse availability, or dispatch.
+                      const statusLabel = s.tGlobal("lent.st_loaded", "Loaded");
+                      return (
+                        <tr key={String(entry?.id || idx)} className="hover:bg-slate-50/80">
+                          <td className="px-3 py-2.5 text-center font-bold text-slate-700">{entry?.entryNo ?? idx + 1}</td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-800">{formatDisplayDate(entry?.loadingDate || entry?.createdAt)}</td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-800">
+                            <div>{entry?.truckNo || "—"}</div>
+                            {(entry?.truckName || entry?.driverName) ? (
+                              <div className="text-[11px] font-medium text-slate-500">
+                                {[entry?.truckName, entry?.driverName].filter(Boolean).join(" · ")}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-800">{describeEntryDestination(entry)}</td>
+                          <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                            {qtyFmt(entry?.loadedQuantity)} {entry?.quantityName || purchase?.quantityName || ""}
+                          </td>
+                          <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                            {entry?.netWeight == null ? "—" : fmt(entry.netWeight)}
+                          </td>
+                          <td className="px-3 py-2.5 text-center">
+                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                              {statusLabel}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 font-medium text-slate-700">{entry?.remarks || "—"}</td>
+                          <td className="px-3 py-2.5 text-center">
+                            {String(entry?.id ?? "").trim() ? <button
+                              type="button"
+                              data-testid="gtj-edit-loading-btn"
+                              onClick={() => { setEditingEntry(entry); setLoadingPanelOpen(true); }}
+                              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              {s.tGlobal("common.edit", "Edit")}
+                            </button> : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="px-3 py-5 text-center text-xs text-slate-500">{s.tGlobal("lent.no_entries", "No loading entries yet.")}</p>
+              )
+            ) : (
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700">
+                    <th className="px-3 py-2.5 text-center">#</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("col_transfer_no", "Transfer No")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("th_transfer_date", "Transfer Date")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("th_from", "From")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("th_to_branch_user", "To (Branch/User)")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("th_transfer_type", "Transfer Type")}</th>
+                    <th className="px-3 py-2.5 text-end">{s.t("th_qty", "Qty")}</th>
+                    <th className="px-3 py-2.5 text-end">{s.t("th_net_wt_kg", "Net Wt (Kg)")}</th>
+                    <th className="px-3 py-2.5 text-center">{s.t("th_status", "Status")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("th_note", "Note")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("th_by", "By")}</th>
+                    <th className="px-3 py-2.5 text-center">⋮</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {transfers.length > 0 ? (
+                    transfers.map((t, idx) => {
+                      const lot = lotById.get(t.lot_id);
+                      const sale = (data?.sales as Json[] | undefined)?.find((x) => x.id === t.sales_order_id);
+                      const destText =
+                        t.purpose === "third_party_warehouse"
+                          ? `${t.provider_name} — ${t.provider_city}`
+                          : t.dest_warehouse_name
+                          ? [t.dest_warehouse_name, t.dest_warehouse_code ? `(${t.dest_warehouse_code})` : ""].filter(Boolean).join(" ")
+                          : sale
+                          ? `${sale.sales_order_no} · ${sale.customer_name ?? ""}`
+                          : "—";
+                      const typeText = warehouseTransferIntentLabel(s, t) ?? purposeLabel(t.purpose);
+                      const proportionalNet = Number(lot?.qty_purchased) > 0 && lot?.net_weight_kg != null
+                        ? Number(lot.net_weight_kg) * Number(t.qty) / Number(lot.qty_purchased)
+                        : null;
+                      return (
+                        <tr key={t.id} className="hover:bg-slate-50/80">
+                          <td className="px-3 py-2.5 text-center font-bold text-slate-700">{idx + 1}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5 font-semibold">{t.transfer_no || "—"}</td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-800">
+                            {formatDisplayDateTime(t.created_at)}
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-800">
+                            {t.source_warehouse_name || t.source_location_label || voucherNo}
+                            {(t.source_warehouse_name || t.source_location_label) && <small className="block text-slate-500">{voucherNo}</small>}
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-800">{destText}</td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-800">{typeText}</td>
+                          <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                            {qtyFmt(t.qty)} {lot?.unit_name ?? ""}
+                          </td>
+                          <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                            {proportionalNet != null && Number.isFinite(proportionalNet) ? fmt(proportionalNet) : "—"}
+                          </td>
+                          <td className="px-3 py-2.5 text-center">
+                            <StatusPill s={s} status={t.status} />
+                          </td>
+                          <td className="px-3 py-2.5 font-medium text-slate-700">
+                            {t.notes || "—"}
+                            {t.cancel_reason && <small className="block text-slate-500">{t.cancel_reason}</small>}
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-800">{t.created_by_name || "—"}</td>
+                          <td className="px-3 py-2.5 text-center">
+                            <WarehouseHistoryMenu s={s} transfer={t}
+                              canReverse={data.canApproveWarehouseCorrections === true}
+                              canReceive={data.canReceiveWarehouseTransfers === true}
+                              onOpen={setWarehouseAction} />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={12} className="px-3 py-5 text-center text-slate-500">
+                        {s.t("no_results", "No matching records.")}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            )}
           </div>
         </section>
 
@@ -1307,6 +1539,45 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
           s={s} action={warehouseAction} voucherNo={voucherNo} write={api}
           close={() => setWarehouseAction(null)} onDone={finishWarehouseAction}
         /> : null}
+
+        {loadingPanelOpen ? (
+          <LoadingEntryPanel
+            open={true}
+            onClose={() => { setLoadingPanelOpen(false); setEditingEntry(null); }}
+            lang={s.lang}
+            header={{
+              billNo: voucherNo,
+              goodsName: String(purchase?.goods || ""),
+              unit: String(purchase?.quantityName || ""),
+            }}
+            booked={loadingStats.booked}
+            loaded={editingEntry ? Math.max(0, loadingStats.loaded - Number(editingEntry.loadedQuantity || 0)) : loadingStats.loaded}
+            entries={loadingStats.entries.map((e: Json, idx): PanelEntry => {
+              const destObj = parseDestination(e?.destination);
+              return {
+                id: String(e.id || e.loadingNumber || `legacy-${idx}`),
+                truckNo: String(e.truckNo || ""),
+                truckName: e.truckName ? String(e.truckName) : undefined,
+                driverName: e.driverName ? String(e.driverName) : undefined,
+                loadingDate: String(e.loadingDate || ""),
+                quantity: Number(e.loadedQuantity || 0),
+                unit: String(e.quantityName || purchase?.quantityName || ""),
+                gross: e.grossWeight != null ? Number(e.grossWeight) : undefined,
+                net: e.netWeight != null ? Number(e.netWeight) : undefined,
+                destination: destObj,
+                status: "loaded",
+                createdAt: e.createdAt ? String(e.createdAt) : undefined,
+              };
+            })}
+            billWeights={{
+              gross: Number(purchase?.totalGrossWeight || totals.gross || 0),
+              net: Number(purchase?.netWeight || totals.net || 0),
+            }}
+            defaults={entryDefaults(editingEntry)}
+            submitting={loadingPanelBusy}
+            onSubmit={submitLoadingPanelEntry}
+          />
+        ) : null}
 
         {/* Purpose Picker Modal */}
         {pick ? (

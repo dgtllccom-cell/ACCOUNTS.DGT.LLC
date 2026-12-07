@@ -90,6 +90,7 @@ import {
   X,
 } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { PAYMENT_AREA_BASE, paymentSourceParam } from "@/lib/journal/payment-options";
 import { t as tUi } from "@/lib/i18n/ui";
 import { SafeSupportAssistant } from "@/components/support/safe-support-assistant";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -203,29 +204,55 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     icon: FileText,
     children: [
       { label: nt("Daily Cash Entry (Roznamcha)"), href: "/dashboard/roznamcha/cash-entry", icon: Wallet, upgraded: true },
+      // Daily Payment Entry — the four Payment Options (lib/journal/payment-options.ts). Same journal pages; `source` fixes the option.
       {
-        key: "sub-purchase-payments",
-        label: nt("Purchase Payments"),
-        icon: Receipt,
+        key: "sub-sales-booking-payments",
+        label: nt("Sales Booking Payment Option"),
+        icon: CircleDollarSign,
         children: [
-          { label: nt("Advance Payment"), href: "/dashboard/journal/purchase-order-payment/advance", icon: Receipt, upgraded: true },
-          { label: nt("Endorsement Payment"), href: "/dashboard/journal/purchase-order-payment/endorsement", icon: FileCheck2 },
-          { label: nt("Credit Payment"), href: "/dashboard/journal/purchase-order-payment/charges", icon: CreditCard },
-          { label: nt("Remaining Payment"), href: "/dashboard/journal/purchase-order-payment/remaining", icon: CreditCard, upgraded: true },
-          { label: nt("Purchase Payment History"), href: "/dashboard/journal/purchase-order-payment/history", icon: Clock },
-          { label: nt("Final Payment"), href: "/dashboard/journal/purchase-order-payment/final", icon: CheckCircle2 },
+          { label: nt("Advance Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/advance?source=booking", icon: CircleDollarSign },
+          { label: nt("Credit Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/credit?source=booking", icon: CircleDollarSign },
+          { label: nt("Remaining Payment / Recovery"), href: "/dashboard/journal/sales-order-payment/remaining?source=booking", icon: CircleDollarSign },
+          { label: nt("Sales Payment History"), href: "/dashboard/journal/sales-order-payment/history?source=booking", icon: Clock },
+          { label: nt("Final Payment"), href: "/dashboard/journal/sales-order-payment/final?source=booking", icon: CheckCircle2 },
         ],
       },
       {
-        key: "sub-sales-payments",
-        label: nt("Sales Payments"),
+        key: "sub-local-sales-payments",
+        label: nt("Local Sales Payment Option"),
         icon: CircleDollarSign,
         children: [
-          { label: nt("Advance Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/advance", icon: CircleDollarSign },
-          { label: nt("Credit Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/charges", icon: CircleDollarSign },
-          { label: nt("Remaining Payment / Recovery"), href: "/dashboard/journal/sales-order-payment/remaining", icon: CircleDollarSign },
-          { label: nt("Sales Payment History"), href: "/dashboard/journal/sales-order-payment/history", icon: Clock },
-          { label: nt("Final Payment"), href: "/dashboard/journal/sales-order-payment/final", icon: CheckCircle2 },
+          { label: nt("Advance Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/advance?source=local", icon: CircleDollarSign },
+          { label: nt("Credit Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/credit?source=local", icon: CircleDollarSign },
+          { label: nt("Remaining Payment / Recovery"), href: "/dashboard/journal/sales-order-payment/remaining?source=local", icon: CircleDollarSign },
+          { label: nt("Sales Payment History"), href: "/dashboard/journal/sales-order-payment/history?source=local", icon: Clock },
+          { label: nt("Final Payment"), href: "/dashboard/journal/sales-order-payment/final?source=local", icon: CheckCircle2 },
+        ],
+      },
+      {
+        key: "sub-purchase-booking-payments",
+        label: nt("Purchase Booking Payment Option"),
+        icon: Receipt,
+        children: [
+          { label: nt("Advance Payment"), href: "/dashboard/journal/purchase-order-payment/advance?source=booking", icon: Receipt, upgraded: true },
+          { label: nt("Endorsement Payment"), href: "/dashboard/journal/purchase-order-payment/endorsement?source=booking", icon: FileCheck2 },
+          { label: nt("Credit Payment"), href: "/dashboard/journal/purchase-order-payment/credit?source=booking", icon: CreditCard },
+          { label: nt("Remaining Payment"), href: "/dashboard/journal/purchase-order-payment/remaining?source=booking", icon: CreditCard, upgraded: true },
+          { label: nt("Purchase Payment History"), href: "/dashboard/journal/purchase-order-payment/history?source=booking", icon: Clock },
+          { label: nt("Final Payment"), href: "/dashboard/journal/purchase-order-payment/final?source=booking", icon: CheckCircle2 },
+        ],
+      },
+      {
+        key: "sub-local-purchase-payments",
+        label: nt("Local Purchase Payment Option"),
+        icon: Receipt,
+        children: [
+          { label: nt("Advance Payment"), href: "/dashboard/journal/purchase-order-payment/advance?source=local", icon: Receipt, upgraded: true },
+          { label: nt("Endorsement Payment"), href: "/dashboard/journal/purchase-order-payment/endorsement?source=local", icon: FileCheck2 },
+          { label: nt("Credit Payment"), href: "/dashboard/journal/purchase-order-payment/credit?source=local", icon: CreditCard },
+          { label: nt("Remaining Payment"), href: "/dashboard/journal/purchase-order-payment/remaining?source=local", icon: CreditCard, upgraded: true },
+          { label: nt("Purchase Payment History"), href: "/dashboard/journal/purchase-order-payment/history?source=local", icon: Clock },
+          { label: nt("Final Payment"), href: "/dashboard/journal/purchase-order-payment/final?source=local", icon: CheckCircle2 },
         ],
       },
       { label: nt("Office Expenses Bill"), href: "/dashboard/roznamcha/expenses-bill", icon: FileSpreadsheet, tone: "red" },
@@ -270,6 +297,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Loading Booking"), href: "/dashboard/purchase/purchase-loading-records", icon: Truck, upgraded: true },
           { label: nt("Confirmed Booking"), href: "/dashboard/purchase/purchase-confirm", icon: CheckCircle2, upgraded: true },
           { label: nt("Confirm Purchase"), href: "/dashboard/purchase/confirm-purchase", icon: CheckCircle2, isNew: true },
+          { label: nt("Invoice Templates"), href: "/dashboard/purchase/purchase-order?templates=1", icon: FileSpreadsheet },
         ],
       },
       {
@@ -282,6 +310,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Local Purchase Payment Transfer"), href: "/dashboard/purchase/local-purchase-transfer-payment", icon: ArrowRightLeft, upgraded: true },
           { label: nt("Local Purchase Loading"), href: "/dashboard/purchase/local-purchase-loading", icon: Truck, upgraded: true },
           { label: nt("Local Purchase Journal Report"), href: "/dashboard/purchase/local-purchase-journal-report", icon: FileBarChart },
+          { label: nt("Invoice Templates"), href: "/dashboard/purchase/local-purchase?templates=1", icon: FileSpreadsheet },
         ],
       },
       {
@@ -302,6 +331,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Sales Loading"), href: "/dashboard/sales/sales-loading", icon: Truck },
           { label: nt("Confirmed Sales Orders"), href: "/dashboard/sales/sales-confirm", icon: CheckSquare },
           { label: nt("Sales Booking Journal Report"), href: "/dashboard/sales/sales-booking-journal-report", icon: FileBarChart },
+          { label: nt("Invoice Templates"), href: "/dashboard/sales/sales-order?templates=1", icon: FileSpreadsheet },
         ],
       },
       {
@@ -313,6 +343,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Local Sales Transfer Payment"), href: LOCAL_SALES_TRANSFER_REGISTER_HREF, icon: ArrowRightLeft },
           { label: nt("Local Sales Loading"), href: LOCAL_SALES_LOADING_HREF, icon: Truck },
           { label: nt("Sales Order & Payment Transfer"), href: "/dashboard/sales/sales-order", icon: Receipt },
+          { label: nt("Invoice Templates"), href: "/dashboard/sales/sales-order?templates=1&source=local", icon: FileSpreadsheet },
         ],
       },
       {
@@ -612,7 +643,8 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     label: nt("Invoice & Templates"),
     icon: FileText,
     children: [
-      { label: nt("Invoice Templates"), href: "/dashboard/roznamcha/reports/invoice", icon: FileSpreadsheet },
+      { label: nt("Invoices"), href: "/dashboard/roznamcha/reports/invoice", icon: FileSpreadsheet },
+      { label: nt("Print Templates"), href: "/dashboard/print-reports", icon: FileText },
     ],
   },
   {
@@ -743,6 +775,9 @@ function UpgradedMark({ lang, dotOnly = false }: { lang?: string; dotOnly?: bool
 }
 
 /* ---------------- Helper to check path matches ---------------- */
+const isPaymentJournalPath = (path: string) =>
+  path.startsWith(PAYMENT_AREA_BASE.sales + "/") || path.startsWith(PAYMENT_AREA_BASE.purchase + "/");
+
 function isPathActive(href: string | undefined, currentPath: string): boolean {
   if (!href) return false;
   const cleanHref = href.split("?")[0].replace(/\/$/, "");
@@ -750,11 +785,21 @@ function isPathActive(href: string | undefined, currentPath: string): boolean {
   // The opt-in transfer register and legacy Sales Order Management share a
   // pathname, but only one may be highlighted, including from their reports.
   const matched = (cleanPath === cleanHref || cleanPath.startsWith(cleanHref + "/"));
+  const linkTemplates = new URLSearchParams(href.split("?")[1]);
+  const currentTemplates = new URLSearchParams(currentPath.split("?")[1]);
+  if (cleanPath === cleanHref && (linkTemplates.has("templates") || currentTemplates.has("templates"))) {
+    return linkTemplates.get("templates") === currentTemplates.get("templates")
+      && linkTemplates.get("source") === currentTemplates.get("source");
+  }
   if ((cleanHref === SALES_ORDER_PATH || cleanHref === SALES_LOADING_PATH) && matched) {
     const link = new URLSearchParams(href.split("?")[1]);
     const current = new URLSearchParams(currentPath.split("?")[1]);
     return (link.get("transfer") === "1") === (current.get("transfer") === "1")
       && (link.get("source") === "local") === (current.get("source") === "local");
+  }
+  if (isPaymentJournalPath(cleanHref) && matched) {
+    // one journal page, four Payment Options: highlight only the option whose ?source= matches
+    return new URLSearchParams(href.split("?")[1]).get("source") === new URLSearchParams(currentPath.split("?")[1]).get("source");
   }
   if (cleanPath === cleanHref) return true;
   if (cleanHref === "/dashboard" && (cleanPath === "/dashboard/super-admin" || cleanPath === "/dashboard/country" || cleanPath === "/dashboard/branch")) return true;
@@ -1105,12 +1150,17 @@ function DigitalDockPremiumSidebarContent({
   const searchParams = useSearchParams();
   const salesOrderPath = pathname === SALES_ORDER_PATH || pathname.startsWith(SALES_ORDER_PATH + "/");
   const transferMode = salesOrderPath && searchParams?.get("transfer") === "1";
-  const localMode = (transferMode || pathname === SALES_LOADING_PATH) && searchParams?.get("source") === "local";
-  const menuQuery = [transferMode ? "transfer=1" : "", localMode ? "source=local" : ""].filter(Boolean).join("&");
+  const templatesMode = searchParams?.get("templates") === "1";
+  const localMode = (templatesMode || transferMode || pathname === SALES_LOADING_PATH) && searchParams?.get("source") === "local";
+  // Daily Payment Entry: the four Payment Options share the journal pages and differ only by ?source= (booking / local).
+  const paymentOptionSource = isPaymentJournalPath(pathname) ? paymentSourceParam(searchParams?.get("source")) : undefined;
+  const menuQuery = [transferMode ? "transfer=1" : "", templatesMode ? "templates=1" : "", localMode ? "source=local" : "", paymentOptionSource ? `source=${paymentOptionSource}` : ""].filter(Boolean).join("&");
   const menuPath = menuQuery ? `${pathname}?${menuQuery}` : pathname;
   const lang = useActiveLanguage();
   const tr = (s: string) => s === "Sales Transfer Payment"
     ? tUi(lang, "nav.sales_transfer_payment")
+    : s === "Invoice Templates" ? tUi(lang, "invtpl.invoice_templates", "Invoice Templates")
+    : s === "Print Templates" ? tUi(lang, "invtpl.print_templates", "Print Templates")
     : s === "Sales Loading" ? tUi(lang, "nav.sales_loading") : translateHeader(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);

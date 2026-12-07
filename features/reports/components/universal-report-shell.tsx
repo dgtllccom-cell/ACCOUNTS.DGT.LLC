@@ -100,6 +100,7 @@ export type UniversalReportShellProps = {
   locationLine?: string;
   /** Background image URL for the banner (location-aware). Falls back to a gradient. */
   bannerImage?: string | null;
+  compactHeader?: boolean;
   /** Small scope badge text, e.g. "Branch Scope" / "Report Scope: Global" */
   scopeBadge?: string;
 
@@ -130,6 +131,7 @@ export type UniversalReportShellProps = {
     columns: ReportTableColumn[];
     rows: Array<Record<string, unknown>>;
     totalCount?: number;
+    toolbar?: React.ReactNode;
     footerRow?: Record<string, unknown>;
   };
 
@@ -255,32 +257,38 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
       <div className="mx-auto w-full max-w-[1600px] space-y-4 p-3 sm:p-4 lg:p-6">
 
         {/* ── 1. Context banner ─────────────────────────────────────────── */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/70 shadow-sm dark:border-slate-800">
+        <div className={cn("relative overflow-hidden rounded-2xl border border-slate-200/70 shadow-sm dark:border-slate-800",
+          props.compactHeader && "rounded-xl bg-white dark:bg-slate-900")}>
+          {!props.compactHeader && <>
           <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-800" />
           {props.bannerImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={props.bannerImage} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover opacity-45" />
           ) : null}
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950/80 via-slate-900/45 to-transparent" />
-          <div className="relative flex flex-col gap-3 p-5 text-white sm:p-6 lg:p-7">
+          </>}
+          <div className={cn("relative flex flex-col",
+            props.compactHeader ? "gap-2 px-4 py-3 text-slate-900 dark:text-slate-100" : "gap-3 p-5 text-white sm:p-6 lg:p-7")}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className={cn("space-y-1", s.textStart)}>
-                <h1 className="text-xl font-black tracking-tight sm:text-2xl lg:text-3xl" style={{ textWrap: "balance" } as React.CSSProperties}>
+                <h1 className={cn("font-black tracking-tight", props.compactHeader ? "text-lg" : "text-xl sm:text-2xl lg:text-3xl")} style={{ textWrap: "balance" } as React.CSSProperties}>
                   {props.title}
                 </h1>
                 {props.subtitle ? (
-                  <p className="text-xs font-semibold text-cyan-200 sm:text-sm">{props.subtitle}</p>
+                  <p className={cn("text-xs font-semibold", props.compactHeader ? "text-slate-600 dark:text-slate-300" : "text-cyan-200 sm:text-sm")}>{props.subtitle}</p>
                 ) : null}
               </div>
               {props.scopeBadge ? (
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-3 py-1 text-[11px] font-bold text-emerald-200">
+                <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-3 py-1 text-[11px] font-bold",
+                  props.compactHeader ? "text-emerald-800 dark:text-emerald-200" : "text-emerald-200")}>
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                   {scopeText(props.scopeBadge)}
                 </span>
               ) : null}
             </div>
             {props.locationLine ? (
-              <p className={cn("flex items-center gap-1.5 text-[11px] font-semibold text-slate-200 sm:text-xs", s.textStart)}>
+              <p className={cn("flex items-center gap-1.5 text-[11px] font-semibold sm:text-xs", s.textStart,
+                props.compactHeader ? "text-slate-600 dark:text-slate-300" : "text-slate-200")}>
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
                 <span>{locationText(props.locationLine)}</span>
               </p>
@@ -545,8 +553,8 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
         </div>
 
         {/* ── 4. Detailed data table ────────────────────────────────────── */}
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/70">
+        <div className={cn("rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900", !props.table.toolbar && "overflow-hidden")}>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/70">
             <div className={cn("flex items-center gap-2.5", s.textStart)}>
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
                 <ClipboardList className="h-3.5 w-3.5" />
@@ -556,9 +564,12 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
                 {props.table.subtitle ? <p className="text-[11px] font-medium text-slate-400">{props.table.subtitle}</p> : null}
               </div>
             </div>
-            <span className="text-[11px] font-semibold text-slate-400">
-              {s.t("rows_count", "{n} records").replace("{n}", String(props.table.totalCount ?? props.table.rows.length))}
-            </span>
+            <div className="ms-auto flex items-center gap-3">
+              <span className="text-[11px] font-semibold text-slate-400">
+                {s.t("rows_count", "{n} records").replace("{n}", String(props.table.totalCount ?? props.table.rows.length))}
+              </span>
+              {props.table.toolbar}
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs">

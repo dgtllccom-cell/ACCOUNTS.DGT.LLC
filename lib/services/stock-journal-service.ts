@@ -39,8 +39,12 @@ import {
   confirmationStage,
   extractPoGoodsLines,
   isCustomsOk,
+  loadingFactFromRow,
+  loadingStockStatus,
   parseJsonish,
   q4,
+  shipDetailsOf,
+  truckOrContainerOf,
   type Chunk,
   type ConfirmationFact,
   type CustomsStatus,
@@ -48,6 +52,7 @@ import {
   type GoodsLine,
   type LoadingFact,
   type StockStage,
+  type StockStatus,
 } from "@/lib/stock-journal/model";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -153,6 +158,8 @@ export interface StockJournalRow {
   paymentHold: boolean;
   /** Local Purchase stock is confirmed in its own Goods Transfer Journal */
   goodsTransferHref: string | null;
+  /** Loaded / In transit / At port / In warehouse chip of a loaded row (from the loading entry's destination) - DISPLAY ONLY, never changes stage or quantity */
+  stockStatus?: StockStatus | null;
   /** loading / receipt facts of the row's loading record (Purchase Journal Booking register) - display only */
   loadingDetail?: LoadingDetail | null;
   /** the bill's invoice figures (Purchase Journal Booking register) - display only, never a payment */
@@ -308,28 +315,8 @@ function toLoadingDetail(p: any): LoadingDetail {
   };
 }
 
-function toLoadingFact(p: any, clearing: Map<string, CustomsStatus>): LoadingFact {
-  const c = customsFor(p, clearing);
-  return {
-    id: p.id,
-    no: p.loading_record_no || "",
-    containerNo: p.container_number || "",
-    vehicleNo: p.vehicle_no || "",
-    blNumber: p.bl_number || "",
-    createdAt: iso(p.created_at) || "",
-    loadedAt: iso(p.loaded_at),
-    loaded: num(p.loaded_quantity),
-    received: p.received_quantity == null ? null : num(p.received_quantity),
-    damaged: num(p.damaged_quantity),
-    shortage: num(p.shortage_quantity),
-    loadingStatus: p.loading_status || "",
-    receivingWarehouseId: p.receiving_warehouse_id || null,
-    receivingGoodsId: p.receiving_goods_id || null,
-    customsStatus: c.status,
-    customsSource: c.source,
-    payload: p.report_payload,
-  };
-}
+// ONE builder for all three read models (see loadingFactFromRow in the model): the current truck / destination cannot differ between screens
+const toLoadingFact = (p: any, clearing: Map<string, CustomsStatus>): LoadingFact => loadingFactFromRow(p, customsFor(p, clearing));
 
 function toConfirmationFact(r: any): ConfirmationFact {
   return {
@@ -678,9 +665,9 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
         const chunkBase = {
           loadingRecordId: lf.id,
           loadingRecordNo: lf.no,
-          truckOrContainer: lf.containerNo || lf.vehicleNo || "",
+          truckOrContainer: truckOrContainerOf(lf),
           blNumber: lf.blNumber,
-          shipDetails: [lf.containerNo, lf.vehicleNo, lf.blNumber].filter(Boolean).join(" · ") || lf.containerNo || lf.vehicleNo || "—",
+          shipDetails: shipDetailsOf(lf),
           customsStatus: lf.customsStatus,
           loadedQuantity: ch.loaded,
           receivedQuantity: ch.receivedGood,
@@ -694,7 +681,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           loadingDetail: plrById.has(lf.id) ? toLoadingDetail(plrById.get(lf.id)) : null,
         };
         if (ch.inTransit > EPS) {
-          rows.push(common({ ...chunkBase, id: `TR-${lf.id}-${line.lineKey}`, stage: "transit", quantity: ch.inTransit, payment: rowPayment(bill, lf.id) }));
+          rows.push(common({ ...chunkBase, id: `TR-${lf.id}-${line.lineKey}`, stage: "transit", quantity: ch.inTransit, payment: rowPayment(bill, lf.id), stockStatus: loadingStockStatus(lf) }));
         }
         const eligible = confirmableQuantity(ch, poConfs);
         const loadingPayment = rowPayment(bill, lf.id);
@@ -703,7 +690,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           const payOk = loadingPaymentOk(bill, lf.id);
           const ready = isCustomsOk(lf.customsStatus) && payOk;
           rows.push(
-            common({ ...chunkBase, id: `RV-${lf.id}-${line.lineKey}`, stage: ready ? "ready" : "receiving", quantity: eligible, canConfirm: ready && perms.confirm, payment: loadingPayment, paymentHold: !payOk && isCustomsOk(lf.customsStatus) }),
+            common({ ...chunkBase, id: `RV-${lf.id}-${line.lineKey}`, stage: ready ? "ready" : "receiving", quantity: eligible, canConfirm: ready && perms.confirm, payment: loadingPayment, paymentHold: !payOk && isCustomsOk(lf.customsStatus), stockStatus: loadingStockStatus(lf, { received: true }) }),
           );
         }
         for (const c of poConfs) {

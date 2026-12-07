@@ -17,62 +17,65 @@ const order = { ...toLoadingOrder({ id: "e73b8a60-042e-4ff5-a7e1-fce71c64a502", 
   form_data: { form: { shippingMode: "By Sea", secondaryCurrency: "AED" }, goodsEntries: [{ goodsName: "Walnut kernels", lotNo: "LOT-100", qtyNo: 1000, qtyName: "Cartons", finalAmount: 47000 }] } }, true), readiness: "ready" };
 const response = (x: unknown) => new Response(JSON.stringify({ ok: true, data: x }), { status: 200 });
 const locationOf = ({countryId, country, mainBranchId, mainBranch, cityBranchId, cityBranch}: typeof order) => ({countryId, country, mainBranchId, mainBranch, cityBranchId, cityBranch});
-const getData = (canLoad: boolean) => ({ orders: [order], records: [], nextCursor: null, scopeKey: "QA", locations: [locationOf(order)], canLoad, financials: true });
+const getData = (canLoad: boolean, o: typeof order = order) => ({ orders: [o], records: [], nextCursor: null, scopeKey: "QA", locations: [locationOf(o)], canLoad, canManage: canLoad, financials: true });
+const emptyBill = { dr: null, cr: null, notify: [], branchCompany: null };
+// The booking's own route pre-fills Step 1 (brief §3: prefilled from the sales booking, can be changed).
+const routedOrder = { ...order, loadingCountry: "Vietnam", loadingPort: "Cat Lai", receivedCountry: "Pakistan", receivedPort: "Karachi" };
 
 it("renders the register and shows a read-only View for users without loading write access", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => response(getData(false))));
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => response(route.startsWith("/api/erp/sales/loading/bill") ? emptyBill : getData(false))));
   render(<SalesLoadingView/>);
   await screen.findByText("SB-QA-055");
   for (const title of ["Sales Loading Summary", "Loading Status", "Country Wise Loading"]) expect(screen.getByRole("heading", { name: title })).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: /Purchase DR/ })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Quantity" })).toBeTruthy();
+  expect(screen.getByText("Pending")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /New Loading/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Actions" }));
-  expect((screen.getByRole("button", { name: "Loading" }) as HTMLButtonElement).disabled).toBe(true);
+  // Brief §1: New Loading Entry comes first and is greyed without loading permission; View still opens.
+  expect((screen.getByTestId("sld-menu-new") as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "View" }));
   expect(screen.getByRole("dialog", { name: /SB-QA-055/ })).toBeTruthy();
 });
 
-it("opens the Purchase-style sales form from the row and saves a container with the original booking ID", async () => {
+it("opens the Load Details Form from New Loading Entry and saves a 2-step container loading with the original booking ID", { timeout: 30000 }, async () => {
   const mockedFetch = vi.fn(async (route: string, init?: RequestInit) => response(
-    route.startsWith("/api/erp/companies?") ? { companies: [{ id: order.id, name: "Notify Contact", legal_name: "Notify Company" }] }
-      : init?.method === "POST" ? { records: [{ id: "saved" }] } : getData(true),
+    init?.method === "POST" ? { records: [{ id: "saved" }] } : route.startsWith("/api/erp/sales/loading/bill") ? emptyBill
+      : route.startsWith("/api/erp/sales/loading") ? getData(true, routedOrder) : {},
   ));
   vi.stubGlobal("fetch", mockedFetch);
   render(<SalesLoadingView/>);
   await screen.findByText("SB-QA-055");
   fireEvent.click(screen.getByRole("button", { name: "Actions" }));
-  fireEvent.click(screen.getByRole("button", { name: "Loading" }));
-  const entry = within(screen.getByTestId("sales-loading-entry"));
-  expect(entry.getByRole("heading", { name: /New Sales Loading Entry SB-QA-055/ })).toBeTruthy();
-  expect(entry.getAllByRole("tab")).toHaveLength(4);
-  expect(entry.getByTestId("loading-receiving-cell")).toBeTruthy();
-  fireEvent.click(entry.getByRole("button", { name: "Next: Parties" }));
-  expect(entry.getByRole("heading", { name: "Parties (Read Only)" })).toBeTruthy();
-  fireEvent.click(entry.getByRole("button", { name: "Next: Goods" }));
-  expect(entry.getByRole("heading", { name: "Goods Details (Read Only)" })).toBeTruthy();
-  fireEvent.click(entry.getByRole("button", { name: "Next: New Loading" }));
-  fireEvent.click(entry.getByRole("button", { name: "Parties" }));
-  const accountPicker = await entry.findByRole("button", { name: "Search company" });
-  await waitFor(() => expect((accountPicker as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(accountPicker);
-  fireEvent.click(await screen.findByRole("option", { name: /Notify Contact/ }));
-  expect((entry.getByLabelText("Notify Party") as HTMLInputElement).value).toBe("Notify Company");
-  fireEvent.change(entry.getByLabelText("Importer / Consignee"), { target: { value: "Consignee Company" } });
-  fireEvent.change(entry.getByLabelText("Exporter / Shipper"), { target: { value: "Shipper Company" } });
-  fireEvent.change(entry.getByLabelText("Container Number *"), { target: { value: "QA123456789" } });
-  fireEvent.change(entry.getByLabelText("Loading Date"), { target: { value: "2026-11-25" } });
-  fireEvent.click(entry.getByRole("checkbox", { name: /Walnut kernels/ }));
-  for (const [labelText, value] of [["Loading Quantity *", "200"], ["Gross Weight (KG)", "5000"], ["Net Weight (KG)", "4900"]]) {
-    fireEvent.change(entry.getByLabelText(labelText), { target: { value } });
-  }
-  fireEvent.click(entry.getByRole("button", { name: "Save Loading" }));
+  fireEvent.click(screen.getByTestId("sld-menu-new"));
+  const page = within(await screen.findByTestId("sales-load-details"));
+  expect(page.getByRole("heading", { name: "Load Details Form" })).toBeTruthy();
+  for (const id of ["sld-card-bill", "sld-card-dr", "sld-card-cr", "sld-card-summary", "sld-report", "sld-history"]) expect(page.getByTestId(id)).toBeTruthy();
+  const panel = within(page.getByTestId("sld-panel"));
+  expect(panel.getByText("New Loading (Step 1 of 2)")).toBeTruthy();
+  // Step 1 refuses Next until B/L number, B/L date and vessel are entered (By Sea).
+  fireEvent.click(panel.getByTestId("sld-next"));
+  expect(panel.getByTestId("sld-errors").textContent).toMatch(/B\/L number/);
+  fireEvent.change(panel.getByPlaceholderText("BL12345"), { target: { value: "BL-77" } });
+  fireEvent.change(panel.getByPlaceholderText("MSC Anna"), { target: { value: "MSC ANNA" } });
+  fireEvent.change(panel.getByLabelText("B/L date *"), { target: { value: "2026-11-25" } });
+  fireEvent.click(panel.getByTestId("sld-next"));
+  expect(panel.getByText("New Loading (Step 2 of 2)")).toBeTruthy();
+  fireEvent.change(panel.getByLabelText("Quantity (Cartons) *"), { target: { value: "200" } });
+  fireEvent.change(panel.getByPlaceholderText("CAAU8020851"), { target: { value: "msku1234567" } });
+  fireEvent.change(panel.getByLabelText("Seal no. *"), { target: { value: "SEAL-9" } });
+  fireEvent.change(panel.getByLabelText("Gross (kg) *"), { target: { value: "5000" } });
+  fireEvent.change(panel.getByLabelText("Tare (kg)"), { target: { value: "100" } });
+  expect((panel.getByLabelText("Net (kg) *") as HTMLInputElement).value).toBe("4900");
+  fireEvent.click(panel.getByTestId("sld-save"));
   await waitFor(() => expect(mockedFetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
   const post = mockedFetch.mock.calls.find(([, init]) => init?.method === "POST");
-  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ orderId: order.id, containers: [{ containerNumber: "QA123456789", parties: { notifyParty: "Notify Company", notifyPartyCompanyId: order.id, consignee: "Consignee Company", shipper: "Shipper Company" }, items: [{ line: 0, quantity: 200, gross: 5000, net: 4900 }] }] });
-  expect(await screen.findByText("Sales Loading saved")).toBeTruthy();
-  // Loading writes stay on the loading API. The shared selectors only read location and account data.
-  expect(mockedFetch.mock.calls.every(([path, init]) => path.startsWith("/api/erp/sales/loading")
-    || ((path.startsWith("/api/erp/locations/countries") || path.startsWith("/api/erp/location-master") || path.startsWith("/api/erp/companies?")) && (!init?.method || init.method === "GET")))).toBe(true);
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ source: "booking", orderId: order.id, containers: [{
+    containerNumber: "MSKU1234567", containerType: "40 FT", transportMode: "By Sea", bl: "BL-77", blDate: "2026-11-25", vessel: "MSC ANNA", seal: "SEAL-9", tare: "100",
+    loadingCountry: "Vietnam", receivedPort: "Karachi", items: [{ line: 0, quantity: 200, gross: 5000, net: 4900 }] }] });
+  expect(await page.findByText("Loading saved")).toBeTruthy();
+  // Loading writes stay on the loading API; everything else is a read.
+  expect(mockedFetch.mock.calls.every(([path, init]) => path.startsWith("/api/erp/sales/loading") || !init?.method || init.method === "GET")).toBe(true);
 });
 
 it("keeps search and scoped filters in one popup, applies them together, and clears them together", async () => {
@@ -140,10 +143,12 @@ it("loads only the original scoped booking from a direct Loading link and return
   const fetchData = vi.fn(async (_url: string) => response(getData(true)));
   vi.stubGlobal("fetch", fetchData);
   render(<SalesLoadingView initialOrderId={order.id} initialAction="loading"/>);
-  const entry = await screen.findByTestId("sales-loading-entry");
+  const page = await screen.findByTestId("sales-load-details");
+  expect(await within(page).findByTestId("sld-panel")).toBeTruthy();
   expect(fetchData.mock.calls[0][0]).toContain(`orderId=${order.id}`);
-  fireEvent.click(within(entry).getByRole("button", { name: "Dashboard" }));
-  await screen.findByText(order.bookingNo);
+  fireEvent.click(within(page).getByRole("button", { name: "Back" }));
+  await waitFor(() => expect(screen.queryByTestId("sales-load-details")).toBeNull());
+  expect((await screen.findAllByText(order.bookingNo)).length).toBeGreaterThan(0);
   expect(fetchData.mock.calls.at(-1)?.[0]).not.toContain("orderId=");
 });
 
@@ -174,7 +179,7 @@ it("does not present partial loading scope as real summary totals", async () => 
   expect(screen.getByRole("option", { name: "UAE" })).toBeTruthy();
 });
 
-it("opens Local Sales Loading by document scope, reuses the entry, and sends Local scope on receipt", async () => {
+it("opens Local Sales Loading by document scope in the side panel, and sends Local scope on receipt", async () => {
   const localOrder = { ...order, bookingNo: "LS-QA-005" };
   const localRecord = { id: "local-container", entry_no: 553, sales_order_id: order.id, sales_booking_no: localOrder.bookingNo,
     container_number: "LS-LOCAL-005", container_type: "40 FT", loading_date: "2026-11-25", received_date: null,
@@ -184,14 +189,19 @@ it("opens Local Sales Loading by document scope, reuses the entry, and sends Loc
   }));
   vi.stubGlobal("fetch", fetchData);
   render(<SalesLoadingView source="local" initialOrderId={order.id} initialAction="loading"/>);
-  const entry = await screen.findByTestId("sales-loading-entry");
-  expect(within(entry).getByRole("heading", { name: /New Local Sales Loading Entry LS-QA-005/ })).toBeTruthy();
+  // Local Sales opens the shared New Loading Entry side panel (its saved loading already shows in the right column)
+  const panel = await screen.findByTestId("lent-panel");
+  expect(within(panel).getByText("New Loading Entry")).toBeTruthy();
+  expect(screen.getByText(/LS-QA-005 · Walnut kernels/)).toBeTruthy();
+  expect(screen.getByTestId("lent-remaining").textContent).toBe("970 Cartons");
+  expect(within(screen.getByTestId("lent-entries")).getAllByTestId("lent-entry")).toHaveLength(1);
   expect(fetchData.mock.calls[0][0]).toContain(`source=local&orderId=${order.id}`);
-  fireEvent.click(within(entry).getByRole("button", { name: "Dashboard" }));
+  fireEvent.click(screen.getByTestId("lent-close"));
+  expect(screen.queryByTestId("lent-panel")).toBeNull();
   await screen.findByText(localOrder.bookingNo);
-  expect(screen.getByRole("heading", { name: /Local Sales Loading \(Global/ })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/dashboard/sales/local-sales");
-  expect(screen.getByRole("columnheader", { name: /Local Sales Bill No/ })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: /LOCAL SALES LOADING QUEUE/i })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /NEW LOCAL SALE/i })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: /BILL NO\. \/ DATE/i })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Actions" }));
   fireEvent.click(screen.getByRole("button", { name: "View" }));
   const details = within(screen.getByRole("dialog", { name: /LS-QA-005/ }));

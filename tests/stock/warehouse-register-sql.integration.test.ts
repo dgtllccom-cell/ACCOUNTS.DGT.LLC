@@ -14,8 +14,14 @@ vi.mock("@/lib/permissions/middleware", () => ({
 }));
 vi.mock("@/lib/api/scope-middleware", () => ({
   authorizeApiScope: (session: any) => { if (!session.permissions.includes("inventory:read")) throw Object.assign(new Error("Permission denied"), { status: 403 }); },
-  sessionSqlScope: (session: any) => session.isSuperAdmin ? { kind: "all" } : { kind: "country", ids: session.countryIds },
-  sqlScopeCondition: (sql: any, scope: any, alias: string) => scope.kind === "all" ? sql`TRUE` : sql`${sql.unsafe(alias + ".country_id")} = ANY(${scope.ids}::uuid[])`,
+  sessionSqlScope: (session: any) => session.isSuperAdmin ? { kind: "all" } :
+    session.cityBranchIds?.length ? { kind: "cityBranch", ids: session.cityBranchIds } :
+    { kind: "country", ids: session.countryIds },
+  sqlScopeCondition: (sql: any, scope: any, alias: string, options?: { prefix?: string }) => {
+    if (scope.kind === "all") return sql`TRUE`;
+    const column = scope.kind === "cityBranch" ? "city_branch_id" : "country_id";
+    return sql`${sql.unsafe(alias + "." + (options?.prefix ?? "") + column)} = ANY(${scope.ids}::uuid[])`;
+  },
 }));
 
 function databaseTag(db: any) {
@@ -65,7 +71,7 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
         country_id uuid, country_branch_id uuid, city_branch_id uuid, qty_purchased numeric, gross_weight_kg numeric, net_weight_kg numeric);
       create table public.goods_transfers(id uuid primary key, transfer_no text, source_warehouse_id uuid, dest_warehouse_id uuid,
         lot_id uuid, local_purchase_id uuid, completed_at timestamptz, created_at timestamptz, qty numeric, notes text,
-        created_by uuid, purpose text, status text);
+        created_by uuid, purpose text, status text, dest_country_id uuid, dest_country_branch_id uuid, dest_city_branch_id uuid);
       create table public.lot_stock(lot_id uuid, state text, warehouse_id uuid, rack_bin text, qty numeric, updated_at timestamptz default now(),
         reference_id uuid, location_label text);
       create table public.lot_movements(id uuid primary key, lot_id uuid, transfer_id uuid, movement_type text,
@@ -101,7 +107,8 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
       insert into local_purchases values ('${buy}', 'DEV-LP-000048', null);
       insert into purchase_lots values ('${lot}', '${buy}', 'LOT-DEV', 'Cartons', 'Walnut', '${c}', '${main}', '${city}', 2500, 25625, 25000);
       insert into goods values ('${g}', 'Walnut');
-      insert into goods_transfers values
+      insert into goods_transfers(id,transfer_no,source_warehouse_id,dest_warehouse_id,lot_id,local_purchase_id,
+        completed_at,created_at,qty,notes,created_by,purpose,status) values
         ('${id(20)}', 'GT-RECEIPT', null, '${a}', '${lot}', '${buy}', '2026-12-01', '2026-12-01', 2500, null, '${profile}', 'own_warehouse', 'completed'),
         ('${way}', 'GT-PARTIAL', '${a}', '${b}', '${lot}', '${buy}', null, '2026-12-02', 1000, null, '${profile}', 'dgt_warehouse', 'in_transit');
       insert into lot_stock(lot_id,state,warehouse_id,rack_bin,qty,reference_id) values
@@ -169,4 +176,71 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
     expect(data.rows).toHaveLength(1);
     expect(data.summary.lotTotalsByUnit[0]).toMatchObject({ received: 0, dispatched: 1000, available: 1500, transit: 600 });
   });
+
+  it("shows a verified cross-branch receipt and later transit to its warehouse branch, not to an unrelated or unreceived branch", async () => {
+    const nextCity = id(302), otherCity = id(303), nextWarehouse = id(310), otherWarehouse = id(311);
+    const crossLot = id(330), privateLot = id(331), crossBuy = id(340), privateBuy = id(341);
+    const verifiedReceipt = id(350), onwardTransfer = id(351);
+    await db.exec(`
+      INSERT INTO public.city_branches VALUES ('${nextCity}', 'Receiving Branch', 'Receiving City'),
+        ('${otherCity}', 'Unrelated Branch', 'Unrelated City');
+      INSERT INTO public.enterprise_accounts VALUES
+        ('${id(304)}', 'WH-C', 'ACC-C', '${c}', '${main}', '${nextCity}', null),
+        ('${id(305)}', 'WH-D', 'ACC-D', '${c}', '${main}', '${otherCity}', null);
+      INSERT INTO public.warehouses(id,country_id,warehouse_name,warehouse_type,account_id) VALUES
+        ('${nextWarehouse}', '${c}', 'Warehouse C', 'Warehouse', '${id(304)}'),
+        ('${otherWarehouse}', '${c}', 'Warehouse D', 'Warehouse', '${id(305)}');
+      INSERT INTO public.local_purchases VALUES ('${crossBuy}', 'DEV-CROSS-BILL', null), ('${privateBuy}', 'DEV-UNPROVEN-BILL', null);
+      INSERT INTO public.purchase_lots VALUES
+        ('${crossLot}', '${crossBuy}', 'LOT-CROSS', 'Cartons', 'Walnut', '${c}', '${main}', '${city}', 1000, 10200, 10000),
+        ('${privateLot}', '${privateBuy}', 'LOT-UNPROVEN', 'Bags', 'Private lot', '${c}', '${main}', '${city}', 99, 100, 99);
+      INSERT INTO public.goods_transfers(id,transfer_no,source_warehouse_id,dest_warehouse_id,lot_id,local_purchase_id,
+        completed_at,created_at,qty,created_by,purpose,status,dest_country_id,dest_country_branch_id,dest_city_branch_id) VALUES
+        ('${verifiedReceipt}', 'GT-CROSS-RECEIPT', '${a}', '${nextWarehouse}', '${crossLot}', '${crossBuy}',
+         '2026-12-04','2026-12-03',1000,'${profile}','dgt_warehouse','completed','${c}','${main}','${nextCity}'),
+        ('${onwardTransfer}', 'GT-CROSS-OUT', '${nextWarehouse}', '${otherWarehouse}', '${crossLot}', '${crossBuy}',
+         null,'2026-12-05',400,'${profile}','dgt_warehouse','in_transit','${c}','${main}','${otherCity}');
+      INSERT INTO public.lot_stock(lot_id,state,warehouse_id,rack_bin,qty,reference_id) VALUES
+        ('${crossLot}', 'available','${nextWarehouse}','C1',600,null),
+        ('${crossLot}', 'in_transit',null,'',400,'${onwardTransfer}'),
+        ('${privateLot}', 'available','${nextWarehouse}','C2',99,null);
+      INSERT INTO public.lot_movements VALUES
+        ('${id(360)}','${crossLot}',null,'warehouse_receipt',null,'${nextWarehouse}',77,'2026-12-01','${profile}'),
+        ('${id(361)}','${crossLot}','${verifiedReceipt}','warehouse_receipt',null,'${nextWarehouse}',1000,'2026-12-04','${profile}'),
+        ('${id(362)}','${crossLot}','${onwardTransfer}','dispatch','${nextWarehouse}',null,400,'2026-12-05','${profile}');
+      INSERT INTO public.stock_movements(id,movement_type,movement_date,quantity,warehouse_id,country_id,country_branch_id,city_branch_id,reference_no,goods_id) VALUES
+        ('${id(363)}','STOCK_IN','2026-12-04',1000,'${nextWarehouse}','${c}','${main}','${nextCity}','GT-CROSS-RECEIPT','${g}'),
+        ('${id(364)}','TRANSFER','2026-12-05',400,'${nextWarehouse}','${c}','${main}','${nextCity}','GT-CROSS-OUT','${g}');
+    `);
+    const old = store.session;
+    try {
+      const citySession = (branch: string) => ({ isSuperAdmin: false, roles: ["city_admin"], cityBranchIds: [branch], countryIds: [c], permissions: ["inventory:read"], assignments: [] });
+      store.session = citySession(nextCity);
+      const listings = await routeBody(await list(query("?search=LOT-CROSS&dateFrom=2026-12-04&dateTo=2026-12-04")));
+      expect(listings.rows).toHaveLength(1);
+      expect(listings.rows[0]).toMatchObject({ warehouse_id: nextWarehouse, lot_nos: "LOT-CROSS", charges_this_month: null });
+      expect(listings.summary.lotTotalsByUnit).toMatchObject([{unit:"Cartons", received:1000, dispatched:0, available:600, transit:400}]);
+      const result = await routeBody(await detail(query(), { params: Promise.resolve({ warehouseId: nextWarehouse }) }));
+      expect(result.summary.lotTotalsByUnit).toMatchObject([{unit:"Cartons", received:1000, dispatched:400, available:600, transit:400}]);
+      expect(result.managedLots).toHaveLength(1);
+      expect(result.managedLots[0]).toMatchObject({ lot_ref: "LOT-CROSS", purchase_bill_no: "DEV-CROSS-BILL", purchase_id: null, transfer_no: "GT-CROSS-OUT" });
+      expect(result.movements).toMatchObject([
+        {reference_no:"GT-CROSS-OUT", purchase_bill_no:"DEV-CROSS-BILL", warehouse_direction:"out"},
+        {reference_no:"GT-CROSS-RECEIPT", purchase_bill_no:"DEV-CROSS-BILL", warehouse_direction:"in"}
+      ]);
+
+      store.session = citySession(otherCity);
+      expect((await detail(query(), { params: Promise.resolve({ warehouseId: nextWarehouse }) })).status).toBe(404);
+      const unreceived = await routeBody(await detail(query(), { params: Promise.resolve({ warehouseId: otherWarehouse }) }));
+      expect(unreceived.managedLots).toEqual([]);
+      expect(unreceived.summary.lotTotalsByUnit).toEqual([]);
+
+      store.session = { isSuperAdmin: false, roles: ["country_admin"], countryIds: [c], permissions: ["inventory:read"], assignments: [] };
+      const country = await routeBody(await detail(query(), { params: Promise.resolve({ warehouseId: nextWarehouse }) }));
+      expect(country.summary.lotTotalsByUnit).toContainEqual(expect.objectContaining({ unit: "Cartons", available:600, transit:400 }));
+    } finally {
+      store.session = old;
+    }
+  });
+
 });

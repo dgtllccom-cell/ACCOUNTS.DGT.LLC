@@ -88,7 +88,8 @@
     "app/api/erp/whatsapp/qr-code/route.ts": "generates its own display-name string dynamically; no stored business-name field to localize",
     "app/api/erp/reports/handover-summary/route.ts": "returns counts by status code and handover / BL reference numbers; created_by_name is a saved source name that is printed exactly as saved, the status code is translated by the screen",
     "app/api/erp/stock/warehouse-account-register/route.ts": "warehouse_name, country_name, branch_name are user-entered master-data values stored in a single language; movement quantities, weights and codes are numeric/enum; UI labels are translated on the client via war.* i18n keys",
-    "app/api/erp/stock/warehouse-account-register/[warehouseId]/route.ts": "warehouse_name, country_name, branch_name are user-entered master-data values stored in a single language; goods_name, variation_name are product master data printed exactly as entered; numeric/enum fields only; UI labels translated on the client"
+    "app/api/erp/stock/warehouse-account-register/[warehouseId]/route.ts": "warehouse_name, country_name, branch_name are user-entered master-data values stored in a single language; goods_name, variation_name are product master data printed exactly as entered; numeric/enum fields only; UI labels translated on the client",
+    "app/api/erp/sales/loading/[id]/payable/route.ts": "sales loading payable: bill / loading numbers, container number, quantities, amounts, currency code and the internal transfer-destination key (labelled client-side via sld.* keys) - no translatable text"
   },
   "unlocalizedRoutes": [],
   "dynamicLocalizeTables": []

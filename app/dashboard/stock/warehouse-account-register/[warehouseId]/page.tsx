@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -20,7 +20,12 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 const fmtNum = (n: number) =>
   Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "0";
 const fmtNullableNum = (n: number | string | null | undefined) => n == null ? "—" : fmtNum(Number(n));
-const fmtDate = (v: unknown) => (v ? String(v).slice(0, 16).replace("T", " ") : "—");
+const fmtBusinessDate = (v: unknown) => v ? String(v).slice(0, 10) : "—";
+const fmtRecordedAt = (v: string | null | undefined) => {
+  if (!v || !/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(v)) return "—";
+  const date = new Date(v);
+  return Number.isFinite(date.getTime()) ? `${date.toISOString().slice(0, 16).replace("T", " ")} UTC` : "—";
+};
 
 type Movement = {
   id: string;
@@ -29,6 +34,7 @@ type Movement = {
   branch_serial: string | null;
   entry_serial: string | null;
   movement_type: string;
+  warehouse_direction?: "in" | "out" | "none" | null;
   movement_date: string;
   quantity: number;
   unit_cost: number;
@@ -66,7 +72,7 @@ type ManagedLot = {
   lot_ref: string;
   goods_name: string;
   unit_name: string;
-  purchase_id: string;
+  purchase_id: string | null;
   purchase_bill_no: string | null;
   transfer_no: string | null;
   created_by_name: string | null;
@@ -117,6 +123,7 @@ export default function WarehouseDetailPage() {
   const [data, setData] = useState<ApiResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSeq = useRef(0);
   const [page, setPage] = useState(1);
   const [lotPage, setLotPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
@@ -129,8 +136,10 @@ export default function WarehouseDetailPage() {
 
   const load = useCallback(async () => {
     if (!warehouseId) return;
+    const requestId = ++requestSeq.current;
     setLoading(true);
     setError(null);
+    setData(null);
     try {
       const params = new URLSearchParams();
       if (dateFrom) params.set("dateFrom", dateFrom);
@@ -143,15 +152,18 @@ export default function WarehouseDetailPage() {
       const res = await apiGet<ApiResponse>(
         `/api/erp/stock/warehouse-account-register/${warehouseId}?${params}`
       );
-      setData(res);
+      if (requestId === requestSeq.current) setData(res);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : s.t("err_load", "Failed to load"));
+      if (requestId === requestSeq.current) setError(e instanceof Error ? e.message : s.t("err_load", "Failed to load"));
     } finally {
-      setLoading(false);
+      if (requestId === requestSeq.current) setLoading(false);
     }
   }, [warehouseId, dateFrom, dateTo, movementType, goods, page, lotPage, pageSize]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { requestSeq.current++; };
+  }, [load]);
 
   const warehouse = data?.warehouse;
   const summary = data?.summary;
@@ -222,6 +234,7 @@ export default function WarehouseDetailPage() {
       )}
 
       {/* Summary Cards */}
+      {summary && <h2 className="text-xs font-bold">{s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")}</h2>}
       {summary && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           {[
@@ -363,7 +376,7 @@ export default function WarehouseDetailPage() {
                     <td className="px-2 py-2 font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">{fmtNullableNum(lot.available_qty)}</td>
                     <td className="px-2 py-2" dir="ltr">{fmtNullableNum(lot.gross_kg)}</td>
                     <td className="px-2 py-2" dir="ltr">{fmtNullableNum(lot.net_kg)}</td>
-                    <td className="px-2 py-2" dir="ltr">{fmtDate(lot.arrival_at)}</td>
+                    <td className="px-2 py-2" dir="ltr">{fmtRecordedAt(lot.arrival_at)}</td>
                     <td className="px-2 py-2">
                       {Number(lot.remaining_qty) > 0 ? [warehouse?.warehouse_name, ...lot.racks].filter(Boolean).join(" / ") : "—"}
                     </td>
@@ -373,14 +386,14 @@ export default function WarehouseDetailPage() {
                     </td>
                     <td className="px-2 py-2">{lot.created_by_name || "—"}</td>
                     <td className="px-2 py-2 print:hidden">
-                      <details className="relative">
+                      {lot.purchase_id ? <details className="relative">
                         <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center"
                           aria-label={s.t("col_actions", "Actions")}>⋮</summary>
                         <Link className="absolute end-0 z-10 flex min-h-11 items-center rounded border bg-white px-3 dark:bg-slate-800"
                           href={`/dashboard/stock/warehouse-register/view?kind=bill&type=local&id=${encodeURIComponent(lot.purchase_id)}`}>
                           {s.tGlobal("common.view", "View")}
                         </Link>
-                      </details>
+                      </details> : "—"}
                     </td>
                   </tr>
                 ))}
@@ -415,7 +428,7 @@ export default function WarehouseDetailPage() {
             <thead>
               <tr className="divide-x divide-slate-200 border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700 dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                 <th className="px-2 py-2 text-center">#</th>
-                <th className="px-2 py-2 text-start">{s.t("col_date", "Date & Time")}</th>
+                <th className="px-2 py-2 text-start">{s.tGlobal("common.date", "Date")}</th>
                 <th className="px-2 py-2 text-start">{s.t("col_movement_type", "Movement")}</th>
                 <th className="px-2 py-2 text-start">{s.t("col_goods", "Goods")}</th>
                 <th className="px-2 py-2 text-start">{s.tGlobal("sbr.col_purchase_bill_no", "Purchase Bill Number")}</th>
@@ -436,15 +449,16 @@ export default function WarehouseDetailPage() {
               ) : (
                 movements.map((m, idx) => {
                   const rowNum = startIdx + idx;
-                  const isIn = m.movement_type === "STOCK_IN";
-                  const isOut = m.movement_type === "STOCK_OUT" || m.movement_type === "TRANSFER";
+                  const isIn = m.warehouse_direction === "in";
+                  const isOut = m.warehouse_direction === "out";
                   const isConfirmation = m.movement_type === "WAREHOUSE_CONFIRMATION";
                   const qty = Number(m.quantity ?? 0);
                   return (
                     <tr key={m.id} className="divide-x divide-slate-200 hover:bg-slate-50/80 dark:divide-slate-800 dark:hover:bg-slate-800/40">
                       <td className="px-2 py-2 text-center font-mono text-[11px] text-slate-500">{rowNum}</td>
                       <td className="whitespace-nowrap px-2 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300" dir="ltr">
-                        {fmtDate(m.movement_date)}
+                        {fmtBusinessDate(m.movement_date)}
+                        <span className="block text-slate-500">{fmtRecordedAt(m.created_at)}</span>
                       </td>
                       <td className="px-2 py-2">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${MOVEMENT_TYPE_STYLE[m.movement_type] ?? "bg-slate-100 text-slate-700"}`}>

@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
@@ -53,6 +54,7 @@ export interface LocalPurchaseGlobalRegisterViewProps {
   onNewPurchase: () => void;
   onEditPurchase: (purchase: any) => void;
   onViewVoucher: (purchase: any) => void;
+  onInvoiceTemplates: (purchase: any) => void;
   onDeletePurchase: (purchaseId: string) => Promise<void>;
 }
 
@@ -66,6 +68,7 @@ export function LocalPurchaseGlobalRegisterView({
   onNewPurchase,
   onEditPurchase,
   onViewVoucher,
+  onInvoiceTemplates,
   onDeletePurchase,
 }: LocalPurchaseGlobalRegisterViewProps) {
   const activeLang = useActiveLanguage();
@@ -697,7 +700,7 @@ export function LocalPurchaseGlobalRegisterView({
           </a>
 
           <a
-            href="/dashboard/journal/purchase-order-payment/advance"
+            href="/dashboard/journal/purchase-order-payment/advance?source=local"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
           >
             <CreditCard className="h-3.5 w-3.5 text-slate-500" />
@@ -752,7 +755,7 @@ export function LocalPurchaseGlobalRegisterView({
                   <span>{tr("Loading Report")}</span>
                 </a>
                 <a
-                  href="/dashboard/journal/purchase-order-payment/advance"
+                  href="/dashboard/journal/purchase-order-payment/advance?source=local"
                   className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60"
                 >
                   <CreditCard className="h-4 w-4 text-slate-400" />
@@ -1655,6 +1658,12 @@ export function LocalPurchaseGlobalRegisterView({
                             >
                               <FileText className="h-3.5 w-3.5 text-indigo-600" />
                               <span>{tr("View Voucher")}</span>
+                            </button>
+                            <button type="button"
+                              onClick={() => { setActiveRowMenuId(null); onInvoiceTemplates(r); }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                              <FileText className="h-3.5 w-3.5 text-blue-600" />
+                              {tUi(lang, "invtpl.invoice_templates", "Invoice Templates")}
                             </button>
 
                             <button

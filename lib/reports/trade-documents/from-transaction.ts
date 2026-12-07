@@ -112,6 +112,7 @@ export type MapOptions = {
   lang: SupportedLanguage;
   branding: DocumentBranding;
   bank?: BeneficiaryBank | null;
+  salesInvoiceBuyer?: TradeParty | null;
   /** user-confirmed overrides for missing / to-review fields */
   overrides?: Partial<Pick<TradeDocumentInput, "buyer" | "seller" | "notifyParty" | "delivery" | "validity" | "notes" | "signatureName">>;
   orientation?: "portrait" | "landscape";
@@ -170,6 +171,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   };
   const buyerCompany = companyField(form.purchaseCompanyName);
   const buyerBranding = buyerCompany && buyerCompany !== companyNameOrNull(opts.branding) ? null : opts.branding;
+  const invoiceBuyer = opts.salesInvoiceBuyer;
   const buyer: TradeParty = accounts ? {
     name: companyField(form.purchaseCompanyName) || companyNameOrNull(opts.branding) || accounts.debit.name || undefined,
     accountCode: accounts.debit.code || undefined,
@@ -180,14 +182,17 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
     taxId: companyField(form.purchaseCompanyTaxId || form.purchaseCompanyTrn) || buyerBranding?.taxNumber,
     country: opts.branding.countryName,
   } : {
-    name: (isSales ? customer : (pick(form, "salesAccountName", "customerName") || companyNameOrNull(opts.branding))) || undefined,
-    accountCode: isSales ? pick(form, "customerAccountNo") : (pick(form, "salesAccountNo") || pick(rec, "sales_account_number")),
-    accountName: isSales ? customer : (pick(form, "salesAccountName") || pick(rec, "sales_account_name") || pick(form, "customerName")),
-    address: isSales ? pick(form, "customerAddress", "deliveryAddress") : opts.branding.address,
-    phone: isSales ? pick(form, "customerContact", "customerMobile") : opts.branding.phone,
-    email: isSales ? pick(form, "customerEmail") : opts.branding.email,
-    taxId: isSales ? pick(form, "customerTrn", "customerTaxId") : opts.branding.taxNumber,
-    country: isSales ? pick(form, "receivedCountry", "customerCountry") : opts.branding.countryName,
+    name: companyField(form.customerCompanyName) && companyField(form.customerCompanyName) !== companyField(form.customerAccountName)
+      ? companyField(form.customerCompanyName) : invoiceBuyer?.name || companyField(form.customerCompanyName) || customer,
+    accountCode: companyField(form.customerAccountNo || form.customerAccountCode) || invoiceBuyer?.accountCode || companyField(rec.account_number),
+    accountName: companyField(form.customerAccountName) || invoiceBuyer?.accountName || customer,
+    accountNumber: invoiceBuyer?.accountNumber,
+    address: companyField(form.customerCompanyAddress || form.customerAddress) || invoiceBuyer?.address,
+    phone: companyField(form.customerCompanyPhone || form.customerAccountPhone || form.customerAccountMobile || form.customerContact || form.customerMobile) || invoiceBuyer?.phone,
+    email: companyField(form.customerCompanyEmail || form.customerAccountEmail || form.customerEmail) || invoiceBuyer?.email,
+    taxId: companyField(form.customerGstTrn || form.customerTrn || form.customerTaxId) || invoiceBuyer?.taxId,
+    registrationNumber: companyField(form.customerLicenseNo) || invoiceBuyer?.registrationNumber,
+    country: pick(form, "customerCountry", "receivedCountry"),
   };
 
   const totalNet = goods.reduce((s, g) => s + (Number(g.netWeight) || 0), 0);

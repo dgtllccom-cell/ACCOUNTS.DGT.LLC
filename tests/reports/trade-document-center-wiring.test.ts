@@ -199,6 +199,8 @@ describe("Commercial Document Center: preview and default behaviour", () => {
     expect(previewButton().disabled).toBe(true);
     lookup.resolve({ default: SAVED_PREMIUM });
     await waitFor(() => expect(previewButton().disabled).toBe(false));
+    expect(screen.getByTitle("Preview Document").getAttribute("srcdoc")).toContain("CI-SO-0001");
+    expect(openMock).not.toHaveBeenCalled();
     fireEvent.click(previewButton());
     await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
     expect(openMock.mock.calls[0][1]).toBe("tax_invoice");

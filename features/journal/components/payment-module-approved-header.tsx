@@ -1,5 +1,6 @@
 "use client";
 
+import { paymentSourceParam, withPaymentSource } from "@/lib/journal/payment-options";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { PurchaseApprovedHeader, type PapCountryRow, type PapStageRow, type PapAdvanceCardsData, type PapTwoCurrencyRow } from "@/components/purchase-ui/purchase-approved-header";
@@ -17,6 +18,12 @@ import { fmtInt, fmtMoney, fmtPct, unitFor, valueIn } from "@/lib/purchase-ui/mo
  * money follows lib/purchase-ui/money-unit (one currency as is; mixed → USD only when every currency has a rate; else "—").
  * Payment-type rows are links to the EXISTING routes — no new pages.
  */
+/** A payment-type tab stays inside the Payment Option the user is on (Booking / Local, from ?source=). */
+function keepPaymentOption(route: string): string {
+  const current = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("source") : null;
+  return withPaymentSource(route, paymentSourceParam(current));
+}
+
 export type PayModule = "purchase" | "sales";
 export type ModuleRow = {
   id: string;
@@ -63,14 +70,14 @@ type TypeDef = { key: string; labelEn: string; route: string; pick: (p: ModulePa
 const PURCHASE_TYPES: TypeDef[] = [
   { key: "advance", labelEn: "Advance Payment", route: "/dashboard/journal/purchase-order-payment/advance", pick: (p) => p.kind === "advance", tone: "purple", valueTone: "blue" },
   { key: "endorsement", labelEn: "Endorsement Payment", route: "/dashboard/journal/purchase-order-payment/endorsement", pick: (p, c) => p.kind === "advance" && c.endorsement.has(p.orderId), tone: "blue", valueTone: "blue" },
-  { key: "credit", labelEn: "Credit Payment", route: "/dashboard/journal/purchase-order-payment/charges", pick: (p) => p.kind === "credit", tone: "red", valueTone: "red" },
+  { key: "credit", labelEn: "Credit Payment", route: "/dashboard/journal/purchase-order-payment/credit", pick: (p) => p.kind === "credit", tone: "red", valueTone: "red" },
   { key: "remaining", labelEn: "Remaining Payment", route: "/dashboard/journal/purchase-order-payment/remaining", pick: (p) => p.kind === "remaining", tone: "green", valueTone: "green" },
   { key: "history", labelEn: "Purchase Payment History", route: "/dashboard/journal/purchase-order-payment/history", pick: () => true, tone: "purple", valueTone: "blue" },
   { key: "final", labelEn: "Final Payment", route: "/dashboard/journal/purchase-order-payment/final", pick: (p, c) => c.settled.has(p.orderId), tone: "green", valueTone: "green" },
 ];
 const SALES_TYPES: TypeDef[] = [
   { key: "advance", labelEn: "Advance Payment / Receipt", route: "/dashboard/journal/sales-order-payment/advance", pick: (p) => p.kind === "advance", tone: "purple", valueTone: "blue" },
-  { key: "credit", labelEn: "Credit Payment / Receipt", route: "/dashboard/journal/sales-order-payment/charges", pick: (p) => p.kind === "credit", tone: "blue", valueTone: "blue" },
+  { key: "credit", labelEn: "Credit Payment / Receipt", route: "/dashboard/journal/sales-order-payment/credit", pick: (p) => p.kind === "credit", tone: "blue", valueTone: "blue" },
   { key: "remaining", labelEn: "Remaining Payment / Recovery", route: "/dashboard/journal/sales-order-payment/remaining", pick: (p) => p.kind === "remaining", tone: "red", valueTone: "red" },
   { key: "history", labelEn: "Sales Payment History", route: "/dashboard/journal/sales-order-payment/history", pick: () => true, tone: "green", valueTone: "green" },
   { key: "final", labelEn: "Final Payment", route: "/dashboard/journal/sales-order-payment/final", pick: (p, c) => c.settled.has(p.orderId), tone: "green", valueTone: "green" },
@@ -153,7 +160,7 @@ export function PaymentModuleHeader({
     count: fmtInt(count),
     tone: def.tone,
     valueTone: def.valueTone,
-    onClick: def.key === activeKey ? undefined : () => router.push(def.route),
+    onClick: def.key === activeKey ? undefined : () => router.push(keepPaymentOption(def.route)),
   }));
   const countryRows: PapCountryRow[] = m.countries.map((c) => ({
     key: c.name, name: /^unknown country$/i.test(c.name) ? translateLabel("Unknown Country") : countryLabel(c.name, s.t), value: c.text, count: fmtInt(c.count),
@@ -200,28 +207,28 @@ export function PaymentModuleHeader({
         label: translateLabel("Advance Payment"),
         purchAmt: fmt("USD", advPurch),
         finalAmt: fmt("AED", advPurch * rateUSD),
-        onClick: activeKey === "advance" ? undefined : () => router.push("/dashboard/journal/purchase-order-payment/advance"),
+        onClick: activeKey === "advance" ? undefined : () => router.push(keepPaymentOption("/dashboard/journal/purchase-order-payment/advance")),
       },
       {
         key: "remaining",
         label: translateLabel("Remaining Payment"),
         purchAmt: fmt("USD", remPurch),
         finalAmt: fmt("AED", remPurch * rateUSD),
-        onClick: activeKey === "remaining" ? undefined : () => router.push("/dashboard/journal/purchase-order-payment/remaining"),
+        onClick: activeKey === "remaining" ? undefined : () => router.push(keepPaymentOption("/dashboard/journal/purchase-order-payment/remaining")),
       },
       {
         key: "endorsement",
         label: translateLabel("Endorsement Payment"),
         purchAmt: fmt("USD", 0),
         finalAmt: fmt("AED", 0),
-        onClick: activeKey === "endorsement" ? undefined : () => router.push("/dashboard/journal/purchase-order-payment/endorsement"),
+        onClick: activeKey === "endorsement" ? undefined : () => router.push(keepPaymentOption("/dashboard/journal/purchase-order-payment/endorsement")),
       },
       {
         key: "credit",
         label: translateLabel("Credit Payment"),
         purchAmt: fmt("USD", 0),
         finalAmt: fmt("AED", 0),
-        onClick: activeKey === "credit" ? undefined : () => router.push("/dashboard/journal/purchase-order-payment/charges"),
+        onClick: activeKey === "credit" ? undefined : () => router.push(keepPaymentOption("/dashboard/journal/purchase-order-payment/credit")),
       },
       {
         key: "total",

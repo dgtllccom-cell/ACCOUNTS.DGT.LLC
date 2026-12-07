@@ -128,8 +128,8 @@ export const LOCAL_PURCHASE_PAYMENT_ROUTES: Record<LocalPurchaseConditionCategor
   credit: {
     category: "credit",
     workflow: "credit_payment",
-    // The Credit Payment screen is /charges (the sidebar entry). /credit is a redirect to Remaining in next.config.ts.
-    path: `${JOURNAL}/charges`,
+    // The Credit Payment screen is /credit (/charges is now only a redirect to it).
+    path: `${JOURNAL}/credit`,
     paymentKind: "credit",
     paymentType: null,
     optionKey: "lp.pay_opt_credit",
@@ -195,6 +195,7 @@ export function localPurchasePaymentHref(route: LocalPurchasePaymentRoute, billN
   const params = new URLSearchParams();
   params.set("purchaseOrderNo", billNo);
   if (route.paymentType) params.set("paymentType", route.paymentType);
+  params.set("source", "local"); // Daily Payment Entry → Local Purchase Payment Option
   return `${route.path}?${params.toString()}`;
 }
 

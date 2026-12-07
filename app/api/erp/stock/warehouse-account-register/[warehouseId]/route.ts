@@ -6,9 +6,10 @@ import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
-import { warehouseManagedLotDetails, warehouseLotMetrics } from "@/lib/stock/warehouse-register-lots";
+import { warehouseLotEndpointScope, warehouseManagedLotDetails, warehouseLotMetrics } from "@/lib/stock/warehouse-register-lots";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource, warehouseRegisterRecordScope } from "@/lib/stock/warehouse-register-scope";
+import { computeWarehouseSummaryBundle } from "@/lib/services/warehouse-charges-server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,11 +39,15 @@ export async function GET(
 
     const isSuperAdmin = (session.roles ?? []).includes("super_admin") || isGlobalSession(session);
     const isCountryAdmin = (session.roles ?? []).includes("country_admin");
+    const canReadFinancials = !session.isShippingScoped && (session.isSuperAdmin ||
+      (session.canViewFinancials && hasRolePermission(session, "reports", "read")));
+    // Charge projections currently read the whole warehouse, not the record-level branch.
+    const canReadWholeWarehouseCharges = canReadFinancials && isGlobalSession(session);
     const data = await withLocalPg(async (sql) => {
       const source = warehouseRegisterSource(sql);
       const scopeCondition = warehouseRegisterScope(sql, session);
       const accountNumber = warehouseAccountNumber(sql);
-      const linkedLedger = (session.isSuperAdmin || (session.canViewFinancials && !session.isShippingScoped && hasRolePermission(session, "reports", "read")))
+      const linkedLedger = canReadFinancials
         ? sql`(
             SELECT min(linked_ledger.id::text)
             FROM public.ledgers linked_ledger
@@ -54,15 +59,15 @@ export async function GET(
       const movementScope = warehouseRegisterRecordScope(sql, session, "sm");
       const balanceScope = warehouseRegisterRecordScope(sql, session, "pib");
       const journalScope = warehouseRegisterRecordScope(sql, session, "j");
-      const lotScope = warehouseRegisterRecordScope(sql, session, "lot");
+      const lotScope = warehouseLotEndpointScope(sql, session, warehouseId);
+      const originalLotScope = warehouseRegisterRecordScope(sql, session, "lot");
       const laneScope = warehouseRegisterRecordScope(sql, session, "pll");
-      const stockDateFilters = sql`
-        ${q.dateFrom ? sql`AND sm.movement_date::date >= ${q.dateFrom}::date` : sql``}
-        ${q.dateTo ? sql`AND sm.movement_date::date <= ${q.dateTo}::date` : sql``}`;
       // Load warehouse detail
       const [warehouse] = await sql`
         SELECT
           w.id::text AS warehouse_id,
+          account.id::text AS account_id,
+          coalesce(nullif(account.name, ''), w.warehouse_name) AS account_name,
           coalesce(${accountNumber}, '') AS account_no,
           ${linkedLedger} AS linked_ledger_id,
           w.warehouse_name,
@@ -77,6 +82,7 @@ export async function GET(
           account.city_branch_id::text AS city_branch_id,
           coalesce(c.name, '') AS country_name,
           coalesce(to_jsonb(c)->>'flag_emoji', '') AS country_flag,
+          coalesce(nullif(to_jsonb(c)->>'currency_code', ''), 'AED') AS currency,
           coalesce(cb.name, '') AS main_branch_name,
           coalesce(cib.name, cib.city_name, '') AS city_branch_name,
           w.created_at
@@ -85,24 +91,24 @@ export async function GET(
 
       if (!warehouse) return null;
 
-      // Summary cards
+      // Legacy inventory balances mirror managed stock, so never add them to the lot totals.
       const [stockSummary] = await sql`
-        SELECT
-          coalesce(sum(CASE WHEN sm.movement_type = 'STOCK_IN' THEN sm.quantity ELSE 0 END), 0) AS total_in,
-          coalesce(sum(CASE WHEN sm.movement_type IN ('STOCK_OUT', 'TRANSFER') THEN sm.quantity ELSE 0 END), 0) AS total_out,
-          count(DISTINCT sm.id)::int AS total_movements,
-          max(sm.movement_date) AS last_movement
+        SELECT max(sm.movement_date) AS last_movement
         FROM public.stock_movements sm
-        WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL ${movementScope} ${stockDateFilters}`;
-
+        WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL ${movementScope}`;
       const [balanceSummary] = await sql`
         SELECT
           coalesce(sum(pib.quantity_on_hand), 0) AS remaining,
           coalesce(sum(pib.quantity_reserved), 0) AS reserved,
           coalesce(sum(pib.quantity_available), 0) AS available,
-          count(DISTINCT pib.product_id)::int AS product_count
+          count(DISTINCT pib.product_id)::int AS product_count,
+          CASE WHEN count(DISTINCT pu.unit_code) = 1
+            AND NOT bool_or(pib.unit_id IS NULL OR pu.unit_code IS NULL)
+            THEN min(pu.unit_code) END AS inventory_unit
         FROM public.product_inventory_balances pib
-        WHERE pib.warehouse_id = ${warehouseId}::uuid ${balanceScope}`;
+        LEFT JOIN public.product_units pu ON pu.id = pib.unit_id
+        WHERE pib.warehouse_id = ${warehouseId}::uuid ${balanceScope}
+          AND (pib.quantity_on_hand <> 0 OR pib.quantity_reserved <> 0)`;
 
       const dateFromF = q.dateFrom ? sql`AND m.movement_date::date >= ${q.dateFrom}::date` : sql``;
       const dateToF = q.dateTo ? sql`AND m.movement_date::date <= ${q.dateTo}::date` : sql``;
@@ -115,52 +121,81 @@ export async function GET(
                     OR m.reference_no ILIKE ${"%" + q.purchaseBill + "%"})`
         : sql``;
 
+      const movementCost = canReadFinancials ? sql`nullif(to_jsonb(sm)->>'unit_cost', '')::numeric` : sql`NULL::numeric`;
+      const movementAmount = canReadFinancials ? sql`nullif(to_jsonb(sm)->>'total_amount', '')::numeric` : sql`NULL::numeric`;
+
       // Prefer explicit source links. A journal stock confirmation can exist without
       // another physical move when the receipt was already at this warehouse.
       const movementsQuery = sql`
         WITH ledger AS (
-          SELECT sm.id, sm.super_admin_serial, sm.country_serial, sm.branch_serial, sm.entry_serial,
-                 sm.movement_type, sm.movement_date, sm.quantity, NULL::numeric AS unit_cost, NULL::numeric AS total_amount,
+          SELECT sm.id::text AS id, sm.super_admin_serial, sm.country_serial, sm.branch_serial, sm.entry_serial,
+                 sm.movement_type, sm.movement_date, sm.quantity, ${movementCost} AS unit_cost, ${movementAmount} AS total_amount,
                  sm.reference_no, sm.notes, coalesce(g.goods_name, '') AS goods_name,
                  concat_ws(' / ', nullif(gv.brand, ''), nullif(gv.size, '')) AS variation_name,
                  coalesce(po.purchase_order_no, lane.purchase_ref_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))) AS purchase_bill_no,
-                 coalesce(journal.unit, lane.unit, lot.unit_name) AS unit,
-                 coalesce(p.full_name, '') AS created_by_name, sm.created_at
+                 coalesce(journal.unit, lane.unit, lot.unit_name, 'UNIT') AS unit,
+                 coalesce(to_jsonb(lot)->>'lot_no', lot.lot_ref, '') AS lot_no,
+                 coalesce(nullif(lane.vehicle_number, ''), nullif(lane.container_number, ''),
+                          nullif(to_jsonb(transfer)->'transport'->>'vehicleNo', ''), '') AS container_or_truck,
+                 coalesce(lane.seal_no, '') AS seal_no,
+                 coalesce(lane.gross_weight, 0) AS gross_kg,
+                 coalesce(lane.net_weight, 0) AS net_kg,
+                 coalesce(p.full_name, sm.notes, '') AS party_name,
+                 coalesce(p.full_name, '') AS created_by_name, sm.created_at,
+                 CASE WHEN sm.movement_type = 'STOCK_IN' THEN 'in'
+                      WHEN sm.movement_type = 'STOCK_OUT' OR
+                        (sm.movement_type = 'TRANSFER' AND (transfer.source_warehouse_id = sm.warehouse_id OR journal.is_warehouse_issue)) THEN 'out'
+                      END AS warehouse_direction
           FROM public.stock_movements sm
           LEFT JOIN public.goods g ON g.id = sm.goods_id
           LEFT JOIN public.goods_variations gv ON gv.id = sm.goods_variation_id
           LEFT JOIN public.profiles p ON p.id = sm.created_by
           LEFT JOIN LATERAL (
-            SELECT j.purchase_order_id, j.local_purchase_id, j.unit
+            SELECT j.purchase_order_id, j.local_purchase_id, j.unit,
+                   j.issue_stock_movement_id = sm.id AND j.source_warehouse_id = sm.warehouse_id AS is_warehouse_issue
             FROM public.journal_stock_transfers j
-            WHERE j.deleted_at IS NULL AND
+            WHERE j.deleted_at IS NULL ${journalScope} AND
                   (j.confirm_stock_movement_id = sm.id OR j.issue_stock_movement_id = sm.id
                    OR (j.transfer_no = sm.reference_no AND sm.warehouse_id IN (j.warehouse_id, j.source_warehouse_id)))
             ORDER BY (j.confirm_stock_movement_id = sm.id OR j.issue_stock_movement_id = sm.id) DESC NULLS LAST, j.id
             LIMIT 1
           ) journal ON true
           LEFT JOIN LATERAL (
-            SELECT l.purchase_ref_no, l.unit
-            FROM public.purchase_lane_loads l
-            WHERE l.deleted_at IS NULL AND
-                  (l.stock_movement_id = sm.id OR
-                   (l.source_type = 'purchase_booking' AND l.source_id = sm.loading_record_id))
-            ORDER BY (l.stock_movement_id = sm.id) DESC NULLS LAST, l.id
+            SELECT pll.purchase_ref_no, pll.unit, pll.gross_weight, pll.net_weight,
+                   to_jsonb(pll)->>'vehicle_number' AS vehicle_number,
+                   to_jsonb(pll)->>'container_number' AS container_number,
+                   to_jsonb(pll)->>'seal_no' AS seal_no
+            FROM public.purchase_lane_loads pll
+            WHERE pll.deleted_at IS NULL ${laneScope} AND
+                  (pll.stock_movement_id = sm.id OR
+                   (pll.source_type = 'purchase_booking' AND pll.source_id = sm.loading_record_id))
+            ORDER BY (pll.stock_movement_id = sm.id) DESC NULLS LAST, pll.id
             LIMIT 1
           ) lane ON true
           LEFT JOIN public.purchase_orders po ON po.id = coalesce(sm.purchase_order_id, journal.purchase_order_id)
-          LEFT JOIN public.goods_transfers transfer
-            ON transfer.transfer_no = sm.reference_no
-            AND sm.warehouse_id IN (transfer.dest_warehouse_id, transfer.source_warehouse_id)
-          LEFT JOIN public.purchase_lots lot ON lot.lot_ref = sm.reference_no OR lot.id = transfer.lot_id
+          LEFT JOIN LATERAL (
+            SELECT candidate.*
+            FROM public.goods_transfers candidate
+            JOIN public.purchase_lots lot ON lot.id = candidate.lot_id
+            WHERE candidate.transfer_no = sm.reference_no
+              AND sm.warehouse_id IN (candidate.dest_warehouse_id, candidate.source_warehouse_id) ${lotScope}
+            ORDER BY candidate.id LIMIT 1
+          ) transfer ON true
+          LEFT JOIN LATERAL (
+            SELECT lot.*
+            FROM public.purchase_lots lot
+            WHERE (lot.id = transfer.lot_id OR lot.lot_ref = sm.reference_no) ${lotScope}
+            ORDER BY (lot.id = transfer.lot_id) DESC NULLS LAST, lot.id LIMIT 1
+          ) lot ON true
           LEFT JOIN public.local_purchases lp ON lp.id = coalesce(journal.local_purchase_id, transfer.local_purchase_id, lot.local_purchase_id)
           WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL ${movementScope}
 
           UNION ALL
 
-          SELECT j.id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION', j.confirmed_at,
+          SELECT j.id::text AS id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION', j.confirmed_at,
                  j.quantity, NULL, NULL, j.transfer_no, j.remarks, j.goods_name, '',
-                 coalesce(po.purchase_order_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))), j.unit, coalesce(p.full_name, ''), j.created_at
+                 coalesce(po.purchase_order_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))), j.unit,
+                 '', '', '', NULL::numeric, NULL::numeric, coalesce(p.full_name, ''), coalesce(p.full_name, ''), j.created_at, 'none'
           FROM public.journal_stock_transfers j
           LEFT JOIN public.purchase_orders po ON po.id = j.purchase_order_id
           LEFT JOIN public.local_purchases lp ON lp.id = j.local_purchase_id
@@ -171,17 +206,19 @@ export async function GET(
 
           UNION ALL
 
-          SELECT transfer.id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION',
+          SELECT transfer.id::text AS id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION',
                  coalesce(transfer.completed_at, transfer.created_at),
                  transfer.qty, NULL, NULL, transfer.transfer_no, transfer.notes, lot.goods_name, '',
-                 coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8)), lot.unit_name, coalesce(p.full_name, ''), transfer.created_at
+                 coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8)), lot.unit_name,
+                 coalesce(to_jsonb(lot)->>'lot_no', lot.lot_ref, ''),
+                 coalesce(to_jsonb(transfer)->'transport'->>'vehicleNo', ''), '', NULL::numeric, NULL::numeric, coalesce(p.full_name, ''), coalesce(p.full_name, ''), transfer.created_at, 'none'
           FROM public.goods_transfers transfer
           JOIN public.purchase_lots lot ON lot.id = transfer.lot_id
           JOIN public.local_purchases lp ON lp.id = transfer.local_purchase_id
           LEFT JOIN public.profiles p ON p.id = transfer.created_by
           WHERE transfer.dest_warehouse_id = ${warehouseId}::uuid
             AND transfer.purpose IN ('own_warehouse', 'dgt_warehouse')
-            AND transfer.status IN ('received', 'completed') ${lotScope}
+            AND transfer.status IN ('received', 'completed') ${originalLotScope}
             AND NOT EXISTS (
               SELECT 1 FROM public.stock_movements sm
               WHERE sm.warehouse_id = transfer.dest_warehouse_id AND sm.reference_no = transfer.transfer_no
@@ -227,8 +264,14 @@ export async function GET(
         LIMIT ${q.limit} OFFSET ${(q.lotPage - 1) * q.limit}`;
       const [activeLotCount] = await sql`SELECT count(*)::int AS total FROM (${lotDetails}) d WHERE true ${lotFilter} ${lotBillFilter}`;
       const [lotMetrics] = await warehouseLotMetrics(sql, session, warehouseId, q);
+      const chargeBundle = canReadWholeWarehouseCharges ? await computeWarehouseSummaryBundle(sql, warehouseId, warehouse.account_id ?? null, {
+        dateFrom: q.dateFrom,
+        dateTo: q.dateTo,
+        fallbackCurrency: warehouse.currency || "AED",
+      }).catch(() => null) : null;
+
       return {
-        warehouse,
+        warehouse: { ...warehouse, capacity: chargeBundle?.rates?.capacity ?? null },
         activeLots,
         activeLotTotal: activeLotCount?.total ?? 0,
         lotMetrics,
@@ -237,6 +280,13 @@ export async function GET(
         movements,
         laneLoads,
         total: countRow?.total ?? 0,
+        chargesSummary: chargeBundle?.summary ?? null,
+        traceability: chargeBundle
+          ? {
+              receipts: Object.fromEntries(chargeBundle.traceability.receiptsById.entries()),
+              loadings: Object.fromEntries(chargeBundle.traceability.loadingsById.entries()),
+            }
+          : { receipts: {}, loadings: {} },
       };
     });
 
@@ -244,21 +294,28 @@ export async function GET(
 
     const role: string = isSuperAdmin ? "super_admin" : isCountryAdmin ? "country_admin" : "branch_admin";
 
+    const units = Array.isArray(data.lotMetrics?.lot_totals_by_unit) ? data.lotMetrics.lot_totals_by_unit : [];
+    const single = units.length === 1 && units[0].unit ? units[0] : null;
+    const legacy = units.length === 0 && data.balanceSummary?.inventory_unit ? data.balanceSummary : null;
+
     return apiOk({
       role,
       warehouse: data.warehouse,
       summary: {
-        totalIn: Number(data.stockSummary?.total_in ?? 0),
-        totalOut: Number(data.stockSummary?.total_out ?? 0),
-        remaining: Number(data.balanceSummary?.remaining ?? 0),
-        reserved: Number(data.balanceSummary?.reserved ?? 0),
-        available: Number(data.balanceSummary?.available ?? 0),
-        lotTotalsByUnit: data.lotMetrics?.lot_totals_by_unit ?? [],
+        totalIn: single?.received ?? null,
+        totalOut: single?.dispatched ?? null,
+        remaining: single?.remaining ?? (legacy ? Number(legacy.remaining) : null),
+        reserved: single?.reserved ?? (legacy ? Number(legacy.reserved) : null),
+        available: single?.available ?? (legacy ? Number(legacy.available) : null),
+        lotTotalsByUnit: units,
+        inventoryUnit: legacy?.inventory_unit ?? null,
         grossWeightKg: data.lotMetrics?.gross_weight_kg ?? null,
         netWeightKg: data.lotMetrics?.net_weight_kg ?? null,
         productCount: data.balanceSummary?.product_count ?? 0,
         lastMovement: data.stockSummary?.last_movement ?? null,
       },
+      chargesSummary: data.chargesSummary,
+      traceability: data.traceability,
       movements: data.movements,
       managedLots: data.activeLots,
       managedLotTotal: data.activeLotTotal,

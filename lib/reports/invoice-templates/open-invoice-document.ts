@@ -56,6 +56,7 @@ export async function openInvoiceDocument(
   const linked: TradeDocumentInput = { ...input, publicUrl };
   printStore.openPrint(renderInvoiceHtml(linked, String(templateId), flags, colorId), `${title} — ${input.docNo}`, {
     lang: input.lang || "en",
+    documentKind: "invoice",
     // in-preview language / orientation switch rebuilds from the same source input + template
     rebuild: ({ lang, orientation }) =>
       renderInvoiceHtml({ ...linked, lang: lang as SupportedLanguage, orientation }, String(templateId), flags, colorId),
