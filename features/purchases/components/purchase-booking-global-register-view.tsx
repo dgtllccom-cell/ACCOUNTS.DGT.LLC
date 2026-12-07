@@ -10,6 +10,7 @@ import {
   Filter,
   SlidersHorizontal,
   Check,
+  AlertTriangle,
   CheckCircle2,
   MoreVertical,
   Maximize2,
@@ -430,45 +431,25 @@ export function PurchaseBookingGlobalRegisterView({
     return <span className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">{st || "Draft"}</span>;
   };
 
-  // Transfer status helper
-  const isBillTransferred = useCallback((r: any) => {
-    const form = r.form_data?.form || {};
-    const workflow = r.workflow || {};
-    const st = String(r.status || "").toLowerCase();
-    const jst = String(r.journalStatus || r.ledger_posting_status || "").toLowerCase();
-    const formStatus = String(form.status || form.salesStatus || "").toLowerCase();
-
-    return Boolean(
-      r.is_transferred ||
-      r.isTransferred ||
-      r.transferred ||
-      r.transferred_at ||
-      r.roznamcha_entry_id ||
-      form.isTransferred ||
-      form.transferTimestamp ||
-      st === "transferred" ||
-      st === "completed" ||
-      st === "posted" ||
-      jst === "transferred" ||
-      jst === "posted" ||
-      formStatus === "transferred" ||
-      formStatus === "posted" ||
-      workflow.isTransferred
-    );
+  // Transfer status — decided ONLY from the server's verified posting evidence (r.transferEvidence), never from
+  // lifecycle status text or workflow flags. A row without evidence (older response / failed lookup) is "unverified":
+  // it is never shown as Transferred and never shown as No Transfer.
+  const transferStateOf = useCallback((r: any): "verified" | "none" | "unverified" => {
+    const st = r?.transferEvidence?.state;
+    return st === "verified" || st === "none" ? st : "unverified";
   }, []);
 
-  // Sorted rows: Bills awaiting transfer appear in red at top, successfully transferred in black at bottom
+  // Sorted rows: bills awaiting transfer first, then bills whose transfer could not be verified, verified transfers last
   const sortedRows = useMemo(() => {
+    const rank = (r: any) => { const t = transferStateOf(r); return t === "none" ? 0 : t === "unverified" ? 1 : 2; };
     return [...filteredRows].sort((a, b) => {
-      const aT = isBillTransferred(a);
-      const bT = isBillTransferred(b);
-      if (!aT && bT) return -1;
-      if (aT && !bT) return 1;
+      const d = rank(a) - rank(b);
+      if (d !== 0) return d;
       const dA = new Date(a.purchaseDate || a.bookingDate || a.createdAt || 0).getTime();
       const dB = new Date(b.purchaseDate || b.bookingDate || b.createdAt || 0).getTime();
       return dB - dA;
     });
-  }, [filteredRows, isBillTransferred]);
+  }, [filteredRows, transferStateOf]);
 
   const getCountryCurrency = (country: string) => {
     const c = String(country || "").toLowerCase();
@@ -1186,7 +1167,8 @@ export function PurchaseBookingGlobalRegisterView({
                   const rcvDate = formatDashDate(form.receivingDate || form.receivedDate || form.arrivalDate || form.expectedReceivingDate || r.receivingDate || r.workflow?.receivingDate || r.workflowDates?.receivingDate);
 
                   // Transfer status
-                  const isTransferred = isBillTransferred(r);
+                  const transferState = transferStateOf(r);
+                  const isTransferred = transferState === "verified";
                   const rowKey = r.id || `booking-row-${i}`;
 
                   // 4 Scoped Serial Numbers
@@ -1309,29 +1291,24 @@ export function PurchaseBookingGlobalRegisterView({
 
                       {/* 10. Payment / Status: Consolidated */}
                       <td className="py-2 px-2.5 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
-                        {/* Payment mode badge — amber when pending transfer, blue when transferred */}
-                        <div className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold border ${
-                          isTransferred
-                            ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
-                            : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
-                        }`}>
-                          <span className="font-extrabold">{pAction.mode}</span>
-                          <span className="opacity-60">—</span>
-                          <span>{pAction.terms}</span>
-                        </div>
-                        {/* Transfer badge */}
-                        <div className="mt-1">
-                          {isTransferred ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-950 text-white border border-slate-800 dark:bg-white dark:text-slate-950 dark:border-slate-200 shadow-2xs">
-                              <CheckCircle2 className="h-2.5 w-2.5 text-emerald-400 dark:text-emerald-600" />
-                              <span>{tr("pb_register.status_transferred")}</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 shadow-2xs">
-                              <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-                              <span>{tr("pb_register.transfer_badge")}</span>
-                            </span>
-                          )}
+                        <div className="text-[11px] font-semibold leading-tight">{pAction.mode}</div>
+                        <div
+                          data-testid="transfer-status"
+                          data-transfer-state={transferState}
+                          title={transferState === "unverified" ? t(lang as any, "pb_register.transfer_unverified_hint" as any) : undefined}
+                          className={`mt-0.5 text-[10px] font-medium leading-tight ${
+                            transferState === "verified"
+                              ? "text-emerald-700 dark:text-emerald-300"
+                              : transferState === "unverified"
+                                ? "text-amber-700 dark:text-amber-300"
+                                : "text-rose-700 dark:text-rose-300"
+                          }`}
+                        >
+                          {transferState === "verified"
+                            ? t(lang as any, "pb_register.status_transferred" as any)
+                            : transferState === "unverified"
+                              ? t(lang as any, "pb_register.transfer_unverified" as any)
+                              : t(lang as any, "pb_register.status_no_transfer" as any)}
                         </div>
                       </td>
 
@@ -1395,15 +1372,19 @@ export function PurchaseBookingGlobalRegisterView({
                                 className={`w-full px-2.5 py-1.5 rounded-lg font-semibold flex items-center gap-2 cursor-pointer ${
                                   isTransferred
                                     ? "hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
-                                    : "hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300"
+                                    : transferState === "unverified"
+                                      ? "hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300"
+                                      : "hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300"
                                 }`}
                               >
                                 {isTransferred ? (
                                   <CheckCircle2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                                ) : transferState === "unverified" ? (
+                                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
                                 ) : (
                                   <Send className="h-3.5 w-3.5 text-rose-600" />
                                 )}
-                                <span>{tr("pb_register.transfer_payment")}</span>
+                                <span>{t(lang as any, "pb_register.transfer_payment" as any)}</span>
                                 {isTransferred && (
                                   <span className="ms-auto text-[9px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                                     ✓
@@ -1638,6 +1619,7 @@ export function PurchaseBookingGlobalRegisterView({
           isOpen={Boolean(fullBillRow)}
           onClose={() => setFullBillRow(null)}
           order={fullBillRow}
+          purchaseBooking
           lang={lang as any}
         />
       )}

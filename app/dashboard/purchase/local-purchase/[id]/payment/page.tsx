@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** One bill's payment page: ?mode=entry opens Payment Entry / Transfer, otherwise the View page. */
+/** One bill's read-only statement. Older ?mode=entry links explain why new entry is unavailable here. */
 export default async function LocalPurchasePaymentPage({
   params,
   searchParams,

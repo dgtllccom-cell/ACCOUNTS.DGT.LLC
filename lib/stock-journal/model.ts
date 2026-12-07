@@ -7,6 +7,10 @@
  * (nothing is counted twice; a quantity lives in exactly one stage at a time).
  */
 
+import { normalizeTruckNo, parseDestination, shiftTargetOf, stockStatusOf, type LoadingDestination, type StockStatus } from "@/lib/loading/entry-model";
+
+export type { StockStatus };
+
 export const EPS = 0.0001;
 export const q4 = (v: unknown) => {
   const n = Number(v ?? 0);
@@ -158,6 +162,14 @@ export type LoadingFact = {
   customsStatus: CustomsStatus;
   customsSource: "loading_record" | "clearing_order" | "none";
   payload: unknown;
+  /**
+   * DISPLAY ONLY (set by loadingFactFromRow) — never read by receivingFacts / allocateLoadings, so they cannot change a stage or a quantity.
+   * truckNo: the truck the goods are on NOW (the shift's new truck when the entry was shifted, else vehicleNo);
+   * shiftedFromTruckNo: the truck it was first loaded onto, only when it was shifted; destination: report_payload.destination.
+   */
+  truckNo?: string;
+  shiftedFromTruckNo?: string;
+  destination?: LoadingDestination | null;
 };
 
 export type Chunk = {
@@ -301,4 +313,119 @@ export function confirmableQuantity(chunk: Chunk, confirmations: Pick<Confirmati
     .filter((c) => c.status !== "reversed" && c.loadingRecordId === chunk.loadingId && (c.lineKey ? c.lineKey === chunk.lineKey : true))
     .reduce((s, c) => s + c.quantity, 0);
   return Math.max(0, q4(chunk.receivedGood - taken));
+}
+
+// ──────────────────────────────────────────────────────────────────────────────────────────────
+// Loading entry destination → current truck / Ship Details / status chip  (DISPLAY ONLY)
+// ──────────────────────────────────────────────────────────────────────────────────────────────
+// The "New Loading Entry" panel (lib/loading/entry-model.ts) stores the destination of an entry (warehouse / shift to another
+// truck / export) as an ATTRIBUTE of the ONE loading record: report_payload.destination. It is never a second quantity row, never
+// changes a stage and never sets receiving_warehouse_id — quantities and stages still come only from receivingFacts / allocateLoadings.
+// Everything below only decides what the Journal SHOWS, and the three read models (stock-journal-service, ps-stock-journal-service,
+// stock-balance-report-service) all build their LoadingFact through loadingFactFromRow, so the screens cannot disagree.
+
+/** The destination chosen on a loading record (report_payload.destination); null for records saved without one. */
+export function loadingDestinationOf(payload: unknown): LoadingDestination | null {
+  return parseDestination(parseJsonish(payload)?.destination);
+}
+
+/**
+ * The truck a loading's goods are on NOW. A shift keeps ONE quantity: the old truck becomes empty and the shift's new truck carries
+ * it, so the current truck is the new truck; every other entry is on its own vehicle.
+ */
+export function loadingTruckOf(vehicleNo: unknown, payload: unknown): { truckNo: string; shiftedFromTruckNo: string; destination: LoadingDestination | null } {
+  const destination = loadingDestinationOf(payload);
+  const own = str(vehicleNo);
+  const to = shiftTargetOf(destination, own);
+  if (to) return { truckNo: to, shiftedFromTruckNo: own, destination };
+  return { truckNo: own, shiftedFromTruckNo: "", destination };
+}
+
+const isoOf = (v: unknown): string | null => {
+  if (!v) return null;
+  const d = new Date(v as string | Date);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+/**
+ * purchase_loading_records row → LoadingFact: the ONE builder behind Journal Booking Stock (Screen B), the P/S journal (Screen A) and the
+ * Stock Balance report. `customs` is only known to the Stock Journal service (it joins the Clearing legs); the others keep "not recorded".
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function loadingFactFromRow(p: any, customs: { status: CustomsStatus; source: LoadingFact["customsSource"] } = { status: "not_recorded", source: "none" }): LoadingFact {
+  return {
+    id: p.id,
+    no: str(p.loading_record_no),
+    containerNo: str(p.container_number),
+    vehicleNo: str(p.vehicle_no),
+    blNumber: str(p.bl_number),
+    createdAt: isoOf(p.created_at) ?? "",
+    loadedAt: isoOf(p.loaded_at),
+    loaded: num(p.loaded_quantity),
+    received: p.received_quantity == null ? null : num(p.received_quantity),
+    damaged: num(p.damaged_quantity),
+    shortage: num(p.shortage_quantity),
+    loadingStatus: str(p.loading_status),
+    receivingWarehouseId: p.receiving_warehouse_id || null,
+    receivingGoodsId: p.receiving_goods_id || null,
+    customsStatus: customs.status,
+    customsSource: customs.source,
+    payload: p.report_payload,
+    ...loadingTruckOf(p.vehicle_no, p.report_payload),
+  };
+}
+
+type ShipFacts = Pick<LoadingFact, "containerNo" | "vehicleNo" | "blNumber"> & Partial<Pick<LoadingFact, "truckNo" | "shiftedFromTruckNo">>;
+
+/**
+ * Container, CURRENT truck and B/L of a loading. A container field that only repeats the truck the goods were shifted away from
+ * is not a container, so it is dropped (the old truck must not appear next to the new one).
+ */
+export function shipPartsOf(l: ShipFacts): { containerNo: string; truckNo: string; blNumber: string } {
+  const container = str(l.containerNo);
+  const from = normalizeTruckNo(l.shiftedFromTruckNo);
+  return {
+    containerNo: from && normalizeTruckNo(container) === from ? "" : container,
+    truckNo: str(l.truckNo) || str(l.vehicleNo),
+    blNumber: str(l.blNumber),
+  };
+}
+
+/** "Ship Details" text: container · current truck · B/L, each once ("—" when the loading has none). */
+export function shipDetailsOf(l: ShipFacts): string {
+  const p = shipPartsOf(l);
+  const seen = new Set<string>();
+  const parts = [p.containerNo, p.truckNo, p.blNumber].filter((x) => {
+    const k = normalizeTruckNo(x);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return parts.join(" · ") || "—";
+}
+
+/** The row's single "truck or container" identity: the container, else the CURRENT truck. */
+export function truckOrContainerOf(l: ShipFacts): string {
+  const p = shipPartsOf(l);
+  return p.containerNo || p.truckNo;
+}
+
+/** plr.loading_status values that mean the goods have left the loading place. */
+const DEPARTED_STATUSES = new Set(["dispatched", "in_transit", "partially_received"]);
+
+/**
+ * Status chip of a loading's stock: Loaded / In transit / At port / In warehouse. DISPLAY ONLY — the stage and the quantity of the row
+ * never depend on it (a shift / export / planned warehouse stays in "transit" until the Receive route runs).
+ *   received (a receiving / ready row)  → In warehouse
+ *   a destination was chosen            → stockStatusOf (loaded / in transit / at port; "departed" = loading_status dispatched / in_transit)
+ *   an older record without destination → In transit (what the Journal always said for a loading that has not been received)
+ */
+export function loadingStockStatus(
+  l: Pick<LoadingFact, "loadingStatus" | "payload"> & { destination?: LoadingDestination | null },
+  ctx: { received?: boolean } = {},
+): StockStatus {
+  if (ctx.received) return "in_warehouse";
+  const destination = l.destination ?? loadingDestinationOf(l.payload);
+  if (!destination) return "in_transit";
+  return stockStatusOf({ destination }, { departed: DEPARTED_STATUSES.has(str(l.loadingStatus).toLowerCase()) });
 }

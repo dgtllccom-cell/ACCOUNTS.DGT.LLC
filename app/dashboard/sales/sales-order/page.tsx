@@ -4,9 +4,10 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
 import { SalesOrderManagementDashboard } from "@/features/sales/components/sales-order-management-dashboard";
 
-export default async function SalesOrdersConsolePage({ searchParams }: { searchParams: Promise<{ transfer?: string; source?: string }> }) {
-  const [{ transfer, source }, lang] = await Promise.all([searchParams, getRequestLanguage()]);
+export default async function SalesOrdersConsolePage({ searchParams }: { searchParams: Promise<{ transfer?: string; source?: string; templates?: string }> }) {
+  const [{ transfer, source, templates }, lang] = await Promise.all([searchParams, getRequestLanguage()]);
   const localTransfer = transfer === "1" && source === "local";
+  const templateSource = templates === "1" && transfer !== "1" ? source === "local" ? "local" : "booking" : undefined;
   return (
     <div className="w-full px-3 sm:px-6 lg:px-8 py-4">
       <div className="mb-2 flex justify-end">
@@ -16,7 +17,10 @@ export default async function SalesOrdersConsolePage({ searchParams }: { searchP
             : t(lang, "nav.sales_transfer_payment", "Sales Transfer Payment")}
         </Link>
       </div>
-      <SalesOrderManagementDashboard key={localTransfer ? "local" : (transfer || "standard")} transferOnly={transfer === "1"} localTransfer={localTransfer} />
+      {templateSource && <p className="mb-3 rounded-lg border bg-card px-4 py-2 text-sm">
+        {t(lang, "invtpl.open_existing_entry", "Open an existing entry and choose Invoice Templates.")}
+      </p>}
+      <SalesOrderManagementDashboard key={templateSource ?? (localTransfer ? "local" : (transfer || "standard"))} transferOnly={transfer === "1"} localTransfer={localTransfer} templateSource={templateSource} />
     </div>
   );
 }

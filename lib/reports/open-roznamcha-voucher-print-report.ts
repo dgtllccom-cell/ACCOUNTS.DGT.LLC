@@ -2,6 +2,7 @@ import { escapeHtml, formatMoney, formatDate, type ERPCompanyInfo } from "./erp-
 import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { printStore } from "@/lib/store/print-store";
 
 export type RoznamchaVoucherData = {
   receiptNo: string;
@@ -339,6 +340,13 @@ export function openRoznamchaVoucherPrintReport(input: {
 }) {
   if (typeof window === "undefined") return;
   const html = buildRoznamchaVoucherHtml(input);
+  if (!input.autoPrint) {
+    printStore.openPrint(html, input.data.receiptNo || input.data.voucherNo || "Roznamcha", {
+      lang: input.lang,
+      templateKey: "roznamcha-voucher",
+    });
+    return;
+  }
   const autoPrintScript = `<script>window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 250); });</script>`;
   const finalHtml = input.autoPrint ? html.replace("</body>", `${autoPrintScript}</body>`) : html;
   const printWindow = window.open("", "_blank");

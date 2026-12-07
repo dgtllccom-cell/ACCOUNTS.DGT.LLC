@@ -21,7 +21,7 @@ describe("renderBookingContractHtml", () => {
   it("is two A4 pages: Purchase Contract and Contract Report & Annexure, with the bill's operator", () => {
     const html = renderBookingContractHtml(data, { entityName: "Test Trading LLC", email: "info@example.test" }, "en");
     expect(html.match(/<section class="page/g)).toHaveLength(2);
-    expect(html).toContain('<html lang="en" dir="ltr">');
+    expect(html).toContain('<html lang="en" dir="ltr" data-erp-fixed-a4-pages="2">');
     expect(html).toContain("@page { size: A4 portrait");
     expect(html).toContain("Purchase Contract");
     expect(html).toContain("Contract Report &amp; Annexure");
@@ -48,7 +48,7 @@ describe("renderBookingContractHtml", () => {
 
   it("follows the selected language with RTL", () => {
     const html = renderBookingContractHtml(data, null, "ur");
-    expect(html).toContain('<html lang="ur" dir="rtl">');
+    expect(html).toContain('<html lang="ur" dir="rtl" data-erp-fixed-a4-pages="2">');
     expect(html).toContain("خریداری کا معاہدہ");
     expect(html).toContain("صفحہ 1 از 2");
     expect(html).toContain("÷ 77.2");

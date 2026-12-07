@@ -29,6 +29,7 @@ import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoic
 import { resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "@/lib/reports/invoice-templates/types";
 import { normalizeTemplateColor } from "@/lib/ui/template-colors";
+import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
 import { apiGet } from "@/lib/api/client";
 import { billAccounts, purchaseSupplierName, type BillAccounts } from "@/lib/purchases/bill-accounts";
 
@@ -91,7 +92,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     setError(false);
     (async () => {
       try {
-        const [branding, def] = await Promise.all([
+        const [branding, def, salesInvoiceBuyer] = await Promise.all([
           resolveDocumentBranding(scope || {}, lang),
           resolveInvoiceTemplateDefault({
             documentType: type,
@@ -100,6 +101,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
             countryBranchId: scope?.countryBranchId ?? null,
             cityBranchId: scope?.cityBranchId ?? null,
           }),
+          source === "sales_order" ? fetchSalesInvoiceBuyer(record.id).catch(() => null) : null,
         ]);
         // the country's default tax from Settings → Tax Rate Management (read only); its name labels the tax columns
         let configuredTaxName: string | null = null;
@@ -120,7 +122,14 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
           } catch { /* no bank block */ }
         }
         // the two accounts of the bill, shown separately above the document (Purchase Dr / Supplier Cr, or Customer Dr / Sales Cr)
-        const accounts = await withAccountNames(billAccounts(source, record));
+        const savedAccounts = billAccounts(source, record);
+        const accounts = await withAccountNames(salesInvoiceBuyer ? {
+          ...savedAccounts,
+          debit: {
+            code: savedAccounts.debit.code || salesInvoiceBuyer.accountCode || "",
+            name: savedAccounts.debit.name || salesInvoiceBuyer.accountName || "",
+          },
+        } : savedAccounts);
         // a purchase invoice's supplier is the Cr party — never our own purchase office (often saved in supplierName)
         const savedSupplier = source === "local_purchase" ? record?.supplier_name : (record?.form_data?.form?.supplierName ?? record?.supplier_name);
         const supplier = source === "sales_order" ? "" : purchaseSupplierName(accounts, savedSupplier);
@@ -138,7 +147,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
             accountName: source === "sales_order" ? accounts.debit.name : accounts.debit.name || accounts.credit.name,
           },
         };
-        const input = mapRecordToInvoice(source, record, { docType: type, lang, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, overrides });
+        const input = mapRecordToInvoice(source, record, { docType: type, lang, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, salesInvoiceBuyer, overrides });
         if (source === "purchase_order" && input.seller && !input.seller.name) {
           input.seller.name = accounts.credit.name || undefined;
         }

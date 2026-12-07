@@ -5,10 +5,12 @@
  * Commercial Invoice, Packing List or Proforma Invoice. No duplicate
  * transactions; the same source record feeds every document.
  *
- * Split-panel layout: left = settings, right = live template preview mockup.
+ * The live preview and print action use the same booking, settings and renderer.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
+import type { TradeParty } from "@/lib/reports/trade-documents/types";
 import { FileText, Package, FileSpreadsheet, Loader2, Star, CheckCircle2, Eye } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { apiGet } from "@/lib/api/client";
 import { resolveDocumentBranding, type BrandingScope } from "@/lib/reports/resolve-document-branding";
+import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import {
   purchaseOrderToTradeInput,
   salesOrderToTradeInput,
@@ -100,16 +103,6 @@ export function resolveBankCompanyId(input: {
   return rec.company_id || null;
 }
 
-/** Accent color for each template used in the right-panel preview mockup */
-const TEMPLATE_ACCENT: Record<string, { header: string; badge: string; row: string }> = {
-  classic:      { header: "bg-slate-800",   badge: "bg-slate-700 text-slate-100",  row: "border-slate-200" },
-  modern:       { header: "bg-blue-600",    badge: "bg-blue-500 text-white",        row: "border-blue-100" },
-  professional: { header: "bg-indigo-700",  badge: "bg-indigo-600 text-white",      row: "border-indigo-100" },
-  compact:      { header: "bg-slate-600",   badge: "bg-slate-500 text-white",       row: "border-slate-200" },
-  premium:      { header: "bg-amber-600",   badge: "bg-amber-500 text-white",       row: "border-amber-100" },
-  tax_invoice:  { header: "bg-orange-500",  badge: "bg-orange-400 text-white",      row: "border-orange-100" },
-};
-
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-2">
@@ -129,6 +122,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   const activeLang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(activeLang, key as never, fallback);
   const source: Source = resolveTradeSource({ source: props.source, txnKind, record });
+  const buyerOrderId = source === "sales_order" ? record.id : undefined;
   const bankCompanyId = resolveBankCompanyId({ companyId, source, record });
 
   const [docType, setDocType] = useState<TradeDocType>(props.initialDocType ?? "commercial_invoice");
@@ -137,7 +131,9 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
   const [banks, setBanks] = useState<BeneficiaryBank[]>([]);
   const [bankIdx, setBankIdx] = useState<number>(-1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [branding, setBranding] = useState<Awaited<ReturnType<typeof resolveDocumentBranding>> | null>(null);
+  const [buyerSnapshot, setBuyerSnapshot] = useState<{ orderId: string; details: TradeParty | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [templateId, setTemplateId] = useState<InvoiceTemplateId>("classic");
@@ -217,13 +213,16 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   }
 
   useEffect(() => {
-    if (!open) { setBanks([]); return; }
+    if (!open) { setBanks([]); setBranding(null); setBuyerSnapshot(null); return; }
     let alive = true;
     setLoading(true);
+    setBranding(null);
     (async () => {
       const list: BeneficiaryBank[] = [];
+      const buyerRequest = fetchSalesInvoiceBuyer(buyerOrderId).catch(() => null);
       try {
-        const brand = await resolveDocumentBranding(scope || {}, activeLang);
+        const brand = await resolveDocumentBranding(scope || {}, lang);
+        if (alive) setBranding(brand);
         if (brand.bank) list.push(brand.bank);
       } catch { /* ignore */ }
       if (bankCompanyId) {
@@ -234,29 +233,43 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
           }
         } catch { /* ignore */ }
       }
+      const buyer = await buyerRequest;
       if (!alive) return;
+      setBuyerSnapshot(buyerOrderId ? { orderId: buyerOrderId, details: buyer } : null);
       setBanks(list);
       setBankIdx(list.length ? 0 : -1);
       setLoading(false);
     })();
     return () => { alive = false; };
-  }, [open, bankCompanyId, scopeKey, activeLang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, bankCompanyId, scopeKey, lang, buyerOrderId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const invoice = useMemo(() => {
+    if (!open || loading || resolvingDefault || !branding || (buyerOrderId && buyerSnapshot?.orderId !== buyerOrderId)) return null;
+    try {
+      const opts: MapOptions = {
+        docType, lang, branding, orientation, autoPrint: false,
+        salesInvoiceBuyer: buyerOrderId ? buyerSnapshot?.details : null,
+        bank: bankIdx >= 0 ? banks[bankIdx] : null,
+      };
+      const input = source === "sales_order" ? salesOrderToTradeInput(record, opts)
+        : source === "local_purchase" ? localPurchaseToTradeInput(record, opts)
+        : purchaseOrderToTradeInput(record, opts);
+      const flags = { ...DEFAULT_TEMPLATE_FLAGS, showLogo, showBankDetails, showTerms };
+      const colorId = typeof window === "undefined" ? null : window.localStorage.getItem("erp_color");
+      return { input, flags, html: renderInvoiceHtml(input, templateId, flags, colorId) };
+    } catch {
+      return null;
+    }
+  }, [open, loading, resolvingDefault, branding, docType, lang, orientation, bankIdx, banks,
+    source, record, buyerOrderId, buyerSnapshot, templateId, showLogo, showBankDetails, showTerms]);
+  const previewHtml = invoice?.html;
 
   async function handlePreview() {
-    if (busy || loading || resolvingDefault) return;
+    if (busy || !invoice) return;
     setBusy(true);
     setPreviewError(null);
     try {
-      const branding = await resolveDocumentBranding(scope || {}, lang);
-      const opts: MapOptions = {
-        docType, lang, branding, orientation, autoPrint: false,
-        bank: bankIdx >= 0 ? banks[bankIdx] : null,
-      };
-      const input =
-        source === "sales_order" ? salesOrderToTradeInput(record, opts)
-        : source === "local_purchase" ? localPurchaseToTradeInput(record, opts)
-        : purchaseOrderToTradeInput(record, opts);
-      openInvoiceDocument(input, templateId, { ...DEFAULT_TEMPLATE_FLAGS, showLogo, showBankDetails, showTerms });
+      await openInvoiceDocument(invoice.input, templateId, invoice.flags);
       onClose();
     } catch {
       setPreviewError(tt("tdoc.preview_failed", "Could not build this document. Please try again."));
@@ -267,25 +280,41 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
 
   if (!open) return null;
 
-  const accent = TEMPLATE_ACCENT[templateId] ?? TEMPLATE_ACCENT.classic;
-  const selectedDocType = DOC_TYPES.find((d) => d.key === docType);
-  const selectedTemplate = INVOICE_TEMPLATES.find((t) => t.id === templateId);
   const isRtl = ["ur", "ar", "fa", "ps"].includes(activeLang);
 
   return (
     <SimpleModal
-      title={tt("tdoc.center_title", "Commercial Document Center")}
+      title={tt("invtpl.invoice_templates", "Invoice Templates")}
       onClose={onClose}
-      className="max-w-5xl w-[95vw]"
+      className="w-full max-w-[1440px]"
     >
       {/* Full-bleed split panel — escape the parent's p-4 sm:p-6 padding */}
       <div
-        className="-mx-4 sm:-mx-6 -mt-4 sm:-mt-6 -mb-4 sm:-mb-6 flex flex-col lg:flex-row overflow-hidden rounded-b-2xl"
+        className="-mx-4 -my-4 flex flex-col overflow-hidden rounded-b-2xl sm:-mx-6 sm:-my-6 lg:flex-row"
         dir={isRtl ? "rtl" : "ltr"}
         style={{ minHeight: "520px" }}
       >
-        {/* ── LEFT PANEL: settings ─────────────────────────────────────── */}
-        <div className="lg:w-[400px] shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-950/40 p-5 space-y-4">
+        <section className="min-w-0 flex-1 bg-slate-200/80 p-3 dark:bg-slate-900 sm:p-5" aria-label={tt("tdoc.preview", "Preview Document")}>
+          <div className="mx-auto max-w-[1100px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm dark:border-slate-700">
+            {previewHtml ? (
+              <iframe
+                title={tt("tdoc.preview", "Preview Document")}
+                sandbox=""
+                srcDoc={previewHtml}
+                className="block h-[min(52dvh,620px)] w-full bg-white lg:h-[min(72dvh,900px)]"
+              />
+            ) : (
+              <div className="grid min-h-44 place-items-center p-4 text-center text-sm text-slate-600" role="status">
+                {loading || resolvingDefault
+                  ? <Loader2 aria-label={tt("common.loading", "Loading")} className="h-5 w-5 animate-spin" />
+                  : tt("tdoc.preview_failed", "Could not build this document. Please try again.")}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Document settings */}
+        <div className="shrink-0 space-y-4 border-slate-200 bg-white p-4 dark:border-slate-700/60 dark:bg-slate-950 lg:max-h-[min(78dvh,960px)] lg:w-[360px] lg:overflow-y-auto lg:border-s">
 
           {/* Hint */}
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -502,7 +531,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
             <Button
               size="sm"
               onClick={handlePreview}
-              disabled={busy || loading || resolvingDefault}
+              disabled={busy || !invoice}
               className="text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white"
             >
               {busy
@@ -513,103 +542,6 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
           </div>
         </div>
 
-        {/* ── RIGHT PANEL: live template preview ───────────────────────── */}
-        <div className="flex-1 bg-slate-900 dark:bg-slate-950 flex flex-col items-center justify-center p-6 gap-5 min-h-[260px] lg:min-h-0 rounded-b-2xl lg:rounded-b-none lg:rounded-e-2xl">
-
-          {/* Paper mockup card */}
-          <div className="w-full max-w-[300px] bg-white rounded-xl shadow-2xl overflow-hidden border border-white/10">
-            {/* Header band */}
-            <div className={`${accent.header} px-4 py-3 flex items-center justify-between`}>
-              <div>
-                <div className="text-[11px] font-black text-white/90 uppercase tracking-wide">DAMAAN GENERAL TRADING</div>
-                <div className="text-[9px] text-white/60 mt-0.5">Commercial Invoice · Dubai, UAE</div>
-              </div>
-              <div className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${accent.badge}`}>
-                {selectedDocType ? tt(selectedDocType.labelKey, selectedDocType.en) : "Invoice"}
-              </div>
-            </div>
-
-            {/* Meta row */}
-            <div className="px-4 py-2 flex items-center justify-between bg-slate-50 border-b border-slate-100">
-              <div className="text-[9px] text-slate-500">Doc No. <span className="text-slate-700 font-bold">CI-0001</span></div>
-              <div className="text-[9px] text-slate-500">Date <span className="text-slate-700 font-bold">01 Dec 2026</span></div>
-              <div className="text-[9px] text-slate-500">AED</div>
-            </div>
-
-            {/* Party row */}
-            <div className="px-4 py-2 grid grid-cols-2 gap-2 border-b border-slate-100">
-              <div>
-                <div className="text-[8px] font-bold text-slate-400 uppercase mb-0.5">Seller</div>
-                <div className="text-[9px] text-slate-700 font-semibold leading-tight">Al Ras Purchase &amp; Sales</div>
-                <div className="text-[8px] text-slate-400 leading-tight">China</div>
-              </div>
-              <div>
-                <div className="text-[8px] font-bold text-slate-400 uppercase mb-0.5">Buyer</div>
-                <div className="text-[9px] text-slate-700 font-semibold leading-tight">Dalian GoodLuck</div>
-                <div className="text-[8px] text-slate-400 leading-tight">United Arab Emirates</div>
-              </div>
-            </div>
-
-            {/* Table header */}
-            <div className={`px-4 py-1.5 grid grid-cols-4 gap-1 border-b ${accent.row} bg-slate-800`}>
-              {["Description", "Qty", "Rate", "Amount"].map((h) => (
-                <div key={h} className="text-[8px] font-bold text-white uppercase">{h}</div>
-              ))}
-            </div>
-
-            {/* Table rows */}
-            {[
-              ["Walnut Kernel", "2,500", "4.65", "11,625.00"],
-              ["", "", "", ""],
-            ].map((row, i) => (
-              <div key={i} className={`px-4 py-1.5 grid grid-cols-4 gap-1 border-b ${accent.row} ${i % 2 === 1 ? "bg-slate-50" : ""}`}>
-                {row.map((cell, j) => (
-                  <div key={j} className="text-[8px] text-slate-600">{cell}</div>
-                ))}
-              </div>
-            ))}
-
-            {/* Total */}
-            <div className={`px-4 py-2 flex items-center justify-between ${accent.header} mt-0`}>
-              <span className="text-[9px] font-bold text-white/90">Grand Total</span>
-              <span className="text-[10px] font-black text-white">116,250.00 AED</span>
-            </div>
-
-            {/* Footer */}
-            <div className="px-4 py-2 flex items-center justify-between">
-              <div className="text-[8px] text-slate-400">{showLogo ? "[ Logo ]" : ""}</div>
-              <div className="text-[8px] text-slate-400">{showBankDetails ? "[ Bank Details ]" : ""}</div>
-              <div className="text-[8px] text-slate-400">{showTerms ? "[ Terms ]" : ""}</div>
-            </div>
-          </div>
-
-          {/* Template label */}
-          <div className="text-center space-y-1">
-            <div className="text-xs font-bold text-white/90">
-              {selectedTemplate ? tt(selectedTemplate.nameKey, selectedTemplate.nameFallback) : ""}{" "}
-              <span className="text-white/50">·</span>{" "}
-              {orientation === "portrait" ? tt("tdoc.portrait", "Portrait") : tt("tdoc.landscape", "Landscape")}
-            </div>
-            {selectedTemplate && (
-              <div className="text-[10px] text-white/40 max-w-[260px] mx-auto">
-                {tt(selectedTemplate.descKey, selectedTemplate.descFallback)}
-              </div>
-            )}
-          </div>
-
-          {/* Preview CTA */}
-          <Button
-            size="sm"
-            onClick={handlePreview}
-            disabled={busy || loading || resolvingDefault}
-            className="bg-white text-slate-900 hover:bg-slate-100 font-bold text-xs px-6 h-9 shadow-lg"
-          >
-            {busy
-              ? <Loader2 className="h-4 w-4 animate-spin me-2" />
-              : <Eye className="h-4 w-4 me-2" />}
-            {tt("tdoc.preview", "Preview Document")}
-          </Button>
-        </div>
       </div>
     </SimpleModal>
   );

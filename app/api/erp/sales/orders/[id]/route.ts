@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { requireErpSession } from "@/lib/auth/session";
+import { canViewSalesFx, redactSalesFx } from "@/lib/sales/fx-visibility";
 import { t } from "@/lib/i18n/ui";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { assertFinancialAccess } from "@/lib/permissions/middleware";
@@ -18,6 +19,7 @@ import { assertBookingCurrency, assertConfiguredSalesSettlement, assertSalesWith
 import { trustedTranslationMap } from "@/lib/i18n/localize-records";
 import { getDbUrl, withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { readSalesTransferProof, readSalesTransferReceipts } from "@/lib/sales/sales-transfer-proof";
+import { readSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer";
 import { readSalesTransferContext } from "@/lib/sales/sales-transfer-context";
 
 const paramsSchema = z.object({
@@ -67,9 +69,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const params = paramsSchema.parse(await context.params);
 
     const transferView = request.nextUrl.searchParams.get("transfer") === "1";
+    const invoiceBuyerView = request.nextUrl.searchParams.get("invoiceBuyer") === "1";
     if (transferView) assertFinancialAccess(session);
     const supabase = await createApiSupabaseClient();
-    const direct = transferView ? await withLocalPg(async sql => {
+    const direct = transferView || invoiceBuyerView ? await withLocalPg(async sql => {
       const rows = await sql`select * from public.sales_orders where id = ${params.id}::uuid and deleted_at is null limit 1`;
       return rows[0] || null;
     }) : null;
@@ -111,6 +114,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       throw new ApiClientError("Local sales order not found.", { status: 404, code: "LOCAL_SALES_ORDER_NOT_FOUND" });
     }
 
+    if (invoiceBuyerView) {
+      type BuyerForm = { customerCompanyId?: unknown };
+      const order = row as { customer_account_id?: string; form_data?: BuyerForm & { form?: BuyerForm } };
+      const form = order.form_data?.form ?? order.form_data;
+      return apiOk({ buyer: await readSalesInvoiceBuyer(order.customer_account_id, form?.customerCompanyId) });
+    }
+
     // record_translations sits over per-language base tables with RLS gated on
     // auth.uid()/is_super_admin(), always NULL under this app's temp-session bootstrap —
     // the Supabase admin client silently returns zero rows here (same root cause fixed in
@@ -131,7 +141,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const transferProof = transferView ? await readSalesTransferProof(row as any) : undefined;
     const transferReceiptSummary = transferProof ? await readSalesTransferReceipts(params.id, transferProof.journalId, String((row as any).currency_code || "")) : undefined;
     const transferContext = transferView ? await readSalesTransferContext(params.id, (row as any).form_data) : undefined;
-    return apiOk({ ...(transferView ? { transferProof } : {}), order: { ...(row as any), ...(transferReceiptSummary ? { transferReceiptSummary } : {}), ...(transferContext ?? {}), translations: Object.fromEntries((translationRows || []).map((item: any) => [item.field_name, trustedTranslationMap("sales_orders", item.field_name, item.original_text, item)])) } });
+    return apiOk({ ...(transferView ? { transferProof } : {}), order: redactSalesFx({ ...(row as any), ...(transferReceiptSummary ? { transferReceiptSummary } : {}), ...(transferContext ?? {}), translations: Object.fromEntries((translationRows || []).map((item: any) => [item.field_name, trustedTranslationMap("sales_orders", item.field_name, item.original_text, item)])) }, canViewSalesFx(session)) });
   } catch (error) {
     return handleApiError(error);
   }

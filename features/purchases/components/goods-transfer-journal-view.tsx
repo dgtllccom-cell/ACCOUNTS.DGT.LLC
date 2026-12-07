@@ -11,10 +11,20 @@
 
 import Link from "next/link";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
+import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
+import {
+  destinationReference,
+  parseDestination,
+  stockStatusOf,
+  storedEntryFields,
+  type LoadingEntryValues,
+  type PanelEntry,
+} from "@/lib/loading/entry-model";
+import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Building2, Warehouse, Store, Ship, Globe2, PauseCircle, X, Loader2, CheckCircle2, Package, AlertTriangle, Truck, User } from "lucide-react";
+import { Building2, Warehouse, Store, Ship, Globe2, PauseCircle, X, Loader2, CheckCircle2, Package, AlertTriangle, Truck, User, Pencil, Plus, Clock } from "lucide-react";
 import { stageForShippingMode } from "@/lib/purchases/local-purchase-destination";
 import { EXPORT_PLACE_PREFIX, buildTransferFlow, type FlowEvent } from "@/lib/purchases/local-purchase-transfer-flow";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
@@ -309,6 +319,9 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const [form, setForm] = useState<{ purpose: PurposeId; lot: Json; row: Json } | null>(null);
   const [cancelling, setCancelling] = useState<Json>(null);
   const [next, setNext] = useState<"receive" | "load" | null>(null);
+  const [loadingPanelOpen, setLoadingPanelOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<Json | null>(null);
+  const [loadingPanelBusy, setLoadingPanelBusy] = useState(false);
   const historyRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -360,6 +373,126 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const trade = data.destinationTrade;
   const cur = purchase.currency || "";
   const voucherNo = localPurchaseBillNo({ ...purchase, id: purchase.id || purchaseId });
+  const loadingStats = localPurchaseLoadingStats({
+    ...purchase,
+    numbers: purchase?.numbers || flow.purchased,
+    loading_details: purchase?.loadingDetails,
+  });
+  const latestEntry = loadingStats.entries.at(-1);
+  const latestDest = parseDestination(latestEntry?.destination);
+  const latestDestLabel =
+    (latestDest ? destinationReference(latestDest) : "") ||
+    latestEntry?.transportDetails ||
+    latestEntry?.warehouseName ||
+    purchase?.warehouseName ||
+    "—";
+
+  const describeEntryDestination = (entry: Json) => {
+    const destObj = parseDestination(entry?.destination);
+    if (!destObj) return String(entry?.transportDetails || entry?.route || "—");
+    if (destObj.kind === "warehouse") {
+      return [
+        s.tGlobal("lent.to_warehouse", "To warehouse"),
+        destObj.warehouse?.name,
+        destObj.warehouse?.mobile,
+      ].filter(Boolean).join(" · ");
+    }
+    if (destObj.kind === "shift") {
+      return [
+        s.tGlobal("lent.shifted_to", "Shifted to"),
+        destObj.shift?.toTruckNo,
+        destObj.shift?.toTruckName ? `(${destObj.shift.toTruckName})` : "",
+        destObj.shift?.toDriverMobile,
+      ].filter(Boolean).join(" · ");
+    }
+    const ref = destinationReference(destObj);
+    const modeKey = destObj.export?.mode ? `lent.mode_${destObj.export.mode}` : "lent.dest_export";
+    return [s.tGlobal(modeKey, destObj.export?.mode || "Export"), ref].filter(Boolean).join(" · ");
+  };
+
+  const entryDefaults = (entry: Json | null): Partial<LoadingEntryValues> => {
+    if (!entry) {
+      return {
+        warehouseId: String(purchase?.warehouseId || ""),
+        warehouseName: String(purchase?.warehouseName || ""),
+      };
+    }
+    const destObj = parseDestination(entry.destination);
+    return {
+      truckId: entry.truckId ? String(entry.truckId) : "",
+      truckNo: String(entry.truckNo || ""),
+      truckName: String(entry.truckName || ""),
+      driverName: String(entry.driverName || ""),
+      driverMobile: String(entry.driverMobile || entry.driverPhone || ""),
+      loadingDate: String(entry.loadingDate || "").slice(0, 10),
+      quantity: String(entry.loadedQuantity ?? ""),
+      grossWeight: entry.grossWeight != null ? String(entry.grossWeight) : "",
+      netWeight: entry.netWeight != null ? String(entry.netWeight) : "",
+      remarks: String(entry.remarks || ""),
+      ...(destObj?.kind ? { destinationKind: destObj.kind } : {}),
+      ...(destObj?.kind === "warehouse"
+        ? {
+            warehouseId: String(destObj.warehouse?.id || ""),
+            warehouseName: String(destObj.warehouse?.name || ""),
+            warehouseMobile: String(destObj.warehouse?.mobile || ""),
+            warehouseOther: Boolean(destObj.warehouse?.other),
+          }
+        : {}),
+      ...(destObj?.kind === "shift"
+        ? {
+            shiftToTruckNo: String(destObj.shift?.toTruckNo || ""),
+            shiftToTruckName: String(destObj.shift?.toTruckName || ""),
+            shiftToDriverMobile: String(destObj.shift?.toDriverMobile || ""),
+            shiftDate: String(destObj.shift?.date || ""),
+          }
+        : {}),
+      ...(destObj?.kind === "export"
+        ? {
+            exportMode: destObj.export?.mode ?? "sea",
+            exportFields: { ...(destObj.export?.fields ?? {}) },
+          }
+        : {}),
+    };
+  };
+
+  const submitLoadingPanelEntry = async (values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const numQty = Number(values.quantity);
+    if (!numQty || numQty <= 0) {
+      return { ok: false, error: s.tGlobal("lent.err_number", "Enter a valid number.") };
+    }
+    const bookedQty = Number(loadingStats.booked || 0);
+    const propGross = bookedQty > 0 ? (numQty / bookedQty) * Number(purchase?.totalGrossWeight || 0) : 0;
+    const propNet = bookedQty > 0 ? (numQty / bookedQty) * Number(purchase?.netWeight || 0) : 0;
+    setLoadingPanelBusy(true);
+    try {
+      const res = await api("POST", "/api/erp/purchases/local-purchase/destination-stage", {
+        purchaseId,
+        stage: "loading",
+        loadingEntry: {
+          ...(editingEntry?.id ? { entryId: String(editingEntry.id) } : {}),
+          loadingDate: values.loadingDate,
+          truckNo: values.truckNo,
+          driverName: values.driverName,
+          loadedQuantity: numQty,
+          grossWeight: values.grossWeight ? Number(values.grossWeight) : propGross,
+          netWeight: values.netWeight ? Number(values.netWeight) : propNet,
+          remarks: values.remarks,
+          ...storedEntryFields(values),
+        },
+      });
+      if (!res.ok) {
+        return { ok: false, error: res.error || s.tGlobal("lent.err_generic", "The loading could not be recorded. Please try again.") };
+      }
+      setLoadingPanelOpen(false);
+      setEditingEntry(null);
+      setToast({ kind: "ok", text: s.t("done_transfer_ok", "Local Purchase transfer confirmed and recorded.") });
+      await load();
+      return { ok: true };
+    } finally {
+      setLoadingPanelBusy(false);
+    }
+  };
+
   const listHref = "/dashboard/purchase/local-purchase";
   const sum = (k: "qty" | "gross" | "net" | "amount" | "vat" | "final") => rows.reduce((a, r) => a + r[k], 0);
   const finalCost = num(purchase.finalCost) || sum("final");
@@ -701,6 +834,101 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
               <Card tone="plain" title={`📝 ${v.t("card_remarks", "Remarks")}`}><p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{purchase.remarks || "—"}</p></Card>
             </div>
 
+            {(loadingStats.entries.length > 0 || (stageForShippingMode(purchase.shippingMode) === "loading" && loadingStats.remaining > 0)) ? (
+        <section data-testid="gtj-loading-entries" className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-[#e8f0fe] via-[#f1f5f9] to-white px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Clock className="h-4 w-4 text-[#1e4b8f]" />
+              <h2 className="text-sm font-black text-[#0f2942]">{s.tGlobal("lent.title", "New Loading Entry")}</h2>
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">
+                {qtyFmt(loadingStats.loaded)} / {qtyFmt(loadingStats.booked)} {purchase?.quantityName || ""} · {s.tGlobal("lent.remaining", "remaining")}: {qtyFmt(loadingStats.remaining)}
+              </span>
+            </div>
+            {loadingStats.remaining > 0 ? (
+              <button
+                type="button"
+                data-testid="gtj-add-loading-btn"
+                onClick={() => { setEditingEntry(null); setLoadingPanelOpen(true); }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1e4b8f] px-3 text-xs font-bold text-white shadow-2xs hover:bg-[#153668]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {s.tGlobal("lent.title", "New Loading Entry")}
+              </button>
+            ) : null}
+          </div>
+
+          <div className="overflow-x-auto">
+            {loadingStats.entries.length > 0 ? (
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700">
+                    <th className="px-3 py-2.5 text-center">#</th>
+                    <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_loading_date", "Loading date")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_truck_no", "Truck number")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("col_destination", "Destination")}</th>
+                    <th className="px-3 py-2.5 text-end">{s.t("th_qty", "Qty")}</th>
+                    <th className="px-3 py-2.5 text-end">{s.t("th_net_wt_kg", "Net Wt (Kg)")}</th>
+                    <th className="px-3 py-2.5 text-center">{s.t("th_status", "Status")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("th_note", "Note")}</th>
+                    <th className="px-3 py-2.5 text-center">{s.tGlobal("common.actions", "Actions")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {loadingStats.entries.map((entry: Json, idx: number) => {
+                    const destObj = parseDestination(entry?.destination);
+                    const statusKey = destObj
+                      ? stockStatusOf(
+                          { destination: destObj },
+                          { received: Boolean(purchase?.warehouseTransferStatus === "completed") },
+                        )
+                      : "loaded";
+                    const statusLabel = s.tGlobal(`lent.st_${statusKey}`, statusKey.replace("_", " "));
+                    return (
+                      <tr key={String(entry?.id || idx)} className="hover:bg-slate-50/80">
+                        <td className="px-3 py-2.5 text-center font-bold text-slate-700">{entry?.entryNo ?? idx + 1}</td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-800">{dateFmt(entry?.loadingDate || entry?.createdAt)}</td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-800">
+                          <div>{entry?.truckNo || "—"}</div>
+                          {(entry?.truckName || entry?.driverName) ? (
+                            <div className="text-[11px] font-medium text-slate-500">
+                              {[entry?.truckName, entry?.driverName].filter(Boolean).join(" · ")}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-800">{describeEntryDestination(entry)}</td>
+                        <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                          {qtyFmt(entry?.loadedQuantity)} {entry?.quantityName || purchase?.quantityName || ""}
+                        </td>
+                        <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                          {fmt(entry?.netWeight ?? 0)}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                            {statusLabel}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 font-medium text-slate-700">{entry?.remarks || "—"}</td>
+                        <td className="px-3 py-2.5 text-center">
+                          <button
+                            type="button"
+                            data-testid="gtj-edit-loading-btn"
+                            onClick={() => { setEditingEntry(entry); setLoadingPanelOpen(true); }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            {s.tGlobal("common.edit", "Edit")}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : null}
+          </div>
+        </section>
+            ) : null}
+
             <section className={`${CARD} scroll-mt-4`} ref={historyRef} data-testid="lptv-history">
               <h2 className="flex flex-wrap items-center gap-x-3 border-b border-[#dfe6f2] bg-gradient-to-r from-[#f1f6ff] to-white px-3.5 py-2.5 text-[15px] font-extrabold text-[#0b3fa8] rtl:bg-gradient-to-l">
                 🕘 {v.t("hist_title", "Transfer History")}
@@ -786,6 +1014,45 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
           onError={(text) => setToast({ kind: "err", text })}
         />
       ) : null}
+
+      {loadingPanelOpen ? (
+          <LoadingEntryPanel
+            open={true}
+            onClose={() => { setLoadingPanelOpen(false); setEditingEntry(null); }}
+            lang={s.lang}
+            header={{
+              billNo: voucherNo,
+              goodsName: String(purchase?.goods || ""),
+              unit: String(purchase?.quantityName || ""),
+            }}
+            booked={loadingStats.booked}
+            loaded={editingEntry ? Math.max(0, loadingStats.loaded - Number(editingEntry.loadedQuantity || 0)) : loadingStats.loaded}
+            entries={loadingStats.entries.map((e: Json): PanelEntry => {
+              const destObj = parseDestination(e?.destination);
+              return {
+                id: String(e.id || e.loadingNumber || Math.random()),
+                truckNo: String(e.truckNo || ""),
+                truckName: e.truckName ? String(e.truckName) : undefined,
+                driverName: e.driverName ? String(e.driverName) : undefined,
+                loadingDate: String(e.loadingDate || ""),
+                quantity: Number(e.loadedQuantity || 0),
+                unit: String(e.quantityName || purchase?.quantityName || ""),
+                gross: e.grossWeight != null ? Number(e.grossWeight) : undefined,
+                net: e.netWeight != null ? Number(e.netWeight) : undefined,
+                destination: destObj,
+                status: destObj?.kind === "warehouse" && purchase?.warehouseTransferStatus === "completed" ? "in_warehouse" : String(e.status || "loaded"),
+                createdAt: e.createdAt ? String(e.createdAt) : undefined,
+              };
+            })}
+            billWeights={{
+              gross: Number(purchase?.totalGrossWeight || 0),
+              net: Number(purchase?.netWeight || 0),
+            }}
+            defaults={entryDefaults(editingEntry)}
+            submitting={loadingPanelBusy}
+            onSubmit={submitLoadingPanelEntry}
+          />
+        ) : null}
 
       {cancelling ? (
         <ActionModal

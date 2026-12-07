@@ -1,6 +1,7 @@
 import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { stripLedgerUsd } from "@/lib/reports/ledger-usd-visibility";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { requireErpSession } from "@/lib/auth/session";
@@ -603,7 +604,7 @@ export async function GET(request: NextRequest) {
           })
         : null;
 
-    return apiOk({
+    return apiOk(stripLedgerUsd({
       reportScope: query.reportScope,
       generatedAt: new Date().toISOString(),
       filters: {
@@ -620,7 +621,7 @@ export async function GET(request: NextRequest) {
       rows: finalRows,
       selectedLedger,
       statement
-    });
+    }, session.isSuperAdmin));
   } catch (error) {
     return handleApiError(error);
   }

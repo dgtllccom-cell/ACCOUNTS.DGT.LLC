@@ -8,6 +8,7 @@ import { assertFinancialAccess } from "@/lib/permissions/middleware";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { ledgerReportService } from "@/lib/services/ledger-report-service";
 import { getRequestLanguage } from "@/lib/i18n/server";
+import { stripLedgerUsd } from "@/lib/reports/ledger-usd-visibility";
 
 const querySchema = ledgerStatementQuerySchema.extend({
   ledgerId: z.string().min(1),
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!header) {
-      return apiOk({
+      return apiOk(stripLedgerUsd({
         ok: true,
         found: false,
         ledgerId: query.ledgerId,
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
           usdDebit: 0,
           usdCredit: 0
         }
-      });
+      }, session.isSuperAdmin));
     }
 
     const debitTotal = lines.reduce((t, l) => t + l.debit, 0);
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
     const usdCreditTotal = lines.reduce((t, l) => t + (l.credit > 0 ? l.usdAmount : 0), 0);
     const balance = lines.length ? lines[lines.length - 1]!.runningBalance : openingBalance;
 
-    return apiOk({
+    return apiOk(stripLedgerUsd({
       found: true,
       ledgerId: query.ledgerId,
       fromDate: query.fromDate,
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
         usdDebit: usdDebitTotal,
         usdCredit: usdCreditTotal
       }
-    });
+    }, session.isSuperAdmin));
   } catch (error) {
     return handleApiError(error);
   }

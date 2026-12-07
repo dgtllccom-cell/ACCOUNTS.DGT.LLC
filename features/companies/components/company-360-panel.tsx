@@ -8,6 +8,8 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import type { TopBarSlots } from "@/components/layout/use-top-bar-slots";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { AlertTriangle, BellPlus, Building2, FileText, GitBranch, Loader2, Pencil, Plus, Printer, ShieldCheck, X } from "lucide-react";
@@ -52,11 +54,14 @@ export function Company360Panel({
   onEdit,
   onAddSister,
   onClose,
+  topBar,
 }: {
   companyId: string;
   onEdit?: (id: string) => void;
   onAddSister?: (ownerPersonId?: string) => void;
   onClose?: () => void;
+  /** When given (Company Setup), the name and Edit / Print go into the ERP top bar instead of a separate header strip. */
+  topBar?: TopBarSlots;
 }) {
   const router = useRouter();
   const s = useErpScreen("c360");
@@ -141,10 +146,27 @@ export function Company360Panel({
     }
   }
 
-  function print() {
+  async function print() {
     if (!data) return;
     const c = data.company;
+    // Branch users / warehouses and where-used counts come from the read-only Company Setup dashboard (role-scoped).
+    let dash: any = null;
+    try { dash = await apiGet<any>("/api/erp/companies/dashboard"); } catch { dash = null; }
+    const branchItems: any[] = (dash?.branches ?? []).flatMap((g: any) => (g.items ?? []).filter((b: any) => b.companyId === c.id).map((b: any) => ({ ...b, countryName: g.countryName })));
+    const use = (dash?.usage ?? []).find((u: any) => u.companyId === c.id);
+    const formLabel: Record<string, string> = {
+      purchase: s.t("pr_form_purchase", "Purchase"), local_purchase: s.t("pr_form_local_purchase", "Local Purchase"), accounts: s.t("pr_form_accounts", "Accounts"),
+      bank: s.t("pr_form_bank", "Bank"), journal: s.t("pr_form_journal", "Roznamcha / Journal"), warehouse: s.t("pr_form_warehouse", "Warehouse"),
+    };
+    const regs: any[] = Array.isArray(c.registrations) ? c.registrations : [];
     openCompany360Report({
+      registrations: regs.map((r: any) => ({ type: String(r.type ?? r.label ?? "—"), number: String(r.value ?? r.number ?? "") })).filter((r) => r.number),
+      branchRows: branchItems.length
+        ? branchItems.map((b: any) => ({ country: b.countryName, type: b.level === "main" ? s.t("main_branch", "Main Branch") : s.t("city_branch", "City Branch"), branch: b.name, users: b.users?.length ?? 0, warehouses: b.warehouses }))
+        : data.branches.map((b) => ({ country: c.country_name, type: b.level === "country_branch" ? s.t("main_branch", "Main Branch") : s.t("city_branch", "City Branch"), branch: b.name, city: b.city_name })),
+      whereUsed: use ? Object.entries(use.counts as Record<string, number>).map(([k, n]) => ({ label: formLabel[k] ?? k, count: Number(n) })) : undefined,
+      renewalDate: c.license_renewal_date ? d(c.license_renewal_date) : null,
+      contacts: c.phone || c.mobile || null,
       lang: s.lang,
       company: {
         id: c.id,
@@ -236,9 +258,45 @@ export function Company360Panel({
     </div>
   );
 
+  const inTopBar = Boolean(topBar?.title && topBar?.actions);
+  const headerButtons = (compact: boolean) => {
+    const base = compact ? "h-7 rounded-lg px-2.5 text-[11px]" : "rounded-lg px-3 py-1.5 text-xs";
+    const icon = compact ? "h-3 w-3" : "h-3.5 w-3.5";
+    return (
+      <>
+        {onEdit && (
+          <button type="button" data-testid="c360-edit" onClick={() => onEdit(c.id)} className={cn("inline-flex items-center gap-1.5 border border-slate-300 font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800", base)}>
+            <Pencil className={icon} /> {s.t("edit", "Edit")}
+          </button>
+        )}
+        {type === "customer" && c.owner_person_id && onAddSister && (
+          <button type="button" data-testid="c360-add-sister" onClick={() => onAddSister(c.owner_person_id)} className={cn("inline-flex items-center gap-1.5 border border-emerald-300 font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/40", base)}>
+            <Plus className={icon} /> {s.t("add_sister", "Add Sister Company")}
+          </button>
+        )}
+        <button type="button" data-testid="c360-print" onClick={print} className={cn("inline-flex items-center gap-1.5 bg-slate-900 font-semibold text-white hover:bg-slate-800 dark:bg-slate-700", base)}>
+          <Printer className={icon} /> {s.t("print", "Print / PDF")}
+        </button>
+      </>
+    );
+  };
+
   return (
     <div dir={s.dir} data-testid="company-360" className="space-y-4 font-sans">
-      {/* Header */}
+      {/* Header — owner 06-Dec-2026: in Company Setup it lives in the ERP top bar (Back · name · Edit · Print · ✕), not a second strip. */}
+      {inTopBar ? (
+        <>
+          {createPortal(
+            <div data-testid="c360-topbar-title" className="flex min-w-0 items-center gap-2">
+              <h2 data-testid="c360-name" className="truncate text-xs font-black text-slate-900 dark:text-white sm:text-sm">{c.legal_name || c.name}</h2>
+              {c.company_code && <span className="hidden shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:inline">{c.company_code}</span>}
+              <span className={cn("hidden shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset sm:inline", STATUS_TONE[status] ?? STATUS_TONE.active)}>{optionLabel(COMPANY_STATUS_OPTIONS, status, s.lang)}</span>
+            </div>,
+            topBar!.title!
+          )}
+          {createPortal(<div className="order-1 flex flex-wrap items-center gap-1.5">{headerButtons(true)}</div>, topBar!.actions!)}
+        </>
+      ) : (
       <div className={cn(card, "flex flex-wrap items-start justify-between gap-3")}>
         <div className="flex min-w-0 items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-slate-700">
@@ -255,19 +313,7 @@ export function Company360Panel({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {onEdit && (
-            <button type="button" data-testid="c360-edit" onClick={() => onEdit(c.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-              <Pencil className="h-3.5 w-3.5" /> {s.t("edit", "Edit")}
-            </button>
-          )}
-          {type === "customer" && c.owner_person_id && onAddSister && (
-            <button type="button" data-testid="c360-add-sister" onClick={() => onAddSister(c.owner_person_id)} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/40">
-              <Plus className="h-3.5 w-3.5" /> {s.t("add_sister", "Add Sister Company")}
-            </button>
-          )}
-          <button type="button" data-testid="c360-print" onClick={print} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-700">
-            <Printer className="h-3.5 w-3.5" /> {s.t("print", "Print / PDF")}
-          </button>
+          {headerButtons(false)}
           {onClose && (
             <button type="button" aria-label={s.t("close", "Close")} onClick={onClose} className="rounded-lg border border-slate-300 p-1.5 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
               <X className="h-4 w-4" />
@@ -275,6 +321,57 @@ export function Company360Panel({
           )}
         </div>
       </div>
+      )}
+
+      {/* Profile banner (owner brief p.10): counts, licence validity, copy as message */}
+      {(() => {
+        const regs: any[] = Array.isArray(c.registrations) ? c.registrations : [];
+        const used = data.purchaseOrders.length + data.invoices.length + data.clearingOrders.length + data.accounts.length + data.bankMaster.length;
+        const places = [data.purchaseOrders, data.invoices, data.clearingOrders, data.accounts, data.bankMaster].filter((x) => x.length > 0).length;
+        const start = c.incorporation_date ? new Date(c.incorporation_date).getTime() : null;
+        const end = c.license_expiry_date ? new Date(c.license_expiry_date).getTime() : null;
+        const daysLeft = end ? Math.ceil((end - Date.now()) / 86400000) : null;
+        const pct = start && end && end > start ? Math.min(100, Math.max(0, ((Date.now() - start) / (end - start)) * 100)) : null;
+        const initials = String(c.legal_name || c.name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase();
+        const copy = () => {
+          const lines = [
+            `${c.legal_name || c.name}${c.company_code ? ` (${c.company_code})` : ""}`,
+            type ? `${s.t("pb_type", "Type")}: ${optionLabel(COMPANY_TYPES, type, s.lang)}` : "",
+            data.owner ? `${s.t("pb_owner", "Owner")}: ${data.owner.customer_name}` : "",
+            ...regs.map((r: any) => `${r.number ?? r.registration_number ?? ""}`).filter(Boolean),
+            c.license_expiry_date ? `${s.t("license_expiry", "License Expiry")}: ${d(c.license_expiry_date)}` : "",
+            `${s.t("pb_branches", "Branches")}: ${data.branches.length}`,
+          ].filter(Boolean);
+          void navigator.clipboard?.writeText(lines.join("\n"));
+        };
+        const stat = (label: string, value: number) => (
+          <div className="rounded-xl bg-white/15 px-3 py-2 text-center"><div className="text-lg font-bold">{value}</div><div className="text-[11px] opacity-90">{label}</div></div>
+        );
+        return (
+          <div data-testid="c360-banner" className="rounded-2xl bg-gradient-to-br from-blue-700 to-blue-500 p-4 text-white">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-lg font-bold">{initials}</div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-base font-bold">{c.legal_name || c.name}</div>
+                <div className="text-xs opacity-90">{[c.company_code, type ? optionLabel(COMPANY_TYPES, type, s.lang) : null, optionLabel(COMPANY_STATUS_OPTIONS, status, s.lang)].filter(Boolean).join(" · ")}</div>
+              </div>
+              <button type="button" data-testid="c360-copy" onClick={copy} className="rounded-lg bg-white/20 px-3 py-1.5 text-xs font-semibold hover:bg-white/30">{s.t("pb_copy", "Copy as message")}</button>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {stat(s.t("pb_branches", "Branches"), data.branches.length)}
+              {stat(s.t("pb_times_used", "Times used"), used)}
+              {stat(s.t("pb_places_used", "Places used"), places)}
+              {stat(s.t("pb_numbers", "Numbers"), regs.length)}
+            </div>
+            {pct !== null && (
+              <div className="mt-3">
+                <div className="flex justify-between text-[11px] opacity-90"><span>{s.t("pb_validity", "Licence validity")}</span><span>{daysLeft !== null && daysLeft >= 0 ? `${daysLeft} ${s.t("pb_days_left", "days left")}` : s.t("pb_expired", "Expired")}</span></div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/25"><div className={cn("h-full", daysLeft !== null && daysLeft <= 30 ? "bg-amber-300" : "bg-emerald-300")} style={{ width: `${pct}%` }} /></div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Compliance */}
       <section className={card}>

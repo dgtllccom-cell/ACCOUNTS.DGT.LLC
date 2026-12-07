@@ -31,7 +31,11 @@ import {
   Building,
   User,
   Layers,
-  ShieldCheck
+  ShieldCheck,
+  Phone,
+  Mail,
+  MessageCircle,
+  MapPin
 } from "lucide-react";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -61,6 +65,18 @@ export function UnifiedDetailedLedgerView() {
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
+  // Role scope drives the header badge/subtitle and, crucially, whether the USD
+  // conversion is shown: USD columns + the "In USD" panel are Super-Admin-only;
+  // Country/Branch roles see their local currency only (owner rule, matches the
+  // approved prototype d1/d2/d3).
+  const scope: "super_admin" | "country" | "branch" = useMemo(() => {
+    const roles = (sessionInfo?.roles ?? []).map((r) => String(r).toLowerCase());
+    if (isSuperAdmin || roles.includes("super_admin")) return "super_admin";
+    if (roles.some((r) => ["country_admin", "country_user"].includes(r))) return "country";
+    return "branch";
+  }, [sessionInfo, isSuperAdmin]);
+  const showUsd = scope === "super_admin";
+
   useEffect(() => {
     let active = true;
     fetch("/api/erp/auth/session", { credentials: "include" })
@@ -89,7 +105,7 @@ export function UnifiedDetailedLedgerView() {
   const [selectedLedgerId, setSelectedLedgerId] = useState<string | null>(null);
 
   // Extra Unified Filters (Country / Branch / User)
-  const [filterType, setFilterType] = useState<"none" | "country" | "branch" | "user">("none");
+  const [filterType, setFilterType] = useState<"none" | "country" | "branch" | "user" | "debit" | "credit">("none");
   const [filterValue, setFilterValue] = useState("");
 
   // Data
@@ -234,9 +250,33 @@ export function UnifiedDetailedLedgerView() {
     setFilterValue("");
   };
 
+  // Excel export (approved prototype: Print / PDF / Excel / CSV). Same rows as the CSV; USD columns only for Super Admin.
+  const exportExcel = async () => {
+    if (!calculatedTotals.lines.length) return;
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Ledger");
+    const head = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])];
+    ws.addRow(head).font = { bold: true };
+    for (const line of calculatedTotals.lines) {
+      ws.addRow([
+        line.entryDate?.split("T")[0] || "",
+        line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "",
+        line.createdByName || "", line.branchName || "", line.sourceTable || "", line.referenceNo || "", line.description || "",
+        line.debit || 0, line.credit || 0, line.runningBalance || 0,
+        ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
+      ]);
+    }
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `ledger_${header?.accountCode || "statement"}_${fromDate}_${toDate}.xlsx`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  };
+
   const exportCsv = () => {
     if (!calculatedTotals.lines.length) return;
-    const headers = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", "USD Rate", "Debit USD", "Credit USD"];
+    const headers = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])];
     const rows = calculatedTotals.lines.map((line) => [
       line.entryDate?.split("T")[0] || "",
       line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "",
@@ -248,9 +288,7 @@ export function UnifiedDetailedLedgerView() {
       line.debit || 0,
       line.credit || 0,
       line.runningBalance || 0,
-      line.usdRate || 0,
-      line.drUsd || 0,
-      line.crUsd || 0
+      ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
     ]);
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const encodedUri = encodeURI(csvContent);
@@ -263,7 +301,7 @@ export function UnifiedDetailedLedgerView() {
   };
 
   const filterDropdownOptions = useMemo(() => {
-    if (filterType === "none" || !lines) return [];
+    if (filterType === "none" || filterType === "debit" || filterType === "credit" || !lines) return [];
     const values = new Set<string>();
     lines.forEach((line) => {
       if (filterType === "user" && line.createdByName) values.add(line.createdByName);
@@ -284,6 +322,8 @@ export function UnifiedDetailedLedgerView() {
     const creditNormal = header?.normalBalance === "credit";
 
     const filteredLines = lines.filter((line) => {
+      if (filterType === "debit") return (line.debit || 0) > 0; // "Debit only" (approved prototype)
+      if (filterType === "credit") return (line.credit || 0) > 0; // "Credit only"
       if (filterType === "none" || !filterValue) return true;
       if (filterType === "user") return line.createdByName === filterValue;
       if (filterType === "branch") return line.branchName === filterValue;
@@ -338,7 +378,7 @@ export function UnifiedDetailedLedgerView() {
 
   /** Print = the shared A4 preview (orientation / language switch, "Page x of N", Print and Download PDF); PDF = the same document rendered straight to a file. */
   async function deliverStatement(data: LedgerPrintData, orientation: LedgerPrintOrientation, mode: "print" | "pdf") {
-    const build = (l: string, o: LedgerPrintOrientation) => buildLedgerStatementPrintHtml(data, { lang: l, orientation: o });
+    const build = (l: string, o: LedgerPrintOrientation) => buildLedgerStatementPrintHtml(data, { lang: l, orientation: o, showUsd });
     const title = `${tr("Detailed Ledger Statement")} - ${data.account.name}`;
     if (mode === "print") {
       printStore.openPrint(build(lang, orientation), title, { lang, rebuild: ({ lang: l, orientation: o }) => build(l, o) });
@@ -358,7 +398,7 @@ export function UnifiedDetailedLedgerView() {
     if (!header) return;
     const printedBy = sessionInfo?.user?.fullName || sessionInfo?.user?.email || null;
     const brand = await resolveLedgerBranding(header, lang, printedBy);
-    const filtered = filterType !== "none" && filterValue;
+    const filtered = filterType === "debit" || filterType === "credit" || (filterType !== "none" && filterValue);
 
     const rawContacts = (header as any).contacts;
     let parsedContacts: Array<{ type?: string; value?: string }> = [];
@@ -472,16 +512,24 @@ export function UnifiedDetailedLedgerView() {
             </Button>
             <div>
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300 whitespace-nowrap">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  {isSuperAdmin ? tr("Super Admin Scope") : tr("Authorized Ledger Scope")}
-                </span>
                 <h1 className="text-base font-black text-slate-900 dark:text-slate-100">
                   {tr("Detailed Ledger Statement")}
                 </h1>
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300 whitespace-nowrap">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  {scope === "super_admin"
+                    ? centralT(lang, "dtl.scope_super", "Super Admin Scope")
+                    : scope === "country"
+                      ? centralT(lang, "dtl.scope_country", "Country Admin Scope")
+                      : centralT(lang, "dtl.scope_branch", "Branch Admin Scope")}
+                </span>
               </div>
               <p className="text-[11px] text-slate-400 font-medium hidden sm:block">
-                {tr("Standard ERP navigation and live multi-currency ledger drill-down")}
+                {scope === "super_admin"
+                  ? centralT(lang, "dtl.subtitle_super", "Live multi-currency ledger drill-down for every country and branch (USD shown)")
+                  : scope === "country"
+                    ? centralT(lang, "dtl.subtitle_country", "Ledger drill-down across every branch in your country")
+                    : centralT(lang, "dtl.subtitle_branch", "Ledger drill-down for your branch only · amounts in {ccy}").replace("{ccy}", header?.ledgerCurrency || "local")}
               </p>
             </div>
           </div>
@@ -522,6 +570,9 @@ export function UnifiedDetailedLedgerView() {
                   {centralT(lang, "pdfprev.landscape", "Landscape")} · A4
                 </button>
                     <div className="mt-1 border-t border-slate-100 dark:border-slate-800" />
+                <button type="button" role="menuitem" data-testid="ledger-export-excel" onClick={() => { setActionsOpen(false); void exportExcel(); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {centralT(lang, "lgdet.export_excel", "Export Excel")}
+                </button>
                 <button type="button" role="menuitem" data-testid="ledger-export-csv" onClick={() => { setActionsOpen(false); exportCsv(); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
                   {tr("Export CSV")}
                 </button>
@@ -589,12 +640,14 @@ export function UnifiedDetailedLedgerView() {
               }}
             >
               <option value="none">{tr("Filter By (All)")}</option>
+              <option value="debit">{centralT(lang, "lgdet.debit_only", "Debit only")}</option>
+              <option value="credit">{centralT(lang, "lgdet.credit_only", "Credit only")}</option>
               {isSuperAdmin && <option value="country">{tr("Country")}</option>}
               <option value="branch">{tr("Branch")}</option>
               <option value="user">{tr("User")}</option>
             </select>
 
-            {filterType !== "none" && (
+            {filterType !== "none" && filterType !== "debit" && filterType !== "credit" && (
               <div className="w-[160px]">
                 <SearchSelect
                   label=""
@@ -688,48 +741,55 @@ export function UnifiedDetailedLedgerView() {
               {header?.ledgerCurrency || "—"}
             </span>
           </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("A/c Name")}:</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100 text-end truncate">
-                {header?.accountName || header?.ledgerName || "—"}
+          <div className="text-xs">
+            {/* Identity: avatar + name + account no + real category / account-type badges */}
+            <div className="flex items-start gap-2.5 pb-2.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-sm font-black text-white">
+                {((header?.accountName || header?.ledgerName || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase()}
               </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-black text-slate-900 dark:text-slate-100 text-sm truncate">
+                  {header?.accountName || header?.ledgerName || "—"}
+                </div>
+                <div className="font-mono text-[11px] text-slate-400"><bdi dir="ltr">{header?.accountCode || header?.ledgerCode || "—"}</bdi></div>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {(header as any)?.accountCategory ? (
+                    <span className="inline-flex items-center rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
+                      {centralT(lang, "lgen.col_category", "Category")}: <bdi dir="auto" className="ms-1">{(header as any).accountCategory}</bdi>
+                    </span>
+                  ) : null}
+                  {header?.accountKind ? (
+                    <span className="inline-flex items-center rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 capitalize">
+                      <bdi dir="auto">{header.accountKind}</bdi>
+                    </span>
+                  ) : null}
+                </div>
+              </div>
             </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("A/c Number")}:</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                <bdi dir="ltr">{header?.accountCode || header?.ledgerCode || "—"}</bdi>
-              </span>
+            {/* Contacts with icons */}
+            <div className="space-y-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-slate-400 font-medium"><Phone className="h-3.5 w-3.5 text-sky-500" />{centralT(lang, "dtl.mobile", "Mobile")}</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300"><bdi dir="ltr">{pickContact(["mobile", "phone"]) || (header as any)?.accountPhone || "—"}</bdi></span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-slate-400 font-medium"><MessageCircle className="h-3.5 w-3.5 text-emerald-500" />{tr("WhatsApp")}</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300"><bdi dir="ltr">{pickContact(["whatsapp"]) || (header as any)?.accountPhone || "—"}</bdi></span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-slate-400 font-medium"><Mail className="h-3.5 w-3.5 text-violet-500" />{tr("Email")}</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300 text-[11px] truncate">{pickContact(["email"]) || (header as any)?.accountEmail || "—"}</span>
+              </div>
             </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("Account Type")}:</span>
-              <span className="font-medium text-slate-700 dark:text-slate-300 truncate">
-                {tv(header?.accountKind) || "—"}
-              </span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("Phone")}:</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300">
-                <bdi dir="ltr">{pickContact(["mobile", "phone"]) || (header as any)?.accountPhone || "—"}</bdi>
-              </span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("WhatsApp")}:</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300">
-                <bdi dir="ltr">{pickContact(["whatsapp"]) || (header as any)?.accountPhone || "—"}</bdi>
-              </span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("Email")}:</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300 text-[11px] truncate">
-                {pickContact(["email"]) || (header as any)?.accountEmail || "—"}
-              </span>
-            </div>
-            <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-              <span className="text-slate-400 font-medium shrink-0">{tr("Final Address")}:</span>
-              <span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] truncate">
-                {(header as any)?.accountAddress || header?.address || "—"}
-              </span>
+            {/* Account location */}
+            <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+              <div className="mb-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400"><MapPin className="h-3 w-3" />{centralT(lang, "dtl.account_location", "Account Location")}</div>
+              <div className="space-y-1">
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("Country")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end">{header?.countryName || "—"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("State")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end">{(header as any)?.stateName || "—"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{centralT(lang, "dtl.city_code", "City / City Code")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end">{[(header as any)?.cityName, (header as any)?.cityBranchCode].filter(Boolean).join(" · ") || "—"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium shrink-0">{tr("Final Address")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] truncate">{(header as any)?.accountAddress || header?.address || "—"}</span></div>
+              </div>
             </div>
           </div>
         </div>
@@ -739,52 +799,53 @@ export function UnifiedDetailedLedgerView() {
           <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2.5 dark:border-slate-800">
             <h5 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <Layers className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              <span>{tr("Ledger / Balance Summary")}</span>
+              <span>{centralT(lang, "dtl.balance_summary", "Ledger / Balance Summary")}</span>
             </h5>
             <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
               {calculatedTotals.lines.length} {tr("Entries")}
             </span>
           </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("Total Debit")}:</span>
-              <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                <bdi dir="ltr">{fmt(calculatedTotals.sumDr)}</bdi>
-              </span>
+          <div className="text-xs">
+            {/* Hero balance */}
+            <div className={`font-mono font-black text-2xl leading-tight ${
+              calculatedTotals.running < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-slate-100"
+            }`}>
+              <bdi dir="ltr">{header?.ledgerCurrency || ""} {fmt(calculatedTotals.running)}</bdi>
             </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("Total Credit")}:</span>
-              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                <bdi dir="ltr">{fmt(calculatedTotals.sumCr)}</bdi>
-              </span>
+            {/* 3-col totals */}
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
+              <div className="rounded-lg bg-slate-50 p-1.5 dark:bg-slate-800/50">
+                <div className="text-[10px] font-bold uppercase text-slate-400">{tr("Total Debit")}</div>
+                <div className="font-mono font-bold text-rose-600 dark:text-rose-400 text-[11px]"><bdi dir="ltr">{fmt(calculatedTotals.sumDr)}</bdi></div>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-1.5 dark:bg-slate-800/50">
+                <div className="text-[10px] font-bold uppercase text-slate-400">{tr("Total Credit")}</div>
+                <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-[11px]"><bdi dir="ltr">{fmt(calculatedTotals.sumCr)}</bdi></div>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-1.5 dark:bg-slate-800/50">
+                <div className="text-[10px] font-bold uppercase text-slate-400">{centralT(lang, "dtl.remaining", "Remaining")}</div>
+                <div className="font-mono font-black text-slate-800 dark:text-slate-200 text-[11px]"><bdi dir="ltr">{fmt(calculatedTotals.running)}</bdi></div>
+              </div>
             </div>
-            <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-              <span className="text-slate-400 font-medium">{tr("Grand Balance")}:</span>
-              <span
-                className={`font-mono font-black text-sm ${
-                  calculatedTotals.running < 0
-                    ? "text-rose-600 dark:text-rose-400"
-                    : calculatedTotals.running > 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-slate-600 dark:text-slate-400"
-                }`}
-              >
-                <bdi dir="ltr">{fmt(calculatedTotals.running)} {header?.ledgerCurrency || ""}</bdi>
-              </span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("Starting Date")}:</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300"><bdi dir="ltr">{fromDate || "—"}</bdi></span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("Last Date")}:</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300"><bdi dir="ltr">{toDate || "—"}</bdi></span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400 font-medium">{tr("Total Entries")}:</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                <bdi dir="ltr">{calculatedTotals.lines.length}</bdi>
-              </span>
+            {/* In USD — Super Admin only */}
+            {showUsd ? (
+              <div className="mt-2.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+                <div className="mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">{centralT(lang, "dtl.in_usd", "In USD")}</div>
+                <div className="space-y-1">
+                  <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{centralT(lang, "dtl.total_debit_usd", "Total Debit (USD)")}</span><span className="font-mono font-semibold text-slate-700 dark:text-slate-300"><bdi dir="ltr">{fmt(calculatedTotals.sumDrUsd)}</bdi></span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{centralT(lang, "dtl.total_credit_usd", "Total Credit (USD)")}</span><span className="font-mono font-semibold text-slate-700 dark:text-slate-300"><bdi dir="ltr">{fmt(calculatedTotals.sumCrUsd)}</bdi></span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{centralT(lang, "dtl.balance_usd", "Balance (USD)")}</span><span className="font-mono font-bold text-slate-800 dark:text-slate-200"><bdi dir="ltr">{fmt(header?.normalBalance === "credit" ? calculatedTotals.sumCrUsd - calculatedTotals.sumDrUsd : calculatedTotals.sumDrUsd - calculatedTotals.sumCrUsd)}</bdi></span></div>
+                </div>
+              </div>
+            ) : null}
+            {/* Period */}
+            <div className="mt-2.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+              <div className="mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">{centralT(lang, "dtl.period", "Period")}</div>
+              <div className="space-y-1">
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("Starting Date")}</span><span className="font-mono text-slate-700 dark:text-slate-300"><bdi dir="ltr">{fromDate || "—"}</bdi></span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("Last Date")}</span><span className="font-mono text-slate-700 dark:text-slate-300"><bdi dir="ltr">{toDate || "—"}</bdi></span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("Total Entries")}</span><span className="font-mono font-bold text-slate-800 dark:text-slate-200"><bdi dir="ltr">{calculatedTotals.lines.length}</bdi></span></div>
+              </div>
             </div>
           </div>
         </div>
@@ -822,9 +883,13 @@ export function UnifiedDetailedLedgerView() {
                 <Th className="p-2.5 whitespace-nowrap text-right font-bold text-rose-800 dark:text-rose-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Debit (Dr)")}</Th>
                 <Th className="p-2.5 whitespace-nowrap text-right font-bold text-emerald-800 dark:text-emerald-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Credit (Cr)")}</Th>
                 <Th className="p-2.5 whitespace-nowrap text-right font-black text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Running Balance")}</Th>
-                <Th className="p-2.5 whitespace-nowrap text-center font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("USD Rate")}</Th>
-                <Th className="p-2.5 whitespace-nowrap text-right font-bold text-blue-800 dark:text-blue-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Dr (USD)")}</Th>
-                <Th className="p-2.5 whitespace-nowrap text-right font-bold text-amber-900 dark:text-amber-200 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Cr (USD)")}</Th>
+                {showUsd ? (
+                  <>
+                    <Th className="p-2.5 whitespace-nowrap text-center font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("USD Rate")}</Th>
+                    <Th className="p-2.5 whitespace-nowrap text-right font-bold text-blue-800 dark:text-blue-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Dr (USD)")}</Th>
+                    <Th className="p-2.5 whitespace-nowrap text-right font-bold text-amber-900 dark:text-amber-200 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Cr (USD)")}</Th>
+                  </>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -884,21 +949,25 @@ export function UnifiedDetailedLedgerView() {
                   >
                     <bdi dir="ltr">{fmt(line.runningBalance)}</bdi>
                   </td>
-                  <td className="p-2.5 text-center font-mono text-slate-500 whitespace-nowrap">
-                    {line.usdRate ? <bdi dir="ltr">{line.usdRate.toFixed(4)}</bdi> : "—"}
-                  </td>
-                  <td className="p-2.5 text-right font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                    {line.debit ? <bdi dir="ltr">{fmt((line as any).drUsd)}</bdi> : "—"}
-                  </td>
-                  <td className="p-2.5 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                    {line.credit ? <bdi dir="ltr">{fmt((line as any).crUsd)}</bdi> : "—"}
-                  </td>
+                  {showUsd ? (
+                    <>
+                      <td className="p-2.5 text-center font-mono text-slate-500 whitespace-nowrap">
+                        {line.usdRate ? <bdi dir="ltr">{line.usdRate.toFixed(4)}</bdi> : "—"}
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                        {line.debit ? <bdi dir="ltr">{fmt((line as any).drUsd)}</bdi> : "—"}
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                        {line.credit ? <bdi dir="ltr">{fmt((line as any).crUsd)}</bdi> : "—"}
+                      </td>
+                    </>
+                  ) : null}
                 </tr>
               ))}
 
               {calculatedTotals.lines.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={13} className="text-center py-10 text-slate-400">
+                  <td colSpan={showUsd ? 13 : 10} className="text-center py-10 text-slate-400">
                     <BookOpen className="h-8 w-8 mx-auto mb-2 opacity-30" />
                     <p className="text-sm font-semibold">{tr("No ledger transactions found for the selected period.")}</p>
                     <p className="text-xs mt-1">{tr("Please choose an account from the search selector above or adjust your date range.")}</p>
@@ -908,7 +977,7 @@ export function UnifiedDetailedLedgerView() {
 
               {loading && (
                 <tr>
-                  <td colSpan={13} className="text-center py-10 text-slate-500">
+                  <td colSpan={showUsd ? 13 : 10} className="text-center py-10 text-slate-500">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
                     <p className="text-xs font-semibold">{tr("Loading live ledger statement from database...")}</p>
                   </td>
@@ -939,13 +1008,17 @@ export function UnifiedDetailedLedgerView() {
                   >
                     <bdi dir="ltr">{fmt(calculatedTotals.running)}</bdi>
                   </td>
-                  <td className="p-2.5 text-center text-slate-400">—</td>
-                  <td className="p-2.5 text-right font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
-                    <bdi dir="ltr">{fmt(calculatedTotals.sumDrUsd)}</bdi>
-                  </td>
-                  <td className="p-2.5 text-right font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
-                    <bdi dir="ltr">{fmt(calculatedTotals.sumCrUsd)}</bdi>
-                  </td>
+                  {showUsd ? (
+                    <>
+                      <td className="p-2.5 text-center text-slate-400">—</td>
+                      <td className="p-2.5 text-right font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
+                        <bdi dir="ltr">{fmt(calculatedTotals.sumDrUsd)}</bdi>
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                        <bdi dir="ltr">{fmt(calculatedTotals.sumCrUsd)}</bdi>
+                      </td>
+                    </>
+                  ) : null}
                 </tr>
               </tfoot>
             )}

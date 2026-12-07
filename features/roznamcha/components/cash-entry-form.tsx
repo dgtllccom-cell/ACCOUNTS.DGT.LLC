@@ -87,6 +87,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { RoznamchaDateNav } from "@/features/roznamcha/components/roznamcha-date-nav";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { LocationBackdrop } from "@/components/location-backdrop";
 import { VoiceFormFill } from "@/components/voice-form-fill";
@@ -157,6 +158,11 @@ function formatDisplayDateShort(isoDate: string) {
   if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return isoDate;
   const d = new Date(parts[0], parts[1] - 1, parts[2]);
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+/** "03 Dec 2026" -> "03 Dec" for list cells (full date with year stays in reports, PDF and CSV). */
+function shortListDate(full: string) {
+  return String(full || "").replace(/\s+\d{4}$/, "");
 }
 
 function formatDisplayDateWithDay(isoDate: string) {
@@ -1531,6 +1537,24 @@ export function CashEntryForm({
     setTableDate(nextStr);
     setEntryDate(nextStr);
   };
+
+  /** The one Roznamcha date control (calendar, Previous / Next day, Today, Day | From – To), used in the header and in the Serial & Date card. */
+  const renderDateNav = () => (
+    <RoznamchaDateNav
+      lang={lang}
+      mode={tableDateMode}
+      day={tableDate || entryDate}
+      from={tableFromDate}
+      to={tableToDate}
+      onDay={(iso) => { setTableDateMode("day"); setTableDate(iso); setEntryDate(iso); }}
+      onRange={(f, t2) => { setTableFromDate(f); setTableToDate(t2); }}
+      onMode={(m) => {
+        setTableDateMode(m);
+        if (m === "day") { const d = tableDate || entryDate || todayIso(); setTableDate(d); setEntryDate(d); }
+        else if (!tableFromDate || !tableToDate) { const d = tableDate || entryDate || todayIso(); setTableFromDate(d); setTableToDate(d); }
+      }}
+    />
+  );
 
   const setTableDatePreset = (preset: "today" | "yesterday" | "this_week" | "this_month" | "last_30_days") => {
     const now = new Date();
@@ -3435,26 +3459,8 @@ export function CashEntryForm({
       {/* 1. General Roznamcha Reports */}
       <RoznamchaReportsDropdown lang={lang} />
 
-      {/* 2. Date Picker */}
-      <label className="relative inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition shadow-2xs">
-        <Calendar className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-        <span className="whitespace-nowrap">{formatDisplayDateWithDay(tableDateMode === "day" ? (tableDate || entryDate) : entryDate)}</span>
-        <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />
-        <input
-          type="date"
-          value={tableDateMode === "day" ? (tableDate || entryDate) : entryDate}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (val) {
-              setTableDateMode("day");
-              setTableDate(val);
-              setEntryDate(val);
-            }
-          }}
-          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-          aria-label={t(lang, "common.date", "Date")}
-        />
-      </label>
+      {/* 2. Date: calendar, Previous / Next day, Today and From – To (all three Roznamcha views share this control) */}
+      {renderDateNav()}
 
       {/* 3. Serial Info */}
       <div className="relative inline-block">
@@ -3664,7 +3670,15 @@ export function CashEntryForm({
             label: t(lang, "common.export", "Export CSV"),
             icon: <Download className="h-4 w-4" />,
             onClick: () => handleExportCsv()
-          }
+          },
+          // Branch Admin only (prototype r5): the user's OWN password, changed through the existing secure profile flow
+          // (email-link reset). Nothing is read, shown or sent from here.
+          ...(effectiveScopeMode === "branch" && !isSuperAdmin ? [{
+            key: "change-password",
+            label: t(lang, "roz2.change_password", "Change Password"),
+            icon: <Lock className="h-4 w-4" />,
+            onClick: () => { window.location.assign("/dashboard/settings/profile"); }
+          }] : [])
         ]}
       />
     </div>
@@ -4890,7 +4904,7 @@ export function CashEntryForm({
           3. Serial & Date Information (Highlighted Current Branch Entry Serial)
           4. Exchange Rate (USD Base) (Connected to Daily Exchange Rate module)
       ============================================================ */}
-      {showFormSection && (
+      {showFormSection && isSuperAdmin && (
         <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
 
           {/* ════════ CARD 1: SUPER ADMIN – USD POSITION ════════ */}
@@ -5178,23 +5192,7 @@ export function CashEntryForm({
                 <Calendar className="h-3.5 w-3.5 text-slate-500" />
                 <span>{tr("cj.selectedDate", "Selected Date")}</span>
               </span>
-              <label className="relative inline-flex items-center gap-1 font-extrabold text-slate-900 dark:text-white cursor-pointer hover:text-blue-600">
-                <span>{formatDisplayDateShort(tableDateMode === "day" ? (tableDate || entryDate) : entryDate)}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                <input
-                  type="date"
-                  value={tableDateMode === "day" ? (tableDate || entryDate) : entryDate}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val) {
-                      setTableDateMode("day");
-                      setTableDate(val);
-                      setEntryDate(val);
-                    }
-                  }}
-                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                />
-              </label>
+              {renderDateNav()}
             </div>
           </div>
 
@@ -5314,6 +5312,173 @@ export function CashEntryForm({
             </button>
           </div>
 
+        </div>
+      )}
+
+      {/* ════════ COUNTRY ADMIN CARDS (prototype r4): Country Position + Branch-Wise Position — own currency, no USD ════════ */}
+      {showFormSection && isCountryAdmin && (
+        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
+          {/* Country Position (own currency) */}
+          <div className="xl:col-span-1 flex flex-col rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+            <div className="flex items-center gap-3 mb-3.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400">{branchCurrency}</span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.country_position", "Country Position")}{selectedCountry?.name ? ` – ${selectedCountry.name}` : ""}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.all_branches_in_country", "All branches in your country")} · {branchCurrency}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5 flex-1 items-stretch">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50/60 px-2 py-3.5 text-center dark:border-emerald-900/50 dark:bg-emerald-950/25">
+                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100/80 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-400"><ArrowUp className="h-3.5 w-3.5 stroke-[2.5]" /></span>
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("cj.totalCredit", "Total Credit")}</span>
+                <span className="mt-1 font-mono text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit)}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+              </div>
+              <div className="flex flex-col items-center justify-center rounded-xl border border-rose-100 bg-rose-50/60 px-2 py-3.5 text-center dark:border-rose-900/50 dark:bg-rose-950/25">
+                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-100/80 text-rose-600 dark:bg-rose-900/60 dark:text-rose-400"><ArrowDown className="h-3.5 w-3.5 stroke-[2.5]" /></span>
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("cj.totalDebit", "Total Debit")}</span>
+                <span className="mt-1 font-mono text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalDebit)}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+              </div>
+              <div className="flex flex-col items-center justify-center rounded-xl border border-blue-100 bg-blue-50/60 px-2 py-3.5 text-center dark:border-blue-900/50 dark:bg-blue-950/25">
+                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-400"><Equal className="h-3.5 w-3.5 stroke-[2.5]" /></span>
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("lgr.balance", "Balance")}</span>
+                <span className="mt-1 font-mono text-sm sm:text-base font-black text-blue-600 dark:text-blue-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit - recentEntriesSummary.totalDebit)}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+              </div>
+            </div>
+          </div>
+          {/* Branch-Wise Position */}
+          <div className="xl:col-span-2 flex flex-col rounded-2xl border border-purple-100 bg-gradient-to-b from-purple-50/35 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+            <div className="flex items-center gap-3 mb-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100/90 text-purple-600 shrink-0 dark:bg-purple-950 dark:text-purple-400"><Globe2 className="h-5 w-5" /></span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.branch_wise_position", "Branch-Wise Position")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.credit_debit_balance_per_branch", "Credit / Debit / Balance per branch")} · {branchCurrency}</p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800">
+                    <th className="text-start font-bold pb-1.5">{tr("lgr.branch", "Branch")}</th>
+                    <th className="text-end font-bold pb-1.5">{tr("lgr.credit", "Credit")}</th>
+                    <th className="text-end font-bold pb-1.5">{tr("lgr.debit", "Debit")}</th>
+                    <th className="text-end font-bold pb-1.5">{tr("lgr.balance", "Balance")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const row = countryPositionRows.find((c) => c.countryId === countryId) || countryPositionRows[0];
+                    const branches = (row?.branches ?? []) as Array<{ branchName: string; branchCode?: string; totalCredit: number; totalDebit: number; balance: number }>;
+                    const tot = branches.reduce((a, b) => ({ c: a.c + (b.totalCredit || 0), d: a.d + (b.totalDebit || 0), b: a.b + (b.balance || 0) }), { c: 0, d: 0, b: 0 });
+                    if (branches.length === 0) {
+                      return <tr><td colSpan={4} className="py-6 text-center text-slate-400">{t(lang, "roz2.no_branch_rows", "No branch activity for the selected day.")}</td></tr>;
+                    }
+                    return (
+                      <>
+                        {branches.map((b, k) => (
+                          <tr key={k} className="border-b border-slate-100 dark:border-slate-800/70">
+                            <td className="py-1.5 pe-2 font-bold text-slate-800 dark:text-slate-200">{b.branchCode ? <span className="font-mono text-[11px] text-slate-400 me-1">{b.branchCode}</span> : null}<bdi dir="auto">{b.branchName}</bdi></td>
+                            <td className="py-1.5 text-end font-semibold text-emerald-600 dark:text-emerald-400">{fmtAmount(b.totalCredit)}</td>
+                            <td className="py-1.5 text-end font-semibold text-rose-500">{fmtAmount(b.totalDebit)}</td>
+                            <td className="py-1.5 text-end font-black text-slate-900 dark:text-slate-100">{fmtAmount(b.balance)}</td>
+                          </tr>
+                        ))}
+                        <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-black">
+                          <td className="py-1.5 pe-2 text-slate-900 dark:text-slate-100">{t(lang, "roz2.all_branches", "All branches")}</td>
+                          <td className="py-1.5 text-end text-emerald-600 dark:text-emerald-400">{fmtAmount(tot.c)}</td>
+                          <td className="py-1.5 text-end text-rose-500">{fmtAmount(tot.d)}</td>
+                          <td className="py-1.5 text-end text-slate-900 dark:text-slate-100">{fmtAmount(tot.b)}</td>
+                        </tr>
+                      </>
+                    );
+                  })()}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════ BRANCH ADMIN CARDS (prototype r5): Branch Position + Branch Details + User Details — own currency, no USD ════════ */}
+      {showFormSection && !isSuperAdmin && !isCountryAdmin && (
+        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+          {/* Branch Position */}
+          <div className="flex flex-col rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+            <div className="flex items-center gap-3 mb-3.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400">{branchCurrency}</span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.branch_position", "Branch Position – Today")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{entryDate} · {branchCurrency}</p>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2.5 flex-1">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/25">
+                <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100/80 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-400"><ArrowUp className="h-3.5 w-3.5 stroke-[2.5]" /></span>{tr("cj.totalCredit", "Total Credit")}</span>
+                <span className="font-mono text-base font-black text-emerald-600 dark:text-emerald-400" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit)}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-3 dark:border-rose-900/50 dark:bg-rose-950/25">
+                <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-100/80 text-rose-600 dark:bg-rose-900/60 dark:text-rose-400"><ArrowDown className="h-3.5 w-3.5 stroke-[2.5]" /></span>{tr("cj.totalDebit", "Total Debit")}</span>
+                <span className="font-mono text-base font-black text-rose-600 dark:text-rose-400" dir="ltr">{fmtAmount(recentEntriesSummary.totalDebit)}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-3 dark:border-blue-900/50 dark:bg-blue-950/25">
+                <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-400"><Equal className="h-3.5 w-3.5 stroke-[2.5]" /></span>{t(lang, "roz2.balance_difference", "Balance Difference (Credit − Debit)")}</span>
+                <span className="font-mono text-base font-black text-blue-600 dark:text-blue-400" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit - recentEntriesSummary.totalDebit)}</span>
+              </div>
+            </div>
+          </div>
+          {/* Branch Details */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-3 mb-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 shrink-0 dark:bg-slate-800 dark:text-slate-300"><Globe2 className="h-5 w-5" /></span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{t(lang, "roz2.branch_details", "Branch Details")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.your_branch_info", "Your branch information")}</p>
+              </div>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_name", "Branch Name")}</span><span className="font-bold text-slate-800 dark:text-slate-200 text-end truncate"><bdi dir="auto">{(selectedCityBranch as any)?.branch_name || (selectedCityBranch as any)?.name || (selectedMainBranch as any)?.name || "—"}</bdi></span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_code", "Branch Code")}</span><span className="font-mono font-bold text-slate-700 dark:text-slate-300"><bdi dir="ltr">{(selectedCityBranch as any)?.code || (selectedMainBranch as any)?.code || "—"}</bdi></span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("lgr.country", "Country")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end"><bdi dir="auto">{selectedCountry?.name || "—"}</bdi></span></div>
+              {((selectedCityBranch as any)?.city_name) ? (
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.city", "City")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end"><bdi dir="auto">{(selectedCityBranch as any).city_name}</bdi></span></div>
+              ) : null}
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_currency", "Branch Currency")}</span><span className="font-bold text-slate-700 dark:text-slate-300">{branchCurrency}</span></div>
+              {((selectedCityBranch as any)?.address) ? (
+                <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800"><span className="text-slate-400 font-medium shrink-0">{t(lang, "roz2.address", "Address")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] truncate">{(selectedCityBranch as any).address}</span></div>
+              ) : null}
+            </div>
+          </div>
+          {/* User Details (viewer's own real profile; only fields that exist) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-3 mb-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 shrink-0 dark:bg-slate-800 dark:text-slate-300"><Users className="h-5 w-5" /></span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{t(lang, "roz2.user_details", "User Details")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.your_login_profile", "Your login and profile")}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 mb-2.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-sm font-black text-white">{((session?.user?.fullName || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase()}</span>
+              <div className="min-w-0">
+                <div className="font-black text-slate-900 dark:text-slate-100 text-sm truncate"><bdi dir="auto">{session?.user?.fullName || "—"}</bdi></div>
+                <div className="text-[11px] font-semibold text-slate-400 truncate">{userRoleLabel}</div>
+              </div>
+            </div>
+            <div className="space-y-1.5 text-xs border-t border-slate-100 pt-2 dark:border-slate-800">
+              {session?.user?.email ? (
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.email", "Email")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-[11px] truncate">{session.user.email}</span></div>
+              ) : null}
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.role", "Role")}</span><span className="font-semibold text-slate-700 dark:text-slate-300">{userRoleLabel}</span></div>
+              {/* Password is never shown: dots only, and the change flow is the existing profile page (prototype r5). */}
+              <div className="flex items-center justify-between gap-2" data-testid="branch-admin-password-row">
+                <span className="text-slate-400 font-medium">{t(lang, "roz2.password", "Password")}</span>
+                <span className="font-black tracking-widest text-slate-700 dark:text-slate-300" aria-hidden="true">••••••••••</span>
+              </div>
+            </div>
+            <a href="/dashboard/settings/profile" data-testid="branch-admin-change-password" className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Lock className="h-3.5 w-3.5" />{t(lang, "roz2.change_password", "Change Password")}</a>
+          </div>
         </div>
       )}
 
@@ -6650,35 +6815,6 @@ export function CashEntryForm({
             </h3>
           </div>
 
-          {tableDateMode === "range" && (
-            <div className="flex items-center gap-2">
-              <ErpDatePicker
-                mode="range"
-                size="sm"
-                lang={lang}
-                value={{
-                  from: tableFromDate || null,
-                  to: tableToDate || null,
-                }}
-                onApply={(val) => {
-                  setTableFromDate(val.from ?? "");
-                  setTableToDate(val.to ?? "");
-                }}
-                applyLabel="update"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setTableDateMode("day");
-                  setTableDate(todayIso());
-                  setEntryDate(todayIso());
-                }}
-                className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
-              >
-                {t(lang, "roz.today", "Today")}
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Table Header Bar: Clean title & entry count */}
@@ -6806,8 +6942,10 @@ export function CashEntryForm({
                           </td>
 
                           {/* Column 2 – Entry Date & Time */}
-                          <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap" dir="ltr">
-                            {dateStr} {timeStr}
+                          {/* Lists show the short date ("03 Dec") with the time small underneath; reports / PDF / CSV keep the full date with year. */}
+                          <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap" dir="ltr" title={`${dateStr} ${timeStr}`.trim()} data-testid="roz-list-date">
+                            <b className="font-bold">{shortListDate(dateStr)}</b>
+                            {timeStr ? <div className="text-[10px] font-medium text-slate-400">{timeStr}</div> : null}
                           </td>
 
                           {/* Column 3 – Branch */}

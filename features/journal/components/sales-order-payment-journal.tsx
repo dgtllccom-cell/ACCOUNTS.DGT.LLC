@@ -1,6 +1,7 @@
 "use client";
  
 import { PaymentSummaryStrip } from "@/features/journal/components/payment-summary-strip";
+import { LoadingPayableBanner } from "@/features/sales/components/loading-payable-banner";
 import { buildPaymentEntryModel, orderPaymentPercent, paymentAmountsOf, paymentSummaryFigures } from "@/lib/journal/purchase-payment-entry-model";
 import { pl } from "@/lib/reports/print-label";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
@@ -67,6 +68,7 @@ import { cn } from "@/lib/utils";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { LinkedSalesRoznamchaForm } from "@/features/roznamcha/components/linked-sales-roznamcha-form";
 import { RoznamchaEntryDialog } from "@/features/roznamcha/components/roznamcha-entry-dialog";
+import { salesSourceFilter, type PaymentSource } from "@/lib/journal/payment-options";
 import { convertReviewedSalesReceipt, reviewedSalesReceiptCurrencies, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, planSalesWorkflowReceipt, reviewedSalesPayableAmount, reviewedSalesSettlement, salesInvoiceReceiptHref, salesReceiptPaymentKind, salesWorkflowDestination, type SalesReceiptQueue } from "@/lib/sales/payment-workflow";
 import { useRouter } from "next/navigation";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
@@ -2570,10 +2572,12 @@ function emptyReviewedReceipt(orderId = "") {
     bank: { id: "", label: "", account: "", mode: "" } };
 }
 
-export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoiceReceipt }: {
+export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoiceReceipt, source }: {
   mode?: PaymentMode;
   receiptQueue?: SalesReceiptQueue;
   invoiceReceipt?: { orderId: string; invoiceId: string };
+  /** Daily Payment Entry option (Sales Booking / Local Sales). Set → the source filter is fixed; unset → the combined view. */
+  source?: PaymentSource;
 }) {
   const router = useRouter();
   const activeMode: PaymentMode = mode === "charges" ? "credit" : mode;
@@ -2601,7 +2605,10 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       document.getElementById("ledger-cash-entry-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 250);
   };
-  const [sourceFilter, setSourceFilter] = useState<"all" | "sales_booking" | "local_sales">("all");
+  const lockedSource = salesSourceFilter(source);
+  const [sourceFilterState, setSourceFilterState] = useState<"all" | "sales_booking" | "local_sales">(lockedSource ?? "all");
+  const sourceFilter = lockedSource ?? sourceFilterState;
+  const setSourceFilter = (value: "all" | "sales_booking" | "local_sales") => { if (!lockedSource) setSourceFilterState(value); };
   const [query, setQuery] = useState("");
   const [draftFilter, setDraftFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
@@ -4570,8 +4577,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
             <h3 className="text-xs font-black tracking-wide text-white">
               SALES ORDER PAYMENTS ({filtered.length})
             </h3>
-            {/* Source Segmented Control */}
-            <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-100/60 dark:bg-slate-950/60 text-xs">
+            {/* Source Segmented Control — hidden on a Daily Payment Entry option page (source fixed by the menu) */}
+            {!lockedSource && <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-100/60 dark:bg-slate-950/60 text-xs">
               <button
                 type="button"
                 onClick={() => { setSourceFilter("all"); setPageIndex(0); }}
@@ -4608,7 +4615,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               >
                 Local Sales ({orders.filter((o: any) => o.order_type === "local_sales").length})
               </button>
-            </div>
+            </div>}
             {activeFiltersCount > 0 && (
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#2563eb] border border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-400 whitespace-nowrap">
                 {activeFiltersCount} Active
@@ -4762,6 +4769,9 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           onClose={() => setSelectedId("")}
           busy={processingPayment}
         >
+          {/* Opened from a transferred Sales loading: pay only that loading (owner 06-Dec-2026). */}
+          <LoadingPayableBanner salesOrderNo={selected.sales_order_no} lang={currentLanguage}
+            onUse={(amount, currency) => setReviewedReceiptInput({ ...reviewedDraft, amount: String(amount), currency })} />
           <LinkedSalesRoznamchaForm
             lang={currentLanguage}
             bill={selected.sales_order_no}

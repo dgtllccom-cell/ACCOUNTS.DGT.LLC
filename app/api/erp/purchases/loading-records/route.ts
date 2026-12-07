@@ -18,6 +18,7 @@ import { paidForLoadingGate, verifiedPaid } from "@/lib/purchases/loaded-payable
 import { syncRecordTranslations } from "@/lib/i18n/record-translation-sync";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { normalizeLanguage } from "@/lib/services/enterprise-multilingual-service";
+import { parseDestination, validateDestination } from "@/lib/loading/entry-model";
 
 const LOCALIZED_TEXT_FIELDS = ["carrier_name", "transport_company", "driver_name", "shipping_line", "transport_remarks", "receiving_remarks"] as const;
 
@@ -74,8 +75,10 @@ const createSchema = z.object({
   transportCompanyId: optionalUuidSchema,
   vehicleNo: z.string().trim().max(80).nullable().optional(),
   truckId: optionalUuidSchema,
+  truckName: z.string().trim().max(160).nullable().optional(),
   driverName: z.string().trim().max(160).nullable().optional(),
   driverMobile: z.string().trim().max(40).nullable().optional(),
+  destination: z.unknown().optional(),
   shippingLine: z.string().trim().max(160).nullable().optional(),
   shippingLineId: optionalUuidSchema,
   transportReference: z.string().trim().max(160).nullable().optional(),
@@ -505,6 +508,19 @@ export async function POST(request: NextRequest) {
   try {
     const session = await requireErpSession();
     const body = createSchema.parse(await request.json());
+    // Where the loaded goods go (warehouse / shift to another truck / export) is an ATTRIBUTE of this one entry, stored in report_payload.
+    // The server re-validates it with the shared model and stores only the sanitised copy — it never trusts the client's blob.
+    const sanitizedDestination = body.destination !== undefined ? parseDestination(body.destination) : null;
+    if (body.destination !== undefined) {
+      const destCheck = validateDestination(sanitizedDestination, { truckNo: body.vehicleNo ?? undefined });
+      if (!destCheck.ok) {
+        throw new ApiClientError(`Invalid loading destination details (${Object.keys(destCheck.errors).join(", ")}).`, {
+          status: 400, code: "INVALID_DESTINATION", details: { errors: destCheck.errors }
+        });
+      }
+    }
+    // A destination only reaches report_payload through the validated body.destination above — an unvalidated copy riding inside reportPayload is dropped.
+    const { destination: _unvalidatedDestination, ...reportPayloadWithoutDestination } = (body.reportPayload ?? {}) as Record<string, unknown>;
     const effective = await resolveEffectiveScope(session, {
       countryId: body.countryId ?? null,
       countryBranchId: body.countryBranchId ?? null,
@@ -791,7 +807,11 @@ export async function POST(request: NextRequest) {
       carrier_name: body.carrierName ?? null,
       remarks: body.remarks ?? null,
       report_payload: {
-        ...(body.reportPayload ?? {}),
+        ...reportPayloadWithoutDestination,
+        ...(body.truckName ? { truckName: body.truckName } : {}),
+        ...(body.driverMobile ? { driverMobile: body.driverMobile } : {}),
+        ...(body.truckId ? { truckId: body.truckId } : {}),
+        ...(sanitizedDestination ? { destination: sanitizedDestination } : {}),
         goodsEntries: Array.isArray((body.reportPayload as any)?.goodsEntries) ? (body.reportPayload as any).goodsEntries : []
       },
       // Proportional financial columns

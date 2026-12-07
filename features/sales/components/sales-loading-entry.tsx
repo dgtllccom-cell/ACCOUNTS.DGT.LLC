@@ -1,17 +1,21 @@
 "use client";
 
-import React, { useState, type FormEvent } from "react";
+import React, { useMemo, useState, type FormEvent } from "react";
 import { Anchor, FileText, Globe2, Package, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Th } from "@/components/ui/translated-th";
 import { LoadingWorkflow, LoadingWorkflowReport, type LoadingWorkflowStep } from "@/components/ui/loading-workflow";
+import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
 import { VoiceFormFill } from "@/components/voice-form-fill";
 import { LoadingReceivingCell } from "@/features/journal/components/loading-receiving-cell";
 import { TruckEntryPicker, type TruckEntryValue } from "@/features/clearing-agent/components/truck-entry-picker";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
-import { CONTAINER_TYPES, loadingProgress, type LoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
+import { remainingOf, type LoadingEntryValues } from "@/lib/loading/entry-model";
+import { CONTAINER_TYPES, loadingProgress, localLoadingContainer, localLoadingPanelEntries, type LoadingOrder, type LoadingRecord, type LoadingParties, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
+
+import { LoadingPartiesFields } from "@/components/erp/loading-parties";
 
 export type LoadingText = (key: string, fallback: string) => string;
 const input = "w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
@@ -24,6 +28,7 @@ const blank = (order: LoadingOrder, truck = false) => ({
   receivedCountryId: order.receivedCountryId, receivedLocationId: order.receivedLocationId, vessel: order.vessel, bl: order.bl, shippingLine: order.shippingLine,
   voyage: order.voyage, seal: "", vehicle: "", driver: "", driverMobile: "", flight: "", awb: "", rail: "", remarks: "",
   truckRegistrationType: (truck ? "registered" : "") as "registered" | "temporary" | "", truckId: "", truckOwner: "", transportCompany: "",
+  parties: undefined as LoadingParties | undefined,
   items: [] as { line: number; quantity: string; gross: string; net: string }[],
 });
 type Draft = ReturnType<typeof blank>;
@@ -43,9 +48,48 @@ const operationalFields = {
   flight: label("sales_loading.flight", "Flight Details"), awb: label("sales_loading.awb", "Air Waybill"), rail: label("sales_loading.rail", "Rail Reference"),
 } as const;
 
-export function SalesLoadingEntry({ source = "booking", order, records, tt, onBack, onSaved }: {
-  source?: SalesLoadingSource; order: LoadingOrder; records: LoadingRecord[]; tt: LoadingText; onBack: () => void; onSaved: () => void;
-}) {
+type EntryProps = { source?: SalesLoadingSource; order: LoadingOrder; records: LoadingRecord[]; tt: LoadingText; onBack: () => void; onSaved: () => void };
+
+/** Local Sales loads trucks through the shared "New Loading Entry" side panel; a Sales Booking keeps its container workflow below. */
+export function SalesLoadingEntry(props: EntryProps) {
+  return props.source === "local" ? <LocalLoadingPanel {...props}/> : <BookingLoadingEntry {...props}/>;
+}
+
+function LocalLoadingPanel({ order, records, tt, onBack, onSaved }: EntryProps) {
+  const lang = useActiveLanguage();
+  const { loadedByLine } = loadingProgress(order.goods, records);
+  const units = [...new Set(order.goods.map(g => g.unit).filter(Boolean))];
+  const unit = units.length === 1 ? units[0] : "";
+  const entries = useMemo(() => localLoadingPanelEntries(records, unit), [records, unit]);
+  const only = order.goods.length === 1 ? order.goods[0] : null;
+  // Several goods lines: the panel's quantity cap follows the selected line. One line: its weights pre-fill proportionally.
+  const goodsOptions = order.goods.length > 1 ? order.goods.map(g => ({ key: String(g.line), label: [g.goods, g.lot].filter(Boolean).join(" / "), remaining: remainingOf(g.quantity, loadedByLine.get(g.line) ?? 0) })) : undefined;
+  const saveError = tt("sales_loading.save_error", "Could not save loading. Check the fields and try again.");
+  async function save(values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> {
+    const container = localLoadingContainer(order, loadedByLine, values);
+    if (!container) return { ok: false, error: tt("sales_loading.choose_line", "Select at least one goods line in every container.") };
+    try {
+      const res = await fetch("/api/erp/sales/loading", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: "local", orderId: order.id, containers: [container] }) });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        // The refusal stays visible in the panel: the known codes are translated, anything else shows the server's own message.
+        const code = data?.error?.code;
+        return { ok: false, error: code === "OVERLOAD" ? tt("sales_loading.overload", "The quantity exceeds the remaining balance of a goods line.")
+          : code === "DUPLICATE_CONTAINER" ? tt("sales_loading.duplicate_container", "This container is already on this booking.")
+          : code === "TRUCK_NOT_REGISTERED" ? tt("sales_loading.truck_not_registered", "The selected truck is not an active registered truck.")
+          : data?.error?.message || saveError };
+      }
+      onSaved();
+      return { ok: true };
+    } catch { return { ok: false, error: saveError }; }
+  }
+  return <div data-testid="sales-loading-entry"><LoadingEntryPanel open lang={lang} onClose={onBack} onSubmit={save}
+    header={{ billNo: order.bookingNo, goodsName: order.goods.map(g => g.goods).filter(Boolean).join(", "), unit }}
+    booked={order.goods.reduce((total, g) => total + g.quantity, 0)} loaded={order.goods.reduce((total, g) => total + (loadedByLine.get(g.line) ?? 0), 0)}
+    entries={entries} goodsOptions={goodsOptions} billWeights={only && (only.gross > 0 || only.net > 0) ? { gross: only.gross, net: only.net } : undefined}/></div>;
+}
+
+function BookingLoadingEntry({ source = "booking", order, records, tt, onBack, onSaved }: EntryProps) {
   const lang = useActiveLanguage();
   const direction = ["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr";
   const truckLoading = usesTruckLoading(source, order.shippingMode);
@@ -133,6 +177,7 @@ export function SalesLoadingEntry({ source = "booking", order, records, tt, onBa
                 return true;
               }).map(key => <label key={key} className="text-xs font-semibold">{tt(...operationalFields[key])}<Input type={key.endsWith("Date") ? "date" : "text"} required={key === "loadingDate"} value={c[key]} onChange={e => patch(index, { [key]: e.target.value })} className={input}/></label>)}
             </div>
+            <LoadingPartiesFields value={c.parties ?? {}} tt={tt} onChange={parties => patch(index, { parties })}/>
             <div className="space-y-2 rounded-md bg-slate-50 p-3 dark:bg-slate-800">
               <p className="font-semibold">{tt("plrf.tab_goods_entry", "Goods Entry")}</p>
               {order.goods.map(g => {
@@ -166,7 +211,9 @@ export function SalesLoadingEntry({ source = "booking", order, records, tt, onBa
   } } };
   const report = <>
     <LoadingWorkflowReport heading={tt("plrf.live_bl_report", "LIVE BL REPORT")} icon={ShieldCheck}>
-      <dl className="mb-3 grid grid-cols-2 gap-2 text-sm">{[field(tt("plrf.bill_ref_no", "Bill / Ref No"), order.bookingNo), field(tt("sales_loading.vessel", "Vessel Name"), recent?.details.vessel || order.vessel), field(tt("sales_loading.bl", "B/L Number"), recent?.details.bl || order.bl), field(tt("plrf.notify_party", "Notify Party"), order.notify)]}</dl>
+      <dl className="mb-3 grid grid-cols-2 gap-2 text-sm">{[field(tt("plrf.bill_ref_no", "Bill / Ref No"), order.bookingNo), field(tt("sales_loading.vessel", "Vessel Name"), recent?.details.vessel || order.vessel), field(tt("sales_loading.bl", "B/L Number"), recent?.details.bl || order.bl), field(tt("plrf.notify_party", "Notify Party"), recent?.details.notifyParty || order.notify),
+        field(tt("plrf.importer", "Importer / Consignee"), recent?.details.consignee || order.customer),
+        field(tt("plrf.exporter", "Exporter / Shipper"), recent?.details.shipper || order.shipper || order.supplier)]}</dl>
       <div className="overflow-x-auto"><LoadingReceivingCell row={routeRow} lang={lang}/></div>
     </LoadingWorkflowReport>
     <LoadingWorkflowReport heading={tt("plrf.goods_container", "GOODS & CONTAINER REPORT")} icon={Anchor} accent>

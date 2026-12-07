@@ -60,16 +60,34 @@ export type LoadingSlipData = {
   
   // Footer
   remarks: string;
+
+  // Optional multi-container & tracking metadata (Bill of Loading / Tracking Slip)
+  blNo?: string;
+  loadingNo?: string;
+  loadingDate?: string;
+  arrivalDate?: string;
+  containers?: Array<{
+    no: number;
+    containerNo: string;
+    seal: string;
+    size: string;
+    qty: number;
+    unit: string;
+    grossKg: number;
+    netKg: number;
+  }>;
 };
 
 type LoadingSlipViewerProps = {
   data: LoadingSlipData;
   onClose: () => void;
+  initialCustomerUpdate?: boolean;
 };
 
-export function LoadingSlipViewer({ data, onClose }: LoadingSlipViewerProps) {
+export function LoadingSlipViewer({ data, onClose, initialCustomerUpdate = false }: LoadingSlipViewerProps) {
   const lang = useActiveLanguage();
   const [isPrinting, setIsPrinting] = useState(false);
+  const [customerUpdate, setCustomerUpdate] = useState(initialCustomerUpdate);
 
   const handlePrint = () => {
     setIsPrinting(true);
@@ -113,6 +131,18 @@ export function LoadingSlipViewer({ data, onClose }: LoadingSlipViewerProps) {
           <h2 className="text-sm font-bold text-slate-800">{t(lang, "pdfui.lsv_print_loading_slip", "Print Loading Slip")}</h2>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="lsv-customer-update-toggle"
+            onClick={() => setCustomerUpdate((v) => !v)}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors ${
+              customerUpdate
+                ? "border-blue-600 bg-blue-600 text-white"
+                : "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            {t(lang, "psj.btn_customer_update", "Customer Update (Hide Supplier)")}
+          </button>
           <Button variant="outline" size="sm" onClick={handlePrint}>
             <Printer className="h-4 w-4 mr-2" />
             {t(lang, "report.builder_print", "Print")}
@@ -128,8 +158,12 @@ export function LoadingSlipViewer({ data, onClose }: LoadingSlipViewerProps) {
         </div>
       </div>
 
-      {/* Preview Area */}
-      <div className="flex-1 overflow-auto bg-slate-200 p-8 flex justify-center no-print">
+      {/* Preview Area — must NOT carry `no-print`: it wraps `.print-area`, and
+          `display:none` on this ancestor would hide the slip from the print output
+          (an ancestor's display:none wins over a descendant's visibility:visible).
+          The print CSS already hides this wrapper via `body * { visibility:hidden }`,
+          so the grey preview background never prints anyway. */}
+      <div className="flex-1 overflow-auto bg-slate-200 p-8 flex justify-center">
         {/* A4 Container */}
         <div 
           className="print-area bg-white shadow-xl flex flex-col mx-auto text-sm border-2 border-black"
@@ -160,14 +194,16 @@ export function LoadingSlipViewer({ data, onClose }: LoadingSlipViewerProps) {
               <tr>
                 <td colSpan={10} className="p-0 border-b-2 border-black">
                   <div className="grid grid-cols-2">
-                    {/* Left Side Parties */}
+                    {/* Left Side Parties: Supplier (omitted in Customer Update mode), Buyer (Consignee), Notify Party */}
                     <div className="border-r-2 border-black">
-                      <div className="border-b-2 border-black p-2 min-h-[90px]">
-                        <div className="font-bold text-xs uppercase mb-1">{t(lang, "plrf.exporter", "Exporter / Shipper")}</div>
-                        <div className="font-semibold">{data.exporterName}</div>
-                        <div className="text-xs">{data.exporterAddress}</div>
-                      </div>
-                      <div className="border-b-2 border-black p-2 min-h-[90px]">
+                      {!customerUpdate && (
+                        <div className="border-b-2 border-black p-2 min-h-[85px]" data-testid="lsv-supplier-block">
+                          <div className="font-bold text-xs uppercase mb-1">{t(lang, "plrf.exporter", "Exporter / Shipper")}</div>
+                          <div className="font-semibold">{data.exporterName}</div>
+                          <div className="text-xs">{data.exporterAddress}</div>
+                        </div>
+                      )}
+                      <div className="border-b-2 border-black p-2 min-h-[85px]">
                         <div className="font-bold text-xs uppercase mb-1">{t(lang, "pdfui.lsv_consignee", "Consignee")}</div>
                         <div className="font-semibold">{data.consigneeName}</div>
                         <div className="text-xs">{data.consigneeAddress}</div>
@@ -230,11 +266,52 @@ export function LoadingSlipViewer({ data, onClose }: LoadingSlipViewerProps) {
                         </div>
                         <div className="p-2 min-h-[45px]">
                           <div className="font-bold text-xs uppercase">{t(lang, "pdfui.lsv_container_flight_no", "Container / Flight No.")}</div>
-                          <div className="font-semibold">{data.containerNo} {data.vesselFlightNo ? `/ ${data.vesselFlightNo}` : ''}</div>
+                          <div className="font-semibold">
+                            {[data.blNo && data.blNo !== "—" ? `B/L ${data.blNo}` : "", data.containerNo, data.vesselFlightNo]
+                              .filter(Boolean)
+                              .join(" / ")}
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
+                  {data.containers && data.containers.length > 0 && (
+                    <div className="border-t-2 border-black p-2" data-testid="lsv-containers-table">
+                      <div className="font-bold text-xs uppercase mb-1">
+                        {t(lang, "psj.lss_containers", "Containers")} ({data.containers.length})
+                        {data.loadingDate && data.loadingDate !== "—" ? ` · ${data.loadingDate}` : ""}
+                        {data.arrivalDate && data.arrivalDate !== "—" ? ` → ${data.arrivalDate}` : ""}
+                      </div>
+                      <table className="w-full border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-slate-100 font-bold">
+                            <th className="border border-black px-2 py-1 text-left w-10">#</th>
+                            <th className="border border-black px-2 py-1 text-left">{t(lang, "psj.lss_col_container", "Container")}</th>
+                            <th className="border border-black px-2 py-1 text-left">{t(lang, "psj.lss_col_seal", "Seal")}</th>
+                            <th className="border border-black px-2 py-1 text-left">{t(lang, "psj.col_size", "Size")}</th>
+                            <th className="border border-black px-2 py-1 text-right">{t(lang, "psj.lbl_qty", "Qty")}</th>
+                            <th className="border border-black px-2 py-1 text-right">{t(lang, "psj.lbl_gross_wt_kg", "Gross Wt (Kg)")}</th>
+                            <th className="border border-black px-2 py-1 text-right">{t(lang, "psj.lbl_net_wt_kg", "Net Wt (Kg)")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.containers.map((c, idx) => (
+                            <tr key={`${c.containerNo}-${idx}`}>
+                              <td className="border border-black px-2 py-1 font-mono">{c.no || idx + 1}</td>
+                              <td className="border border-black px-2 py-1 font-mono font-semibold">{c.containerNo}</td>
+                              <td className="border border-black px-2 py-1 font-mono">{c.seal}</td>
+                              <td className="border border-black px-2 py-1">{c.size}</td>
+                              <td className="border border-black px-2 py-1 text-right font-mono font-semibold">
+                                {c.qty.toLocaleString()} {c.unit}
+                              </td>
+                              <td className="border border-black px-2 py-1 text-right font-mono">{c.grossKg.toLocaleString()}</td>
+                              <td className="border border-black px-2 py-1 text-right font-mono">{c.netKg.toLocaleString()}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </td>
               </tr>
               {/* Table Headers */}

@@ -10,6 +10,7 @@ import { z } from "zod";
 import { checkLocalPurchaseLoadingEligibility, isCreditApprovedForLoading, remainingLocalPurchaseQuantity } from "@/lib/purchases/local-purchase-loading-rules";
 import { localPurchaseHasWarehouse, parseLoadingDetails, stageForShippingMode } from "@/lib/purchases/local-purchase-destination";
 import { requiredAdvanceForBill, totalPayableForBill } from "@/lib/purchases/local-purchase-payment-routing";
+import { checkLocalPurchaseDestination, localPurchaseEntryDestinationFields } from "@/lib/purchases/local-purchase-loading-entry";
 
 /**
  * POST /api/erp/purchases/local-purchase/destination-stage
@@ -33,18 +34,23 @@ const destinationStageSchema = z.object({
   stage: z.enum(["warehouse_transfer", "loading", "export"]),
   loadingEntry: z
     .object({
-      loadingDate: z.string().optional(),
-      loadingNumber: z.string().optional(),
-      truckNo: z.string().optional(),
-      driverName: z.string().optional(),
-      blOrContainerNo: z.string().optional(),
-      transportDetails: z.string().optional(),
-      route: z.string().optional(),
-      remarks: z.string().optional(),
+      entryId: z.string().trim().max(120).optional(),
+      loadingDate: z.string().trim().max(40).optional(),
+      loadingNumber: z.string().trim().max(80).optional(),
+      truckId: z.union([z.string().uuid(), z.literal("")]).optional(),
+      truckNo: z.string().trim().max(160).optional(),
+      truckName: z.string().trim().max(160).optional(),
+      driverName: z.string().trim().max(160).optional(),
+      driverMobile: z.string().trim().max(40).optional(),
+      blOrContainerNo: z.string().trim().max(160).optional(),
+      transportDetails: z.string().trim().max(1000).optional(),
+      route: z.string().trim().max(240).optional(),
+      remarks: z.string().trim().max(1000).optional(),
+      destination: z.unknown().optional(),
       transferTo: z.string().trim().max(200).optional(),
-      loadedQuantity: z.coerce.number().positive(),
-      grossWeight: z.coerce.number().optional(),
-      netWeight: z.coerce.number().optional(),
+      loadedQuantity: z.coerce.number().positive().max(1e12),
+      grossWeight: z.coerce.number().nonnegative().max(1e12).optional(),
+      netWeight: z.coerce.number().nonnegative().max(1e12).optional(),
     })
     .optional(),
 });
@@ -200,14 +206,25 @@ export async function POST(request: NextRequest) {
           // Bills saved by the 4-step booking keep numbers = 0 and the count in their goods lines (= the lots), so 0 must not mean "nothing booked".
           const [lotSum] = await tx`select coalesce(sum(qty_purchased), 0)::float8 as qty from public.purchase_lots where local_purchase_id = ${purchaseId}::uuid`;
           const bookedQty = Number(purchase.numbers ?? 0) || Number(lotSum?.qty ?? 0) || Number(purchase.quantity_kgs ?? 0);
-          const previouslyLoaded = existingEntries.reduce((sum, e) => sum + Number(e.loadedQuantity ?? 0), 0);
+          const editEntryId = String(loadingEntry?.entryId ?? "").trim();
+          const editIdx = editEntryId
+            ? existingEntries.findIndex((e) => String(e?.id ?? "") === editEntryId)
+            : -1;
+          if (editEntryId && editIdx < 0) {
+            throw new ApiClientError("Loading entry not found.", { status: 404, code: "ENTRY_NOT_FOUND" });
+          }
+          const prevEntry = editIdx >= 0 ? existingEntries[editIdx] : null;
+          const previouslyLoaded = existingEntries.reduce(
+            (sum, e, idx) => (idx === editIdx ? sum : sum + Number(e?.loadedQuantity ?? 0)),
+            0,
+          );
           // Goods already received into a warehouse without loading (Transfer & Verification) can never be loaded again.
           const [received] = await tx`
             select coalesce(sum(qty), 0)::float8 as qty from public.goods_transfers
             where local_purchase_id = ${purchaseId}::uuid and status not in ('cancelled', 'returned', 'draft') and transport->>'direct' = 'true'`;
           const remaining = Math.max(0, remainingLocalPurchaseQuantity(bookedQty, previouslyLoaded) - Number(received?.qty ?? 0));
 
-          if (remaining <= 0 && existingEntries.length > 0) {
+          if (!editEntryId && remaining <= 0 && existingEntries.length > 0) {
             throw new ApiClientError("This bill is already fully loaded.", { status: 409, code: "ALREADY_COMPLETED" });
           }
 
@@ -225,11 +242,11 @@ export async function POST(request: NextRequest) {
             );
           }
 
-          const entrySeq = existingEntries.length + 1;
+          const entrySeq = prevEntry ? Number(prevEntry.entryNo || editIdx + 1) : existingEntries.length + 1;
           const voucherSerial = purchase.journal_serial_no || purchase.manual_bill_no || `LP-${purchaseId.slice(0, 5).toUpperCase()}`;
-          const entryId = crypto.randomUUID();
-          const loadingNo = loadingEntry?.loadingNumber || `LD-${voucherSerial}-${String(entrySeq).padStart(2, "0")}`;
-          const entryDate = loadingEntry?.loadingDate || new Date().toISOString().slice(0, 10);
+          const entryId = prevEntry ? String(prevEntry.id) : crypto.randomUUID();
+          const loadingNo = loadingEntry?.loadingNumber || prevEntry?.loadingNumber || `LD-${voucherSerial}-${String(entrySeq).padStart(2, "0")}`;
+          const entryDate = loadingEntry?.loadingDate || prevEntry?.loadingDate || new Date().toISOString().slice(0, 10);
           const truck = loadingEntry?.truckNo || purchase.truck_no || "—";
           const driver = loadingEntry?.driverName || purchase.driver_name || "—";
 
@@ -244,16 +261,36 @@ export async function POST(request: NextRequest) {
           const entryGross = Number(loadingEntry?.grossWeight ?? propGross);
           const entryNet = Number(loadingEntry?.netWeight ?? propNet);
 
+          // "Where will it go?" is re-validated here with the same pure rules as the panel: its checks are a convenience, not a
+          // control. The choice is an ATTRIBUTE of this one entry — its quantity is still counted once. A legacy caller that
+          // sends no destination keeps the old behaviour (nothing stored).
+          const destCheck = checkLocalPurchaseDestination(loadingEntry?.destination, { truckNo: truck });
+          if (!destCheck.ok) {
+            throw new ApiClientError(destCheck.message, { status: 422, code: "INVALID_DESTINATION", details: destCheck.errors });
+          }
+          const { blOrContainerNo, transportDetails, route, ...destExtras } = localPurchaseEntryDestinationFields(destCheck.destination, {
+            originName: purchase.origin_country_name,
+            billWarehouseName: purchase.warehouse_name,
+            shippingMode: purchase.shipping_mode,
+          });
+          const driverMobile = String(loadingEntry?.driverMobile ?? "").trim();
+
           const entryRecord = {
             id: entryId,
             entryNo: entrySeq,
             loadingNumber: loadingNo,
             loadingDate: entryDate,
+            ...(loadingEntry?.truckId ? { truckId: String(loadingEntry.truckId).trim() } : {}),
             truckNo: truck,
+            ...(loadingEntry?.truckName ? { truckName: String(loadingEntry.truckName).trim() } : {}),
             driverName: driver,
-            blOrContainerNo: loadingEntry?.blOrContainerNo || "—",
-            transportDetails: loadingEntry?.transportDetails || purchase.shipping_mode || "Road Transport",
-            route: loadingEntry?.route || `${purchase.origin_country_name || "Local"} → ${purchase.warehouse_name || "Warehouse"}`,
+            ...(driverMobile ? { driverMobile, driverPhone: driverMobile } : {}),
+            blOrContainerNo: loadingEntry?.blOrContainerNo || blOrContainerNo,
+            transportDetails: loadingEntry?.transportDetails || transportDetails,
+            route: loadingEntry?.route || route,
+            ...destExtras,
+            // Display status comes from stockStatusOf() at read time; a loading entry never records "received" or touches stock.
+            status: "loaded",
             goodsName: purchase.goods_name,
             quantityName: purchase.quantity_name || "Bags",
             loadedQuantity: newQty,
@@ -265,11 +302,13 @@ export async function POST(request: NextRequest) {
             transferTo: loadingEntry?.transferTo || null,
             remarks: loadingEntry?.remarks || "Local purchase loading entry",
             responsibleUser: session.fullName || "User",
-            createdAt: nowIso,
-            createdBy: session.userId,
+            createdAt: prevEntry?.createdAt ?? nowIso,
+            createdBy: prevEntry?.createdBy ?? session.userId,
+            ...(prevEntry ? { updatedAt: nowIso, updatedBy: session.userId } : {}),
           };
 
-          existingEntries.push(entryRecord);
+          if (editIdx >= 0) existingEntries[editIdx] = entryRecord;
+          else existingEntries.push(entryRecord);
           loadingDetails.entries = existingEntries;
           loadingDetails.cumulativeLoadedQuantity = newCumulative;
           loadingDetails.remainingQuantity = newRemaining;
