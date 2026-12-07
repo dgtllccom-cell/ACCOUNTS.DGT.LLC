@@ -36,6 +36,7 @@ function install(purchase: Record<string, unknown>, opts: { verifiedPayments?: n
     if (/purchase_order_payments/i.test(text)) return Promise.resolve([{ verified_advance: 0, verified_other: 0, verified_count: opts.verifiedPayments ?? 0 }]);
     if (/roznamcha_entries/i.test(text)) return Promise.resolve([{ status: "posted" }]);
     if (/update public\.local_purchases/i.test(text)) return Promise.resolve([{ ...purchase }]);
+    if (/purchase_lots|goods_transfers/i.test(text)) return Promise.resolve([{ qty: 0 }]);
     throw new Error(`unexpected SQL: ${text.slice(0, 80)}`);
   };
   tx.json = (v: unknown) => v;
@@ -69,7 +70,7 @@ describe("POST local-purchase destination-stage (loading) with the New Loading E
     });
     expect(saved.entries[0].transportDetails).toBe("To warehouse · Al Ras Warehouse · +971501234567");
     const sqlText = mocks.calls.map((c) => c.text).join("\n");
-    expect(sqlText).not.toMatch(/lot_stock|stock_movements|product_inventory_balances|goods_transfer|driver_phone|receiving_warehouse_id/i);
+    expect(sqlText).not.toMatch(/lot_stock|stock_movements|product_inventory_balances|(insert into|update) public\.goods_transfers|driver_phone|receiving_warehouse_id/i);
   });
 
   it("a shift is an attribute of ONE entry: it adds the quantity once, never a second row", async () => {

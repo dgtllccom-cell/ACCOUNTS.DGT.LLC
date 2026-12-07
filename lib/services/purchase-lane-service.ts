@@ -770,6 +770,11 @@ export async function chooseDisposition(session: ErpSession, id: string, req: Di
       if (out.stockEffect === "warehouse_in") {
         const wh = (await tx`select id, country_id from public.warehouses where id = ${req.warehouseId}::uuid and deleted_at is null`)[0];
         if (!wh) throw fail("The selected warehouse does not exist.", "WAREHOUSE_INVALID");
+        if (l.source_type === "local_purchase") {
+          const [got] = await tx`select 1 as x from public.goods_transfers where local_purchase_id = ${l.local_purchase_id ?? l.source_id}::uuid
+            and status not in ('cancelled', 'returned', 'draft') and transport->>'flow' in ('warehouse', 'stock', 'export') limit 1`;
+          if (got) throw fail("These goods were already received from the bill's Transfer & Verification page. Nothing was changed (stock is never added twice).", "ALREADY_RECEIVED", 409);
+        }
         const goodsId = await resolveGoodsId(tx, l, req.goodsId);
         if (!goodsId && qtyInLane > 0) throw fail("No goods item is linked to this load. Choose the goods item to book into the warehouse.", "GOODS_REQUIRED", 422);
         if (qtyInLane > 0 && goodsId) {
