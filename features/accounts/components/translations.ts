@@ -1479,6 +1479,13 @@ export const accountTranslations: Record<string, Record<SupportedLanguage, strin
     fa: "۵. حساب سرمایه‌گذاری / سرمایه (تأمین مالی شعبه، سرمایه اولیه و سرمایه‌گذاری)",
     ps: "۵. د پانګونې / سرمایې حساب (د څانګې تمویل، لومړۍ پانګه او انوسټمنټ)"
   },
+  warehouseAccountOption: {
+    en: "Warehouse Account",
+    ur: "گودام کا کھاتہ",
+    ar: "حساب المستودع",
+    fa: "حساب انبار",
+    ps: "د ګودام حساب"
+  },
   interCountryDomain: {
     en: "Others Country Transfers & Settlements",
     ur: "دیگر ممالک ترسیلات و سیٹلمنٹ (Inter-Country)",

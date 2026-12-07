@@ -1,21 +1,12 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Package,
-  Search,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  AlertTriangle,
-  CheckCircle2,
-} from "lucide-react";
+import { AlertTriangle, Calculator, ChevronLeft, ChevronRight, FileText, Layers, Package, Plus, Search } from "lucide-react";
 import { createPortal } from "react-dom";
 import { convertedSalesAmount, getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { t as tUi } from "@/lib/i18n/ui";
-import { Button } from "@/components/ui/button";
-import { translateHeader } from "@/lib/i18n/table-headers";
-import { SalesBookingGoodsReport } from "./sales-booking-goods-report";
+import { cn } from "@/lib/utils";
 import { SalesStockPanel } from "./sales-stock-panel";
+import { SbkCard, SbkField, SbkFrame, SbkPanelTitle, SbkReportBox, SbkRightSide, SbkSection, SbkSelect, sbkInput } from "./sales-booking-shell";
 
 // Stock sources a sale can take goods from (the same groups as the Select Stock panel, /api/erp/sales/available-lots):
 //   warehouse = Goods Transfer Journal lots + warehouse balances (Receiving / Confirm Stock) + Local Purchase
@@ -38,7 +29,11 @@ export function SalesBookingStep2({
   setGoodsEntries,
   lang = "en",
   onNext,
-  onBack
+  onBack,
+  onSaveDraft,
+  stepHeader,
+  busy = false,
+  isLocalSale = false
 }) {
   const [pickerGroup, setPickerGroup] = useState(null);
   const [stockGroup, setStockGroup] = useState(() => (STOCK_GROUPS.some((group) => group.id === form.stockGroup) ? form.stockGroup : "warehouse"));
@@ -121,7 +116,10 @@ export function SalesBookingStep2({
     setForm((prev) => ({
       ...prev,
       stockGroup: group,
+      // A Local Sale stays local. On the Sales Booking page a managed lot ("lot") is sold as an export booking — with the
+      // default saleMode "local" it would be classed as a Local Sale (lib/sales/local-sales-source.ts) and lose its route.
       saleSource: lot.source || group,
+      ...(!isLocalSale && lot.source === "lot" ? { saleMode: "export" } : {}),
       goodsId: lot.goodsId || "",
       goodsName: lot.goodsName || "",
       hsCode: lot.hsCode || "",
@@ -290,400 +288,140 @@ export function SalesBookingStep2({
     }));
   };
 
-  const tr = label => translateHeader(lang, label);
-  const number = (value, digits = 3) => value == null || value === "" || !Number.isFinite(Number(value))
-    ? "—"
-    : Number(value).toLocaleString(lang, { maximumFractionDigits: digits });
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_minmax(0,2.2fr)] gap-3 items-start animate-in fade-in duration-200">
-      {/* LEFT COLUMN: GOODS ENTRY DETAILS FORM */}
-      <div className="min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-blue-900 px-3 py-2 text-white">
-          <h3 className="text-sm font-bold flex items-center gap-2">
-            <Package className="w-4 h-4" />
-            {tr("Goods Entry Details")}
-          </h3>
-          {selectedLotRef && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono whitespace-nowrap">
-              Lot: {selectedLotRef}
-            </span>
-          )}
-        </div>
+  const s = (key) => tUi(lang, key);
+  const number = (value) => Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
+  const onDelete = (index) => {
+    setGoodsEntries((previous) => previous.filter((_, i) => i !== index));
+    if (editingIndex === index) clearEntry();
+    else if (editingIndex != null && editingIndex > index) setEditingIndex(editingIndex - 1);
+  };
 
-        {/* 1. STOCK SOURCE * — first choose where the goods come from */}
-        <div className="space-y-1" data-testid="sales-stock-source">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
-              {tUi(lang, "sales.s2_stock_source", "Stock")} <span className="text-red-500">*</span>
-            </span>
-            <Button type="button" onClick={() => openStock(stockGroup)} className="h-8 bg-blue-600 px-2 text-xs text-white">
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              {tr("Open Stock")}
-            </Button>
-          </div>
-          <select
-            aria-label={tUi(lang, "sales.s2_stock_source", "Stock")}
-            value={pickerGroup || ""}
-            onChange={(event) => { if (event.target.value) openStock(event.target.value); }}
-            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold dark:border-slate-800 dark:bg-slate-950"
-          >
-            <option value="" disabled>{stockGroupLabel(lang, stockGroup)}</option>
-            {STOCK_GROUPS.map(({ id }) => (
-              <option key={id} value={id}>{stockGroupLabel(lang, id)}</option>
-            ))}
+  const left = (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <SbkPanelTitle icon={Package}>{s("sbk.panel_goods")}</SbkPanelTitle>
+        {selectedLotRef && <bdi className="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-800">{selectedLotRef}</bdi>}
+      </div>
+      <SbkSection icon={Layers} tone="indigo">{s("sbk.stock_item")}</SbkSection>
+
+      <SbkField label={s("sbk.stock")} required htmlFor="sbk-stock-source">
+        <div className="flex gap-1.5" data-testid="sales-stock-source">
+          <select id="sbk-stock-source" value={stockGroup}
+            onChange={(event) => { const g = event.target.value; setStockGroup(g); setForm((p) => ({ ...p, stockGroup: g })); openStock(g); }}
+            className={sbkInput}>
+            {STOCK_GROUPS.map(({ id }) => <option key={id} value={id}>{stockGroupLabel(lang, id)}</option>)}
           </select>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400">{stockGroup === "endorse" ? tUi(lang, "ppe.kind_endorsement", "Endorsement") : tUi(lang, `sales.stk_source_${stockGroup}_hint`, "")}</p>
+          <button type="button" data-testid="sbk-open-stock" onClick={() => openStock(stockGroup)}
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-blue-800 hover:bg-blue-100">
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />{s("sbk.open_stock")}
+          </button>
         </div>
+      </SbkField>
 
-        {/* 2. ITEM NAME * — search the chosen stock (e.g. "walnut"); picking a record fills the line */}
-        <div className="space-y-1">
-          <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-            {tUi(lang, "sales.s2_item_name", "Item Name")} <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <input
-              type="text"
-              value={productName}
-              onChange={(e) => {
-                const v = e.target.value;
-                // typing a new name drops the previously picked stock record
-                setForm((p) => ({ ...p, goodsName: v, stockLotNo: "", allotName: "", selectedLotId: "", managedLotId: "", lotAvailableQty: 0 }));
-                setSuggestOpen(true);
-              }}
-              onFocus={() => setSuggestOpen(true)}
-              onBlur={() => setTimeout(() => setSuggestOpen(false), 150)}
-              placeholder={tUi(lang, "sales.s2_item_search_ph", "Search item in this stock (e.g. walnut)...")}
-              className="w-full h-9 ps-3 pe-8 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-              data-testid="sales-item-search"
-            />
-            {suggestOpen && (
-              <div className="absolute start-0 top-10 w-full max-h-64 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl z-50 p-1" data-testid="sales-item-suggestions">
-                {groupState.status === "loading" ? (
-                  <p className="px-3 py-2 text-[11px] text-slate-500">{tUi(lang, "sales.stk_loading", "Loading stock...")}</p>
-                ) : groupState.status === "error" ? (
-                  <p className="px-3 py-2 text-[11px] text-rose-600">{tUi(lang, "sales.stk_load_error", "Could not load stock.")}</p>
-                ) : suggestions.length === 0 ? (
-                  <p className="px-3 py-2 text-[11px] text-slate-500">{tUi(lang, "sales.stk_empty", "No stock found.")}</p>
-                ) : (
-                  suggestions.map((lot, i) => (
-                    <button
-                      key={`${lot.source}|${lot.lotNo}|${lot.id ?? i}`}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleStockSelected(lot)}
-                      className="w-full text-start px-3 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                    >
-                      <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">{lot.goodsName}</span>
-                      <span className="block text-[10px] text-slate-500 font-mono">
-                        {lot.lotNo} · {Number(lot.remainingQty ?? lot.availableQty ?? 0).toLocaleString(undefined, { maximumFractionDigits: 3 })} {lot.qtyName} · {lot.warehouseName || lot.location || ""}
-                      </span>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-          {availableQty > 0 && selectedLotRef && (
-            <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-              {tUi(lang, "sales.stk_col_remaining", "Remaining")}: {availableQty.toLocaleString(undefined, { maximumFractionDigits: 3 })} {qtyName}
-            </p>
+      <SbkField label={s("sbk.item_name")} required htmlFor="sbk-item-search">
+        <div className="relative">
+          <input id="sbk-item-search" type="text" value={productName} autoComplete="off" data-testid="sales-item-search"
+            onChange={(e) => {
+              const v = e.target.value;
+              setForm((p) => ({ ...p, goodsName: v, stockLotNo: "", allotName: "", selectedLotId: "", managedLotId: "", lotAvailableQty: 0 }));
+              setSuggestOpen(true);
+            }}
+            onFocus={() => setSuggestOpen(true)} onBlur={() => setTimeout(() => setSuggestOpen(false), 150)}
+            placeholder={s("sbk.item_search_ph")} className={sbkInput} />
+          {suggestOpen && (
+            <div className="absolute start-0 top-10 z-50 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-2xl dark:border-slate-800 dark:bg-slate-900" data-testid="sales-item-suggestions">
+              {groupState.status === "loading" ? (
+                <p className="px-3 py-2 text-[11px] text-slate-500">{tUi(lang, "sales.stk_loading", "Loading stock...")}</p>
+              ) : groupState.status === "error" ? (
+                <p className="px-3 py-2 text-[11px] text-rose-600">{tUi(lang, "sales.stk_load_error", "Could not load stock.")}</p>
+              ) : suggestions.length === 0 ? (
+                <p className="px-3 py-2 text-[11px] text-slate-500">{tUi(lang, "sales.stk_empty", "No stock found.")}</p>
+              ) : suggestions.map((lot, i) => (
+                <button key={`${lot.source}|${lot.lotNo}|${lot.id ?? i}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleStockSelected(lot)}
+                  className="w-full rounded-lg px-3 py-2 text-start hover:bg-blue-50 dark:hover:bg-blue-950/40">
+                  <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">{lot.goodsName}</span>
+                  <bdi className="block font-mono text-[10px] text-slate-500">{lot.lotNo} · {number(lot.remainingQty ?? lot.availableQty)} {lot.qtyName} · {lot.warehouseName || lot.location || ""}</bdi>
+                </button>
+              ))}
+            </div>
           )}
         </div>
-
-        {/* HS Code & Item Name / ID */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              HS Code
-            </label>
-            <input
-              type="text"
-              value={hsCode}
-              onChange={(e) => setForm((p) => ({ ...p, hsCode: e.target.value }))}
-              
-              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-mono"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              {tUi(lang, "sales.s2_lot_id", "Lot / Item ID")}
-            </label>
-            <input
-              type="text"
-              value={itemId}
-              onChange={(e) => setForm((p) => ({ ...p, stockLotNo: e.target.value }))}
-              readOnly
-              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-mono"
-            />
-          </div>
-        </div>
-
-        {/* Brand & Size / Specification */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Brand
-            </label>
-            <input
-              type="text"
-              value={brand}
-              onChange={(e) => setForm((p) => ({ ...p, brand: e.target.value }))}
-              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Size / Specification
-            </label>
-            <input
-              type="text"
-              value={size}
-              onChange={(e) => setForm((p) => ({ ...p, size: e.target.value }))}
-              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            />
-          </div>
-        </div>
-
-        {/* Grade & Quality / Stock Status */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Grade
-            </label>
-            <select
-              value={grade}
-              onChange={(e) => setForm((p) => ({ ...p, grade: e.target.value }))}
-              className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            >
-              <option value="">Select Grade</option>
-              <option value="A-Grade">A-Grade</option>
-              <option value="B-Grade">B-Grade</option>
-              <option value="Premium">Premium</option>
-              <option value="Commercial">Commercial</option>
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Quality / Stock Status
-            </label>
-            <select
-              value={quality}
-              onChange={(e) => setForm((p) => ({ ...p, qualityReport: e.target.value }))}
-              className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            >
-              <option value="">e.g. A-Grade (Original)</option>
-              <option value="A-Grade (Original)">A-Grade (Original)</option>
-              <option value="Export Quality">Export Quality</option>
-              <option value="Passed">Passed Inspection</option>
-              <option value="Fresh Arrival">Fresh Arrival</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Qty per Unit & Quantity (No.) */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Qty per Unit
-            </label>
-            <select
-              value={qtyName}
-              onChange={(e) => setForm((p) => ({ ...p, qtyName: e.target.value }))}
-              className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            >
-              <option value="Bag">Bag</option>
-              <option value="MT">MT</option>
-              <option value="KG">KG</option>
-              <option value="Carton">Carton</option>
-              <option value="Box">Box</option>
-              <option value="Ton">Ton</option>
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Quantity (No.)
-            </label>
-            <input
-              type="number"
-              value={qtyNo}
-              onChange={(e) => setForm((p) => ({ ...p, qtyNo: Number(e.target.value) }))}
-              className={`w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border rounded-lg outline-none font-bold ${
-                isOverStock ? "border-red-500 bg-red-50 text-red-700" : "border-slate-200 dark:border-slate-800 focus:border-blue-500"
-              }`}
-            />
-          </div>
-        </div>
-
-        <dl className="grid grid-cols-2 gap-2 text-xs">
-          {[["Total Net Weight", calculatedNet], ["Total Gross Weight", calculatedGross]].map(([label, value]) => (
-            <div key={label} className="rounded-lg bg-blue-50 p-2 text-blue-950 dark:bg-blue-950 dark:text-blue-100">
-              <dt>{tr(label)}</dt>
-              <dd className="font-bold"><bdi>{number(value)} kg</bdi></dd>
-            </div>
-          ))}
-        </dl>
-
-        {/* Unit Price & Freight / ICA */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Unit Price
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={unitPrice}
-              onChange={(e) => setForm((p) => ({ ...p, coursePrice: Number(e.target.value) }))}
-              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-bold"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Freight / ICA
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={freightIca}
-              onChange={(e) => setForm((p) => ({ ...p, freightIca: Number(e.target.value) }))}
-              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            />
-          </div>
-        </div>
-
-        {/* Item Type & Stack / Weight / CBM */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Item Type
-            </label>
-            <select
-              value={itemType}
-              onChange={(e) => setForm((p) => ({ ...p, itemType: e.target.value }))}
-              className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            >
-              <option value="">Select Type</option>
-              <option value="Dry Food">Dry Food</option>
-              <option value="Grains">Grains</option>
-              <option value="Pulses">Pulses</option>
-              <option value="Spices">Spices</option>
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Stack / Weight / CBM
-            </label>
-            <input
-              type="text"
-              value={stackWeight}
-              onChange={(e) => setForm((p) => ({ ...p, stackWeight: e.target.value }))}
-              placeholder="e.g. 25kg / 1.5 CBM"
-              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            />
-          </div>
-        </div>
-
-        {/* Pack Type & Total Boxes / Ctn */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Pack Type
-            </label>
-            <select
-              value={packType}
-              onChange={(e) => setForm((p) => ({ ...p, packType: e.target.value }))}
-              className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            >
-              <option value="">Select Type</option>
-              <option value="Jute Bags">Jute Bags</option>
-              <option value="PP Bags">PP Bags</option>
-              <option value="Cartons">Cartons</option>
-              <option value="Wooden Crates">Wooden Crates</option>
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Total Boxes / Ctn
-            </label>
-            <input
-              type="number"
-              value={totalBoxes}
-              onChange={(e) => setForm((p) => ({ ...p, totalBoxes: Number(e.target.value) }))}
-              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-            />
-          </div>
-        </div>
-
-        {/* Stock Validation / Warning Banner */}
-        {isOverStock && (
-          <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 flex items-center gap-2 text-[11px] font-bold">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>
-              Cannot sell more than available stock! Max available: <b>{availableQty.toLocaleString()} {qtyName}</b>.
-            </span>
-          </div>
+        {availableQty > 0 && selectedLotRef && (
+          <p className="mt-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">{tUi(lang, "sales.stk_col_remaining", "Remaining")}: <bdi>{number(availableQty)} {qtyName}</bdi></p>
         )}
+      </SbkField>
 
-        {stockError && !isOverStock && (
-          <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 text-amber-800 text-[11px] font-bold">
-            {stockError}
-          </div>
-        )}
-
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={clearEntry} className="h-9 text-xs">
-            {tr("Clear")}
-          </Button>
-          <Button type="button" disabled={isOverStock} onClick={handleAddOrUpdateItem}
-            className="flex-1 h-9 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">
-            <Plus className="w-4 h-4" />
-            {editingIndex !== null ? tr("Update Goods Item") : tr("Add Goods Item to Table")}
-          </Button>
-        </div>
-
-        {/* Bottom Back / Next Buttons */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onBack}
-            className="flex-1 h-9 border-slate-300 text-slate-700 dark:text-slate-200 text-xs font-bold"
-          >
-            <ChevronLeft className="w-4 h-4 rtl:rotate-180 mr-1" />
-            {tr("Back")}
-          </Button>
-          <Button
-            type="button"
-            onClick={onNext}
-            className="flex-1 h-9 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md uppercase tracking-wider"
-          >
-            {tr("Next")}
-            <ChevronRight className="w-4 h-4 rtl:rotate-180 ml-1" />
-          </Button>
-        </div>
+      <div className="grid grid-cols-2 gap-2">
+        <SbkField label={s("sbk.hs_code")} htmlFor="sbk-hs"><input id="sbk-hs" dir="ltr" value={hsCode} placeholder={s("sbk.auto_enter")} onChange={(e) => setForm((p) => ({ ...p, hsCode: e.target.value }))} className={sbkInput} /></SbkField>
+        <SbkField label={s("sbk.lot_item_id")} htmlFor="sbk-lot"><input id="sbk-lot" dir="ltr" value={itemId} readOnly placeholder={s("sbk.auto_enter")} className={sbkInput} /></SbkField>
+        <SbkField label={s("sbk.brand")} htmlFor="sbk-brand"><input id="sbk-brand" value={brand} placeholder={s("sbk.enter_brand")} onChange={(e) => setForm((p) => ({ ...p, brand: e.target.value }))} className={sbkInput} /></SbkField>
+        <SbkField label={s("sbk.size_spec")} htmlFor="sbk-size"><input id="sbk-size" value={size} placeholder={s("sbk.enter_size")} onChange={(e) => setForm((p) => ({ ...p, size: e.target.value }))} className={sbkInput} /></SbkField>
+        <SbkField label={s("sbk.grade")} htmlFor="sbk-grade"><SbkSelect lang={lang} list="grade" id="sbk-grade" value={grade} onChange={(v) => setForm((p) => ({ ...p, grade: v }))} /></SbkField>
+        <SbkField label={s("sbk.quality_status")} htmlFor="sbk-quality"><SbkSelect lang={lang} list="quality" id="sbk-quality" value={quality} onChange={(v) => setForm((p) => ({ ...p, qualityReport: v }))} /></SbkField>
       </div>
 
-      <SalesBookingGoodsReport
-        form={form}
-        goodsEntries={goodsEntries}
-        lang={lang}
-        hideRate
-        onEdit={handleEditEntry}
-        onDelete={index => {
-          setGoodsEntries(previous => previous.filter((_, i) => i !== index));
-          if (editingIndex === index) clearEntry();
-          else if (editingIndex != null && editingIndex > index) setEditingIndex(editingIndex - 1);
-        }}
-      />
+      <SbkSection icon={Calculator} tone="indigo">{s("sbk.qty_price")}</SbkSection>
+      <div className="grid grid-cols-2 gap-2">
+        <SbkField label={s("sbk.qty_per_unit")} required htmlFor="sbk-unit"><SbkSelect lang={lang} list="unit" id="sbk-unit" testId="sbk-unit" value={qtyName} onChange={(v) => setForm((p) => ({ ...p, qtyName: v }))} /></SbkField>
+        <SbkField label={s("sbk.quantity_no")} required htmlFor="sbk-qty">
+          <input id="sbk-qty" data-testid="sbk-qty" type="number" inputMode="decimal" min="0" dir="ltr" value={qtyNo || ""} placeholder="0"
+            onChange={(e) => setForm((p) => ({ ...p, qtyNo: Number(e.target.value) }))}
+            className={cn(sbkInput, isOverStock && "border-red-500 bg-red-50 text-red-700")} />
+        </SbkField>
+        <SbkField label={s("sbk.total_net_weight")}><input readOnly dir="ltr" value={`${number(calculatedNet)} kg`} className={sbkInput} aria-label={s("sbk.total_net_weight")} /></SbkField>
+        <SbkField label={s("sbk.total_gross_weight")}><input readOnly dir="ltr" value={`${number(calculatedGross)} kg`} className={sbkInput} aria-label={s("sbk.total_gross_weight")} /></SbkField>
+        <SbkField label={s("sbk.unit_price")} required htmlFor="sbk-price">
+          <input id="sbk-price" data-testid="sbk-price" type="number" inputMode="decimal" step="0.01" min="0" dir="ltr" value={unitPrice || ""} placeholder="0.00"
+            onChange={(e) => setForm((p) => ({ ...p, coursePrice: Number(e.target.value) }))} className={sbkInput} />
+        </SbkField>
+        <SbkField label={s("sbk.freight_ica")} htmlFor="sbk-freight">
+          <input id="sbk-freight" type="number" inputMode="decimal" step="0.01" min="0" dir="ltr" value={freightIca || ""} placeholder="0.00"
+            onChange={(e) => setForm((p) => ({ ...p, freightIca: Number(e.target.value) }))} className={sbkInput} />
+        </SbkField>
+        <SbkField label={s("sbk.item_type")} htmlFor="sbk-itemtype"><SbkSelect lang={lang} list="itemtype" id="sbk-itemtype" value={itemType} onChange={(v) => setForm((p) => ({ ...p, itemType: v }))} /></SbkField>
+        <SbkField label={s("sbk.stack_weight_cbm")} htmlFor="sbk-stack"><input id="sbk-stack" dir="ltr" value={stackWeight} placeholder={s("sbk.stack_ph")} onChange={(e) => setForm((p) => ({ ...p, stackWeight: e.target.value }))} className={sbkInput} /></SbkField>
+        <SbkField label={s("sbk.pack_type")} htmlFor="sbk-pack"><SbkSelect lang={lang} list="pack" id="sbk-pack" value={packType} onChange={(v) => setForm((p) => ({ ...p, packType: v }))} /></SbkField>
+        <SbkField label={s("sbk.total_boxes")} htmlFor="sbk-boxes">
+          <input id="sbk-boxes" type="number" inputMode="numeric" min="0" dir="ltr" value={totalBoxes || ""} placeholder="0"
+            onChange={(e) => setForm((p) => ({ ...p, totalBoxes: Number(e.target.value) }))} className={sbkInput} />
+        </SbkField>
+      </div>
 
-      {/* Stock Selection Modal */}
+      {isOverStock && (
+        <p role="alert" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] font-bold text-red-700">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />{tUi(lang, "sales.stk_err_over", "Quantity exceeds the remaining stock of this lot.")} <bdi>({number(availableQty)} {qtyName})</bdi>
+        </p>
+      )}
+      {stockError && !isOverStock && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] font-bold text-amber-800">{stockError}</p>}
+
+      <div className="grid grid-cols-[auto_1fr] gap-2">
+        <button type="button" onClick={clearEntry} className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{s("sbk.clear")}</button>
+        <button type="button" data-testid="sbk-add-item" disabled={isOverStock} onClick={handleAddOrUpdateItem}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50">
+          <Plus className="h-4 w-4" aria-hidden="true" />{editingIndex !== null ? s("sbk.update_item") : s("sbk.add_item")}
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={onBack} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />{s("sbk.back")}
+        </button>
+        <button type="button" data-testid="sbk-next" disabled={busy} onClick={onNext} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-blue-700 text-sm font-semibold text-white shadow hover:bg-blue-800 disabled:opacity-50">
+          {s("sbk.next")}<ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <SbkFrame testId="sbk-step-2" left={left} header={stepHeader}>
+      <SbkRightSide form={form} goodsEntries={goodsEntries} lang={lang} onEdit={handleEditEntry} onDelete={onDelete}>
+        <SbkCard testId="sbk-goods-report" title={s("sbk.goods_report")} icon={FileText} tone="amber">
+          <SbkReportBox lang={lang} value={form.orderReportRemarks} rows={4} placeholder={s("sbk.goods_report_long_ph")}
+            onChange={(value) => setForm((p) => ({ ...p, orderReportRemarks: value }))}
+            onSave={onSaveDraft} busy={busy} saveLabel={s("sbk.save_report")} />
+        </SbkCard>
+      </SbkRightSide>
+
       {pickerGroup && createPortal(<SalesStockPanel
         open
         onClose={() => setPickerGroup(null)}
@@ -695,6 +433,6 @@ export function SalesBookingStep2({
         initialGroup={pickerGroup}
         lang={lang}
       />, document.body)}
-    </div>
+    </SbkFrame>
   );
 }

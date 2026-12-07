@@ -1,16 +1,7 @@
-import { Suspense } from "react";
-import { PurchaseOrderPaymentJournal } from "@/features/journal/components/purchase-order-payment-journal";
-import { getRequestLanguage } from "@/lib/i18n/server";
-import { t } from "@/lib/i18n/ui";
+import { redirect } from "next/navigation";
+import { searchParamsToQuery } from "@/lib/journal/payment-options";
 
-export const metadata = { title: "Journal — Purchase Order Payment — Charges" };
-
-
-export default async function PurchaseOrderChargesPaymentPage() {
-  const lang = await getRequestLanguage();
-  return (
-    <Suspense fallback={<div className="p-6 text-xs font-semibold text-slate-500">{t(lang, "pojp.loading_charges", "Loading Credit / Charges Payment Journal...")}</div>}>
-      <PurchaseOrderPaymentJournal mode="credit" paymentPage />
-    </Suspense>
-  );
+// "Charges" was a second route to the same Credit Payment screen. One screen, one route: /credit (owner request 2026-12-06).
+export default async function PurchaseOrderChargesRedirect({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(`/dashboard/journal/purchase-order-payment/credit${searchParamsToQuery(await searchParams)}`);
 }

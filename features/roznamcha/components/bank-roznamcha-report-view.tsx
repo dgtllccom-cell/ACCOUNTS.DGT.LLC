@@ -50,6 +50,7 @@ import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { RoznamchaDayStep } from "@/features/roznamcha/components/roznamcha-date-nav";
 import { openJournalReportWindow } from "@/lib/reports/open-journal-report-window";
 import { Th } from "@/components/ui/translated-th";
 
@@ -643,13 +644,17 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
                     </button>
                   </div>
                 </div>
-                <ErpDatePicker
-                  mode="range"
-                  lang={activeLang}
-                  size="sm"
-                  value={{ from: fromDate || null, to: toDate || null }}
-                  onApply={(v) => { setFromDate(v.from ?? ""); setToDate(v.to ?? ""); }}
-                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <ErpDatePicker
+                    mode="range"
+                    lang={activeLang}
+                    size="sm"
+                    value={{ from: fromDate || null, to: toDate || null }}
+                    onApply={(v) => { setFromDate(v.from ?? ""); setToDate(v.to ?? ""); }}
+                  />
+                  {/* Previous / Next day and Today: jump the report to one day (From = To) */}
+                  <RoznamchaDayStep lang={activeLang} day={toDate || fromDate} onDay={(iso) => { setFromDate(iso); setToDate(iso); }} />
+                </div>
               </div>
 
               {/* Company Hierarchy */}

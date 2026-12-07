@@ -39,6 +39,8 @@ export type LedgerLookupRow = {
   branchSerialNumber?: string | null;
   accountName: string | null;
   accountKind: string | null;
+  /** Human account category name from account_categories (e.g. "Sales", "Purchases & Sales / Trading"); null for legacy accounts. */
+  accountCategory?: string | null;
   companyId: string | null;
   companyName: string | null;
   stateId?: string | null;
@@ -380,7 +382,7 @@ export class LedgerReportService {
         ? sql`SELECT id, code, name, kind, currency, company_id, created_at FROM public.accounts WHERE id = ANY(${accountIds}::uuid[]) AND deleted_at IS NULL`
         : Promise.resolve([]),
       enterpriseAccountIds.length
-        ? sql`SELECT id, code, account_number, manual_reference_number, customer_number, country_serial_number, branch_serial_number, name, kind, currency, contacts, company_id, created_at, full_address, status::text AS status, customer_id FROM public.enterprise_accounts WHERE id = ANY(${enterpriseAccountIds}::uuid[]) AND deleted_at IS NULL`
+        ? sql`SELECT id, code, account_number, manual_reference_number, customer_number, country_serial_number, branch_serial_number, name, kind, currency, contacts, company_id, created_at, full_address, status::text AS status, customer_id, category_id, category FROM public.enterprise_accounts WHERE id = ANY(${enterpriseAccountIds}::uuid[]) AND deleted_at IS NULL`
         : Promise.resolve([]),
       countryIds.length
         ? sql`SELECT id, name FROM public.countries WHERE id = ANY(${countryIds}::uuid[]) AND deleted_at IS NULL`
@@ -409,6 +411,16 @@ export class LedgerReportService {
         ? sql`SELECT id, mobile, whatsapp, email, address FROM public.customers WHERE id = ANY(${cardCustomerIds}::uuid[]) AND deleted_at IS NULL`
         : Promise.resolve([])
     ]);
+
+    // Resolve each enterprise account's human category name (account_categories) for the report's Category column.
+    const accountCategoryIds = unique((enterpriseAccounts as any[]).map((a) => a.category_id));
+    const accountCategoryRows = accountCategoryIds.length
+      ? await sql`SELECT id, name FROM public.account_categories WHERE id = ANY(${accountCategoryIds}::uuid[])`
+      : [];
+    const categoryNameById = new Map((accountCategoryRows as any[]).map((c) => [c.id, c.name]));
+    for (const ea of enterpriseAccounts as any[]) {
+      ea.category_name = ea.category_id ? (categoryNameById.get(ea.category_id) ?? null) : null;
+    }
 
     const result = this.assembleLedgerRows(rows, {
       accounts: accounts as any[],
@@ -517,6 +529,7 @@ export class LedgerReportService {
         branchSerialNumber: enterpriseAccount?.branch_serial_number ?? null,
         accountName: account?.name ?? null,
         accountKind: (account as any)?.kind ?? null,
+        accountCategory: (enterpriseAccount as any)?.category_name ?? (enterpriseAccount as any)?.category ?? null,
         companyId: companyId,
         companyName: company?.name ?? null,
         stateId: branchStateId,
@@ -685,7 +698,7 @@ export class LedgerReportService {
         ? fetchInChunks("accounts", "id, code, name, kind, currency, company_id, created_at", accountIds)
         : Promise.resolve({ data: [], error: null }),
       enterpriseAccountIds.length
-        ? fetchInChunks("enterprise_accounts", "id, code, account_number, manual_reference_number, customer_number, country_serial_number, branch_serial_number, name, kind, currency, contacts, company_id, created_at, full_address, status, customer_id", enterpriseAccountIds)
+        ? fetchInChunks("enterprise_accounts", "id, code, account_number, manual_reference_number, customer_number, country_serial_number, branch_serial_number, name, kind, currency, contacts, company_id, created_at, full_address, status, customer_id, category_id, category", enterpriseAccountIds)
         : Promise.resolve({ data: [], error: null }),
       countryIds.length
         ? fetchInChunks("countries", "id, name", countryIds)
@@ -762,6 +775,16 @@ export class LedgerReportService {
     ]);
     const fallbackCustomerById = new Map(((customersRes.data ?? []) as CardCustomer[]).map((c) => [c.id, c]));
 
+    // Resolve each enterprise account's human category name (account_categories) for the report's Category column.
+    const accountCategoryIds = unique(enterpriseAccounts.map((a: any) => a.category_id));
+    const accountCategoriesRes = accountCategoryIds.length
+      ? await fetchInChunks("account_categories", "id, name", accountCategoryIds)
+      : { data: [], error: null };
+    const categoryNameById = new Map((((accountCategoriesRes as any).data ?? []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name]));
+    for (const ea of enterpriseAccounts as any[]) {
+      ea.category_name = ea.category_id ? (categoryNameById.get(ea.category_id) ?? null) : null;
+    }
+
     if (companiesRes.error) throw new Error((companiesRes.error as any).message);
     if (statesRes.error) throw new Error((statesRes.error as any).message);
     if (citiesRes.error) throw new Error((citiesRes.error as any).message);
@@ -822,6 +845,7 @@ export class LedgerReportService {
         branchSerialNumber: enterpriseAccount?.branch_serial_number ?? null,
         accountName: account?.name ?? null,
         accountKind: (account as any)?.kind ?? null,
+        accountCategory: (enterpriseAccount as any)?.category_name ?? (enterpriseAccount as any)?.category ?? null,
         companyId: legacyAccount?.company_id ?? null,
         companyName: company?.name ?? null,
         stateId: branchStateId,

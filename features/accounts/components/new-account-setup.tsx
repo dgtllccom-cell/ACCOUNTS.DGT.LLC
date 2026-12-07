@@ -165,7 +165,9 @@ type AccountGeneralReportRow = {
   branchAccountSequence?: number;
 };
 
-type AccountTitle = "Customer" | "Company" | "Bank" | "Employee" | "Personal" | "Expenses Account";
+type AccountTitle = "Customer" | "Company" | "Bank" | "Employee" | "Personal" | "Expenses Account" | "Warehouse Account";
+
+const WAREHOUSE_CATEGORY_CODE = "WH";
 
 type BranchInfo = {
   company: string;
@@ -241,6 +243,7 @@ const subTypes: Record<AccountTitle, string[]> = {
   Bank: ["Personal Bank", "Company Bank", "Inter-Country Central Holding Bank", "Exchange & Remittance Company"],
   Employee: ["Employee Position: Manager", "Employee Position: Cashier", "Employee Position: Clerk", "Field / Munshi Operator", "Port Operations Officer"],
   Personal: [],
+  "Warehouse Account": ["Warehouse Account"],
   "Expenses Account": [
     "Office Expenses",
     "Operational Expenses",
@@ -389,7 +392,7 @@ export function NewAccountSetup({
   const [ownershipLevel, setOwnershipLevel] = useState<"country" | "main_branch" | "city_branch">("city_branch");
   const [branchType, setBranchType] = useState<BranchType | "">("City");
   const [branch, setBranch] = useState("");
-  type PrimaryAccountCategory = "customers_trade" | "others_country" | "employee" | "expenses" | "investment";
+  type PrimaryAccountCategory = "customers_trade" | "others_country" | "employee" | "expenses" | "investment" | "warehouse";
   const [primaryType, setPrimaryType] = useState<PrimaryAccountCategory>("customers_trade");
   const [tradeKind, setTradeKind] = useState<"customer" | "company" | "bank" | "shipping_line" | "trade" | "personal">("customer");
   const [employeeRole, setEmployeeRole] = useState("Clerk");
@@ -400,6 +403,7 @@ export function NewAccountSetup({
 
   function handlePrimaryTypeChange(val: PrimaryAccountCategory) {
     setPrimaryType(val);
+    setSelectedCategoryId(val === "warehouse" ? (warehouseCategory?.id ?? "") : "");
     setMessage("");
     if (val === "customers_trade") {
       setAccountTitle("Customer");
@@ -449,6 +453,14 @@ export function NewAccountSetup({
       setCategory("CAP");
       setLinkedCountries([]);
       setIsLinkedCountriesOpen(false);
+    } else if (val === "warehouse") {
+      setAccountTitle("Warehouse Account");
+      setTradeKind("customer");
+      setSubType("Warehouse Account");
+      setOperationalDomain("business");
+      setCategory(WAREHOUSE_CATEGORY_CODE);
+      setLinkedCountries([]);
+      setIsLinkedCountriesOpen(false);
     }
   }
 
@@ -494,6 +506,10 @@ export function NewAccountSetup({
     operationalDomain?: string;
     isSystem?: boolean;
   }>>([]);
+  const isWarehouseAccount = primaryType === "warehouse";
+  const warehouseCategory = operationalDomain === "business"
+    ? dbCategories.find((item) => item.code === WAREHOUSE_CATEGORY_CODE)
+    : undefined;
   const [customCategories, setCustomCategories] = useState<string[]>([]);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [categoryModalMode, setCategoryModalMode] = useState<"add" | "edit">("add");
@@ -546,15 +562,16 @@ export function NewAccountSetup({
   // Requirements toggles for dynamic adaptive workflow
   const [companyRequired, setCompanyRequired] = useState(true);
   const [bankRequired, setBankRequired] = useState(false);
-  const [warehouseRequired, setWarehouseRequired] = useState(false);
+  const [warehouseLinkRequested, setWarehouseRequired] = useState(false);
+  const warehouseRequired = isWarehouseAccount || warehouseLinkRequested;
   const [linkedMastersMenuOpen, setLinkedMastersMenuOpen] = useState(false);
 
   // A private person (Personal Account / Personal Bank) has no company entity behind it — don't require or show one by default.
   // New accounts only: an existing account keeps the links it was saved with.
   useEffect(() => {
     if (initialAccountId) return;
-    setCompanyRequired(!isPersonalSubType(subType));
-  }, [subType, initialAccountId]);
+    setCompanyRequired(!isWarehouseAccount && !isPersonalSubType(subType));
+  }, [subType, initialAccountId, isWarehouseAccount]);
   const linkedMastersRef = useRef<HTMLDivElement | null>(null);
   // which account the editable form fields were filled from: a later language switch must not overwrite what the user typed
   const formLoadedForRef = useRef<string | null>(null);
@@ -839,7 +856,13 @@ export function NewAccountSetup({
               setCategory("S");
             }
 
-            setSubType(acc.is_control_account ? "Control Account" : "Normal Account");
+            if (acc.category === WAREHOUSE_CATEGORY_CODE && acc.operational_domain === "business") {
+              setPrimaryType("warehouse");
+              setAccountTitle("Warehouse Account");
+              setSubType("Warehouse Account");
+            } else {
+              setSubType(acc.is_control_account ? "Control Account" : "Normal Account");
+            }
             setAccountCode(acc.code || acc.account_number || "");
             setGlobalAccountNumber(acc.account_number || "");
             setManualReferenceNumber(acc.manual_reference_number || "");
@@ -1516,6 +1539,9 @@ export function NewAccountSetup({
     const typeHasSubtypes = accountTitle && accountTitle !== "Personal" && (subTypes[accountTitle]?.length ?? 0) > 0;
     if ((typeHasSubtypes || accountTitle === "Personal") && !subType) missing.push(getLabel("subType", lang));
     if (!category) missing.push(getLabel("category", lang));
+    if (isWarehouseAccount && !linkedWarehouseId && linkedWarehouses.length === 0) {
+      missing.push(getLabel("warehouse", lang));
+    }
     if (!accountName.trim()) missing.push(getLabel("accountName", lang));
     if (missing.length > 0) {
       setMessage(`${getLabel("missingFieldsPrefix", lang)}: ${missing.join(", ")}`);
@@ -2049,6 +2075,9 @@ export function NewAccountSetup({
                     <option value="employee">{getLabel("employeeMulazimOption", lang)}</option>
                     <option value="expenses">{getLabel("expensesOption", lang)}</option>
                     <option value="investment">{getLabel("investmentCapitalOption", lang)}</option>
+                    {(warehouseCategory || isWarehouseAccount) && (
+                      <option value="warehouse">{getLabel("warehouseAccountOption", lang)}</option>
+                    )}
                   </select>
                 </div>
 
@@ -2060,7 +2089,7 @@ export function NewAccountSetup({
                   <select
                     id="operationalDomain"
                     value={primaryType === "others_country" ? "inter_country" : operationalDomain}
-                    disabled={erpScope.domainLocked}
+                    disabled={erpScope.domainLocked || isWarehouseAccount}
                     onChange={(e) => {
                       const val = e.target.value;
                       if (val === "inter_country") {
@@ -2780,7 +2809,9 @@ export function NewAccountSetup({
               <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="subType">{getLabel("subType", lang)} *</Label>
-                  {accountTitle === "Personal" ? (
+                  {isWarehouseAccount ? (
+                    <Input id="subType" value={getLabel("warehouseAccountOption", lang)} readOnly />
+                  ) : accountTitle === "Personal" ? (
                     <Input
                       id="subType"
                       value={subType}
@@ -2798,40 +2829,46 @@ export function NewAccountSetup({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="category">{getLabel("category", lang)} *</Label>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleOpenAddCategory}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline"
-                      >
-                        <Plus className="h-3 w-3" />
-                        {getLabel("addCategory", lang)}
-                      </button>
-                    </div>
+                    {!isWarehouseAccount && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleOpenAddCategory}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline"
+                        >
+                          <Plus className="h-3 w-3" />
+                          {getLabel("addCategory", lang)}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <AccountCategoryPicker
-                    id="category"
-                    value={category}
-                    placeholder={getLabel("selectCategory", lang)}
-                    addNewLabel={t(lang, "acct.add_new_category_ellipsis", "Add New Category...")}
-                    editLabel={getLabel("editCategory", lang)}
-                    canEdit={erpScope.isSuperAdmin}
-                    items={
-                      dbCategories.length > 0
-                        ? dbCategories.map((item) => ({ id: item.id, code: item.code, name: item.name }))
-                        : categories.map((item) => ({ id: item, code: item, name: localizedOption(item, lang) }))
-                    }
-                    onSelect={(item) => {
-                      setCategory(item.code);
-                      const matched = dbCategories.find((c) => c.id === item.id);
-                      setSelectedCategoryId(matched ? matched.id : "");
-                    }}
-                    onAddNew={handleOpenAddCategory}
-                    onEdit={(item) => {
-                      const full = dbCategories.find((c) => c.id === item.id);
-                      if (full) handleOpenEditCategory(full);
-                    }}
-                  />
+                  {isWarehouseAccount ? (
+                    <Input id="category" value={`${warehouseCategory?.name ?? getLabel("warehouse", lang)} (${WAREHOUSE_CATEGORY_CODE})`} readOnly />
+                  ) : (
+                    <AccountCategoryPicker
+                      id="category"
+                      value={category}
+                      placeholder={getLabel("selectCategory", lang)}
+                      addNewLabel={t(lang, "acct.add_new_category_ellipsis", "Add New Category...")}
+                      editLabel={getLabel("editCategory", lang)}
+                      canEdit={erpScope.isSuperAdmin}
+                      items={
+                        dbCategories.length > 0
+                          ? dbCategories.map((item) => ({ id: item.id, code: item.code, name: item.name }))
+                          : categories.map((item) => ({ id: item, code: item, name: localizedOption(item, lang) }))
+                      }
+                      onSelect={(item) => {
+                        setCategory(item.code);
+                        const matched = dbCategories.find((c) => c.id === item.id);
+                        setSelectedCategoryId(matched ? matched.id : "");
+                      }}
+                      onAddNew={handleOpenAddCategory}
+                      onEdit={(item) => {
+                        const full = dbCategories.find((c) => c.id === item.id);
+                        if (full) handleOpenEditCategory(full);
+                      }}
+                    />
+                  )}
                 </div>
               </div>
 

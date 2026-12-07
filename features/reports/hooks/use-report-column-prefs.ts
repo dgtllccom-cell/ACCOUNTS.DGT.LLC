@@ -68,7 +68,8 @@ export function useReportColumnPrefs(opts: {
   const [visible, setVisible] = useState<string[]>(defaultOrder);
   const [widths, setWidths] = useState<Record<string, number>>({});
   const [savedViews, setSavedViews] = useState<Record<string, Layout>>({});
-  const [loaded, setLoaded] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loaded = loadedKey === layoutKey;
 
   // Load persisted layout + views, reconciled against what's currently permitted.
   useEffect(() => {
@@ -85,9 +86,10 @@ export function useReportColumnPrefs(opts: {
     } else {
       setOrder(defaultOrder);
       setVisible(defaultOrder);
+      setWidths({});
     }
     setSavedViews(readJson<Record<string, Layout>>(viewsKey, {}));
-    setLoaded(true);
+    setLoadedKey(layoutKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutKey, viewsKey, defaultOrder.join("|")]);
 

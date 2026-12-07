@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
   FileText, Receipt, RefreshCw, Printer, Plus, Eye, Trash2, MoreHorizontal,
-  Link2, Building2, Calculator, BadgePercent, Search, CheckCircle2, Undo2, BookCheck, Loader2, ScanLine
+  Link2, Building2, Calculator, BadgePercent, Search, CheckCircle2, Undo2, BookCheck, Loader2, ScanLine, Lock
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -310,6 +310,20 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
 
   const filtersActive = moduleTab !== "all" || statusFilter !== "all" || !!search.trim();
 
+  // Role-aware scope (Super Admin → all countries; Country → own country; Branch → own branch).
+  // Real session data only — no USD cross-currency total (figures are never added across currencies).
+  const roleLabel = scope.isSuperAdmin
+    ? s.t("role_super", "Super Admin")
+    : scope.mode === "country"
+    ? s.t("role_country", "Country Admin")
+    : scope.mode === "main_branch" || scope.mode === "city_branch"
+    ? s.t("role_branch", "Branch Admin")
+    : s.t("role_user", "User");
+  const scopeArea = scope.isSuperAdmin
+    ? s.t("all_countries", "All countries")
+    : scope.branchDisplayName || scope.countryName || s.t("your_scope", "Your scope");
+  const showBranchUserCard = !scope.isSuperAdmin && (scope.branchDisplayName || scope.countryName || scope.userName);
+
   type CardItem = { label: string; value: string; accent: string; icon: any; sub?: string };
   const generalSummaryCards = useMemo((): CardItem[] => {
     if (moduleTab !== "general_expenses") return [];
@@ -325,6 +339,42 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
       { label: s.t("posting_unposted", "Not posted"), value: String(unpostedCount), accent: "border-t-amber-400", icon: BadgePercent }
     ];
   }, [moduleTab, expensesBills, s]);
+
+  // Prototype analytic cards (Summary · Country-wise bills · Expense bills by type).
+  // Each bill row is in its OWN country's local currency, so per-country figures are
+  // shown in that currency (always correct). USD cross-country totals are a Super
+  // Admin-only server addition (follow-up) — never shown to Country/Branch.
+  const expAnalytics = useMemo(() => {
+    const totalBills = rows.length;
+    const completed = rows.filter((r) => r.status === "closed").length;
+    const remaining = totalBills - completed;
+    const byCountry = new Map<string, { country: string; currency: string; bills: number; completed: number; remaining: number; original: number; expenses: number }>();
+    for (const r of rows) {
+      const key = r.countryName || "—";
+      const g = byCountry.get(key) || { country: key, currency: r.currency || "", bills: 0, completed: 0, remaining: 0, original: 0, expenses: 0 };
+      g.bills += 1;
+      if (r.status === "closed") g.completed += 1; else g.remaining += 1;
+      g.original += r.originalBillAmount || 0;
+      g.expenses += r.expenseTotal || 0;
+      if (!g.currency) g.currency = r.currency || "";
+      byCountry.set(key, g);
+    }
+    const countryRows = Array.from(byCountry.values()).map((g) => ({ ...g, final: g.original + g.expenses }));
+    const typeMap = new Map<string, { type: string; bills: number; transferred: number; amount: number; currency: string }>();
+    for (const b of expensesBills) {
+      const title = String(b.billTitle || b.type || "").toLowerCase();
+      const t = title.includes("clearing") ? s.t("exp_type_clearing", "Clearing Agent")
+        : title.includes("shipping") ? s.t("exp_type_shipping", "Shipping Line")
+        : s.t("exp_type_other", "Other");
+      const g = typeMap.get(t) || { type: t, bills: 0, transferred: 0, amount: 0, currency: b.currency || "" };
+      g.bills += 1;
+      if (b.transferredToRoznamcha) g.transferred += 1;
+      g.amount += Number(b.grandTotal) || 0;
+      if (!g.currency) g.currency = b.currency || "";
+      typeMap.set(t, g);
+    }
+    return { totalBills, completed, remaining, countryRows, typeRows: Array.from(typeMap.values()) };
+  }, [rows, expensesBills, s]);
 
   const summaryCards: CardItem[] = summary
     ? [
@@ -376,28 +426,139 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           )}
 
         <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
+          <h2 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
             <Receipt className="h-4 w-4 text-primary" /> {pageTitle}
+            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{scopeArea}</span>
           </h2>
           <p className="mt-0.5 max-w-3xl text-xs text-slate-500">{pageSubtitle}</p>
         </div>
 
-        {/* Summary cards — colored top border, matching the Expenses Bill design family */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-          {(moduleTab === "general_expenses" ? generalSummaryCards : summaryCards).map((c) => (
-            <Card key={c.label} className={`border-t-4 ${c.accent} shadow-sm opacity-90 transition-opacity hover:opacity-100`}>
+        {/* Summary cards */}
+        {moduleTab === "general_expenses" ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+            {generalSummaryCards.map((c) => (
+              <Card key={c.label} className={`border-t-4 ${c.accent} shadow-sm opacity-90 transition-opacity hover:opacity-100`}>
+                <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                  <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                    <c.icon className="h-3.5 w-3.5" /> {c.label}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3">
+                  <div className="font-mono text-lg font-black text-slate-800 dark:text-white">{c.value}</div>
+                  {c.sub && <div className="mt-0.5 text-[11px] text-slate-400">{c.sub}</div>}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          /* Prototype analytic header (3 cards; + Branch & User details for Country/Branch roles) */
+          <div className={`grid grid-cols-1 gap-3 ${showBranchUserCard ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+            {/* 1. Summary */}
+            <Card className="border-t-4 border-t-blue-500 shadow-sm">
               <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
                 <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
-                  <c.icon className="h-3.5 w-3.5" /> {c.label}
+                  <Receipt className="h-3.5 w-3.5" /> {s.t("summary_title", "Summary")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-3">
-                <div className="font-mono text-lg font-black text-slate-800 dark:text-white">{c.value}</div>
-                {c.sub && <div className="mt-0.5 text-[11px] text-slate-400">{c.sub}</div>}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_total_bills", "Total bills")}</span><span className="font-black text-slate-800 dark:text-white">{expAnalytics.totalBills}</span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_completed", "Completed")}</span><span className="font-black text-emerald-600 dark:text-emerald-400">{expAnalytics.completed}</span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_remaining", "Remaining")}</span><span className="font-black text-amber-600 dark:text-amber-400">{expAnalytics.remaining}</span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_with_expenses", "Bills with Expenses")}</span><span className="font-black text-slate-800 dark:text-white">{summary?.withExpenses ?? 0}</span></div>
+                </div>
+                <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-800 space-y-1 text-xs">
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_original", "Original Total")}</span><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{summary?.mixedCurrency || summary?.originalTotal === null ? formatCurrencyTotals(summary?.originalByCurrency) : `${summary?.currency ? summary.currency + " " : ""}${money(summary?.originalTotal)}`}</span></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_expenses", "Expenses Total")}</span><span className="font-mono font-black text-rose-600 dark:text-rose-400">{summary?.mixedCurrency || summary?.expenseTotal === null ? formatCurrencyTotals(summary?.expenseByCurrency) : `${summary?.currency ? summary.currency + " " : ""}${money(summary?.expenseTotal)}`}</span></div>
+                </div>
               </CardContent>
             </Card>
-          ))}
-        </div>
+            {/* 2. Country-wise bills */}
+            <Card className="border-t-4 border-t-purple-500 shadow-sm">
+              <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                  <Building2 className="h-3.5 w-3.5" /> {s.t("country_wise_bills", "Country-wise bills")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px]">
+                    <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className={`px-3 py-1.5 font-bold ${s.textStart}`}>{s.t("col_country", "Country")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("summary_completed", "Completed")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("summary_remaining", "Remaining")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("col_final_amount", "Final")}</th>
+                    </tr></thead>
+                    <tbody>
+                      {expAnalytics.countryRows.length === 0 ? (
+                        <tr><td colSpan={4} className="px-3 py-4 text-center text-slate-400">{s.t("empty", "No submitted bills yet.")}</td></tr>
+                      ) : expAnalytics.countryRows.map((c) => (
+                        <tr key={c.country} className="border-b border-slate-50 dark:border-slate-800/60">
+                          <td className="px-3 py-1.5 font-bold text-slate-800 dark:text-slate-200">{c.country}<span className="block text-[9.5px] font-mono text-slate-400">{c.currency}</span></td>
+                          <td className="px-3 py-1.5 text-end text-emerald-600 dark:text-emerald-400">{c.completed}</td>
+                          <td className="px-3 py-1.5 text-end text-amber-600 dark:text-amber-400">{c.remaining}</td>
+                          <td className="px-3 py-1.5 text-end font-mono font-black text-slate-800 dark:text-slate-100">{c.currency} {money(c.final)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+            {/* 3. Expense bills by type */}
+            <Card className="border-t-4 border-t-amber-500 shadow-sm">
+              <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                  <Calculator className="h-3.5 w-3.5" /> {s.t("exp_bills_by_type", "Expense bills by type")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px]">
+                    <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                      <th className={`px-3 py-1.5 font-bold ${s.textStart}`}>{s.t("col_type", "Type")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("summary_bills", "Bills")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("posting_posted", "Transferred")}</th>
+                      <th className="px-3 py-1.5 text-end font-bold">{s.t("col_amount", "Amount")}</th>
+                    </tr></thead>
+                    <tbody>
+                      {expAnalytics.typeRows.length === 0 ? (
+                        <tr><td colSpan={4} className="px-3 py-4 text-center text-slate-400">{s.t("no_daily_expenses", "No expense bills in your scope.")}</td></tr>
+                      ) : expAnalytics.typeRows.map((t) => (
+                        <tr key={t.type} className="border-b border-slate-50 dark:border-slate-800/60">
+                          <td className="px-3 py-1.5 font-bold text-slate-800 dark:text-slate-200">{t.type}</td>
+                          <td className="px-3 py-1.5 text-end">{t.bills}</td>
+                          <td className="px-3 py-1.5 text-end text-emerald-600 dark:text-emerald-400">{t.transferred}</td>
+                          <td className="px-3 py-1.5 text-end font-mono font-black text-slate-800 dark:text-slate-100">{t.currency} {money(t.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+            {/* 4. Branch & User details (Country / Branch roles only — real session data, no sensitive fields) */}
+            {showBranchUserCard && (
+              <Card className="border-t-4 border-t-emerald-500 shadow-sm">
+                <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                  <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                    <Building2 className="h-3.5 w-3.5" /> {s.t("branch_user_details", "Branch & user details")}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3">
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("detail_role", "Role")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{roleLabel}</span></div>
+                    {scope.countryName && <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("col_country", "Country")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{scope.countryName}</span></div>}
+                    {scope.branchDisplayName && <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("detail_branch", "Branch")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{scope.branchDisplayName}</span></div>}
+                    {scope.userName && <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("detail_user", "User")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{scope.userName}</span></div>}
+                  </div>
+                  <p className="mt-2 border-t border-slate-100 pt-2 text-[10px] text-slate-400 dark:border-slate-800">{s.t("scope_note", "You see only your own country/branch bills. Amounts stay in each bill's own currency.")}</p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
 
         {/* Filter bar */}
         <Card className="shadow-sm">
@@ -813,6 +974,7 @@ function BillExpenseDetailModal({
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const canReopen = useErpScope().isSuperAdmin; // transferred bills are locked for Country / Branch Admin
   const [err, setErr] = useState<string | null>(null);
   const [form, setForm] = useState({ expenseType: "shipping", details: "", currency: "", amount: "", exchangeRate: "", taxMode: "exempt" as TaxMode, taxCode: "" });
   const formRef = useRef<HTMLDivElement>(null);
@@ -1075,35 +1237,137 @@ function BillExpenseDetailModal({
             </div>
           ) : (
             <>
-              {/* Original bill — read-only auto-fill card */}
-              <Card className="border-t-4 border-t-indigo-500 shadow-sm">
-                <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
-                  <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
-                    <Link2 className="h-3.5 w-3.5" /> {s.t("original_bill", "Original Bill (auto-filled — read only)")}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-3">
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs md:grid-cols-3">
-                    {[
-                      [s.t("col_source", "Source Module"), be.sourceModule],
-                      [s.t("col_bill_no", "Bill No."), be.billNo],
-                      [s.t("col_manual_bill", "Manual Bill / Contract"), be.manualBillNo],
-                      [s.t("col_date", "Date"), be.transactionDate ? new Date(be.transactionDate).toLocaleDateString("en-GB") : null],
-                      [s.t("col_country", "Country"), be.countryName],
-                      [s.t("col_branch", "Branch"), be.branchLabel],
-                      [s.t("col_party", "Party / Account"), be.partyName || be.partyAccountNo],
-                      [s.t("col_currency", "Currency"), be.currency],
-                      [s.t("col_original_amount", "Original Bill Amount"), `${be.currency ?? ""} ${money(be.originalBillAmount)}`],
-                      ...(src?.goods_name || src?.product_summary ? [[s.t("f_details", "Details / Narration"), src.goods_name || src.product_summary]] : [])
-                    ].map(([k, v], i) => (
-                      <div key={i} className="flex flex-col">
-                        <span className="text-[11px] uppercase text-slate-400">{k}</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-100">{v || "—"}</span>
+              {/* Office Expenses Bill layout: 1. Branch · 2. Bill info · 3. Summary (read-only, from the original bill) */}
+              <div data-testid="bill-expense-header-cards" className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                {([
+                  ["border-t-blue-500", s.t("hdr_branch_details", "1. Branch Details"), [
+                    [s.t("col_country", "Country"), be.countryName],
+                    [s.t("col_branch", "Branch"), be.branchLabel],
+                    [s.t("col_currency", "Currency"), be.currency],
+                  ]],
+                  ["border-t-amber-400", s.t("hdr_bill_info", "2. Bill Info"), [
+                    [s.t("col_source", "Source Module"), be.sourceModule],
+                    [s.t("col_bill_no", "Bill No."), be.billNo],
+                    [s.t("col_manual_bill", "Manual Bill / Contract"), be.manualBillNo],
+                    [s.t("col_date", "Date"), be.transactionDate ? new Date(be.transactionDate).toLocaleDateString("en-GB") : null],
+                    [s.t("col_party", "Party / Account"), be.partyName || be.partyAccountNo],
+                    ...(src?.goods_name || src?.product_summary ? [[s.t("f_details", "Details / Narration"), src.goods_name || src.product_summary]] : []),
+                  ]],
+                  ["border-t-orange-500", s.t("hdr_summary", "3. Summary"), [
+                    [s.t("col_original_amount", "Original Bill Amount"), `${be.currency ?? ""} ${money(be.originalBillAmount)}`],
+                    [s.t("additional_expenses", "Additional Expenses"), `${baseCurrency ?? ""} ${money(be.expenseTotal)}`],
+                    [s.t("col_lines", "Entries"), String(lines.length)],
+                  ]],
+                ] as Array<[string, string, Array<[string, unknown]>]>).map(([tone, title, rows]) => (
+                  <Card key={title} className={`border-t-4 ${tone} shadow-sm`}>
+                    <CardContent className="p-3">
+                      <div className="mb-2 text-[11px] font-black uppercase text-slate-700 dark:text-slate-200">{title}</div>
+                      <div className="space-y-1 text-xs">
+                        {rows.map(([k, v], i) => (
+                          <div key={i} className="flex items-start justify-between gap-3">
+                            <span className="text-slate-500">{k}</span>
+                            <span className="text-end font-semibold text-slate-800 dark:text-slate-100">{(v as any) || "—"}</span>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Add-expense card */}
+              {be.eligibility === "active" && (
+                <div ref={formRef}>
+                <Card className="border-t-4 border-t-amber-400 shadow-sm">
+                  <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                        <Plus className="h-3.5 w-3.5" /> {s.t("add_new_entry", "Add New Entry")}
+                      </CardTitle>
+                      <Link
+                        href="/dashboard/document-intelligence"
+                        className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300"
+                      >
+                        <ScanLine className="h-3.5 w-3.5" /> {s.t("ai_scan_receipt", "Scan / upload receipt")}
+                      </Link>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-3">
+                    {aiPrefilled && (
+                      <p className="mb-2 flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        <ScanLine className="h-3.5 w-3.5 shrink-0" />
+                        {s.t("ai_verify_first", "Prefilled from a scanned receipt — verify every value before saving. The AI never posts.")}
+                      </p>
+                    )}
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+                      <label className="text-xs">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("expense_type", "Expense Type")}</span>
+                        <select value={form.expenseType} onChange={(e) => setForm({ ...form, expenseType: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                          {EXPENSE_TYPES.map((t) => <option key={t} value={t}>{s.t(`et_${t}`, t)}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-xs">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("col_currency", "Currency")}</span>
+                        <input value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-950" />
+                      </label>
+                      <label className="col-span-2 text-xs md:col-span-1">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_details", "Details / Narration")}</span>
+                        <input value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950" />
+                      </label>
+                      <label className="text-xs">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_amount", "Amount")}</span>
+                        <input type="number" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-right font-mono text-xs dark:border-slate-700 dark:bg-slate-950" />
+                      </label>
+                      <label className="text-xs">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_exchange_rate", "Exchange Rate")}{baseCurrency ? ` (${s.t("f_rate_to_base", "Rate to base currency")}: ${baseCurrency})` : ""}</span>
+                        <input type="number" inputMode="decimal" value={sameCurrency ? "" : form.exchangeRate} disabled={sameCurrency} placeholder={sameCurrency ? s.t("same_currency_note", "Same as the base currency — no conversion.") : ""} onChange={(e) => setForm({ ...form, exchangeRate: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-right font-mono text-xs disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:disabled:bg-slate-900" />
+                      </label>
+                      <label className="text-xs">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_tax_mode", "Tax treatment")}</span>
+                        <select value={form.taxMode} onChange={(e) => setForm({ ...form, taxMode: e.target.value === "inclusive" ? "inclusive" : e.target.value === "exclusive" ? "exclusive" : "exempt", taxCode: "" })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                          <option value="exempt">{s.t("tax_exempt", "No tax (exempt)")}</option>
+                          {taxOptions.length > 0 && <option value="exclusive">{s.t("tax_exclusive", "Tax added on top")}</option>}
+                          {taxOptions.length > 0 && <option value="inclusive">{s.t("tax_inclusive", "Tax included in price")}</option>}
+                        </select>
+                      </label>
+                      {form.taxMode !== "exempt" && (
+                        <label className="text-xs">
+                          <span className="mb-1 block font-semibold text-slate-500">{s.t("f_tax_code", "Tax code")}</span>
+                          <select value={form.taxCode} onChange={(e) => setForm({ ...form, taxCode: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                            <option value="">{s.t("f_tax_code_pick", "Select tax code")}</option>
+                            {taxOptions.map((o) => <option key={o.code} value={o.code}>{o.name} ({o.rate}%)</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {taxOptions.length === 0 && baseCurrency && (
+                        <p className="col-span-2 text-[11px] text-amber-700 dark:text-amber-300 md:col-span-3">{s.t("no_tax_config", "No tax code is configured for this country, so the expense can only be saved as tax-exempt.")}</p>
+                      )}
+                      <div className="text-xs">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_converted", "Converted amount")}{baseCurrency ? ` (${baseCurrency})` : ""}</span>
+                        <div className="rounded-md bg-slate-100 px-2.5 py-2 text-right font-mono dark:bg-slate-900">{money(localAmount)}</div>
+                      </div>
+                      <div className="text-xs">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_tax_amount", "Tax amount")}</span>
+                        <div className="rounded-md bg-slate-100 px-2.5 py-2 text-right font-mono dark:bg-slate-900">{money(preview?.taxAmount ?? 0)}</div>
+                      </div>
+                      <div className="col-span-2 text-xs md:col-span-1">
+                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_grand_amount", "Grand Amount")}{baseCurrency ? ` (${baseCurrency})` : ""}</span>
+                        <div className="rounded-md bg-primary/5 px-2.5 py-2 text-right font-mono font-bold text-primary">{money(grand)}</div>
+                      </div>
+                    </div>
+                    {err && (
+                      <p className="mt-2 rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">{err}</p>
+                    )}
+                    <div className="mt-3 flex justify-end">
+                      <Button onClick={addExpense} disabled={busy} className="px-6 font-bold shadow-md shadow-primary/20">
+                        {busy ? s.t("f_saving", "Saving…") : s.t("f_add_row", "Add Row")}
+                        {!busy && <Plus className="ml-2 h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+                </div>
+              )}
 
               {/* Additional expenses table */}
               <Card className="overflow-hidden shadow-sm">
@@ -1185,7 +1449,9 @@ function BillExpenseDetailModal({
                               )}
                             </td>
                             <td className="px-3 py-2 text-center">
-                              {l.postingStatus === "posted" ? (
+                              {l.postingStatus === "posted" && !canReopen ? (
+                                <span className="inline-flex h-6 w-6 items-center justify-center text-slate-400" data-testid="expense-line-locked" title={s.t("posting_locked_super_admin", "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.")}><Lock className="h-3 w-3" /></span>
+                              ) : l.postingStatus === "posted" ? (
                                 <Button variant="ghost" size="icon" className="h-6 w-6 text-amber-500 hover:bg-amber-50 hover:text-amber-700" onClick={() => voidLine(l.id)} disabled={busy} title={s.t("posting_void", "Void posting")}>
                                   <Undo2 className="h-3 w-3" />
                                 </Button>
@@ -1203,99 +1469,6 @@ function BillExpenseDetailModal({
                 </div>
               </Card>
 
-              {/* Add-expense card */}
-              {be.eligibility === "active" && (
-                <div ref={formRef}>
-                <Card className="border-t-4 border-t-amber-400 shadow-sm">
-                  <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
-                        <Plus className="h-3.5 w-3.5" /> {s.t("add_expense", "Add Expense")}
-                      </CardTitle>
-                      <Link
-                        href="/dashboard/document-intelligence"
-                        className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300"
-                      >
-                        <ScanLine className="h-3.5 w-3.5" /> {s.t("ai_scan_receipt", "Scan / upload receipt")}
-                      </Link>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-3">
-                    {aiPrefilled && (
-                      <p className="mb-2 flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                        <ScanLine className="h-3.5 w-3.5 shrink-0" />
-                        {s.t("ai_verify_first", "Prefilled from a scanned receipt — verify every value before saving. The AI never posts.")}
-                      </p>
-                    )}
-                    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                      <label className="text-xs">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("expense_type", "Expense Type")}</span>
-                        <select value={form.expenseType} onChange={(e) => setForm({ ...form, expenseType: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
-                          {EXPENSE_TYPES.map((t) => <option key={t} value={t}>{s.t(`et_${t}`, t)}</option>)}
-                        </select>
-                      </label>
-                      <label className="text-xs">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("col_currency", "Currency")}</span>
-                        <input value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-950" />
-                      </label>
-                      <label className="col-span-2 text-xs md:col-span-1">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_details", "Details / Narration")}</span>
-                        <input value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950" />
-                      </label>
-                      <label className="text-xs">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_amount", "Amount")}</span>
-                        <input type="number" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-right font-mono text-xs dark:border-slate-700 dark:bg-slate-950" />
-                      </label>
-                      <label className="text-xs">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_exchange_rate", "Exchange Rate")}{baseCurrency ? ` (${s.t("f_rate_to_base", "Rate to base currency")}: ${baseCurrency})` : ""}</span>
-                        <input type="number" inputMode="decimal" value={sameCurrency ? "" : form.exchangeRate} disabled={sameCurrency} placeholder={sameCurrency ? s.t("same_currency_note", "Same as the base currency — no conversion.") : ""} onChange={(e) => setForm({ ...form, exchangeRate: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-right font-mono text-xs disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:disabled:bg-slate-900" />
-                      </label>
-                      <label className="text-xs">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_tax_mode", "Tax treatment")}</span>
-                        <select value={form.taxMode} onChange={(e) => setForm({ ...form, taxMode: e.target.value === "inclusive" ? "inclusive" : e.target.value === "exclusive" ? "exclusive" : "exempt", taxCode: "" })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
-                          <option value="exempt">{s.t("tax_exempt", "No tax (exempt)")}</option>
-                          {taxOptions.length > 0 && <option value="exclusive">{s.t("tax_exclusive", "Tax added on top")}</option>}
-                          {taxOptions.length > 0 && <option value="inclusive">{s.t("tax_inclusive", "Tax included in price")}</option>}
-                        </select>
-                      </label>
-                      {form.taxMode !== "exempt" && (
-                        <label className="text-xs">
-                          <span className="mb-1 block font-semibold text-slate-500">{s.t("f_tax_code", "Tax code")}</span>
-                          <select value={form.taxCode} onChange={(e) => setForm({ ...form, taxCode: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
-                            <option value="">{s.t("f_tax_code_pick", "Select tax code")}</option>
-                            {taxOptions.map((o) => <option key={o.code} value={o.code}>{o.name} ({o.rate}%)</option>)}
-                          </select>
-                        </label>
-                      )}
-                      {taxOptions.length === 0 && baseCurrency && (
-                        <p className="col-span-2 text-[11px] text-amber-700 dark:text-amber-300 md:col-span-3">{s.t("no_tax_config", "No tax code is configured for this country, so the expense can only be saved as tax-exempt.")}</p>
-                      )}
-                      <div className="text-xs">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_converted", "Converted amount")}{baseCurrency ? ` (${baseCurrency})` : ""}</span>
-                        <div className="rounded-md bg-slate-100 px-2.5 py-2 text-right font-mono dark:bg-slate-900">{money(localAmount)}</div>
-                      </div>
-                      <div className="text-xs">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_tax_amount", "Tax amount")}</span>
-                        <div className="rounded-md bg-slate-100 px-2.5 py-2 text-right font-mono dark:bg-slate-900">{money(preview?.taxAmount ?? 0)}</div>
-                      </div>
-                      <div className="col-span-2 text-xs md:col-span-1">
-                        <span className="mb-1 block font-semibold text-slate-500">{s.t("f_grand_amount", "Grand Amount")}{baseCurrency ? ` (${baseCurrency})` : ""}</span>
-                        <div className="rounded-md bg-primary/5 px-2.5 py-2 text-right font-mono font-bold text-primary">{money(grand)}</div>
-                      </div>
-                    </div>
-                    {err && (
-                      <p className="mt-2 rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">{err}</p>
-                    )}
-                    <div className="mt-3 flex justify-end">
-                      <Button onClick={addExpense} disabled={busy} className="px-6 font-bold shadow-md shadow-primary/20">
-                        {busy ? s.t("f_saving", "Saving…") : s.t("f_save", "Save Expense")}
-                        {!busy && <Plus className="ml-2 h-4 w-4" />}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-                </div>
-              )}
             </>
           )}
         </div>

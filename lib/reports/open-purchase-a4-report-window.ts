@@ -2,6 +2,7 @@ import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { printStore } from "@/lib/store/print-store";
+import { toBaseAmount, type FxOperator } from "@/lib/purchases/fx-operator";
 
 export type PurchaseReportData = {
   [key: string]: any;
@@ -59,6 +60,55 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#39;");
 }
 
+const DASH = "—";
+
+function sourceText(value: unknown): string {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  const result = String(value).trim();
+  return /^(?:-|–|—|n\/?a)$/i.test(result) ? "" : result;
+}
+
+function sourceNumber(value: unknown): number | null {
+  if (!sourceText(value)) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function sourceCurrency(value: unknown): string {
+  const code = sourceText(value).split(/\s+/)[0].toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : "";
+}
+
+type SourceFx = { rate: number | null; op: FxOperator | null };
+
+function resolveSourceFx(rateValue: unknown, opValue: unknown): SourceFx {
+  const rate = sourceNumber(rateValue);
+  const op = sourceText(opValue);
+  return { rate: rate !== null && rate > 0 ? rate : null, op: op === "*" || op === "/" ? op : null };
+}
+
+function sourceFinalAmount(
+  savedFinal: unknown,
+  originalAmount: number | null,
+  purchaseCurrency: string,
+  finalCurrency: string,
+  fx: SourceFx,
+): number | null {
+  if (!finalCurrency) return null;
+  const saved = sourceNumber(savedFinal);
+  if (saved !== null) return saved;
+  if (originalAmount === null || !purchaseCurrency) return null;
+  if (purchaseCurrency === finalCurrency) return originalAmount;
+  if (fx.rate === null || fx.op === null) return null;
+  const converted = toBaseAmount(originalAmount, fx.rate, fx.op);
+  return Number.isFinite(converted) ? converted : null;
+}
+
+function sourceFxLabel(purchaseCurrency: string, finalCurrency: string, fx: SourceFx) {
+  if (!purchaseCurrency || !finalCurrency || purchaseCurrency === finalCurrency || fx.rate === null || fx.op === null) return DASH;
+  return `${fx.op === "/" ? "÷" : "×"} ${fx.rate.toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
+}
+
 function formatMoney(value: unknown) {
   return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -90,6 +140,10 @@ export function openPurchaseA4ReportWindow(input: {
   autoPrint?: boolean;
   purchaseData: PurchaseReportData;
   lang?: string;
+  /** Source-based presentation for the Purchase Booking wizard only, independent of preview pagination. */
+  presentation?: "purchase-booking-wizard";
+  /** Opt the wizard template into complete, measured A4 preview/download pages. */
+  paginateInPreview?: boolean;
 }) {
   if (typeof window === "undefined") return;
 
@@ -99,9 +153,26 @@ export function openPurchaseA4ReportWindow(input: {
   const now = new Date();
   const stampTime = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
 
-  const b = input.purchaseData;
-  const form = b.form_data?.form || {};
+  const sourceBased = input.presentation === "purchase-booking-wizard";
+  const form = input.purchaseData.form_data?.form || {};
+  // Same source priority as production: the stored form's Final Currency takes precedence.
+  const bookedFinalCurrency = sourceBased ? sourceCurrency(form.secondaryCurrency) : "";
+  const b = bookedFinalCurrency ? { ...input.purchaseData, finalCurrency: bookedFinalCurrency } : input.purchaseData;
   const goods = b.form_data?.goodsEntries || [];
+  const printField = (value: string | undefined, legacyFallback: string) =>
+    escapeHtml(sourceBased ? sourceText(value) || DASH : value || legacyFallback);
+  const printDate = (value: string | undefined) =>
+    sourceBased ? (sourceText(value) ? escapeHtml(formatDate(value)) : DASH) : formatDate(value);
+  const bookingStatus = sourceText(b.status);
+  const purchaseCurrencyFor = (g: any) => sourceCurrency(g?.currencyType) || sourceCurrency(form.currencyType)
+    || sourceCurrency(b.currency) || sourceCurrency(g?.purchaseCurrency) || sourceCurrency(form.purchaseCurrency);
+  const storedPurchaseCurrency = purchaseCurrencyFor(goods[0]);
+  const storedFinalCurrency = bookedFinalCurrency || sourceCurrency(b.finalCurrency)
+    || sourceCurrency(form.purchaseAccountCurrency) || sourceCurrency(form.salesAccountCurrency);
+  const fxFor = (g?: any) => resolveSourceFx(
+    sourceText(g?.exchangeRate) || sourceText(form.exchangeRate) || g?.rate2,
+    sourceText(g?.op) || sourceText(g?.operator) || form.operator,
+  );
 
   // Parse items from goodsEntries list
   let items: any[] = [];
@@ -121,8 +192,11 @@ export function openPurchaseA4ReportWindow(input: {
       const finalCurr = String(form.secondaryCurrency || "").split(" ")[0] || b.finalCurrency || form.purchaseAccountCurrency || form.salesAccountCurrency || "PKR";
       const exRate = Number(g.exchangeRate || form.exchangeRate || g.rate2 || 1);
 
+      const original = sourceBased ? sourceNumber(g.totalAmount) : amountUsd;
+      const sourcePurchaseCurrency = sourceBased ? purchaseCurrencyFor(g) : "";
+      const sourceFx = sourceBased ? fxFor(g) : null;
       let finalAmountPkr = Number(g.finalAmount || 0);
-      if (!finalAmountPkr) {
+      if (!sourceBased && !finalAmountPkr) {
         if (purchCurr === finalCurr) {
           finalAmountPkr = amountUsd;
         } else {
@@ -150,11 +224,14 @@ export function openPurchaseA4ReportWindow(input: {
         netWt,
         rateKg,
         rateTon,
-        amountUsd,
+        amountUsd: original,
         exRate,
-        purchCurr,
-        finalCurr,
-        finalAmountPkr
+        purchCurr: sourceBased ? sourcePurchaseCurrency || DASH : purchCurr,
+        finalCurr: sourceBased ? storedFinalCurrency || DASH : finalCurr,
+        fxLabel: sourceFx ? sourceFxLabel(sourcePurchaseCurrency, storedFinalCurrency, sourceFx) : "",
+        finalAmountPkr: sourceFx
+          ? sourceFinalAmount(g.finalAmount, original, sourcePurchaseCurrency, storedFinalCurrency, sourceFx)
+          : finalAmountPkr
       };
     });
   } else {
@@ -163,6 +240,8 @@ export function openPurchaseA4ReportWindow(input: {
     const defaultFinalCurr = String(form.secondaryCurrency || "").split(" ")[0] || b.finalCurrency || form.purchaseAccountCurrency || form.salesAccountCurrency || "PKR";
     const fallbackExRate = Number(form.exchangeRate || 0);
     const fallbackAmountUsd = b.totalPurchaseAmount || 0;
+    const original = sourceBased ? sourceNumber(b.totalPurchaseAmount) : fallbackAmountUsd;
+    const sourceFx = sourceBased ? fxFor() : null;
 
     items = [{
       srNo: 1,
@@ -177,11 +256,14 @@ export function openPurchaseA4ReportWindow(input: {
       netWt: b.totalWeight || 0,
       rateKg: b.purchaseRate || 0,
       rateTon: (b.purchaseRate || 0) * 1000,
-      amountUsd: fallbackAmountUsd,
+      amountUsd: original,
       exRate: fallbackExRate,
-      purchCurr: defaultPurchCurr,
-      finalCurr: defaultFinalCurr,
-      finalAmountPkr: (() => {
+      purchCurr: sourceBased ? storedPurchaseCurrency || DASH : defaultPurchCurr,
+      finalCurr: sourceBased ? storedFinalCurrency || DASH : defaultFinalCurr,
+      fxLabel: sourceFx ? sourceFxLabel(storedPurchaseCurrency, storedFinalCurrency, sourceFx) : "",
+      finalAmountPkr: sourceFx
+        ? sourceFinalAmount(b.finalAmount, original, storedPurchaseCurrency, storedFinalCurrency, sourceFx)
+        : (() => {
         if (b.finalAmount) return b.finalAmount;
         if (defaultPurchCurr === defaultFinalCurr) return fallbackAmountUsd;
         if (defaultPurchCurr === "USD" && defaultFinalCurr === "PKR") return fallbackAmountUsd * fallbackExRate;
@@ -203,23 +285,54 @@ export function openPurchaseA4ReportWindow(input: {
   const avgRateTon = avgRateKg * 1000;
 
   const exRateVal = Number(form.exchangeRate || items[0]?.exRate || 0);
-  const advancePercentVal = Number(form.advancePercent || 10);
-  const advanceUsd = (totalAmountUsd * advancePercentVal) / 100;
-  const advancePkr = (totalAmountPkr * advancePercentVal) / 100;
+  const storedAdvance = sourceNumber(form.advancePercent);
+  const advancePercentVal = sourceBased
+    ? storedAdvance !== null && storedAdvance >= 0 && storedAdvance <= 100 ? storedAdvance : null
+    : Number(form.advancePercent || 10);
+  const advanceUsd = (totalAmountUsd * (advancePercentVal ?? 0)) / 100;
+  const advancePkr = (totalAmountPkr * (advancePercentVal ?? 0)) / 100;
   const remainingUsd = totalAmountUsd - advanceUsd;
   const remainingPkr = totalAmountPkr - advancePkr;
+
+  // A missing line must not turn a partial sum into a booking total.
+  const hasPurchaseTotal = !!storedPurchaseCurrency && Number.isFinite(totalAmountUsd)
+    && items.every((item) => item.amountUsd !== null && item.purchCurr === storedPurchaseCurrency);
+  const hasFinalTotal = !!storedFinalCurrency && Number.isFinite(totalAmountPkr)
+    && items.every((item) => item.finalAmountPkr !== null);
+  const printPurchaseTotal = sourceBased && !hasPurchaseTotal ? DASH : formatMoney(totalAmountUsd);
+  const printFinalTotal = sourceBased && !hasFinalTotal ? DASH : formatMoney(totalAmountPkr);
+  const printRowMoney = (amount: number | null) => sourceBased && amount === null ? DASH : formatMoney(amount);
+  const printRatio = advancePercentVal === null ? DASH : `${advancePercentVal}%`;
+  const printPlannedMoney = (purchaseAmount: number, finalAmount: number) => {
+    if (!sourceBased) {
+      return `${formatMoney(purchaseAmount)} ${escapeHtml(items[0]?.purchCurr || "USD")} / ${formatMoney(finalAmount)} ${escapeHtml(items[0]?.finalCurr || "PKR")}`;
+    }
+    if (advancePercentVal === null) return DASH;
+    const values = [
+      hasPurchaseTotal ? `${formatMoney(purchaseAmount)} ${escapeHtml(storedPurchaseCurrency)}` : "",
+      hasFinalTotal ? `${formatMoney(finalAmount)} ${escapeHtml(storedFinalCurrency)}` : "",
+    ];
+    return values.some(Boolean) ? values.map((value) => value || DASH).join(" / ") : DASH;
+  };
+  const printTermLabel = (name: string) => sourceBased
+    ? `${translateHeader(lang, "Scheduled")} ${translateHeader(lang, name)}`
+    : translateHeader(lang, name);
+  const firstFxLabel = items[0]?.fxLabel || DASH;
+  const printExchangeRate = sourceBased
+    ? (items.every((item) => item.fxLabel === firstFxLabel) ? escapeHtml(firstFxLabel) : DASH)
+    : exRateVal;
 
   const commonSessionHtml = `
     <!-- Branch Details Box Section -->
     <div class="border-box">
       <div class="box-header">🏢 Branch Details & User Session</div>
       <div class="session-grid">
-        <div class="session-item"><span>${translateHeader(lang, "User ID")}:</span><span>${escapeHtml(b.audit?.userId || "USR-1001")}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "User ID")}:</span><span>${printField(b.audit?.userId, DASH)}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "Branch Name")}:</span><span>${escapeHtml(b.branchName || "—")}</span></div>
         <div class="session-item"><span>${translateHeader(lang, "Date")}:</span><span>${formatDate(b.bookingDate || b.purchaseDate)}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "User Name")}:</span><span>${escapeHtml(b.audit?.userName || "SUPER ADMIN")}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "Branch Code")}:</span><span>${escapeHtml(b.audit?.branchCode || "QTA-01")}</span></div>
-        <div class="session-item"><span>${translateHeader(lang, "Time")}:</span><span>${stampTime}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "User Name")}:</span><span>${printField(b.audit?.userName, DASH)}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, "Branch Code")}:</span><span>${printField(b.audit?.branchCode, DASH)}</span></div>
+        <div class="session-item"><span>${translateHeader(lang, sourceBased ? "Print Time" : "Time")}:</span><span>${stampTime}</span></div>
       </div>
     </div>
   `;
@@ -228,19 +341,16 @@ export function openPurchaseA4ReportWindow(input: {
     <!-- Stamp & Signatures -->
     <div class="footer-sign">
       <div class="disclaimer">
-        This is a system generated print sheet of Daman Business Group ERP accounts registry ledger. Double-entry transaction postings have been validated.
-      </div>
-      <div class="stamp-box">
-        <div class="stamp-circle">
-          STAMP<br/><span style="font-size: 4px; color: #cbd5e1;">${translateHeader(lang, "VERIFIED")}</span>
-        </div>
+        ${sourceBased
+          ? `${translateHeader(lang, "Booking Status")}: ${bookingStatus ? escapeHtml(translateHeader(lang, bookingStatus)) : DASH}`
+          : translateHeader(lang, "Purchase Booking Order")}
       </div>
       <div class="sign-box">
-        <div class="sign-line">${escapeHtml(b.audit?.userName || "Admin User")}</div>
+        <div class="sign-line">${printField(b.audit?.userName, DASH)}</div>
         <div class="sign-lbl">${translateHeader(lang, "PREPARED BY")}</div>
       </div>
       <div class="sign-box">
-        <div class="sign-line">${translateHeader(lang, "ERP Registrar")}</div>
+        <div class="sign-line">—</div>
         <div class="sign-lbl">${translateHeader(lang, "AUTHORIZED BY")}</div>
       </div>
     </div>
@@ -248,11 +358,11 @@ export function openPurchaseA4ReportWindow(input: {
 
   // Template HTML containing 3 sequential sheets
   const html = `<!doctype html>
-<html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}">
+<html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}"${input.paginateInPreview ? ' data-erp-paginate="true"' : ""}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${translateHeader(lang, "Purchase Master Verification Report")}</title>
+    <title>${translateHeader(lang, "Purchase Booking Order")}</title>
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
       @page { size: A4; margin: 8mm; }
@@ -485,6 +595,26 @@ export function openPurchaseA4ReportWindow(input: {
           page-break-after: avoid;
         }
       }
+      ${input.paginateInPreview ? `
+      /* The shared paginator measures content blocks at the actual A4 width. Its flow
+         must not inherit the legacy template's full-viewport .sheet minimum. */
+      html[data-erp-paginate], html[data-erp-paginate] body,
+      html[data-erp-paginate] .wrap, html[data-erp-paginate] .sheet {
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      html[data-erp-paginate] .wrap, html[data-erp-paginate] .sheet {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        break-after: auto !important;
+        page-break-after: auto !important;
+      }
+      ` : ""}
     </style>
   </head>
   <body>
@@ -526,7 +656,7 @@ export function openPurchaseA4ReportWindow(input: {
                 <tr><td class="lbl">${translateHeader(lang, "Br. S/N")}:</td><td class="val font-mono text-amber-700">${escapeHtml((b as any).branch_transaction_serial_number || (b as any).branchSerialNo || (b as any).form_data?.form?.branchSerialNo || "-")}</td></tr>
                 <tr><td class="lbl">${translateHeader(lang, "Purchase Date")}:</td><td class="val">${formatDate(b.purchaseDate)}</td></tr>
                 <tr><td class="lbl">${translateHeader(lang, "Booking Date")}:</td><td class="val">${formatDate(b.bookingDate)}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Exchange Rate")}:</td><td class="val font-mono">${exRateVal} ${escapeHtml(items[0]?.finalCurr || "PKR")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Exchange Rate")}:</td><td class="val font-mono">${printExchangeRate}${sourceBased ? "" : ` ${escapeHtml(items[0]?.finalCurr || "PKR")}`}</td></tr>
               </tbody>
             </table>
           </div>
@@ -536,8 +666,8 @@ export function openPurchaseA4ReportWindow(input: {
             <div class="box-header">🏢 Supplier Information</div>
             <table class="info-table">
               <tbody>
-                <tr><td class="lbl">${translateHeader(lang, "Name")}:</td><td class="val">${escapeHtml(b.supplierName || "N/A")}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Contact Person")}:</td><td class="val">${escapeHtml(form.supplierContact || "-")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Name")}:</td><td class="val">${printField(b.supplierName, "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Contact Person")}:</td><td class="val">${printField(form.supplierContact, "-")}</td></tr>
               </tbody>
             </table>
           </div>
@@ -547,8 +677,8 @@ export function openPurchaseA4ReportWindow(input: {
             <div class="box-header">👤 Buyer Information</div>
             <table class="info-table">
               <tbody>
-                <tr><td class="lbl">${translateHeader(lang, "Name")}:</td><td class="val">${escapeHtml(b.buyerName || "N/A")}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Contact Person")}:</td><td class="val">${escapeHtml(form.customerContact || "-")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Name")}:</td><td class="val">${printField(b.buyerName, "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Contact Person")}:</td><td class="val">${printField(form.customerContact, "-")}</td></tr>
               </tbody>
             </table>
           </div>
@@ -561,10 +691,10 @@ export function openPurchaseA4ReportWindow(input: {
             <div class="box-header">🚢 Shipment & Logistics</div>
             <table class="info-table">
               <tbody>
-                <tr><td class="lbl">${translateHeader(lang, "Containers Count")}:</td><td class="val">${b.containerCount || 1} FCL</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Container Numbers")}:</td><td class="val font-mono truncate">${escapeHtml(form.containerNumbers || "N/A")}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Vessel / Carrier")}:</td><td class="val">${escapeHtml(form.vesselName || "N/A")}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Remarks / Sea Seal")}:</td><td class="val font-mono">${escapeHtml(form.sealNumber || "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Containers Count")}:</td><td class="val">${sourceBased ? printField(sourceText(form.containerCount), "") : `${b.containerCount || 1} FCL`}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Container Numbers")}:</td><td class="val font-mono truncate">${printField(form.containerNumbers, "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Vessel / Carrier")}:</td><td class="val">${printField(form.vesselName, "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Remarks / Sea Seal")}:</td><td class="val font-mono">${printField(form.sealNumber, "N/A")}</td></tr>
               </tbody>
             </table>
           </div>
@@ -574,11 +704,11 @@ export function openPurchaseA4ReportWindow(input: {
             <div class="box-header">📅 Loading & Transit Details</div>
             <table class="info-table">
               <tbody>
-                <tr><td class="lbl">${translateHeader(lang, "Shipping Mode / Mode")}:</td><td class="val font-bold">${escapeHtml(form.shippingMode || "By Sea")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Shipping Mode / Mode")}:</td><td class="val font-bold">${printField(form.shippingMode, "By Sea")}</td></tr>
                 <tr><td class="lbl">${translateHeader(lang, "Expected Loading Date")}:</td><td class="val">${formatDate(form.expectedLoadingDate || form.loadingDate)}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Loading Country/Port")}:</td><td class="val">${escapeHtml(form.loadingCountry || "N/A")} / ${escapeHtml(form.loadingPort || form.loadingBorder || "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Loading Country/Port")}:</td><td class="val">${printField(form.loadingCountry, "N/A")} / ${printField(form.loadingPort || form.loadingBorder, "N/A")}</td></tr>
                 <tr><td class="lbl">${translateHeader(lang, "Received Date at Port")}:</td><td class="val font-bold text-blue-600 font-mono">${formatDate(form.receivedDate)}</td></tr>
-                <tr><td class="lbl">${translateHeader(lang, "Received Country/Port")}:</td><td class="val">${escapeHtml(form.receivedCountry || "N/A")} / ${escapeHtml(form.receivedPort || form.receivedBorder || "N/A")}</td></tr>
+                <tr><td class="lbl">${translateHeader(lang, "Received Country/Port")}:</td><td class="val">${printField(form.receivedCountry, "N/A")} / ${printField(form.receivedPort || form.receivedBorder, "N/A")}</td></tr>
               </tbody>
             </table>
           </div>
@@ -590,7 +720,7 @@ export function openPurchaseA4ReportWindow(input: {
         <div class="border-box">
           <div class="box-header">📝 Special Remarks & Narration Instructions</div>
           <div style="padding: 10px; font-size: 8px; line-height: 1.4; color: #334155; min-height: 60px; white-space: pre-line;">
-            ${escapeHtml(form.orderReportRemarks || b.goodsDescription || "Standard purchase order report generated.")}
+            ${printField(form.orderReportRemarks || b.goodsDescription, "Standard purchase order report generated.")}
           </div>
         </div>
         ` : ""}
@@ -623,10 +753,10 @@ export function openPurchaseA4ReportWindow(input: {
                   <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatNumber(item.netWt)} kg</td>
                   <td style="text-align: center; font-weight: bold;">${escapeHtml(item.purchCurr)}</td>
                   <td style="text-align: right; font-family: monospace;">${item.rateKg.toFixed(2)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatMoney(item.amountUsd)}</td>
-                  <td style="text-align: center; font-family: monospace;">${item.exRate}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${printRowMoney(item.amountUsd)}</td>
+                  <td style="text-align: center; font-family: monospace;">${sourceBased ? escapeHtml(item.fxLabel) : item.exRate}</td>
                   <td style="text-align: center; font-weight: bold; color: #059669;">${escapeHtml(item.finalCurr)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${formatMoney(item.finalAmountPkr)}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${printRowMoney(item.finalAmountPkr)}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -661,17 +791,17 @@ export function openPurchaseA4ReportWindow(input: {
           </div>
           <div class="aggregate-box">
             <div class="aggregate-lbl" style="color: #2563eb;">Total Purchase (${escapeHtml(items[0]?.purchCurr || "USD")})</div>
-            <div class="aggregate-val font-mono" style="color: #2563eb;">${formatMoney(totalAmountUsd)}</div>
+            <div class="aggregate-val font-mono" style="color: #2563eb;">${printPurchaseTotal}</div>
           </div>
           <div class="aggregate-box" style="background: #ecfdf5;">
             <div class="aggregate-lbl" style="color: #059669;">Grand Final (${escapeHtml(items[0]?.finalCurr || "PKR")})</div>
-            <div class="aggregate-val font-mono" style="color: #059669;">${formatMoney(totalAmountPkr)}</div>
+            <div class="aggregate-val font-mono" style="color: #059669;">${printFinalTotal}</div>
           </div>
         </div>
 
         <!-- General Ledger Double Entry details -->
         <div class="border-box">
-          <div class="box-header">⚙️ General Ledger Double-Entry Posting</div>
+          <div class="box-header">⚙️ ${sourceBased ? translateHeader(lang, "Account Details") : "General Ledger Double-Entry Posting"}</div>
           <table class="data-table">
             <thead>
               <tr style="background: #f1f5f9; color: #475569; font-size: 7px; font-weight: 700; border-bottom: 1px solid #cbd5e1;">
@@ -686,24 +816,24 @@ export function openPurchaseA4ReportWindow(input: {
             <tbody>
               <tr>
                 <td style="font-weight: bold; color: #2563eb;">${translateHeader(lang, "DEBIT (DR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${escapeHtml(b.purchaseAccountNumber || "AE-AC-0001")}</td>
+                <td style="font-family: monospace; font-weight: bold;">${printField(b.purchaseAccountNumber, "AE-AC-0001")}</td>
                 <td>
                   <strong>${escapeHtml(b.purchaseAccountName || "—")} (DR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
                 </td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${formatMoney(totalAmountPkr)}</td>
+                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${printFinalTotal}</td>
                 <td style="text-align: right; color: #94a3b8;">-</td>
                 <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
               </tr>
               <tr>
                 <td style="font-weight: bold; color: #059669;">${translateHeader(lang, "CREDIT (CR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${escapeHtml(b.salesAccountNumber || "SA-2001")}</td>
+                <td style="font-family: monospace; font-weight: bold;">${printField(b.salesAccountNumber, "SA-2001")}</td>
                 <td>
                   <strong>${escapeHtml(b.salesAccountName || "—")} (CR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
                 </td>
                 <td style="text-align: right; color: #94a3b8;">-</td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${formatMoney(totalAmountPkr)}</td>
+                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${printFinalTotal}</td>
                 <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
               </tr>
             </tbody>
@@ -738,10 +868,10 @@ export function openPurchaseA4ReportWindow(input: {
                   <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatNumber(item.netWt)} kg</td>
                   <td style="text-align: center; font-weight: bold;">${escapeHtml(item.purchCurr)}</td>
                   <td style="text-align: right; font-family: monospace;">${item.rateKg.toFixed(2)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatMoney(item.amountUsd)}</td>
-                  <td style="text-align: center; font-family: monospace;">${item.exRate}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${printRowMoney(item.amountUsd)}</td>
+                  <td style="text-align: center; font-family: monospace;">${sourceBased ? escapeHtml(item.fxLabel) : item.exRate}</td>
                   <td style="text-align: center; font-weight: bold; color: #059669;">${escapeHtml(item.finalCurr)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${formatMoney(item.finalAmountPkr)}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${printRowMoney(item.finalAmountPkr)}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -776,17 +906,17 @@ export function openPurchaseA4ReportWindow(input: {
           </div>
           <div class="aggregate-box">
             <div class="aggregate-lbl" style="color: #2563eb;">Total Purchase (${escapeHtml(items[0]?.purchCurr || "USD")})</div>
-            <div class="aggregate-val font-mono" style="color: #2563eb;">${formatMoney(totalAmountUsd)}</div>
+            <div class="aggregate-val font-mono" style="color: #2563eb;">${printPurchaseTotal}</div>
           </div>
           <div class="aggregate-box" style="background: #ecfdf5;">
             <div class="aggregate-lbl" style="color: #059669;">Grand Final (${escapeHtml(items[0]?.finalCurr || "PKR")})</div>
-            <div class="aggregate-val font-mono" style="color: #059669;">${formatMoney(totalAmountPkr)}</div>
+            <div class="aggregate-val font-mono" style="color: #059669;">${printFinalTotal}</div>
           </div>
         </div>
 
         <!-- General Ledger Double Entry details -->
         <div class="border-box">
-          <div class="box-header">⚙️ General Ledger Double-Entry Posting</div>
+          <div class="box-header">⚙️ ${sourceBased ? translateHeader(lang, "Account Details") : "General Ledger Double-Entry Posting"}</div>
           <table class="data-table">
             <thead>
               <tr style="background: #f1f5f9; color: #475569; font-size: 7px; font-weight: 700; border-bottom: 1px solid #cbd5e1;">
@@ -801,24 +931,24 @@ export function openPurchaseA4ReportWindow(input: {
             <tbody>
               <tr>
                 <td style="font-weight: bold; color: #2563eb;">${translateHeader(lang, "DEBIT (DR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${escapeHtml(b.purchaseAccountNumber || "AE-AC-0001")}</td>
+                <td style="font-family: monospace; font-weight: bold;">${printField(b.purchaseAccountNumber, "AE-AC-0001")}</td>
                 <td>
                   <strong>${escapeHtml(b.purchaseAccountName || "—")} (DR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
                 </td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${formatMoney(totalAmountPkr)}</td>
+                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${printFinalTotal}</td>
                 <td style="text-align: right; color: #94a3b8;">-</td>
                 <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
               </tr>
               <tr>
                 <td style="font-weight: bold; color: #059669;">${translateHeader(lang, "CREDIT (CR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${escapeHtml(b.salesAccountNumber || "SA-2001")}</td>
+                <td style="font-family: monospace; font-weight: bold;">${printField(b.salesAccountNumber, "SA-2001")}</td>
                 <td>
                   <strong>${escapeHtml(b.salesAccountName || "—")} (CR)</strong>
                   <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
                 </td>
                 <td style="text-align: right; color: #94a3b8;">-</td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${formatMoney(totalAmountPkr)}</td>
+                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${printFinalTotal}</td>
                 <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
               </tr>
             </tbody>
@@ -827,41 +957,41 @@ export function openPurchaseA4ReportWindow(input: {
 
         <!-- Payment details and due dates schedule -->
         <div class="border-box">
-          <div class="box-header">💰 Detailed Payment Terms, Schedules & Due Balances</div>
+          <div class="box-header">💰 ${sourceBased ? translateHeader(lang, "Payment Schedule") : "Detailed Payment Terms, Schedules & Due Balances"}</div>
           <div style="padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 7.5px; color: #64748b; font-weight: 500;">
             <div style="display: flex; flex-direction: column; gap: 4px;">
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Payment Condition / Type")}:</span><strong style="color: #0f172a;">${escapeHtml(form.paymentType || b.paymentStatus || "Advance Payment")}</strong>
+                <span>${translateHeader(lang, "Payment Condition / Type")}:</span><strong style="color: #0f172a;">${printField(sourceBased ? form.paymentType : form.paymentType || b.paymentStatus, "Advance Payment")}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Exchange Rate")}:</span><strong style="color: #0f172a; font-family: monospace;">${exRateVal}</strong>
+                <span>${translateHeader(lang, "Exchange Rate")}:</span><strong style="color: #0f172a; font-family: monospace;">${printExchangeRate}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>Total Invoice Amount (${escapeHtml(items[0]?.purchCurr || "USD")}):</span><strong style="color: #1e3a8a; font-family: monospace;">${formatMoney(totalAmountUsd)}</strong>
+                <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedPurchaseCurrency || DASH) : escapeHtml(items[0]?.purchCurr || "USD")}):</span><strong style="color: #1e3a8a; font-family: monospace;">${printPurchaseTotal}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>Total Invoice Amount (${escapeHtml(items[0]?.finalCurr || "PKR")}):</span><strong style="color: #059669; font-family: monospace;">${formatMoney(totalAmountPkr)}</strong>
+                <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedFinalCurrency || DASH) : escapeHtml(items[0]?.finalCurr || "PKR")}):</span><strong style="color: #059669; font-family: monospace;">${printFinalTotal}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; padding-top: 1px;">
-                <span>${translateHeader(lang, "Payment Method Details")}:</span><strong style="color: #0f172a; max-w: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(form.paymentDaysAndMethodDetails || "N/A")}</strong>
+                <span>${translateHeader(lang, "Payment Method Details")}:</span><strong style="color: #0f172a; max-w: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${printField(form.paymentDaysAndMethodDetails, "N/A")}</strong>
               </div>
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #cbd5e1; padding-left: 16px;">
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Advance % / Ratio")}:</span><strong style="color: #0f172a;">${advancePercentVal}%</strong>
+                <span>${printTermLabel("Advance % / Ratio")}:</span><strong style="color: #0f172a;">${printRatio}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Advance Amount")}:</span><strong style="color: #0f172a; font-family: monospace;">${formatMoney(advanceUsd)} ${escapeHtml(items[0]?.purchCurr || "USD")} / ${formatMoney(advancePkr)} ${escapeHtml(items[0]?.finalCurr || "PKR")}</strong>
+                <span>${printTermLabel("Advance Amount")}:</span><strong style="color: #0f172a; font-family: monospace;">${printPlannedMoney(advanceUsd, advancePkr)}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Advance Payment Date")}:</span><strong style="color: #2563eb; font-family: monospace;">${formatDate(form.advancePaymentDate)}</strong>
+                <span>${printTermLabel("Advance Payment Date")}:</span><strong style="color: #2563eb; font-family: monospace;">${printDate(form.advancePaymentDate)}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 2px;">
-                <span>${translateHeader(lang, "Remaining Balance")}:</span><strong style="color: #ef4444; font-family: monospace;">${formatMoney(remainingUsd)} ${escapeHtml(items[0]?.purchCurr || "USD")} / ${formatMoney(remainingPkr)} ${escapeHtml(items[0]?.finalCurr || "PKR")}</strong>
+                <span>${printTermLabel("Remaining Balance")}:</span><strong style="color: #ef4444; font-family: monospace;">${printPlannedMoney(remainingUsd, remainingPkr)}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; padding-top: 1px;">
-                <span>${translateHeader(lang, "Remaining Due Date")}:</span><strong style="color: #ef4444; font-family: monospace;">${formatDate(form.paymentDate)}</strong>
+                <span>${translateHeader(lang, "Remaining Due Date")}:</span><strong style="color: #ef4444; font-family: monospace;">${printDate(form.paymentDate)}</strong>
               </div>
             </div>
           </div>
@@ -887,7 +1017,7 @@ export function openPurchaseA4ReportWindow(input: {
                 const re = p.roznamcha_entries || {};
                 const adminSn = re.super_admin_serial_number || "—";
                 const ctySn = re.country_serial_number || "—";
-                const user = p.users?.full_name || b.audit?.userName || "Admin";
+                const user = p.users?.full_name || b.audit?.userName || "—";
                 const pDate = p.entry_date || p.created_at;
                 const amtUsd = (Number(p.amount || 0) / Number(p.exchange_rate || 1));
                 const amtLocal = Number(p.amount || 0);

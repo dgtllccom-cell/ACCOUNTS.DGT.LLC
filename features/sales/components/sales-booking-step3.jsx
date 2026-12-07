@@ -1,409 +1,226 @@
 "use client";
-import React, { useState } from "react";
-import { Ship, Globe2, CreditCard, ChevronLeft, ChevronRight } from "lucide-react";
-import { translateHeader } from "@/lib/i18n/table-headers";
-import { Button } from "@/components/ui/button";
-import { SalesBookingGoodsReport } from "./sales-booking-goods-report";
+import React, { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, CreditCard, Ship, Truck } from "lucide-react";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
-import { t } from "@/lib/i18n/ui";
-import { translateOptionLabel } from "@/lib/i18n/option-labels";
+import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
+import {
+  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, sbkInput, sbkTotals, useSbk,
+} from "./sales-booking-shell";
 
-function ShippingOption({ id, label, value, options, onChange, tr }) {
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  const values = [...new Set([...options, value].filter(Boolean))];
-  return (
-    <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-[11px] font-bold">{label}</label>
-      <select id={id} className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-950"
-        value={value || ""} onChange={event => {
-          if (event.target.value === "__new_shipping_option__") {
-            setName("");
-            setAdding(true);
-          } else {
-            setAdding(false);
-            onChange(event.target.value);
-          }
-        }}>
-        <option value="">—</option>
-        {values.map(option => <option key={option} value={option}>{tr(option)}</option>)}
-        <option value="__new_shipping_option__">+ {tr("New")}</option>
-      </select>
-      {adding && (
-        <div className="flex flex-wrap gap-1">
-          <input aria-label={label} value={name} onChange={event => setName(event.target.value)}
-            className="h-8 min-w-0 flex-1 rounded border px-2 text-xs dark:bg-slate-950" />
-          <Button type="button" size="sm" disabled={!name.trim()} onClick={() => {
-            onChange(name.trim());
-            setAdding(false);
-          }}>{tr("Save")}</Button>
-        </div>
-      )}
-    </div>
-  );
+const CURRENCIES = ["AED", "USD", "EUR", "GBP", "PKR", "AFN", "INR", "CNY", "SAR", "IRR"];
+const SHIPPING_LINES = ["MSC", "Maersk", "CMA CGM", "Hapag-Lloyd", "COSCO", "ONE", "Evergreen", "PIL", "Emirates Shipping Line"];
+
+/** Fields Step 3 requires before it can move on (local sales keep their simple form: no route / branch). */
+export function salesBookingStep3Missing(form, isLocalSale = false) {
+  const { sales, final, rate } = getBookingCurrencies(form);
+  const missing = [];
+  if (!form.shippingMode) missing.push("sbk.ship_type");
+  if (!form.loadingDate) missing.push("sbk.loading_date");
+  if (!form.receivedDate) missing.push("sbk.receiving_date");
+  if (!isLocalSale) {
+    if (!form.loadingCountry) missing.push("sbk.loading_country");
+    if (!(form.loadingPort || form.loadingBorder || form.airportName)) missing.push("sbk.loading_port");
+    if (!(form.receivedCountry || form.receivingCountry)) missing.push("sbk.receiving_country");
+    if (!(form.receivedPort || form.receivingPort)) missing.push("sbk.receiving_port");
+    if (!form.destinationBranchName) missing.push("sbk.destination_branch");
+  }
+  if (!form.paymentCondition) missing.push("sbk.payment_condition");
+  if (!form.paymentQtyType) missing.push("sbk.quantity_type");
+  if (!sales) missing.push("sbk.sales_currency");
+  if (!final) missing.push("sbk.final_currency");
+  if (sales && final && !rate.ok) missing.push("sbk.exchange_rate");
+  return missing;
+}
+
+function useDestinationBranches(countryId) {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    if (!countryId) { setList([]); return; }
+    let cancelled = false;
+    fetch(`/api/branch-management/city-branches?countryId=${encodeURIComponent(countryId)}`, { credentials: "same-origin" })
+      .then((r) => r.json()).then((j) => { if (!cancelled) setList(Array.isArray(j?.cityBranches) ? j.cityBranches : []); })
+      .catch(() => { if (!cancelled) setList([]); });
+    return () => { cancelled = true; };
+  }, [countryId]);
+  return list;
 }
 
 export function SalesBookingStep3({
-  form,
-  setForm,
-  goodsEntries = [],
-  setGoodsEntries,
-  lang = "en",
-  onNext,
-  onBack,
-  onEditItem,
-  countries = [],
-  ports = [],
-  isLocalSale = false
+  form, setForm, goodsEntries = [], lang = "en", onNext, onBack, onCurrencyChange,
+  isLocalSale = false, stepHeader, busy = false, currencyReadOnly = false,
 }) {
-  const tr = label => translateHeader(lang, label);
-  const currency = form.salesCurrency || form.currencyType || "AED";
-  const totalAmount = goodsEntries.reduce((sum, item) => sum + Number(item.totalAmount ?? item.finalAmount ?? 0), 0);
-  const advanceAmount = totalAmount * Number(form.advancePercent ?? 10) / 100;
+  const s = useSbk(lang);
+  const [showMissing, setShowMissing] = useState(false);
+  const set = (patch) => setForm((p) => ({ ...p, ...patch }));
+  const change = onCurrencyChange ?? ((key, value) => set({ [key]: value }));
+  const { sales, rate } = getBookingCurrencies(form);
+  const totals = sbkTotals(form, goodsEntries);
+  const salesAmount = totals.salesSingle?.[1] ?? null;
+  const destinations = useDestinationBranches(form.receivedCountryId || "");
+  const missing = salesBookingStep3Missing(form, isLocalSale);
+  const mode = form.shippingMode || "";
+
+  const setAdvancePercent = (value) => {
+    const pct = value === "" ? "" : Number(value);
+    set({ advancePercent: pct, advanceAmount: pct === "" || salesAmount == null ? "" : Math.round(salesAmount * pct) / 100 });
+  };
+  const setAdvanceAmount = (value) => {
+    const amt = value === "" ? "" : Number(value);
+    set({ advanceAmount: amt, advancePercent: amt === "" || !salesAmount ? form.advancePercent ?? "" : Math.round((amt / salesAmount) * 10000) / 100 });
+  };
+  const currencySelect = (id, value, key) => (
+    <select id={id} data-testid={id} value={value || ""} disabled={currencyReadOnly} onChange={(e) => change(key, e.target.value)} className={sbkInput}>
+      <option value="">{s("sbk.select")}</option>
+      {[...new Set([...CURRENCIES, value].filter(Boolean))].map((code) => <option key={code} value={code}>{code}</option>)}
+    </select>
+  );
+  const next = () => {
+    if (missing.length) { setShowMissing(true); return; }
+    onNext?.();
+  };
+
+  const left = (
+    <>
+      <SbkPanelTitle icon={Ship}>{s("sbk.panel_shipping")}</SbkPanelTitle>
+      <SbkSection icon={Truck} tone="indigo">{s("sbk.shipping_info")}</SbkSection>
+      <div className="grid grid-cols-2 gap-2">
+        <SbkField label={s("sbk.ship_type")} required htmlFor="sbk-ship-type">
+          <SbkSelect lang={lang} list="ship" id="sbk-ship-type" testId="sbk-ship-type" value={form.shippingMode} onChange={(v) => set({ shippingMode: v, shipmentType: v })} />
+        </SbkField>
+        <SbkField label={s("sbk.shipping_line")} htmlFor="sbk-shipping-line">
+          <select id="sbk-shipping-line" value={form.shippingLine || ""} onChange={(e) => set({ shippingLine: e.target.value })} className={sbkInput}>
+            <option value="">{s("sbk.select_shipping_line")}</option>
+            {[...new Set([...SHIPPING_LINES, form.shippingLine].filter(Boolean))].map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </SbkField>
+        <SbkField label={s("sbk.loading_date")} required htmlFor="sbk-loading-date">
+          <input id="sbk-loading-date" data-testid="sbk-loading-date" type="date" value={form.loadingDate || ""} onChange={(e) => set({ loadingDate: e.target.value })} className={sbkInput} />
+        </SbkField>
+        <SbkField label={s("sbk.receiving_date")} required htmlFor="sbk-receiving-date">
+          <input id="sbk-receiving-date" data-testid="sbk-receiving-date" type="date" value={form.receivedDate || ""} onChange={(e) => set({ receivedDate: e.target.value })} className={sbkInput} />
+        </SbkField>
+      </div>
+
+      {!isLocalSale && (
+        <>
+          <BookingRouteFields side="loading" testId="sales-booking-loading-route" className="grid grid-cols-2 gap-2"
+            shippingMode={mode || "By Sea"} countryLabel={`${s("sbk.loading_country")} *`}
+            value={{ countryId: form.loadingCountryId || "", countryName: form.loadingCountry || "", locationId: form.loadingLocationId || "",
+              locationName: form.loadingPort || form.airportName || form.loadingBorder || "" }}
+            onChange={(leg) => setForm((p) => {
+              const m = p.shippingMode || "By Sea";
+              return {
+                ...p, loadingCountryId: leg.countryId, loadingCountry: leg.countryName,
+                loadingLocationId: leg.locationId, loadingPort: leg.locationName, loadingLocation: leg.locationName,
+                ...(m === "By Air" ? { airportName: leg.locationName } : {}),
+                ...(m === "By Road" ? { loadingBorder: leg.locationName } : {}),
+              };
+            })} />
+          <BookingRouteFields side="receiving" testId="sales-booking-receiving-route" className="grid grid-cols-2 gap-2"
+            shippingMode={mode || "By Sea"} countryLabel={`${s("sbk.receiving_country")} *`}
+            value={{ countryId: form.receivedCountryId || "", countryName: form.receivedCountry || form.destinationCountry || "",
+              locationId: form.receivedLocationId || "", locationName: form.receivedPort || form.receivingPort || form.destinationPort || "" }}
+            onChange={(leg) => setForm((p) => {
+              const m = p.shippingMode || "By Sea";
+              const countryChanged = (p.receivedCountryId || "") !== (leg.countryId || "");
+              return {
+                ...p, receivedCountryId: leg.countryId, receivedCountry: leg.countryName, receivingCountry: leg.countryName,
+                destinationCountry: leg.countryName,
+                receivedLocationId: leg.locationId, receivedPort: leg.locationName, receivingPort: leg.locationName, receivedPortName: leg.locationName,
+                ...(m === "By Air" ? { destinationAirportName: leg.locationName } : {}),
+                ...(m === "By Road" ? { receivingBorder: leg.locationName } : {}),
+                ...(countryChanged ? { destinationBranchId: "", destinationBranchName: "" } : {}),
+              };
+            })} />
+        </>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        <SbkField label={s("sbk.container_type")} htmlFor="sbk-container-type">
+          <SbkSelect lang={lang} list="ctype" id="sbk-container-type" value={form.containerType} onChange={(v) => set({ containerType: v })} />
+        </SbkField>
+        <SbkField label={s("sbk.container_size")} htmlFor="sbk-container-size">
+          <SbkSelect lang={lang} list="csize" id="sbk-container-size" value={form.containerSize} onChange={(v) => set({ containerSize: v })} />
+        </SbkField>
+      </div>
+      {!isLocalSale && (
+        <SbkField label={s("sbk.destination_branch")} required htmlFor="sbk-destination-branch">
+          <select id="sbk-destination-branch" data-testid="sbk-destination-branch" value={form.destinationBranchId || (form.destinationBranchName ? "__saved__" : "")}
+            onChange={(e) => {
+              const b = destinations.find((x) => x.id === e.target.value);
+              set({ destinationBranchId: b?.id || "", destinationBranchName: b?.name || "" });
+            }} className={sbkInput}>
+            <option value="">{form.receivedCountryId ? s("sbk.select") : s("sbk.pick_receiving_country_first")}</option>
+            {form.destinationBranchName && !destinations.some((b) => b.id === form.destinationBranchId) && (
+              <option value={form.destinationBranchId || "__saved__"}>{form.destinationBranchName}</option>
+            )}
+            {destinations.map((b) => <option key={b.id} value={b.id}>{b.name}{b.code ? ` (${b.code})` : ""}</option>)}
+          </select>
+        </SbkField>
+      )}
+
+      <SbkSection icon={CreditCard} tone="indigo">{s("sbk.payment_info")}</SbkSection>
+      <div className="grid grid-cols-2 gap-2">
+        <SbkField label={s("sbk.payment_condition")} required htmlFor="sbk-payment-condition">
+          <SbkSelect lang={lang} list="cond" id="sbk-payment-condition" testId="sbk-payment-condition" value={form.paymentCondition} onChange={(v) => set({ paymentCondition: v })} />
+        </SbkField>
+        <SbkField label={s("sbk.quantity_type")} required htmlFor="sbk-qty-type">
+          <SbkSelect lang={lang} list="qtytype" id="sbk-qty-type" testId="sbk-qty-type" value={form.paymentQtyType} onChange={(v) => set({ paymentQtyType: v })} />
+        </SbkField>
+        <SbkField label={s("sbk.advance_percent")} htmlFor="sbk-advance-pct">
+          <input id="sbk-advance-pct" data-testid="sbk-advance-pct" type="number" inputMode="decimal" min="0" max="100" step="any" dir="ltr" placeholder="0"
+            value={form.advancePercent ?? ""} onChange={(e) => setAdvancePercent(e.target.value)} className={sbkInput} />
+        </SbkField>
+        <SbkField label={s("sbk.advance_amount")} htmlFor="sbk-advance-amount">
+          <input id="sbk-advance-amount" data-testid="sbk-advance-amount" type="number" inputMode="decimal" min="0" step="any" dir="ltr" placeholder="0.00"
+            value={form.advanceAmount ?? ""} onChange={(e) => setAdvanceAmount(e.target.value)} className={sbkInput} />
+        </SbkField>
+        <SbkField label={s("sbk.advance_date")} htmlFor="sbk-advance-date">
+          <input id="sbk-advance-date" type="date" value={form.advancePaymentDate || ""} onChange={(e) => set({ advancePaymentDate: e.target.value })} className={sbkInput} />
+        </SbkField>
+        <SbkField label={s("sbk.final_payment_date")} htmlFor="sbk-final-date">
+          <input id="sbk-final-date" type="date" value={form.paymentDate || ""} onChange={(e) => set({ paymentDate: e.target.value })} className={sbkInput} />
+        </SbkField>
+        <SbkField label={s("sbk.sales_currency")} required htmlFor="sbk-s3-sales-currency">{currencySelect("sbk-s3-sales-currency", sales, "salesCurrency")}</SbkField>
+        <SbkField label={s("sbk.final_currency")} required htmlFor="sbk-s3-final-currency">{currencySelect("sbk-s3-final-currency", form.secondaryCurrency || "", "secondaryCurrency")}</SbkField>
+      </div>
+      <SbkField label={`${s("sbk.exchange_rate")} (${s("sbk.sales_to_final")})`} required htmlFor="sbk-s3-rate">
+        <div className="flex gap-1.5" dir="ltr">
+          <input id="sbk-s3-rate" type="number" inputMode="decimal" min="0" step="any" placeholder="0.000"
+            value={rate.sameCurrency ? 1 : form.exchangeRate ?? ""} readOnly={currencyReadOnly || rate.sameCurrency}
+            onChange={(e) => change("exchangeRate", e.target.value === "" ? "" : Number(e.target.value))} className={sbkInput} />
+          <select aria-label={s("sbk.rate_operator")} value={form.operator === "/" ? "/" : "*"} disabled={currencyReadOnly || rate.sameCurrency}
+            onChange={(e) => change("operator", e.target.value)} className="h-9 w-16 shrink-0 rounded-lg border border-slate-200 bg-white px-1 text-sm dark:border-slate-700 dark:bg-slate-950">
+            <option value="*">×</option><option value="/">÷</option>
+          </select>
+        </div>
+      </SbkField>
+      <SbkField label={s("sbk.remarks_note")} htmlFor="sbk-payment-remarks">
+        <textarea id="sbk-payment-remarks" rows={2} value={form.paymentRemarks || ""} placeholder={s("sbk.remarks_ph")}
+          onChange={(e) => set({ paymentRemarks: e.target.value })}
+          className="w-full resize-y rounded-lg border border-slate-200 bg-white p-2.5 text-base outline-none focus:border-blue-500 sm:text-xs dark:border-slate-700 dark:bg-slate-950" />
+      </SbkField>
+
+      {showMissing && missing.length > 0 && (
+        <div role="alert" data-testid="sbk-step3-missing" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+          <p className="font-bold">{s("sbk.fill_required")}</p>
+          <p>{missing.map((key) => s(key)).join(" · ")}</p>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={onBack} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />{s("sbk.back")}
+        </button>
+        <button type="button" data-testid="sbk-next" disabled={busy} onClick={next} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-blue-700 text-sm font-semibold text-white shadow hover:bg-blue-800 disabled:opacity-50">
+          {s("sbk.next")}<ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        </button>
+      </div>
+    </>
+  );
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-200">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_minmax(0,2.2fr)] gap-3 items-start">
-        {/* LEFT COLUMN: SHIPPING & PAYMENT DETAILS FORM */}
-        <div className="min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-4">
-          <div className="rounded-lg bg-blue-900 px-3 py-2 text-white">
-            <h3 className="flex items-center gap-2 text-sm font-bold">
-              <Ship className="h-4 w-4" aria-hidden="true" />
-              {tr("Shipping & Payment")}
-            </h3>
-          </div>
-
-          {/* Section 1: Shipping Information */}
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-black text-xs uppercase tracking-wide">
-              <Globe2 className="w-3.5 h-3.5" />
-              <span>{tr("Shipping Information")}</span>
-            </div>
-
-            {/* Shipping Mode * & Shipping Line */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  {t(lang, "purchase.shipping_mode_label", "Shipping Mode")} <span className="text-red-500">*</span>
-                </label>
-                <select
-                  aria-label={t(lang, "purchase.shipping_mode_label", "Shipping Mode")}
-                  value={form.shippingMode || "By Sea"}
-                  onChange={(e) => setForm((p) => ({ ...p, shippingMode: e.target.value, shipmentType: e.target.value }))}
-                  className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                >
-                  {["By Sea", "By Air", "By Road", "By Train"].map(mode => (
-                    <option key={mode} value={mode}>{translateOptionLabel(lang, mode)}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Shipping Line
-                </label>
-                <select
-                  value={form.shippingLine || ""}
-                  onChange={(e) => setForm((p) => ({ ...p, shippingLine: e.target.value }))}
-                  className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                >
-                  <option value="">Select Shipping Line</option>
-                  <option value="MSC Line">MSC Line</option>
-                  <option value="Maersk Line">Maersk Line</option>
-                  <option value="CMA CGM">CMA CGM</option>
-                  <option value="Hapag-Lloyd">Hapag-Lloyd</option>
-                  <option value="Cosco Shipping">Cosco Shipping</option>
-                  <option value="ONE Line">ONE (Ocean Network)</option>
-                  <option value="Evergreen Line">Evergreen Line</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="space-y-1">
-                <label htmlFor="sales-booking-bl-no" className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  {tr("Bill of Lading")} (B/L)
-                </label>
-                <input
-                  id="sales-booking-bl-no"
-                  type="text"
-                  maxLength={120}
-                  dir="ltr"
-                  value={form.blNo ?? form.billOfLadingNo ?? ""}
-                  onChange={event => {
-                    const blNo = event.currentTarget.value;
-                    setForm(previous => ({ ...previous, blNo, billOfLadingNo: blNo }));
-                  }}
-                  className="h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs dark:border-slate-800 dark:bg-slate-950"
-                />
-              </div>
-            </div>
-
-            {/* Local Sales stays a simple local form: no Loading & Receiving, port or border route (owner rule) */}
-            {!isLocalSale && (<>
-            {/* Loading route: country → port / border / airport from the Route & Location Master */}
-            <BookingRouteFields
-              side="loading"
-              testId="sales-booking-loading-route"
-              className="grid grid-cols-2 gap-2.5"
-              shippingMode={form.shippingMode || "By Sea"}
-              value={{
-                countryId: form.loadingCountryId || "",
-                countryName: form.loadingCountry || "",
-                locationId: form.loadingLocationId || "",
-                locationName: form.loadingPort || form.airportName || form.loadingBorder || ""
-              }}
-              onChange={leg => setForm(p => {
-                const mode = p.shippingMode || "By Sea";
-                return {
-                  ...p,
-                  loadingCountryId: leg.countryId, loadingCountry: leg.countryName,
-                  loadingLocationId: leg.locationId, loadingPort: leg.locationName, loadingLocation: leg.locationName,
-                  ...(mode === "By Air" ? { airportName: leg.locationName } : {}),
-                  ...(mode === "By Road" ? { loadingBorder: leg.locationName } : {}),
-                };
-              })}
-            />
-
-            {/* Receiving route */}
-            <BookingRouteFields
-              side="receiving"
-              testId="sales-booking-receiving-route"
-              className="grid grid-cols-2 gap-2.5"
-              shippingMode={form.shippingMode || "By Sea"}
-              value={{
-                countryId: form.receivedCountryId || "",
-                countryName: form.receivedCountry || form.destinationCountry || "",
-                locationId: form.receivedLocationId || "",
-                locationName: form.receivedPort || form.receivingPort || form.destinationPort || ""
-              }}
-              onChange={leg => setForm(p => {
-                const mode = p.shippingMode || "By Sea";
-                return {
-                  ...p,
-                  receivedCountryId: leg.countryId, receivedCountry: leg.countryName, receivingCountry: leg.countryName,
-                  // the destination country follows the receiving country until the user sets it separately
-                  destinationCountry: !p.destinationCountry || p.destinationCountry === (p.receivedCountry || "") ? leg.countryName : p.destinationCountry,
-                  receivedLocationId: leg.locationId, receivedPort: leg.locationName, receivingPort: leg.locationName,
-                  receivedPortName: leg.locationName,
-                  ...(mode === "By Air" ? { destinationAirportName: leg.locationName } : {}),
-                  ...(mode === "By Road" ? { receivingBorder: leg.locationName } : {}),
-                };
-              })}
-            />
-
-            </>)}
-
-            {/* Loading Date & Receiving Date */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <label htmlFor="sales-booking-loading-date" className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  {t(lang, "sales_loading.loading_date", "Loading Date")}
-                </label>
-                <input
-                  id="sales-booking-loading-date"
-                  type="date"
-                  value={form.loadingDate || ""}
-                  onChange={(e) => setForm((p) => ({ ...p, loadingDate: e.target.value }))}
-                  className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="sales-booking-received-date" className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  {t(lang, "plr.receiving_date", "Receiving Date")}
-                </label>
-                <input
-                  id="sales-booking-received-date"
-                  type="date"
-                  value={form.receivedDate || ""}
-                  onChange={(e) => setForm((p) => ({ ...p, receivedDate: e.target.value }))}
-                  className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                />
-              </div>
-            </div>
-
-            {/* Destination Country * & Destination City */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Destination Country <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={form.destinationCountry || "Pakistan"}
-                  onChange={(e) => setForm((p) => ({ ...p, destinationCountry: e.target.value }))}
-                  className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                >
-                  <option value="Pakistan">Pakistan</option>
-                  <option value="United Arab Emirates">United Arab Emirates</option>
-                  <option value="Afghanistan">Afghanistan</option>
-                  <option value="Saudi Arabia">Saudi Arabia</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Destination City
-                </label>
-                <input
-                  type="text"
-                  value={form.destinationCity || "Karachi"}
-                  onChange={(e) => setForm((p) => ({ ...p, destinationCity: e.target.value }))}
-                  placeholder="Select or enter city"
-                  className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <ShippingOption id="sales-booking-loading-type" label={tr("Loading Type")} tr={tr}
-                value={form.loadingType} options={["Container", "Bulk Cargo", "Flatbed Truck"]}
-                onChange={loadingType => setForm(previous => ({ ...previous, loadingType }))} />
-              <ShippingOption id="sales-booking-container-type" label={tr("Container Type")} tr={tr}
-                value={form.containerType || (/^\d+ FT/i.test(form.transportType || "") ? form.transportType : "")}
-                options={["20 FT Dry", "40 FT Dry", "40 FT Reefer"]}
-                onChange={containerType => setForm(previous => ({ ...previous, containerType }))} />
-            </div>
-          </div>
-
-          {/* Section 2: Payment Information */}
-          <div className="space-y-2.5 border-t border-slate-100 dark:border-slate-800 pt-3">
-            <div className="flex items-center gap-2 text-purple-700 dark:text-purple-400 font-black text-xs uppercase tracking-wide">
-              <CreditCard className="w-3.5 h-3.5" />
-              <span>{tr("Payment Information")}</span>
-            </div>
-
-            {/* Payment Type *, Advance Percentage, Advance Amount */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Payment Type <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={form.paymentType || "Cash"}
-                  onChange={(e) => setForm((p) => ({ ...p, paymentType: e.target.value }))}
-                  className="w-full h-8 px-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                >
-                  <option value="Cash">Cash</option>
-                  <option value="Advance Payment">Advance</option>
-                  <option value="Bank Transfer">Bank</option>
-                  <option value="Letter of Credit">LC</option>
-                  <option value="Cheque">Cheque</option>
-                  <option value="Credit">Credit</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Advance %
-                </label>
-                <input
-                  type="number"
-                  value={form.advancePercent ?? 10}
-                  onChange={(e) => setForm((p) => ({ ...p, advancePercent: Number(e.target.value) }))}
-                  className="w-full h-8 px-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-bold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Advance Amount
-                </label>
-                <div className="h-8 px-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg flex items-center font-mono font-bold text-xs text-slate-800 dark:text-slate-200 truncate">
-                  {currency} {advanceAmount.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-              </div>
-            </div>
-
-            {/* Advance Payment Date, Final Payment Date, Currency */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Advance Date
-                </label>
-                <input
-                  type="date"
-                  value={form.advancePaymentDate || ""}
-                  onChange={(e) => setForm((p) => ({ ...p, advancePaymentDate: e.target.value }))}
-                  className="w-full h-8 px-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Final Payment Date
-                </label>
-                <input
-                  type="date"
-                  value={form.paymentDate || ""}
-                  onChange={(e) => setForm((p) => ({ ...p, paymentDate: e.target.value }))}
-                  className="w-full h-8 px-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-semibold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 truncate">
-                  Currency
-                </label>
-                <select
-                  value={currency}
-                  onChange={(e) => setForm((p) => ({ ...p, salesCurrency: e.target.value, customerAccountCurrency: e.target.value }))}
-                  className="w-full h-8 px-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-bold"
-                >
-                  <option value="AED">AED</option>
-                  <option value="USD">USD</option>
-                  <option value="PKR">PKR</option>
-                  <option value="EUR">EUR</option>
-                  <option value="GBP">GBP</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Remarks & Note */}
-            <div className="space-y-1">
-              <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Remarks & Note
-              </label>
-              <textarea
-                rows={2}
-                value={form.remarks || ""}
-                onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))}
-                placeholder="Add any remarks or note here..."
-                className="w-full p-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 font-medium resize-none"
-              />
-            </div>
-          </div>
-
-          {/* Action Buttons: Back & Next */}
-          <div className="flex items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onBack}
-              className="flex-1 h-9 border-slate-300 text-slate-700 dark:text-slate-200 text-xs font-bold"
-            >
-              <ChevronLeft className="w-4 h-4 rtl:rotate-180 mr-1" />
-              {tr("Back")}
-            </Button>
-            <Button
-              type="button"
-              onClick={onNext}
-              className="flex-1 h-9 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md uppercase tracking-wider"
-            >
-              {tr("Next")}
-              <ChevronRight className="w-4 h-4 rtl:rotate-180 ml-1" />
-            </Button>
-          </div>
-        </div>
-
-        <SalesBookingGoodsReport
-          form={form}
-          goodsEntries={goodsEntries}
-          lang={lang}
-          onEdit={onEditItem}
-          onDelete={setGoodsEntries ? index => setGoodsEntries(previous => previous.filter((_, i) => i !== index)) : undefined}
-        />
-      </div>
-    </div>
+    <SbkFrame testId="sbk-step-3" left={left} header={stepHeader}>
+      <SbkRightSide form={form} goodsEntries={goodsEntries} lang={lang} />
+    </SbkFrame>
   );
 }

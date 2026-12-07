@@ -26,6 +26,7 @@ export function VoiceFormFill({
   fieldLabels,
   lang: langProp,
   compact = false,
+  light = false,
 }: {
   context: VoiceContext;
   onApply: (fields: Record<string, string | number | null>, interpretation: VoiceInterpretationResult) => void;
@@ -33,6 +34,8 @@ export function VoiceFormFill({
   fieldLabels?: Record<string, string>;
   lang?: SupportedLanguage;
   compact?: boolean;
+  /** light card for forms that use the light design */
+  light?: boolean;
 }) {
   const s = useErpScreen("voice", langProp);
   const [result, setResult] = useState<VoiceInterpretationResult | null>(null);
@@ -72,7 +75,9 @@ export function VoiceFormFill({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-blue-900/40 bg-gradient-to-r from-[#071329] via-[#0b1d3d] to-[#071329] p-3.5 text-white shadow-md",
+        light
+          ? "rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-100"
+          : "rounded-2xl border border-blue-900/40 bg-gradient-to-r from-[#071329] via-[#0b1d3d] to-[#071329] p-3.5 text-white shadow-md",
         compact ? "text-xs" : "text-sm"
       )}
       dir={s.dir}
@@ -83,14 +88,14 @@ export function VoiceFormFill({
             <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
           </div>
           <div>
-            <span className="font-black text-xs tracking-wide text-white flex items-center gap-1.5">
+            <span className={cn("font-black text-xs tracking-wide flex flex-wrap items-center gap-1.5", !light && "text-white")}>
               <span>{s.t("speak_to_fill", "AI Voice Form Assistant")}</span>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-cyan-500/10 border border-cyan-400/20 text-[11px] font-black text-cyan-300">
+              <span className={cn("inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-0.2 rounded-full border text-[11px] font-black", light ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "bg-cyan-500/10 border-cyan-400/20 text-cyan-300")}>
                 <span className="h-1 w-1 rounded-full bg-cyan-400 animate-pulse" />
                 {s.t("mic_ready", "MIC READY")}
               </span>
             </span>
-            <p className="text-[11px] text-slate-400">
+            <p className={cn("text-[11px]", light ? "text-slate-600 dark:text-slate-300" : "text-slate-400")}>
               {s.t("speak_hint", "Speak amounts, parties, accounts, and references in 5 languages")}
             </p>
           </div>
@@ -106,7 +111,7 @@ export function VoiceFormFill({
       )}
 
       {result && (
-        <div className="mt-3 space-y-2.5 pt-2 border-t border-blue-900/40">
+        <div className={cn("mt-3 space-y-2.5 pt-2 border-t border-blue-900/40", light && "rounded-xl bg-[#0b1d3d] p-2.5 text-white")}>
           {/* original transcript — preserved verbatim */}
           <div className="rounded-xl bg-[#070f21] border border-blue-900/40 p-3">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
