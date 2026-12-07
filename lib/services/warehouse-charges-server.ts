@@ -15,6 +15,9 @@ type Sql = ReturnType<typeof postgres>;
 
 export const WAREHOUSE_INVOICE_TEMPLATE_KEY = "warehouse_charges_invoice";
 
+/** Server-only tables (fixed names; never user input). */
+export const WAREHOUSE_CHARGE_TABLES = ["warehouse_rate_masters", "warehouse_charge_invoices", "document_html_templates"] as const;
+
 /**
  * Ensures the additive Part C/D tables exist before reading or writing.
  * Safe no-op when the 20261270 migration has already been applied.
@@ -72,6 +75,23 @@ export async function ensureWarehouseChargeTables(sql: Sql) {
       updated_at timestamptz NOT NULL DEFAULT now()
     )
   `;
+  // New public tables are granted to Supabase's anon / authenticated API roles by default
+  // (default privileges). These tables are server-only (withLocalPg as the owner), so close the
+  // public API path — same rule as migration 20261271. Idempotent.
+  // Only touches a table that is still open, so normal saves take no ALTER TABLE lock.
+  const open = await sql<{ relname: string }[]>`
+    SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relname = ANY(${[...WAREHOUSE_CHARGE_TABLES]}::text[])
+      AND (NOT c.relrowsecurity
+        OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated')
+          AND has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')))
+  `;
+  for (const { relname } of open) {
+    if (!(WAREHOUSE_CHARGE_TABLES as readonly string[]).includes(relname)) continue;
+    await sql.unsafe(`ALTER TABLE public.${relname} ENABLE ROW LEVEL SECURITY`);
+    const apiRoles = await sql<{ rolname: string }[]>`SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')`;
+    await sql.unsafe(`REVOKE ALL ON public.${relname} FROM ${["PUBLIC", ...apiRoles.map((r) => r.rolname)].join(", ")}`);
+  }
 }
 
 export async function loadWarehouseRateMaster(
