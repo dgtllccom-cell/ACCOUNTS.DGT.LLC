@@ -9,7 +9,7 @@ export function warehouseRegisterSource(sql: Sql) {
   return sql`
     FROM public.warehouses w
     LEFT JOIN LATERAL (
-      SELECT ea.account_number, ea.code, ea.country_id, ea.country_branch_id, ea.city_branch_id
+      SELECT ea.id, ea.name, ea.account_number, ea.code, ea.country_id, ea.country_branch_id, ea.city_branch_id
       FROM (
         SELECT (to_jsonb(w)->>'account_id')::uuid AS account_id, 0 AS priority
         UNION ALL

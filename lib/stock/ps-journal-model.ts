@@ -88,6 +88,21 @@ export interface PsSaleItem {
   brand: string;
   size: string;
   origin: string;
+  warehouseId?: string | null;
+  warehouseName?: string;
+  loadings?: Array<{
+    loadingId: string;
+    loadingNo: string;
+    date: string | null;
+    takenFromPurchaseRef: string;
+    warehouseId: string | null;
+    warehouseName: string;
+    qty: number;
+    grossKg: number;
+    netKg: number;
+    containerNo: string;
+    containers: PsContainerItem[];
+  }>;
   unit: string;
   qty: number;
   grossKg: number;
@@ -253,6 +268,27 @@ export interface PsPurchasedDetailItem {
   netKg: number;
   transferredQty: number;
   adjustedQty: number;
+  warehouseId?: string | null;
+  warehouseName?: string;
+  inTransitQty?: number;
+  notLoaded?: boolean;
+  arrivals?: Array<{
+    chunkId: string;
+    entryRef: string;
+    date: string | null;
+    loadingNo: string;
+    containerNo: string;
+    qty: number;
+    grossKg: number;
+    netKg: number;
+    inTransitQty: number;
+    notLoaded: boolean;
+    warehouseId: string | null;
+    warehouseName: string;
+    containers: PsContainerItem[];
+    soldAllocations: PsPurchasedSoldAllocation[];
+    remainingQty: number;
+  }>;
   soldAllocations: PsPurchasedSoldAllocation[];
   remainingQty: number;
 }
@@ -1164,6 +1200,24 @@ export function buildPsLotDetailView(
     }));
     const chRem = chunkRemainingTotals(ch).qty;
 
+    const arrivalEntry = {
+      chunkId: ch.chunkId,
+      entryRef: ch.entryRef || ch.purchaseBillNo || "—",
+      date: ch.purchaseDate,
+      loadingNo: ch.loadingNo || "",
+      containerNo: ch.containerNo || "—",
+      qty: ch.purchasedQty,
+      grossKg: ch.purchasedGrossKg,
+      netKg: ch.purchasedNetKg,
+      inTransitQty: ch.inTransitQty ?? 0,
+      notLoaded: Boolean(ch.notLoaded),
+      warehouseId: ch.warehouseId ?? null,
+      warehouseName: ch.warehouseName || "—",
+      containers: chContainers.map((c, idx) => ({ ...c, no: idx + 1 })),
+      soldAllocations: chAllocs,
+      remainingQty: chRem,
+    };
+
     const existing = groupedPurchases.get(groupKey);
     if (!existing) {
       const pAccNo = ch.purchaseAccountNo || ch.supplierAccountNo || "—";
@@ -1198,6 +1252,11 @@ export function buildPsLotDetailView(
         netKg: ch.purchasedNetKg,
         transferredQty: ch.transferredQty,
         adjustedQty: ch.adjustedQty,
+        warehouseId: ch.warehouseId ?? null,
+        warehouseName: ch.warehouseName || "—",
+        inTransitQty: ch.inTransitQty ?? 0,
+        notLoaded: Boolean(ch.notLoaded),
+        arrivals: [arrivalEntry],
         soldAllocations: chAllocs,
         remainingQty: chRem,
       });
@@ -1207,7 +1266,10 @@ export function buildPsLotDetailView(
       existing.netKg = q4(existing.netKg + ch.purchasedNetKg);
       existing.transferredQty = q4(existing.transferredQty + ch.transferredQty);
       existing.adjustedQty = q4(existing.adjustedQty + ch.adjustedQty);
+      existing.inTransitQty = q4((existing.inTransitQty ?? 0) + (ch.inTransitQty ?? 0));
+      existing.notLoaded = Boolean(existing.notLoaded && ch.notLoaded);
       existing.remainingQty = q4(existing.remainingQty + chRem);
+      existing.arrivals = [...(existing.arrivals ?? []), arrivalEntry];
       for (const c of chContainers) {
         existing.containers.push({ ...c, no: existing.containers.length + 1 });
       }
@@ -1256,6 +1318,19 @@ export function buildPsLotDetailView(
       const linkedAccNo = s.linkedPurchaseAccountNo || ch.purchaseAccountNo || ch.supplierAccountNo || "";
       const linkedAccName = s.linkedPurchaseAccountName || ch.purchaseAccountName || ch.supplierAccountName || "";
       const linkedSup = s.linkedSupplierName || ch.supplierShipperName || ch.supplierAccountName || "";
+      const loadingItem = {
+        loadingId: s.loadingId || s.id,
+        loadingNo: s.loadingNo || s.salesBillNo,
+        date: s.date,
+        takenFromPurchaseRef: ch.entryRef || linkedNo || "—",
+        warehouseId: ch.warehouseId ?? null,
+        warehouseName: ch.warehouseName || "—",
+        qty: s.qty,
+        grossKg: s.grossKg,
+        netKg: s.netKg,
+        containerNo: s.containerNo || "—",
+        containers: s.containers ? [...s.containers] : [],
+      };
       if (!existing) {
         groupedSales.set(sKey, {
           ...s,
@@ -1264,12 +1339,17 @@ export function buildPsLotDetailView(
           linkedPurchaseAccountNo: linkedAccNo,
           linkedPurchaseAccountName: linkedAccName,
           linkedSupplierName: linkedSup,
+          warehouseId: ch.warehouseId ?? null,
+          warehouseName: ch.warehouseName || "—",
+          loadings: [loadingItem],
           containers: s.containers ? [...s.containers] : [],
         });
       } else {
         existing.qty = q4(existing.qty + s.qty);
         existing.grossKg = q4(existing.grossKg + s.grossKg);
         existing.netKg = q4(existing.netKg + s.netKg);
+        existing.loadings = [...(existing.loadings ?? []), loadingItem];
+        if (s.containers) existing.containers = [...(existing.containers ?? []), ...s.containers];
       }
     }
   }
