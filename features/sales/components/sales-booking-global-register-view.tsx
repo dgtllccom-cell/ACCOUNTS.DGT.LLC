@@ -40,6 +40,8 @@ import { bookingSearchFields, bookingSearchRow } from "@/lib/sales/booking-regis
 import { loadScopedRegister, registerPageParams, type RegisterCursor } from "@/lib/sales/register-pagination";
 import { matchesRegisterSearch } from "@/lib/sales/register-search";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
+import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
+import { downloadBlob, registerCsv, registerExportColumns, registerExportRows, registerXlsx, totalsByCurrency } from "@/lib/sales/sales-register-export";
 // @ts-expect-error JSX view module
 import { SalesBookingTransferReport } from "./sales-booking-transfer-report.jsx";
 // @ts-expect-error JSX view module
@@ -51,6 +53,10 @@ interface SalesBookingGlobalRegisterViewProps {
   initialOrderId?: string | null;
   initialLotId?: string | null;
   initialSource?: string | null;
+  /** Local Sales page path (e.g. /dashboard/sales/local-sales): + New opens `localSalesForm` there. */
+  localSalesPath?: string | null;
+  /** The dedicated Local Sales entry form shown for + New on `localSalesPath`. */
+  localSalesForm?: React.ReactNode;
 }
 
 export function SalesBookingGlobalRegisterView({
@@ -59,6 +65,8 @@ export function SalesBookingGlobalRegisterView({
   initialOrderId = null,
   initialLotId = null,
   initialSource = null,
+  localSalesPath = null,
+  localSalesForm = null,
 }: SalesBookingGlobalRegisterViewProps) {
   const activeLang = useActiveLanguage();
   const lang = propLang || activeLang || "en";
@@ -144,12 +152,18 @@ export function SalesBookingGlobalRegisterView({
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [reportsOpen, setReportsOpen] = useState<boolean>(false);
   const reportsRef = useRef<HTMLDivElement>(null);
+  const [exportOpen, setExportOpen] = useState<boolean>(false);
+  const [exporting, setExporting] = useState<boolean>(false);
+  const exportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       const target = e.target as HTMLElement | null;
       if (reportsRef.current && target && !reportsRef.current.contains(target)) {
         setReportsOpen(false);
+      }
+      if (exportRef.current && target && !exportRef.current.contains(target)) {
+        setExportOpen(false);
       }
       if (!target?.closest("[data-sales-account-popup]")) {
         setActiveAccountPopupId(null);
@@ -414,12 +428,18 @@ export function SalesBookingGlobalRegisterView({
     return s;
   };
 
-  const baseRegisterUrl = isLocalSalesPage
+  // On the dedicated Local Sales page the register and its + New form live at that page's own URL.
+  const useLocalSalesPage = isLocalSalesPage && Boolean(localSalesPath);
+  const baseRegisterUrl = useLocalSalesPage
+    ? String(localSalesPath)
+    : isLocalSalesPage
     ? "/dashboard/sales/new-sales-booking-order?source=local"
     : "/dashboard/sales/new-sales-booking-order";
 
   const openNewEntry = () => {
-    const nextUrl = isLocalSalesPage
+    const nextUrl = useLocalSalesPage
+      ? `${localSalesPath}?mode=new`
+      : isLocalSalesPage
       ? "/dashboard/sales/new-sales-booking-order?source=local&mode=new"
       : "/dashboard/sales/new-sales-booking-order?mode=new";
     setIsFormMode(true);
@@ -492,6 +512,60 @@ export function SalesBookingGlobalRegisterView({
     URL.revokeObjectURL(url);
   };
 
+  // ── Print / PDF / Excel / Download: every filtered record (not just the visible page) ──
+  const registerTitle = isLocalSalesPage ? tr("Local Sales (Global & Country Wise)") : tr("Sales Booking (Global & Country Wise)");
+  const exportFileBase = `${isLocalSalesPage ? "local-sales" : "sales-booking"}-${new Date().toISOString().slice(0, 10)}`;
+  const buildExport = () => {
+    const columns = registerExportColumns(tr);
+    const rows = registerExportRows(sortedRows, isRowTransferred, tr);
+    return { columns, rows };
+  };
+  const printRegisterReport = () => {
+    const { columns, rows } = buildExport();
+    const dates = rows.map((r) => String(r.date)).filter(Boolean).sort();
+    openUniversalPrintReport({
+      title: registerTitle,
+      subtitle: `${tr("Total Records")}: ${rows.length}`,
+      reportType: "register",
+      moduleType: "sales_invoice",
+      orientation: "landscape",
+      lang,
+      scope: {
+        scopeLevel: registerTitle,
+        userName: session?.fullName || "",
+        country: filterCountry !== "all" ? filterCountry : tr("All Countries"),
+        dateRange: dates.length ? `${dates[0]} → ${dates[dates.length - 1]}` : "",
+      },
+      kpis: [
+        { label: tr("Total Bills"), value: rows.length, color: "blue" },
+        ...totalsByCurrency(rows).map((t) => ({ label: `${tr("Total Sales")} (${t.currency})`, value: t.amount, color: "emerald" as const })),
+      ],
+      filters: [
+        ...(searchQuery.trim() ? [{ label: tr("Search Query"), value: searchQuery.trim() }] : []),
+        ...(filterStatus !== "all" ? [{ label: tr("Status"), value: filterStatus === "transferred" ? tr("Transferred") : tr("Awaiting Transfer") }] : []),
+      ],
+      columns,
+      rows,
+      autoPrint: false,
+    } as any);
+  };
+  const exportExcel = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const { columns, rows } = buildExport();
+      const blob = await registerXlsx({ title: registerTitle, sheetName: isLocalSalesPage ? "Local Sales" : "Sales Booking",
+        columns, rows, rtl: isRtl, totalsLabel: tr("Total") });
+      downloadBlob(blob, `${exportFileBase}.xlsx`);
+    } finally {
+      setExporting(false);
+    }
+  };
+  const downloadCsv = () => {
+    const { columns, rows } = buildExport();
+    downloadBlob(new Blob([registerCsv(columns, rows)], { type: "text/csv;charset=utf-8;" }), `${exportFileBase}.csv`);
+  };
+
   const selectedInvoiceRecord = useMemo(() => {
     if (!invoiceRow) return {};
     if (invoiceRow.order_date !== undefined) return invoiceRow;
@@ -551,15 +625,19 @@ export function SalesBookingGlobalRegisterView({
           </div>
         </div>
 
-        <EntryMethodSelector
-          targetModule="sales_orders"
-          domain="business"
-          lang={lang}
-          skipGate={Boolean(idParam) || Boolean(lotParam)}
-          onCancel={exitFormMode}
-        >
-          <SalesOrderWizard session={session} useSalesBookingTransferReport={!isLocalSalesPage} />
-        </EntryMethodSelector>
+        {useLocalSalesPage && localSalesForm && !idParam && !lotParam ? (
+          <div data-testid="local-sales-new-form">{localSalesForm}</div>
+        ) : (
+          <EntryMethodSelector
+            targetModule="sales_orders"
+            domain="business"
+            lang={lang}
+            skipGate={Boolean(idParam) || Boolean(lotParam)}
+            onCancel={exitFormMode}
+          >
+            <SalesOrderWizard session={session} useSalesBookingTransferReport={!isLocalSalesPage} />
+          </EntryMethodSelector>
+        )}
       </div>
     );
   }
@@ -741,6 +819,46 @@ export function SalesBookingGlobalRegisterView({
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           </button>
+
+          {/* Export: Print · PDF · Excel · Download (all filtered records) */}
+          <div className="relative" ref={exportRef}>
+            <button
+              type="button"
+              data-testid="register-export-btn"
+              onClick={() => setExportOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={exportOpen}
+              disabled={loading}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{tr("Export")}</span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+            </button>
+            {exportOpen && (
+              <div role="menu" className="absolute end-0 top-full mt-1.5 z-40 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                {[
+                  { id: "print", label: tr("Print (Full Page)"), icon: <Printer className="h-4 w-4 text-slate-500" />, run: printRegisterReport },
+                  { id: "pdf", label: tr("Export PDF"), icon: <FileText className="h-4 w-4 text-red-500" />, run: printRegisterReport },
+                  { id: "excel", label: tr("Export Excel"), icon: <FileSpreadsheet className="h-4 w-4 text-emerald-600" />, run: exportExcel },
+                  { id: "csv", label: tr("Download CSV"), icon: <Download className="h-4 w-4 text-slate-500" />, run: downloadCsv },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    data-testid={`register-export-${item.id}`}
+                    disabled={item.id === "excel" && exporting}
+                    onClick={() => { setExportOpen(false); void item.run(); }}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* + New Button (Triggers Entry Method Gateway) */}
           <button
