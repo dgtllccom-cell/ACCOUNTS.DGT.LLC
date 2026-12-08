@@ -325,6 +325,8 @@ export type UiKey =
   | "invtpl.default_saved"
   | "invtpl.desc_classic"
   | "invtpl.desc_tax"
+  | "invtpl.desc_damaan"
+  | "invtpl.template_damaan"
   | "invtpl.desc_compact"
   | "invtpl.desc_modern"
   | "invtpl.desc_premium"
@@ -15199,6 +15201,29 @@ export type UiKey =
   | "csd.party_transfer"
   | "csd.party_warehouse"
   | "csd.party_customer"
+  | "sreg.click_new_hint"
+  | "sreg.country_wise_sales"
+  | "sreg.download_csv"
+  | "sreg.entry_bill"
+  | "sreg.loading_register"
+  | "sreg.local_sales_list"
+  | "sreg.local_sales_summary"
+  | "sreg.local_sales_title"
+  | "sreg.new_booking"
+  | "sreg.new_sales_booking"
+  | "sreg.no_local_sales"
+  | "sreg.no_records_yet"
+  | "sreg.no_sales_booking"
+  | "sreg.open_edit"
+  | "sreg.pending_awaiting_transfer"
+  | "sreg.print_full_page"
+  | "sreg.sales_booking_list"
+  | "sreg.sales_booking_title"
+  | "sreg.search_placeholder"
+  | "sreg.serial_information"
+  | "sreg.transfer_failed"
+  | "sreg.view_invoice"
+  | "sreg.weight_kg"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -16085,6 +16110,8 @@ const en: Dict = {
   "invtpl.default_saved": "Default template saved",
   "invtpl.desc_classic": "Traditional bordered table layout",
   "invtpl.desc_tax": "Sales tax invoice: shipper and consignee, cartons, weights, HS code, rate per kg, VAT",
+  "invtpl.desc_damaan": "Owner design: navy title bar, party cards, reference grid and totals card — invoice and packing list",
+  "invtpl.template_damaan": "Damaan A4",
   "invtpl.desc_compact": "Dense, minimal layout for short / single-line invoices",
   "invtpl.desc_modern": "Clean sans-serif design with a single color accent",
   "invtpl.desc_premium": "Elaborate design with extra branding emphasis",
@@ -30011,6 +30038,29 @@ const en: Dict = {
   "pbrep.report_remarks_narration": "Report Remarks / Narration",
   "pbrep.verification_recorded": "Booking verification confirmed.",
   "pbr.info_panels": "Bill & Account Details",
+  "sreg.click_new_hint": "Click the + New button above to create a new bill (Manual, Scan, Draft, or Voice).",
+  "sreg.country_wise_sales": "COUNTRY WISE SALES",
+  "sreg.download_csv": "Download CSV",
+  "sreg.entry_bill": "Entry/Bill",
+  "sreg.loading_register": "Loading sales register...",
+  "sreg.local_sales_list": "LOCAL SALES LIST (ALL COUNTRIES)",
+  "sreg.local_sales_summary": "LOCAL SALES SUMMARY",
+  "sreg.local_sales_title": "Local Sales (Global & Country Wise)",
+  "sreg.new_booking": "New Booking",
+  "sreg.new_sales_booking": "New Sales Booking",
+  "sreg.no_local_sales": "No local sales bills found yet.",
+  "sreg.no_records_yet": "No records yet",
+  "sreg.no_sales_booking": "No sales booking bills found yet.",
+  "sreg.open_edit": "Open / Edit",
+  "sreg.pending_awaiting_transfer": "Pending / Awaiting Transfer",
+  "sreg.print_full_page": "Print (Full Page)",
+  "sreg.sales_booking_list": "SALES BOOKING LIST (ALL COUNTRIES)",
+  "sreg.sales_booking_title": "Sales Booking (Global & Country Wise)",
+  "sreg.search_placeholder": "Search bill #, customer, goods...",
+  "sreg.serial_information": "Serial Information",
+  "sreg.transfer_failed": "Transfer failed.",
+  "sreg.view_invoice": "View Invoice",
+  "sreg.weight_kg": "WEIGHT (KG)",
   "pbk.account_code": "Account Code",
   "pbk.account_name": "Account Name",
   "pbk.add_item": "Add Item to List",
@@ -59438,6 +59488,29 @@ const ur: Dict = {
   "pbrep.report_remarks_narration": "رپورٹ ریمارکس / تشریح",
   "pbrep.verification_recorded": "بکنگ کی تصدیق محفوظ کر لی گئی۔",
   "pbr.info_panels": "بل اور اکاؤنٹ کی تفصیلات",
+  "sreg.click_new_hint": "نیا بل بنانے کے لیے اوپر + نیا بٹن دبائیں (دستی، اسکین، ڈرافٹ یا آواز)۔",
+  "sreg.country_wise_sales": "ملک وار فروخت",
+  "sreg.download_csv": "CSV ڈاؤن لوڈ کریں",
+  "sreg.entry_bill": "اندراج / بل",
+  "sreg.loading_register": "سیلز رجسٹر لوڈ ہو رہا ہے...",
+  "sreg.local_sales_list": "مقامی فروخت کی فہرست (تمام ممالک)",
+  "sreg.local_sales_summary": "مقامی فروخت کا خلاصہ",
+  "sreg.local_sales_title": "مقامی فروخت (عالمی اور ملک وار)",
+  "sreg.new_booking": "نئی بکنگ",
+  "sreg.new_sales_booking": "نئی سیلز بکنگ",
+  "sreg.no_local_sales": "ابھی تک کوئی مقامی فروخت کا بل نہیں ملا۔",
+  "sreg.no_records_yet": "ابھی کوئی ریکارڈ نہیں",
+  "sreg.no_sales_booking": "ابھی تک کوئی سیلز بکنگ کا بل نہیں ملا۔",
+  "sreg.open_edit": "کھولیں / ترمیم",
+  "sreg.pending_awaiting_transfer": "زیر التوا / منتقلی کا انتظار",
+  "sreg.print_full_page": "پرنٹ (مکمل صفحہ)",
+  "sreg.sales_booking_list": "سیلز بکنگ کی فہرست (تمام ممالک)",
+  "sreg.sales_booking_title": "سیلز بکنگ (عالمی اور ملک وار)",
+  "sreg.search_placeholder": "بل نمبر، گاہک، مال تلاش کریں...",
+  "sreg.serial_information": "سیریل کی معلومات",
+  "sreg.transfer_failed": "ٹرانسفر ناکام ہو گیا۔",
+  "sreg.view_invoice": "انوائس دیکھیں",
+  "sreg.weight_kg": "وزن (کلو)",
   "pbk.account_code": "اکاؤنٹ کوڈ",
   "pbk.account_name": "اکاؤنٹ کا نام",
   "pbk.add_item": "آئٹم فہرست میں شامل کریں",
@@ -66020,6 +66093,8 @@ const ur: Dict = {
   "invtpl.default_saved": "ڈیفالٹ ٹیمپلیٹ محفوظ ہو گیا",
   "invtpl.desc_classic": "روایتی بارڈر والا جدولی لے آؤٹ",
   "invtpl.desc_tax": "سیلز ٹیکس انوائس: شپر اور کنسائنی، کارٹن، وزن، HS کوڈ، فی کلو ریٹ، VAT",
+  "invtpl.desc_damaan": "مالک کا ڈیزائن: نیلی سرخی، فریقین کے خانے، حوالہ جات اور کل رقم کا خانہ — انوائس اور پیکنگ لسٹ",
+  "invtpl.template_damaan": "دامان A4",
   "invtpl.desc_compact": "مختصر / ایک سطر والے انوائسز کے لیے سادہ، جامع لے آؤٹ",
   "invtpl.desc_modern": "ایک رنگ کی جھلک کے ساتھ صاف ستھرا جدید ڈیزائن",
   "invtpl.desc_premium": "برانڈنگ پر زیادہ زور کے ساتھ شاندار ڈیزائن",
@@ -88867,6 +88942,29 @@ const ar: Dict = {
   "pbrep.report_remarks_narration": "ملاحظات / شرح التقرير",
   "pbrep.verification_recorded": "تم تأكيد التحقق من الحجز.",
   "pbr.info_panels": "تفاصيل الفاتورة والحساب",
+  "sreg.click_new_hint": "انقر زر + جديد في الأعلى لإنشاء فاتورة جديدة (يدوي أو مسح أو مسودة أو صوت).",
+  "sreg.country_wise_sales": "المبيعات حسب الدولة",
+  "sreg.download_csv": "تنزيل CSV",
+  "sreg.entry_bill": "القيد / الفاتورة",
+  "sreg.loading_register": "جارٍ تحميل سجل المبيعات...",
+  "sreg.local_sales_list": "قائمة المبيعات المحلية (جميع الدول)",
+  "sreg.local_sales_summary": "ملخص المبيعات المحلية",
+  "sreg.local_sales_title": "المبيعات المحلية (عالمي وحسب الدولة)",
+  "sreg.new_booking": "حجز جديد",
+  "sreg.new_sales_booking": "حجز مبيعات جديد",
+  "sreg.no_local_sales": "لم يتم العثور على فواتير مبيعات محلية بعد.",
+  "sreg.no_records_yet": "لا توجد سجلات بعد",
+  "sreg.no_sales_booking": "لم يتم العثور على فواتير حجز مبيعات بعد.",
+  "sreg.open_edit": "فتح / تعديل",
+  "sreg.pending_awaiting_transfer": "معلق / بانتظار التحويل",
+  "sreg.print_full_page": "طباعة (صفحة كاملة)",
+  "sreg.sales_booking_list": "قائمة حجوزات المبيعات (جميع الدول)",
+  "sreg.sales_booking_title": "حجز المبيعات (عالمي وحسب الدولة)",
+  "sreg.search_placeholder": "ابحث برقم الفاتورة أو العميل أو البضاعة...",
+  "sreg.serial_information": "معلومات الرقم التسلسلي",
+  "sreg.transfer_failed": "فشل التحويل.",
+  "sreg.view_invoice": "عرض الفاتورة",
+  "sreg.weight_kg": "الوزن (كغ)",
   "pbk.account_code": "رمز الحساب",
   "pbk.account_name": "اسم الحساب",
   "pbk.add_item": "إضافة الصنف إلى القائمة",
@@ -95500,6 +95598,8 @@ const ar: Dict = {
   "invtpl.default_saved": "تم حفظ القالب الافتراضي",
   "invtpl.desc_classic": "تخطيط جدولي تقليدي بحدود",
   "invtpl.desc_tax": "فاتورة ضريبة المبيعات: الشاحن والمرسل إليه، الكراتين، الأوزان، رمز HS، السعر للكيلو، ضريبة القيمة المضافة",
+  "invtpl.desc_damaan": "تصميم المالك: شريط عنوان كحلي، بطاقات الأطراف، شبكة المراجع وبطاقة الإجماليات — الفاتورة وقائمة التعبئة",
+  "invtpl.template_damaan": "ضمان A4",
   "invtpl.desc_compact": "تخطيط مكثف وبسيط للفواتير القصيرة / ذات السطر الواحد",
   "invtpl.desc_modern": "تصميم أنيق بخط بلا زوائد بلمسة لون واحدة",
   "invtpl.desc_premium": "تصميم فاخر مع تركيز إضافي على الهوية التجارية",
@@ -118346,6 +118446,29 @@ const fa: Dict = {
   "pbrep.report_remarks_narration": "ملاحظات / شرح گزارش",
   "pbrep.verification_recorded": "تأیید رزرو ثبت گردید.",
   "pbr.info_panels": "جزئیات صورتحساب و حساب",
+  "sreg.click_new_hint": "برای ایجاد بل جدید، دکمه + جدید را در بالا بزنید (دستی، اسکن، پیش‌نویس یا صوتی).",
+  "sreg.country_wise_sales": "فروش به تفکیک کشور",
+  "sreg.download_csv": "دانلود CSV",
+  "sreg.entry_bill": "ثبت / بل",
+  "sreg.loading_register": "در حال بارگذاری دفتر فروش...",
+  "sreg.local_sales_list": "فهرست فروش محلی (همه کشورها)",
+  "sreg.local_sales_summary": "خلاصه فروش محلی",
+  "sreg.local_sales_title": "فروش محلی (جهانی و به تفکیک کشور)",
+  "sreg.new_booking": "رزرو جدید",
+  "sreg.new_sales_booking": "رزرو فروش جدید",
+  "sreg.no_local_sales": "هنوز هیچ بل فروش محلی یافت نشد.",
+  "sreg.no_records_yet": "هنوز رکوردی نیست",
+  "sreg.no_sales_booking": "هنوز هیچ بل رزرو فروش یافت نشد.",
+  "sreg.open_edit": "باز کردن / ویرایش",
+  "sreg.pending_awaiting_transfer": "در انتظار / در انتظار انتقال",
+  "sreg.print_full_page": "چاپ (صفحه کامل)",
+  "sreg.sales_booking_list": "فهرست رزرو فروش (همه کشورها)",
+  "sreg.sales_booking_title": "رزرو فروش (جهانی و به تفکیک کشور)",
+  "sreg.search_placeholder": "جستجوی شماره بل، مشتری، کالا...",
+  "sreg.serial_information": "اطلاعات سریال",
+  "sreg.transfer_failed": "انتقال ناموفق بود.",
+  "sreg.view_invoice": "مشاهده فاکتور",
+  "sreg.weight_kg": "وزن (کیلو)",
   "pbk.account_code": "کد حساب",
   "pbk.account_name": "نام حساب",
   "pbk.add_item": "افزودن قلم به فهرست",
@@ -124979,6 +125102,8 @@ const fa: Dict = {
   "invtpl.default_saved": "قالب پیش‌فرض ذخیره شد",
   "invtpl.desc_classic": "چیدمان جدولی سنتی با کادر",
   "invtpl.desc_tax": "صورتحساب مالیات فروش: فرستنده و گیرنده، کارتن، وزن، کد HS، نرخ هر کیلو، مالیات بر ارزش افزوده",
+  "invtpl.desc_damaan": "طرح مالک: نوار عنوان سرمه\u200cای، کارت طرفین، جدول مراجع و کارت جمع کل — فاکتور و لیست بسته\u200cبندی",
+  "invtpl.template_damaan": "دامان A4",
   "invtpl.desc_compact": "چیدمان فشرده و ساده برای فاکتورهای کوتاه / تک‌خطی",
   "invtpl.desc_modern": "طراحی ساده و مدرن با یک رنگ برجسته",
   "invtpl.desc_premium": "طراحی پرکار با تأکید بیشتر بر برند",
@@ -147821,6 +147946,29 @@ const ps: Dict = {
   "pbrep.report_remarks_narration": "د راپور تبصرې / تشریح",
   "pbrep.verification_recorded": "د بکینګ تاییدي خوندي شوه.",
   "pbr.info_panels": "د بل او حساب جزئیات",
+  "sreg.click_new_hint": "د نوي بل جوړولو لپاره پورته + نوی تڼۍ کېکاږئ (لاسي، سکین، مسوده یا غږ).",
+  "sreg.country_wise_sales": "د هېواد له مخې پلور",
+  "sreg.download_csv": "CSV ښکته کړئ",
+  "sreg.entry_bill": "ثبت / بل",
+  "sreg.loading_register": "د پلور ثبت پورته کېږي...",
+  "sreg.local_sales_list": "د سیمه ییز پلور لېست (ټول هېوادونه)",
+  "sreg.local_sales_summary": "د سیمه ییز پلور لنډیز",
+  "sreg.local_sales_title": "سیمه ییز پلور (نړیوال او د هېواد له مخې)",
+  "sreg.new_booking": "نوی بکنګ",
+  "sreg.new_sales_booking": "نوی د پلور بکنګ",
+  "sreg.no_local_sales": "تر اوسه د سیمه ییز پلور هېڅ بل ونه موندل شو.",
+  "sreg.no_records_yet": "تر اوسه هېڅ ریکارډ نشته",
+  "sreg.no_sales_booking": "تر اوسه د پلور بکنګ هېڅ بل ونه موندل شو.",
+  "sreg.open_edit": "پرانیستل / سمون",
+  "sreg.pending_awaiting_transfer": "پاتې / د لېږد په تمه",
+  "sreg.print_full_page": "چاپ (بشپړ مخ)",
+  "sreg.sales_booking_list": "د پلور بکنګ لېست (ټول هېوادونه)",
+  "sreg.sales_booking_title": "د پلور بکنګ (نړیوال او د هېواد له مخې)",
+  "sreg.search_placeholder": "د بل شمېره، پېرودونکی، توکي ولټوئ...",
+  "sreg.serial_information": "د سریال معلومات",
+  "sreg.transfer_failed": "لېږد ناکام شو.",
+  "sreg.view_invoice": "بل وګورئ",
+  "sreg.weight_kg": "وزن (کیلو)",
   "pbk.account_code": "د حساب کوډ",
   "pbk.account_name": "د حساب نوم",
   "pbk.add_item": "توکی لیست ته ورزیات کړئ",
@@ -154454,6 +154602,8 @@ const ps: Dict = {
   "invtpl.default_saved": "ډیفالټ ټمپلیټ خوندي شو",
   "invtpl.desc_classic": "دودیز پوله لرونکی جدول ترتیب",
   "invtpl.desc_tax": "د پلور د مالیې بل: لېږونکی او ترلاسه کوونکی، کارټنونه، وزنونه، HS کوډ، د کیلو نرخ، VAT",
+  "invtpl.desc_damaan": "د مالک ډیزاین: تیاره آبي سرلیک، د اړخونو کارتونه، د حوالو جدول او د ټولو کارت — بل او د بسته بندۍ لېست",
+  "invtpl.template_damaan": "دامان A4",
   "invtpl.desc_compact": "د لنډو / یو-کرښې فاکتورونو لپاره ګڼ، ساده ترتیب",
   "invtpl.desc_modern": "د یو رنګ ټکي سره پاک عصري ډیزاین",
   "invtpl.desc_premium": "د زیات برانډینګ تاکید سره ښکلی ډیزاین",
