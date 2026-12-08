@@ -57,7 +57,7 @@ export function renderDamaanA4Invoice(input: TradeDocumentInput, flags: InvoiceT
         ${d.financialRows.map((r) => `<div class="row"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join("")}
         <div class="grand"><span>${esc(d.grandTotalLabel)}</span><span>${esc(d.grandTotalValue)}</span></div>
       </div>
-    </div>` : (d.notes ? `<div class="words-card"><strong>${esc(tt("tdoc.notes", "Notes / Remarks"))}:</strong> ${esc(d.notes)}</div>` : "");
+    </div>` : (d.notes ? `<div class="words-card" style="flex: none"><strong>${esc(tt("tdoc.notes", "Notes / Remarks"))}:</strong> ${esc(d.notes)}</div>` : "");
 
   const bank = d.showBank && d.bankRows.length ? `<div class="bank">
       <div class="info-title">${esc(tt("tdoc.sec_bank", "Payment / Bank Details"))}</div>

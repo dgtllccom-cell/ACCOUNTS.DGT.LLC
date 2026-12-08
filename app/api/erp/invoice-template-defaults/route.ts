@@ -43,7 +43,7 @@ const saveSchema = z.object({
   scopeType: z.enum(["global", "company", "country", "country_branch", "city_branch"]),
   scopeId: z.string().uuid().optional().nullable(),
   documentType: z.enum(["commercial_invoice", "export_invoice", "packing_list", "proforma_invoice", "contract"]).optional().nullable(),
-  templateId: z.enum(["classic", "modern", "professional", "compact", "premium", "tax_invoice", "damaan_a4"]),
+  templateId: z.enum(["classic", "modern", "professional", "compact", "premium", "tax_invoice", "damaan_a4", "proforma_grid", "ruled_tax", "damaan_classic"]),
   showLogo: z.boolean().optional(),
   showBankDetails: z.boolean().optional(),
   showTerms: z.boolean().optional(),
