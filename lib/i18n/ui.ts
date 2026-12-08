@@ -325,6 +325,8 @@ export type UiKey =
   | "invtpl.default_saved"
   | "invtpl.desc_classic"
   | "invtpl.desc_tax"
+  | "invtpl.desc_damaan"
+  | "invtpl.template_damaan"
   | "invtpl.desc_compact"
   | "invtpl.desc_modern"
   | "invtpl.desc_premium"
@@ -16104,6 +16106,8 @@ const en: Dict = {
   "invtpl.default_saved": "Default template saved",
   "invtpl.desc_classic": "Traditional bordered table layout",
   "invtpl.desc_tax": "Sales tax invoice: shipper and consignee, cartons, weights, HS code, rate per kg, VAT",
+  "invtpl.desc_damaan": "Owner design: navy title bar, party cards, reference grid and totals card — invoice and packing list",
+  "invtpl.template_damaan": "Damaan A4",
   "invtpl.desc_compact": "Dense, minimal layout for short / single-line invoices",
   "invtpl.desc_modern": "Clean sans-serif design with a single color accent",
   "invtpl.desc_premium": "Elaborate design with extra branding emphasis",
@@ -66083,6 +66087,8 @@ const ur: Dict = {
   "invtpl.default_saved": "ڈیفالٹ ٹیمپلیٹ محفوظ ہو گیا",
   "invtpl.desc_classic": "روایتی بارڈر والا جدولی لے آؤٹ",
   "invtpl.desc_tax": "سیلز ٹیکس انوائس: شپر اور کنسائنی، کارٹن، وزن، HS کوڈ، فی کلو ریٹ، VAT",
+  "invtpl.desc_damaan": "مالک کا ڈیزائن: نیلی سرخی، فریقین کے خانے، حوالہ جات اور کل رقم کا خانہ — انوائس اور پیکنگ لسٹ",
+  "invtpl.template_damaan": "دامان A4",
   "invtpl.desc_compact": "مختصر / ایک سطر والے انوائسز کے لیے سادہ، جامع لے آؤٹ",
   "invtpl.desc_modern": "ایک رنگ کی جھلک کے ساتھ صاف ستھرا جدید ڈیزائن",
   "invtpl.desc_premium": "برانڈنگ پر زیادہ زور کے ساتھ شاندار ڈیزائن",
@@ -95584,6 +95590,8 @@ const ar: Dict = {
   "invtpl.default_saved": "تم حفظ القالب الافتراضي",
   "invtpl.desc_classic": "تخطيط جدولي تقليدي بحدود",
   "invtpl.desc_tax": "فاتورة ضريبة المبيعات: الشاحن والمرسل إليه، الكراتين، الأوزان، رمز HS، السعر للكيلو، ضريبة القيمة المضافة",
+  "invtpl.desc_damaan": "تصميم المالك: شريط عنوان كحلي، بطاقات الأطراف، شبكة المراجع وبطاقة الإجماليات — الفاتورة وقائمة التعبئة",
+  "invtpl.template_damaan": "ضمان A4",
   "invtpl.desc_compact": "تخطيط مكثف وبسيط للفواتير القصيرة / ذات السطر الواحد",
   "invtpl.desc_modern": "تصميم أنيق بخط بلا زوائد بلمسة لون واحدة",
   "invtpl.desc_premium": "تصميم فاخر مع تركيز إضافي على الهوية التجارية",
@@ -125084,6 +125092,8 @@ const fa: Dict = {
   "invtpl.default_saved": "قالب پیش‌فرض ذخیره شد",
   "invtpl.desc_classic": "چیدمان جدولی سنتی با کادر",
   "invtpl.desc_tax": "صورتحساب مالیات فروش: فرستنده و گیرنده، کارتن، وزن، کد HS، نرخ هر کیلو، مالیات بر ارزش افزوده",
+  "invtpl.desc_damaan": "طرح مالک: نوار عنوان سرمه\u200cای، کارت طرفین، جدول مراجع و کارت جمع کل — فاکتور و لیست بسته\u200cبندی",
+  "invtpl.template_damaan": "دامان A4",
   "invtpl.desc_compact": "چیدمان فشرده و ساده برای فاکتورهای کوتاه / تک‌خطی",
   "invtpl.desc_modern": "طراحی ساده و مدرن با یک رنگ برجسته",
   "invtpl.desc_premium": "طراحی پرکار با تأکید بیشتر بر برند",
@@ -154580,6 +154590,8 @@ const ps: Dict = {
   "invtpl.default_saved": "ډیفالټ ټمپلیټ خوندي شو",
   "invtpl.desc_classic": "دودیز پوله لرونکی جدول ترتیب",
   "invtpl.desc_tax": "د پلور د مالیې بل: لېږونکی او ترلاسه کوونکی، کارټنونه، وزنونه، HS کوډ، د کیلو نرخ، VAT",
+  "invtpl.desc_damaan": "د مالک ډیزاین: تیاره آبي سرلیک، د اړخونو کارتونه، د حوالو جدول او د ټولو کارت — بل او د بسته بندۍ لېست",
+  "invtpl.template_damaan": "دامان A4",
   "invtpl.desc_compact": "د لنډو / یو-کرښې فاکتورونو لپاره ګڼ، ساده ترتیب",
   "invtpl.desc_modern": "د یو رنګ ټکي سره پاک عصري ډیزاین",
   "invtpl.desc_premium": "د زیات برانډینګ تاکید سره ښکلی ډیزاین",

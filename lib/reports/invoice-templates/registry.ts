@@ -13,6 +13,7 @@ import { renderProfessionalInvoice } from "./professional";
 import { renderCompactInvoice } from "./compact";
 import { renderPremiumInvoice } from "./premium";
 import { renderTaxInvoice } from "./tax-invoice";
+import { renderDamaanA4Invoice } from "./damaan-a4";
 import type { TradeDocType } from "@/lib/reports/trade-documents/types";
 
 const mini = (rects: string, accent: string) =>
@@ -140,6 +141,30 @@ export const INVOICE_TEMPLATES: InvoiceTemplateDefinition[] = [
       "#111827",
     ),
     render: renderTaxInvoice,
+  },
+  {
+    id: "damaan_a4",
+    nameKey: "invtpl.template_damaan",
+    nameFallback: "Damaan A4",
+    descKey: "invtpl.desc_damaan",
+    descFallback: "Owner design: navy title bar, party cards, reference grid and totals card — invoice and packing list",
+    supports: "all",
+    thumbnail: mini(
+      `<rect x="8" y="8" width="16" height="16" rx="3" fill="$A"/>
+       <rect x="28" y="10" width="34" height="5" fill="#1a2230"/>
+       <rect x="70" y="9" width="42" height="7" fill="$A"/>
+       <rect x="8" y="28" width="104" height="2" fill="$A"/>
+       <rect x="8" y="34" width="50" height="18" rx="3" fill="none" stroke="#cbd5e1"/>
+       <rect x="62" y="34" width="50" height="18" rx="3" fill="none" stroke="#cbd5e1"/>
+       <rect x="8" y="56" width="104" height="12" rx="2" fill="none" stroke="#cbd5e1"/>
+       <rect x="8" y="72" width="104" height="8" fill="$A"/>
+       <rect x="8" y="82" width="104" height="7" fill="none" stroke="#e2e8f0"/>
+       <rect x="8" y="94" width="56" height="18" rx="3" fill="none" stroke="#cbd5e1"/>
+       <rect x="68" y="94" width="44" height="18" rx="3" fill="none" stroke="#cbd5e1"/>
+       <rect x="68" y="106" width="44" height="6" fill="$A"/>`,
+      "#0f3d5e",
+    ),
+    render: renderDamaanA4Invoice,
   },
 ];
 
