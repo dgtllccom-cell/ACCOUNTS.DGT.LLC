@@ -62,6 +62,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     if (!(result as any)?.replayed) {
       await writeAuditLog({ action: `goods_transfer_${body.action}`, entityTable: "goods_transfers", entityId: id, before: null, after: { action: body.action, ...(body as object) }, ipAddress: request.headers.get("x-forwarded-for") ?? null });
     }
+    if (body.action === "receive" && result && "transfer" in result) {
+      // A receiving branch is authorized for the destination stock movement,
+      // not for the origin purchase, driver contact, routing notes, or cost data.
+      const transfer = result.transfer;
+      return apiOk({
+        transfer: { id: transfer.id, transfer_no: transfer.transfer_no, status: transfer.status },
+        replayed: "replayed" in result && result.replayed === true,
+      });
+    }
     return apiOk(result);
   } catch (error) {
     return handleApiError(error);

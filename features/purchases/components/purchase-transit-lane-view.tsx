@@ -72,6 +72,7 @@ import {
 import { Th } from "@/components/ui/translated-th";
 import { LanePaymentPreview } from "./lane-payment-preview";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
+import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
 type Row = Record<string, any>;
 type Detail = { load: Row; events: Row[]; expenses: Row[]; canAct: boolean };
@@ -80,10 +81,25 @@ type WarehouseTransferRow = {
   goods_name: string; unit_name: string; quantity: string | number; source_warehouse: string | null;
   destination_warehouse: string | null; status: string; vehicle_no: string | null;
   created_at: string; completed_at: string | null; in_transit_qty: string | number;
+  inbound_pending?: boolean; can_receive?: boolean; receiving_warehouse_id?: string | null; dispatch_date?: string | null;
 };
 const WAREHOUSE_LOG_LABEL: Record<string, string> = {
   en: "Warehouse Transfer History", ur: "گودام ٹرانسفر ہسٹری", ar: "سجل تحويلات المستودع",
   fa: "سابقه انتقال انبار", ps: "د ګودام د لېږد تاریخچه",
+};
+
+const WAREHOUSE_INBOUND_LABEL: Record<string, string> = {
+  en: "Awaiting warehouse receipt", ur: "گودام میں وصولی باقی ہے", ar: "بانتظار استلام المستودع",
+  fa: "در انتظار دریافت انبار", ps: "په ګودام کې د ترلاسه کولو په تمه",
+};
+const writeWarehouseReceipt: WarehouseWrite = async (method, url, body) => {
+  if (method !== "POST") return { ok: false, data: {}, error: "" };
+  try {
+    await apiPost(url, body);
+    return { ok: true, data: {}, error: "" };
+  } catch (error) {
+    return { ok: false, data: {}, error: error instanceof Error ? error.message : String(error) };
+  }
 };
 
 const STATUS_TONE: Record<string, string> = {
@@ -131,6 +147,7 @@ export function PurchaseTransitLaneView({
 
   const [rows, setRows] = useState<Row[]>([]);
   const [warehouseTransfers, setWarehouseTransfers] = useState<WarehouseTransferRow[]>([]);
+  const [receipt, setReceipt] = useState<{ action: WarehouseHistoryAction; bill: string } | null>(null);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [laneStock, setLaneStock] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -497,15 +514,30 @@ export function PurchaseTransitLaneView({
                   <div className="self-center"><bdi>{r.lot_ref}</bdi> · <bdi>{r.goods_name}</bdi><br /><bdi>{Number(r.quantity).toLocaleString(lang)} {r.unit_name}</bdi></div>
                   <div className="self-center"><bdi>{r.source_warehouse ?? "—"}</bdi> → <bdi>{r.destination_warehouse ?? "—"}</bdi><br /><bdi>{r.vehicle_no ?? "—"}</bdi></div>
                   <div className="self-center">
-                    <bdi>{r.status === "received" ? stLabel("arrived") : stLabel(r.status)}</bdi>
+                    <bdi>{r.inbound_pending ? (WAREHOUSE_INBOUND_LABEL[s.lang] ?? WAREHOUSE_INBOUND_LABEL.en)
+                      : r.status === "received" ? stLabel("arrived") : stLabel(r.status)}</bdi>
                     {Number(r.in_transit_qty) > 0 && <bdi> · {Number(r.in_transit_qty).toLocaleString(lang)} {r.unit_name} · {stLabel("in_transit")}</bdi>}
                     <br /><bdi>{(r.completed_at ?? r.created_at).slice(0, 10)}</bdi>
+                    {r.can_receive === true && r.receiving_warehouse_id && <div>
+                      <WarehouseHistoryMenu s={s} canReceive={true} canReverse={false} transfer={{
+                        id: r.id, transfer_no: r.transfer_no, qty: r.quantity, purpose: "dgt_warehouse", status: r.status,
+                        dest_warehouse_id: r.receiving_warehouse_id, dest_warehouse_name: r.destination_warehouse,
+                        transport: { dispatchDate: r.dispatch_date },
+                      }} onOpen={(action) => setReceipt({ action, bill: r.bill_no ?? "" })} />
+                    </div>}
                   </div>
                 </li>
               ))}
             </ul>
           </details>
         )}
+        {receipt && <WarehouseHistoryDialog
+          s={s} action={receipt.action} voucherNo={receipt.bill} write={writeWarehouseReceipt}
+          close={() => setReceipt(null)} onDone={async (message) => {
+            setReceipt(null);
+            setNotice(message);
+            await load();
+          }} />}
         {/* Content Body */}
         {loading ? (
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm dark:border-slate-800 dark:bg-slate-900">

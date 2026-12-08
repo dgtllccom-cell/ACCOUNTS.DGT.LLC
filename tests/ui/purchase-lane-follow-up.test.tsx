@@ -43,3 +43,54 @@ it("opens General Expenses on the selected original bill and loading after one s
  expect(Object.fromEntries(url.searchParams)).toEqual({orderNo:"PO-1",loadingRecordId:"loading-1"});
  expect(state.post).toHaveBeenCalledTimes(1);
 });
+
+const inbound = {
+  id: "22222222-2222-4222-8222-222222222222", purchase_id: null, transfer_no: "GT-RECEIPT-DEST",
+  bill_no: "DEV-LP-48", lot_ref: "LOT-DEV", goods_name: "Walnut", unit_name: "Cartons", quantity: 1000,
+  source_warehouse: "Warehouse A", destination_warehouse: "Warehouse B", status: "in_transit",
+  vehicle_no: "TRUCK-DEV", created_at: "2026-12-02T00:00:00Z", completed_at: null, in_transit_qty: 0,
+  inbound_pending: true, can_receive: true, receiving_warehouse_id: "warehouse-b", dispatch_date: "2026-12-02",
+};
+
+it("confirms an authorized inbound receipt from the journal without a source bill link or a lane write", async () => {
+  let received = false;
+  state.get.mockImplementation(async (url: string) => url.includes("/lane?") ? {
+    rows: [], summary: {}, laneStockQty: 0, warehouseTransfers: [received ? {
+      ...inbound, status: "received", inbound_pending: false, can_receive: false,
+    } : inbound],
+  } : {});
+  state.post.mockImplementation(async () => { received = true; return { received: true, replayed: false }; });
+  render(<PurchaseTransitLaneView />);
+  expect(await screen.findByText("Awaiting warehouse receipt")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /DEV-LP-48/ })).toBeNull();
+  fireEvent.click(screen.getByLabelText("Transfer actions"));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm unloading & receipt" }));
+  expect(screen.queryByRole("button", { name: "Reverse Transfer" })).toBeNull();
+  expect((screen.getByLabelText("Unloading date") as HTMLInputElement).min).toBe("2026-12-02");
+  fireEvent.change(screen.getByLabelText("Unloading date"), { target: { value: "2026-12-03" } });
+  fireEvent.change(screen.getByLabelText("Receipt date"), { target: { value: "2026-12-04" } });
+  fireEvent.change(screen.getByLabelText("Unloading and receipt details"), { target: { value: "All stock verified at destination" } });
+  fireEvent.click(screen.getByLabelText("I confirm the goods were unloaded and physically received at the destination."));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(state.post).toHaveBeenCalledTimes(1));
+  expect(state.post).toHaveBeenCalledWith(`/api/erp/goods-transfers/${inbound.id}`, {
+    action: "receive", rack: "", unloading: {
+      unloadingDate: "2026-12-03", receivedDate: "2026-12-04", details: "All stock verified at destination",
+    },
+  });
+  expect(await screen.findByText("Receipt confirmed. Stock is now at the destination.")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText("Awaiting warehouse receipt")).toBeNull());
+  expect(screen.queryByLabelText("Transfer actions")).toBeNull();
+  expect(state.patch).not.toHaveBeenCalled();
+});
+
+it("gives a receiving read-only user no operational action", async () => {
+  state.get.mockResolvedValue({ rows: [], summary: {}, laneStockQty: 0, warehouseTransfers: [{
+    ...inbound, can_receive: false, receiving_warehouse_id: null, dispatch_date: null,
+  }] });
+  render(<PurchaseTransitLaneView />);
+  expect(await screen.findByText("Awaiting warehouse receipt")).toBeTruthy();
+  expect(screen.queryByLabelText("Transfer actions")).toBeNull();
+  expect(screen.queryByRole("link", { name: /DEV-LP-48/ })).toBeNull();
+  expect(state.post).not.toHaveBeenCalled();
+});
