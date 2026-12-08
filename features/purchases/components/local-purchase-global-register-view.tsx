@@ -32,6 +32,7 @@ import {
   Send,
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
@@ -505,12 +506,12 @@ export function LocalPurchaseGlobalRegisterView({
     const transferBadge = isTransferredToLedger ? (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-950 text-white border border-slate-800 dark:bg-white dark:text-slate-950 dark:border-slate-200 mt-1">
         <svg className="h-2.5 w-2.5 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
-        {tr("lp_register.transferred_badge")}
+        {t(lang, "lp_register.transferred_badge", "TRANSFERRED")}
       </span>
     ) : (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 mt-1">
         <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-        {tr("lp_register.transfer_badge")}
+        {t(lang, "lp_register.transfer_badge", "TRANSFER")}
       </span>
     );
 
@@ -545,7 +546,7 @@ export function LocalPurchaseGlobalRegisterView({
         });
         const acceptData = await acceptRes.json();
         if (!acceptRes.ok || !acceptData.ok) {
-          throw new Error(acceptData.error?.message || tr("lp_register.accept_failed") || "Failed to accept the bill for transfer.");
+          throw new Error(acceptData.error?.message || t(lang, "lp_register.accept_failed", "Failed to accept the bill for transfer."));
         }
       }
       const transferRes = await fetch("/api/erp/purchases/local-purchase/transfer", {
@@ -555,12 +556,12 @@ export function LocalPurchaseGlobalRegisterView({
       });
       const transferData = await transferRes.json();
       if (!transferRes.ok || !transferData.ok) {
-        throw new Error(transferData.error?.message || tr("lp_register.transfer_failed") || "Transfer to ledger failed.");
+        throw new Error(transferData.error?.message || t(lang, "lp_register.transfer_failed", "Transfer to ledger failed."));
       }
       onRefresh?.();
       router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${bill.id}`);
     } catch (err: any) {
-      alert(err?.message || tr("lp_register.transfer_error") || "Transfer failed. Please try again.");
+      alert(err?.message || t(lang, "lp_register.transfer_error", "Transfer failed. Please try again."));
     } finally {
       setTransferringId(null);
     }

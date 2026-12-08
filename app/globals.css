@@ -1131,3 +1131,46 @@ button, a {
 @media print and (max-width: 700px) {
   [data-lp-register-print] [data-lp-bill-table] { zoom: 0.4; }
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Sales Booking global register (features/sales/components/sales-booking-global-register-view.tsx, table[data-sales-global-table]):
+   the table fits the width of its card on every screen — no inner sideways scroll. Layout only: columns, text, colours and actions
+   are the page's own. Wide screens: column headings and long names/codes wrap inside their column. Phones and tablets: each row is
+   shown as a card ("Column: value", the column heading comes from the cell's data-label). Print always uses the real table.
+   ─────────────────────────────────────────────────────────────────────────── */
+@media screen {
+  [data-erp-content] table[data-sales-global-table] { width: 100% !important; min-width: 0 !important; }
+  [data-erp-content] table[data-sales-global-table] > thead > tr > th { white-space: normal !important; overflow-wrap: normal; word-break: normal; min-width: 0 !important; padding-inline: 0.25rem; letter-spacing: 0.01em; }
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td { overflow-wrap: normal; padding-inline: 0.25rem; }
+  /* a long lot code ("LOT-…@warehouse") may wrap inside its own column */
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td.font-mono:not(.whitespace-nowrap) { overflow-wrap: anywhere; }
+  /* the table's own box decides when there is no room for every column (it is narrower with the side menu open) */
+  [data-erp-content] :has(> table[data-sales-global-table]) { container: sales-global-table / inline-size; }
+}
+@container sales-global-table (max-width: 1099.98px) {
+  [data-erp-content] table[data-sales-global-table] { display: block !important; overflow: visible !important; border: 0; }
+  [data-erp-content] table[data-sales-global-table] > thead { display: none; }
+  [data-erp-content] table[data-sales-global-table] > tbody {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 0.625rem; padding: 0.625rem;
+    border-top-width: 0 !important;
+  }
+  [data-erp-content] table[data-sales-global-table] > tbody > tr {
+    display: block; min-width: 0; border: 1px solid hsl(var(--border)) !important; border-radius: 0.75rem; padding: 0.5rem 0.75rem;
+  }
+  /* a cell is "heading | value"; a value of two lines (e.g. number over date) stays stacked in the value column */
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td {
+    display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); column-gap: 0.75rem; align-items: start; width: auto !important; min-width: 0;
+    border: 0 !important; padding: 0.2rem 0 !important; text-align: end !important; white-space: normal !important;
+  }
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td > * { grid-column: 2; min-width: 0; justify-self: end; max-width: 100%; }
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td :is(.font-mono, .inline-flex, .rounded, .rounded-md) { white-space: normal; overflow-wrap: anywhere; }
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td::before {
+    content: attr(data-label); grid-column: 1; grid-row: 1; text-align: start; font-size: max(11px, 0.66rem); font-weight: 700;
+    letter-spacing: 0.04em; text-transform: uppercase; color: hsl(var(--muted-foreground)); padding-top: 0.1rem;
+  }
+  /* a two-line value (number over date, code over name) sits beside its heading, not under it */
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td:has(> :nth-child(2))::before { grid-row: 1 / span 2; }
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td[colspan] { display: block; text-align: center !important; }
+  [data-erp-content] table[data-sales-global-table] > tbody > tr > td[colspan]::before { content: none; }
+  [data-erp-content] table[data-sales-global-table] > tbody > tr:has(> td[colspan]) { grid-column: 1 / -1; border: 0 !important; }
+}
