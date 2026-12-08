@@ -13,6 +13,7 @@ import { PurchaseLoadingPaymentStatement } from "./purchase-loading-payment-stat
 import { useSearchParams } from "next/navigation";
 import { openLoadingRecordsPrintReport } from "@/lib/reports/open-loading-records-print-report";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { LoadingDocumentsButton, LoadingDocumentsDialog, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { Download, FileText, Link2, MoreVertical, Plus, Printer, RefreshCcw, Search, Ship, Building2, ArrowDownLeft, ArrowUpRight, Pencil, Trash2, ChevronDown, ChevronRight, ArrowRightLeft, Route } from "lucide-react";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
@@ -210,6 +211,7 @@ function normalizeAdvanceToPurchaseCurrency(rawAdvance: number, contractPurchase
 
 
 export function LoadDetailsModal({ record, onClose, onSaved }: { record: LoadingRecord; onClose: () => void; onSaved?: () => void }) {
+  const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   const activeLang = useActiveLanguage();
   const tt = buildTt(activeLang);
   const th = (key: string) => translateHeader(activeLang, key);
@@ -2328,6 +2330,21 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                             )}
                             <button onClick={() => handleEditHistory(h)} className="rounded-md border border-slate-200 p-1.5 text-blue-600 hover:border-blue-300 hover:bg-blue-50" title={tt("plr.a_edit_entry", "Edit Entry")}><Pencil className="h-3.5 w-3.5" /></button>
                             <button onClick={() => handleDeleteHistory(h)} disabled={savingNewLoading} className="rounded-md border border-slate-200 p-1.5 text-rose-600 hover:border-rose-300 hover:bg-rose-50 disabled:opacity-50" title={tt("plr.a_delete_entry", "Delete Entry")}><Trash2 className="h-3.5 w-3.5" /></button>
+                            <LoadingDocumentsButton onPick={(docType) => setDocReq({
+                              source: "purchase_order", docType, billId: record.purchase_order_id || null, billNo: h.purchase_order_no || record.purchase_order_no || null,
+                              loading: {
+                                loadingNo: h.report_payload?.loadingNo || h.loading_no || null,
+                                loadingDate: h.report_payload?.loadingDate || h.loaded_at?.slice(0, 10) || null,
+                                quantity: loadedQty || null, netWeight: net || null, grossWeight: gross || null,
+                                blNumber: h.bl_number || h.report_payload?.blNumber || null,
+                                vessel: h.vessel_name || h.report_payload?.vesselName || null,
+                                vehicleNo: h.vehicle_no || null,
+                                containers: [h.container_number || h.report_payload?.containerNumber].filter(Boolean),
+                                containerSize: h.container_type || null,
+                                portOfLoading: h.report_payload?.loadingPort || h.loading_location || null,
+                                portOfDischarge: h.report_payload?.receivingPort || h.receiving_location || null,
+                              },
+                            })} />
                             <button onClick={() => window.open(`/dashboard/purchase/purchase-loading-records/${h.id}?print=true`, "_blank")} className="rounded-md border border-slate-200 p-1.5 text-slate-600 hover:border-slate-300 hover:bg-slate-50" title={tt("plr.a_print", "Print")}><Printer className="h-3.5 w-3.5" /></button>
                           </div>
                         </td>
@@ -2346,6 +2363,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
           </div>
         </div>
       </div>
+      <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
     </div>
   );
 }

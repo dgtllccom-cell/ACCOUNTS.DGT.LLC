@@ -21,6 +21,8 @@ import {
   type LoadContainerDraft, type LoadIssue, type LoadStep1, type SalesTransportMode,
 } from "@/lib/sales/load-details-model";
 import { openBillOfLoading } from "@/lib/reports/open-bill-of-loading";
+import { LoadingDocumentsDialog, type LoadingDocRequest } from "@/components/invoices/loading-documents";
+import { LOADING_DOCUMENTS, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { PS_TRANSFER_DESTINATIONS, RESPONSIBILITIES, isModuleDestination, transferProblems, type TransferRequest, type TransferType } from "@/lib/purchases/lane-rules";
 
 type Order = LoadingOrder & { readiness?: string; canLoad?: boolean };
@@ -76,6 +78,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
   const [pin, setPin] = useState<"dr" | "cr" | null>(null);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [transferFor, setTransferFor] = useState<LoadingRecord | null>(null);
+  const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   const [destinationLink, setDestinationLink] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -452,6 +455,9 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                       { label: tt("edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5" />, disabled: !canManage || Boolean(r.lane?.transferDestination), title: r.lane?.transferDestination ? tt("transferred_lock", "Already transferred — edit and delete are closed") : !canManage ? tt("no_permission", "You do not have permission") : undefined, onSelect: () => startEdit(r) },
                       { label: tt("new_copy", "New loading (copy shipping)"), icon: <Copy className="h-3.5 w-3.5" />, disabled: !canLoad || totals.remaining <= 1e-8, onSelect: () => startNewLoading(r) },
                       { label: tt("delete", "Delete"), icon: <Trash2 className="h-3.5 w-3.5 text-rose-600" />, disabled: !canManage || Boolean(r.lane?.transferDestination), danger: true, onSelect: () => setConfirmDelete(r) },
+                      // Loading documents (owner 08-Dec-2026): this loading only, in the Invoice Templates layout
+                      ...LOADING_DOCUMENTS.map((d) => ({ label: t(lang, d.labelKey as never), icon: <FileText className="h-3.5 w-3.5 text-indigo-600" />, title: t(lang, "ldoc.menu", "Loading Documents"),
+                        onSelect: () => setDocReq({ source: "sales_order", docType: d.docType, billId: order.id, billNo: order.bookingNo, loading: salesLoadingOverride(r) }) })),
                     ]} /></td>
                   </tr>;
                 })}
@@ -478,6 +484,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
             <button type="button" data-testid="sld-confirm-delete" disabled={saving} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50" onClick={() => void doDelete(confirmDelete)}><Trash2 className="h-3.5 w-3.5" />{tt("delete", "Delete")}</button></div>
         </Modal>
       )}
+      <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
       {transferFor && <TransferDialog record={transferFor} order={order} unit={unit} tt={tt} lang={lang} dir={dir} onClose={() => setTransferFor(null)}
         onDone={async (dest, link) => { setTransferFor(null); setDestinationLink(link); setNotice(tt("transfer_done", "Loading {no} transferred to {dest}", { no: loadingNo(transferFor.entry_no), dest: destinationLabel(dest, lang) })); await onChanged(); }} />}
       {notifyOpen && <NotifyPartyModal orderId={order.id} tt={tt} dir={dir} existing={bill?.notify ?? []} onClose={() => setNotifyOpen(false)}
