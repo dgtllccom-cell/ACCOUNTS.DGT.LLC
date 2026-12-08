@@ -11,7 +11,9 @@ import {
   Package,
   Plus,
   Printer,
+  Send,
 } from "lucide-react";
+import { laneReportHref, sendLoadedToJournal } from "@/lib/purchases/lane-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Th } from "@/components/ui/translated-th";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
@@ -135,6 +137,21 @@ export function LocalSalesLoadingQueueView({
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
+  const [journalBusy, setJournalBusy] = useState<string | null>(null);
+  const [journalError, setJournalError] = useState("");
+  // After loading: every saved loading of this bill goes to the P/S General Transfer Journal (one row per loading, never twice).
+  const sendToJournal = async (orderId: string, recordIds: string[]) => {
+    setJournalError("");
+    setJournalBusy(orderId);
+    try {
+      const laneIds = await sendLoadedToJournal({ salesLoadingRecordIds: recordIds });
+      window.location.assign(laneReportHref({ laneIds, action: "transfer", source: "local_sales" }));
+    } catch (e) {
+      setJournalError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setJournalBusy(null);
+    }
+  };
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -383,6 +400,9 @@ export function LocalSalesLoadingQueueView({
       data-testid="sales-loading-dashboard"
       className="min-h-screen space-y-5 bg-slate-50/50 p-4 text-slate-900 sm:p-6 dark:bg-slate-950 dark:text-slate-100"
     >
+      {journalError && (
+        <div role="alert" data-testid="ls-journal-error" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{journalError}</div>
+      )}
       {notice && (
         <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
           {tt("sales_loading.saved", "Sales Loading saved")}
@@ -894,6 +914,20 @@ export function LocalSalesLoadingQueueView({
                                     >
                                       <Printer className="h-3.5 w-3.5 text-slate-500" />
                                       <span>{th("Print")}</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      data-testid="ls-send-to-journal"
+                                      disabled={records.length === 0 || journalBusy === order.id}
+                                      onClick={() => {
+                                        setOpenRowMenuId(null);
+                                        void sendToJournal(order.id, records.map((r) => r.id));
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-40 dark:hover:bg-indigo-950/40"
+                                    >
+                                      <Send className="h-3.5 w-3.5 text-indigo-600" />
+                                      <span>{tt("plane.send_to_journal", "Transfer to P/S Journal")}</span>
                                     </button>
 
                                     {records.length > 0 && (

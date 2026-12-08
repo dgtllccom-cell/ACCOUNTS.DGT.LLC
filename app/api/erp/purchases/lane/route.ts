@@ -3,14 +3,16 @@ export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
-import { authorizeLogistics } from "@/lib/api/scope-middleware";
+import { authorizeApiScope, authorizeLogistics, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
+import { ApiClientError } from "@/lib/api/response";
+import { documentScope } from "@/lib/sales/loading-sql";
 import { writeAuditLog } from "@/lib/api/supabase";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { TRANSFER_TYPES } from "@/lib/purchases/lane-rules";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import {
-  ensureLaneSchema, ensureLaneFromLoadingRecord, ensureLaneFromLocalPurchase, ensureLaneFromSalesOrder, ensureLaneFromLocalSale,
+  ensureLaneSchema, ensureLaneFromLoadingRecord, ensureLaneFromLocalPurchase, ensureLaneFromSalesOrder, ensureLaneFromLocalSale, ensureLaneFromSalesLoadingRecord,
   laneStatesForLoadingRecords, listLaneLoads, transferFromSources, transferLoads,
 } from "@/lib/services/purchase-lane-service";
 
@@ -56,6 +58,8 @@ const transferSchema = z.object({
 });
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ensure"), loadingRecordId: uuid.optional(), localPurchaseId: uuid.optional(), salesOrderId: uuid.optional() }),
+  // "Send to P/S Journal" from the Local Purchase / Local Sales loading screens: only a LOADED bill in the caller's scope.
+  z.object({ action: z.literal("send_loaded"), localPurchaseId: uuid.optional(), salesLoadingRecordIds: z.array(uuid).min(1).max(100).optional() }),
   z.object({ action: z.literal("transfer"), ids: z.array(uuid).min(1).max(200), transfer: transferSchema }),
   // Transfer from a bill that has no lane record yet: the server creates the lane record and applies the payment rule.
   z.object({
@@ -82,6 +86,37 @@ export async function POST(request: NextRequest) {
         return null;
       });
       return apiOk({ lane: out });
+    }
+    if (body.action === "send_loaded") {
+      const lanes: Array<{ id: string; created: boolean }> = await withLocalPg(async (sql) => sql.begin(async (tx) => {
+        await ensureLaneSchema(tx);
+        const scope = sessionSqlScope(session);
+        const out: Array<{ id: string; created: boolean }> = [];
+        if (body.localPurchaseId) {
+          authorizeApiScope(session, { resource: "purchases", action: "update" });
+          // A Local Purchase enters the journal only after at least one loading entry was saved.
+          const [lp] = await tx`
+            select lp.id from public.local_purchases lp
+            where lp.id = ${body.localPurchaseId}::uuid and lp.deleted_at is null and (${sqlScopeCondition(tx, scope, "lp")})
+              and (jsonb_array_length(coalesce(lp.loading_details->'entries', '[]'::jsonb)) > 0 or lp.loading_status in ('partial', 'completed'))`;
+          if (!lp) throw new ApiClientError("This Local Purchase is not loaded yet (or is not in your scope), so it cannot be sent to the P/S General Transfer Journal.", { status: 409, code: "NOT_LOADED" });
+          const r = await ensureLaneFromLocalPurchase(tx, lp.id, session);
+          if (r) out.push(r);
+        }
+        if (body.salesLoadingRecordIds?.length) {
+          authorizeApiScope(session, { resource: "sales", action: "update" });
+          const recs = await tx`
+            select l.id from public.sales_loading_records l join public.sales_orders o on o.id = l.sales_order_id
+            where l.id = any(${body.salesLoadingRecordIds}::uuid[]) and o.deleted_at is null
+              and (${sqlScopeCondition(tx, scope, "o")}) and (${documentScope(tx, "local")})`;
+          if (recs.length !== new Set(body.salesLoadingRecordIds).size) throw new ApiClientError("One or more Local Sales loadings were not found in your scope, so nothing was sent.", { status: 404, code: "LOADING_NOT_FOUND" });
+          for (const rec of recs) { const r = await ensureLaneFromSalesLoadingRecord(tx, rec.id, session); if (r) out.push(r); }
+        }
+        if (!out.length) throw new ApiClientError("Choose a loaded bill to send.", { status: 422, code: "NO_LOADS" });
+        return out;
+      })) ?? [];
+      await writeAuditLog({ action: "update", entityTable: "purchase_lane_loads", entityId: lanes[0]?.id ?? null, before: null, after: { sendLoaded: { localPurchaseId: body.localPurchaseId ?? null, salesLoadingRecordIds: body.salesLoadingRecordIds ?? [] }, laneIds: lanes.map((l) => l.id) }, ipAddress: request.headers.get("x-forwarded-for") ?? null });
+      return apiOk({ lanes });
     }
     if (body.action === "transfer_sources") {
       const results = await transferFromSources(session, body.sources, body.transfer as never);

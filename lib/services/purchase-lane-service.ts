@@ -10,6 +10,7 @@ import {
 import { stockInToWarehouse } from "@/lib/services/purchase-warehouse-stock";
 import { resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
 import { verifiedPaid } from "@/lib/purchases/loaded-payable";
+import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
 
 /**
  * Purchase Transit & Lane service.
@@ -303,13 +304,17 @@ export async function ensureLaneFromLocalPurchase(sql: Sql, localPurchaseId: str
       lp.truck_no,
       coalesce(lp.truck_no, lp.loading_details->'entries'->0->>'truckNo'),
       coalesce(lp.driver_name, lp.loading_details->'entries'->0->>'driverName'),
-      coalesce(lp.driver_phone, lp.loading_details->'entries'->0->>'driverPhone'),
+      coalesce(lp.driver_phone, lp.loading_details->'entries'->0->>'driverPhone', lp.loading_details->'entries'->0->>'driverMobile'),
       coalesce(lp.loading_date, lp.created_at::date),
-      coalesce(lp.numbers, (lp.loading_details->'entries'->0->>'loadedQuantity')::numeric, 0),
-      lp.quantity_name, lp.total_gross_weight, lp.net_weight,
+      -- what was actually LOADED (sum of the saved loading entries); the booked quantity only for older bills without entries
+      coalesce(nullif((select sum(nullif(e->>'loadedQuantity', '')::numeric) from jsonb_array_elements(coalesce(lp.loading_details->'entries', '[]'::jsonb)) e), 0), lp.numbers, 0),
+      lp.quantity_name,
+      coalesce(nullif((select sum(nullif(e->>'grossWeight', '')::numeric) from jsonb_array_elements(coalesce(lp.loading_details->'entries', '[]'::jsonb)) e), 0), lp.total_gross_weight),
+      coalesce(nullif((select sum(nullif(e->>'netWeight', '')::numeric) from jsonb_array_elements(coalesce(lp.loading_details->'entries', '[]'::jsonb)) e), 0), lp.net_weight),
       'Local Yard', coalesce(lp.warehouse_name, 'Local Warehouse'),
       lp.shipping_mode, 'loaded', lp.warehouse_name, 'branch',
-      lp.country_id, lp.country_branch_id, lp.city_branch_id, coalesce(lp.numbers, 0),
+      lp.country_id, lp.country_branch_id, lp.city_branch_id,
+      coalesce(nullif((select sum(nullif(e->>'loadedQuantity', '')::numeric) from jsonb_array_elements(coalesce(lp.loading_details->'entries', '[]'::jsonb)) e), 0), lp.numbers, 0),
       lp.country_id, lp.country_branch_id, lp.city_branch_id, ${session.userId}::uuid
     from public.local_purchases lp
     where lp.id = ${localPurchaseId}::uuid and lp.deleted_at is null
@@ -970,7 +975,9 @@ export async function ensureLaneFromSalesLoadingRecord(sql: Sql, recordId: strin
       owner_country_id, owner_country_branch_id, owner_city_branch_id, lane_stock_qty,
       country_id, country_branch_id, city_branch_id, created_by)
     select
-      'sales_booking', slr.id, so.id, so.sales_order_no, 'LE-' || lpad(slr.entry_no::text, 6, '0'),
+      -- Local Sales loadings use the same loading table; their lane source is 'local_sales' (owner 09-Dec-2026).
+      case when ${sqlLocalSalesSource(sql, sql`so.form_data`)} then 'local_sales' else 'sales_booking' end,
+      slr.id, so.id, so.sales_order_no, 'LE-' || lpad(slr.entry_no::text, 6, '0'),
       coalesce(so.customer_name, so.form_data->'form'->>'salesAccountName'),
       (select string_agg(distinct nullif(g->>'goods', ''), ', ') from jsonb_array_elements(slr.goods) g),
       nullif(slr.details->>'bl', ''), slr.container_number, slr.container_type, slr.loading_date,
@@ -996,9 +1003,9 @@ export async function ensureLaneFromSalesLoadingRecord(sql: Sql, recordId: strin
       container_number = excluded.container_number, container_type = excluded.container_type, bl_number = excluded.bl_number,
       gross_weight = excluded.gross_weight, tare_weight = excluded.tare_weight, net_weight = excluded.net_weight,
       origin_text = excluded.origin_text, destination_text = excluded.destination_text, loading_date = excluded.loading_date, updated_at = now()
-    returning id, (xmax = 0) as created`;
+    returning id, source_type, (xmax = 0) as created`;
   if (!rows[0]) return null;
-  if (rows[0].created) await addEvent(sql, { id: rows[0].id }, { type: "loaded", to: "loaded", detail: { source: "sales_booking", salesLoadingRecordId: recordId } }, session);
+  if (rows[0].created) await addEvent(sql, { id: rows[0].id }, { type: "loaded", to: "loaded", detail: { source: rows[0].source_type, salesLoadingRecordId: recordId } }, session);
   return { id: rows[0].id, created: Boolean(rows[0].created) };
 }
 
@@ -1026,7 +1033,7 @@ export async function laneStatesForSalesLoadingRecords(sql: Sql, recordIds: stri
         (select cb.name from public.city_branches cb where cb.id = l.owner_city_branch_id),
         (select b.name from public.country_branches b where b.id = l.owner_country_branch_id)) as assigned_to
     from public.purchase_lane_loads l
-    where l.deleted_at is null and l.source_type = 'sales_booking' and l.source_id = any(${recordIds}::uuid[])`;
+    where l.deleted_at is null and l.source_type in ('sales_booking', 'local_sales') and l.source_id = any(${recordIds}::uuid[])`;
   const out: Record<string, { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null }> = {};
   for (const r of rows) out[String(r.source_id)] = { laneId: String(r.id), laneStatus: String(r.lane_status), transferDestination: r.transfer_destination ?? null, assignedTo: r.assigned_to ?? null };
   return out;

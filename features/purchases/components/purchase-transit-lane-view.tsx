@@ -75,6 +75,23 @@ import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 
 type Row = Record<string, any>;
 type Detail = { load: Row; events: Row[]; expenses: Row[]; canAct: boolean };
+/** The bill's payment option and amounts as the existing payment calculations give them (read-only). */
+type PayInfo = { condition: string; advancePercent: number; currency: string; billTotal: number; totalPaid: number | null; outstanding: number | null; loadingValues: Record<string, number> };
+/** One payment lookup per bill: Purchase Booking by order no., the other types by their own bill no. */
+const payKey = (r: Row): string => (r.purchase_ref_no ? `${r.source_type === "purchase_booking" ? "pb" : r.source_type}:${r.purchase_ref_no}` : "");
+const money2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function PayLines({ p, sourceId, T }: { p?: PayInfo; sourceId?: string; T: (k: string, fb: string) => string }) {
+  if (!p) return null;
+  const loadValue = sourceId ? p.loadingValues[String(sourceId)] : undefined;
+  return (
+    <div className="mt-1 space-y-0.5 text-[10px] font-semibold normal-case leading-tight text-slate-500 dark:text-slate-400" data-testid="lane-pay-info">
+      {p.condition && <div className="font-black text-slate-700 dark:text-slate-200" dir="auto">{p.condition}{p.advancePercent > 0 ? ` · ${T("pay_advance", "Advance")} ${p.advancePercent}%` : ""}</div>}
+      <div dir="ltr" className="tabular-nums">{T("pay_total", "Total")}: {money2(loadValue ?? p.billTotal)} {p.currency}</div>
+      {p.totalPaid != null && <div dir="ltr" className="tabular-nums">{T("pay_paid", "Paid")}: {money2(p.totalPaid)}</div>}
+      {p.outstanding != null && <div dir="ltr" className={`tabular-nums ${p.outstanding > 0.005 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>{T("pay_balance", "Balance")}: {money2(p.outstanding)}</div>}
+    </div>
+  );
+}
 
 const STATUS_TONE: Record<string, string> = {
   loaded: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
@@ -135,6 +152,57 @@ export function PurchaseTransitLaneView({
   const [transferTargetLoads, setTransferTargetLoads] = useState<Row[] | null>(null);
   const [historyLoad, setHistoryLoad] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
+  const [payInfo, setPayInfo] = useState<Record<string, PayInfo>>({});
+
+  // Each row carries its bill's payment option and the amounts from the SAME calculations the transfer review uses
+  // (Purchase Booking: Remaining-Due / buildBillPayment; the other 3 types: the lane settlement preview). Read-only.
+  useEffect(() => {
+    let active = true;
+    const urls = new Map<string, string>();
+    for (const r of rows) {
+      const k = payKey(r);
+      if (!k || urls.has(k)) continue;
+      urls.set(k, r.source_type === "purchase_booking"
+        ? `/api/erp/purchases/remaining-due?orderNo=${encodeURIComponent(r.purchase_ref_no)}&includeSettled=1&lang=${s.lang}`
+        : `/api/erp/purchases/lane/${encodeURIComponent(r.id)}/payment-preview?lang=${s.lang}`);
+    }
+    void (async () => {
+      const out: Record<string, PayInfo> = {};
+      const list = [...urls];
+      for (let i = 0; i < list.length; i += 6) {
+        await Promise.all(list.slice(i, i + 6).map(async ([k, url]) => {
+          try {
+            const d = await apiGet<{ bills: Row[] }>(url);
+            const ref = k.slice(k.indexOf(":") + 1);
+            const b = (d.bills ?? []).find((x) => x.billNo === ref) ?? (d.bills ?? [])[0];
+            if (!b) return;
+            const values: Record<string, number> = {};
+            for (const l of (b.loadings ?? []) as Row[]) if (l?.id != null && Number.isFinite(Number(l.value))) values[String(l.id)] = Number(l.value);
+            out[k] = {
+              condition: String(b.condition ?? ""), advancePercent: Number(b.advancePercent) || 0, currency: String(b.currency ?? ""),
+              billTotal: Number(b.billTotal) || 0, totalPaid: b.totalPaid == null ? null : Number(b.totalPaid),
+              outstanding: b.outstanding == null ? null : Number(b.outstanding), loadingValues: values,
+            };
+          } catch { /* the row keeps its status badge; payment details need purchase/sales read rights */ }
+        }));
+      }
+      if (active) setPayInfo(out);
+    })();
+    return () => { active = false; };
+  }, [rows, s.lang]);
+
+  const cards = useMemo(() => {
+    const qty = (list: Row[]) => list.reduce((a, r) => a + (Number(r.loaded_quantity) || 0), 0);
+    const bySource: Record<string, number> = {};
+    for (const r of rows) bySource[r.source_type] = (bySource[r.source_type] ?? 0) + 1;
+    const awaiting = rows.filter((r) => r.lane_status !== "completed" && !r.transfer_destination);
+    const onward = rows.filter((r) => Boolean(r.transfer_destination) || r.lane_status === "completed");
+    return {
+      total: rows.length, totalQty: qty(rows), bySource,
+      awaiting: awaiting.length, awaitingQty: qty(awaiting),
+      onward: onward.length, onwardQty: qty(onward), completed: rows.filter((r) => r.lane_status === "completed").length,
+    };
+  }, [rows]);
 
   // Deep links from other modules: ?po=<id>&laneIds=a,b&action=transfer&focus=<id>
   const [deep] = useState(() => {
@@ -293,7 +361,7 @@ export function PurchaseTransitLaneView({
       className="min-h-screen bg-slate-50 pb-16 text-slate-900 dark:bg-slate-950 dark:text-slate-50"
       data-testid="plane-general-transfer"
     >
-      <div className="mx-auto max-w-[1550px] space-y-3 px-3 py-4 sm:px-6">
+      <div className="w-full space-y-3 px-1 py-4 sm:px-2">
         {/* Header */}
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-3 dark:border-slate-800">
           <div>
@@ -337,6 +405,32 @@ export function PurchaseTransitLaneView({
             </button>
           </div>
         </header>
+
+        {/* Summary cards: real totals of the loads listed below (owner 09-Dec-2026) */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="lane-cards-summary" title={T("card_note", "Real totals of the loads listed below")}>
+          <div className="rounded-xl border border-blue-200 bg-white p-3 shadow-sm dark:border-blue-900 dark:bg-slate-900" data-testid="lane-card-total">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">{T("card_in_journal", "Loads in journal")}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.total.toLocaleString()}</p>
+            <p className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
+              {(["purchase_booking", "local_purchase", "sales_booking", "local_sales"] as const).map((k) => (
+                <span key={k}>{billTypeLabel(k)}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.bySource[k] ?? 0}</b></span>
+              ))}
+            </p>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-white p-3 shadow-sm dark:border-amber-900 dark:bg-slate-900" data-testid="lane-card-awaiting">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">{T("card_awaiting", "Awaiting onward transfer")}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.awaiting.toLocaleString()}</p>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{T("card_qty", "Quantity")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.awaitingQty.toLocaleString()}</b></p>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-white p-3 shadow-sm dark:border-emerald-900 dark:bg-slate-900" data-testid="lane-card-onward">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{T("card_transferred", "Transferred onward")}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.onward.toLocaleString()}</p>
+            <p className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>{T("card_qty", "Quantity")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.onwardQty.toLocaleString()}</b></span>
+              <span>{T("card_completed", "Completed")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.completed}</b></span>
+            </p>
+          </div>
+        </div>
 
         {/* Status Chips */}
         <div className="flex flex-wrap gap-1.5" data-testid="lane-chips">
@@ -481,8 +575,8 @@ export function PurchaseTransitLaneView({
         ) : (
           <>
             {/* Main Table */}
-            <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900">
-              <table className="w-full min-w-[1500px] text-start text-xs" data-testid="lane-table">
+            <div className="hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900">
+              <table className="w-full text-start text-xs" data-testid="lane-table" data-lane-table>
                 <thead className="border-b border-slate-200/80 bg-slate-50 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
                   <tr>
                     <Th className="p-2.5 w-8" />
@@ -534,7 +628,7 @@ export function PurchaseTransitLaneView({
                         data-testid={`lane-row-${r.container_number || r.id}`}
                       >
                         {/* Checkbox */}
-                        <td className="p-2.5">
+                        <td className="p-2.5" data-label={T("select", "Select")}>
                           <input
                             type="checkbox"
                             checked={selected.has(r.id)}
@@ -546,12 +640,12 @@ export function PurchaseTransitLaneView({
                         </td>
 
                         {/* Bill No. */}
-                        <td className="p-2.5 font-mono font-bold text-blue-700 dark:text-blue-400 text-xs" dir="ltr">
+                        <td data-label={T("col_bill_no", "Bill No.")} className="p-2.5 font-mono font-bold text-blue-700 dark:text-blue-400 text-xs" dir="ltr">
                           {r.purchase_ref_no || "—"}
                         </td>
 
                         {/* Loading No. & Date */}
-                        <td className="p-2.5" dir="ltr">
+                        <td data-label={T("col_loading_no_date", "Loading No. & Date")} className="p-2.5" dir="ltr">
                           <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
                             {r.loading_record_no || r.container_number || r.bl_number || "—"}
                           </div>
@@ -561,7 +655,7 @@ export function PurchaseTransitLaneView({
                         </td>
 
                         {/* Source */}
-                        <td className="p-2.5">
+                        <td data-label={T("col_source", "Source")} className="p-2.5">
                           <span
                             className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                               SOURCE_TONE[r.source_type] || "bg-slate-100 text-slate-700 border-slate-200"
@@ -573,37 +667,37 @@ export function PurchaseTransitLaneView({
 
                         {/* Country (Super Admin only) */}
                         {isSuperAdmin && (
-                          <td className="p-2.5 font-semibold text-slate-800 dark:text-slate-100 text-[11px]" dir="auto">
+                          <td data-label={T("col_country", "Country")} className="p-2.5 font-semibold text-slate-800 dark:text-slate-100 text-[11px]" dir="auto">
                             {r.country_name || (r.country_iso2 ? r.country_iso2.toUpperCase() : "—")}
                           </td>
                         )}
 
                         {/* Branch (Super Admin & Country Admin only) */}
                         {(isSuperAdmin || isCountryAdmin) && (
-                          <td className="p-2.5 text-slate-600 dark:text-slate-300 text-[11px]" dir="auto">
+                          <td data-label={T("col_branch", "Branch")} className="p-2.5 text-slate-600 dark:text-slate-300 text-[11px]" dir="auto">
                             {r.branch_name || r.owner_country_branch_name || "—"}
                           </td>
                         )}
 
                         {/* Goods */}
-                        <td className="p-2.5 text-xs" dir="auto">
+                        <td data-label={T("col_goods", "Goods")} className="p-2.5 text-xs" dir="auto">
                           <span className="font-medium text-slate-700 dark:text-slate-200">{r.goods_name || "—"}</span>
                         </td>
 
                         {/* Loaded Qty */}
-                        <td className="p-2.5 text-end font-mono font-bold text-slate-900 dark:text-white text-xs">
+                        <td data-label={T("col_qty", "Loaded Qty")} className="p-2.5 text-end font-mono font-bold text-slate-900 dark:text-white text-xs">
                           {Number(r.loaded_quantity || 0).toLocaleString()} <span className="text-[10px] font-normal text-slate-400">{r.unit || ""}</span>
                         </td>
 
                         {/* Gross / Net (KG) */}
-                        <td className="p-2.5 text-end font-mono text-xs whitespace-nowrap">
+                        <td data-label={T("col_weights", "Gross / Net (KG)")} className="p-2.5 text-end font-mono text-xs whitespace-nowrap">
                           <span className="font-semibold text-slate-800 dark:text-slate-200">{Number(r.gross_weight || 0).toLocaleString()}</span>
                           <span className="text-slate-400 mx-1">/</span>
                           <span className="font-semibold text-slate-800 dark:text-slate-200">{Number(r.net_weight || 0).toLocaleString()}</span>
                         </td>
 
                         {/* Truck / Container No */}
-                        <td className="p-2.5 text-xs font-mono" dir="ltr">
+                        <td data-label={T("col_truck_container", "Truck / Container No")} className="p-2.5 text-xs font-mono" dir="ltr">
                           <div className="font-bold text-slate-800 dark:text-slate-200">
                             {r.truck_number || r.container_number || r.vehicle_no || "—"}
                           </div>
@@ -613,34 +707,35 @@ export function PurchaseTransitLaneView({
                         </td>
 
                         {/* Driver Details */}
-                        <td className="p-2.5 text-xs" dir="auto">
+                        <td data-label={T("col_driver", "Driver Details")} className="p-2.5 text-xs" dir="auto">
                           <div className="font-medium text-slate-700 dark:text-slate-200">{r.driver_name || "—"}</div>
                           {r.driver_phone && <div className="font-mono text-[10px] text-slate-400" dir="ltr">{r.driver_phone}</div>}
                         </td>
 
                         {/* Origin → Destination */}
-                        <td className="p-2.5 text-xs" dir="auto">
+                        <td data-label={T("col_route", "Origin → Destination")} className="p-2.5 text-xs" dir="auto">
                           <div className="font-medium text-slate-700 dark:text-slate-300 max-w-[170px] truncate" title={`${r.origin_text || "—"} → ${r.destination_text || "—"}`}>
                             {r.origin_text || "—"} <span className="text-slate-400">→</span> {r.destination_text || "—"}
                           </div>
                         </td>
 
                         {/* Movement Status */}
-                        <td className="p-2.5 text-center">
+                        <td data-label={T("col_movement_status", "Movement Status")} className="p-2.5 text-center">
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${STATUS_TONE[r.lane_status] || "bg-slate-100 text-slate-700 border-slate-300"}`}>
                             {stLabel(r.lane_status)}
                           </span>
                         </td>
 
                         {/* Payment Status (READ-ONLY) */}
-                        <td className="p-2.5 text-center">
+                        <td data-label={T("col_payment_status", "Payment Status")} className="p-2.5 text-center">
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${payBadgeTone}`}>
                             {payLabel}
                           </span>
+                          <PayLines p={payInfo[payKey(r)]} sourceId={r.source_id} T={T} />
                         </td>
 
                         {/* Expense Status */}
-                        <td className="p-2.5 text-center">
+                        <td data-label={T("col_expense_status", "Expense Status")} className="p-2.5 text-center">
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
                             isTransferredExp
                               ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300"
@@ -651,8 +746,8 @@ export function PurchaseTransitLaneView({
                         </td>
 
                         {/* Actions */}
-                        <td className="p-2.5 text-end whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td data-label={T("col_action", "Action")} className="p-2.5 text-end">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => setTransferTargetLoads([r])}
@@ -737,6 +832,9 @@ export function PurchaseTransitLaneView({
                       </span>
                       <span className="col-span-2">
                         {T("col_location", "Location / Assigned")}: <b dir="auto">{r.current_location || ownerLabel(r, T)}</b>
+                      </span>
+                      <span className="col-span-2">
+                        {T("col_payment_status", "Payment Status")}: <PayLines p={payInfo[payKey(r)]} sourceId={r.source_id} T={T} />
                       </span>
                     </div>
 
