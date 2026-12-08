@@ -59,6 +59,9 @@ interface SalesBookingGlobalRegisterViewProps {
   localSalesForm?: React.ReactNode;
 }
 
+// Column headings of the Sales Booking global register (also each cell's data-label for the phone card layout).
+const SALES_GLOBAL_COLUMNS = ["#", "Sales Booking No. / Date", "Location", "User Name (Posted By)", "Purchase DR (Acc. No. / Name)", "Sales CR (Acc. No. / Name)", "Goods Name (Brand / Size)", "Lot Name", "Qty (Unit)", "Weight (KG) Gross / Net", "Exchange Rate", "Amount (Sales / Final)", "Payment Type", "Loading Country / Port", "Received Country / Port", "Dates (Loading / Received)", "Actions"];
+
 export function SalesBookingGlobalRegisterView({
   session,
   lang: propLang,
@@ -1001,7 +1004,7 @@ export function SalesBookingGlobalRegisterView({
         )}
 
         <div className="overflow-x-auto">
-          <table className="min-w-full text-xs">
+          <table className={cn("text-xs", isLocalSalesPage ? "min-w-full" : "w-full")} data-sales-global-table={isLocalSalesPage ? undefined : ""}>
             <thead className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-700 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
               {isLocalSalesPage ? (
               <tr>
@@ -1018,7 +1021,7 @@ export function SalesBookingGlobalRegisterView({
               </tr>
               ) : (
                 <tr>
-                  {["#", "Sales Booking No. / Date", "Location", "User Name (Posted By)", "Purchase DR (Acc. No. / Name)", "Sales CR (Acc. No. / Name)", "Goods Name (Brand / Size)", "Lot Name", "Qty (Unit)", "Weight (KG) Gross / Net", "Exchange Rate", "Amount (Sales / Final)", "Payment Type", "Loading Country / Port", "Received Country / Port", "Dates (Loading / Received)", "Actions"].map((label, index) => (
+                  {SALES_GLOBAL_COLUMNS.map((label, index) => (
                     <th key={label} scope="col" className={cn("min-w-14 px-2 py-2 text-start leading-tight", index === 13 && "bg-sky-100 text-sky-950", index === 14 && "bg-emerald-100 text-emerald-950", index === 15 && "bg-violet-100 text-violet-950")}>{tr(label)}</th>
                   ))}
                 </tr>
@@ -1084,25 +1087,25 @@ export function SalesBookingGlobalRegisterView({
                     </>;
                     return (
                       <tr key={rowKey} className="text-[11px] leading-tight hover:bg-blue-50/50 dark:hover:bg-slate-800/50">
-                        <td className={cn(cell, "text-center")}>{rowNum}</td>
-                        <td className={cn(cell, "whitespace-nowrap font-mono")}>
+                        <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[0])}>{rowNum}</td>
+                        <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[1])}>
                           {stacked(<button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => openEditOrder(r.id)}>{billNo}</button>, formatDashDate(r.salesDate || r.bookingDate || r.createdAt))}
                         </td>
-                        <td className={cell}>{stacked(form.mainBranchName || r.countryName, r.branchName || form.branchName)}</td>
-                        <td className={cell}>{form.transferAudit?.userName || r.postedByName || r.createdByName || form.createdByName || "—"}</td>
-                        <td className={cell}>{stacked(form.customerAccountNo, r.customerName || form.customerAccountName)}</td>
-                        <td className={cell}>{stacked(form.salesAccountNo || r.salesAccountNumber, r.salesAccountName || form.salesAccountName)}</td>
-                        <td className={cell}>{stacked(r.productName || goods0.goodsName, [brand, size, goods0.hsCode].filter(Boolean).join(" · "))}</td>
-                        <td className={cn(cell, "font-mono")}>{lots.join(", ") || goods0.stockLotNo || goods0.lotNo || "—"}</td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")}>{stacked(Number(r.quantity || 0).toLocaleString(lang), r.unit)}</td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")}>{stacked(`G ${fmt(Number(r.totalGrossWeight ?? r.totalWeight ?? 0))}`, `N ${fmt(Number(r.totalNetWeight ?? r.totalWeight ?? 0))}`)}</td>
-                        <td className={cn(cell, "whitespace-nowrap font-mono")}><bdi>{form.exchangeRate || r.exchange_rate ? `${form.operator === "/" ? "÷ " : ""}${form.exchangeRate || r.exchange_rate}` : "—"}</bdi></td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")}>{stacked(`${r.currency || form.salesCurrency || "—"} ${fmt(salesAmt)}`, `${r.finalCurrency || form.secondaryCurrency || r.currency || "—"} ${fmt(r.finalAmount == null ? finalAmt : Number(r.finalAmount))}`)}</td>
-                        <td className={cell}><span className={cn("inline-block rounded-md px-1.5 py-1 text-center font-bold", advance ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-900")}>{paymentLabel}</span></td>
-                        <td className={cn(cell, "bg-sky-50 dark:bg-sky-950/40")}>{stacked(form.loadingCountry, form.loadingPort)}</td>
-                        <td className={cn(cell, "bg-emerald-50 dark:bg-emerald-950/40")}>{stacked(form.receivedCountry || form.receivingCountry, form.receivedPort || form.receivingPort)}</td>
-                        <td className={cn(cell, "whitespace-nowrap bg-violet-50 dark:bg-violet-950/40")}>{stacked(formatDashDate(form.loadingDate), formatDashDate(form.receivedDate || form.receivingDate))}</td>
-                        <td className={cn(cell, "text-center")}>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[2])}>{stacked(form.mainBranchName || r.countryName, r.branchName || form.branchName)}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[3])}>{form.transferAudit?.userName || r.postedByName || r.createdByName || form.createdByName || "—"}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[4])}>{stacked(form.customerAccountNo, r.customerName || form.customerAccountName)}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[5])}>{stacked(form.salesAccountNo || r.salesAccountNumber, r.salesAccountName || form.salesAccountName)}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[6])}>{stacked(r.productName || goods0.goodsName, [brand, size, goods0.hsCode].filter(Boolean).join(" · "))}</td>
+                        <td className={cn(cell, "font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[7])}>{lots.join(", ") || goods0.stockLotNo || goods0.lotNo || "—"}</td>
+                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[8])}>{stacked(Number(r.quantity || 0).toLocaleString(lang), r.unit)}</td>
+                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[9])}>{stacked(`G ${fmt(Number(r.totalGrossWeight ?? r.totalWeight ?? 0))}`, `N ${fmt(Number(r.totalNetWeight ?? r.totalWeight ?? 0))}`)}</td>
+                        <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[10])}><bdi>{form.exchangeRate || r.exchange_rate ? `${form.operator === "/" ? "÷ " : ""}${form.exchangeRate || r.exchange_rate}` : "—"}</bdi></td>
+                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[11])}>{stacked(`${r.currency || form.salesCurrency || "—"} ${fmt(salesAmt)}`, `${r.finalCurrency || form.secondaryCurrency || r.currency || "—"} ${fmt(r.finalAmount == null ? finalAmt : Number(r.finalAmount))}`)}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[12])}><span className={cn("inline-block rounded-md px-1.5 py-1 text-center font-bold", advance ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-900")}>{paymentLabel}</span></td>
+                        <td className={cn(cell, "bg-sky-50 dark:bg-sky-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[13])}>{stacked(form.loadingCountry, form.loadingPort)}</td>
+                        <td className={cn(cell, "bg-emerald-50 dark:bg-emerald-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[14])}>{stacked(form.receivedCountry || form.receivingCountry, form.receivedPort || form.receivingPort)}</td>
+                        <td className={cn(cell, "whitespace-nowrap bg-violet-50 dark:bg-violet-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[15])}>{stacked(formatDashDate(form.loadingDate), formatDashDate(form.receivedDate || form.receivingDate))}</td>
+                        <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[16])}>
                           <ViewportActionMenu
                             ariaLabel={`${tr("Actions")} ${billNo}`}
                             align={isRtl ? "left" : "right"}
