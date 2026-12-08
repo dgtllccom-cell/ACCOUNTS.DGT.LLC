@@ -74,8 +74,8 @@ export function warehouseLotMetrics(
       JOIN public.purchase_lots lot ON lot.id = lm.lot_id
       WHERE (lm.to_warehouse_id = ${warehouse}::uuid OR lm.from_warehouse_id = ${warehouse}::uuid)
       ${warehouseLotEndpointScope(sql, session, warehouse, sql`lm.created_at`)}
-      ${dates.dateFrom ? sql`AND lm.created_at::date >= ${dates.dateFrom}::date` : sql``}
-      ${dates.dateTo ? sql`AND lm.created_at::date <= ${dates.dateTo}::date` : sql``}
+      ${dates.dateFrom ? sql`AND (lm.created_at AT TIME ZONE 'UTC')::date >= ${dates.dateFrom}::date` : sql``}
+      ${dates.dateTo ? sql`AND (lm.created_at AT TIME ZONE 'UTC')::date <= ${dates.dateTo}::date` : sql``}
     ),
     units AS (
       SELECT unit_name AS unit, qty, state, false AS received, false AS dispatched FROM states
@@ -116,9 +116,16 @@ export function warehouseManagedLotDetails(sql: Sql, session: ErpSession, wareho
                  AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id), 0) AS dispatched_qty,
              max(lm.created_at) FILTER (
                WHERE lm.to_warehouse_id = ${warehouse}::uuid
-                 AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id) AS arrival_at
+                 AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id) AS arrival_at,
+             (array_agg(CASE WHEN lm.movement_type = 'warehouse_receipt'
+                   THEN to_jsonb(arrival_transfer)->'transport'->'unloading'->>'receivedDate' END
+                 ORDER BY lm.created_at DESC, lm.id DESC) FILTER (
+               WHERE lm.to_warehouse_id = ${warehouse}::uuid
+                 AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id))[1] AS arrival_business_date
       FROM public.lot_movements lm
       JOIN public.purchase_lots lot ON lot.id = lm.lot_id
+      LEFT JOIN public.goods_transfers arrival_transfer ON arrival_transfer.id = lm.transfer_id
+        AND arrival_transfer.lot_id = lm.lot_id AND arrival_transfer.dest_warehouse_id = lm.to_warehouse_id
       WHERE (lm.to_warehouse_id = ${warehouse}::uuid OR lm.from_warehouse_id = ${warehouse}::uuid)
         ${warehouseLotEndpointScope(sql, session, warehouse, sql`lm.created_at`)}
       GROUP BY lm.lot_id
@@ -145,7 +152,7 @@ export function warehouseManagedLotDetails(sql: Sql, session: ErpSession, wareho
            current_state.gross_kg, current_state.net_kg,
            coalesce(current_state.states, '{}'::text[]) AS states,
            coalesce(current_state.racks, '{}'::text[]) AS racks,
-           history.arrival_at, latest.created_at AS last_movement_at
+           history.arrival_at, history.arrival_business_date, latest.created_at AS last_movement_at
     FROM (SELECT lot_id FROM history UNION SELECT lot_id FROM current_state) known
     JOIN public.purchase_lots lot ON lot.id = known.lot_id
     JOIN public.local_purchases lp ON lp.id = lot.local_purchase_id

@@ -177,6 +177,28 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
     expect(data.summary.lotTotalsByUnit[0]).toMatchObject({ received: 0, dispatched: 1000, available: 1500, transit: 600 });
   });
 
+  it("retains the actual receiving date separately from the UTC posting day", async () => {
+    await db.exec(`ALTER TABLE public.goods_transfers ADD COLUMN transport jsonb;
+      UPDATE public.goods_transfers SET transport = '{"unloading":{"receivedDate":"2026-11-30"}}'
+      WHERE transfer_no = 'GT-RECEIPT';
+      UPDATE public.lot_movements SET created_at = '2026-12-01T22:30:00Z' WHERE id = '${id(90)}';
+      UPDATE public.stock_movements SET movement_date = '2026-12-01T22:30:00Z' WHERE id = '${id(93)}';
+      SET TIME ZONE 'Asia/Dubai';`);
+    try {
+      const p = { params: Promise.resolve({ warehouseId: a }) };
+      const recorded = await routeBody(await detail(query("?dateFrom=2026-12-01&dateTo=2026-12-01"), p));
+      const actual = await routeBody(await detail(query("?dateFrom=2026-11-30&dateTo=2026-11-30"), p));
+      expect(recorded.movements.map((m: any) => m.reference_no)).toEqual(["GT-RECEIPT"]);
+      expect(recorded.managedLots[0].arrival_business_date).toBe("2026-11-30");
+      expect(new Date(recorded.managedLots[0].arrival_at).toISOString()).toBe("2026-12-01T22:30:00.000Z");
+      expect(recorded.summary.lotTotalsByUnit[0]).toMatchObject({ received: 2500, available: 1500, transit: 600 });
+      expect(actual.movements).toEqual([]);
+      expect(actual.summary.lotTotalsByUnit[0]).toMatchObject({ received: 0, available: 1500, transit: 600 });
+    } finally {
+      await db.exec("SET TIME ZONE 'UTC';");
+    }
+  });
+
   it("shows a verified cross-branch receipt and later transit to its warehouse branch, not to an unrelated or unreceived branch", async () => {
     const nextCity = id(302), otherCity = id(303), nextWarehouse = id(310), otherWarehouse = id(311);
     const crossLot = id(330), privateLot = id(331), crossBuy = id(340), privateBuy = id(341);

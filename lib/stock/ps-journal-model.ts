@@ -109,6 +109,17 @@ export interface PsSaleItem {
   netKg: number;
 }
 
+export interface PsManagedPosition {
+  warehouseId: string | null;
+  warehouseName: string;
+  state: "available" | "reserved" | "loading" | "in_transit";
+  unit: string;
+  qty: number;
+  grossKg: number;
+  netKg: number;
+  transferNo: string | null;
+}
+
 export interface PsStockChunk {
   chunkId: string;
   sourceKind: "purchase_booking" | "local_purchase" | "opening_stock" | "unlinked_sale";
@@ -161,6 +172,10 @@ export interface PsStockChunk {
   inTransitQty: number;
   notLoaded: boolean;
   sales: PsSaleItem[];
+  /** Current slots of a managed Local Purchase; never counted as a second purchase. */
+  managedPositions?: PsManagedPosition[];
+  /** Warehouse-filtered balance is a physical position, not the complete commercial bill balance. */
+  warehousePositionView?: boolean;
 }
 
 export interface PsCardSummary {
@@ -205,6 +220,7 @@ export interface PsLotRow {
   branchName: string;
   warehouseId: string | null;
   warehouseName: string;
+  managedPositions?: PsManagedPosition[];
   goodsName: string;
   brand: string;
   size: string;
@@ -413,6 +429,13 @@ export function chunkSoldTotals(chunk: PsStockChunk): { qty: number; grossKg: nu
 }
 
 export function chunkRemainingTotals(chunk: PsStockChunk): { qty: number; grossKg: number; netKg: number } {
+  if (chunk.warehousePositionView && chunk.managedPositions) {
+    return chunk.managedPositions
+      .filter((p) => p.state === "available" || p.state === "reserved")
+      .reduce((a, p) => ({
+        qty: q4(a.qty + p.qty), grossKg: q4(a.grossKg + p.grossKg), netKg: q4(a.netKg + p.netKg),
+      }), { qty: 0, grossKg: 0, netKg: 0 });
+  }
   const sold = chunkSoldTotals(chunk);
   return {
     qty: q4(chunk.purchasedQty - sold.qty - chunk.transferredQty - chunk.adjustedQty),
@@ -430,8 +453,8 @@ export function classifyStockStatus(params: {
 }): Exclude<PsStockStatusFilter, ""> {
   if (params.remainingQty < -EPS) return "negative";
   if (params.notLoaded && params.soldQty <= EPS) return "not_loaded";
-  if (params.remainingQty <= EPS && (params.purchasedQty > EPS || params.soldQty > EPS)) return "sold_out";
   if (params.inTransitQty > EPS && params.soldQty <= EPS) return "in_transit";
+  if (params.remainingQty <= EPS && (params.purchasedQty > EPS || params.soldQty > EPS)) return "sold_out";
   if (params.soldQty > EPS && params.remainingQty > EPS) return "partial";
   return "available";
 }
@@ -475,10 +498,23 @@ export function applyPsStockFilters(chunks: PsStockChunk[], f: PsAdvancedFilters
 
   const result: PsStockChunk[] = [];
 
-  for (const ch of chunks) {
+  for (let ch of chunks) {
     if (f.countryId && ch.countryId !== f.countryId) continue;
     if (!matchesBranchFilter(f.branchId, ch.countryBranchId, ch.cityBranchId, ch.branchId)) continue;
-    if (f.warehouseId && ch.warehouseId !== f.warehouseId) continue;
+    if (f.warehouseId) {
+      if (ch.managedPositions) {
+        const slots = ch.managedPositions.filter((p) => p.warehouseId === f.warehouseId);
+        if (slots.length === 0) continue;
+        ch = {
+          ...ch,
+          warehousePositionView: true,
+          managedPositions: slots,
+          warehouseId: f.warehouseId,
+          warehouseName: slots[0].warehouseName,
+          inTransitQty: q4(slots.reduce((sum, p) => sum + (p.state === "in_transit" ? p.qty : 0), 0)),
+        };
+      } else if (ch.warehouseId !== f.warehouseId) continue;
+    }
 
     if (goodsTerm) {
       const matchGoods =
@@ -941,6 +977,7 @@ export function buildPsJournalView(allChunks: PsStockChunk[], filters: PsAdvance
       branchName: head.branchName || "—",
       warehouseId: head.warehouseId,
       warehouseName: head.warehouseName || "—",
+      managedPositions: list.some((ch) => ch.managedPositions) ? list.flatMap((ch) => ch.managedPositions ?? []) : undefined,
       goodsName: [...goodsNames].join(", ") || head.goodsName || "—",
       brand: head.brand || "",
       size: head.size || "",

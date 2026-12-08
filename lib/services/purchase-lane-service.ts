@@ -10,6 +10,7 @@ import {
 import { stockInToWarehouse } from "@/lib/services/purchase-warehouse-stock";
 import { resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
 import { verifiedPaid } from "@/lib/purchases/loaded-payable";
+import { listWarehouseTransferJournal } from "@/lib/services/warehouse-transfer-journal-read";
 
 /**
  * Purchase Transit & Lane service.
@@ -448,31 +449,7 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
       (!f.status || f.status === "in_transit" || f.status === "arrived" || f.status === "completed");
     const installed = showWarehouse &&
       (await sql`select to_regclass('public.goods_transfers') is not null as ok`)[0]?.ok === true;
-    const warehouseTransfers = installed ? await sql`
-      select t.id::text, t.local_purchase_id::text as purchase_id, t.transfer_no,
-             coalesce(p.journal_serial_no, p.manual_bill_no, p.entry_serial) as bill_no,
-             pl.lot_ref, pl.goods_name, pl.unit_name, t.qty as quantity,
-             origin.warehouse_name as source_warehouse, dest.warehouse_name as destination_warehouse,
-             t.status, t.created_at, t.completed_at, t.transport->>'vehicleNo' as vehicle_no,
-             coalesce(active.quantity, 0) as in_transit_qty
-      from public.local_purchases p
-      join public.goods_transfers t on t.local_purchase_id = p.id and t.dest_warehouse_id is not null
-      join public.purchase_lots pl on pl.id = t.lot_id
-      left join public.warehouses origin on origin.id = t.source_warehouse_id
-      left join public.warehouses dest on dest.id = t.dest_warehouse_id
-      left join lateral (
-        select sum(s.qty) as quantity from public.lot_stock s
-        where s.lot_id = t.lot_id and s.reference_id = t.id and s.state = 'in_transit'
-      ) active on true
-      where p.deleted_at is null and ${sqlScopeCondition(sql, sessionSqlScope(session), "p")}
-        and t.purpose in ('own_warehouse','dgt_warehouse') and t.status <> 'draft'
-        ${f.sourceId ? sql`and p.id = ${f.sourceId}::uuid` : sql``}
-        ${f.status === "in_transit" ? sql`and active.quantity > 0` :
-          f.status ? sql`and t.status in ('received','completed')` : sql``}
-        ${term ? sql`and (p.journal_serial_no ilike ${"%" + term + "%"} or p.manual_bill_no ilike ${"%" + term + "%"}
-          or t.transfer_no ilike ${"%" + term + "%"} or pl.lot_ref ilike ${"%" + term + "%"} or pl.goods_name ilike ${"%" + term + "%"})` : sql``}
-      order by t.created_at desc, t.id
-      limit ${Math.min(Math.max(f.limit ?? 300, 1), 1000)}` : [];
+    const warehouseTransfers = installed ? await listWarehouseTransferJournal(sql, session, f) : [];
     return { rows, summary, laneStockQty: laneStock, warehouseTransfers };
   });
 }

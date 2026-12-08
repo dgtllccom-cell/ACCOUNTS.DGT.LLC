@@ -11,6 +11,8 @@ import { loadBalance } from "@/lib/services/stock-balance-report-service";
 import { buildDestinationGroups, buildPurchaseRows, destinationTotals, type CurrentLotPosition, type RawLaneLoad, type RawTransfer } from "@/lib/stock/purchase-movements";
 import { loadTotals, normalizeBalanceRow, normalizeLoadRow, registerTotals } from "@/lib/stock/warehouse-register";
 
+import { receivedLotPositions } from "./received-positions";
+
 const PURCHASE_SOURCES = ["purchase_booking", "local_purchase"];
 
 /**
@@ -125,12 +127,14 @@ export async function GET(request: NextRequest) {
           `
         : [];
 
+      const receivedPositions = hasGoodsTransfers ? await receivedLotPositions(sql, session) : [];
+
       const loadingDates = await sql`
         select plr.id::text as id, coalesce(plr.loaded_at::date, plr.created_at::date) as loading_date
         from public.purchase_loading_records plr
         where plr.deleted_at is null`;
 
-      return { balanceRows, loadRows, transfers: [...stockTransfers, ...goodsTransfers], loadingDates, positions };
+      return { balanceRows, loadRows, transfers: [...stockTransfers, ...goodsTransfers], loadingDates, positions, receivedPositions };
     });
     if (!db) throw new Error("Unable to load the stock database.");
 
@@ -146,7 +150,7 @@ export async function GET(request: NextRequest) {
       if (d) dates[String(r.id)] = d;
     }
     const purchases = buildPurchaseRows(bills, scopedLoads as unknown as RawLaneLoad[], db.transfers as unknown as RawTransfer[], dates);
-    const destinations = buildDestinationGroups(purchases, db.positions as unknown as CurrentLotPosition[]);
+    const destinations = buildDestinationGroups(purchases, db.positions as unknown as CurrentLotPosition[], db.receivedPositions);
 
     const isSuperAdmin = (session.roles ?? []).includes("super_admin") || isGlobalSession(session);
     const isCountryAdmin = (session.roles ?? []).includes("country_admin");

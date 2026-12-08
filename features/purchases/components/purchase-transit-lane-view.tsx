@@ -76,7 +76,7 @@ import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 type Row = Record<string, any>;
 type Detail = { load: Row; events: Row[]; expenses: Row[]; canAct: boolean };
 type WarehouseTransferRow = {
-  id: string; purchase_id: string; transfer_no: string; bill_no: string | null; lot_ref: string;
+  id: string; purchase_id: string | null; transfer_no: string; bill_no: string | null; lot_ref: string;
   goods_name: string; unit_name: string; quantity: string | number; source_warehouse: string | null;
   destination_warehouse: string | null; status: string; vehicle_no: string | null;
   created_at: string; completed_at: string | null; in_transit_qty: string | number;
@@ -485,9 +485,15 @@ export function PurchaseTransitLaneView({
             <ul className="divide-y divide-slate-200 dark:divide-slate-700">
               {warehouseTransfers.map((r) => (
                 <li key={r.id} className="grid grid-cols-1 gap-1 p-2 text-xs sm:grid-cols-4">
-                  <Link className="inline-flex min-h-11 flex-wrap items-center gap-1 font-mono font-bold text-blue-700 dark:text-blue-300" href={`/dashboard/purchase/local-purchase/${r.purchase_id}/goods-transfer`}>
-                    <bdi>{r.bill_no ?? "—"}</bdi> · <bdi>{r.transfer_no}</bdi>
-                  </Link>
+                  {r.purchase_id ? (
+                    <Link className="inline-flex min-h-11 flex-wrap items-center gap-1 font-mono font-bold text-blue-700 dark:text-blue-300" href={`/dashboard/purchase/local-purchase/${r.purchase_id}/goods-transfer`}>
+                      <bdi>{r.bill_no ?? "—"}</bdi> · <bdi>{r.transfer_no}</bdi>
+                    </Link>
+                  ) : (
+                    <div className="inline-flex min-h-11 flex-wrap items-center gap-1 font-mono font-bold">
+                      <bdi>{r.bill_no ?? "—"}</bdi> · <bdi>{r.transfer_no}</bdi>
+                    </div>
+                  )}
                   <div className="self-center"><bdi>{r.lot_ref}</bdi> · <bdi>{r.goods_name}</bdi><br /><bdi>{Number(r.quantity).toLocaleString(lang)} {r.unit_name}</bdi></div>
                   <div className="self-center"><bdi>{r.source_warehouse ?? "—"}</bdi> → <bdi>{r.destination_warehouse ?? "—"}</bdi><br /><bdi>{r.vehicle_no ?? "—"}</bdi></div>
                   <div className="self-center">

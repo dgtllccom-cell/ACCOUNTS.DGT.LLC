@@ -86,6 +86,7 @@ type ManagedLot = {
   states: string[];
   racks: string[];
   arrival_at: string | null;
+  arrival_business_date: string | null;
 };
 
 type ApiResponse = {
@@ -357,7 +358,7 @@ export default function WarehouseDetailPage() {
                     s.tGlobal("bei.packing", "Packing"), s.tGlobal("gtj.q_received", "Received"),
                     s.t("col_stock_out", "Stock OUT"), s.t("col_remaining", "Remaining"), s.t("col_available", "Available"),
                     s.t("col_gross_kg", "Gross (kg)"), s.t("col_net_kg", "Net (kg)"),
-                    s.tGlobal("pjb.e_receiving", "Receiving"), s.tGlobal("gtj.col_location", "Warehouse / Location"),
+                    s.tGlobal("sales_loading.received_date", "Actual Received Date"), s.tGlobal("gtj.col_location", "Warehouse / Location"),
                     s.tGlobal("gtj.col_status", "Status"), s.t("col_created_by", "Created By"), s.t("col_actions", "Actions"),
                   ].map((label) => <th scope="col" key={label} className="px-2 py-2 text-start">{label}</th>)}
                 </tr>
@@ -376,7 +377,10 @@ export default function WarehouseDetailPage() {
                     <td className="px-2 py-2 font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">{fmtNullableNum(lot.available_qty)}</td>
                     <td className="px-2 py-2" dir="ltr">{fmtNullableNum(lot.gross_kg)}</td>
                     <td className="px-2 py-2" dir="ltr">{fmtNullableNum(lot.net_kg)}</td>
-                    <td className="px-2 py-2" dir="ltr">{fmtRecordedAt(lot.arrival_at)}</td>
+                    <td className="px-2 py-2" dir="ltr">
+                      {fmtBusinessDate(lot.arrival_business_date)}
+                      <span className="block text-slate-500">{fmtRecordedAt(lot.arrival_at)}</span>
+                    </td>
                     <td className="px-2 py-2">
                       {Number(lot.remaining_qty) > 0 ? [warehouse?.warehouse_name, ...lot.racks].filter(Boolean).join(" / ") : "—"}
                     </td>

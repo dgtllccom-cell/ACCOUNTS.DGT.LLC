@@ -110,8 +110,8 @@ export async function GET(
         WHERE pib.warehouse_id = ${warehouseId}::uuid ${balanceScope}
           AND (pib.quantity_on_hand <> 0 OR pib.quantity_reserved <> 0)`;
 
-      const dateFromF = q.dateFrom ? sql`AND m.movement_date::date >= ${q.dateFrom}::date` : sql``;
-      const dateToF = q.dateTo ? sql`AND m.movement_date::date <= ${q.dateTo}::date` : sql``;
+      const dateFromF = q.dateFrom ? sql`AND (m.movement_date AT TIME ZONE 'UTC')::date >= ${q.dateFrom}::date` : sql``;
+      const dateToF = q.dateTo ? sql`AND (m.movement_date AT TIME ZONE 'UTC')::date <= ${q.dateTo}::date` : sql``;
       const typeF = q.movementType && q.movementType !== "all"
         ? sql`AND m.movement_type = ${q.movementType.toUpperCase()}`
         : sql``;

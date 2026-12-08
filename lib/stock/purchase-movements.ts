@@ -148,6 +148,12 @@ export type CurrentLotPosition = {
   location_label: string | null; transfer_no: string | null; position_date: unknown;
 };
 
+/** Sanitized endpoint-only projection, without the source bill's ID or details. */
+export type ReceivedLotPosition = Pick<CurrentLotPosition,
+  "lot_ref" | "quantity" | "purchased_quantity" | "unit" | "goods_name" |
+  "gross_weight_kg" | "net_weight_kg" | "warehouse_name" | "transfer_no" | "position_date"
+> & { slot_id: string; state: "available" | "in_transit"; purchase_no: string | null };
+
 export type DestinationGroup = {
   category: DestinationCategory;
   destination: string;
@@ -405,7 +411,11 @@ export function buildPurchaseRows(
  * Destination & Re-Export register: every movement of every purchase, by destination category and destination name.
  * A loading entry counts only for its untransferred remainder (see the rule at the top of this file).
  */
-export function buildDestinationGroups(purchases: PurchaseRow[], positions: CurrentLotPosition[] = []): DestinationGroup[] {
+export function buildDestinationGroups(
+  purchases: PurchaseRow[],
+  positions: CurrentLotPosition[] = [],
+  receivedPositions: ReceivedLotPosition[] = [],
+): DestinationGroup[] {
   const groups = new Map<string, DestinationGroup>();
   const positionsByBill = new Map<string, CurrentLotPosition[]>();
   for (const row of positions) {
@@ -413,7 +423,8 @@ export function buildDestinationGroups(purchases: PurchaseRow[], positions: Curr
     if (group) group.push(row);
     else positionsByBill.set(row.local_purchase_id, [row]);
   }
-  const add = (p: PurchaseRow, m: Movement) => {
+  const countedSlots = new Set<string>();
+  const add = (p: Pick<PurchaseRow, "purchaseNo" | "purchaseDate" | "billType" | "branch">, m: Movement) => {
     const k = `${m.category}|${m.destination}`;
     const g = groups.get(k) ?? { category: m.category, destination: m.destination, qty: 0, gross: 0, net: 0, rows: [] };
     g.qty += m.qty;
@@ -427,12 +438,13 @@ export function buildDestinationGroups(purchases: PurchaseRow[], positions: Curr
     if (current) {
       for (const row of current) {
         const qty = num(row.quantity);
-        if (!row.slot_id || qty <= 0) continue;
+        if (!row.slot_id || qty <= 0 || countedSlots.has(row.slot_id)) continue;
         const category: DestinationCategory | null =
           row.state === "available" ? (row.warehouse_name ? "warehouse" : "hold") :
           row.state === "in_transit" || row.state === "loading" ? "in_transit" :
           row.state === "sold" ? "local_sale" : row.state === "exported" ? "re_export" : null;
         if (!category) continue; // Reservations are not available stock.
+        countedSlots.add(row.slot_id);
         add(p, {
           id: `position:${row.slot_id}`, kind: category === "in_transit" ? "loading" : "transfer",
           refNo: orDash(row.transfer_no), date: dateOnly(row.position_date), goodsName: orDash(row.goods_name),
@@ -456,6 +468,21 @@ export function buildDestinationGroups(purchases: PurchaseRow[], positions: Curr
       if (rest <= 1e-6) continue;
       add(p, rest === m.qty ? m : { ...m, qty: rest, gross: proportional(m.gross, rest, m.qty), net: proportional(m.net, rest, m.qty) });
     }
+  }
+  for (const row of receivedPositions) {
+    const qty = num(row.quantity);
+    if (!row.slot_id || qty <= 0 || countedSlots.has(row.slot_id)) continue;
+    const category = row.state === "in_transit" ? "in_transit" : row.state === "available" && row.warehouse_name ? "warehouse" : null;
+    if (!category) continue;
+    countedSlots.add(row.slot_id);
+    add({ purchaseNo: orDash(row.purchase_no), purchaseDate: "", billType: "local", branch: DASH }, {
+      id: `position:${row.slot_id}`, kind: category === "in_transit" ? "loading" : "transfer",
+      refNo: orDash(row.transfer_no), date: dateOnly(row.position_date), goodsName: orDash(row.goods_name),
+      brand: DASH, size: DASH, lot: row.lot_ref, qty, unit: row.unit,
+      gross: proportional(num(row.gross_weight_kg), qty, num(row.purchased_quantity)),
+      net: proportional(num(row.net_weight_kg), qty, num(row.purchased_quantity)),
+      category, destination: orDash(row.warehouse_name), status: row.state, sourceId: null,
+    });
   }
   const order = (c: DestinationCategory) => DESTINATION_CATEGORIES.indexOf(c);
   return [...groups.values()].sort((a, b) => order(a.category) - order(b.category) || a.destination.localeCompare(b.destination));

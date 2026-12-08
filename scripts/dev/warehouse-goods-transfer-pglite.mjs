@@ -33,7 +33,10 @@ CREATE TABLE local_purchases(id uuid primary key, status text, warehouse_transfe
 CREATE TABLE product_inventory_balances(product_id uuid, country_id uuid, country_branch_id uuid, city_branch_id uuid, warehouse_id uuid, quantity_on_hand numeric, quantity_reserved numeric, updated_at timestamptz);
 CREATE TABLE purchase_lane_loads(source_type text, local_purchase_id uuid, source_id uuid, disposition text, disposition_final boolean, stock_movement_id uuid, deleted_at timestamptz);
 CREATE TABLE journal_stock_transfers(local_purchase_id uuid, deleted_at timestamptz, destination_type text, warehouse_id uuid);
-CREATE TABLE roznamcha_entries (id uuid);
+CREATE TABLE journal_entries(id uuid primary key, source_id uuid not null, source_type text not null);
+CREATE TABLE journal_lines(id uuid primary key, entry_id uuid not null, debit numeric not null, credit numeric not null, currency text not null);
+CREATE TABLE roznamcha_entries(id uuid primary key, source_id uuid not null, source_type text not null);
+CREATE TABLE roznamcha_lines(id uuid primary key, entry_id uuid not null, debit numeric not null, credit numeric not null, currency text not null);
 `);
 await db.exec(schema('20260814_stock_movements'));
 await db.exec(schema('20261231_goods_transfer_journal'));
@@ -44,7 +47,12 @@ await db.query('INSERT INTO country_branches VALUES ($1,\'Main\')',[branch]);
 await db.query('INSERT INTO city_branches VALUES ($1,\'Dubai A\',\'Dubai A\'),($2,\'Dubai B\',\'Dubai B\')',[city,cityB]);
 await db.query('INSERT INTO profiles VALUES ($1)',[actor]);
 await db.query('INSERT INTO goods VALUES ($1,\'Walnuts\',\'080232\')',[goods]);
-await db.query("INSERT INTO local_purchases VALUES ($1,'posted',null,now(),null,null)",[purchase]);
+await db.query("INSERT INTO local_purchases(id,status,warehouse_transfer_status,updated_at) VALUES ($1,'posted',null,now())",[purchase]);
+for (const [entries, lines] of [['journal_entries','journal_lines'], ['roznamcha_entries','roznamcha_lines']]) {
+  const voucher = crypto.randomUUID();
+  await db.query(`INSERT INTO ${entries} VALUES ($1,$2,'local_purchase')`,[voucher,purchase]);
+  await db.query(`INSERT INTO ${lines} VALUES (gen_random_uuid(),$1,25000,0,'AED'),(gen_random_uuid(),$1,0,25000,'AED')`,[voucher]);
+}
 for (const [i,w,acc,whCity] of [[1,whA,accountA,city],[2,whB,accountB,cityB],[3,whC,accountC,city]]) {
   await db.query("INSERT INTO enterprise_accounts VALUES ($1,$2,$3,$4,$5,$6,null)",[acc,country,branch,whCity,'WH'+i,'ACC-00000'+i]);
   await db.query("INSERT INTO warehouses VALUES ($1,$2,$3,$4,$5,'Active',true,null)",[w,acc,'Warehouse '+i,'WH'+i,country]);
@@ -79,7 +87,17 @@ const inventory = async () => {
   const {rows}=await db.query('SELECT warehouse_id,quantity_on_hand FROM product_inventory_balances');
   return [whA,whB,whC].map(w=>Number(rows.find(r=>r.warehouse_id===w)?.quantity_on_hand ?? 0));
 };
+const financialSnapshot = async () => {
+  const snapshot = {};
+  for (const table of ['journal_entries','journal_lines','roznamcha_entries','roznamcha_lines']) {
+    snapshot[table] = (await db.query(`SELECT * FROM ${table} ORDER BY id`)).rows;
+  }
+  return snapshot;
+};
+const originalFinance = await financialSnapshot();
 const state = async (mirrors, transit, expectedAvailable = 2500 - transit) => {
+  assert.deepEqual(await financialSnapshot(), originalFinance);
+
   const {rows:[r]}=await db.query(`SELECT sum(qty) filter(where state='available') as available,sum(qty) filter(where state='in_transit') as transit,sum(qty) as original FROM lot_stock`);
   assert.deepEqual([Number(r.available),Number(r.transit),Number(r.original)],[expectedAvailable,transit,2500]);
   assert.deepEqual(await inventory(),mirrors);
@@ -142,6 +160,6 @@ await assert.rejects(db.query("UPDATE lot_movements SET notes='modified'"),/appe
 await assert.rejects(db.query("UPDATE lot_stock SET qty=qty+2500 WHERE warehouse_id=$1",[whA]),/out of balance/);
 await db.query("INSERT INTO purchase_lane_loads VALUES ('local_purchase',$1,$1,'warehouse',true,gen_random_uuid(),null)",[purchase]);
 await assert.rejects(tx(t=>s.assertNoLegacyWarehouseReceipt(t,purchase)),e=>e.code==='LEGACY_WAREHOUSE_RECEIPT');
-assert.equal(Number((await db.query('SELECT count(*) AS vouchers FROM roznamcha_entries')).rows[0].vouchers),0);
+assert.deepEqual(await financialSnapshot(), originalFinance);
 console.log('PASS: isolated PostgreSQL engine. 2,500 Cartons conserved; duplicate or stale submits rejected; partial dispatch and receiving; destination scope after rename; approved correction and reversal with return confirmation; strict rollback, immutable history, legacy guard, no vouchers.');
 await db.close();
