@@ -49,6 +49,8 @@ import {
   type PanelEntry,
 } from "@/lib/loading/entry-model";
 import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
+import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
+import { combineLoadingOverrides, localPurchaseEntryOverride } from "@/lib/reports/trade-documents/loading-documents";
 
 type Stage = "warehouse_transfer" | "loading" | "export";
 
@@ -260,6 +262,7 @@ export function LocalPurchaseDestinationQueueView({
   const isBranchUser = !isSuperAdmin && !isCountryAdmin;
 
   const [purchases, setPurchases] = useState<LocalPurchaseDestinationRecord[]>([]);
+  const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   // ?billId= deep link (from Transfer & Payment). If that bill belongs to another
   // queue, or is not posted yet, say so instead of showing a silently empty list.
   const searchParams = useSearchParams();
@@ -1424,6 +1427,22 @@ export function LocalPurchaseDestinationQueueView({
                                         <Printer className="h-3.5 w-3.5 text-slate-500" />
                                         <span>{th("Print")}</span>
                                       </button>
+
+                                      {stats.entries.length > 0 && (
+                                        <LoadingDocumentsMenuItems
+                                          onPick={(docType) => {
+                                            setOpenRowMenuId(null);
+                                            const anyRow = row as any;
+                                            setDocReq({
+                                              source: "local_purchase",
+                                              docType,
+                                              record: anyRow,
+                                              billNo: String(anyRow.journal_serial_no || anyRow.manual_bill_no || ""),
+                                              loading: combineLoadingOverrides(stats.entries.map((e: any, i: number) => localPurchaseEntryOverride(e, i))),
+                                            });
+                                          }}
+                                        />
+                                      )}
                                     </div>
                                   )}
                                 </td>
@@ -2274,6 +2293,7 @@ export function LocalPurchaseDestinationQueueView({
             </div>
         </A4DocumentViewer>
       )}
+      <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
     </div>
   );
 }
