@@ -88,10 +88,6 @@ const WAREHOUSE_LOG_LABEL: Record<string, string> = {
   fa: "سابقه انتقال انبار", ps: "د ګودام د لېږد تاریخچه",
 };
 
-const WAREHOUSE_INBOUND_LABEL: Record<string, string> = {
-  en: "Awaiting warehouse receipt", ur: "گودام میں وصولی باقی ہے", ar: "بانتظار استلام المستودع",
-  fa: "در انتظار دریافت انبار", ps: "په ګودام کې د ترلاسه کولو په تمه",
-};
 const writeWarehouseReceipt: WarehouseWrite = async (method, url, body) => {
   if (method !== "POST") return { ok: false, data: {}, error: "" };
   try {
@@ -514,7 +510,7 @@ export function PurchaseTransitLaneView({
                   <div className="self-center"><bdi>{r.lot_ref}</bdi> · <bdi>{r.goods_name}</bdi><br /><bdi>{Number(r.quantity).toLocaleString(lang)} {r.unit_name}</bdi></div>
                   <div className="self-center"><bdi>{r.source_warehouse ?? "—"}</bdi> → <bdi>{r.destination_warehouse ?? "—"}</bdi><br /><bdi>{r.vehicle_no ?? "—"}</bdi></div>
                   <div className="self-center">
-                    <bdi>{r.inbound_pending ? (WAREHOUSE_INBOUND_LABEL[s.lang] ?? WAREHOUSE_INBOUND_LABEL.en)
+                    <bdi>{r.inbound_pending ? s.tGlobal("pjb.cnf_not_received", "Not received yet")
                       : r.status === "received" ? stLabel("arrived") : stLabel(r.status)}</bdi>
                     {Number(r.in_transit_qty) > 0 && <bdi> · {Number(r.in_transit_qty).toLocaleString(lang)} {r.unit_name} · {stLabel("in_transit")}</bdi>}
                     <br /><bdi>{(r.completed_at ?? r.created_at).slice(0, 10)}</bdi>

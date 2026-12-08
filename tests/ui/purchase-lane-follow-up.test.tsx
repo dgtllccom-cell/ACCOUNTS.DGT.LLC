@@ -61,7 +61,7 @@ it("confirms an authorized inbound receipt from the journal without a source bil
   } : {});
   state.post.mockImplementation(async () => { received = true; return { received: true, replayed: false }; });
   render(<PurchaseTransitLaneView />);
-  expect(await screen.findByText("Awaiting warehouse receipt")).toBeTruthy();
+  expect(await screen.findByText("Not received yet")).toBeTruthy();
   expect(screen.queryByRole("link", { name: /DEV-LP-48/ })).toBeNull();
   fireEvent.click(screen.getByLabelText("Transfer actions"));
   fireEvent.click(screen.getByRole("button", { name: "Confirm unloading & receipt" }));
@@ -79,7 +79,7 @@ it("confirms an authorized inbound receipt from the journal without a source bil
     },
   });
   expect(await screen.findByText("Receipt confirmed. Stock is now at the destination.")).toBeTruthy();
-  await waitFor(() => expect(screen.queryByText("Awaiting warehouse receipt")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Not received yet")).toBeNull());
   expect(screen.queryByLabelText("Transfer actions")).toBeNull();
   expect(state.patch).not.toHaveBeenCalled();
 });
@@ -89,7 +89,7 @@ it("gives a receiving read-only user no operational action", async () => {
     ...inbound, can_receive: false, receiving_warehouse_id: null, dispatch_date: null,
   }] });
   render(<PurchaseTransitLaneView />);
-  expect(await screen.findByText("Awaiting warehouse receipt")).toBeTruthy();
+  expect(await screen.findByText("Not received yet")).toBeTruthy();
   expect(screen.queryByLabelText("Transfer actions")).toBeNull();
   expect(screen.queryByRole("link", { name: /DEV-LP-48/ })).toBeNull();
   expect(state.post).not.toHaveBeenCalled();
