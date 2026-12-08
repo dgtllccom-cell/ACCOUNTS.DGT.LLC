@@ -17,6 +17,7 @@ import type { TradeDocumentInput, TradeParty, TradeLineItem } from "@/lib/report
 import { docTitleKeyFor } from "@/lib/reports/trade-documents/build-trade-document";
 import type { InvoiceTemplateFlags } from "./types";
 import { qrCodeSvgMarkup } from "@/lib/qr/qr-core";
+import { isShippingDocType } from "@/lib/reports/trade-documents/loading-documents";
 
 export function esc(v: unknown): string {
   return String(v ?? "")
@@ -147,7 +148,7 @@ export function prepareInvoiceData(input: TradeDocumentInput, flags: InvoiceTemp
     [b.registrationNumber ? `Reg: ${b.registrationNumber}` : null, b.taxNumber ? `Tax/TRN: ${b.taxNumber}` : null].filter(Boolean).join("   ") || null]
     .filter((x): x is string => Boolean(x));
 
-  const isPacking = input.docType === "packing_list";
+  const isPacking = isShippingDocType(input.docType);
   const isContract = input.docType === "contract";
   const isProforma = input.docType === "proforma_invoice" || isContract;
   const showPrices = !isPacking;
@@ -190,7 +191,8 @@ export function prepareInvoiceData(input: TradeDocumentInput, flags: InvoiceTemp
   ] : [];
 
   const tr = input.transport;
-  const showTransport = input.tradeScope === "international" && !!tr && Object.values(tr).some((v) => Array.isArray(v) ? v.length : isReal(v));
+  // shipping papers (bilty, truck / BL receipt, loading slip, packing list) always show the transport, local trade too
+  const showTransport = (input.tradeScope === "international" || isPacking) && !!tr && Object.values(tr).some((v) => Array.isArray(v) ? v.length : isReal(v));
   const transportRows: Row[] = showTransport && tr ? [
     ...(isReal(tr.mode) ? [{ label: tt("tdoc.transport_mode", "Transport Mode"), value: String(tr.mode) }] : []),
     ...(isReal(tr.vessel) ? [{ label: tt("tdoc.vessel", "Vessel / Vehicle"), value: String(tr.vessel) }] : []),

@@ -17,6 +17,7 @@ import type { DocumentBranding } from "@/lib/reports/resolve-document-branding";
 import type {
   TradeDocumentInput, TradeDocType, TradeLineItem, TradeParty, TradeScope, BeneficiaryBank,
 } from "./types";
+import { isShippingDocType } from "./loading-documents";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 
 type AnyRec = Record<string, any>;
@@ -46,6 +47,10 @@ function docNoPrefix(docType: TradeDocType): string {
     case "tax_invoice": return "TI";
     case "export_invoice": return "EI";
     case "purchase_order": return "PO";
+    case "bl_receipt": return "BLR";
+    case "truck_receipt": return "TR";
+    case "bilty": return "BT";
+    case "loading_slip": return "LS";
     default: return "DOC";
   }
 }
@@ -230,7 +235,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   if (!buyer.name) missing.push("Buyer");
   if (!(opts.overrides?.seller?.name || seller.name)) missing.push("Seller");
   if (goods.length === 0) missing.push("Goods lines");
-  if (opts.docType !== "packing_list" && !grand) missing.push("Total amount");
+  if (!isShippingDocType(opts.docType) && !grand) missing.push("Total amount");
 
   const refs = {
     contract: pick(rec, "purchase_contract_no", "sales_contract_no") || pick(form, "purchaseContractNo", "salesContractNo", "contractNo"),

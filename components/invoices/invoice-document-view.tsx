@@ -24,6 +24,7 @@ import {
   type MapOptions,
 } from "@/lib/reports/trade-documents/from-transaction";
 import type { BeneficiaryBank, TradeDocType, TradeDocumentInput } from "@/lib/reports/trade-documents/types";
+import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
@@ -56,6 +57,8 @@ export interface InvoiceDocumentViewProps {
   docType?: TradeDocType;
   /** extra toolbar buttons (e.g. "View Full Bill") */
   actions?: React.ReactNode;
+  /** print for ONE loading: the bill narrowed to what that loading carried (loading documents) */
+  loading?: LoadingDocOverride | null;
 }
 
 type Built = { input: TradeDocumentInput; html: string; templateId: string; flags: InvoiceTemplateFlags; accounts: BillAccounts };
@@ -77,7 +80,7 @@ async function withAccountNames(accounts: BillAccounts): Promise<BillAccounts> {
   return { debit, credit };
 }
 
-export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions }: InvoiceDocumentViewProps) {
+export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading }: InvoiceDocumentViewProps) {
   const lang = useActiveLanguage() as SupportedLanguage;
   const [built, setBuilt] = useState<Built | null>(null);
   const [error, setError] = useState(false);
@@ -147,7 +150,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
             accountName: source === "sales_order" ? accounts.debit.name : accounts.debit.name || accounts.credit.name,
           },
         };
-        const input = mapRecordToInvoice(source, record, { docType: type, lang, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, salesInvoiceBuyer, overrides });
+        const input = applyLoadingOverride(mapRecordToInvoice(source, record, { docType: type, lang, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, salesInvoiceBuyer, overrides }), loading);
         if (source === "purchase_order" && input.seller && !input.seller.name) {
           input.seller.name = accounts.credit.name || undefined;
         }
@@ -164,7 +167,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
       }
     })();
     return () => { alive = false; };
-  }, [isOpen, source, record, scope, companyId, type, lang]);
+  }, [isOpen, source, record, scope, companyId, type, lang, loading]);
 
   // the iframe grows to the document's own height, so the viewer scrolls the whole A4 page (no inner scrollbar)
   // (re-measured whenever the document resizes: web fonts and Urdu / Arabic text settle after the load event)
