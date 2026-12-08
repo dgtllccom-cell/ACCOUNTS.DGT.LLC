@@ -19,6 +19,7 @@ import { SimpleModal } from "@/components/ui/simple-modal";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import type { CardTotals, StockJournalRow, StockJournalSummary } from "@/lib/services/stock-journal-service";
+import { stockJournalCountryQuantities } from "@/lib/stock-journal/country-quantities";
 import type { DestinationType, StockStage, StockStatus } from "@/lib/stock-journal/model";
 
 export type StockTab = "all" | "booking" | "confirmed_booking" | "transit" | "receiving" | "ready" | "available" | "sold";
@@ -377,7 +378,15 @@ export function JournalBookingStockDashboard({
   lang?: string;
 }) {
   const s = useErpScreen("sj", langProp);
-  const unitLabel = (u: string) => (u.toLowerCase() === "bags" ? s.t("unit_bags", "Bags") : u.toLowerCase() === "boxes" ? s.t("unit_boxes", "Boxes") : u);
+  const unitLabel = (u: string) => {
+    switch (u.toLowerCase()) {
+      case "bags": return s.t("unit_bags", "Bags");
+      case "boxes": return s.t("unit_boxes", "Boxes");
+      case "carton":
+      case "cartons": return t(s.lang, "com.unit_cartons", "Cartons");
+      default: return u;
+    }
+  };
   const [tab, setTab] = useState<StockTab>(initialStage);
   const [destination, setDestination] = useState<DestinationType | "">(initialDestination ?? "");
   const [sourceType, setSourceType] = useState<"all" | "purchase_booking" | "local_purchase">(initialSourceType);
@@ -622,28 +631,7 @@ export function JournalBookingStockDashboard({
     return counts;
   }, [rows]);
 
-  const countryBreakdown = useMemo(() => {
-    const map = new Map<string, { country: string; flag: string; branch: string; bags: number; boxes: number }>();
-    for (const r of rows) {
-      const cName = r.countryName || "Other";
-      const flag = getCountryFlag(r.countryCode, r.countryName);
-      let entry = map.get(cName);
-      if (!entry) {
-        entry = { country: cName, flag, branch: r.branchName || "", bags: 0, boxes: 0 };
-        map.set(cName, entry);
-      }
-      const qty = Number(r.quantity) || 0;
-      const u = (r.unit || "").toLowerCase();
-      if (u.includes("bag")) {
-        entry.bags += qty;
-      } else if (u.includes("box")) {
-        entry.boxes += qty;
-      } else {
-        entry.bags += qty;
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => b.bags + b.boxes - (a.bags + a.boxes));
-  }, [rows]);
+  const countryBreakdown = useMemo(() => stockJournalCountryQuantities(rows), [rows]);
 
   const displayRows = useMemo(() => {
     return rows.filter((r) => {
@@ -1410,8 +1398,7 @@ export function JournalBookingStockDashboard({
 
             <div className="grid grid-cols-12 bg-slate-50/80 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400 dark:bg-slate-800/80">
               <span className="col-span-6">{s.t("col_country_branch", "Country / Branch")}</span>
-              <span className="col-span-3 text-end">{s.t("unit_bags", "Bags")}</span>
-              <span className="col-span-3 text-end">{s.t("unit_boxes", "Boxes")}</span>
+              <span className="col-span-6 text-end">{t(s.lang, "common.quantity", "Quantity")}</span>
             </div>
 
             <div className="divide-y divide-slate-100 p-1 dark:divide-slate-700 max-h-[145px] overflow-y-auto">
@@ -1421,11 +1408,12 @@ export function JournalBookingStockDashboard({
                 </div>
               ) : (
                 countryBreakdown.map((c) => {
-                  const isSelected = selectedCountry === c.country;
+                  const isSelected = Boolean(c.country) && selectedCountry === c.country;
                   return (
                     <button
                       key={c.country}
                       type="button"
+                      disabled={!c.country}
                       onClick={() => setSelectedCountry((cur) => (cur === c.country ? "" : c.country))}
                       className={`grid w-full grid-cols-12 items-center rounded-md px-2.5 py-1.5 text-start transition text-[11px] ${
                         isSelected
@@ -1434,15 +1422,14 @@ export function JournalBookingStockDashboard({
                       }`}
                     >
                       <span className="col-span-6 flex items-center gap-1.5 truncate">
-                        <span className="text-sm leading-none shrink-0">{c.flag}</span>
-                        <span className="truncate font-semibold">{c.country}</span>
+                        <span className="text-sm leading-none shrink-0">{getCountryFlag(c.code, c.country)}</span>
+                        <span className="truncate font-semibold">{c.country || "—"}</span>
                         {c.branch && <span className="text-[11px] text-slate-400 truncate">({c.branch})</span>}
                       </span>
-                      <span className="col-span-3 text-end font-bold tabular-nums" dir="ltr">
-                        {fmtNum(c.bags)}
-                      </span>
-                      <span className="col-span-3 text-end font-bold tabular-nums" dir="ltr">
-                        {fmtNum(c.boxes)}
+                      <span className="col-span-6 flex flex-wrap justify-end gap-x-2 gap-y-1 text-end font-bold tabular-nums" data-testid="sj-country-quantities">
+                        {c.units.map(({ unit, quantity }) => (
+                          <span key={unit} className="whitespace-nowrap"><bdi>{fmtNum(quantity)}</bdi> {unitLabel(unit)}</span>
+                        ))}
                       </span>
                     </button>
                   );

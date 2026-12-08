@@ -24,6 +24,7 @@ const CATEGORY_LABEL: Record<DestinationCategory, string> = {
   re_export: "RE-EXPORT",
   local_sale: "LOCAL SALE",
   in_transit: "IN TRANSIT",
+  loading: "LOADING",
   hold: "HOLD",
 };
 const CATEGORY_TONE: Record<DestinationCategory, "blue" | "amber" | "rose" | "emerald" | "slate"> = {
@@ -31,6 +32,7 @@ const CATEGORY_TONE: Record<DestinationCategory, "blue" | "amber" | "rose" | "em
   re_export: "blue",
   local_sale: "amber",
   in_transit: "rose",
+  loading: "amber",
   hold: "slate",
 };
 

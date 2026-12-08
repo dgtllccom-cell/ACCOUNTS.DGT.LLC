@@ -13,8 +13,8 @@
 import type { BalanceBill } from "@/lib/services/stock-balance-report-service";
 import { proportional } from "@/lib/stock-balance/model";
 
-export type DestinationCategory = "warehouse" | "re_export" | "local_sale" | "in_transit" | "hold";
-export const DESTINATION_CATEGORIES: DestinationCategory[] = ["warehouse", "re_export", "local_sale", "in_transit", "hold"];
+export type DestinationCategory = "warehouse" | "re_export" | "local_sale" | "in_transit" | "loading" | "hold";
+export const DESTINATION_CATEGORIES: DestinationCategory[] = ["warehouse", "re_export", "local_sale", "in_transit", "loading", "hold"];
 
 /** One purchase_lane_loads row (purchase sources only). */
 export type RawLaneLoad = {
@@ -441,12 +441,12 @@ export function buildDestinationGroups(
         if (!row.slot_id || qty <= 0 || countedSlots.has(row.slot_id)) continue;
         const category: DestinationCategory | null =
           row.state === "available" ? (row.warehouse_name ? "warehouse" : "hold") :
-          row.state === "in_transit" || row.state === "loading" ? "in_transit" :
+          row.state === "in_transit" ? "in_transit" : row.state === "loading" ? "loading" :
           row.state === "sold" ? "local_sale" : row.state === "exported" ? "re_export" : null;
         if (!category) continue; // Reservations are not available stock.
         countedSlots.add(row.slot_id);
         add(p, {
-          id: `position:${row.slot_id}`, kind: category === "in_transit" ? "loading" : "transfer",
+          id: `position:${row.slot_id}`, kind: row.state === "loading" ? "loading" : "transfer",
           refNo: orDash(row.transfer_no), date: dateOnly(row.position_date), goodsName: orDash(row.goods_name),
           brand: DASH, size: DASH, lot: row.lot_ref, qty, unit: row.unit,
           gross: proportional(num(row.gross_weight_kg), qty, num(row.purchased_quantity)),
@@ -476,7 +476,7 @@ export function buildDestinationGroups(
     if (!category) continue;
     countedSlots.add(row.slot_id);
     add({ purchaseNo: orDash(row.purchase_no), purchaseDate: "", billType: "local", branch: DASH }, {
-      id: `position:${row.slot_id}`, kind: category === "in_transit" ? "loading" : "transfer",
+      id: `position:${row.slot_id}`, kind: "transfer",
       refNo: orDash(row.transfer_no), date: dateOnly(row.position_date), goodsName: orDash(row.goods_name),
       brand: DASH, size: DASH, lot: row.lot_ref, qty, unit: row.unit,
       gross: proportional(num(row.gross_weight_kg), qty, num(row.purchased_quantity)),
@@ -490,7 +490,7 @@ export function buildDestinationGroups(
 
 /** Quantity per destination category, for the summary cards. */
 export function destinationTotals(groups: DestinationGroup[]): Record<DestinationCategory, number> {
-  const t = { warehouse: 0, re_export: 0, local_sale: 0, in_transit: 0, hold: 0 } as Record<DestinationCategory, number>;
+  const t = { warehouse: 0, re_export: 0, local_sale: 0, in_transit: 0, loading: 0, hold: 0 } as Record<DestinationCategory, number>;
   for (const g of groups) t[g.category] += g.qty;
   return t;
 }

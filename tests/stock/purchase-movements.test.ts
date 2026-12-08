@@ -144,7 +144,7 @@ describe("purchase movements: destination & re-export register", () => {
       ["re_export", "Kabul", 100, ["LD-2"]],
     ]);
     expect(groups[0].rows[0]).toMatchObject({ purchaseNo: "PB-001", purchaseDate: "2026-11-01", billType: "booking" });
-    expect(destinationTotals(groups)).toEqual({ warehouse: 100, re_export: 100, local_sale: 0, in_transit: 0, hold: 0 });
+    expect(destinationTotals(groups)).toEqual({ warehouse: 100, re_export: 100, local_sale: 0, in_transit: 0, loading: 0, hold: 0 });
   });
 
   it("a partly transferred loading counts only its untransferred remainder, with weights per unit", () => {
@@ -175,8 +175,12 @@ describe("purchase movements: destination & re-export register", () => {
       location_label: null, transfer_no: null, position_date: "2026-12-05" };
     const dam = { ...base, slot_id: "a", state: "available", quantity: 1500, warehouse_name: "DAMAAN" };
     const moving = { ...base, slot_id: "b", state: "in_transit", quantity: 1000, warehouse_name: null, transfer_no: "GT-2" };
-    const dispatched = destinationTotals(buildDestinationGroups(purchases, [dam, moving]));
-    expect(dispatched).toMatchObject({ warehouse: 1500, in_transit: 1000 });
+    const loading = buildDestinationGroups(purchases, [dam, { ...moving, state: "loading" }]);
+    expect(destinationTotals(loading)).toMatchObject({ warehouse: 1500, loading: 1000, in_transit: 0 });
+    expect(loading.find((g) => g.category === "loading")?.rows[0]).toMatchObject({ kind: "loading", status: "loading" });
+    const dispatched = buildDestinationGroups(purchases, [dam, moving]);
+    expect(destinationTotals(dispatched)).toMatchObject({ warehouse: 1500, loading: 0, in_transit: 1000 });
+    expect(dispatched.find((g) => g.category === "in_transit")?.rows[0]).toMatchObject({ kind: "transfer", status: "in_transit" });
     const received = buildDestinationGroups(purchases, [dam, { ...moving, state: "available", warehouse_name: "Asad" }]);
     expect(received.map((g) => [g.destination, g.qty])).toEqual([["Asad", 1000], ["DAMAAN", 1500]]);
     const corrected = buildDestinationGroups(purchases, [{ ...dam, quantity: 2500 }]);
