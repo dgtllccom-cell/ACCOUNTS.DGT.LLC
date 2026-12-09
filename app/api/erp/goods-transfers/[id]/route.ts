@@ -30,7 +30,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
     const result = await withLocalPg(async (sql) => {
       const [t] = await sql`
-        select t.id, t.dest_country_id, p.country_id, p.country_branch_id, p.city_branch_id
+        select t.id, t.dest_country_id, t.transport, p.country_id, p.country_branch_id, p.city_branch_id
         from public.goods_transfers t join public.local_purchases p on p.id = t.local_purchase_id where t.id = ${id}::uuid`;
       if (!t) throw new ApiClientError("Transfer not found.", { status: 404, code: "TRANSFER_NOT_FOUND" });
       // A warehouse receipt is authorized against the real destination inside the same
@@ -39,7 +39,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         countryId: t.country_id, countryBranchId: t.country_branch_id, cityBranchId: t.city_branch_id ?? null,
       };
       if (body.action !== "receive") {
-        authorizeApiScope(session, { resource: "purchases", action: body.action === "post_cost" ? "post" : "update", ...sourceScope });
+        // Cancelling a Transfer & Verification move is a posting-level action (main); other changes are updates.
+        authorizeApiScope(session, {
+          resource: "purchases", action: body.action === "post_cost" || (body.action === "cancel" && t.transport?.flow) ? "post" : "update", ...sourceScope,
+        });
       }
       if (body.action === "reverse_warehouse") {
         authorizeApiScope(session, { resource: "approvals", action: "approve", ...sourceScope });

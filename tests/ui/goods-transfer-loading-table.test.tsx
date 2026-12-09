@@ -102,8 +102,9 @@ describe("GoodsTransferJournalView — single loading table + Edit reopens share
     expect(screen.queryByTestId("gtj-add-loading-btn")).toBeNull(); // fully loaded
 
     // Single table displays truck & destination and an Edit button
-    expect(screen.getByText("DXB 11223")).toBeTruthy();
-    expect(screen.getByText(/To warehouse · DAMAAN Warehouse/)).toBeTruthy();
+    const table = within(screen.getByTestId("gtj-loading-entries"));
+    expect(table.getByText("DXB 11223")).toBeTruthy();
+    expect(table.getByText(/To warehouse · DAMAAN Warehouse/)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("gtj-edit-loading-btn"));
     const panel = within(await screen.findByTestId("lent-panel"));

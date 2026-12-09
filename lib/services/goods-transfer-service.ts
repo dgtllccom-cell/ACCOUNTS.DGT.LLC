@@ -13,6 +13,7 @@
 import { ApiClientError } from "@/lib/api/response";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { EXPORT_PLACE_PREFIX, SHORTAGE_PLACE, type FlowKind } from "@/lib/purchases/local-purchase-transfer-flow";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Tx = any;
@@ -422,6 +423,13 @@ export type TransferInput = {
   transport?: Record<string, unknown>;
   notes?: string | null;
   userId: string | null;
+  /**
+   * Set only by the Transfer & Verification flow (never from a request body): the first move of posted goods.
+   * warehouse / stock = received into a warehouse (the bill's own warehouse is allowed: the goods are confirmed there);
+   * export = handed over for export, still DGT stock until an Export Sales Order takes them;
+   * shortage = loaded but not received: held out of saleable stock until reversed.
+   */
+  flow?: FlowKind;
 };
 
 async function nextTransferNo(tx: Tx) {
@@ -574,7 +582,7 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
   let movementType = "transfer";
   let destWh: WarehouseTransferContext | null = null;
   const warehouseFlow = purpose === "own_warehouse" || purpose === "dgt_warehouse";
-  const transport = { ...(input.transport ?? {}) };
+  const transport: Record<string, unknown> = { ...(input.transport ?? {}) };
   // Intent and prior transfer are server-owned. Do not let arbitrary transport JSON impersonate a correction.
   for (const key of ["warehouseIntent", "previousTransferId", "approvedBy", "approvalAt", "unloading", "receivedBy", "receivedAt"]) delete transport[key];
   if (warehouseFlow && !lot.country_id) throw conflict("The lot has no assigned country.", "WAREHOUSE_SCOPE_UNVERIFIED");
@@ -587,7 +595,16 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
     input.authorizeWarehouse?.(sourceWh, "source");
   }
 
-  if (purpose === "hold") {
+  // Only the server-side flow may tag a transfer; a tag sent inside `transport` is dropped.
+  delete transport.flow;
+  if (input.flow) transport.flow = input.flow;
+
+  if (purpose === "hold" && input.flow === "export") {
+    movementType = "export_handover";
+    destPlace = { state: "available", warehouseId: null, label: String(transport.place ?? `${EXPORT_PLACE_PREFIX}—`), rack: "" };
+  } else if (purpose === "hold" && input.flow === "shortage") {
+    movementType = "shortage";
+  } else if (purpose === "hold") {
     movementType = "hold";
     destPlace = { ...src };
   } else if (purpose === "own_warehouse") {
@@ -597,8 +614,8 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
       throw new ApiClientError("An own warehouse must have the same assigned country as the purchase.", { status: 400, code: "WRONG_COUNTRY" });
     }
     const rack = String(input.dest?.rack ?? "").trim();
-    if (src.warehouseId === destWh.id && (src.rack ?? "") === rack) {
-      throw new ApiClientError("Source and destination are the same warehouse and rack/bin.", { status: 400, code: "SAME_PLACE" });
+    if (!input.flow && (src.warehouseId ?? null) === destWh.id && (src.rack ?? "") === rack) {
+      throw new ApiClientError("Source and destination are the same warehouse and rack/bin. Choose a different destination.", { status: 400, code: "SAME_PLACE" });
     }
     if (input.warehouseIntent === "correction") {
       if (!input.authorizeWarehouse || !input.userId || !input.previousTransferId || !nonempty(input.notes)
@@ -619,10 +636,11 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
         approvalAt: new Date().toISOString(),
       });
     } else {
-      if (src.warehouseId && src.warehouseId !== destWh.id) {
+      // The Transfer & Verification flow is the first confirmed move of posted goods (main); it is not a re-transfer.
+      if (!input.flow && src.warehouseId && src.warehouseId !== destWh.id) {
         throw conflict("This stock has already been transferred to a warehouse. Use Loading & Warehouse Transfer or Wrong Warehouse Correction.", "ALREADY_TRANSFERRED");
       }
-      movementType = src.warehouseId === destWh.id ? "rack_move" : "warehouse_receipt";
+      movementType = !input.flow && (src.warehouseId ?? null) === destWh.id ? "rack_move" : "warehouse_receipt";
     }
     destPlace = { state: "available", warehouseId: destWh.id, rack, warehouseScope: destWh };
   } else if (purpose === "dgt_warehouse") {
@@ -702,10 +720,11 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
       ${input.provider?.accountId ?? null}::uuid, ${input.provider?.name ?? null}, ${input.provider?.address ?? null}, ${input.provider?.city ?? null},
       ${input.provider?.contractRef ?? null}, ${input.provider?.storageCharge ?? null}, ${input.provider?.chargeCurrency ?? null},
       ${input.provider?.countryId ?? null}::uuid, ${input.provider?.stateProvinceId ?? null}::uuid, ${input.provider?.cityId ?? null}::uuid,
-      ${tx.json(transport)}, ${input.idempotencyKey}, ${input.notes ?? null}, ${input.userId ?? null}::uuid,
+      ${tx.json(transport as any)}, ${input.idempotencyKey}, ${input.notes ?? null}, ${input.userId ?? null}::uuid,
       ${status === "completed" ? new Date().toISOString() : null}
     ) returning *`;
 
+  if (input.flow === "shortage") destPlace = { state: "in_transit", label: SHORTAGE_PLACE, referenceId: row.id };
   if (purpose === "dgt_warehouse") {
     await moveStock(tx, {
       lot, from: src, to: { state: "in_transit", referenceId: row.id, label: `To ${destWh?.warehouse_name ?? ""}` }, qty,
@@ -830,6 +849,10 @@ export async function cancelTransfer(tx: Tx, transferId: string, o: {
     from = await lockedTransitPosition(tx, lot.id, t.id);
   } else if (t.purpose === "third_party_warehouse") {
     from = { state: "available", warehouseId: null, label: `3P: ${String(t.provider_name).trim()} — ${String(t.provider_city).trim()}`, rack: "" };
+  } else if (t.purpose === "hold" && t.transport?.flow === "export") {
+    from = { state: "available", warehouseId: null, label: String(t.transport.place ?? ""), rack: "" };
+  } else if (t.purpose === "hold" && t.transport?.flow === "shortage") {
+    from = { state: "in_transit", label: SHORTAGE_PLACE, referenceId: t.id };
   } else if (t.purpose === "hold") {
     const [u] = await tx`update public.goods_transfers set status='cancelled', cancel_reason=${o.reason}, updated_at=now() where id=${t.id}::uuid returning *`;
     await tx`insert into public.lot_movements (lot_id, transfer_id, movement_type, from_state, to_state, qty, reference_type, reference_id, reference_no, notes, created_by)
@@ -862,11 +885,16 @@ export async function cancelTransfer(tx: Tx, transferId: string, o: {
 
 export async function getJournal(tx: Tx, purchaseId: string) {
   const [p] = await tx`
-    select lp.*, co.name as country_name, cb.name as branch_name, cib.city_name as city_name
+    select lp.*, co.name as country_name, cb.name as branch_name, cib.city_name as city_name, pb.full_name as posted_by_name,
+           da.id as dr_account_id, da.name as purchase_account_name, ca.id as cr_account_id, ca.name as sales_account_name
     from public.local_purchases lp
+    left join public.roznamcha_entries re on re.id = lp.roznamcha_entry_id
+    left join public.profiles pb on pb.id = coalesce(re.approved_by, re.created_by)
     left join public.countries co on co.id = lp.country_id
     left join public.country_branches cb on cb.id = lp.country_branch_id
     left join public.city_branches cib on cib.id = lp.city_branch_id
+    left join lateral (select id, name from public.enterprise_accounts where code = lp.purchase_account_no and deleted_at is null limit 1) da on true
+    left join lateral (select id, name from public.enterprise_accounts where code = lp.sales_account_no and deleted_at is null limit 1) ca on true
     where lp.id = ${purchaseId}::uuid and lp.deleted_at is null`;
   if (!p) throw new ApiClientError("Purchase not found.", { status: 404, code: "PURCHASE_NOT_FOUND" });
 
@@ -948,9 +976,11 @@ export async function getJournal(tx: Tx, purchaseId: string) {
       finalCost: Number(p.final_cost), currency: p.local_currency || p.purchase_currency, exchangeRate: Number(p.exchange_rate),
       advanceAmount: Number(p.advance_amount ?? 0), paidAmount: Number(p.paid_amount ?? p.advance_amount ?? 0),
       remainingBalance: Number(p.remaining_balance ?? Math.max(0, Number(p.final_cost ?? 0) - Number(p.paid_amount ?? p.advance_amount ?? 0))),
-      journalSerialNo: p.journal_serial_no, roznamchaEntryId: p.roznamcha_entry_id, postedAt: p.transferred_at,
+      journalSerialNo: p.journal_serial_no, roznamchaEntryId: p.roznamcha_entry_id, postedAt: p.transferred_at, postedByName: p.posted_by_name ?? null,
+      truckNo: p.truck_no ?? null, taxAmount: Number(p.tax_amount ?? 0),
       transferDate: p.transfer_date ?? p.transferred_at ?? p.created_at,
       contractNo: p.contract_no ?? null,
+      drAccountId: p.dr_account_id ?? null, crAccountId: p.cr_account_id ?? null,
       purchaseAccountNo: p.purchase_account_no ?? null, purchaseAccountName: p.purchase_account_name ?? null,
       salesAccountNo: p.sales_account_no ?? null, salesAccountName: p.sales_account_name ?? null,
       originCountryName: p.origin_country_name ?? null, shippingMode: p.shipping_mode ?? null,

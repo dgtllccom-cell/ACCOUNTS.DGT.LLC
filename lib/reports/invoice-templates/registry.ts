@@ -13,6 +13,8 @@ import { renderProfessionalInvoice } from "./professional";
 import { renderCompactInvoice } from "./compact";
 import { renderPremiumInvoice } from "./premium";
 import { renderTaxInvoice } from "./tax-invoice";
+import { renderDamaanA4Invoice } from "./damaan-a4";
+import { renderProformaGridInvoice, renderRuledTaxInvoice, renderDamaanClassicInvoice } from "./classic-forms";
 import type { TradeDocType } from "@/lib/reports/trade-documents/types";
 
 const mini = (rects: string, accent: string) =>
@@ -140,6 +142,84 @@ export const INVOICE_TEMPLATES: InvoiceTemplateDefinition[] = [
       "#111827",
     ),
     render: renderTaxInvoice,
+  },
+  {
+    id: "damaan_a4",
+    nameKey: "invtpl.template_damaan",
+    nameFallback: "Damaan A4",
+    descKey: "invtpl.desc_damaan",
+    descFallback: "Owner design: navy title bar, party cards, reference grid and totals card — invoice and packing list",
+    supports: "all",
+    thumbnail: mini(
+      `<rect x="8" y="8" width="16" height="16" rx="3" fill="$A"/>
+       <rect x="28" y="10" width="34" height="5" fill="#1a2230"/>
+       <rect x="70" y="9" width="42" height="7" fill="$A"/>
+       <rect x="8" y="28" width="104" height="2" fill="$A"/>
+       <rect x="8" y="34" width="50" height="18" rx="3" fill="none" stroke="#cbd5e1"/>
+       <rect x="62" y="34" width="50" height="18" rx="3" fill="none" stroke="#cbd5e1"/>
+       <rect x="8" y="56" width="104" height="12" rx="2" fill="none" stroke="#cbd5e1"/>
+       <rect x="8" y="72" width="104" height="8" fill="$A"/>
+       <rect x="8" y="82" width="104" height="7" fill="none" stroke="#e2e8f0"/>
+       <rect x="8" y="94" width="56" height="18" rx="3" fill="none" stroke="#cbd5e1"/>
+       <rect x="68" y="94" width="44" height="18" rx="3" fill="none" stroke="#cbd5e1"/>
+       <rect x="68" y="106" width="44" height="6" fill="$A"/>`,
+      "#0f3d5e",
+    ),
+    render: renderDamaanA4Invoice,
+  },
+  {
+    id: "proforma_grid",
+    nameKey: "invtpl.template_proforma_grid",
+    nameFallback: "Proforma Grid",
+    descKey: "invtpl.desc_proforma_grid",
+    descFallback: "Boxed export form: shipper, consignee, notify party, B/L, ports, Incoterms, cost ladder to the invoice value",
+    supports: "all",
+    thumbnail: mini(
+      `<rect x="8" y="6" width="104" height="9" fill="#e5e5e5" stroke="#222"/>
+       <rect x="8" y="15" width="52" height="40" fill="none" stroke="#222"/>
+       <rect x="60" y="15" width="52" height="10" fill="none" stroke="#222"/><rect x="60" y="25" width="52" height="10" fill="none" stroke="#222"/>
+       <rect x="60" y="35" width="52" height="10" fill="none" stroke="#222"/><rect x="60" y="45" width="52" height="10" fill="none" stroke="#222"/>
+       <rect x="8" y="58" width="104" height="38" fill="none" stroke="#222"/><line x1="58" y1="58" x2="58" y2="96" stroke="#222"/><line x1="80" y1="58" x2="80" y2="96" stroke="#222"/>
+       <rect x="8" y="96" width="56" height="18" fill="none" stroke="#222"/><rect x="64" y="96" width="48" height="18" fill="none" stroke="#222"/>`,
+      "#222222",
+    ),
+    render: renderProformaGridInvoice,
+  },
+  {
+    id: "ruled_tax",
+    nameKey: "invtpl.template_ruled_tax",
+    nameFallback: "Ruled Tax Invoice",
+    descKey: "invtpl.desc_ruled_tax",
+    descFallback: "Accounting-style tax invoice: reference grid, rate / per / discount columns, tax summary by HS code, declaration",
+    supports: "all",
+    thumbnail: mini(
+      `<rect x="40" y="5" width="40" height="5" fill="#222"/>
+       <rect x="8" y="13" width="56" height="34" fill="none" stroke="#222"/>
+       <rect x="64" y="13" width="48" height="34" fill="none" stroke="#222"/><line x1="88" y1="13" x2="88" y2="47" stroke="#222"/>
+       <line x1="64" y1="21" x2="112" y2="21" stroke="#222"/><line x1="64" y1="29" x2="112" y2="29" stroke="#222"/><line x1="64" y1="37" x2="112" y2="37" stroke="#222"/>
+       <rect x="8" y="47" width="104" height="44" fill="none" stroke="#222"/><line x1="40" y1="47" x2="40" y2="91" stroke="#222"/><line x1="90" y1="47" x2="90" y2="91" stroke="#222"/>
+       <rect x="8" y="91" width="104" height="10" fill="none" stroke="#222"/><rect x="8" y="101" width="104" height="13" fill="none" stroke="#222"/>`,
+      "#222222",
+    ),
+    render: renderRuledTaxInvoice,
+  },
+  {
+    id: "damaan_classic",
+    nameKey: "invtpl.template_damaan_classic",
+    nameFallback: "Damaan Classic",
+    descKey: "invtpl.desc_damaan_classic",
+    descFallback: "Company invoice: logo, Original for Recipient, sellers / buyers boxes, advance and remaining balance, bank details with stamp, notes and terms",
+    supports: "all",
+    thumbnail: mini(
+      `<circle cx="18" cy="12" r="7" fill="$A"/>
+       <rect x="8" y="22" width="104" height="8" fill="none" stroke="#222"/>
+       <rect x="8" y="30" width="56" height="20" fill="none" stroke="#222"/><rect x="64" y="30" width="48" height="20" fill="none" stroke="#222"/>
+       <rect x="8" y="50" width="104" height="36" fill="none" stroke="#222"/><line x1="16" y1="50" x2="16" y2="86" stroke="#222"/><line x1="90" y1="50" x2="90" y2="86" stroke="#222"/>
+       <rect x="8" y="86" width="104" height="14" fill="none" stroke="#222"/>
+       <rect x="8" y="100" width="70" height="14" fill="none" stroke="#222"/><circle cx="95" cy="107" r="6" fill="none" stroke="$A"/>`,
+      "#9a3412",
+    ),
+    render: renderDamaanClassicInvoice,
   },
 ];
 

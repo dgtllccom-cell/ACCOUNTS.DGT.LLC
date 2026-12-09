@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 describe("merged Goods Transfer Journal histories", () => {
-  it("keeps in-place Loading edits separate from the receipt of a posted partial stock transfer", async () => {
+  it("receives a posted partial warehouse dispatch from the redesigned Transfer & Verification page", async () => {
     const writes: { path: string; body: unknown }[] = [];
     vi.stubGlobal("React", React);
     vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
@@ -65,34 +65,15 @@ describe("merged Goods Transfer Journal histories", () => {
       return Response.json({ ok: true, data: fixture });
     }));
     render(<GoodsTransferJournalView purchaseId={purchaseId} lang="en" />);
-    const loadingTab = await screen.findByRole("button", { name: "Purchase Loading Records" });
-    const history = within(loadingTab.closest("section")!);
-    expect(history.getAllByRole("table")).toHaveLength(1);
-    expect(history.getByText("Loaded")).toBeTruthy();
-    expect(history.queryByText("In Warehouse")).toBeNull();
-    expect(history.queryByText("GT-QA-1000")).toBeNull();
-
-    fireEvent.click(history.getByTestId("gtj-edit-loading-btn"));
-    const editor = within(await screen.findByTestId("lent-panel"));
-    fireEvent.change(editor.getByTestId("lent-remarks"), { target: { value: "Amended plan" } });
-    fireEvent.click(editor.getByTestId("lent-submit"));
-    expect(await screen.findByText("Loading saved")).toBeTruthy();
-    expect(writes).toEqual([{
-      path: "/api/erp/purchases/local-purchase/destination-stage",
-      body: expect.objectContaining({
-        purchaseId,
-        stage: "loading",
-        loadingEntry: expect.objectContaining({ entryId: "load-1", loadedQuantity: 2500, remarks: "Amended plan" }),
-      }),
-    }]);
-
-    fireEvent.click(history.getByRole("button", { name: "Transfer History" }));
-    expect(history.getAllByRole("table")).toHaveLength(1);
-    expect(history.queryByTestId("gtj-edit-loading-btn")).toBeNull();
-    const transfer = within(history.getByText("GT-QA-1000").closest("tr")!);
+    // The lot-tied warehouse dispatch is listed once, on its own, with its quantity and in-transit status.
+    const rows = await screen.findAllByTestId("gtj-warehouse-transfer-row");
+    expect(rows).toHaveLength(1);
+    const transfer = within(rows[0]);
+    expect(transfer.getByText("GT-QA-1000")).toBeTruthy();
+    expect(transfer.getByText("LOT-QA")).toBeTruthy();
     expect(transfer.getByText("1,000 Cartons")).toBeTruthy();
-    expect(transfer.getByText("10,000.00")).toBeTruthy();
-    expect(transfer.getByText("In Transit")).toBeTruthy();
+    expect(writes).toHaveLength(0);
+
     fireEvent.click(transfer.getByLabelText("Transfer actions"));
     fireEvent.click(transfer.getByRole("button", { name: "Confirm unloading & receipt" }));
     const receipt = within(screen.getByRole("dialog", { name: "Confirm unloading & receipt" }));
@@ -102,8 +83,8 @@ describe("merged Goods Transfer Journal histories", () => {
     fireEvent.change(receipt.getByLabelText("Receipt date"), { target: { value: "2026-12-07" } });
     fireEvent.change(receipt.getByLabelText("Unloading and receipt details"), { target: { value: "Received QA cartons" } });
     fireEvent.click(receipt.getByRole("button", { name: "Confirm" }));
-    await waitFor(() => expect(writes).toHaveLength(2));
-    expect(writes[1]).toEqual({
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toEqual({
       path: "/api/erp/goods-transfers/dispatched-1",
       body: {
         action: "receive", rack: "",

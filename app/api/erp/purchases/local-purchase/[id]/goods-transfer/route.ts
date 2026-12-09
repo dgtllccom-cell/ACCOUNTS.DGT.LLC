@@ -11,6 +11,7 @@ import { createInterCountryTrade, createTransfer, ensureLotsForPurchase, getJour
 import { assertWarehouseTransferAccess, canApproveWarehouseCorrection, canOperateWarehouseTransfers, canSeeWarehouseTransferContext } from "@/lib/services/warehouse-transfer-access";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields } from "@/lib/i18n/localize-records";
+import { hasRolePermission } from "@/lib/permissions/middleware";
 
 const uuid = z.string().uuid();
 
@@ -97,27 +98,42 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         resource: "purchases", action: "read",
         countryId: p.country_id, countryBranchId: p.country_branch_id, cityBranchId: p.city_branch_id ?? null,
       });
-      const [journal, allWarehouses, branches] = await Promise.all([
+      const [journal, allWarehouses, branches, paidRows, countries] = await Promise.all([
         getJournal(sql, id),
         warehouseTransferContexts(sql),
         sql`
           select cb.id, cb.name, cb.country_id from public.country_branches cb
           where cb.deleted_at is null and cb.country_id = ${p.country_id}::uuid order by cb.name`,
+        // Money actually paid: ledger-verified posted payments only (same rule as the loading gate), never the booked advance.
+        sql`
+          select coalesce(sum(amount), 0)::float8 as paid from public.purchase_order_payments
+          where local_purchase_id = ${id}::uuid and deleted_at is null and status = 'posted' and kind <> 'booking'
+            and posted_to_journal = true and roznamcha_entry_id is not null and debit_ledger_id is not null and credit_ledger_id is not null`,
+        // Every query in this batch must keep a parameter: one without any, pipelined with the others, hangs the pooled connection.
+        sql`select id, name from public.countries where deleted_at is null and id is distinct from ${p.country_id}::uuid order by name`,
       ]);
+      // Read-only (this PR): lots are created with the posting or by the explicit initialize_lots action, never by browsing.
       const warehouses = allWarehouses.filter((w) => canSeeWarehouseTransferContext(session, w)
         && (w.country_id === p.country_id || session.isSuperAdmin));
       // Names are shown in the viewer's language (original value kept if no translation exists).
-      const [locWarehouses, locBranches] = await Promise.all([
+      const pu = journal.purchase;
+      const accounts = [{ id: pu.drAccountId, name: pu.purchaseAccountName }, { id: pu.crAccountId, name: pu.salesAccountName }];
+      const [locWarehouses, locBranches, locCountries, locAccounts] = await Promise.all([
         localizeRecordFields(warehouses as any[], "warehouses", ["warehouse_name"], lang).catch(() => warehouses),
         localizeRecordFields(branches as any[], "country_branches", ["name"], lang).catch(() => branches),
+        localizeRecordFields(countries as any[], "countries", ["name"], lang).catch(() => countries),
+        localizeRecordFields(accounts.filter((a) => a.id) as any[], "enterprise_accounts", ["name"], lang).catch(() => accounts),
       ]);
       const lots = await localizeLotNames(journal.lots as any[], lang);
+      const accountName = (id: unknown, name: string | null) => (locAccounts as any[]).find((a) => a.id === id)?.name ?? name;
+      const purchase = { ...pu, purchaseAccountName: accountName(pu.drAccountId, pu.purchaseAccountName), salesAccountName: accountName(pu.crAccountId, pu.salesAccountName) };
       const canOperate = p.status === "posted" && canOperateWarehouseTransfers(session);
       return {
-        ...journal, lots, notPosted: p.status !== "posted", lotsError: null,
+        ...journal, purchase, lots, notPosted: p.status !== "posted", lotsError: null,
         canInitializeWarehouseLots: canOperate, canReceiveWarehouseTransfers: canOperate,
         canApproveWarehouseCorrections: canOperate && canApproveWarehouseCorrection(session, p),
-        warehouses: locWarehouses, branches: locBranches,
+        warehouses: locWarehouses, branches: locBranches, countries: locCountries,
+        verifiedPaid: Number((paidRows as any[])[0]?.paid ?? 0), canReverse: hasRolePermission(session, "purchases", "post"),
       };
     });
     return apiOk(out);

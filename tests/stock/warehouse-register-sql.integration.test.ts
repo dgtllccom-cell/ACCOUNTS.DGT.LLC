@@ -66,7 +66,7 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
       create table public.product_inventory_balances(product_id uuid, warehouse_id uuid, country_id uuid, country_branch_id uuid, city_branch_id uuid,
         unit_id uuid, quantity_on_hand numeric, quantity_reserved numeric, quantity_available numeric);
       create table public.purchase_orders(id uuid primary key, purchase_order_no text);
-      create table public.local_purchases(id uuid primary key, journal_serial_no text, manual_bill_no text);
+      create table public.local_purchases(id uuid primary key, journal_serial_no text, manual_bill_no text, deleted_at timestamptz);
       create table public.purchase_lots(id uuid primary key, local_purchase_id uuid, lot_ref text, unit_name text, goods_name text,
         country_id uuid, country_branch_id uuid, city_branch_id uuid, qty_purchased numeric, gross_weight_kg numeric, net_weight_kg numeric);
       create table public.goods_transfers(id uuid primary key, transfer_no text, source_warehouse_id uuid, dest_warehouse_id uuid,
@@ -75,7 +75,14 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
       create table public.lot_stock(lot_id uuid, state text, warehouse_id uuid, rack_bin text, qty numeric, updated_at timestamptz default now(),
         reference_id uuid, location_label text);
       create table public.lot_movements(id uuid primary key, lot_id uuid, transfer_id uuid, movement_type text,
-        from_warehouse_id uuid, to_warehouse_id uuid, qty numeric, created_at timestamptz default now(), created_by uuid);
+        from_warehouse_id uuid, to_warehouse_id uuid, qty numeric, created_at timestamptz default now(), created_by uuid,
+        from_state text, to_state text);
+      -- Real lot_movements rows always carry their states (20261231_goods_transfer_journal.sql); fill them as the service does.
+      create function public.lot_movement_states() returns trigger language plpgsql as $states$ begin
+        new.from_state := coalesce(new.from_state, case new.movement_type when 'receive' then 'in_transit' else 'available' end);
+        new.to_state := coalesce(new.to_state, case new.movement_type when 'dispatch' then 'in_transit' else 'available' end);
+        return new; end $states$;
+      create trigger lot_movement_states before insert on public.lot_movements for each row execute function public.lot_movement_states();
       create table public.stock_movements(id uuid primary key, movement_type text, movement_date timestamptz, quantity numeric,
         warehouse_id uuid, country_id uuid, country_branch_id uuid, city_branch_id uuid,
         deleted_at timestamptz, super_admin_serial text, country_serial text, branch_serial text, entry_serial text,
@@ -247,8 +254,8 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
       expect(result.managedLots).toHaveLength(1);
       expect(result.managedLots[0]).toMatchObject({ lot_ref: "LOT-CROSS", purchase_bill_no: "DEV-CROSS-BILL", purchase_id: null, transfer_no: "GT-CROSS-OUT" });
       expect(result.movements).toMatchObject([
-        {reference_no:"GT-CROSS-OUT", purchase_bill_no:"DEV-CROSS-BILL", warehouse_direction:"out"},
-        {reference_no:"GT-CROSS-RECEIPT", purchase_bill_no:"DEV-CROSS-BILL", warehouse_direction:"in"}
+        {reference_no:"GT-CROSS-OUT", purchase_bill_no:"DEV-CROSS-BILL", qty_direction:"out"},
+        {reference_no:"GT-CROSS-RECEIPT", purchase_bill_no:"DEV-CROSS-BILL", qty_direction:"in"}
       ]);
 
       store.session = citySession(otherCity);

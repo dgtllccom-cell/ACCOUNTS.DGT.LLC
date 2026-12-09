@@ -12,7 +12,9 @@ const cwd = fileURLToPath(new URL('../..', import.meta.url));
 const schema = (name) => readFileSync(cwd+'/supabase/migrations/'+name+'.sql','utf8');
 const code = readFileSync(cwd+'/lib/services/goods-transfer-service.ts','utf8')
   .replace(/import \{ ApiClientError \}[^\n]+/, 'class ApiClientError extends Error { constructor(message, opts) { super(message); Object.assign(this, opts); } }')
-  .replace(/import \{ localizeRecordNames \}[^\n]+/, '');
+  .replace(/import \{ localizeRecordNames \}[^\n]+/, '')
+  // Transfer & Verification flow labels (main) are plain constants; inline them for this standalone replay.
+  .replace(/import \{ EXPORT_PLACE_PREFIX, SHORTAGE_PLACE[^\n]+/, 'const EXPORT_PLACE_PREFIX = "Export: "; const SHORTAGE_PLACE = "Shortage / Damage";');
 const s = await import('data:text/javascript;base64,' + Buffer.from(ts.transpileModule(code,{compilerOptions:{
   module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022
 }}).outputText).toString('base64'));

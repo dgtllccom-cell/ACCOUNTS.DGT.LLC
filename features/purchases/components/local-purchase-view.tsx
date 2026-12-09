@@ -4012,6 +4012,7 @@ export function LocalPurchaseView({
       <LocalPurchaseGlobalRegisterView
         purchases={purchases}
         loading={loadingHistory}
+        loadFailed={Boolean(historyLoadError)}
         onRefresh={loadHistory}
         countryBranches={countryBranches}
         cityBranches={cityBranches}

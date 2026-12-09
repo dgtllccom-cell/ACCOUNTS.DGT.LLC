@@ -34,7 +34,7 @@ type Movement = {
   branch_serial: string | null;
   entry_serial: string | null;
   movement_type: string;
-  warehouse_direction?: "in" | "out" | "none" | null;
+  qty_direction?: "in" | "out" | null;
   movement_date: string;
   quantity: number;
   unit_cost: number;
@@ -453,8 +453,8 @@ export default function WarehouseDetailPage() {
               ) : (
                 movements.map((m, idx) => {
                   const rowNum = startIdx + idx;
-                  const isIn = m.warehouse_direction === "in";
-                  const isOut = m.warehouse_direction === "out";
+                  const isIn = m.qty_direction === "in";
+                  const isOut = m.qty_direction === "out";
                   const isConfirmation = m.movement_type === "WAREHOUSE_CONFIRMATION";
                   const qty = Number(m.quantity ?? 0);
                   return (

@@ -3,17 +3,19 @@
 /**
  * Local Purchase — Transfer & Verification (Goods Transfer Journal)
  *
- * Verifies Local Purchase voucher details and transfers goods to Loading / Warehouse / Stock
- * (plus full Lot-level Export / Inter-Country / Third-Party routing).
+ * Shows the posted voucher, its 4-step journey (Purchase → Loading → Warehouse / Export → Stock) and every saved transfer.
+ * The steps come from buildTransferFlow; "Other destinations" keeps the lot-level Inter-Country / Third-Party routing.
  * It never posts or repeats the purchase's financial entries; every quantity stays tied to one permanent Lot.
- * Five-language / RTL via useErpScreen("gtj") — all strings live in lib/i18n/ui.ts.
+ * Five-language / RTL via useErpScreen("gtj") — page strings use "lptv"; all strings live in lib/i18n/ui.ts.
  */
 
+import Link from "next/link";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
 import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
 import {
   destinationReference,
   parseDestination,
+  stockStatusOf,
   storedEntryFields,
   type LoadingEntryValues,
   type PanelEntry,
@@ -22,44 +24,12 @@ import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loadin
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  ArrowRightLeft,
-  Building2,
-  Warehouse,
-  Store,
-  Ship,
-  Globe2,
-  PauseCircle,
-  X,
-  Loader2,
-  CheckCircle2,
-  FileText,
-  Package,
-  Boxes,
-  AlertTriangle,
-  Truck,
-  Printer,
-  FileDown,
-  Eye,
-  Calendar,
-  User,
-  Coins,
-  Layers,
-  Clock,
-  CreditCard,
-  Calculator,
-  MessageSquare,
-  ShieldCheck,
-  CheckSquare,
-  Square,
-  ChevronRight,
-  Pencil,
-  Plus,
-} from "lucide-react";
+import { Building2, Warehouse, Store, Ship, Globe2, PauseCircle, X, Loader2, CheckCircle2, Package, AlertTriangle, Truck, User, Pencil, Plus, Clock } from "lucide-react";
+import { stageForShippingMode } from "@/lib/purchases/local-purchase-destination";
+import { EXPORT_PLACE_PREFIX, buildTransferFlow, type FlowEvent } from "@/lib/purchases/local-purchase-transfer-flow";
+import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
+import { KV, LocalPurchaseTransferPanel, dateFmt, qtyFmt, wtFmt } from "./local-purchase-transfer-panel";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { JournalPrintButton } from "@/components/reports/journal-print-button";
-import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
 import {
   WarehouseHistoryDialog,
   WarehouseHistoryMenu,
@@ -68,41 +38,25 @@ import {
   type WarehouseHistoryAction,
   type WarehouseEntrySource,
 } from "./warehouse-transfer-workflow";
+import { JournalPrintButton } from "@/components/reports/journal-print-button";
+import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
 
 type Json = any;
 
 const fmt = (n: unknown, d = 2) =>
   Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-const qtyFmt = (n: unknown) =>
-  Number(n ?? 0).toLocaleString("en-US", { maximumFractionDigits: 4 });
 
-function formatDisplayDate(raw: unknown): string {
-  if (!raw) return "—";
-  const d = new Date(String(raw));
-  if (Number.isNaN(d.getTime())) return String(raw);
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function formatDisplayDateTime(raw: unknown): string {
-  if (!raw) return "—";
-  const d = new Date(String(raw));
-  if (Number.isNaN(d.getTime())) return String(raw);
-  const datePart = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  const timePart = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" });
-  return `${datePart} ${timePart}`;
-}
-
-async function api(method: string, url: string, body?: unknown): Promise<{ ok: boolean; data: Json; error: string; code?: string }> {
+async function api(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<{ ok: boolean; data: Json; error: string }> {
   try {
     const res = await fetch(url, {
       method,
       credentials: "same-origin",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.ok === false) {
-      return { ok: false, data: null, error: json?.error?.message || json?.error || `HTTP ${res.status}`, code: json?.error?.code };
+      return { ok: false, data: null, error: json?.error?.message || json?.error || `HTTP ${res.status}` };
     }
     return { ok: true, data: json.data ?? json, error: "" };
   } catch (e: any) {
@@ -137,43 +91,6 @@ const PURPOSE_DEFAULTS: Record<PurposeId, string> = {
   hold: "D. Confirm & Hold (Current Location)",
   local_sale: "Local Market Sale",
 };
-
-const STATE_DEFAULTS: Record<string, string> = {
-  available: "Available",
-  reserved: "Reserved",
-  loading: "Loading",
-  in_transit: "In Transit",
-  sold: "Sold",
-  exported: "Exported",
-};
-
-function StatusPill({ s, status }: { s: S; status: string }) {
-  const tone: Record<string, string> = {
-    completed: "bg-emerald-100 text-emerald-800 border-emerald-200",
-    transferred: "bg-emerald-100 text-emerald-800 border-emerald-200",
-    received: "bg-emerald-100 text-emerald-800 border-emerald-200",
-    posted: "bg-emerald-600 text-white border-emerald-700",
-    in_transit: "bg-amber-100 text-amber-800 border-amber-200",
-    confirmed: "bg-blue-100 text-blue-800 border-blue-200",
-    cancelled: "bg-slate-200 text-slate-600 border-slate-300",
-    returned: "bg-slate-200 text-slate-600 border-slate-300",
-  };
-  const label =
-    status === "completed"
-      ? s.t("status_transferred", "Transferred")
-      : status === "posted"
-      ? s.t("status_posted", "Posted")
-      : s.t(`status_${status}`, status.replace("_", " "));
-  return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-        tone[status] || "bg-slate-100 text-slate-700 border-slate-200"
-      }`}
-    >
-      {label}
-    </span>
-  );
-}
 
 function FullScreen({
   s,
@@ -341,36 +258,82 @@ function Picker({
     </Field>
   );
 }
+const CARD = "min-w-0 overflow-hidden rounded-xl border border-[#dfe6f2] bg-white shadow-sm";
+const HEAD = {
+  blue: "bg-[#f1f6ff] text-[#1d4ed8]",
+  green: "bg-[#f0faf4] text-[#15803d]",
+  purple: "bg-[#f5f3ff] text-[#5b3fc4]",
+  amber: "bg-[#fffaf0] text-[#a16207]",
+  teal: "bg-[#effbfc] text-[#0e7490]",
+  plain: "bg-white text-[#13204a]",
+} as const;
+const TOP_BTN = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#cfd8e8] bg-white px-3 text-xs font-bold text-[#1b2540] hover:bg-slate-50";
 
-function KVRow({ label, value, bold = false }: { label: string; value: React.ReactNode; bold?: boolean }) {
+function Card({ title, tone, children }: { title: string; tone: keyof typeof HEAD; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[120px_12px_minmax(0,1fr)] items-baseline py-1 text-[11.5px] leading-snug border-b border-slate-100 last:border-b-0">
-      <span className="font-semibold text-slate-600">{label}</span>
-      <span className="text-slate-400 font-bold">:</span>
-      <span className={`truncate ${bold ? "font-black text-slate-900" : "font-bold text-slate-800"}`}>{value}</span>
-    </div>
+    <section className={CARD}>
+      <h2 className={`border-b border-[#dfe6f2] px-3.5 py-2.5 text-[13.5px] font-bold ${HEAD[tone]}`}>{title}</h2>
+      <div className="px-3.5 py-2.5 text-[12.5px]">{children}</div>
+    </section>
   );
+}
+
+const money = (v: unknown) => (v == null ? "—" : fmt(v));
+const num = (v: unknown) => {
+  const n = Number(v ?? 0);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** One row per goods line, exactly as saved on the bill; a bill without saved lines uses its lots. */
+function goodsRows(purchase: Json, lots: Json[]) {
+  const saved: Json[] = (Array.isArray(purchase.lineItems) ? purchase.lineItems : []).filter((l: Json) => num(l.quantityCount ?? l.numbers ?? l.qty) > 0);
+  if (saved.length) {
+    return saved.map((l, i) => {
+      const lot = lots.find((x) => x.line_key === l.id) ?? (saved.length === lots.length ? lots[i] : null);
+      const qty = num(l.quantityCount ?? l.numbers ?? l.qty);
+      const gross = num(l.totalGrossWeight ?? l.grossWeight);
+      const net = num(l.netWeight) || gross;
+      const vat = num(l.taxAmount ?? l.vatAmount);
+      const final = num(l.finalCost ?? l.amount);
+      const amount = num(l.purchaseCost) || final - vat;
+      return {
+        name: lot?.goods_name || l.goodsName || "—", hs: l.hsCode || l.chsCode || purchase.hsCode || "—", brand: l.brand || "—", size: l.size || "—",
+        qty, unit: lot?.unit_name || l.quantityName || "—", per: num(l.weightPerPkg) || (qty ? gross / qty : 0), gross, net, price: num(l.purchaseRate ?? l.rate), amount, vat, final: final || amount + vat,
+      };
+    });
+  }
+  return lots.map((l) => {
+    const qty = num(l.qty_purchased);
+    const gross = num(l.gross_weight_kg);
+    const net = num(l.net_weight_kg) || gross;
+    const final = num(l.original_cost);
+    const vat = lots.length === 1 ? num(purchase.taxAmount) : 0;
+    return {
+      name: l.goods_name || "—", hs: purchase.hsCode || "—", brand: l.brand || "—", size: l.size || "—", qty, unit: l.unit_name || "—",
+      per: qty ? gross / qty : 0, gross, net, price: lots.length === 1 ? num(purchase.purchaseRate) : net ? final / net : 0, amount: final - vat, vat, final,
+    };
+  });
 }
 
 export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: { purchaseId: string; lang?: string; warehouseEntry?: WarehouseEntrySource }) {
   const s = useErpScreen("gtj", lang);
+  const v = useErpScreen("lptv", lang);
   const router = useRouter();
   const [data, setData] = useState<Json>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-  const [pick, setPick] = useState<{ lot: Json; row: Json } | null>(null);
-  const [form, setForm] = useState<{ purpose: PurposeId; lot: Json; row: Json } | null>(null);
-  const [action, setAction] = useState<{ kind: "cancel" | "cost" | "tradeCancel"; transfer: Json } | null>(null);
-  const [activeTab, setActiveTab] = useState<"voucher" | "accounts" | "loading" | "transfer" | "history">("voucher");
-
-  // Right-side "Transfer to" panel state
+  const [picking, setPicking] = useState(false);
+  // PR #491: lot-tied warehouse dispatch, partial receipt, wrong-warehouse correction and reversal.
   const [warehouseAction, setWarehouseAction] = useState<WarehouseHistoryAction | null>(null);
-  // Shared Loading Entry Side Panel state (for adding or editing a loading entry in-place)
+  const [form, setForm] = useState<{ purpose: PurposeId; lot: Json; row: Json } | null>(null);
+  const [cancelling, setCancelling] = useState<Json>(null);
+  const [next, setNext] = useState<"receive" | "load" | null>(null);
   const [loadingPanelOpen, setLoadingPanelOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<Json | null>(null);
   const [loadingPanelBusy, setLoadingPanelBusy] = useState(false);
-  const [historyTab, setHistoryTab] = useState<"loading" | "transfers" | null>(warehouseEntry ? "transfers" : null);
+  const historyRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -390,169 +353,31 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
   }, [load]);
 
   useEffect(() => {
-    if (toast) {
-      const h = setTimeout(() => setToast(null), 6000);
-      return () => clearTimeout(h);
-    }
+    if (!toast) return;
+    const h = setTimeout(() => setToast(null), toast.kind === "err" ? 12000 : 6000);
+    return () => clearTimeout(h);
   }, [toast]);
 
-  const purchase = data?.purchase;
-  const lots: Json[] = data?.lots ?? [];
-  const transfers: Json[] = data?.transfers ?? [];
-  const lotById = useMemo(() => new Map(lots.map((l) => [l.id, l])), [lots]);
-
-  const voucherNo = useMemo(() => {
-    if (!purchase) return `LP-${purchaseId.slice(0, 5).toUpperCase()}`;
-    return (
-      localPurchaseBillNo({ ...purchase, id: purchase.id || purchaseId })
-    );
-  }, [purchase, purchaseId]);
-
-  const stateLabel = (st: string) => s.t(`state_${st}`, STATE_DEFAULTS[st] ?? st);
-  const purposeLabel = (p: string) => s.t(`purpose_${p}`, PURPOSE_DEFAULTS[p as PurposeId] ?? p);
-  const placeLabel = (row: Json) =>
-    row.warehouse_name
-      ? `${row.warehouse_code ?? ""} ${row.warehouse_name}`.trim()
-      : row.location_label || s.t("purchase_location", "Purchase location");
-
-  async function doAction(id: string, body: Json, okText: string) {
-    const r = await api("POST", `/api/erp/goods-transfers/${id}`, body);
-    if (r.ok) {
-      setToast({ kind: "ok", text: okText });
-      await load();
-      return true;
-    }
-    setToast({ kind: "err", text: r.error });
-    return false;
-  }
-
-  // Synthesize goods lines for the 16-column Goods Details table
-  const goodsLines = useMemo(() => {
-    if (!purchase) return [];
-    const cur = purchase.currency || "AED";
-    const items: Json[] = Array.isArray(purchase.lineItems) && purchase.lineItems.length > 0 ? purchase.lineItems : [];
-    if (items.length > 0) {
-      return items.map((it, idx) => {
-        const qty = Number(it.numbers ?? it.quantityCount ?? it.qty ?? purchase.numbers ?? 0);
-        const gross = Number(it.totalGrossWeight ?? it.grossWeight ?? purchase.totalGrossWeight ?? 0);
-        const net = Number(it.netWeight ?? purchase.netWeight ?? gross);
-        const perQty = qty > 0 ? gross / qty : Number(it.perQtyWeight ?? 0);
-        const wastePct = Number(it.wastePercent ?? (gross > 0 && gross > net ? ((gross - net) / gross) * 100 : 0));
-        const price = Number(it.purchaseRate ?? it.rate ?? purchase.purchaseRate ?? (net > 0 ? Number(it.finalCost ?? purchase.finalCost ?? 0) / net : 0));
-        const amount = Number(it.amount ?? it.purchaseCost ?? it.finalCost ?? purchase.finalCost ?? 0);
-        const vatPct = Number(it.vatPercent ?? 0);
-        const vatAmt = Number(it.vatAmount ?? (amount * vatPct) / 100);
-        const finalAmt = Number(it.finalCost ?? amount + vatAmt);
-        return {
-          sr: idx + 1,
-          goodsName: it.goodsName || purchase.goods || "Goods",
-          hsCode: it.hsCode || it.chsCode || purchase.hsCode || "—",
-          brand: it.brand || purchase.brand || "–",
-          size: it.size || purchase.size || "–",
-          qty,
-          unit: it.quantityName || purchase.quantityName || "—",
-          perQty,
-          gross,
-          wastePct,
-          net,
-          price,
-          amount,
-          vatPct,
-          vatAmt,
-          finalAmt,
-          currency: cur,
-        };
-      });
-    }
-    if (lots.length > 0) {
-      return lots.map((l, idx) => {
-        const qty = Number(l.qty_purchased ?? purchase.numbers ?? 0);
-        const gross = Number(l.gross_weight_kg ?? purchase.totalGrossWeight ?? 0);
-        const net = Number(l.net_weight_kg ?? purchase.netWeight ?? gross);
-        const perQty = qty > 0 ? gross / qty : 0;
-        const wastePct = gross > 0 && gross > net ? ((gross - net) / gross) * 100 : 0;
-        const finalAmt = Number(l.original_cost ?? purchase.finalCost ?? 0);
-        const price = net > 0 ? finalAmt / net : qty > 0 ? finalAmt / qty : 0;
-        return {
-          sr: idx + 1,
-          goodsName: l.goods_name || purchase.goods || "Goods",
-          hsCode: purchase.hsCode || "—",
-          brand: l.brand || "–",
-          size: l.size || "–",
-          qty,
-          unit: l.unit_name || purchase.quantityName || "—",
-          perQty,
-          gross,
-          wastePct,
-          net,
-          price,
-          amount: finalAmt,
-          vatPct: 0,
-          vatAmt: 0,
-          finalAmt,
-          currency: l.currency_code || cur,
-        };
-      });
-    }
-    const qty = Number(purchase.numbers ?? 0);
-    const gross = Number(purchase.totalGrossWeight ?? 0);
-    const net = Number(purchase.netWeight ?? gross);
-    const finalAmt = Number(purchase.finalCost ?? 0);
-    const perQty = qty > 0 ? gross / qty : 0;
-    const wastePct = gross > 0 && gross > net ? ((gross - net) / gross) * 100 : 0;
-    const price = Number(purchase.purchaseRate || (net > 0 ? finalAmt / net : 0));
-    return [
-      {
-        sr: 1,
-        goodsName: purchase.goods || "Goods",
-        hsCode: purchase.hsCode || "—",
-        brand: purchase.brand || "–",
-        size: purchase.size || "–",
-        qty,
-        unit: purchase.quantityName || "—",
-        perQty,
-        gross,
-        wastePct,
-        net,
-        price,
-        amount: finalAmt,
-        vatPct: 0,
-        vatAmt: 0,
-        finalAmt,
-        currency: cur,
-      },
-    ];
-  }, [purchase, lots]);
-
-  const totals = useMemo(() => {
-    return goodsLines.reduce(
-      (acc, r) => ({
-        qty: acc.qty + r.qty,
-        gross: acc.gross + r.gross,
-        wastePct: r.wastePct || acc.wastePct,
-        net: acc.net + r.net,
-        amount: acc.amount + r.amount,
-        vatAmt: acc.vatAmt + r.vatAmt,
-        finalAmt: acc.finalAmt + r.finalAmt,
-      }),
-      { qty: 0, gross: 0, wastePct: 0, net: 0, amount: 0, vatAmt: 0, finalAmt: 0 }
-    );
-  }, [goodsLines]);
-
+  const flow = useMemo(() => (data?.purchase ? buildTransferFlow(data) : null), [data]);
+  const warehouseTransfers: Json[] = useMemo(() => (data?.transfers ?? []).filter((t: Json) =>
+    t.purpose === "own_warehouse" || t.purpose === "dgt_warehouse"), [data]);
   const finishWarehouseAction = async (message: string) => {
     setWarehouseAction(null);
     setToast({ kind: "ok", text: message });
     await load();
   };
+  const lots: Json[] = useMemo(() => data?.lots ?? [], [data]);
+  const lotById = useMemo(() => new Map(lots.map((l) => [l.id, l])), [lots]);
+  const rows = useMemo(() => (data?.purchase ? goodsRows(data.purchase, lots) : []), [data, lots]);
 
-  if (loading && !data) {
+  if (!data && (loading || !error)) {
     return (
       <div dir={s.dir} className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500">
         <Loader2 className="h-4 w-4 animate-spin" /> {s.t("loading", "Loading…")}
       </div>
     );
   }
-  if (error && !data) {
+  if (!data || !flow) {
     return (
       <div dir={s.dir} className="m-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
         <AlertTriangle className="me-2 inline h-4 w-4" />
@@ -561,24 +386,23 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
     );
   }
 
-  if (!purchase || (purchase.id && purchase.id !== purchaseId)) return null;
-
-  const latestRecordedTransfer = transfers[0]; // server history is ordered newest first
-  const dest = data?.destinationTrade;
-  const currency = purchase?.currency || "AED";
-  const finalCost = Number(purchase?.finalCost ?? totals.finalAmt ?? 0);
-  const paidAmt = Number(purchase?.paidAmount ?? purchase?.advanceAmount ?? 0);
-  const remainingAmt = Math.max(0, Number(purchase?.remainingBalance ?? finalCost - paidAmt));
-  const isPaid = remainingAmt <= 0.005 && finalCost > 0;
-  const isPartial = !isPaid && paidAmt > 0;
-  const advancePercent = finalCost > 0 ? Number(purchase.advanceAmount ?? 0) / finalCost * 100 : 0;
-
+  const purchase = data.purchase;
+  const trade = data.destinationTrade;
+  const cur = purchase.currency || "";
+  const voucherNo = localPurchaseBillNo({ ...purchase, id: purchase.id || purchaseId });
   const loadingStats = localPurchaseLoadingStats({
     ...purchase,
-    numbers: purchase?.numbers ?? totals.qty,
+    numbers: purchase?.numbers || flow.purchased,
     loading_details: purchase?.loadingDetails,
   });
-  const visibleHistory = historyTab ?? (loadingStats.entries.length || !transfers.length ? "loading" : "transfers");
+  const latestEntry = loadingStats.entries.at(-1);
+  const latestDest = parseDestination(latestEntry?.destination);
+  const latestDestLabel =
+    (latestDest ? destinationReference(latestDest) : "") ||
+    latestEntry?.transportDetails ||
+    latestEntry?.warehouseName ||
+    purchase?.warehouseName ||
+    "—";
 
   const describeEntryDestination = (entry: Json) => {
     const destObj = parseDestination(entry?.destination);
@@ -650,12 +474,12 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
 
   const submitLoadingPanelEntry = async (values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> => {
     const numQty = Number(values.quantity);
-    if (!Number.isFinite(numQty) || numQty <= 0) {
+    if (!numQty || numQty <= 0) {
       return { ok: false, error: s.tGlobal("lent.err_number", "Enter a valid number.") };
     }
     const bookedQty = Number(loadingStats.booked || 0);
-    const propGross = bookedQty > 0 ? (numQty / bookedQty) * Number(purchase?.totalGrossWeight || totals.gross || 0) : 0;
-    const propNet = bookedQty > 0 ? (numQty / bookedQty) * Number(purchase?.netWeight || totals.net || 0) : 0;
+    const propGross = bookedQty > 0 ? (numQty / bookedQty) * Number(purchase?.totalGrossWeight || 0) : 0;
+    const propNet = bookedQty > 0 ? (numQty / bookedQty) * Number(purchase?.netWeight || 0) : 0;
     setLoadingPanelBusy(true);
     try {
       const res = await api("POST", "/api/erp/purchases/local-purchase/destination-stage", {
@@ -678,8 +502,7 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
       }
       setLoadingPanelOpen(false);
       setEditingEntry(null);
-      setHistoryTab("loading");
-      setToast({ kind: "ok", text: s.tGlobal("sld.saved", "Loading saved") });
+      setToast({ kind: "ok", text: s.t("done_transfer_ok", "Local Purchase transfer confirmed and recorded.") });
       await load();
       return { ok: true };
     } finally {
@@ -687,862 +510,575 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
     }
   };
 
+  const listHref = "/dashboard/purchase/local-purchase";
+  const sum = (k: "qty" | "gross" | "net" | "amount" | "vat" | "final") => rows.reduce((a, r) => a + r[k], 0);
+  const finalCost = num(purchase.finalCost) || sum("final");
+  const charges = (Array.isArray(purchase.extraCharges) ? purchase.extraCharges : []).reduce((a: number, c: Json) => a + num(c?.amount), 0);
+  const vatTotal = sum("vat") || num(purchase.taxAmount);
+  const subTotal = sum("amount");
+  const roundOff = finalCost - subTotal - vatTotal - charges;
+  const paid = num(data.verifiedPaid);
+  const remaining = Math.max(0, finalCost - paid);
+  const ld = purchase.loadingDetails && typeof purchase.loadingDetails === "object" ? purchase.loadingDetails : {};
+
+  const supplier = purchase.supplier || purchase.salesAccountName || "";
+  // "Hold" only records a decision: the goods did not move, so it never counts as a transfer.
+  const isHold = (e: FlowEvent) => e.kind === "other" && e.purpose === "hold";
+  const live = flow.events.filter((e) => e.status !== "cancelled" && e.status !== "returned" && !isHold(e));
+  const last = live[live.length - 1] ?? null;
+  const lastOf = (...k: FlowEvent["kind"][]) => [...live].reverse().find((e) => k.includes(e.kind)) ?? null;
+  const lastLoading = lastOf("loading");
+  const lastPlace = lastOf("warehouse", "stock", "export");
+  const lastStock = lastOf("warehouse", "stock");
+
+  const placeLabel = (row: Json) =>
+    row.warehouse_name ? `${row.warehouse_code ?? ""} ${row.warehouse_name}`.trim() : row.location_label || s.t("purchase_location", "Purchase location");
+  const purposeLabel = (p: string) => s.t(`purpose_${p}`, PURPOSE_DEFAULTS[p as PurposeId] ?? p);
+  const eventFrom = (e: FlowEvent) =>
+    e.kind === "loading" || e.direct ? v.t("place_purchase", "Local Purchase") : e.kind === "other" ? e.fromName || s.t("purchase_location", "Purchase location") : v.t("place_loading", "Loading (In Transit)");
+  const eventTo = (e: FlowEvent) =>
+    e.kind === "loading" ? [v.t("t_loading", "Loading"), e.toName].filter(Boolean).join(" — ")
+      : e.kind === "shortage" ? v.t("place_short", "Shortage / Damage")
+      : e.kind === "export" ? e.toName.replace(EXPORT_PLACE_PREFIX, `${v.t("t_export", "Export")}: `)
+      : e.toName || purposeLabel(e.purpose ?? "hold");
+  const eventStatus = (e: FlowEvent): [string, string] => {
+    if (e.status === "cancelled" || e.status === "returned") return [v.t("st_reversed", "Reversed"), "bg-slate-100 text-slate-600"];
+    if (e.kind === "shortage") return [v.t("place_short", "Shortage / Damage"), "bg-red-50 text-red-700"];
+    if (e.kind === "loading") return [v.t("st_transferred", "Transferred"), "bg-[#e3f4ea] text-[#15803d]"];
+    if (e.kind === "export") return [v.t("st_exported", "Sent for export"), "bg-[#eaf1ff] text-[#1d4ed8]"];
+    if (e.kind !== "other") return [v.t("st_received", "Received"), "bg-[#e3f4ea] text-[#15803d]"];
+    if (isHold(e)) return [v.t("st_hold", "Goods not moved"), "bg-slate-100 text-slate-600"];
+    return [s.t(`status_${e.status}`, e.status), e.status === "in_transit" ? "bg-[#fff7e6] text-[#a16207]" : "bg-[#e3f4ea] text-[#15803d]"];
+  };
+
+  // The goods received in a warehouse are in Stock at once: shown as its own confirmed line, as in the approved design.
+  const history = flow.events.flatMap((e) => {
+    const [status, tone] = eventStatus(e);
+    const row = { key: e.id, e, no: e.no, from: eventFrom(e), to: eventTo(e), status, tone, stock: false };
+    return e.kind === "warehouse" && live.includes(e)
+      ? [row, { ...row, key: `${e.id}:stock`, from: eventTo(e), to: v.t("t_stock", "Stock"), status: v.t("st_confirmed", "Confirmed"), stock: true }]
+      : [row];
+  });
+
+  const STATUS = flow.stage === "complete"
+    ? { text: v.t("status_complete", "Completed"), tone: "border-[#bfe5cf] bg-[#e3f4ea] text-[#15803d]" }
+    : flow.stage === "loaded"
+    ? { text: v.t("lock_loading", "Transferred to Loading"), tone: "border-[#bfe5cf] bg-[#e3f4ea] text-[#15803d]" }
+    : last
+    ? { text: v.t("status_partial", "Partly transferred"), tone: "border-[#c7d8fb] bg-[#eaf1ff] text-[#1d4ed8]" }
+    : { text: v.t("status_ready", "Ready to transfer"), tone: "border-[#f3e2bd] bg-[#fff7e6] text-[#a16207]" };
+
+  const reportCols = [
+    { key: "no", label: v.t("f_no", "Transfer No.") },
+    { key: "date", label: v.t("f_date", "Transfer Date") },
+    { key: "from", label: v.t("c_from", "From") },
+    { key: "to", label: v.t("c_to", "To") },
+    { key: "qty", label: v.t("c_qty", "Qty"), align: "right" as const },
+    { key: "gross", label: v.t("c_gross", "Gross Wt"), align: "right" as const },
+    { key: "net", label: v.t("c_net", "Net Wt"), align: "right" as const },
+    { key: "status", label: v.t("c_status", "Status") },
+    { key: "note", label: v.t("c_note", "Note") },
+    { key: "by", label: v.t("c_by", "By (User)") },
+  ];
+  const toReport = (h: (typeof history)[number]) => ({
+    no: h.no, date: dateFmt(h.e.date), from: h.from, to: h.to, qty: qtyFmt(h.e.qty), gross: wtFmt(h.e.gross), net: wtFmt(h.e.net), status: h.status, note: h.e.note || "—", by: h.e.by || "—",
+  });
+  const reportSub = `${voucherNo} — ${supplier}`;
+  const print = (e?: FlowEvent) =>
+    void openScopedGenericReport({
+      title: e ? v.t("slip_title", "Transfer Slip") : v.t("report_title", "Transfer Report"),
+      subtitle: reportSub,
+      lang: s.lang,
+      orientation: "landscape",
+      columns: reportCols,
+      rows: history.filter((h) => !e || h.e.id === e.id).map(toReport),
+      summary: {
+        [v.t("h_voucher", "Voucher No.")]: voucherNo,
+        [v.t("c_goods", "Goods Name")]: rows.map((r) => r.name).join(", "),
+        [v.t("c_qty", "Qty")]: qtyFmt(flow.purchased),
+        [v.t("h_status", "Transfer Status")]: STATUS.text,
+      },
+      countryId: purchase.countryId, countryBranchId: purchase.countryBranchId, cityBranchId: purchase.cityBranchId,
+      countryName: purchase.countryName, branchName: purchase.branchName, currency: cur,
+    });
+
+  const openNext = () => {
+    setNext("receive");
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const viewHistory = () => historyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const steps: { t: string; m: string; e: { date: unknown; by?: string; no?: string } | null; state: "done" | "cur" | "todo" | "skip" }[] = [
+    { t: v.t("place_purchase", "Local Purchase"), m: v.t("s1", "Voucher posted"), e: data.notPosted ? null : { date: purchase.postedAt, by: purchase.postedByName }, state: data.notPosted ? "cur" : "done" },
+    {
+      t: v.t("t_loading", "Loading"), m: v.t("s2", "Goods loaded on truck"), e: lastLoading,
+      state: data.notPosted ? "todo" : flow.direct && !flow.loaded ? "skip" : flow.loaded > 0 && flow.toLoad <= 0 ? "done" : "cur",
+    },
+    {
+      t: v.t("s3_title", "Warehouse / Export"), m: v.t("s3", "Received in warehouse or sent for export"), e: lastPlace,
+      state: flow.stage === "complete" ? "done" : flow.stage === "loaded" || lastPlace ? "cur" : "todo",
+    },
+    {
+      t: v.t("t_stock", "Stock"), m: v.t("s4", "Available to sell"), e: lastStock,
+      state: flow.stage === "complete" ? (flow.stockQty > 0 || !lastPlace ? "done" : "skip") : flow.stockQty > 0 ? "cur" : "todo",
+    },
+  ];
+  const STEP = {
+    done: { dot: "border-[#22a45a] bg-[#22a45a] text-white", t: "text-[#15803d]", tag: "bg-[#e3f4ea] text-[#15803d]", text: `✓ ${v.t("tag_done", "Done")}` },
+    cur: { dot: "border-[#1f5fd8] bg-white text-[#1f5fd8] ring-4 ring-[#e3ecff]", t: "text-[#1d4ed8]", tag: "bg-[#eaf1ff] text-[#1d4ed8]", text: `● ${v.t("tag_now", "Now")}` },
+    todo: { dot: "border-[#dfe6f2] bg-[#eef2f9] text-[#7a8aa8]", t: "text-[#3a4566]", tag: "bg-[#f3f6fb] text-[#5d6b88]", text: v.t("tag_todo", "Not yet") },
+    skip: { dot: "border-[#dfe6f2] bg-[#eef2f9] text-[#7a8aa8]", t: "text-[#3a4566]", tag: "bg-[#f3f6fb] text-[#5d6b88]", text: v.t("tag_skip", "Not needed") },
+  } as const;
+
+  const th = "border border-[#e3e9f3] bg-[#f6f8fc] px-1 py-2 font-bold text-[#2a3455]";
+  const td = "border border-[#e9eef6] px-1 py-2 text-center font-semibold tabular-nums text-[#1b2540]";
+
   return (
-    <div
-      dir={s.dir}
-      className="min-h-screen bg-gradient-to-b from-[#eef3f9] to-[#e6edf7] px-3 py-3 pb-20 text-slate-800 sm:px-5 sm:py-4"
-    >
-      <div className="mx-auto max-w-[1620px] space-y-3.5">
-        {/* Top Breadcrumb */}
-        <nav className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-500">
-          <button
-            type="button"
-            onClick={() => router.push("/dashboard")}
-            className="hover:text-blue-700 transition"
-          >
-            {s.t("bc_dashboard", "Dashboard")}
-          </button>
-          <ChevronRight className="h-3 w-3 text-slate-400 rtl:rotate-180" />
-          <button
-            type="button"
-            onClick={() => router.push("/dashboard/purchase/local-purchase")}
-            className="hover:text-blue-700 transition"
-          >
-            {s.t("bc_purchase", "Purchase")}
-          </button>
-          <ChevronRight className="h-3 w-3 text-slate-400 rtl:rotate-180" />
-          <button
-            type="button"
-            onClick={() => router.push("/dashboard/purchase/local-purchase")}
-            className="hover:text-blue-700 transition"
-          >
-            {s.t("bc_local_purchase", "Local Purchase")}
-          </button>
-          <ChevronRight className="h-3 w-3 text-slate-400 rtl:rotate-180" />
-          <span className="font-bold text-slate-800">{s.t("bc_transfer", "Transfer")}</span>
+    <div dir={s.dir} data-testid="lptv-page" data-stage={flow.stage} className="min-h-screen bg-gradient-to-b from-[#f4f7fd] to-[#eaf0fa] pb-6 text-[#1b2540]">
+      <div className="flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-1 bg-[#123a8a] px-4 py-2 text-white">
+        <nav className="flex min-w-0 flex-wrap items-center gap-x-3 text-[15px] font-bold">
+          <Link href="/dashboard/purchase">{v.t("bc_purchase", "Purchase")}</Link>
+          <span className="opacity-50">|</span>
+          <Link href={listHref} className="opacity-90">{v.t("place_purchase", "Local Purchase")}</Link>
+          <span className="opacity-50">|</span>
+          <span className="opacity-90">{v.t("bc_transfer", "Transfer")}</span>
         </nav>
+        <span className="flex-1" />
+        <Link href={listHref} className="inline-flex min-h-9 items-center rounded-lg bg-white px-3.5 text-[13px] font-semibold text-[#0b3fa8]">⌕ {v.t("btn_search", "Search / Filter")}</Link>
+        <Link href={listHref} aria-label={s.t("close", "Close")} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/35 bg-white/10">✕</Link>
+      </div>
 
-        {/* Main Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-blue-100 text-[#1e4b8f] shadow-xs">
-              <Truck className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-[#0f2942] sm:text-xl">
-                {s.t("page_heading", "Local Purchase – Transfer & Verification")}
-              </h1>
-              <p className="text-xs font-medium text-slate-500">
-                {s.t(
-                  "page_subheading",
-                  "Verify Local Purchase voucher details and transfer to Loading / Warehouse / Stock."
-                )}
-              </p>
-            </div>
+      <div className="space-y-3 p-3 sm:p-3.5">
+        <header className="flex flex-wrap items-center gap-2.5">
+          <div className="min-w-0 flex-1 basis-72">
+            <h1 className="text-[19px] font-extrabold text-[#13204a]">🚚 {v.t("title", "Local Purchase — Transfer & Verification")}</h1>
+            <p className="text-xs text-[#5d6b88]">{v.t("subtitle", "Check the voucher, then move the goods to Loading, Warehouse, Export or Stock. Every transfer is saved and shown here when the bill is opened again.")}</p>
           </div>
-
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => router.push("/dashboard/purchase/local-purchase")}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50"
-            >
-              <ArrowLeft className={`h-3.5 w-3.5 ${s.isRtl ? "rotate-180" : ""}`} />
-              {s.t("back_to_list", "Back to List")}
-            </button>
-            {/* Mandatory ⋮ menu: View / Print / PDF Portrait / PDF Landscape / Excel - shared Purchase Booking-style PDF Preview engine */}
+            <Link href={listHref} className={TOP_BTN}><span className="rtl:rotate-180">←</span> {v.t("btn_back", "Back to List")}</Link>
+            <Link href={`/dashboard/purchase/local-purchase/${purchaseId}`} className={TOP_BTN}>👁 {v.t("btn_voucher", "View Voucher")}</Link>
+            <button type="button" className={TOP_BTN} onClick={() => print()}>🖨 {v.t("btn_print", "Print")}</button>
             <JournalPrintButton
               variant="menu"
-              title={s.t("gt_title", "Goods Transfer Journal")}
-              subtitle={[voucherNo, purchase.contractNo, purchase.supplier].filter(Boolean).join(" · ")}
-              orientation="portrait"
-              columns={[
-                { key: "transfer_no", label: s.t("col_transfer_no", "Transfer No") },
-                { key: "transfer_date", label: s.t("col_transfer_date", "Transfer Date"), format: "date" },
-                { key: "source", label: s.t("col_source", "Source") },
-                { key: "destination", label: s.t("col_destination", "Destination") },
-                { key: "goods", label: s.t("col_goods", "Goods") },
-                { key: "quantity", label: s.t("col_quantity", "Quantity"), align: "right", format: "number" },
-                { key: "unit", label: s.t("col_unit", "Unit") },
-                { key: "transfer_type", label: s.t("col_transfer_type", "Transfer Type") },
-                { key: "responsible", label: s.t("col_responsible", "Responsible") },
-                { key: "remarks", label: s.t("col_remarks", "Remarks") },
-              ]}
-              rows={transfers.map((t: any) => {
-                const lot = lotById.get(t.lot_id);
-                return {
-                  transfer_no: String(t.transfer_no ?? ""),
-                  transfer_date: String(t.created_at ?? ""),
-                  source: String(t.source_warehouse_name ?? t.source_location_label ?? voucherNo),
-                  destination: String(t.dest_warehouse_name ?? t.provider_name ?? ""),
-                  goods: String(lot?.goods_name ?? ""),
-                  quantity: Number(t.qty),
-                  unit: String(lot?.unit_name ?? ""),
-                  transfer_type: warehouseTransferIntentLabel(s, t) ?? purposeLabel(t.purpose),
-                  responsible: String(t.created_by_name ?? ""),
-                  remarks: String(t.notes ?? ""),
-                };
-              })}
+              title={v.t("report_title", "Transfer Report")}
+              subtitle={reportSub}
+              orientation="landscape"
+              columns={reportCols}
+              rows={history.map(toReport)}
+              countryId={purchase.countryId}
+              countryBranchId={purchase.countryBranchId}
+              cityBranchId={purchase.cityBranchId}
             />
-            <button
-              type="button"
-              onClick={() => router.push(`/dashboard/purchase/local-purchase/${purchaseId}`)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50"
-            >
-              <Eye className="h-3.5 w-3.5 text-slate-600" />
-              {s.t("btn_voucher_view", "Voucher (View)")}
-            </button>
           </div>
-        </div>
+        </header>
 
         {toast ? (
-          <div
-            role="status"
-            className={`rounded-xl border px-4 py-2.5 text-xs font-bold shadow-xs ${
-              toast.kind === "ok"
-                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                : "border-red-300 bg-red-50 text-red-800"
-            }`}
-          >
+          <div role="status" data-testid="lptv-toast" data-kind={toast.kind}
+            className={`sticky top-2 z-20 rounded-xl border px-4 py-2.5 text-[13px] font-bold shadow-md ${toast.kind === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-red-300 bg-red-50 text-red-800"}`}>
             {toast.text}
           </div>
         ) : null}
 
-        {/* Top Voucher KPI Strip */}
-        <section className="grid grid-cols-1 items-center gap-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm md:grid-cols-2 xl:grid-cols-[1.25fr_0.9fr_1fr_1.15fr_1.1fr_1.35fr]">
-          {/* 1. Voucher No */}
-          <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3 xl:border-b-0 xl:border-e">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1e4b8f] text-white shadow-xs">
-              <FileText className="h-5 w-5" />
+        <section className={`${CARD} grid grid-cols-2 items-center gap-3 px-4 py-3 md:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_250px]`}>
+          {([
+            [v.t("h_voucher", "Voucher No."), voucherNo],
+            [v.t("h_date", "Voucher Date"), dateFmt(purchase.transferDate)],
+            [v.t("h_supplier", "Supplier"), supplier || "—"],
+            [v.t("h_branch", "Branch"), purchase.branchName || purchase.countryName || "—"],
+          ] as const).map(([l, val]) => (
+            <div key={l} className="min-w-0">
+              <small className="block text-[11px] font-semibold text-[#5d6b88]">{l}</small>
+              <b className="text-sm [overflow-wrap:anywhere]">{val}</b>
             </div>
-            <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-slate-500">{s.t("kpi_voucher_no", "Voucher No.")}</div>
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-black tracking-tight text-[#0f2942]">{voucherNo}</span>
-                <StatusPill s={s} status={purchase.status} />
-              </div>
-              <div className="text-[11px] font-medium text-slate-500">{s.t("bc_local_purchase", "Local Purchase")}</div>
-            </div>
+          ))}
+          <div className="min-w-0">
+            <small className="block text-[11px] font-semibold text-[#5d6b88]">{v.t("h_status", "Transfer Status")}</small>
+            <span data-testid="lptv-status" className={`inline-block rounded-2xl border px-2.5 py-1 text-xs font-bold ${STATUS.tone}`}>{STATUS.text}</span>
           </div>
-
-          {/* 2. Voucher Date */}
-          <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3 xl:border-b-0 xl:border-e">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[#1e4b8f]">
-              <Calendar className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-slate-500">{s.t("kpi_voucher_date", "Voucher Date")}</div>
-              <div className="truncate text-sm font-black text-slate-900">
-                {formatDisplayDate(purchase?.transferDate)}
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Contract No */}
-          <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3 xl:border-b-0 xl:border-e">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[#1e4b8f]">
-              <FileText className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-slate-500">{s.t("kpi_contract_no", "Contract No.")}</div>
-              <div className="truncate text-sm font-black text-slate-900">
-                {purchase?.contractNo || purchase?.manualBillNo || purchase?.lotNo || "—"}
-              </div>
-            </div>
-          </div>
-
-          {/* 4. Supplier */}
-          <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3 xl:border-b-0 xl:border-e">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[#1e4b8f]">
-              <User className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-slate-500">{s.t("supplier", "Supplier")}</div>
-              <div className="truncate text-sm font-black text-slate-900">
-                {purchase?.supplier || "—"}
-              </div>
-            </div>
-          </div>
-
-          {/* 5. Branch */}
-          <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3 xl:border-b-0 xl:border-e">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[#1e4b8f]">
-              <Building2 className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-slate-500">{s.t("kpi_branch", "Branch")}</div>
-              <div className="truncate text-sm font-black text-slate-900">
-                {purchase?.branchName || purchase?.countryName || "—"}
-              </div>
-            </div>
-          </div>
-
-          {/* 6. Total Final Amount (Gold/Amber Box) */}
-          <div className="flex items-center gap-3 bg-gradient-to-r from-[#fef3c7] via-[#fde68a]/60 to-[#fef9c3] px-4 py-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-100 text-amber-700 shadow-2xs">
-              <Coins className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[11px] font-bold text-amber-900/80">
-                {s.t("kpi_total_final_amount", "Total Final Amount")}
-              </div>
-              <div className="truncate text-xl font-black tracking-tight text-[#0f2942]">
-                {currency} {fmt(finalCost)}
-              </div>
-            </div>
+          <div className="min-w-0 rounded-xl border border-[#f3e2bd] bg-[#fffaf0] px-3 py-2">
+            <small className="block text-[11px] font-semibold text-[#5d6b88]">{v.t("h_amount", "Total Final Amount")}</small>
+            <b className="text-[17px] text-[#a16207]"><bdi>{cur} {fmt(finalCost)}</bdi></b>
           </div>
         </section>
 
-        {/* Linked Inter-Country Trade Banner (if present) */}
-        {dest ? (
-          <section className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="font-black text-amber-900">
-                  {s.t("trade_linked", "Linked Inter-Country Trade")} {dest.trade_ref}
+        <ol className={`${CARD} grid grid-cols-1 gap-y-3 px-4 py-3.5 sm:grid-cols-2 xl:grid-cols-4`} data-testid="lptv-steps">
+          {steps.map((x, i) => {
+            const k = STEP[x.state];
+            return (
+              <li key={x.t} data-state={x.state} className="min-w-0 pe-3">
+                <div className="flex items-center gap-2.5">
+                  <span className={`grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-2 text-[13px] font-extrabold ${k.dot}`}>{x.state === "done" ? "✓" : i + 1}</span>
+                  {i < 3 ? <span className={`hidden h-[3px] flex-1 rounded xl:block ${x.state === "done" ? "bg-[#9fd6b6]" : "bg-[#e3e9f3]"}`} /> : null}
                 </div>
-                <div className="text-[11px] text-amber-800/80">
-                  {dest.source_country_name} → {dest.dest_country_name} · {qtyFmt(dest.qty)} · {dest.dest_currency}{" "}
-                  {fmt(dest.sale_amount_dest)} <StatusPill s={s} status={dest.status} />
+                <div className={`mt-2 text-[13.5px] font-extrabold ${k.t}`}>{x.t}</div>
+                <div className="mt-0.5 text-[11.5px] leading-relaxed text-[#5d6b88]">
+                  {x.m}
+                  <br />
+                  {v.t("on", "On")}: <b className="text-[#1b2540]">{dateFmt(x.e?.date)}</b> · {v.t("by", "By")}: <b className="text-[#1b2540]">{x.e?.by || "—"}</b>
+                  {i === 1 || i === 2 ? <> · {v.t("f_no", "Transfer No.")}: <b className="text-[#1b2540] [overflow-wrap:anywhere]">{x.e?.no || "—"}</b></> : null}
                 </div>
-              </div>
-              {dest.status === "in_transit" ? (
-                <button
-                  type="button"
-                  className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-                  onClick={async () => {
-                    const r = await api("POST", `/api/erp/inter-country-trades/${dest.id}`, { action: "receive" });
-                    if (r.ok) {
-                      setToast({ kind: "ok", text: s.t("received_ok", "Goods received into stock.") });
-                      await load();
-                    } else setToast({ kind: "err", text: r.error });
-                  }}
-                >
-                  {s.t("confirm_receipt", "Confirm receipt")}
-                </button>
-              ) : null}
+                <span className={`mt-1 inline-block rounded-lg px-2 py-0.5 text-[10.5px] font-bold ${k.tag}`}>{k.text}</span>
+              </li>
+            );
+          })}
+        </ol>
+
+        {last && !data.notPosted ? (
+          <section className="flex flex-wrap items-center gap-3 rounded-xl border border-[#bfe5cf] bg-gradient-to-r from-[#effaf3] to-white px-4 py-3 rtl:bg-gradient-to-l">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#22a45a] text-xl font-extrabold text-white">✓</span>
+            <div className="min-w-0 flex-1 basis-60">
+              <b className="text-[15px] text-[#15803d]">
+                {flow.stage === "complete" ? v.t("ban_done", "All goods of this bill are transferred") : flow.stage === "loaded" ? v.t("ban_loaded", "This bill was transferred to Loading") : v.t("ban_part", "Part of this bill is transferred")}
+              </b>
+              <p className="text-[12.5px] text-[#3a4566]">
+                {v.t("f_no", "Transfer No.")} <b>{last.no}</b> · {v.t("f_date", "Transfer Date")} <b>{dateFmt(last.date)}</b> · {v.t("by", "By")} <b>{last.by || "—"}</b> · {v.t("f_qty_net", "Qty / Net Wt")} <b><bdi>{qtyFmt(last.qty)} / {wtFmt(last.net)}</bdi></b>
+              </p>
             </div>
+            <button type="button" className={TOP_BTN} onClick={viewHistory}>👁 {v.t("btn_view_transfer", "View Transfer")}</button>
+            {flow.stage === "loaded" ? (
+              <button type="button" className={`${TOP_BTN} !border-[#1f5fd8] !bg-[#1f5fd8] !text-white`} onClick={openNext}><span className="rtl:rotate-180">→</span> {v.t("btn_next_place", "Next: Warehouse / Export")}</button>
+            ) : (
+              <button type="button" className={TOP_BTN} onClick={() => print()}>🖨 {v.t("btn_report", "Print Transfer Report")}</button>
+            )}
           </section>
         ) : null}
 
-        {/* Main Single-Column Content */}
-        <div className="space-y-3.5">
-          {/* LEFT COLUMN: Tab Navigation & Details */}
-          <div className="space-y-3.5">
-            {/* 5-Tab Navigation Bar */}
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { id: "voucher", label: s.t("tab_voucher_details", "Voucher Details"), icon: FileText },
-                { id: "accounts", label: s.t("tab_accounts_payment", "Accounts & Payment"), icon: Layers },
-                { id: "loading", label: s.t("tab_loading_conditions", "Loading & Conditions"), icon: Truck },
-                { id: "transfer", label: s.t("tab_transfer", "Transfer"), icon: ArrowRightLeft },
-                { id: "history", label: s.t("tab_history", "History"), icon: Clock },
-              ].map((tb) => {
-                const Icon = tb.icon;
-                const active = activeTab === tb.id;
-                return (
-                  <button
-                    key={tb.id}
-                    type="button"
-                    onClick={() => setActiveTab(tb.id as any)}
-                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition shadow-2xs ${
-                      active
-                        ? "bg-[#1e4b8f] text-white shadow-xs"
-                        : "border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
-                  >
-                    <Icon className={`h-3.5 w-3.5 ${active ? "text-white" : "text-[#1e4b8f]"}`} />
-                    <span>{tb.label}</span>
-                  </button>
-                );
-              })}
+        {trade ? (
+          <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs">
+            <div>
+              <div className="font-black text-amber-900">{s.t("trade_linked", "Linked Inter-Country Trade")} {trade.trade_ref}</div>
+              <div className="text-amber-900/80">
+                {trade.source_country_name} → {trade.dest_country_name} · <bdi>{qtyFmt(trade.qty)} · {trade.dest_currency} {fmt(trade.sale_amount_dest)}</bdi> · {s.t(`status_${trade.status}`, trade.status)}
+              </div>
+            </div>
+            {trade.status === "in_transit" ? (
+              <button type="button" className="min-h-9 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white"
+                onClick={async () => {
+                  const r = await api("POST", `/api/erp/inter-country-trades/${trade.id}`, { action: "receive" });
+                  setToast(r.ok ? { kind: "ok", text: s.t("received_ok", "Goods received into stock.") } : { kind: "err", text: r.error });
+                  if (r.ok) await load();
+                }}>
+                {s.t("confirm_receipt", "Confirm receipt")}
+              </button>
+            ) : null}
+          </section>
+        ) : null}
+
+        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_356px]">
+          <div className="order-2 min-w-0 space-y-3 xl:order-1">
+            <div className="grid gap-3 md:grid-cols-3">
+              <Card tone="blue" title={`📘 ${v.t("card_dr", "Purchase Account (DR)")}`}>
+                <KV label={v.t("l_code", "Account Code")}>{purchase.purchaseAccountNo}</KV>
+                <KV label={v.t("l_name", "Account Name")}>{purchase.purchaseAccountName}</KV>
+                <KV label={v.t("h_branch", "Branch")}>{purchase.branchName}</KV>
+                <KV label={v.t("l_currency", "Currency")}>{cur}</KV>
+              </Card>
+              <Card tone="purple" title={`📕 ${v.t("card_cr", "Supplier Account (CR)")}`}>
+                <KV label={v.t("l_code", "Account Code")}>{purchase.salesAccountNo}</KV>
+                <KV label={v.t("l_name", "Account Name")}>{purchase.salesAccountName}</KV>
+                <KV label={v.t("l_country", "Country")}>{purchase.countryName}</KV>
+                <KV label={v.t("l_currency", "Currency")}>{cur}</KV>
+              </Card>
+              <Card tone="teal" title={`🏢 ${v.t("card_supplier", "Supplier Details")}`}>
+                <KV label={v.t("l_supplier", "Supplier Name")}>{supplier}</KV>
+                <KV label={v.t("l_bill", "Bill No.")}>{purchase.manualBillNo}</KV>
+                <KV label={v.t("l_country", "Country")}>{purchase.originCountryName || purchase.countryName}</KV>
+                <KV label={v.t("l_contract", "Contract No.")}>{purchase.contractNo}</KV>
+              </Card>
             </div>
 
-            {/* Row 1: 3 Account & Supplier Cards */}
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                {/* Card 1: Purchase Account */}
-                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                  <div className="flex items-center gap-2 border-b border-blue-100 bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-white px-3 py-2">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1e4b8f] text-white">
-                      <CreditCard className="h-3.5 w-3.5" />
-                    </div>
-                    <h3 className="text-xs font-black text-[#0f2942]">
-                      {s.t("card_purchase_account", "Purchase Account")}
-                    </h3>
-                  </div>
-                  <div className="px-3 py-2">
-                    <KVRow
-                      label={s.t("lbl_account_code", "Account Code")}
-                      value={purchase?.purchaseAccountNo || "—"}
-                    />
-                    <KVRow
-                      label={s.t("lbl_account_name", "Account Name")}
-                      value={purchase?.purchaseAccountName || "—"}
-                    />
-                    <KVRow
-                      label={s.t("kpi_branch", "Branch")}
-                      value={purchase?.branchName || "—"}
-                    />
-                    <KVRow label={s.t("lbl_currency", "Currency")} value={currency} />
-                  </div>
-                </div>
-
-                {/* Card 2: Sales / Supplier Account */}
-                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                  <div className="flex items-center gap-2 border-b border-blue-100 bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-white px-3 py-2">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1e4b8f] text-white">
-                      <User className="h-3.5 w-3.5" />
-                    </div>
-                    <h3 className="text-xs font-black text-[#0f2942]">
-                      {s.t("card_supplier_account", "Sales / Supplier Account")}
-                    </h3>
-                  </div>
-                  <div className="px-3 py-2">
-                    <KVRow
-                      label={s.t("lbl_account_code", "Account Code")}
-                      value={purchase?.salesAccountNo || "—"}
-                    />
-                    <KVRow
-                      label={s.t("lbl_account_name", "Account Name")}
-                      value={purchase?.salesAccountName || purchase?.supplier || "—"}
-                    />
-                    <KVRow
-                      label={s.t("lbl_country", "Country")}
-                      value={purchase?.originCountryName || purchase?.countryName || "—"}
-                    />
-                    <KVRow label={s.t("lbl_currency", "Currency")} value={currency} />
-                  </div>
-                </div>
-
-                {/* Card 3: Supplier Details */}
-                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                  <div className="flex items-center gap-2 border-b border-blue-100 bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-white px-3 py-2">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1e4b8f] text-white">
-                      <Building2 className="h-3.5 w-3.5" />
-                    </div>
-                    <h3 className="text-xs font-black text-[#0f2942]">
-                      {s.t("card_supplier_details", "Supplier Details")}
-                    </h3>
-                  </div>
-                  <div className="px-3 py-2">
-                    <KVRow
-                      label={s.t("lbl_supplier_name", "Supplier Name")}
-                      value={purchase?.supplier || "—"}
-                    />
-                    <KVRow
-                      label={s.t("lbl_country", "Country")}
-                      value={purchase?.originCountryName || purchase?.countryName || "—"}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 2: Goods Details 16-Column Table */}
-              <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                <div className="flex items-center justify-between bg-gradient-to-r from-[#0f2d59] via-[#1a4380] to-[#255799] px-3.5 py-2 text-white">
-                  <div className="flex items-center gap-2">
-                    <Boxes className="h-4 w-4 text-sky-200" />
-                    <h3 className="text-xs font-black tracking-wide">{s.t("sec_goods_details", "Goods Details")}</h3>
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-[11px]">
-                    <thead>
-                      <tr className="border-b border-amber-200/80 bg-[#f5ead6] text-[#1e293b]">
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-center font-black">{s.t("th_sr", "Sr.")}</th>
-                        <th className="border-e border-amber-200/60 px-2.5 py-2 text-start font-black">{s.t("th_goods_name", "Goods Name")}</th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-center font-black">{s.t("th_hs_code", "HS Code")}</th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-center font-black">{s.t("th_brand", "Brand")}</th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-center font-black">{s.t("th_size", "Size")}</th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-end font-black">{s.t("th_qty", "Qty")}</th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-center font-black">{s.t("th_unit", "Unit")}</th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-end font-black leading-tight">
-                          {s.t("th_per_qty_kg", "Per Qty (Kg)")}
-                        </th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-end font-black leading-tight">
-                          {s.t("th_gross_wt_kg", "Gross Wt (Kg)")}
-                        </th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-center font-black leading-tight">
-                          {s.t("th_waste_pct", "▾ Waste % ▾")}
-                        </th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-end font-black leading-tight">
-                          {s.t("th_net_wt_kg", "Net Wt (Kg)")}
-                        </th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-end font-black leading-tight">
-                          {s.t("th_price", "Price")} ({currency})
-                        </th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-end font-black leading-tight">
-                          {s.t("th_amount", "Amount")} ({currency})
-                        </th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-center font-black leading-tight">
-                          {s.t("th_vat_pct", "VAT %")}
-                        </th>
-                        <th className="border-e border-amber-200/60 px-2 py-2 text-end font-black leading-tight">
-                          {s.t("th_vat_amount", "VAT Amount")}
-                        </th>
-                        <th className="px-2.5 py-2 text-end font-black leading-tight">
-                          {s.t("th_final_amount", "Final Amount")} ({currency})
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {goodsLines.map((ln) => (
-                        <tr key={ln.sr} className="bg-white hover:bg-slate-50/80">
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-center font-bold text-slate-700">
-                            {ln.sr}
-                          </td>
-                          <td className="border-e border-slate-100 px-2.5 py-2.5 font-black text-slate-900">
-                            {ln.goodsName}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-center font-mono font-semibold text-slate-700">
-                            {ln.hsCode}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-center text-slate-500">{ln.brand}</td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-center text-slate-500">{ln.size}</td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-end font-black tabular-nums text-slate-900">
-                            {qtyFmt(ln.qty)}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-center font-semibold text-slate-700">
-                            {ln.unit}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-end font-semibold tabular-nums text-slate-700">
-                            {fmt(ln.perQty)}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-end font-bold tabular-nums text-slate-800">
-                            {fmt(ln.gross)}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-center font-semibold tabular-nums text-slate-700">
-                            {fmt(ln.wastePct)}%
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-end font-black tabular-nums text-slate-900">
-                            {fmt(ln.net)}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-end font-semibold tabular-nums text-slate-800">
-                            {fmt(ln.price)}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-end font-bold tabular-nums text-slate-800">
-                            {fmt(ln.amount)}
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-center font-semibold tabular-nums text-slate-700">
-                            {qtyFmt(ln.vatPct)}%
-                          </td>
-                          <td className="border-e border-slate-100 px-2 py-2.5 text-end font-semibold tabular-nums text-slate-700">
-                            {fmt(ln.vatAmt)}
-                          </td>
-                          <td className="px-2.5 py-2.5 text-end font-black tabular-nums text-slate-900">
-                            {fmt(ln.finalAmt)}
-                          </td>
-                        </tr>
+            <section className={CARD}>
+              <h2 className="border-b border-[#dfe6f2] bg-gradient-to-r from-[#f1f6ff] to-white px-3.5 py-2.5 text-[15px] font-extrabold text-[#0b3fa8] rtl:bg-gradient-to-l">📦 {v.t("goods_title", "Goods Details")}</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-[11px] 2xl:text-xs">
+                  <thead>
+                    <tr>
+                      {[v.t("c_sr", "Sr."), v.t("c_goods", "Goods Name"), v.t("c_hs", "HS Code"), v.t("c_brand", "Brand"), v.t("c_size", "Size"), v.t("c_qty", "Qty"), v.t("c_unit", "Unit"), v.t("c_per", "KG / Unit"), v.t("c_gross", "Gross Wt"), v.t("c_waste", "Waste %"), v.t("c_net", "Net Wt"), v.t("c_price", "Price"), v.t("c_amount", "Amount"), v.t("c_vat", "VAT"), v.t("c_final", "Final Amount")].map((h, i) => (
+                        <th key={h} className={`${th} ${i === 14 ? "!bg-[#e9f7ef] !text-[#14945a]" : ""}`}>{h}</th>
                       ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-blue-200 bg-[#dbeafe]/75 text-[#0f2942]">
-                        <td colSpan={5} className="border-e border-blue-200/70 px-3 py-2 text-center font-black">
-                          {s.t("row_total", "Total")}
-                        </td>
-                        <td className="border-e border-blue-200/70 px-2 py-2 text-end font-black tabular-nums">
-                          {qtyFmt(totals.qty)}
-                        </td>
-                        <td className="border-e border-blue-200/70 px-2 py-2" />
-                        <td className="border-e border-blue-200/70 px-2 py-2" />
-                        <td className="border-e border-blue-200/70 px-2 py-2 text-end font-black tabular-nums">
-                          {fmt(totals.gross)}
-                        </td>
-                        <td className="border-e border-blue-200/70 px-2 py-2 text-center font-bold tabular-nums">
-                          {fmt(totals.wastePct)}%
-                        </td>
-                        <td className="border-e border-blue-200/70 px-2 py-2 text-end font-black tabular-nums">
-                          {fmt(totals.net)}
-                        </td>
-                        <td className="border-e border-blue-200/70 px-2 py-2" />
-                        <td className="border-e border-blue-200/70 px-2 py-2 text-end font-black tabular-nums">
-                          {fmt(totals.amount)}
-                        </td>
-                        <td className="border-e border-blue-200/70 px-2 py-2" />
-                        <td className="border-e border-blue-200/70 px-2 py-2 text-end font-bold tabular-nums">
-                          {fmt(totals.vatAmt)}
-                        </td>
-                        <td className="px-2.5 py-2 text-end font-black tabular-nums">{fmt(totals.finalAmt)}</td>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => (
+                      <tr key={i}>
+                        <td className={td}>{i + 1}</td>
+                        <td className={`${td} min-w-20 !text-start`}>{r.name}</td>
+                        <td className={td}>{r.hs}</td><td className={td}>{r.brand}</td><td className={td}>{r.size}</td>
+                        <td className={td}>{qtyFmt(r.qty)}</td><td className={td}>{r.unit}</td><td className={td}>{fmt(r.per)}</td>
+                        <td className={td}>{fmt(r.gross)}</td><td className={td}>{fmt(r.gross > r.net ? ((r.gross - r.net) / r.gross) * 100 : 0)}</td><td className={td}>{fmt(r.net)}</td>
+                        <td className={td}>{fmt(r.price)}</td><td className={td}>{fmt(r.amount)}</td><td className={td}>{fmt(r.vat)}</td>
+                        <td className={`${td} !bg-[#f4fbf7] !text-[#14945a]`}>{fmt(r.final)}</td>
                       </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#f8faff] font-extrabold">
+                      <td className={`${td} !text-end`} colSpan={5}>{v.t("total", "Total")}</td>
+                      <td className={td}>{qtyFmt(sum("qty"))}</td><td className={td} colSpan={2} />
+                      <td className={td}>{fmt(sum("gross"))}</td><td className={td} /><td className={td}>{fmt(sum("net"))}</td><td className={td} />
+                      <td className={td}>{fmt(subTotal)}</td><td className={td}>{fmt(sum("vat"))}</td><td className={td}>{fmt(sum("final"))}</td>
+                    </tr>
+                  </tfoot>
+                </table>
               </div>
+            </section>
 
-              {/* Row 3: 3 Summary Cards (Amount Summary, Payment Condition & Status, Loading / Transfer Conditions) */}
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                {/* Card 1: Amount Summary */}
-                <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                  <div>
-                    <div className="flex items-center gap-2 border-b border-blue-100 bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-white px-3 py-2">
-                      <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1e4b8f] text-white">
-                        <Calculator className="h-3.5 w-3.5" />
-                      </div>
-                      <h3 className="text-xs font-black text-[#0f2942]">
-                        {s.t("card_amount_summary", "Amount Summary")}
-                      </h3>
-                    </div>
-                    <div className="px-3 py-2">
-                      <KVRow label={s.t("lbl_sub_total", "Sub Total")} value={`${currency} ${fmt(totals.amount || finalCost)}`} />
-                      <KVRow label={s.t("lbl_vat_total", "VAT Total (0%)")} value={`${currency} ${fmt(totals.vatAmt)}`} />
-                      <KVRow label={s.t("lbl_freight_loading", "Freight / Loading")} value={`${currency} 0.00`} />
-                      <KVRow label={s.t("lbl_round_off", "Round Off")} value={`${currency} 0.00`} />
-                    </div>
-                  </div>
-                  <div className="mx-2.5 mb-2.5 flex items-center justify-between rounded-lg border border-emerald-200 bg-gradient-to-r from-emerald-50 to-green-100/80 px-3 py-2 text-xs font-black text-emerald-950">
-                    <span>{s.t("lbl_grand_total", "Grand Total")}</span>
-                    <span>:</span>
-                    <span className="text-sm font-black text-emerald-900">
-                      {currency} {fmt(finalCost)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Card 2: Payment Condition & Status */}
-                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                  <div className="flex items-center gap-2 border-b border-blue-100 bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-white px-3 py-2">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1e4b8f] text-white">
-                      <CreditCard className="h-3.5 w-3.5" />
-                    </div>
-                    <h3 className="text-xs font-black text-[#0f2942]">
-                      {s.t("card_payment_condition", "Payment Condition & Status")}
-                    </h3>
-                  </div>
-                  <div className="px-3 py-2">
-                    <KVRow
-                      label={s.t("lbl_payment_term", "Payment Term")}
-                      value={purchase?.paymentMode || "—"}
-                    />
-                    <KVRow label={s.t("lbl_advance_required", "Advance Required")} value={advancePercent > 0 ? `${fmt(advancePercent)}%` : "—"} />
-                    <KVRow label={s.t("lbl_advance_paid", "Advance Paid")} value={`${currency} ${fmt(paidAmt)}`} />
-                    <KVRow
-                      label={s.t("lbl_remaining_amount", "Remaining Amount")}
-                      value={`${currency} ${fmt(remainingAmt)}`}
-                      bold
-                    />
-                    <div className="grid grid-cols-[120px_12px_minmax(0,1fr)] items-center py-1 text-[11.5px]">
-                      <span className="font-semibold text-slate-600">{s.t("lbl_payment_status", "Payment Status")}</span>
-                      <span className="font-bold text-slate-400">:</span>
-                      <div>
-                        <span
-                          className={`inline-block rounded-md px-2.5 py-0.5 text-[11px] font-black ${
-                            isPaid
-                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                              : isPartial
-                              ? "bg-amber-100 text-amber-800 border border-amber-200"
-                              : "bg-red-100 text-red-700 border border-red-200"
-                          }`}
-                        >
-                          {isPaid
-                            ? s.t("st_paid", "Paid")
-                            : isPartial
-                            ? s.t("st_partial", "Partial")
-                            : s.t("st_unpaid", "Unpaid")}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card 3: Loading / Transfer Conditions */}
-                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                  <div className="flex items-center gap-2 border-b border-blue-100 bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-white px-3 py-2">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1e4b8f] text-white">
-                      <Truck className="h-3.5 w-3.5" />
-                    </div>
-                    <h3 className="text-xs font-black text-[#0f2942]">
-                      {s.t("card_loading_conditions", "Loading / Transfer Conditions")}
-                    </h3>
-                  </div>
-                  <div className="px-3 py-2">
-                    <KVRow
-                      label={s.t("lbl_transaction_type", "Transaction Type")}
-                      value={latestRecordedTransfer
-                        ? warehouseTransferIntentLabel(s, latestRecordedTransfer) ?? purposeLabel(latestRecordedTransfer.purpose)
-                        : "—"}
-                    />
-                    <KVRow
-                      label={s.t("lbl_loading_from", "Loading From")}
-                      value={latestRecordedTransfer?.source_warehouse_name ?? latestRecordedTransfer?.source_location_label ?? "—"}
-                    />
-                    <KVRow
-                      label={s.t("lbl_loading_date", "Loading Date")}
-                      value={formatDisplayDate(latestRecordedTransfer?.transport?.dispatchDate ?? latestRecordedTransfer?.transport?.loadingDate)}
-                    />
-                    <KVRow
-                      label={s.t("lbl_transport_mode", "Transport Mode")}
-                      value={latestRecordedTransfer?.transport?.mode ?? purchase?.shippingMode ?? "—"}
-                    />
-                    <KVRow label={s.t("lbl_exit_border", "Exit Border")} value={purchase?.loadingDetails?.exitBorder || "—"} />
-                    <KVRow
-                      label={s.t("lbl_receiving_at", "Receiving At")}
-                      value={latestRecordedTransfer?.dest_warehouse_name ?? "—"}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 4: Terms & Conditions + Remarks */}
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {/* Terms & Conditions */}
-                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                  <div className="flex items-center gap-2 border-b border-blue-100 bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-white px-3 py-2">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1e4b8f] text-white">
-                      <FileText className="h-3.5 w-3.5" />
-                    </div>
-                    <h3 className="text-xs font-black text-[#0f2942]">
-                      {s.t("card_terms_conditions", "Terms & Conditions")}
-                    </h3>
-                  </div>
-                  <ol className="list-decimal space-y-1 py-2.5 ps-7 pe-3 text-[11.5px] font-medium text-slate-700">
-                    <li>
-                      {s.t(
-                        "term_1",
-                        "Goods received in good condition are subject to company purchase policy."
-                      )}
-                    </li>
-                    <li>
-                      {s.t(
-                        "term_2",
-                        "VAT and taxable amounts are calculated according to the applicable tax-invoice requirements."
-                      )}
-                    </li>
-                    <li>
-                      {s.t("term_3", "This voucher is generated from the ERP local purchase module.")}
-                    </li>
-                  </ol>
-                </div>
-
-                {/* Remarks */}
-                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                  <div className="flex items-center gap-2 border-b border-blue-100 bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-white px-3 py-2">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1e4b8f] text-white">
-                      <MessageSquare className="h-3.5 w-3.5" />
-                    </div>
-                    <h3 className="text-xs font-black text-[#0f2942]">{s.t("card_remarks", "Remarks")}</h3>
-                  </div>
-                  <div className="p-3 text-[11.5px] font-medium leading-relaxed text-slate-700">
-                    {purchase?.remarks || "—"}
-                  </div>
-                </div>
-              </div>
-
-          </div>
-
-          <WarehouseTransferPanel
-            key={`${purchaseId}:${warehouseEntry?.lotId ?? ""}:${warehouseEntry?.warehouseId ?? ""}`}
-            s={s}
-            data={data}
-            purchaseId={purchaseId}
-            voucherNo={voucherNo}
-            write={api}
-            onDone={finishWarehouseAction}
-            onReload={load}
-            refreshing={loading}
-            warehouseEntry={warehouseEntry}
-            openAdvanced={warehouseEntry ? undefined : ({ lot, row }) => setPick({ lot, row })}
-          />
-        </div>
-
-        {/* Loading details and posted stock movements have distinct histories. */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-[#e8f0fe] via-[#f1f5f9] to-white px-4 py-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                aria-pressed={visibleHistory === "loading"}
-                onClick={() => setHistoryTab("loading")}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 aria-pressed:border-blue-600 aria-pressed:text-blue-800"
-              >
-                <Truck className="h-4 w-4" />
-                {s.tGlobal("nav.purchase_loading_records", "Purchase Loading Records")}
-              </button>
-              <button
-                type="button"
-                aria-pressed={visibleHistory === "transfers"}
-                onClick={() => setHistoryTab("transfers")}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 aria-pressed:border-blue-600 aria-pressed:text-blue-800"
-              >
-                <Clock className="h-4 w-4" />
-                {s.t("sec_transfer_history", "Transfer History")}
-              </button>
+            <div className="grid gap-3 md:grid-cols-3">
+              <Card tone="amber" title={`💰 ${v.t("card_amount", "Amount Summary")}`}>
+                <KV label={v.t("l_sub", "Sub Total")}>{money(subTotal)}</KV>
+                <KV label={v.t("l_vat", "VAT Total")}>{money(vatTotal)}</KV>
+                <KV label={v.t("l_freight", "Freight / Loading")}>{money(charges)}</KV>
+                <KV label={v.t("l_round", "Round Off")}>{Math.abs(roundOff) < 1 ? money(Math.abs(roundOff) < 0.005 ? 0 : roundOff) : "—"}</KV>
+                <KV label={v.t("l_grand", "Grand Total")}><bdi>{cur} {fmt(finalCost)}</bdi></KV>
+              </Card>
+              <Card tone="green" title={`💳 ${v.t("card_payment", "Payment Condition & Status")}`}>
+                <KV label={v.t("l_term", "Payment Term")}><bdi>{purchase.paymentMode}</bdi></KV>
+                <KV label={v.t("l_paid", "Paid")}>{money(paid)}</KV>
+                <KV label={v.t("l_remaining", "Remaining Amount")}>{money(remaining)}</KV>
+                <KV label={v.t("l_pstatus", "Payment Status")}>{remaining <= 0.005 && finalCost > 0 ? v.t("pay_full", "Paid") : paid > 0 ? v.t("pay_part", "Partly paid") : v.t("pay_none", "Not paid")}</KV>
+              </Card>
+              <Card tone="blue" title={`🚛 ${v.t("card_cond", "Loading / Transfer Conditions")}`}>
+                <KV label={v.t("l_type", "Transaction Type")}>{v.t("place_purchase", "Local Purchase")}</KV>
+                <KV label={v.t("l_from", "Loading From")}>{[purchase.cityName, purchase.countryName].filter(Boolean).join(", ")}</KV>
+                <KV label={v.t("l_mode", "Transport Mode")}>{({ loading: v.t("t_loading", "Loading"), warehouse_transfer: v.t("t_warehouse", "Warehouse"), export: v.t("t_export", "Export") } as Record<string, string>)[stageForShippingMode(purchase.shippingMode) ?? ""] ?? purchase.shippingMode}</KV>
+                <KV label={v.t("l_vehicle", "Vehicle / Truck No.")}>{lastLoading?.truck || purchase.truckNo}</KV>
+                <KV label={v.t("l_at", "Receiving At")}>{lastPlace ? eventTo(lastPlace) : purchase.warehouseName}</KV>
+              </Card>
             </div>
-            {visibleHistory === "loading" ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">
-                  {qtyFmt(loadingStats.loaded)} / {qtyFmt(loadingStats.booked)} {purchase?.quantityName || ""} · {s.tGlobal("lent.remaining", "remaining")}: {qtyFmt(loadingStats.remaining)}
-                </span>
-                {loadingStats.remaining > 0 ? (
-                  <button
-                    type="button"
-                    data-testid="gtj-add-loading-btn"
-                    onClick={() => { setEditingEntry(null); setLoadingPanelOpen(true); }}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#1e4b8f] px-3 text-xs font-bold text-white shadow-2xs hover:bg-[#153668]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    {s.tGlobal("lent.title", "New Loading Entry")}
-                  </button>
-                ) : null}
-              </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <Card tone="plain" title={`📄 ${v.t("card_terms", "Terms & Conditions")}`}><p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{ld.reports?.final?.text || "—"}</p></Card>
+              <Card tone="plain" title={`📝 ${v.t("card_remarks", "Remarks")}`}><p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{purchase.remarks || "—"}</p></Card>
+            </div>
+
+            {(loadingStats.entries.length > 0 || (stageForShippingMode(purchase.shippingMode) === "loading" && loadingStats.remaining > 0)) ? (
+        <section data-testid="gtj-loading-entries" className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-[#e8f0fe] via-[#f1f5f9] to-white px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Clock className="h-4 w-4 text-[#1e4b8f]" />
+              <h2 className="text-sm font-black text-[#0f2942]">{s.tGlobal("lent.title", "New Loading Entry")}</h2>
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">
+                {qtyFmt(loadingStats.loaded)} / {qtyFmt(loadingStats.booked)} {purchase?.quantityName || ""} · {s.tGlobal("lent.remaining", "remaining")}: {qtyFmt(loadingStats.remaining)}
+              </span>
+            </div>
+            {loadingStats.remaining > 0 ? (
+              <button
+                type="button"
+                data-testid="gtj-add-loading-btn"
+                onClick={() => { setEditingEntry(null); setLoadingPanelOpen(true); }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1e4b8f] px-3 text-xs font-bold text-white shadow-2xs hover:bg-[#153668]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {s.tGlobal("lent.title", "New Loading Entry")}
+              </button>
             ) : null}
           </div>
 
           <div className="overflow-x-auto">
-            {visibleHistory === "loading" ? (
-              loadingStats.entries.length > 0 ? (
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700">
-                      <th className="px-3 py-2.5 text-center">#</th>
-                      <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_loading_date", "Loading date")}</th>
-                      <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_truck_no", "Truck number")}</th>
-                      <th className="px-3 py-2.5 text-start">{s.t("col_destination", "Destination")}</th>
-                      <th className="px-3 py-2.5 text-end">{s.t("th_qty", "Qty")}</th>
-                      <th className="px-3 py-2.5 text-end">{s.t("th_net_wt_kg", "Net Wt (Kg)")}</th>
-                      <th className="px-3 py-2.5 text-center">{s.t("th_status", "Status")}</th>
-                      <th className="px-3 py-2.5 text-start">{s.t("th_note", "Note")}</th>
-                      <th className="px-3 py-2.5 text-center">{s.tGlobal("common.actions", "Actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {loadingStats.entries.map((entry: Json, idx: number) => {
-                      // This planning entry cannot prove receipt, warehouse availability, or dispatch.
-                      const statusLabel = s.tGlobal("lent.st_loaded", "Loaded");
-                      return (
-                        <tr key={String(entry?.id || idx)} className="hover:bg-slate-50/80">
-                          <td className="px-3 py-2.5 text-center font-bold text-slate-700">{entry?.entryNo ?? idx + 1}</td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-800">{formatDisplayDate(entry?.loadingDate || entry?.createdAt)}</td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-800">
-                            <div>{entry?.truckNo || "—"}</div>
-                            {(entry?.truckName || entry?.driverName) ? (
-                              <div className="text-[11px] font-medium text-slate-500">
-                                {[entry?.truckName, entry?.driverName].filter(Boolean).join(" · ")}
-                              </div>
-                            ) : null}
-                          </td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-800">{describeEntryDestination(entry)}</td>
-                          <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
-                            {qtyFmt(entry?.loadedQuantity)} {entry?.quantityName || purchase?.quantityName || ""}
-                          </td>
-                          <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
-                            {entry?.netWeight == null ? "—" : fmt(entry.netWeight)}
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
-                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                              {statusLabel}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 font-medium text-slate-700">{entry?.remarks || "—"}</td>
-                          <td className="px-3 py-2.5 text-center">
-                            {String(entry?.id ?? "").trim() ? <button
-                              type="button"
-                              data-testid="gtj-edit-loading-btn"
-                              onClick={() => { setEditingEntry(entry); setLoadingPanelOpen(true); }}
-                              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              {s.tGlobal("common.edit", "Edit")}
-                            </button> : "—"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              ) : (
-                <p className="px-3 py-5 text-center text-xs text-slate-500">{s.tGlobal("lent.no_entries", "No loading entries yet.")}</p>
-              )
-            ) : (
+            {loadingStats.entries.length > 0 ? (
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700">
                     <th className="px-3 py-2.5 text-center">#</th>
-                    <th className="px-3 py-2.5 text-start">{s.t("col_transfer_no", "Transfer No")}</th>
-                    <th className="px-3 py-2.5 text-start">{s.t("th_transfer_date", "Transfer Date")}</th>
-                    <th className="px-3 py-2.5 text-start">{s.t("th_from", "From")}</th>
-                    <th className="px-3 py-2.5 text-start">{s.t("th_to_branch_user", "To (Branch/User)")}</th>
-                    <th className="px-3 py-2.5 text-start">{s.t("th_transfer_type", "Transfer Type")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_loading_date", "Loading date")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_truck_no", "Truck number")}</th>
+                    <th className="px-3 py-2.5 text-start">{s.t("col_destination", "Destination")}</th>
                     <th className="px-3 py-2.5 text-end">{s.t("th_qty", "Qty")}</th>
                     <th className="px-3 py-2.5 text-end">{s.t("th_net_wt_kg", "Net Wt (Kg)")}</th>
                     <th className="px-3 py-2.5 text-center">{s.t("th_status", "Status")}</th>
                     <th className="px-3 py-2.5 text-start">{s.t("th_note", "Note")}</th>
-                    <th className="px-3 py-2.5 text-start">{s.t("th_by", "By")}</th>
-                    <th className="px-3 py-2.5 text-center">⋮</th>
+                    <th className="px-3 py-2.5 text-center">{s.tGlobal("common.actions", "Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {transfers.length > 0 ? (
-                    transfers.map((t, idx) => {
-                      const lot = lotById.get(t.lot_id);
-                      const sale = (data?.sales as Json[] | undefined)?.find((x) => x.id === t.sales_order_id);
-                      const destText =
-                        t.purpose === "third_party_warehouse"
-                          ? `${t.provider_name} — ${t.provider_city}`
-                          : t.dest_warehouse_name
-                          ? [t.dest_warehouse_name, t.dest_warehouse_code ? `(${t.dest_warehouse_code})` : ""].filter(Boolean).join(" ")
-                          : sale
-                          ? `${sale.sales_order_no} · ${sale.customer_name ?? ""}`
-                          : "—";
-                      const typeText = warehouseTransferIntentLabel(s, t) ?? purposeLabel(t.purpose);
-                      const proportionalNet = Number(lot?.qty_purchased) > 0 && lot?.net_weight_kg != null
-                        ? Number(lot.net_weight_kg) * Number(t.qty) / Number(lot.qty_purchased)
-                        : null;
+                  {loadingStats.entries.map((entry: Json, idx: number) => {
+                    const destObj = parseDestination(entry?.destination);
+                    const statusKey = destObj
+                      ? stockStatusOf(
+                          { destination: destObj },
+                          { received: Boolean(purchase?.warehouseTransferStatus === "completed") },
+                        )
+                      : "loaded";
+                    const statusLabel = s.tGlobal(`lent.st_${statusKey}`, statusKey.replace("_", " "));
+                    return (
+                      <tr key={String(entry?.id || idx)} className="hover:bg-slate-50/80">
+                        <td className="px-3 py-2.5 text-center font-bold text-slate-700">{entry?.entryNo ?? idx + 1}</td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-800">{dateFmt(entry?.loadingDate || entry?.createdAt)}</td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-800">
+                          <div>{entry?.truckNo || "—"}</div>
+                          {(entry?.truckName || entry?.driverName) ? (
+                            <div className="text-[11px] font-medium text-slate-500">
+                              {[entry?.truckName, entry?.driverName].filter(Boolean).join(" · ")}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-800">{describeEntryDestination(entry)}</td>
+                        <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                          {qtyFmt(entry?.loadedQuantity)} {entry?.quantityName || purchase?.quantityName || ""}
+                        </td>
+                        <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                          {fmt(entry?.netWeight ?? 0)}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                            {statusLabel}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 font-medium text-slate-700">{entry?.remarks || "—"}</td>
+                        <td className="px-3 py-2.5 text-center">
+                          <button
+                            type="button"
+                            data-testid="gtj-edit-loading-btn"
+                            onClick={() => { setEditingEntry(entry); setLoadingPanelOpen(true); }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            {s.tGlobal("common.edit", "Edit")}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : null}
+          </div>
+        </section>
+            ) : null}
+
+            <section className={`${CARD} scroll-mt-4`} ref={historyRef} data-testid="lptv-history">
+              <h2 className="flex flex-wrap items-center gap-x-3 border-b border-[#dfe6f2] bg-gradient-to-r from-[#f1f6ff] to-white px-3.5 py-2.5 text-[15px] font-extrabold text-[#0b3fa8] rtl:bg-gradient-to-l">
+                🕘 {v.t("hist_title", "Transfer History")}
+                <span className="text-xs font-semibold text-[#5d6b88]">{v.t("hist_hint", "Every transfer of this bill is saved here — nothing is lost when the bill is reopened.")}</span>
+              </h2>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-[11px] 2xl:text-xs">
+                  <thead><tr><th className={th}>#</th>{reportCols.map((c) => <th key={c.key} className={th}>{c.label}</th>)}</tr></thead>
+                  <tbody>
+                    {history.map((h, i) => {
+                      const t = h.e.kind === "other" ? (data.transfers as Json[]).find((x) => x.id === h.e.transferId) : null;
                       return (
-                        <tr key={t.id} className="hover:bg-slate-50/80">
-                          <td className="px-3 py-2.5 text-center font-bold text-slate-700">{idx + 1}</td>
-                          <td className="whitespace-nowrap px-3 py-2.5 font-semibold">{t.transfer_no || "—"}</td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-800">
-                            {formatDisplayDateTime(t.created_at)}
+                        <tr key={h.key} className={h.e === last ? "bg-[#f3fbf6]" : ""}>
+                          <td className={td}>{i + 1}</td>
+                          <td className={td}>{h.no || "—"}</td><td className={td}>{dateFmt(h.e.date)}</td><td className={td}>{h.from}</td><td className={td}>{h.to}</td>
+                          <td className={td}>{qtyFmt(h.e.qty)}</td><td className={td}>{wtFmt(h.e.gross)}</td><td className={td}>{wtFmt(h.e.net)}</td>
+                          <td className={td}>
+                            <span className={`inline-block whitespace-nowrap rounded-xl px-2 py-0.5 text-[11px] font-bold ${h.tone}`}>{h.status}</span>
+                            {t?.status === "in_transit" ? (
+                              <button type="button" className="mt-1 block min-h-8 w-full rounded-md bg-emerald-700 px-2 text-[11px] font-bold text-white"
+                                onClick={async () => {
+                                  const r = await api("POST", `/api/erp/goods-transfers/${t.id}`, { action: "receive" });
+                                  setToast(r.ok ? { kind: "ok", text: s.t("received_ok", "Goods received into stock.") } : { kind: "err", text: r.error });
+                                  if (r.ok) await load();
+                                }}>{s.t("receive", "Receive")}</button>
+                            ) : null}
+                            {t && !isHold(h.e) && !t.sales_order_id && !t.trade && ["in_transit", "completed", "received"].includes(t.status) ? (
+                              <button type="button" className="mt-1 block min-h-8 w-full rounded-md border border-red-200 px-2 text-[11px] font-bold text-red-700" onClick={() => setCancelling(t)}>{s.t("return", "Return")}</button>
+                            ) : null}
                           </td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-800">
-                            {t.source_warehouse_name || t.source_location_label || voucherNo}
-                            {(t.source_warehouse_name || t.source_location_label) && <small className="block text-slate-500">{voucherNo}</small>}
-                          </td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-800">{destText}</td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-800">{typeText}</td>
-                          <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
-                            {qtyFmt(t.qty)} {lot?.unit_name ?? ""}
-                          </td>
-                          <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
-                            {proportionalNet != null && Number.isFinite(proportionalNet) ? fmt(proportionalNet) : "—"}
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
-                            <StatusPill s={s} status={t.status} />
-                          </td>
-                          <td className="px-3 py-2.5 font-medium text-slate-700">
-                            {t.notes || "—"}
-                            {t.cancel_reason && <small className="block text-slate-500">{t.cancel_reason}</small>}
-                          </td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-800">{t.created_by_name || "—"}</td>
-                          <td className="px-3 py-2.5 text-center">
+                          <td className={`${td} [overflow-wrap:anywhere]`}>{h.e.note || "—"}</td><td className={td}>{h.e.by || "—"}</td>
+                        </tr>
+                      );
+                    })}
+                    {history.length ? null : <tr><td className={`${td} !py-5 !text-[#5d6b88]`} colSpan={11}>{v.t("hist_none", "No transfer yet.")}</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* PR #491: the server ties every dispatch / receipt / correction / reversal to the original lot, so available + in transit never changes. */}
+            <WarehouseTransferPanel
+              key={`${purchaseId}:${warehouseEntry?.lotId ?? ""}:${warehouseEntry?.warehouseId ?? ""}`}
+              s={s} data={data} purchaseId={purchaseId} voucherNo={voucherNo} write={api}
+              onDone={finishWarehouseAction} onReload={load} refreshing={loading} warehouseEntry={warehouseEntry}
+            />
+            {warehouseTransfers.length ? (
+              <section className={CARD} data-testid="gtj-warehouse-transfers">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-[11px] 2xl:text-xs">
+                    <thead><tr>
+                      <th className={th}>{s.t("col_no", "No.")}</th>
+                      <th className={th}>{s.t("col_lot", "Lot")}</th>
+                      <th className={th}>{s.t("col_purpose", "Purpose")}</th>
+                      <th className={th}>{s.t("col_destination", "Destination")}</th>
+                      <th className={th}>{s.t("col_qty", "Qty")}</th>
+                      <th className={th}>{s.t("col_status", "Status")}</th>
+                      <th className={th}>{s.tGlobal("common.actions", "Actions")}</th>
+                    </tr></thead>
+                    <tbody>
+                      {warehouseTransfers.map((t: Json) => (
+                        <tr key={t.id} data-testid="gtj-warehouse-transfer-row">
+                          <td className={`${td} font-mono`} dir="ltr">{t.transfer_no || "—"}</td>
+                          <td className={`${td} font-mono`} dir="ltr">{lotById.get(t.lot_id)?.lot_ref || "—"}</td>
+                          <td className={td}>{warehouseTransferIntentLabel(s, t)}</td>
+                          <td className={td}>{t.dest_warehouse_name || "—"}</td>
+                          <td className={`${td} tabular-nums`} dir="ltr">{fmt(t.qty, 0)} {lotById.get(t.lot_id)?.unit_name ?? ""}</td>
+                          <td className={td}>{t.status}</td>
+                          <td className={td}>
                             <WarehouseHistoryMenu s={s} transfer={t}
                               canReverse={data.canApproveWarehouseCorrections === true}
                               canReceive={data.canReceiveWarehouseTransfers === true}
                               onOpen={setWarehouseAction} />
                           </td>
                         </tr>
-                      );
-                    })
-                  ) : (
-                    <tr>
-                      <td colSpan={12} className="px-3 py-5 text-center text-slate-500">
-                        {s.t("no_results", "No matching records.")}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            )}
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ) : null}
+            {warehouseAction ? <WarehouseHistoryDialog
+              s={s} action={warehouseAction} voucherNo={voucherNo} write={api}
+              close={() => setWarehouseAction(null)} onDone={finishWarehouseAction}
+            /> : null}
           </div>
-        </section>
 
-        {warehouseAction ? <WarehouseHistoryDialog
-          s={s} action={warehouseAction} voucherNo={voucherNo} write={api}
-          close={() => setWarehouseAction(null)} onDone={finishWarehouseAction}
-        /> : null}
+          <div className="order-1 min-w-0 scroll-mt-4 xl:order-2" ref={panelRef}>
+            <LocalPurchaseTransferPanel
+              key={`${flow.stage}:${flow.events.length}:${flow.pending}:${flow.onTruck}`}
+              s={v} purchaseId={purchaseId} data={data} flow={flow} last={last} next={next} setNext={setNext} api={api}
+              eventFrom={eventFrom} eventTo={eventTo}
+              onDone={async (text) => { setToast({ kind: "ok", text }); await load(); }}
+              onError={(text) => setToast({ kind: "err", text })}
+              onView={viewHistory} onPrint={print} onCancel={() => router.push(listHref)} onMore={() => setPicking(true)}
+            />
+          </div>
+        </div>
+      </div>
 
-        {loadingPanelOpen ? (
+      {picking ? (
+        <FullScreen s={s} title={s.t("pick_title", "Where will these goods go?")} onClose={() => setPicking(false)}>
+          <p className="text-xs text-slate-500">{s.t("pick_hint", "Choose one purpose. Each opens its own linked form; nothing is posted until you confirm there.")}</p>
+          {lots.flatMap((lot) => (lot.stock ?? []).filter((r: Json) => r.state === "available" && num(r.qty) > 0).map((row: Json) => (
+            <section key={`${lot.id}${row.warehouse_id}${row.location_label}${row.rack_bin}`} className="space-y-2">
+              <h3 className="text-xs font-black">{lot.goods_name} · <bdi>{qtyFmt(row.qty)}</bdi> · {placeLabel(row)}</h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {PURPOSES.map(({ id, icon: Icon }) => (
+                  <button key={id} type="button" onClick={() => { setForm({ purpose: id, lot, row }); setPicking(false); }}
+                    className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-start hover:border-blue-500 hover:bg-blue-50">
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+                    <span>
+                      <span className="block text-sm font-black">{purposeLabel(id)}</span>
+                      <span className="block text-[11px] text-slate-500">{s.t(`purpose_${id}_desc`, "")}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )))}
+        </FullScreen>
+      ) : null}
+
+      {form ? (
+        <TransferForm
+          s={s} purchaseId={purchaseId} data={data} purpose={form.purpose} lot={form.lot} row={form.row} placeLabel={placeLabel}
+          onClose={() => setForm(null)}
+          onDone={async (text) => { setForm(null); setNext(null); setToast({ kind: "ok", text }); await load(); }}
+          onError={(text) => setToast({ kind: "err", text })}
+        />
+      ) : null}
+
+      {loadingPanelOpen ? (
           <LoadingEntryPanel
             open={true}
             onClose={() => { setLoadingPanelOpen(false); setEditingEntry(null); }}
@@ -1554,10 +1090,10 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
             }}
             booked={loadingStats.booked}
             loaded={editingEntry ? Math.max(0, loadingStats.loaded - Number(editingEntry.loadedQuantity || 0)) : loadingStats.loaded}
-            entries={loadingStats.entries.map((e: Json, idx): PanelEntry => {
+            entries={loadingStats.entries.map((e: Json): PanelEntry => {
               const destObj = parseDestination(e?.destination);
               return {
-                id: String(e.id || e.loadingNumber || `legacy-${idx}`),
+                id: String(e.id || e.loadingNumber || Math.random()),
                 truckNo: String(e.truckNo || ""),
                 truckName: e.truckName ? String(e.truckName) : undefined,
                 driverName: e.driverName ? String(e.driverName) : undefined,
@@ -1567,13 +1103,13 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
                 gross: e.grossWeight != null ? Number(e.grossWeight) : undefined,
                 net: e.netWeight != null ? Number(e.netWeight) : undefined,
                 destination: destObj,
-                status: "loaded",
+                status: destObj?.kind === "warehouse" && purchase?.warehouseTransferStatus === "completed" ? "in_warehouse" : String(e.status || "loaded"),
                 createdAt: e.createdAt ? String(e.createdAt) : undefined,
               };
             })}
             billWeights={{
-              gross: Number(purchase?.totalGrossWeight || totals.gross || 0),
-              net: Number(purchase?.netWeight || totals.net || 0),
+              gross: Number(purchase?.totalGrossWeight || 0),
+              net: Number(purchase?.netWeight || 0),
             }}
             defaults={entryDefaults(editingEntry)}
             submitting={loadingPanelBusy}
@@ -1581,204 +1117,39 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
           />
         ) : null}
 
-        {/* Purpose Picker Modal */}
-        {pick ? (
-          <FullScreen
-            s={s}
-            title={s.t("pick_title", "Where will these goods go?")}
-            subtitle={`${pick.lot.goods_name} · ${pick.lot.lot_ref} · ${qtyFmt(pick.row.qty)} @ ${placeLabel(
-              pick.row
-            )}${pick.row.rack_bin ? `/${pick.row.rack_bin}` : ""}`}
-            onClose={() => setPick(null)}
-          >
-            <p className="text-xs text-slate-500">
-              {s.t("pick_hint", "Choose one purpose. Each opens its own linked form; nothing is posted until you confirm there.")}
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {PURPOSES.filter(({ id }) => id !== "own_warehouse" && id !== "dgt_warehouse").map(({ id, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setForm({ purpose: id, lot: pick.lot, row: pick.row });
-                    setPick(null);
-                  }}
-                  className={`flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-500 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 ${s.textStart}`}
-                >
-                  <Icon className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
-                  <span>
-                    <span className="block text-sm font-black">{purposeLabel(id)}</span>
-                    <span className="block text-[11px] text-slate-500">{s.t(`purpose_${id}_desc`, "")}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </FullScreen>
-        ) : null}
-
-        {form ? (
-          <TransferForm
-            s={s}
-            purchaseId={purchaseId}
-            purpose={form.purpose}
-            lot={form.lot}
-            row={form.row}
-            onClose={() => setForm(null)}
-            onDone={async (text) => {
-              setForm(null);
-              setToast({ kind: "ok", text });
-              await load();
-            }}
-            onError={(text) => setToast({ kind: "err", text })}
-            placeLabel={placeLabel}
-          />
-        ) : null}
-
-        {action ? (
-          <ActionModal
-            s={s}
-            action={action}
-            lotById={lotById}
-            countryId={purchase?.countryId}
-            onClose={() => setAction(null)}
-            onSubmit={async (payload) => {
-              const t = action.transfer;
-              let ok = false;
-              if (action.kind === "tradeCancel") {
-                const r = await api("POST", `/api/erp/inter-country-trades/${t.trade.id}`, {
-                  action: "cancel",
-                  reason: payload.reason,
-                });
-                if (r.ok) {
-                  setToast({
-                    kind: "ok",
-                    text: s.t("trade_cancelled_ok", "Trade cancelled; postings reversed and stock returned."),
-                  });
-                  await load();
-                  ok = true;
-                } else setToast({ kind: "err", text: r.error });
-              } else if (action.kind === "cancel") {
-                ok = await doAction(t.id, { action: "cancel", reason: payload.reason }, s.t("cancelled_ok", "Transfer reversed."));
-              } else {
-                ok = await doAction(
-                  t.id,
-                  { action: "post_cost", cogsLedgerId: payload.cogsLedgerId },
-                  s.t("cost_ok", "Cost of sales posted.")
-                );
-              }
-              if (ok) setAction(null);
-            }}
-          />
-        ) : null}
-      </div>
+      {cancelling ? (
+        <ActionModal
+          s={s} transfer={cancelling} lot={lotById.get(cancelling.lot_id)} onClose={() => setCancelling(null)}
+          onSubmit={async (reason) => {
+            const r = await api("POST", `/api/erp/goods-transfers/${cancelling.id}`, { action: "cancel", reason });
+            setToast(r.ok ? { kind: "ok", text: s.t("cancelled_ok", "Transfer reversed.") } : { kind: "err", text: r.error });
+            if (r.ok) { setCancelling(null); await load(); }
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-function ActionModal({
-  s,
-  action,
-  lotById,
-  countryId,
-  onClose,
-  onSubmit,
-}: {
-  s: S;
-  action: { kind: "cancel" | "cost" | "tradeCancel"; transfer: Json };
-  lotById: Map<string, Json>;
-  countryId: string;
-  onClose: () => void;
-  onSubmit: (p: Json) => Promise<void>;
-}) {
+function ActionModal({ s, transfer, lot, onClose, onSubmit }: { s: S; transfer: Json; lot: Json; onClose: () => void; onSubmit: (reason: string) => Promise<void> }) {
   const [reason, setReason] = useState("");
-  const [cogs, setCogs] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
-  const t = action.transfer;
-  const lot = lotById.get(t.lot_id);
-  const amount = lot ? (Number(t.qty) * Number(lot.original_cost)) / Number(lot.qty_purchased) : 0;
-  const submit = async () => {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    try {
-      await onSubmit({ reason, cogsLedgerId: cogs?.id });
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  };
-  const isCost = action.kind === "cost";
-  const valid = isCost ? !!cogs : reason.trim().length >= 3;
   return (
     <FullScreen
       s={s}
-      title={isCost ? s.t("cost_title", "Post cost of sales") : s.t("reverse_title", "Cancel / return transfer")}
-      subtitle={`${t.transfer_no} · ${lot?.goods_name ?? ""} · ${qtyFmt(t.qty)}`}
+      title={s.t("reverse_title", "Cancel / return transfer")}
+      subtitle={`${transfer.transfer_no} · ${lot?.goods_name ?? ""} · ${qtyFmt(transfer.qty)}`}
       onClose={onClose}
       footer={
-        <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold"
-          >
-            {s.t("close", "Close")}
-          </button>
-          <button
-            type="button"
-            disabled={!valid || busy}
-            onClick={() => void submit()}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{" "}
-            {isCost ? s.t("confirm_post", "Confirm & post") : s.t("confirm_reverse", "Confirm reversal")}
-          </button>
-        </>
+        <button type="button" disabled={reason.trim().length < 3 || busy} className="min-h-10 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50"
+          onClick={async () => { setBusy(true); try { await onSubmit(reason); } finally { setBusy(false); } }}>
+          {s.t("confirm_reverse", "Confirm reversal")}
+        </button>
       }
     >
-      {isCost ? (
-        <>
-          <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-700 dark:bg-slate-900">
-            <div className="mb-2 font-black">{s.t("cost_preview", "Posting preview")}</div>
-            <table className="w-full">
-              <tbody>
-                <tr>
-                  <td className="py-1">{s.t("dr_cogs", "DR  Cost of sales (selected ledger)")}</td>
-                  <td className={`font-mono ${s.textEnd}`}>
-                    {lot?.currency_code} {fmt(amount)}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1">{s.t("cr_inventory", "CR  Inventory (the lot's purchase ledger)")}</td>
-                  <td className={`font-mono ${s.textEnd}`}>
-                    {lot?.currency_code} {fmt(amount)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            <p className="mt-2 text-[11px] text-slate-500">
-              {s.t(
-                "cost_note",
-                "Posted at the lot's posted purchase cost, once. The sale itself (customer / sales entries) was already posted by the Sales Order."
-              )}
-            </p>
-          </div>
-          <Picker
-            s={s}
-            label={s.t("cogs_ledger", "Cost of sales ledger")}
-            kind="ledger"
-            countryId={countryId}
-            value={cogs}
-            onChange={setCogs}
-            hint={s.t("ledger_hint", "Existing ledgers only; nothing is created automatically.")}
-          />
-        </>
-      ) : (
-        <Field s={s} label={s.t("reason", "Reason")}>
-          <textarea className={`${inputCls} h-24 py-2`} value={reason} onChange={(e) => setReason(e.target.value)} />
-        </Field>
-      )}
+      <Field s={s} label={s.t("reason", "Reason")}>
+        <textarea className={`${inputCls} h-24 py-2`} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
     </FullScreen>
   );
 }
@@ -1786,6 +1157,7 @@ function ActionModal({
 function TransferForm({
   s,
   purchaseId,
+  data,
   purpose,
   lot,
   row,
@@ -1796,6 +1168,7 @@ function TransferForm({
 }: {
   s: S;
   purchaseId: string;
+  data: Json;
   purpose: PurposeId;
   lot: Json;
   row: Json;
@@ -1812,6 +1185,9 @@ function TransferForm({
   const maxQty = Number(row.qty);
   const [qty, setQty] = useState<string>(String(maxQty));
   const [notes, setNotes] = useState("");
+  const [rack, setRack] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
+  const [branchId, setBranchId] = useState(data.branches?.[0]?.id ?? "");
   const [truck, setTruck] = useState("");
   const [driver, setDriver] = useState("");
   const [loadDate, setLoadDate] = useState(new Date().toISOString().slice(0, 10));
@@ -1838,6 +1214,7 @@ function TransferForm({
   const [mode, setMode] = useState("Road");
   const [confirmed, setConfirmed] = useState(false);
 
+  const whs: Json[] = (data.warehouses ?? []).filter((w: Json) => w.country_id === lot.country_id);
   useEffect(() => {
     if (purpose !== "export_dgt_branch") return;
     void api("GET", `/api/erp/goods-transfers/trade-options?countryId=${lot.country_id}&lang=${s.lang}`).then((r) => {
@@ -1871,7 +1248,34 @@ function TransferForm({
         label: row.location_label ?? "",
         rack: row.rack_bin ?? "",
       };
-      if (purpose === "third_party_warehouse") {
+      if (purpose === "own_warehouse") {
+        await finish(
+          await api("POST", J, {
+            lotId: lot.id,
+            purpose,
+            qty: qn,
+            idempotencyKey: idem.current,
+            source,
+            dest: { warehouseId, rack },
+            notes,
+          }),
+          s.t("done_own", "Stock moved. No financial entry was posted.")
+        );
+      } else if (purpose === "dgt_warehouse") {
+        await finish(
+          await api("POST", J, {
+            lotId: lot.id,
+            purpose,
+            qty: qn,
+            idempotencyKey: idem.current,
+            source,
+            dest: { warehouseId, countryBranchId: branchId, rack },
+            transport: { truck, driver, loadingDate: loadDate },
+            notes,
+          }),
+          s.t("done_dgt", "Dispatched. The quantity is In Transit until the destination receives it.")
+        );
+      } else if (purpose === "third_party_warehouse") {
         await finish(
           await api("POST", J, {
             lotId: lot.id,
@@ -2013,7 +1417,11 @@ function TransferForm({
   const canSubmit =
     qtyOk &&
     !busy &&
-    (purpose === "third_party_warehouse"
+    (purpose === "own_warehouse"
+      ? !!warehouseId
+      : purpose === "dgt_warehouse"
+      ? !!warehouseId && !!branchId
+      : purpose === "third_party_warehouse"
       ? !!provider &&
         !!pName.trim() &&
         !!pCity.trim() &&
@@ -2082,6 +1490,66 @@ function TransferForm({
         <p className="text-[11px] font-semibold text-red-600">
           {s.t("qty_err", "Enter a quantity greater than zero and not more than what is available at this place.")}
         </p>
+      ) : null}
+
+      {purpose === "own_warehouse" ? (
+        <>
+          <Field s={s} label={s.t("warehouse", "Warehouse (Warehouse Master)")}>
+            <select className={inputCls} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+              <option value="">{s.t("select", "Select…")}</option>
+              {whs.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.warehouse_code} — {w.warehouse_name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field s={s} label={s.t("rack_dest", "Destination rack / bin (optional)")}>
+            <input className={inputCls} value={rack} onChange={(e) => setRack(e.target.value)} />
+          </Field>
+        </>
+      ) : null}
+
+      {purpose === "dgt_warehouse" ? (
+        <>
+          <Field s={s} label={s.t("dest_branch", "Destination branch")}>
+            <select className={inputCls} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              {(data.branches ?? []).map((b: Json) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field s={s} label={s.t("dest_wh", "Destination warehouse")}>
+            <select className={inputCls} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+              <option value="">{s.t("select", "Select…")}</option>
+              {whs
+                .filter((w) => w.id !== row.warehouse_id)
+                .map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.warehouse_code} — {w.warehouse_name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field s={s} label={s.t("truck", "Truck / vehicle")}>
+              <input className={inputCls} value={truck} onChange={(e) => setTruck(e.target.value)} />
+            </Field>
+            <Field s={s} label={s.t("driver", "Driver")}>
+              <input className={inputCls} value={driver} onChange={(e) => setDriver(e.target.value)} />
+            </Field>
+            <Field s={s} label={s.t("loading_date", "Loading date")}>
+              <input
+                className={inputCls}
+                type="date"
+                value={loadDate}
+                onChange={(e) => setLoadDate(e.target.value)}
+              />
+            </Field>
+          </div>
+        </>
       ) : null}
 
       {purpose === "third_party_warehouse" ? (

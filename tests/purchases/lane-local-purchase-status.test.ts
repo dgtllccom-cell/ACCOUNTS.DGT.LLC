@@ -11,7 +11,7 @@ describe("lane payment status for local purchases", () => {
   });
 
   it("derives completed/pending from remaining_balance", () => {
-    expect(src).toMatch(/from public\.local_purchases lp where lp\.id = l\.source_id\)/);
+    expect(src).toMatch(/from public\.local_purchases lp where l\.source_type = 'local_purchase' and lp\.id = coalesce\(l\.local_purchase_id, l\.source_id\) and lp\.deleted_at is null/);
     expect(src).toMatch(/lp\.remaining_balance is not null and lp\.remaining_balance <= 0\.01 then 'completed' else 'pending'/);
   });
 });

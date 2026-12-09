@@ -540,7 +540,7 @@ describe("Part A-D: P/S Lot Stock Report & Warehouse Register + Charges + Invoic
     // Click movement row to open second modal on top (WarehouseMovementDetailModal)
     fireEvent.click(within(whModal).getByText("CONT-100"));
     const mvModal = await screen.findByTestId("wh-movement-detail-modal");
-    expect(within(mvModal).getByText(/Receipt detail/i)).toBeTruthy();
+    expect(within(mvModal).getByRole("heading", { level: 3, name: /Receipt detail/i })).toBeTruthy();
     expect(within(mvModal).getByText(/BALANCE OF THIS RECEIPT/i)).toBeTruthy();
 
     // Close both detail modals

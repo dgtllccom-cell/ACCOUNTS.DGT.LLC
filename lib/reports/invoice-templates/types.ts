@@ -10,7 +10,7 @@
 
 import type { TradeDocumentInput, TradeDocType } from "@/lib/reports/trade-documents/types";
 
-export type InvoiceTemplateId = "classic" | "modern" | "professional" | "compact" | "premium" | "tax_invoice";
+export type InvoiceTemplateId = "classic" | "modern" | "professional" | "compact" | "premium" | "tax_invoice" | "damaan_a4" | "proforma_grid" | "ruled_tax" | "damaan_classic";
 
 /**
  * Show/Hide controls threaded into every template's render call. A template

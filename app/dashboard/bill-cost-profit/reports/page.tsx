@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function BillCostProfitReportsPage() {
   const lang = await getRequestLanguage();
   return (
-    <div className="container mx-auto p-4 md:p-6">
+    <div className="w-full max-w-none p-1 sm:p-2 lg:p-3">
       <BillCostReportsView lang={lang} />
     </div>
   );

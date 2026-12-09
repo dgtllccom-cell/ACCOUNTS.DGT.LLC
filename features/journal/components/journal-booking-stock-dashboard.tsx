@@ -195,24 +195,24 @@ export function WarehouseCell({ r, lang }: { r: StockJournalRow; lang: string })
   );
 }
 
-function CustomsBadge({ status, stage }: { status: string; stage: StockStage }) {
+function CustomsBadge({ status, stage, t }: { status: string; stage: StockStage; t: (k: string, fb: string) => string }) {
   if (status === "cleared") {
     return (
       <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-        Cleared
+        {t("customs_cleared_short", "Cleared")}
       </span>
     );
   }
   if (status === "submitted" || status === "pending" || stage === "transit" || stage === "receiving") {
     return (
       <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-        In Process
+        {t("customs_in_process", "In Process")}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-      Not Started
+      {t("customs_not_started", "Not Started")}
     </span>
   );
 }
@@ -257,7 +257,7 @@ function PaymentCell({ r, t }: { r: StockJournalRow; t: (k: string, fb: string) 
   );
 }
 
-function ProgressCell({ r }: { r: StockJournalRow }) {
+function ProgressCell({ r, t }: { r: StockJournalRow; t: (k: string, fb: string) => string }) {
   const loaded = Number(r.loadedQuantity) || 0;
   const received = Number(r.receivedQuantity) || 0;
   const damage = Number(r.damagedQuantity) || 0;
@@ -271,7 +271,7 @@ function ProgressCell({ r }: { r: StockJournalRow }) {
   return (
     <div className="min-w-[210px] space-y-1.5 py-0.5 text-[11px]">
       <div className="font-bold text-slate-800 dark:text-slate-200">
-        Loaded: <span className="font-black text-slate-900 dark:text-slate-50">{fmtNum(loaded)}</span> | Received:{" "}
+        {t("col_loaded", "Loaded")}: <span className="font-black text-slate-900 dark:text-slate-50">{fmtNum(loaded)}</span> | {t("col_received", "Received")}:{" "}
         <span className="font-black text-slate-900 dark:text-slate-50">{fmtNum(received)}</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
@@ -290,15 +290,15 @@ function ProgressCell({ r }: { r: StockJournalRow }) {
       </div>
       <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
         <span>
-          Damage: <span className={damage > 0 ? "font-bold text-red-600" : ""}>{fmtNum(damage)}</span>
+          {t("col_damage", "Damage")}: <span className={damage > 0 ? "font-bold text-red-600" : ""}>{fmtNum(damage)}</span>
         </span>
         <span>|</span>
         <span>
-          Shortage: <span className={shortage > 0 ? "font-bold text-red-600" : ""}>{fmtNum(shortage)}</span>
+          {t("col_shortage", "Shortage")}: <span className={shortage > 0 ? "font-bold text-red-600" : ""}>{fmtNum(shortage)}</span>
         </span>
         <span>|</span>
         <span>
-          Outstanding: <span className={outstanding > 0 ? "font-bold text-amber-600" : ""}>{fmtNum(outstanding)}</span>
+          {t("col_outstanding", "Outstanding")}: <span className={outstanding > 0 ? "font-bold text-amber-600" : ""}>{fmtNum(outstanding)}</span>
         </span>
       </div>
     </div>
@@ -378,14 +378,14 @@ export function JournalBookingStockDashboard({
   lang?: string;
 }) {
   const s = useErpScreen("sj", langProp);
+  // Common units in the viewer's language (the stored unit text stays as entered).
   const unitLabel = (u: string) => {
-    switch (u.toLowerCase()) {
-      case "bags": return s.t("unit_bags", "Bags");
-      case "boxes": return s.t("unit_boxes", "Boxes");
-      case "carton":
-      case "cartons": return t(s.lang, "com.unit_cartons", "Cartons");
-      default: return u;
-    }
+    const k = String(u || "").trim().toLowerCase();
+    if (k === "bags" || k === "bag") return s.t("unit_bags", "Bags");
+    if (k === "boxes") return s.t("unit_boxes", "Boxes");
+    if (k === "box") return s.t("unit_box", "Box");
+    if (k === "cartons" || k === "carton" || k === "ctn") return s.t("unit_cartons", "Cartons");
+    return u;
   };
   const [tab, setTab] = useState<StockTab>(initialStage);
   const [destination, setDestination] = useState<DestinationType | "">(initialDestination ?? "");
@@ -698,21 +698,21 @@ export function JournalBookingStockDashboard({
     if (selectedCountry) {
       chips.push({
         id: "country",
-        label: `Country: ${selectedCountry}`,
+        label: `${s.t("col_country", "Country")}: ${selectedCountry}`,
         onRemove: () => setSelectedCountry(""),
       });
     }
     if (selectedUnit) {
       chips.push({
         id: "unit",
-        label: `Unit: ${selectedUnit}`,
+        label: `${s.t("col_unit", "Unit")}: ${selectedUnit}`,
         onRemove: () => setSelectedUnit(""),
       });
     }
     if (applied.search) {
       chips.push({
         id: "search",
-        label: `Search: "${applied.search}"`,
+        label: `${s.t("chip_search", "Search")}: "${applied.search}"`,
         onRemove: () => {
           setF((prev) => ({ ...prev, search: "" }));
           setApplied((prev) => ({ ...prev, search: "" }));
@@ -723,7 +723,7 @@ export function JournalBookingStockDashboard({
       const cObj = distinctCountries.find((c) => c.id === applied.countryId);
       chips.push({
         id: "appliedCountry",
-        label: `Country: ${cObj?.name || applied.countryId}`,
+        label: `${s.t("col_country", "Country")}: ${cObj?.name || applied.countryId}`,
         onRemove: () => {
           setF((prev) => ({ ...prev, countryId: "" }));
           setApplied((prev) => ({ ...prev, countryId: "" }));
@@ -734,7 +734,7 @@ export function JournalBookingStockDashboard({
       const bObj = distinctBranches.find((b) => b.id === applied.countryBranchId);
       chips.push({
         id: "appliedBranch",
-        label: `Branch: ${bObj?.name || applied.countryBranchId}`,
+        label: `${s.t("col_branch", "Branch")}: ${bObj?.name || applied.countryBranchId}`,
         onRemove: () => {
           setF((prev) => ({ ...prev, countryBranchId: "" }));
           setApplied((prev) => ({ ...prev, countryBranchId: "" }));
@@ -744,7 +744,7 @@ export function JournalBookingStockDashboard({
     if (applied.dateFrom) {
       chips.push({
         id: "dateFrom",
-        label: `From: ${applied.dateFrom}`,
+        label: `${s.t("chip_from", "From")}: ${applied.dateFrom}`,
         onRemove: () => {
           setF((prev) => ({ ...prev, dateFrom: "" }));
           setApplied((prev) => ({ ...prev, dateFrom: "" }));
@@ -754,7 +754,7 @@ export function JournalBookingStockDashboard({
     if (applied.dateTo) {
       chips.push({
         id: "dateTo",
-        label: `To: ${applied.dateTo}`,
+        label: `${s.t("chip_to", "To")}: ${applied.dateTo}`,
         onRemove: () => {
           setF((prev) => ({ ...prev, dateTo: "" }));
           setApplied((prev) => ({ ...prev, dateTo: "" }));
@@ -842,7 +842,7 @@ export function JournalBookingStockDashboard({
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Purchase General Stock - DAMAAN BUSINESS GROUP</title>
+  <title>${s.t("title_purchase_general_stock", "Purchase General Stock")} - DAMAAN BUSINESS GROUP</title>
   <style>
     @page { size: A3 landscape; margin: 8mm; }
     * { box-sizing: border-box; }
@@ -861,33 +861,33 @@ export function JournalBookingStockDashboard({
 <body>
   <div class="header">
     <div>
-      <div class="title">Purchase General Stock</div>
-      <div class="subtitle">DAMAAN BUSINESS GROUP · Inventory Workspace · ${tabLabel(tab)} (${displayRows.length} records)</div>
+      <div class="title">${s.t("title_purchase_general_stock", "Purchase General Stock")}</div>
+      <div class="subtitle">DAMAAN BUSINESS GROUP · Inventory Workspace · ${tabLabel(tab)} (${displayRows.length} ${s.t("records", "records")})</div>
     </div>
     <div class="meta">
-      <div><b>Source:</b> ${sourceType === "all" ? "All Purchases" : sourceType === "local_purchase" ? "Local Purchase" : "Purchase Booking"}</div>
-      <div><b>Printed:</b> ${new Date().toLocaleString()}</div>
+      <div><b>${s.t("print_source", "Source")}:</b> ${sourceType === "all" ? s.t("source_all_purchases", "All Purchases") : sourceType === "local_purchase" ? s.t("source_local_purchase", "Local Purchase") : s.t("source_purchase_booking", "Purchase Booking")}</div>
+      <div><b>${s.t("print_printed", "Printed")}:</b> ${new Date().toLocaleString()}</div>
     </div>
   </div>
   <table>
     <thead>
       <tr>
-        <th>Purchase No.</th>
-        <th>Date</th>
-        <th>Country / Branch</th>
-        <th>Origin</th>
-        <th>Supplier</th>
-        <th>Product</th>
-        <th class="center">Unit</th>
-        <th class="num">Quantity</th>
-        <th class="num">Gross Wt (Kg)</th>
-        <th class="num">Net Wt (Kg)</th>
-        <th>Booking / Invoice No.</th>
+        <th>${s.t("col_bill", "Purchase No.")}</th>
+        <th>${s.t("col_date", "Date")}</th>
+        <th>${s.t("col_country_branch", "Country / Branch")}</th>
+        <th>${s.t("col_origin", "Origin")}</th>
+        <th>${s.t("col_supplier", "Supplier")}</th>
+        <th>${s.t("col_product", "Product")}</th>
+        <th class="center">${s.t("col_unit", "Unit")}</th>
+        <th class="num">${s.t("col_qty", "Quantity")}</th>
+        <th class="num">${s.t("col_gross_weight", "Gross Wt (Kg)")}</th>
+        <th class="num">${s.t("col_net_weight", "Net Wt (Kg)")}</th>
+        <th>${s.t("col_booking_invoice_no", "Booking / Invoice No.")}</th>
         <th>${s.t("col_receiving", "Loaded / Received / Damage / Shortage / Outstanding")}</th>
         <th>${s.t("pay_paid_balance", "Paid / Balance")}</th>
-        <th>Ship Details</th>
-        <th class="center">Customs</th>
-        <th>Warehouse</th>
+        <th>${s.t("col_ship_details", "Ship Details")}</th>
+        <th class="center">${s.t("col_customs", "Customs")}</th>
+        <th>${s.t("col_warehouse", "Warehouse")}</th>
       </tr>
     </thead>
     <tbody>
@@ -1001,7 +1001,7 @@ export function JournalBookingStockDashboard({
   const toEntry = isFilteredLocally ? displayRows.length : Math.min(page * LIMIT, totalEntries);
 
   return (
-    <div dir={s.dir} data-testid="stock-journal" className="mx-auto min-h-screen max-w-[1920px] space-y-2.5 p-2 sm:p-4">
+    <div dir={s.dir} data-testid="stock-journal" className="w-full min-h-screen max-w-none space-y-2.5 p-2 sm:p-4">
       {/* ── Compact Unified Header Strip ── */}
       <header className="flex flex-col gap-2.5 rounded-xl border border-slate-200/90 bg-white p-2.5 sm:p-3 shadow-xs dark:border-slate-700/80 dark:bg-slate-800 xl:flex-row xl:items-center xl:justify-between print:hidden">
         {/* Left: Compact Title, Eyebrow & Icon */}
@@ -1184,7 +1184,7 @@ export function JournalBookingStockDashboard({
       {/* ── Active Filter Chips (if any) ── */}
       {activeChips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5 print:hidden">
-          <span className="text-[11px] font-bold text-slate-500">Active filters:</span>
+          <span className="text-[11px] font-bold text-slate-500">{s.t("active_filters", "Active filters")}:</span>
           {activeChips.map((chip) => (
             <button
               key={chip.id}
@@ -1201,7 +1201,7 @@ export function JournalBookingStockDashboard({
             onClick={clearAllFilters}
             className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 whitespace-nowrap"
           >
-            Clear all
+            {s.t("clear_all", "Clear all")}
           </button>
         </div>
       )}
@@ -1467,9 +1467,9 @@ export function JournalBookingStockDashboard({
                 onChange={(e) => setSourceType(e.target.value as any)}
                 className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-[13px] dark:border-slate-600 dark:bg-slate-900"
               >
-                <option value="all">All Purchases (Local & Import)</option>
-                <option value="local_purchase">Local Purchase</option>
-                <option value="purchase_booking">Purchase Booking (Import)</option>
+                <option value="all">{s.t("src_all_import", "All Purchases (Local & Import)")}</option>
+                <option value="local_purchase">{s.t("source_local_purchase", "Local Purchase")}</option>
+                <option value="purchase_booking">{s.t("src_booking_import", "Purchase Booking (Import)")}</option>
               </select>
             </label>
 
@@ -1483,7 +1483,7 @@ export function JournalBookingStockDashboard({
                 onChange={(e) => setF({ ...f, countryId: e.target.value })}
                 className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-[13px] dark:border-slate-600 dark:bg-slate-900"
               >
-                <option value="">All Countries</option>
+                <option value="">{s.t("all_countries", "All Countries")}</option>
                 {distinctCountries.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -1502,7 +1502,7 @@ export function JournalBookingStockDashboard({
                 onChange={(e) => setF({ ...f, countryBranchId: e.target.value })}
                 className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-[13px] dark:border-slate-600 dark:bg-slate-900"
               >
-                <option value="">All Branches</option>
+                <option value="">{s.t("all_branches", "All Branches")}</option>
                 {distinctBranches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -1521,7 +1521,7 @@ export function JournalBookingStockDashboard({
                 onChange={(e) => setSelectedUnit(e.target.value)}
                 className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-[13px] dark:border-slate-600 dark:bg-slate-900"
               >
-                <option value="">All Units</option>
+                <option value="">{s.t("all_units", "All Units")}</option>
                 {distinctUnits.map((u) => (
                   <option key={u} value={u}>
                     {unitLabel(u)}
@@ -1919,7 +1919,7 @@ export function JournalBookingStockDashboard({
 
                       {/* 8. Quantity Unit */}
                       <td className="px-2.5 py-3 text-center text-[12px] font-semibold text-slate-700 dark:text-slate-300">
-                        {r.unit || "—"}
+                        {r.unit ? unitLabel(r.unit) : "—"}
                       </td>
 
                       {/* 9. Quantity */}
@@ -1939,11 +1939,11 @@ export function JournalBookingStockDashboard({
 
                       {/* 12. Booking / Invoice No. */}
                       <td className="px-3 py-3 text-[11px]">
-                        <div className="text-[11px] font-medium text-slate-400">Booking No.</div>
+                        <div className="text-[11px] font-medium text-slate-400">{s.t("col_booking_no", "Booking No.")}</div>
                         <div className="font-bold text-blue-600 dark:text-blue-400" dir="ltr">
                           {r.bookingNo || "—"}
                         </div>
-                        <div className="mt-0.5 text-[11px] font-medium text-slate-400">Invoice No.</div>
+                        <div className="mt-0.5 text-[11px] font-medium text-slate-400">{s.t("col_invoice_no", "Invoice No.")}</div>
                         <div className="font-bold text-blue-600 dark:text-blue-400" dir="ltr">
                           {r.invoiceNo || "—"}
                         </div>
@@ -1951,7 +1951,7 @@ export function JournalBookingStockDashboard({
 
                       {/* 13. Loaded / Received / Damage / Shortage / Outstanding */}
                       <td className="px-3 py-3" dir="ltr">
-                        <ProgressCell r={r} />
+                        <ProgressCell r={r} t={s.t} />
                       </td>
 
                       {/* 13b. Payment: paid / balance (this loading, or the bill) */}
@@ -1966,7 +1966,7 @@ export function JournalBookingStockDashboard({
 
                       {/* 15. Customs */}
                       <td className="px-2.5 py-3 text-center">
-                        <CustomsBadge status={r.customsStatus} stage={r.stage} />
+                        <CustomsBadge status={r.customsStatus} stage={r.stage} t={s.t} />
                       </td>
 
                       {/* 16. Warehouse */}
@@ -2156,34 +2156,34 @@ export function JournalBookingStockDashboard({
 
                 <div className="flex items-baseline gap-2" dir="ltr">
                   <span className="text-[20px] font-black tabular-nums">{fmtNum(r.quantity)}</span>
-                  <span className="text-[13px] text-slate-500">{r.unit}</span>
+                  <span className="text-[13px] text-slate-500">{unitLabel(r.unit || "")}</span>
                   {r.currencyCode && <span className="text-[12px] text-slate-500">· {r.currencyCode}</span>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-[12px] text-slate-600 dark:text-slate-300">
                   <div>
-                    <span className="block text-[11px] uppercase text-slate-400">Origin</span>
+                    <span className="block text-[11px] uppercase text-slate-400">{s.t("col_origin", "Origin")}</span>
                     <span className="font-semibold">{r.origin || r.countryName || "—"}</span>
                   </div>
                   <div>
-                    <span className="block text-[11px] uppercase text-slate-400">Date</span>
+                    <span className="block text-[11px] uppercase text-slate-400">{s.t("col_date", "Date")}</span>
                     <span className="font-semibold" dir="ltr">
                       {fmtDateDisplay(r.date)}
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[11px] uppercase text-slate-400">Gross / Net (Kg)</span>
+                    <span className="block text-[11px] uppercase text-slate-400">{s.t("col_gross_net", "Gross / Net (Kg)")}</span>
                     <span className="font-semibold" dir="ltr">
                       {fmtNum(r.grossWeight || r.quantity)} / {fmtNum(r.netWeight || r.quantity)}
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[11px] uppercase text-slate-400">Customs</span>
-                    <CustomsBadge status={r.customsStatus} stage={r.stage} />
+                    <span className="block text-[11px] uppercase text-slate-400">{s.t("col_customs", "Customs")}</span>
+                    <CustomsBadge status={r.customsStatus} stage={r.stage} t={s.t} />
                   </div>
                 </div>
 
-                <ProgressCell r={r} />
+                <ProgressCell r={r} t={s.t} />
 
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
                   <button
@@ -2336,7 +2336,7 @@ function ViewModal({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <CustomsBadge status={row.customsStatus} stage={row.stage} />
+            <CustomsBadge status={row.customsStatus} stage={row.stage} t={s.t} />
             <span
               className={`inline-flex items-center rounded-full border px-3 py-1 text-[12px] font-bold ${
                 STAGE_STYLE[row.stage]?.cls || ""
@@ -2350,57 +2350,57 @@ function ViewModal({
         {/* 2-column info grid */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Sales Account</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_sales_account", "Sales Account")}</span>
             <span className="text-[14px] font-black text-slate-800 dark:text-slate-100">{row.supplierName || "—"}</span>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Origin</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_origin", "Origin")}</span>
             <span className="text-[14px] font-black text-slate-800 dark:text-slate-100">{row.origin || row.countryName || "—"}</span>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Date</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_date", "Date")}</span>
             <span className="text-[14px] font-black text-slate-800 dark:text-slate-100" dir="ltr">
               {fmtDateDisplay(row.date)}
             </span>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Goods Name</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_goods_name", "Goods Name")}</span>
             <span className="text-[14px] font-black text-slate-800 dark:text-slate-100">{row.productName || "—"}</span>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Quantity & Unit</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_quantity_unit", "Quantity & Unit")}</span>
             <span className="text-[14px] font-black text-slate-800 dark:text-slate-100" dir="ltr">
               {fmtNum(row.quantity)} {row.unit}
             </span>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Gross / Net Weight</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_gross_net", "Gross / Net Weight")}</span>
             <span className="text-[14px] font-black text-slate-800 dark:text-slate-100" dir="ltr">
               {fmtNum(grossWeight)} / {fmtNum(netWeight)} Kg
             </span>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Booking / Invoice</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_booking_invoice_no", "Booking / Invoice")}</span>
             <span className="text-[13px] font-bold text-blue-600 dark:text-blue-400" dir="ltr">
               {row.bookingNo} / {row.invoiceNo}
             </span>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Ship Details</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_ship_details", "Ship Details")}</span>
             <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
               {row.shipDetails || row.truckOrContainer || "—"}
             </span>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">Warehouse</span>
+            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_warehouse", "Warehouse")}</span>
             <span className="text-[14px] font-black text-slate-800 dark:text-slate-100">{row.warehouseName || "—"}</span>
           </div>
         </div>
 
         {/* Progress & Receiving breakdown */}
         <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <span className="block text-[12px] font-bold uppercase text-slate-500 mb-2">Physical Progression & Receipt</span>
-          <ProgressCell r={row} />
+          <span className="block text-[12px] font-bold uppercase text-slate-500 mb-2">{s.t("progress_title", "Physical Progression & Receipt")}</span>
+          <ProgressCell r={row} t={s.t} />
         </div>
 
         {/* Action triggers */}

@@ -2,14 +2,14 @@
 
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Boxes, Hourglass, ShoppingCart, Truck, Warehouse } from "lucide-react";
+import { Boxes, Hourglass, MoreVertical, ShoppingCart, Truck, Warehouse } from "lucide-react";
 import { stockToneClasses } from "@/components/reports/stock-summary-card";
 import { SavedText } from "@/components/i18n/saved-text";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
-import { branchCodeLabel, groupRegister, type RegisterGroup, type WarehouseBalanceRow } from "@/lib/stock/warehouse-register";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DESTINATION_CATEGORIES,
   type DestinationCategory,
@@ -17,7 +17,42 @@ import {
   type PurchaseRow,
 } from "@/lib/stock/purchase-movements";
 
-type LoadTotals = { bills: number; loaded: number; inLanes: number };
+const REGISTER_ROLES = ["super_admin", "country_admin", "branch_admin"] as const;
+type RegisterRole = typeof REGISTER_ROLES[number];
+const isRegisterRole = (value: unknown): value is RegisterRole => REGISTER_ROLES.some((role) => role === value);
+const ROLE_LABEL = { super_admin: "SUPER ADMIN", country_admin: "COUNTRY ADMIN", branch_admin: "BRANCH ADMIN" } as const;
+type RegisterContext = { userName?: string | null; roleName?: string | null; countryName?: string | null; mainBranchName?: string | null; branchName?: string | null; userCode?: string | null; branchCode?: string | null };
+type UnitQuantity = { unit: string; quantity: number | null };
+type RegisterGroup = { id: string; label: string; bills: number; available: UnitQuantity[] };
+type RegisterStock = { unit: string; onHand: number | null; reserved: number | null; loading: number | null; remaining: number | null; available: number | null };
+type RegisterCoverage = { limited?: boolean; missingStockUnits?: boolean; userAvailabilityIsManagedOnly?: boolean };
+type RegisterPurchase = PurchaseRow & { salesCount?: number | null };
+type Translator = (label: string) => string;
+
+const REGISTER_LABELS: Record<string, Record<string, string>> = {
+  "BRANCH & USER DETAIL": { ur: "برانچ اور صارف کی تفصیل", ar: "تفاصيل الفرع والمستخدم", fa: "جزئیات شعبه و کاربر", ps: "د څانګې او کارن جزئیات" },
+  "BILLS + AVAILABLE STOCK": { ur: "بل اور دستیاب اسٹاک", ar: "الفواتير والمخزون المتاح", fa: "صورتحساب‌ها و موجودی در دسترس", ps: "بېلونه او شته زېرمه" },
+  "STOCK TYPE": { ur: "اسٹاک کی قسم", ar: "نوع المخزون", fa: "نوع موجودی", ps: "د زېرمې ډول" },
+  "VIEW BILL DETAIL": { ur: "بل کی تفصیل دیکھیں", ar: "عرض تفاصيل الفاتورة", fa: "مشاهده جزئیات صورتحساب", ps: "د بېل جزئیات وګورئ" },
+  "LOADING ENTRIES": { ur: "لوڈنگ کے اندراجات", ar: "سجلات التحميل", fa: "ثبت‌های بارگیری", ps: "د بارولو ثبتونه" },
+  "TRANSFER HISTORY": { ur: "منتقلی کی تاریخ", ar: "سجل التحويلات", fa: "تاریخچه انتقال‌ها", ps: "د لېږد مخینه" },
+  "BRANCH ADMIN": { ur: "برانچ ایڈمن", ar: "مسؤول الفرع", fa: "مدیر شعبه", ps: "د څانګې مدیر" },
+  "SUMMARY IS LIMITED TO THE VERIFIED RECORDS LOADED.": { ur: "خلاصہ صرف تصدیق شدہ دستیاب ریکارڈ تک محدود ہے۔", ar: "يقتصر الملخص على السجلات المحمّلة التي تم التحقق منها.", fa: "خلاصه محدود به سوابق تأییدشدهٔ بارگذاری‌شده است.", ps: "لنډیز یوازې تر هغو کتل شوو ثبتونو پورې محدود دی چې رااخیستل شوي دي." },
+  "STOCK WITHOUT A VERIFIED UNIT IS NOT INCLUDED IN THE QUANTITIES.": { ur: "بغیر تصدیق شدہ اکائی والا اسٹاک مقدار میں شامل نہیں ہے۔", ar: "المخزون الذي لم تُتحقق وحدة قياسه غير مشمول في الكميات.", fa: "موجودی بدون واحد تأییدشده در مقادیر محاسبه نشده است.", ps: "هغه زېرمه چې واحد یې تایید شوی نه وي په شمېر کې نه شاملیږي." },
+  "USER TOTALS INCLUDE ONLY STOCK LINKED TO A USER.": { ur: "صارف کے میزان میں صرف اس سے منسلک اسٹاک شامل ہے۔", ar: "تشمل إجماليات المستخدم المخزون المرتبط بمستخدم فقط.", fa: "مجموع کاربر فقط موجودی مرتبط با کاربر را شامل می‌شود.", ps: "د کارن په ټولیز شمېر کې یوازې له کارن سره تړلې زېرمه شامله ده." },
+  "LOADING & STOCK TRANSFER ENTRIES": { ur: "لوڈنگ اور اسٹاک منتقلی کے اندراجات", ar: "سجلات التحميل ونقل المخزون", fa: "ثبت‌های بارگیری و انتقال موجودی", ps: "د بارولو او زېرمې لېږد ثبتونه" },
+};
+
+function quantities<T>(rows: readonly T[], unitOf: (row: T) => string, valueOf: (row: T) => number): UnitQuantity[] {
+  const byUnit = new Map<string, number>();
+  for (const row of rows) {
+    const unit = unitOf(row).trim();
+    const qty = valueOf(row);
+    if (!Number.isFinite(qty)) continue;
+    byUnit.set(unit, (byUnit.get(unit) ?? 0) + qty);
+  }
+  return Array.from(byUnit, ([unit, quantity]) => ({ unit, quantity })).sort((a, b) => a.unit.localeCompare(b.unit));
+}
 
 const CATEGORY_LABEL: Record<DestinationCategory, string> = {
   warehouse: "WAREHOUSE",
@@ -54,7 +89,7 @@ function Kpi({ label, value, unit, tone }: { label: string; value: string; unit:
       <div className="min-w-0">
         <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{label}:</span>
         <span className="flex flex-wrap items-baseline gap-1">
-          <span className={`font-mono text-lg font-black leading-tight ${c.value}`} dir="ltr">{value}</span>
+          <span className={`font-mono text-sm font-black leading-tight [overflow-wrap:anywhere] sm:text-base ${c.value}`} dir="ltr">{value}</span>
           {unit && <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">{unit}</span>}
         </span>
       </div>
@@ -73,15 +108,56 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 
 const VIEW_BASE = "/dashboard/stock/warehouse-register/view";
 
-/** View of a whole purchase bill (all its loading and transfer entries). */
-const billHref = (p: { billType: string; billId: string }) => `${VIEW_BASE}?kind=bill&type=${p.billType}&id=${p.billId}`;
+/** Stock URLs carry real entry IDs, never display numbers or lot references. */
+const billHref = (p: { billType: string; billId: string }) =>
+  `${VIEW_BASE}?kind=bill&type=${encodeURIComponent(p.billType)}&id=${encodeURIComponent(p.billId)}`;
 
-/** View of one entry: a loading entry (lane:<id>) or a stock transfer (stock:<id>). Goods transfers open their bill. */
-const movementHref = (p: { billType: string; billId: string }, m: { id: string }) => {
-  if (m.id.startsWith("lane:")) return `${VIEW_BASE}?kind=loading&id=${m.id.slice(5)}`;
-  if (m.id.startsWith("stock:")) return `${VIEW_BASE}?kind=transfer&id=${m.id.slice(6)}`;
-  return billHref(p);
-};
+function movementHref(m: { id: string }): string | undefined {
+  const [prefix, ...parts] = m.id.split(":");
+  const id = parts.join(":");
+  const kind = { lane: "loading", stock: "transfer", goods: "goods_transfer" }[prefix];
+  return kind && id ? `${VIEW_BASE}?kind=${kind}&id=${encodeURIComponent(id)}` : undefined;
+}
+
+type RowAction = { label: string; href: string; count?: number | null };
+function RowMenu({ t, rtl, reference, actions }: { t: Translator; rtl: boolean; reference: string; actions: RowAction[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={`${t("ACTIONS")}: ${reference}`} title={t("ACTIONS")}
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-teal-800 transition hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-teal-700 lg:min-h-8 lg:min-w-8">
+          <MoreVertical aria-hidden="true" size={16} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent dir={rtl ? "rtl" : "ltr"} aria-label={`${t("ACTIONS")}: ${reference}`}
+        align={rtl ? "start" : "end"} collisionPadding={8} className="w-56 max-w-[calc(100vw-1rem)] p-1">
+        {actions.map(({ label, href, count }) => (
+          <Link key={label} href={href} onClick={() => setOpen(false)}
+            className="flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 text-start text-xs font-semibold leading-normal text-slate-800 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700 dark:text-slate-100 dark:hover:bg-teal-950 lg:min-h-8">
+            <span>{t(label)}</span>
+            {count !== undefined && <span dir="ltr" className="rounded bg-slate-100 px-1.5 font-mono text-[10px] text-slate-600">{count == null ? DASH : fmt(count)}</span>}
+          </Link>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function billActions(p: RegisterPurchase): RowAction[] {
+  const href = billHref(p);
+  const count = (kind: "loading" | "transfer") => new Set(p.movements.filter((m) => m.kind === kind).map((m) => m.id)).size;
+  return [
+    { label: "VIEW BILL DETAIL", href: `${href}#bill-details` },
+    { label: "PRINT", href: `${href}&print=1` },
+    { label: "LOADING ENTRIES", href: `${href}#loading`, count: count("loading") },
+    { label: "TRANSFER HISTORY", href: `${href}#transfers`, count: count("transfer") },
+    { label: "SALES ENTRIES", href: `${href}#sales`, count: p.salesCount ?? null },
+    { label: "REMAINING BALANCE", href: `${href}#remaining` },
+  ];
+}
+
+const entryActions = (href: string): RowAction[] => [{ label: "VIEW", href }, { label: "PRINT", href: `${href.split("#")[0]}&print=1` }];
 
 function SerialTooltip({ purchase, rowIdx, t }: { purchase: PurchaseRow; rowIdx: number; t: (label: string) => string }) {
   const [open, setOpen] = useState(false);
@@ -172,19 +248,22 @@ function SerialDetails({ purchase, onClose, t }: { purchase: PurchaseRow; onClos
 
 export default function WarehouseStockRegisterPage() {
   const lang = useActiveLanguage();
-  const t = (label: string) => translateHeader(lang, label);
+  const t = (label: string) => REGISTER_LABELS[label]?.[lang] ?? translateHeader(lang, label);
   // status codes (loaded, customs_pending, re_export, completed ...) are shown as translated labels, never as raw codes
   const statusLabel = (code: string) => (code === DASH ? DASH : code === "re_export" ? t("RE-EXPORT") : t(code.replace(/_/g, " ").toUpperCase()));
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
-  const [role, setRole] = useState<"super_admin" | "country_admin" | "branch_admin">("super_admin");
+  const [role, setRole] = useState<RegisterRole | null>(null);
+  const [requestedRole, setRequestedRole] = useState<RegisterRole | null>(null);
+  const [roleOptions, setRoleOptions] = useState<RegisterRole[]>([]);
+  const [coverage, setCoverage] = useState<RegisterCoverage | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
-  const [rows, setRows] = useState<WarehouseBalanceRow[]>([]);
-  const [purchaseRows, setPurchaseRows] = useState<PurchaseRow[]>([]);
+  const [context, setContext] = useState<RegisterContext | null>(null);
+  const [summaryGroups, setSummaryGroups] = useState<RegisterGroup[]>([]);
+  const [stockByUnit, setStockByUnit] = useState<RegisterStock[]>([]);
+  const [purchaseRows, setPurchaseRows] = useState<RegisterPurchase[]>([]);
   const [destinations, setDestinations] = useState<DestinationGroup[]>([]);
   const [view, setView] = useState<"purchase" | "destination" | "in_transit">("purchase");
   const [openDest, setOpenDest] = useState<Set<string>>(new Set());
-  const [loadTotals, setLoadTotals] = useState<LoadTotals>({ bills: 0, loaded: 0, inLanes: 0 });
-  const [totals, setTotals] = useState({ lines: 0, onHand: 0, reserved: 0, available: 0 });
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
@@ -195,22 +274,32 @@ export default function WarehouseStockRegisterPage() {
     let cancelled = false;
     setLoading(true);
     setFailed(false);
-    fetch(`/api/erp/stock/warehouse-register?lang=${encodeURIComponent(lang)}`, { credentials: "include", cache: "no-store" })
+    const params = new URLSearchParams({ lang });
+    if (requestedRole) params.set("viewRole", requestedRole);
+    fetch(`/api/erp/stock/warehouse-register?${params}`, { credentials: "include", cache: "no-store" })
       .then(async (res) => {
         const body = await res.json();
         if (!res.ok || !body?.ok) throw new Error("load failed");
         if (!cancelled) {
-          if (body.data?.role) setRole(body.data.role);
-          setRows(body.data.rows);
-          setTotals(body.data.totals);
+          const signedInRole = body.data.role;
+          setRole(isRegisterRole(signedInRole) ? signedInRole : null);
+          setRoleOptions(Array.isArray(body.data.registerRoleOptions) ? body.data.registerRoleOptions.filter(isRegisterRole) : []);
+          setCoverage(body.data.registerCoverage ?? null);
+          setContext(body.data.registerContext ?? null);
+          setSummaryGroups(body.data.registerGroups ?? []);
+          setStockByUnit(body.data.registerStockByUnit ?? []);
           setPurchaseRows(body.data.purchases ?? []);
           setDestinations(body.data.destinations ?? []);
-          setLoadTotals(body.data.loadTotals ?? { bills: 0, loaded: 0, inLanes: 0 });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setRows([]);
+          setRole(null);
+          setRoleOptions([]);
+          setCoverage(null);
+          setContext(null);
+          setSummaryGroups([]);
+          setStockByUnit([]);
           setPurchaseRows([]);
           setDestinations([]);
           setFailed(true);
@@ -222,15 +311,7 @@ export default function WarehouseStockRegisterPage() {
     return () => {
       cancelled = true;
     };
-  }, [lang, refreshKey]);
-
-  // Summary panels use every balance row the caller can see; the search box filters the details table only.
-  const adminRows = useMemo(() => rows, [rows]);
-  const countryGroups: RegisterGroup[] = useMemo(() => groupRegister(adminRows, (r) => r.countryName, (r) => r.countryName), [adminRows]);
-  const branchGroups: RegisterGroup[] = useMemo(
-    () => groupRegister(adminRows, (r) => `${r.countryBranchId}|${r.cityBranchId}`, branchCodeLabel),
-    [adminRows]
-  );
+  }, [lang, refreshKey, requestedRole]);
 
   const q = query.trim().toLowerCase();
   const matches = (values: string[]) => !q || values.some((v) => v.toLowerCase().includes(q));
@@ -270,46 +351,39 @@ export default function WarehouseStockRegisterPage() {
     [destinations, q, view]
   );
 
-  const unitLabel = useMemo(() => {
-    const units = [...new Set(purchaseRows.map((p) => p.unit).filter(Boolean))];
-    return units.length === 1 ? units[0] : "";
-  }, [purchaseRows]);
-
-  const purchaseGrand = useMemo(
-    () =>
-      shownPurchases.reduce(
-        (s, p) => ({
-          qty: s.qty + p.qty,
-          gross: s.gross + p.gross,
-          net: s.net + p.net,
-          loadedQty: s.loadedQty + p.loadedQty,
-          loadedGross: s.loadedGross + p.loadedGross,
-          loadedNet: s.loadedNet + p.loadedNet,
-          remaining: s.remaining + p.remaining,
-          remainingGross: s.remainingGross + p.remainingGross,
-          remainingNet: s.remainingNet + p.remainingNet,
-        }),
-        { qty: 0, gross: 0, net: 0, loadedQty: 0, loadedGross: 0, loadedNet: 0, remaining: 0, remainingGross: 0, remainingNet: 0 }
-      ),
-    [shownPurchases]
-  );
-
   const isSuperAdmin = role === "super_admin";
   const isCountryAdmin = role === "country_admin";
   const showBranch = isSuperAdmin || isCountryAdmin;
   const totalCols = 12 + (showBranch ? 1 : 0);
   const uLabel = (u: string) => (u ? translateValue(lang, u) : DASH);
-  const unitTotals = (items: ReadonlyArray<{ qty: number; unit: string }>) => {
-    const totals = new Map<string, { unit: string; qty: number }>();
-    for (const row of items) {
-      const key = row.unit.trim().toLowerCase();
-      const prev = totals.get(key);
-      totals.set(key, { unit: prev?.unit ?? row.unit, qty: (prev?.qty ?? 0) + row.qty });
+  const qtyText = (items: readonly UnitQuantity[]) => items.length
+    ? [...items].sort((a, b) => a.unit.localeCompare(b.unit)).map(({ unit, quantity }) => quantity == null ? `${DASH}${unit ? ` ${uLabel(unit)}` : ""}` : `${fmt(quantity)} ${uLabel(unit)}`).join(" · ")
+    : DASH;
+  const stockText = (field: Exclude<keyof RegisterStock, "unit">) => qtyText(stockByUnit.map((row) => ({ unit: row.unit, quantity: row[field] })));
+  const destinationText = (rows: DestinationGroup["rows"]) => qtyText(quantities(rows, (r) => r.unit, (r) => r.qty));
+  const destinationKpi = (category: DestinationCategory) => destinationText(destinations.filter((group) => group.category === category).flatMap((group) => group.rows));
+  const totalBills = summaryGroups.reduce((sum, group) => sum + group.bills, 0);
+  const groupsHaveCompleteAvailable = summaryGroups.length > 0 && summaryGroups.every((group) => group.available.length > 0 && group.available.every((item) => item.quantity != null));
+  const groupedAvailable = groupsHaveCompleteAvailable
+    ? qtyText(quantities(summaryGroups.flatMap((group) => group.available), (item) => item.unit, (item) => item.quantity ?? 0))
+    : role === "branch_admin" && coverage?.userAvailabilityIsManagedOnly
+      ? qtyText(quantities(summaryGroups.flatMap((group) => group.available.filter((item) => item.quantity != null)), (item) => item.unit, (item) => item.quantity ?? 0))
+      : stockText("available");
+  const localRoleName = context?.roleName
+    ? (isRegisterRole(context.roleName) ? t(ROLE_LABEL[context.roleName]) : t(context.roleName.replace(/_/g, " ").toUpperCase()))
+    : (role ? t(ROLE_LABEL[role]) : null);
+  const safeStockText = (field: Exclude<keyof RegisterStock, "unit">) => loading || failed ? DASH : stockText(field);
+  const purchaseLabel = isSuperAdmin ? "COUNTRY" : isCountryAdmin ? "BRANCH (MAIN / CITY)" : "USER";
+  const billQty = (p: PurchaseRow, field: "qty" | "loadedQty" | "remaining") => {
+    if (field === "loadedQty" && p.billType === "booking") {
+      const lanes = p.movements.filter((movement) => movement.kind === "loading");
+      if (lanes.length) return qtyText(quantities(lanes, (movement) => movement.unit, (movement) => movement.qty));
     }
-    return [...totals.values()].map((r) => r.unit.trim() ? `${fmt(r.qty)} ${uLabel(r.unit)}` : DASH).join(" · ") || DASH;
+    if (p.unit) return qtyText([{ unit: p.unit, quantity: p[field] }]);
+    return qtyText(quantities(p.entries, (entry) => entry.unit, (entry) => entry[field]));
   };
-  const destinationCards = DESTINATION_CATEGORIES.filter((c) => view !== "in_transit" || c === "in_transit")
-    .map((c) => ({ category: c, label: t(CATEGORY_LABEL[c]), value: unitTotals(shownDestinations.filter((g) => g.category === c).flatMap((g) => g.rows)) }));
+  // The In Transit view (PR #491) shows only the in-transit destination category; the Destination view shows them all.
+  const shownCategories = DESTINATION_CATEGORIES.filter((c) => view !== "in_transit" || c === "in_transit");
 
   const toggleDest = (key: string) =>
     setOpenDest((prev) => {
@@ -321,6 +395,7 @@ export default function WarehouseStockRegisterPage() {
 
   // Print through the one universal engine: every row of the active tab (not only the expanded ones), A4 landscape, active language.
   const printRegister = () => {
+    if (loading || failed) return;
     const kind = (k: "loading" | "transfer") => (k === "loading" ? t("LOADING") : t("TRANSFER"));
     const qty = (n: number, unit: string) => `${fmt(n)} ${unit}`.trim();
     if (view === "purchase") {
@@ -339,12 +414,12 @@ export default function WarehouseStockRegisterPage() {
           goods: p.goodsNames.join(", "),
           brand: p.entries[0]?.brand || DASH,
           size: p.entries[0]?.size || DASH,
-          qty: qty(p.qty, p.unit),
+          qty: billQty(p, "qty"),
           gross: fmt(p.gross),
           net: fmt(p.net),
-          loadedQty: `${fmt(p.loadedQty)} ${p.unit}`.trim(),
+          loadedQty: billQty(p, "loadedQty"),
           destination: p.entries[0]?.destination || DASH,
-          remaining: `${fmt(p.remaining)} ${p.unit} (G:${fmt(p.remainingGross)} N:${fmt(p.remainingNet)})`,
+          remaining: `${billQty(p, "remaining")} (G:${fmt(p.remainingGross)} N:${fmt(p.remainingNet)})`,
         },
         ...p.entries.map((e) => ({
           no: "",
@@ -394,9 +469,9 @@ export default function WarehouseStockRegisterPage() {
         title: t("WAREHOUSE STOCK REGISTER"), subtitle: t("PURCHASE STOCK DETAILS"),
         kpis: [
           { label: t("TOTAL PURCHASE"), value: purchaseRows.length, color: "blue" },
-          { label: t("TOTAL LOADING"), value: fmt(loadTotals.loaded), color: "amber" },
-          { label: t("REMAINING"), value: fmt(loadTotals.inLanes), color: "red" },
-          { label: t("WAREHOUSE STOCK (AVAILABLE)"), value: fmt(totals.available), color: "emerald" },
+          { label: t("TOTAL LOADING"), value: stockText("loading"), color: "amber" },
+          { label: t("REMAINING"), value: stockText("remaining"), color: "red" },
+          { label: t("WAREHOUSE STOCK (AVAILABLE)"), value: stockText("available"), color: "emerald" },
         ],
         columns: [
           { key: "no", label: t("PURCHASE NO.") }, { key: "type", label: t("TYPE") }, { key: "date", label: t("PURCHASE DATE") },
@@ -411,23 +486,25 @@ export default function WarehouseStockRegisterPage() {
         rows,
         totals: {
           no: t("GRAND TOTAL"),
-          qty: fmt(purchaseGrand.qty),
-          gross: fmt(purchaseGrand.gross),
-          net: fmt(purchaseGrand.net),
-          loadedQty: fmt(purchaseGrand.loadedQty),
-          remaining: fmt(purchaseGrand.remaining),
+          qty: qtyText(quantities(shownPurchases.flatMap((p) => p.entries), (e) => e.unit, (e) => e.qty)),
+          gross: fmt(shownPurchases.reduce((sum, p) => sum + p.gross, 0)),
+          net: fmt(shownPurchases.reduce((sum, p) => sum + p.net, 0)),
+          loadedQty: qtyText(quantities(shownPurchases.flatMap((p) => p.billType === "booking"
+            ? p.movements.filter((m) => m.kind === "loading").map((m) => ({ unit: m.unit, qty: m.qty }))
+            : p.entries.map((e) => ({ unit: e.unit, qty: e.loadedQty }))), (e) => e.unit, (e) => e.qty)),
+          remaining: qtyText(quantities(shownPurchases.flatMap((p) => p.entries), (e) => e.unit, (e) => e.remaining)),
         },
       });
       return;
     }
     const rows = shownDestinations.flatMap((g) => [
-      { destination: g.destination === DASH ? t(CATEGORY_LABEL[g.category]) : `${t(CATEGORY_LABEL[g.category])} · ${g.destination}`, type: "", no: "", date: "", entry: "", movedOn: "", goods: "", brand: "", size: "", lot: "", qty: unitTotals(g.rows), gross: fmt(g.gross), net: fmt(g.net), status: "" },
+      { destination: g.destination === DASH ? t(CATEGORY_LABEL[g.category]) : `${t(CATEGORY_LABEL[g.category])} · ${g.destination}`, type: "", no: "", date: "", entry: "", movedOn: "", goods: "", brand: "", size: "", lot: "", qty: destinationText(g.rows), gross: fmt(g.rows.reduce((sum, r) => sum + r.gross, 0)), net: fmt(g.rows.reduce((sum, r) => sum + r.net, 0)), status: "" },
       ...g.rows.map((r) => ({ destination: "", type: kind(r.kind), no: r.purchaseNo, date: r.purchaseDate || DASH, entry: r.refNo, movedOn: r.date || DASH, goods: r.goodsName, brand: r.brand, size: r.size, lot: r.lot, qty: qty(r.qty, r.unit), gross: fmt(r.gross), net: fmt(r.net), status: statusLabel(r.status) })),
     ]);
     openUniversalPrintReport({
       moduleType: "inventory", reportType: "register", orientation: "landscape", lang,
       title: t("WAREHOUSE STOCK REGISTER"), subtitle: t(view === "in_transit" ? "IN TRANSIT" : "DESTINATION & RE-EXPORT STOCK"),
-      kpis: destinationCards.map(({ label, value }) => ({ label, value })),
+      kpis: shownCategories.map((c) => ({ label: t(CATEGORY_LABEL[c]), value: destinationKpi(c) })),
       columns: [
         { key: "destination", label: t("DESTINATION") }, { key: "type", label: "" }, { key: "no", label: t("PURCHASE NO.") }, { key: "date", label: t("PURCHASE DATE") },
         { key: "entry", label: t("ENTRY NO.") }, { key: "movedOn", label: t("DATE") }, { key: "goods", label: t("GOODS NAME") }, { key: "brand", label: t("BRAND") },
@@ -450,7 +527,7 @@ export default function WarehouseStockRegisterPage() {
             href="/dashboard/stock"
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
           >
-            <span>←</span>
+            <span aria-hidden="true">←</span>
             <span>{t("BACK")}</span>
           </Link>
           <div className="h-6 w-px bg-slate-200" />
@@ -483,7 +560,7 @@ export default function WarehouseStockRegisterPage() {
             disabled={loading}
             className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-teal-800 disabled:opacity-50"
           >
-            <span>↻</span>
+            <span aria-hidden="true">↻</span>
             <span>{t("REFRESH")}</span>
           </button>
           <button
@@ -492,7 +569,7 @@ export default function WarehouseStockRegisterPage() {
             disabled={loading}
             className="inline-flex h-8.5 items-center gap-1.5 rounded-xl bg-teal-800 px-3.5 text-[11px] font-black text-white shadow-xs transition hover:bg-teal-700 active:scale-95 disabled:opacity-50"
           >
-            <span>⎙</span>
+            <span aria-hidden="true">⎙</span>
             <span>{t("PRINT")}</span>
           </button>
           {/* Actions 3 dots */}
@@ -535,119 +612,130 @@ export default function WarehouseStockRegisterPage() {
         </div>
       )}
 
+      {/* Scope follows the authenticated session; every change is verified by the server. */}
+      {!failed && role && (
+        <fieldset className="flex flex-wrap items-center gap-1" aria-label={t("ROLE")} disabled={loading}>
+          {REGISTER_ROLES.map((value) => {
+            const selected = (loading && requestedRole ? requestedRole : role) === value;
+            return (
+              <button key={value} type="button" aria-pressed={selected}
+                disabled={value !== role && !roleOptions.includes(value)}
+                onClick={() => {
+                  if (!roleOptions.includes(value) || value === role) return;
+                  setRequestedRole(value);
+                  setLoading(true);
+                  setOpenDest(new Set());
+                  setSerialPurchase(null);
+                }}
+                className={`min-h-11 rounded-full border px-3 text-[10px] font-black uppercase tracking-wide transition focus-visible:outline-2 focus-visible:outline-teal-700 lg:min-h-8 ${selected
+                  ? "border-teal-900 bg-teal-900 text-white"
+                  : "border-slate-200 bg-white text-slate-600 enabled:hover:border-teal-500 enabled:hover:text-teal-900 disabled:opacity-55"}`}>
+                {t(ROLE_LABEL[value])}
+              </button>
+            );
+          })}
+        </fieldset>
+      )}
+
       {/* ══ TOP 4 KPI CARDS ══ */}
       <section className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Kpi label={t("TOTAL PURCHASE")} value={fmt(purchaseRows.length)} unit={t("BILLS")} tone="blue" />
-        <Kpi label={t("TOTAL LOADING")} value={fmt(loadTotals.loaded)} unit={unitLabel} tone="amber" />
-        <Kpi label={t("REMAINING")} value={fmt(loadTotals.inLanes)} unit={unitLabel} tone="rose" />
-        <Kpi label={t("WAREHOUSE STOCK (AVAILABLE)")} value={fmt(totals.available)} unit={unitLabel} tone="emerald" />
+        <Kpi label={t("TOTAL PURCHASE")} value={loading || failed ? DASH : fmt(purchaseRows.length)} unit={t("BILLS")} tone="blue" />
+        <Kpi label={t("TOTAL LOADING")} value={safeStockText("loading")} unit="" tone="amber" />
+        <Kpi label={t("REMAINING")} value={safeStockText("remaining")} unit="" tone="rose" />
+        <Kpi label={t("WAREHOUSE STOCK (AVAILABLE)")} value={safeStockText("available")} unit="" tone="emerald" />
       </section>
 
-      {/* ══ 3 SUMMARY PANELS (Role-Based Visibility) ══ */}
-      {!loading && (
-        <section
-          className={`grid gap-3 ${
-            role === "super_admin"
-              ? "grid-cols-1 md:grid-cols-3"
-              : role === "country_admin"
-              ? "grid-cols-1 md:grid-cols-2"
-              : "grid-cols-1"
-          }`}
-        >
-          {/* SUPER ADMIN PANEL */}
-          {role === "super_admin" && (
-            <Panel title={`${t("SUPER ADMIN")} — ${t("ALL COUNTRIES")}`}>
-              <table className="w-full border-collapse text-[11px]">
-                <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700">
-                  <tr className="divide-x divide-slate-200 border-b border-slate-200">
-                    <th className="px-2.5 py-1.5 text-start">{t("STOCK TYPE")}</th>
-                    <th className="px-2.5 py-1.5 text-end">{t("QUANTITY")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  <tr className="divide-x divide-slate-200">
-                    <td className="px-2.5 py-1 text-black">{t("ON HAND")}</td>
-                    <td className="px-2.5 py-1 text-end font-mono text-black">{fmt(totals.onHand)}</td>
-                  </tr>
-                  <tr className="divide-x divide-slate-200">
-                    <td className="px-2.5 py-1 text-black">{t("RESERVED")}</td>
-                    <td className="px-2.5 py-1 text-end font-mono text-black">{fmt(totals.reserved)}</td>
-                  </tr>
-                  <tr className="divide-x divide-emerald-200 border-t border-emerald-200 bg-emerald-100 font-black">
-                    <td className="px-2.5 py-1 text-black">{t("AVAILABLE")}</td>
-                    <td className="px-2.5 py-1 text-end font-mono text-black">{fmt(totals.available)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </Panel>
-          )}
+      {!loading && !failed && (
+        <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Panel title={t("BRANCH & USER DETAIL")}>
+            <dl className="divide-y divide-slate-200 text-[11px]">
+              <div className="flex items-center gap-2 px-2.5 py-2">
+                <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-teal-100 text-xs font-black uppercase text-teal-900">{context?.userName?.trim().charAt(0) || DASH}</span>
+                <div className="min-w-0">
+                  <dt className="text-[9px] font-semibold text-slate-500">{t("USER NAME")}</dt>
+                  <dd className="break-words font-black text-slate-900"><bdi>{context?.userName || DASH}</bdi></dd>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2 p-2.5 text-[10.5px]">
+              {([
+                ["ROLE", localRoleName],
+                ["COUNTRY", context?.countryName],
+                ["MAIN BRANCH", context?.mainBranchName],
+                ["CITY BRANCH", context?.branchName],
+                ["BRANCH CODE", context?.branchCode],
+                ["USER CODE", context?.userCode],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="font-semibold text-slate-600">{t(label)}</dt>
+                  <dd className="break-words font-bold text-slate-900"><bdi>{value || DASH}</bdi></dd>
+                </div>
+              ))}
+              </div>
+            </dl>
+          </Panel>
 
-          {/* COUNTRY ADMIN PANEL */}
-          {(role === "super_admin" || role === "country_admin") && (
-            <Panel title={t("COUNTRY ADMIN")}>
-              <table className="w-full border-collapse text-[11px]">
-                <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700">
-                  <tr className="divide-x divide-slate-200 border-b border-slate-200">
-                    <th className="px-2.5 py-1.5 text-start">{t("COUNTRY")}</th>
-                    <th className="px-2.5 py-1.5 text-end">{t("AVAILABLE")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {countryGroups.length === 0 && (
-                    <tr>
-                      <td colSpan={2} className="px-2.5 py-3 text-center text-slate-500">{emptyText}</td>
-                    </tr>
-                  )}
-                  {countryGroups.map((g) => (
-                    <tr key={g.key} className="divide-x divide-slate-200">
-                      <td className="px-2.5 py-1 text-black">{g.label}</td>
-                      <td className="px-2.5 py-1 text-end font-mono text-black">{fmt(g.available)}</td>
-                    </tr>
-                  ))}
-                  <tr className="divide-x divide-emerald-200 border-t border-emerald-200 bg-emerald-100 font-black">
-                    <td className="px-2.5 py-1 text-black">{t("TOTAL")}</td>
-                    <td className="px-2.5 py-1 text-end font-mono text-black">{fmt(totals.available)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </Panel>
-          )}
-
-          {/* BRANCH SUMMARY PANEL */}
-          <Panel title={t("BRANCH SUMMARY")}>
+          <Panel title={t("BILLS + AVAILABLE STOCK")}>
             <table className="w-full border-collapse text-[11px]">
               <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700">
-                <tr className="divide-x divide-slate-200 border-b border-slate-200">
-                  <th className="px-2.5 py-1.5 text-start">{t("BRANCH (MAIN / CITY)")}</th>
-                  <th className="px-2.5 py-1.5 text-end">{t("AVAILABLE")}</th>
+                <tr className="border-b border-slate-200">
+                  <th scope="col" className="px-2.5 py-1.5 text-start">{t(purchaseLabel)}</th>
+                  <th scope="col" className="px-2.5 py-1.5 text-end">{t("BILLS")}</th>
+                  <th scope="col" className="px-2.5 py-1.5 text-end">{t("AVAILABLE")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {branchGroups.length === 0 && (
-                  <tr>
-                    <td colSpan={2} className="px-2.5 py-3 text-center text-slate-500">{emptyText}</td>
-                  </tr>
-                )}
-                {branchGroups.map((g) => (
-                  <tr key={g.key} className="divide-x divide-slate-200">
-                    <td className="px-2.5 py-1 text-black">{g.label}</td>
-                    <td className="px-2.5 py-1 text-end font-mono text-black">{fmt(g.available)}</td>
+                {summaryGroups.length === 0 && <tr><td colSpan={3} className="px-2.5 py-3 text-center text-slate-500">{emptyText}</td></tr>}
+                {summaryGroups.map((group) => (
+                  <tr key={group.id} className="text-slate-900">
+                    <th scope="row" className="px-2.5 py-1.5 text-start font-medium">{group.label || DASH}</th>
+                    <td className="px-2.5 py-1.5 text-end font-mono" dir="ltr">{fmt(group.bills)}</td>
+                    <td className="px-2.5 py-1.5 text-end font-mono"><bdi>{qtyText(group.available)}</bdi></td>
                   </tr>
                 ))}
-                <tr className="divide-x divide-emerald-200 border-t border-emerald-200 bg-emerald-100 font-black">
-                  <td className="px-2.5 py-1 text-black">{t("TOTAL")}</td>
-                  <td className="px-2.5 py-1 text-end font-mono text-black">{fmt(totals.available)}</td>
+              </tbody>
+              <tfoot className="border-t border-emerald-200 bg-emerald-100 font-black text-slate-900">
+                <tr>
+                  <th scope="row" className="px-2.5 py-1.5 text-start">{t("TOTAL")}</th>
+                  <td className="px-2.5 py-1.5 text-end font-mono" dir="ltr">{summaryGroups.length > 0 ? fmt(totalBills) : DASH}</td>
+                  <td className="px-2.5 py-1.5 text-end font-mono"><bdi>{groupedAvailable}</bdi></td>
                 </tr>
+              </tfoot>
+            </table>
+          </Panel>
+
+          <Panel title={t("STOCK TYPE")}>
+            <table className="w-full border-collapse text-[11px]">
+              <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700">
+                <tr className="border-b border-slate-200">
+                  <th scope="col" className="px-2.5 py-1.5 text-start">{t("STOCK TYPE")}</th>
+                  <th scope="col" className="px-2.5 py-1.5 text-end">{t("QUANTITY")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {([["ON HAND", "onHand"], ["RESERVED", "reserved"], ["TOTAL LOADING", "loading"], ["REMAINING", "remaining"], ["AVAILABLE", "available"]] as const).map(([label, field]) => (
+                  <tr key={field} className={field === "available" ? "border-t border-emerald-200 bg-emerald-100 font-black text-slate-900" : "text-slate-900"}>
+                    <th scope="row" className="px-2.5 py-1.5 text-start">{t(label)}</th>
+                    <td className="px-2.5 py-1.5 text-end font-mono"><bdi>{stockText(field)}</bdi></td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </Panel>
         </section>
       )}
 
-      {view !== "purchase" && (
+      {!loading && !failed && (coverage?.limited || coverage?.missingStockUnits || coverage?.userAvailabilityIsManagedOnly) && (
+        <aside className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10px] text-amber-950">
+          {coverage.limited && <p>{t("SUMMARY IS LIMITED TO THE VERIFIED RECORDS LOADED.")}</p>}
+          {coverage.missingStockUnits && <p>{t("STOCK WITHOUT A VERIFIED UNIT IS NOT INCLUDED IN THE QUANTITIES.")}</p>}
+          {coverage.userAvailabilityIsManagedOnly && <p>{t("USER TOTALS INCLUDE ONLY STOCK LINKED TO A USER.")}</p>}
+        </aside>
+      )}
+
+      {!loading && view !== "purchase" && (
         <section className="grid grid-cols-2 gap-2 md:grid-cols-5">
-          {destinationCards.map(({ category, label, value }) => (
-            <Kpi key={category} label={label} value={value} unit="" tone={CATEGORY_TONE[category]} />
+          {shownCategories.map((c) => (
+            <Kpi key={c} label={t(CATEGORY_LABEL[c])} value={destinationKpi(c)} unit="" tone={CATEGORY_TONE[c]} />
           ))}
         </section>
       )}
@@ -675,7 +763,7 @@ export default function WarehouseStockRegisterPage() {
             ))}
           </div>
           <span className="pe-1 font-mono text-[10px] font-bold text-slate-600">
-            {view === "purchase" ? `${shownPurchases.length} ${t("BILLS")}` : `${shownDestinations.length}`}
+            {loading ? DASH : view === "purchase" ? `${shownPurchases.length} ${t("BILLS")}` : `${shownDestinations.length}`}
           </span>
         </nav>
 
@@ -707,7 +795,7 @@ export default function WarehouseStockRegisterPage() {
                   <th className="w-[126px] px-2 py-1.5 text-end">{t("LOADING (DATE · QTY · WT)")}</th>
                   <th className="w-[104px] px-2 py-1.5 text-start">{t("DESTINATION")}</th>
                   <th className="w-[130px] px-2 py-1.5 text-end">{t("REMAINING BALANCE (QTY · WT)")}</th>
-                  <th className="w-12 px-1.5 py-1.5 text-center">{t("VIEW")}</th>
+                  <th className="sticky end-0 w-12 bg-teal-900 px-1.5 py-1.5 text-center">{t("VIEW")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -721,7 +809,7 @@ export default function WarehouseStockRegisterPage() {
                     <td colSpan={totalCols} className="px-2 py-4 text-center text-slate-500">{t("NO PURCHASE RECORDS FOUND")}</td>
                   </tr>
                 )}
-                {shownPurchases.map((p, idx) => {
+                {!loading && shownPurchases.map((p, idx) => {
                   const showEntries = p.entries.length > 1;
                   const topLotName = p.entries[0]?.lotName || p.entries[0]?.lot || DASH;
                   const topLotNo = p.entries[0]?.lotNo || DASH;
@@ -809,8 +897,7 @@ export default function WarehouseStockRegisterPage() {
 
                         {/* 8. Qty (Qty / Unit) */}
                         <td className="whitespace-nowrap px-1.5 py-1.5 text-end font-mono tabular-nums leading-tight">
-                          <span className="block text-[10.5px] font-black text-slate-950" dir="ltr">{fmt(p.qty)}</span>
-                          <span className="block text-[8.5px] font-bold uppercase text-slate-500">{uLabel(p.unit)}</span>
+                          <span className="block text-[10.5px] font-black text-slate-950" dir="ltr">{billQty(p, "qty")}</span>
                         </td>
 
                         {/* 9. Gross / Net (KG) */}
@@ -828,7 +915,7 @@ export default function WarehouseStockRegisterPage() {
                         {/* 10. Loading (Date · Qty · Wt) */}
                         <td className="whitespace-nowrap px-2 py-1.5 text-end font-mono text-[9.5px] tabular-nums leading-tight" dir="ltr">
                           <div className="flex flex-col items-end">
-                            <span className="font-bold text-slate-900">{p.loadingDate || DASH} · {fmt(p.loadedQty)}</span>
+                            <span className="font-bold text-slate-900">{p.loadingDate || DASH} · {billQty(p, "loadedQty")}</span>
                             <span className="text-[8.5px] text-slate-500">G: {fmt(p.loadedGross)} | N: {fmt(p.loadedNet)}</span>
                           </div>
                         </td>
@@ -841,7 +928,7 @@ export default function WarehouseStockRegisterPage() {
                         {/* 12. Remaining Balance (Qty · Wt) */}
                         <td className="whitespace-nowrap px-2 py-1.5 text-end font-mono text-[9.5px] tabular-nums leading-tight">
                           <span className={`inline-block rounded px-1.5 py-0.5 text-[9.5px] font-black ${p.remaining > 0 ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`} dir="ltr">
-                            {fmt(p.remaining)} {uLabel(p.unit)}
+                            {billQty(p, "remaining")}
                           </span>
                           <span className="mt-0.5 block text-[8.5px] text-slate-500" dir="ltr">
                             G: {fmt(p.remainingGross)} | N: {fmt(p.remainingNet)}
@@ -849,10 +936,8 @@ export default function WarehouseStockRegisterPage() {
                         </td>
 
                         {/* 13. View */}
-                        <td className="whitespace-nowrap px-1.5 py-1.5 text-center">
-                          <Link href={billHref(p)} className="inline-block rounded-md border border-teal-300 bg-teal-50 px-1.5 py-0.5 text-[9.5px] font-black text-teal-900 shadow-2xs transition hover:bg-teal-100">
-                            {t("VIEW")}
-                          </Link>
+                        <td className="sticky end-0 whitespace-nowrap bg-white px-1.5 py-0.5 text-center">
+                          <RowMenu t={t} rtl={isRtl} reference={p.purchaseNo} actions={billActions(p)} />
                         </td>
                       </tr>
 
@@ -911,8 +996,8 @@ export default function WarehouseStockRegisterPage() {
                                 </span>
                                 <span className="block text-[8.5px] text-slate-400" dir="ltr">G: {fmt(e.remainingGross)} | N: {fmt(e.remainingNet)}</span>
                               </td>
-                              <td className="whitespace-nowrap px-1.5 py-1 text-center">
-                                <Link href={billHref(p)} className="rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[9px] font-bold text-teal-800">{t("VIEW")}</Link>
+                              <td className="sticky end-0 whitespace-nowrap bg-slate-50 px-1.5 py-0.5 text-center">
+                                <RowMenu t={t} rtl={isRtl} reference={`${p.purchaseNo} · ${e.entryNo}`} actions={entryActions(`${billHref(p)}#bill-details`)} />
                               </td>
                             </tr>
                           );
@@ -926,10 +1011,11 @@ export default function WarehouseStockRegisterPage() {
                           </td>
                         </tr>
                       )}
-                      {p.movements.map((m) => (
-                        <tr key={m.id} className="divide-x divide-slate-200 bg-teal-50/25 text-[9.5px]">
+                      {p.movements.map((m) => {
+                        const href = movementHref(m);
+                        return <tr key={m.id} className="divide-x divide-slate-200 bg-teal-50/25 text-[9.5px]">
                           <td className="px-1.5 py-1 text-center">
-                            <span className={`rounded px-1 py-0.5 text-[8.5px] font-black uppercase ${m.kind === "loading" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>
+                            <span className={`rounded px-1 py-0.5 text-[8.5px] font-black uppercase whitespace-nowrap ${m.kind === "loading" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>
                               {m.kind === "loading" ? t("LOADING") : t("TRANSFER")}
                             </span>
                           </td>
@@ -956,11 +1042,11 @@ export default function WarehouseStockRegisterPage() {
                             {m.destination !== DASH && <span className="text-slate-600"> · {m.destination}</span>}
                           </td>
                           <td className="px-2 py-1 text-end text-[9.5px] font-bold uppercase text-slate-600">{statusLabel(m.status)}</td>
-                          <td className="whitespace-nowrap px-1.5 py-1 text-center">
-                            <Link href={movementHref(p, m)} className="rounded border border-teal-300 bg-teal-50 px-1.5 py-0.5 text-[9px] font-black text-teal-900">{t("VIEW")}</Link>
+                          <td className="sticky end-0 whitespace-nowrap bg-teal-50 px-1.5 py-0.5 text-center">
+                            {href ? <RowMenu t={t} rtl={isRtl} reference={m.refNo} actions={entryActions(href)} /> : DASH}
                           </td>
-                        </tr>
-                      ))}
+                        </tr>;
+                      })}
                     </Fragment>
                   );
                 })}
@@ -989,20 +1075,21 @@ export default function WarehouseStockRegisterPage() {
                   <th className="px-2 py-1.5 text-end">{t("GROSS WT (KG)")}</th>
                   <th className="px-2 py-1.5 text-end">{t("NET WT (KG)")}</th>
                   <th className="px-2 py-1.5 text-start">{t("STATUS")}</th>
+                  <th className="sticky end-0 w-12 bg-teal-900 px-1.5 py-1.5 text-center">{t("VIEW")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {loading && (
                   <tr>
-                    <td colSpan={14} className="px-2 py-4 text-center text-slate-500">{t("LOADING")}</td>
+                    <td colSpan={15} className="px-2 py-4 text-center text-slate-500">{t("LOADING")}</td>
                   </tr>
                 )}
                 {!loading && !failed && shownDestinations.length === 0 && (
                   <tr>
-                    <td colSpan={14} className="px-2 py-4 text-center text-slate-500">{t("NO LOADING OR TRANSFER ENTRIES FOUND")}</td>
+                    <td colSpan={15} className="px-2 py-4 text-center text-slate-500">{t("NO LOADING OR TRANSFER ENTRIES FOUND")}</td>
                   </tr>
                 )}
-                {shownDestinations.map((g, idx) => {
+                {!loading && shownDestinations.map((g, idx) => {
                   const key = `${g.category}|${g.destination}`;
                   const open = openDest.has(key);
                   return (
@@ -1025,17 +1112,19 @@ export default function WarehouseStockRegisterPage() {
                           {g.destination !== DASH && <span className="font-semibold text-slate-700"> · {g.destination}</span>}
                           <span className="ms-2 text-[10px] font-normal text-slate-500">({g.rows.length})</span>
                         </td>
-                        <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{unitTotals(g.rows)}</td>
-                        <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(g.gross)}</td>
-                        <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(g.net)}</td>
+                        <td className="px-2 py-1 text-end font-mono tabular-nums text-black"><bdi>{destinationText(g.rows)}</bdi></td>
+                        <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(g.rows.reduce((sum, r) => sum + r.gross, 0))}</td>
+                        <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(g.rows.reduce((sum, r) => sum + r.net, 0))}</td>
                         <td className="px-2 py-1" />
+                        <td className="sticky end-0 bg-slate-50" />
                       </tr>
                       {open &&
-                        g.rows.map((r, k) => (
-                          <tr key={r.id} className="divide-x divide-slate-200">
+                        g.rows.map((r, k) => {
+                          const href = movementHref(r);
+                          return <tr key={r.id} className="divide-x divide-slate-200">
                             <td className="px-2 py-1 text-slate-500">{`${idx + 1}.${k + 1}`}</td>
                             <td className="px-2 py-1">
-                              <span className={`rounded px-1 text-[9px] font-black uppercase ${r.kind === "loading" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>
+                              <span className={`rounded px-1 text-[9px] font-black uppercase whitespace-nowrap ${r.kind === "loading" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>
                                 {r.kind === "loading" ? t("LOADING") : t("TRANSFER")}
                               </span>
                             </td>
@@ -1051,8 +1140,11 @@ export default function WarehouseStockRegisterPage() {
                             <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(r.gross)}</td>
                             <td className="px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(r.net)}</td>
                             <td className="px-2 py-1 text-[10px] uppercase text-slate-600">{statusLabel(r.status)}</td>
-                          </tr>
-                        ))}
+                            <td className="sticky end-0 whitespace-nowrap bg-white px-1.5 py-0.5 text-center">
+                              {href ? <RowMenu t={t} rtl={isRtl} reference={r.refNo} actions={entryActions(href)} /> : DASH}
+                            </td>
+                          </tr>;
+                        })}
                     </Fragment>
                   );
                 })}

@@ -34,6 +34,8 @@ import {
   type LoadingStatus,
 } from "@/lib/sales/loading-workflow";
 import type { LoadingText } from "./sales-loading-entry";
+import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
+import { combineLoadingOverrides, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
 
 export interface LocalSalesLoadingRow {
   order: LoadingRegisterOrder;
@@ -132,6 +134,7 @@ export function LocalSalesLoadingQueueView({
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
+  const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -892,6 +895,15 @@ export function LocalSalesLoadingQueueView({
                                       <Printer className="h-3.5 w-3.5 text-slate-500" />
                                       <span>{th("Print")}</span>
                                     </button>
+
+                                    {records.length > 0 && (
+                                      <LoadingDocumentsMenuItems
+                                        onPick={(docType) => {
+                                          setOpenRowMenuId(null);
+                                          setDocReq({ source: "sales_order", docType, billId: order.id, billNo: order.bookingNo, loading: combineLoadingOverrides(records.map(salesLoadingOverride)) });
+                                        }}
+                                      />
+                                    )}
                                   </div>
                                 )}
                               </td>
@@ -1002,6 +1014,7 @@ export function LocalSalesLoadingQueueView({
 
       {detailDialog}
       {entryScreen}
+      <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
     </div>
   );
 }

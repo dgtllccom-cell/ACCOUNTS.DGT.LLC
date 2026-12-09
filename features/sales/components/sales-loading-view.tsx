@@ -163,15 +163,18 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     const recordMatches = records.filter(record => matchesRecord(order, record, filter));
     return (recordMatches.length || (!records.length && matchesRecord(order, undefined, filter))) ? [{ order, records: recordMatches, status }] : [];
   });
-  const totals = new Map<string, { loading: number; received: number }>();
+  const totals = new Map<string, { loading: number; received: number; paid: number; due: number }>();
   const countries = new Map<string, { country: string; currency: string; bills: number; amount: number }>();
   const statusCounts = { loaded: 0, partial: 0, pending: 0 };
   for (const { order, records, status } of visible) {
     statusCounts[status]++;
     const values = loadingValues(order, records);
     if (order.finalCurrency) {
-      const total = totals.get(order.finalCurrency) ?? { loading: 0, received: 0 };
+      const total = totals.get(order.finalCurrency) ?? { loading: 0, received: 0, paid: 0, due: 0 };
       total.loading += values.loading; total.received += values.received;
+      // Money (owner 09-Dec-2026): customer receipts and what is still to collect, beside the goods values.
+      const fin = (order as LoadingOrder & { finance?: { finalCurrency: string; received: number | null; remaining: number | null } | null }).finance;
+      if (fin && fin.finalCurrency === order.finalCurrency) { total.paid += fin.received ?? 0; total.due += fin.remaining ?? 0; }
       totals.set(order.finalCurrency, total);
     }
     const key = `${order.countryId}/${order.finalCurrency}`;
@@ -180,7 +183,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     country.amount += values.loading;
     countries.set(key, country);
   }
-  const sum = (key: "loading" | "received" | "balance") => [...totals.entries()].map(([cc, value]) => `${cc} ${dollar(key === "balance" ? Math.max(0, value.loading - value.received) : value[key])}`).join(" · ") || "–";
+  const sum = (key: "loading" | "received" | "balance" | "paid" | "due") => [...totals.entries()].map(([cc, value]) => `${cc} ${dollar(key === "balance" ? Math.max(0, value.loading - value.received) : value[key])}`).join(" · ") || "–";
   const exitEntry = () => { setEntryOrderId(""); if (directOrderId) setDirectOrderId(""); };
   const selectedEntry = entryOrderId && choices.find(row => row.order.id === entryOrderId);
   const detail = view && orders.find(row => row.order.id === view.order);
@@ -236,7 +239,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     {!data.complete && <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">{translateHeader(lang, "Only part of this scope is shown. Narrow by country, branch, booking or date for complete totals.")}</p>}
     <div className="grid gap-3 lg:grid-cols-[0.95fr_1fr_1.1fr]">
       <section className={card}><h2 className="mb-2 text-xs font-extrabold uppercase">{(local ? tt("", "Local Sales Loading Summary") : tt("sales_loading.summary", "Sales Loading Summary"))}</h2><dl className="space-y-1.5 text-xs sm:text-sm">
-        {([["sales_loading.total_bills", "Total Bills", visible.length, ""], ["sales_loading.total_loading", "Total Loading", sum("loading"), "text-blue-700"], ["sales_loading.total_received", "Total Received", sum("received"), "text-emerald-700"], ["sales_loading.balance", "Balance (Remaining)", sum("balance"), "bg-amber-50 dark:bg-amber-950"]] as const).map(([key, name, val, style]) => <div key={key} className={`flex justify-between gap-2 rounded px-2 py-0.5 ${style}`}><dt>{tt(key, name)}</dt><dd className="font-bold tabular-nums" dir="ltr">{data.complete && !isLoading && !error ? val : "–"}</dd></div>)}
+        {([["sales_loading.total_bills", "Total Bills", visible.length, ""], ["sales_loading.total_loading", "Total Loading", sum("loading"), "text-blue-700"], ["sales_loading.received_at_destination", "Received at Destination (goods value)", sum("received"), "text-emerald-700"], ["sales_loading.in_transit_value", "In Transit (loaded, not received)", sum("balance"), ""], ["sales_loading.payments_received", "Payments Received (advance + receipts)", data.financials ? sum("paid") : "–", "text-emerald-700"], ["sales_loading.payment_remaining", "Payment Remaining (receivable)", data.financials ? sum("due") : "–", "bg-amber-50 dark:bg-amber-950"]] as const).map(([key, name, val, style]) => <div key={key} className={`flex justify-between gap-2 rounded px-2 py-0.5 ${style}`}><dt>{tt(key, name)}</dt><dd className="font-bold tabular-nums" dir="ltr">{data.complete && !isLoading && !error ? val : "–"}</dd></div>)}
       </dl></section>
       <section className={card}><h2 className="mb-2 text-xs font-extrabold uppercase">{tt("sales_loading.status", "Loading Status")}</h2><table className="w-full text-xs sm:text-sm"><thead className="bg-slate-100 text-xs uppercase dark:bg-slate-800"><tr><th className="p-1 text-start">{tt("sales_loading.status_col", "Status")}</th><th className="p-1 text-end">{tt("sales_loading.bills", "Bills")}</th><th className="p-1 text-end">%</th></tr></thead><tbody>{statuses.map(s => <tr key={s}><td className={`p-1 font-semibold ${tones[s]}`}><span className="me-1" aria-hidden>●</span>{statusLabel(s)}</td><td className="p-1 text-end font-bold">{data.complete && !isLoading && !error ? statusCounts[s] : "–"}</td><td className="p-1 text-end font-bold">{data.complete && !isLoading && !error ? `${(visible.length ? statusCounts[s] / visible.length * 100 : 0).toFixed(1)}%` : "–"}</td></tr>)}</tbody></table></section>
       <section className={card}><h2 className="mb-2 text-xs font-extrabold uppercase">{tt("sales_loading.country_summary", "Country Wise Loading")}</h2><div className="max-h-32 overflow-auto"><table className="w-full text-xs sm:text-sm"><thead className="bg-slate-100 text-xs uppercase dark:bg-slate-800"><tr><th className="p-1 text-start">{tt("sales_loading.country", "Country")}</th><th className="p-1 text-end">{tt("sales_loading.currency", "Currency")}</th><th className="p-1 text-end">{tt("sales_loading.bills", "Bills")}</th><th className="p-1 text-end">{tt("sales_loading.amount", "Amount")}</th></tr></thead><tbody>{(data.complete && !isLoading && !error ? [...countries.values()] : []).map((r, i) => <tr key={i} className="font-semibold"><td className="p-1">{r.country || "–"}</td><td className="p-1 text-end">{r.currency || "–"}</td><td className="p-1 text-end">{r.bills}</td><td className="p-1 text-end">{data.financials && r.currency ? dollar(r.amount) : "–"}</td></tr>)}</tbody></table></div></section>

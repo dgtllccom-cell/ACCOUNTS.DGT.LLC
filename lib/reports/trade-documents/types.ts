@@ -11,7 +11,12 @@ export type TradeDocType =
   | "purchase_invoice"
   | "sales_invoice"
   | "tax_invoice"
-  | "purchase_order";
+  | "purchase_order"
+  // 2026-12 loading documents (owner, 08-Dec-2026): printed per loading from every loading screen; no prices.
+  | "bl_receipt"
+  | "truck_receipt"
+  | "bilty"
+  | "loading_slip";
 export type TradeTxnKind = "purchase" | "sales";
 export type TradeScope = "international" | "local";
 
