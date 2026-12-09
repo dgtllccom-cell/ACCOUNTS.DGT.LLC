@@ -79,7 +79,7 @@ describe("Sales Transfer is an opt-in lane on the existing register", () => {
     apiGet.mockResolvedValue({ salesOrders: [{ ...posted, ledger_posting_status: "draft" }] });
     render(<SalesOrderManagementDashboard />);
     fireEvent.click(await screen.findByRole("button", { name: "Actions: SB-0042" }));
-    fireEvent.click(await screen.findByRole("button", { name: "View", exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name: /^View$/ }));
     expect(push).toHaveBeenCalledWith("/dashboard/sales/sales-order/view?id=order-1&transfer=1");
     expect(apiGet).toHaveBeenCalledWith("/api/erp/sales/orders?");
   });
