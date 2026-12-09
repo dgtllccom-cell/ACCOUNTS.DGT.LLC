@@ -135,7 +135,8 @@ export async function loadWarehouseMovementsForCharges(
   lotFilter?: string
 ): Promise<WarehouseChargeMovementInput[]> {
   const lotClause = lotFilter
-    ? sql`AND (coalesce(lot.lot_ref, '') = ${lotFilter} OR coalesce(lot.lot_no, '') = ${lotFilter})`
+    ? sql`AND (lot.lot_ref = ${lotFilter} OR (lot.lot_no = ${lotFilter}
+      AND NOT EXISTS (SELECT 1 FROM public.purchase_lots named WHERE named.lot_ref = ${lotFilter})))`
     : sql``;
 
   const rows = await sql`
@@ -166,7 +167,10 @@ export async function loadWarehouseMovementsForCharges(
       LIMIT 1
     ) lane ON true
     LEFT JOIN public.purchase_orders po ON po.id = sm.purchase_order_id
-    LEFT JOIN public.purchase_lots lot ON lot.lot_ref = sm.reference_no
+    LEFT JOIN public.goods_transfers gt ON gt.transfer_no = sm.reference_no
+      AND sm.warehouse_id IN (gt.source_warehouse_id, gt.dest_warehouse_id)
+      AND ${Boolean(lotFilter)}
+    LEFT JOIN public.purchase_lots lot ON lot.id = gt.lot_id OR (gt.id IS NULL AND lot.lot_ref = sm.reference_no)
     LEFT JOIN public.local_purchases lp ON lp.id = lot.local_purchase_id
     WHERE sm.warehouse_id = ${warehouseId}::uuid
       AND sm.deleted_at IS NULL

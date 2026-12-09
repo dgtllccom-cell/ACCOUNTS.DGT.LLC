@@ -10,6 +10,7 @@
  */
 
 import Link from "next/link";
+import { warehouseEntryUnavailable } from "@/features/stock/components/warehouse-register-row-actions";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
 import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
 import {
@@ -307,7 +308,7 @@ function goodsRows(purchase: Json, lots: Json[]) {
   });
 }
 
-export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: string; lang?: string }) {
+export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: { purchaseId: string; lang?: string; warehouseEntry?: { lotId: string; warehouseId: string } }) {
   const s = useErpScreen("gtj", lang);
   const v = useErpScreen("lptv", lang);
   const router = useRouter();
@@ -322,6 +323,7 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const [loadingPanelOpen, setLoadingPanelOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<Json | null>(null);
   const [loadingPanelBusy, setLoadingPanelBusy] = useState(false);
+  const openedWarehouseEntry = useRef(false);
   const historyRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -352,6 +354,12 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const lots: Json[] = useMemo(() => data?.lots ?? [], [data]);
   const lotById = useMemo(() => new Map(lots.map((l) => [l.id, l])), [lots]);
   const rows = useMemo(() => (data?.purchase ? goodsRows(data.purchase, lots) : []), [data, lots]);
+
+  useEffect(() => {
+    if (!data || !warehouseEntry || openedWarehouseEntry.current) return;
+    openedWarehouseEntry.current = true;
+    setPicking(true);
+  }, [data, warehouseEntry]);
 
   if (!data && (loading || !error)) {
     return (
@@ -986,11 +994,18 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
       {picking ? (
         <FullScreen s={s} title={s.t("pick_title", "Where will these goods go?")} onClose={() => setPicking(false)}>
           <p className="text-xs text-slate-500">{s.t("pick_hint", "Choose one purpose. Each opens its own linked form; nothing is posted until you confirm there.")}</p>
-          {lots.flatMap((lot) => (lot.stock ?? []).filter((r: Json) => r.state === "available" && num(r.qty) > 0).map((row: Json) => (
+          {warehouseEntry && !lots.some(lot => lot.id === warehouseEntry.lotId &&
+            (lot.stock ?? []).some((r: Json) => r.warehouse_id === warehouseEntry.warehouseId && r.state === "available" && num(r.qty) > 0)) && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              {warehouseEntryUnavailable(s.lang)}
+            </div>
+          )}
+          {lots.filter(lot => !warehouseEntry || lot.id === warehouseEntry.lotId).flatMap((lot) => (lot.stock ?? [])
+            .filter((r: Json) => r.state === "available" && num(r.qty) > 0 && (!warehouseEntry || r.warehouse_id === warehouseEntry.warehouseId)).map((row: Json) => (
             <section key={`${lot.id}${row.warehouse_id}${row.location_label}${row.rack_bin}`} className="space-y-2">
               <h3 className="text-xs font-black">{lot.goods_name} · <bdi>{qtyFmt(row.qty)}</bdi> · {placeLabel(row)}</h3>
               <div className="grid gap-2 sm:grid-cols-2">
-                {PURPOSES.map(({ id, icon: Icon }) => (
+                {PURPOSES.filter(({ id }) => !warehouseEntry || id === "dgt_warehouse").map(({ id, icon: Icon }) => (
                   <button key={id} type="button" onClick={() => { setForm({ purpose: id, lot, row }); setPicking(false); }}
                     className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-start hover:border-blue-500 hover:bg-blue-50">
                     <Icon className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
