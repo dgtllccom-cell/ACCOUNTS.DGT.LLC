@@ -141,6 +141,13 @@ export function destinationRoute(dest: string, sourceType?: string, refNo?: stri
   }
 }
 
+/**
+ * Sales loading → "Send to P/S General Transfer Journal" (owner 09-Dec-2026). Not a stored destination: the loading enters
+ * the journal with NO destination and is transferred onward (Expenses, Remaining Payment, branch …) from the journal.
+ */
+export const PS_JOURNAL_HANDOFF = "ps_general_transfer_journal" as const;
+export const psJournalRoute = (sourceType = "sales_booking") => `/dashboard/purchase/purchase-transit-lane?source=${sourceType}`;
+
 export const RESPONSIBILITIES = ["custody", "transport", "customs_clearance", "full_handling"] as const;
 export type Responsibility = (typeof RESPONSIBILITIES)[number];
 

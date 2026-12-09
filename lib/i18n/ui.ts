@@ -14969,6 +14969,28 @@ export type UiKey =
   | "sld.transfer_done"
   | "sld.transfer_title"
   | "sld.transfer_help"
+  | "sld.fin_title"
+  | "sld.fin_purchase_value"
+  | "sld.fin_rate"
+  | "sld.fin_final_value"
+  | "sld.fin_advance"
+  | "sld.fin_received"
+  | "sld.fin_remaining"
+  | "sld.fin_remaining_purchase"
+  | "sld.fin_loading_money"
+  | "sld.fin_adv_short"
+  | "sld.fin_rec_short"
+  | "sld.fin_rem_short"
+  | "sld.change_transfer"
+  | "sld.reroute_locked"
+  | "sld.change_in_journal"
+  | "sld.transfer_current"
+  | "sld.journal_note"
+  | "plane.dest_ps_journal"
+  | "sales_loading.received_at_destination"
+  | "sales_loading.in_transit_value"
+  | "sales_loading.payments_received"
+  | "sales_loading.payment_remaining"
   | "sld.own_branch_note"
   | "sld.e_transfer"
   | "sld.e_transfer_fields"
@@ -44648,6 +44670,28 @@ const en: Dict = {
   "sld.transfer_done": "Loading {no} transferred to {dest}",
   "sld.transfer_title": "Transfer loading {no}",
   "sld.transfer_help": "Only this loading's quantity moves on. In Remaining Payment the payment and invoice are made for this quantity only.",
+  "sld.fin_title": "Bill payment position",
+  "sld.fin_purchase_value": "Bill value (purchase currency)",
+  "sld.fin_rate": "Exchange rate",
+  "sld.fin_final_value": "Final bill value",
+  "sld.fin_advance": "Advance paid",
+  "sld.fin_received": "Total received",
+  "sld.fin_remaining": "Remaining to receive",
+  "sld.fin_remaining_purchase": "Remaining (purchase currency)",
+  "sld.fin_loading_money": "Value / Received / Remaining",
+  "sld.fin_adv_short": "Adv.",
+  "sld.fin_rec_short": "Rec.",
+  "sld.fin_rem_short": "Rem.",
+  "sld.change_transfer": "Change transfer",
+  "sld.reroute_locked": "Already recorded in its destination — the transfer can no longer change",
+  "sld.change_in_journal": "Handed over — change it in the P/S General Transfer Journal",
+  "sld.transfer_current": "Now at: {dest}. Nothing has been recorded there yet, so it can be changed.",
+  "sld.journal_note": "The loading goes to the P/S General Transfer Journal with no destination yet. From the journal you then transfer it to Sales Expenses, Remaining Payment or a branch.",
+  "plane.dest_ps_journal": "P/S General Transfer Journal",
+  "sales_loading.received_at_destination": "Received at Destination (goods value)",
+  "sales_loading.in_transit_value": "In Transit (loaded, not received)",
+  "sales_loading.payments_received": "Payments Received (advance + receipts)",
+  "sales_loading.payment_remaining": "Payment Remaining (receivable)",
   "sld.own_branch_note": "The bill's own branch keeps it: {branch}",
   "sld.e_transfer": "Could not transfer the loading.",
   "sld.e_transfer_fields": "Complete the highlighted fields",
@@ -74270,6 +74314,28 @@ const ur: Dict = {
   "sld.transfer_done": "لوڈنگ {no} کو {dest} میں ٹرانسفر کر دیا گیا",
   "sld.transfer_title": "لوڈنگ {no} ٹرانسفر کریں",
   "sld.transfer_help": "صرف اسی لوڈنگ کی مقدار آگے جاتی ہے۔ ریمیننگ پیمنٹ میں ادائیگی اور انوائس صرف اسی مقدار کی بنتی ہے۔",
+  "sld.fin_title": "بل کی ادائیگی کی صورتحال",
+  "sld.fin_purchase_value": "بل کی مالیت (پرچیز کرنسی)",
+  "sld.fin_rate": "شرحِ تبادلہ",
+  "sld.fin_final_value": "فائنل بل کی مالیت",
+  "sld.fin_advance": "ایڈوانس ادا شدہ",
+  "sld.fin_received": "کل وصول شدہ",
+  "sld.fin_remaining": "وصولی باقی",
+  "sld.fin_remaining_purchase": "باقی (پرچیز کرنسی)",
+  "sld.fin_loading_money": "مالیت / وصول / باقی",
+  "sld.fin_adv_short": "ایڈوانس",
+  "sld.fin_rec_short": "وصول",
+  "sld.fin_rem_short": "باقی",
+  "sld.change_transfer": "ٹرانسفر تبدیل کریں",
+  "sld.reroute_locked": "اس کی منزل میں اندراج ہو چکا ہے — اب ٹرانسفر تبدیل نہیں ہو سکتا",
+  "sld.change_in_journal": "حوالے ہو چکا — اسے P/S جنرل ٹرانسفر جرنل میں تبدیل کریں",
+  "sld.transfer_current": "ابھی یہاں ہے: {dest}۔ وہاں ابھی کوئی اندراج نہیں ہوا، اس لیے تبدیل ہو سکتا ہے۔",
+  "sld.journal_note": "لوڈنگ بغیر منزل کے P/S جنرل ٹرانسفر جرنل میں جائے گی۔ پھر جرنل سے آپ اسے سیلز ایکسپینس، ریمیننگ پیمنٹ یا کسی برانچ میں ٹرانسفر کریں گے۔",
+  "plane.dest_ps_journal": "P/S جنرل ٹرانسفر جرنل",
+  "sales_loading.received_at_destination": "منزل پر وصول (مال کی مالیت)",
+  "sales_loading.in_transit_value": "راستے میں (لوڈ شدہ، وصول نہیں)",
+  "sales_loading.payments_received": "وصول شدہ ادائیگیاں (ایڈوانس + رسیدیں)",
+  "sales_loading.payment_remaining": "باقی ادائیگی (قابلِ وصول)",
   "sld.own_branch_note": "بل کی اپنی برانچ اسے رکھے گی: {branch}",
   "sld.e_transfer": "لوڈنگ ٹرانسفر نہیں ہو سکی۔",
   "sld.e_transfer_fields": "نشان زدہ خانے مکمل کریں",
@@ -103893,6 +103959,28 @@ const ar: Dict = {
   "sld.transfer_done": "تم تحويل التحميل {no} إلى {dest}",
   "sld.transfer_title": "تحويل التحميل {no}",
   "sld.transfer_help": "تنتقل كمية هذا التحميل فقط. في الدفعة المتبقية يُنشأ الدفع والفاتورة لهذه الكمية فقط.",
+  "sld.fin_title": "وضع دفع الفاتورة",
+  "sld.fin_purchase_value": "قيمة الفاتورة (عملة الشراء)",
+  "sld.fin_rate": "سعر الصرف",
+  "sld.fin_final_value": "القيمة النهائية للفاتورة",
+  "sld.fin_advance": "الدفعة المقدمة المدفوعة",
+  "sld.fin_received": "إجمالي المستلم",
+  "sld.fin_remaining": "المتبقي للتحصيل",
+  "sld.fin_remaining_purchase": "المتبقي (عملة الشراء)",
+  "sld.fin_loading_money": "القيمة / المستلم / المتبقي",
+  "sld.fin_adv_short": "مقدم",
+  "sld.fin_rec_short": "مستلم",
+  "sld.fin_rem_short": "متبقٍ",
+  "sld.change_transfer": "تغيير التحويل",
+  "sld.reroute_locked": "تم التسجيل في وجهته بالفعل — لم يعد بالإمكان تغيير التحويل",
+  "sld.change_in_journal": "تم التسليم — غيّره من دفتر التحويل العام P/S",
+  "sld.transfer_current": "موجود حالياً في: {dest}. لم يُسجَّل شيء هناك بعد، لذا يمكن تغييره.",
+  "sld.journal_note": "ينتقل التحميل إلى دفتر التحويل العام P/S بدون وجهة بعد. ومن الدفتر تحوّله إلى مصروفات المبيعات أو الدفعة المتبقية أو فرع.",
+  "plane.dest_ps_journal": "دفتر التحويل العام P/S",
+  "sales_loading.received_at_destination": "المستلم في الوجهة (قيمة البضاعة)",
+  "sales_loading.in_transit_value": "قيد النقل (محمّل، غير مستلم)",
+  "sales_loading.payments_received": "المدفوعات المستلمة (مقدم + إيصالات)",
+  "sales_loading.payment_remaining": "المدفوعات المتبقية (مستحقة القبض)",
   "sld.own_branch_note": "يحتفظ به فرع الفاتورة نفسه: {branch}",
   "sld.e_transfer": "تعذّر تحويل التحميل.",
   "sld.e_transfer_fields": "أكمل الحقول المحدّدة",
@@ -133515,6 +133603,28 @@ const fa: Dict = {
   "sld.transfer_done": "بارگیری {no} به {dest} منتقل شد",
   "sld.transfer_title": "انتقال بارگیری {no}",
   "sld.transfer_help": "فقط مقدار همین بارگیری منتقل می‌شود. در پرداخت باقی‌مانده، پرداخت و فاکتور فقط برای همین مقدار صادر می‌شود.",
+  "sld.fin_title": "وضعیت پرداخت بل",
+  "sld.fin_purchase_value": "ارزش بل (ارز خرید)",
+  "sld.fin_rate": "نرخ تبادله",
+  "sld.fin_final_value": "ارزش نهایی بل",
+  "sld.fin_advance": "پیش‌پرداخت پرداخت‌شده",
+  "sld.fin_received": "مجموع دریافتی",
+  "sld.fin_remaining": "باقی‌مانده برای دریافت",
+  "sld.fin_remaining_purchase": "باقی‌مانده (ارز خرید)",
+  "sld.fin_loading_money": "ارزش / دریافتی / باقی‌مانده",
+  "sld.fin_adv_short": "پیش",
+  "sld.fin_rec_short": "دریافت",
+  "sld.fin_rem_short": "باقی",
+  "sld.change_transfer": "تغییر انتقال",
+  "sld.reroute_locked": "در مقصد آن ثبت شده است — انتقال دیگر قابل تغییر نیست",
+  "sld.change_in_journal": "تحویل داده شد — آن را در دفتر انتقال عمومی P/S تغییر دهید",
+  "sld.transfer_current": "اکنون در: {dest}. هنوز چیزی آنجا ثبت نشده، پس قابل تغییر است.",
+  "sld.journal_note": "بارگیری بدون مقصد به دفتر انتقال عمومی P/S می‌رود. سپس از دفتر آن را به هزینه‌های فروش، پرداخت باقی‌مانده یا یک شعبه منتقل می‌کنید.",
+  "plane.dest_ps_journal": "دفتر انتقال عمومی P/S",
+  "sales_loading.received_at_destination": "دریافت‌شده در مقصد (ارزش کالا)",
+  "sales_loading.in_transit_value": "در راه (بارگیری‌شده، دریافت‌نشده)",
+  "sales_loading.payments_received": "پرداخت‌های دریافتی (پیش‌پرداخت + رسیدها)",
+  "sales_loading.payment_remaining": "پرداخت باقی‌مانده (دریافتنی)",
   "sld.own_branch_note": "شعبه خود صورتحساب آن را نگه می‌دارد: {branch}",
   "sld.e_transfer": "انتقال بارگیری انجام نشد.",
   "sld.e_transfer_fields": "فیلدهای مشخص‌شده را کامل کنید",
@@ -163144,6 +163254,28 @@ const ps: Dict = {
   "sld.transfer_done": "بار {no} {dest} ته ولېږدول شو",
   "sld.transfer_title": "د بار {no} لېږد",
   "sld.transfer_help": "یوازې د همدې بار مقدار مخکې ځي. په پاتې تادیه کې تادیه او بل یوازې د همدې مقدار لپاره جوړېږي.",
+  "sld.fin_title": "د بل د تادیې حالت",
+  "sld.fin_purchase_value": "د بل ارزښت (د پېر اسعار)",
+  "sld.fin_rate": "د تبادلې نرخ",
+  "sld.fin_final_value": "د بل وروستی ارزښت",
+  "sld.fin_advance": "ورکړل شوې مخکینۍ تادیه",
+  "sld.fin_received": "ټول ترلاسه شوي",
+  "sld.fin_remaining": "د ترلاسه کولو پاتې",
+  "sld.fin_remaining_purchase": "پاتې (د پېر اسعار)",
+  "sld.fin_loading_money": "ارزښت / ترلاسه / پاتې",
+  "sld.fin_adv_short": "مخکینۍ",
+  "sld.fin_rec_short": "ترلاسه",
+  "sld.fin_rem_short": "پاتې",
+  "sld.change_transfer": "لېږد بدل کړئ",
+  "sld.reroute_locked": "په خپل منزل کې ثبت شوی — لېږد نور نه بدلېږي",
+  "sld.change_in_journal": "سپارل شوی — د P/S عمومي لېږد ژورنال کې یې بدل کړئ",
+  "sld.transfer_current": "اوس په: {dest} کې دی. تر اوسه هلته څه نه دي ثبت شوي، نو بدلېدای شي.",
+  "sld.journal_note": "بار پرته له منزل څخه د P/S عمومي لېږد ژورنال ته ځي. بیا یې له ژورنال څخه د پلور لګښتونو، پاتې تادیې یا یوې څانګې ته لېږدئ.",
+  "plane.dest_ps_journal": "د P/S عمومي لېږد ژورنال",
+  "sales_loading.received_at_destination": "په منزل کې ترلاسه (د مال ارزښت)",
+  "sales_loading.in_transit_value": "په لار کې (بار شوی، نه دی ترلاسه)",
+  "sales_loading.payments_received": "ترلاسه شوې تادیې (مخکینۍ + رسیدونه)",
+  "sales_loading.payment_remaining": "پاتې تادیه (د ترلاسه وړ)",
   "sld.own_branch_note": "د بل خپله څانګه یې ساتي: {branch}",
   "sld.e_transfer": "بار ونه لېږدول شو.",
   "sld.e_transfer_fields": "نښه شوې خانې بشپړې کړئ",
