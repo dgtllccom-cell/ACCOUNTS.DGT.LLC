@@ -66,6 +66,7 @@ import {
   WarehouseTransferPanel,
   warehouseTransferIntentLabel,
   type WarehouseHistoryAction,
+  type WarehouseEntrySource,
 } from "./warehouse-transfer-workflow";
 
 type Json = any;
@@ -351,7 +352,7 @@ function KVRow({ label, value, bold = false }: { label: string; value: React.Rea
   );
 }
 
-export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: string; lang?: string }) {
+export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: { purchaseId: string; lang?: string; warehouseEntry?: WarehouseEntrySource }) {
   const s = useErpScreen("gtj", lang);
   const router = useRouter();
   const [data, setData] = useState<Json>(null);
@@ -369,7 +370,7 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const [loadingPanelOpen, setLoadingPanelOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<Json | null>(null);
   const [loadingPanelBusy, setLoadingPanelBusy] = useState(false);
-  const [historyTab, setHistoryTab] = useState<"loading" | "transfers" | null>(null);
+  const [historyTab, setHistoryTab] = useState<"loading" | "transfers" | null>(warehouseEntry ? "transfers" : null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1330,7 +1331,7 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
           </div>
 
           <WarehouseTransferPanel
-            key={purchaseId}
+            key={`${purchaseId}:${warehouseEntry?.lotId ?? ""}:${warehouseEntry?.warehouseId ?? ""}`}
             s={s}
             data={data}
             purchaseId={purchaseId}
@@ -1339,7 +1340,8 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
             onDone={finishWarehouseAction}
             onReload={load}
             refreshing={loading}
-            openAdvanced={({ lot, row }) => setPick({ lot, row })}
+            warehouseEntry={warehouseEntry}
+            openAdvanced={warehouseEntry ? undefined : ({ lot, row }) => setPick({ lot, row })}
           />
         </div>
 

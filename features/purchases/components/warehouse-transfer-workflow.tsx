@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle, ArrowRightLeft, Loader2, MoreHorizontal, Warehouse } from "lucide-react";
+import { warehouseEntryUnavailable } from "@/features/stock/components/warehouse-register-row-actions";
 import type { useErpScreen } from "@/lib/i18n/use-erp-screen";
 
 type S = ReturnType<typeof useErpScreen>;
@@ -89,6 +90,8 @@ const primary = btn + " border-blue-800 bg-blue-800 text-white";
 const secondary = btn + " border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 const field = "min-w-0 space-y-1 text-sm font-semibold";
 const choices = (lot: RecordRow) => Array.isArray(lot.stock) ? lot.stock : [];
+export type WarehouseEntrySource = { lotId: string; warehouseId: string };
+
 type Position = { key: string; lot: RecordRow; row: RecordRow };
 type Operation = "warning" | "allocate" | "dispatch" | "correct";
 
@@ -163,9 +166,10 @@ function WarehouseSummary({ s, source, warehouse, prior, voucherNo }: {
   </dl>;
 }
 
-export function WarehouseTransferPanel({ s, data, purchaseId, voucherNo, openAdvanced, write, onDone, onReload, refreshing }: {
+export function WarehouseTransferPanel({ s, data, purchaseId, voucherNo, openAdvanced, write, onDone, onReload, refreshing, warehouseEntry }: {
   s: S; data: RecordRow; purchaseId: string; voucherNo: string;
   openAdvanced?: (source: Position) => void;
+  warehouseEntry?: WarehouseEntrySource;
   write: WarehouseWrite; onDone: (text: string) => Promise<void>; onReload?: () => Promise<void>; refreshing?: boolean;
 }) {
   const [sourceKey, setSourceKey] = useState("");
@@ -173,7 +177,10 @@ export function WarehouseTransferPanel({ s, data, purchaseId, voucherNo, openAdv
   const [initializing, setInitializing] = useState(false);
   const [initializeError, setInitializeError] = useState("");
   const initializeLock = useRef(false);
-  const options = availableWarehouseSources(data.lots ?? []);
+  const options = availableWarehouseSources(data.lots ?? []).filter(({ lot, row }) =>
+    !warehouseEntry || (lot.id === warehouseEntry.lotId.toLowerCase() && row.warehouse_id === warehouseEntry.warehouseId.toLowerCase()));
+  // The shortcut is never allowed to substitute another lot or another warehouse.
+  // Multiple positive racks within that exact lot/warehouse require explicit selection.
   // A single positive, authoritative position needs no guess. Multiple positions
   // always require the operator to distinguish lots and warehouse/rack balances.
   const source = options.find(p => p.key === sourceKey) ?? (!sourceKey && options.length === 1 ? options[0] : undefined);
@@ -183,7 +190,7 @@ export function WarehouseTransferPanel({ s, data, purchaseId, voucherNo, openAdv
   const canCorrect = data.canApproveWarehouseCorrections === true;
   const posted = data.purchase?.status === "posted" && !data.notPosted;
   const canOperate = data.canReceiveWarehouseTransfers === true;
-  const canInitialize = posted && (data.lots ?? []).length === 0 && data.canInitializeWarehouseLots === true;
+  const canInitialize = !warehouseEntry && posted && (data.lots ?? []).length === 0 && data.canInitializeWarehouseLots === true;
   async function prepareLots() {
     if (!canInitialize || initializeLock.current) return;
     initializeLock.current = true;
@@ -214,7 +221,7 @@ export function WarehouseTransferPanel({ s, data, purchaseId, voucherNo, openAdv
         </select>
       </label>
       {!posted && <p className="text-sm text-slate-600 dark:text-slate-300">{t(s, "notPosted")}</p>}
-      {posted && !options.length && <p className="text-sm text-slate-600 dark:text-slate-300">{t(s, "noStock")}</p>}
+      {posted && !options.length && <p className="text-sm text-slate-600 dark:text-slate-300">{warehouseEntry ? warehouseEntryUnavailable(s.lang) : t(s, "noStock")}</p>}
       {posted && !canOperate && <p className="text-sm text-slate-600 dark:text-slate-300">{t(s, "permission")}</p>}
       {canInitialize && <div className="space-y-2 rounded-lg border border-blue-100 p-2 dark:border-slate-700">
         <p className="text-xs text-slate-600 dark:text-slate-300">{t(s, "prepareText")}</p>
@@ -227,7 +234,7 @@ export function WarehouseTransferPanel({ s, data, purchaseId, voucherNo, openAdv
         onClick={() => setOperation(alreadyPlaced ? "warning" : "allocate")}>
         <ArrowRightLeft className="h-4 w-4" /> {t(s, "review")}
       </button>
-      {openAdvanced && <button type="button" className={secondary + " w-full"}
+      {!warehouseEntry && openAdvanced && <button type="button" className={secondary + " w-full"}
         disabled={refreshing || !source || !posted || !canOperate} onClick={() => source && openAdvanced(source)}>
         {s.t("open_purpose_picker", "Open Full Purpose Picker")}
       </button>}

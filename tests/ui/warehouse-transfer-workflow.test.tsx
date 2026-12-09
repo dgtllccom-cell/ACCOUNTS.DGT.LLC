@@ -7,6 +7,7 @@ import {
   WarehouseHistoryMenu,
   WarehouseTransferPanel,
 } from "@/features/purchases/components/warehouse-transfer-workflow";
+import { parseWarehouseEntrySource, warehouseEntryTransferHref } from "@/features/stock/components/warehouse-register-row-actions";
 import type { useErpScreen } from "@/lib/i18n/use-erp-screen";
 
 afterEach(cleanup);
@@ -70,6 +71,56 @@ const type = (name: string | RegExp, value: string) =>
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 describe("Local Purchase warehouse transfer controls", () => {
+  it("routes the account register shortcut to the same lot, warehouse and physical dispatch only", async () => {
+    const [purchaseId, lotId, from] = [
+      "00000000-0000-4000-8000-000000000048", "00000000-0000-4000-8000-000000000049", "00000000-0000-4000-8000-000000000050",
+    ];
+    const href = warehouseEntryTransferHref(from, { purchase_id: purchaseId, purchase_lot_id: lotId })!;
+    const url = new URL(href, "https://fixture.invalid");
+    expect(url.pathname).toContain(purchaseId);
+    const warehouseEntry = parseWarehouseEntrySource(url.searchParams.get("sourceLot"), url.searchParams.get("sourceWarehouse"));
+    const fixture = data();
+    fixture.lots[0].id = lotId;
+    fixture.lots[0].stock[1].warehouse_id = from;
+    fixture.lots[0].stock.push(stock("other-wh", "warehouse2", 50));
+    fixture.warehouses[0].id = from;
+    const write = vi.fn().mockResolvedValue(goodResponse);
+    const onDone = vi.fn().mockResolvedValue(undefined);
+    const advanced = vi.fn();
+    const renderPanel = () => <WarehouseTransferPanel s={lang()} data={fixture} purchaseId={purchaseId}
+      voucherNo="LP-JRN-00000048" warehouseEntry={warehouseEntry} openAdvanced={advanced} write={write} onDone={onDone} />;
+    const mounted = render(renderPanel());
+    const sources = within(screen.getByLabelText("Lot and current stock location"));
+    expect(sources.getAllByRole("option")).toHaveLength(2);
+    expect(sources.queryByText(/LOT-B|Asad/)).toBeNull();
+    expect(screen.queryByText("Open Full Purpose Picker")).toBeNull();
+    press("Review or start transfer");
+    press("Cancel");
+    expect(write).not.toHaveBeenCalled();
+    press("Review or start transfer");
+    press("Loading & Warehouse Transfer");
+    type("Destination warehouse", "warehouse2");
+    type(/Quantity to transfer/, "600");
+    type("Truck or container number", "DEV-TRUCK");
+    type("Driver name", "DEV Driver");
+    type("Driver phone", "0500000000");
+    type("Dispatch date", "2026-12-05");
+    type("Transport details", "DEV sealed truck");
+    press("Confirm");
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(write).toHaveBeenCalledExactlyOnceWith("POST", `/api/erp/purchases/local-purchase/${purchaseId}/goods-transfer`,
+      expect.objectContaining({ lotId, purpose: "dgt_warehouse", warehouseIntent: "dispatch", qty: 600,
+        source: expect.objectContaining({ warehouseId: from, stockRowId: "source", expectedQty: 2500 }),
+        dest: { warehouseId: "warehouse2", rack: "" },
+      }));
+    fixture.lots[0].stock[1].qty = 0;
+    mounted.rerender(renderPanel());
+    expect(screen.getByText("No available stock for this lot at the selected warehouse.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Review or start transfer" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(advanced).not.toHaveBeenCalled();
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it("does not guess the source, destination, or purchased quantity, and refuses zero and reserved positions", async () => {
     const { fixture, write, onDone } = panel();
     expect(availableWarehouseSources(fixture.lots).map(p => p.row.id)).toEqual(["source", "yard"]);
