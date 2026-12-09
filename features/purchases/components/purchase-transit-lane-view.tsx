@@ -91,6 +91,7 @@ const payKey = (r: Row): string => (r.purchase_ref_no ? `${r.source_type === "pu
 const money2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Purchase rows: total / paid / balance come with the row from the server (the Transfer payment rule); the payment option too. */
 function rowPay(r: Row, fetched?: PayInfo): PayInfo | undefined {
+  if (r.payment_details_visible === false) return undefined;
   const condition = String(r.payment_condition ?? fetched?.condition ?? "");
   const advancePercent = Number(r.payment_advance_percent) || fetched?.advancePercent || 0;
   if (r.pay_total != null) {
@@ -187,6 +188,7 @@ export function PurchaseTransitLaneView({
     for (const r of rows) {
       // purchase rows already carry total / paid / balance from the server (the Transfer payment rule)
       if (r.source_type !== "sales_booking" && r.source_type !== "local_sales") continue;
+      if (r.payment_details_visible === false) continue;
       const k = payKey(r);
       if (!k || urls.has(k)) continue;
       urls.set(k, `/api/erp/purchases/lane/${encodeURIComponent(r.id)}/payment-preview?lang=${s.lang}`);
@@ -688,7 +690,7 @@ export function PurchaseTransitLaneView({
                       : isRemaining
                       ? "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300"
                       : "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300";
-                    const payLabel = isPaid
+                    const payLabel = r.payment_details_visible === false ? "—" : isPaid
                       ? T("st_paid", "Paid")
                       : isCredit
                       ? T("st_credit", "Credit")

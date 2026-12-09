@@ -1,6 +1,6 @@
 import { withLocalPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
-import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
+import { recordInSessionScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { ApiClientError } from "@/lib/api/response";
 import { assertFinancialAccess, authorize } from "@/lib/permissions/middleware";
 import { assertBillExpenseModuleAllowed } from "@/lib/permissions/bill-expense-domain";
@@ -13,6 +13,7 @@ import { stockInToWarehouse } from "@/lib/services/purchase-warehouse-stock";
 import { resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
 import { verifiedPaid } from "@/lib/purchases/loaded-payable";
 import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
+import { authorize as authorizeLaneBillRead } from "@/lib/permissions/middleware";
 
 /**
  * Purchase Transit & Lane service.
@@ -425,12 +426,31 @@ function reviewedLaneExpenseSql(sql: Sql, laneId: Sql) {
     and e.deleted_at is null and e.status in ('confirmed', 'reviewed'))`;
 }
 
+type LaneBillReadScope = { country_id: string | null; country_branch_id: string | null; city_branch_id: string | null };
+
+function laneFinanceReader(session: ErpSession, resource: "purchases" | "sales") {
+  if (!session.isSuperAdmin && session.canViewFinancials !== true) return null;
+  const scoped = { ...session };
+  try {
+    authorizeLaneBillRead(scoped, { resource, action: "read" });
+    return scoped;
+  } catch {
+    return null;
+  }
+}
+
 export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
   return withLocalPg(async (sql: Sql) => {
     // No automatic lane creation: a lane record is created only by the explicit Transfer action (transferFromSources).
     const term = f.q?.trim();
+    const purchaseReader = laneFinanceReader(session, "purchases");
+    const salesReader = laneFinanceReader(session, "sales");
     const rows = await sql`
       select l.*,
+             case when po_scope.id is not null then to_jsonb(po_scope)
+                  when lp_scope.id is not null then to_jsonb(lp_scope)
+                  when so_scope.id is not null then to_jsonb(so_scope)
+                  else null end as _financial_source_scope,
              coalesce(c.name, '') as country_name,
              coalesce(c.iso2, '') as country_iso2,
              coalesce(oc.name, ob.name, cb.name, '') as branch_name,
@@ -443,9 +463,9 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
                then 'transferred' else 'pending' end as expense_status,
              coalesce(
                case
-                 when l.source_type = 'purchase_booking' then (select coalesce(po.payment_status, po.form_data->'form'->>'paymentStatus') from public.purchase_orders po where po.id = l.purchase_order_id)
-                 when l.source_type = 'local_purchase' then (select case when lp.remaining_balance is not null and lp.remaining_balance <= 0.01 then 'completed' else 'pending' end from public.local_purchases lp where lp.id = l.source_id)
-                 when l.source_type in ('sales_booking', 'local_sales') then (select coalesce(so.payment_status, 'pending') from public.sales_orders so where so.id = coalesce(l.sales_order_id, l.source_id))
+                 when l.source_type = 'purchase_booking' then (select coalesce(po.payment_status, po.form_data->'form'->>'paymentStatus') from public.purchase_orders po where po.id = po_scope.id)
+                 when l.source_type = 'local_purchase' then (select case when lp.remaining_balance is not null and lp.remaining_balance <= 0.01 then 'completed' else 'pending' end from public.local_purchases lp where lp.id = lp_scope.id)
+                 when l.source_type in ('sales_booking', 'local_sales') then (select coalesce(so.payment_status, 'pending') from public.sales_orders so where so.id = so_scope.id)
                  else 'pending'
                end,
                'pending'
@@ -453,16 +473,22 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
              coalesce(l.remaining_quantity, 0) as remaining_quantity,
              -- the payment option chosen on the bill (read-only, carried to the journal row)
              case
-               when l.source_type = 'purchase_booking' then (select nullif(coalesce(po.form_data->'form'->>'paymentType', po.form_data->'form'->>'paymentCondition', po.form_data->>'paymentType'), '') from public.purchase_orders po where po.id = l.purchase_order_id)
-               when l.source_type = 'local_purchase' then (select nullif(lp.payment_mode, '') from public.local_purchases lp where lp.id = coalesce(l.local_purchase_id, l.source_id))
-               else (select nullif(coalesce(so.form_data->'form'->>'paymentType', so.form_data->'form'->>'paymentCondition', so.form_data->>'paymentType'), '') from public.sales_orders so where so.id = coalesce(l.sales_order_id, l.source_id))
+               when l.source_type = 'purchase_booking' then (select nullif(coalesce(po.form_data->'form'->>'paymentType', po.form_data->'form'->>'paymentCondition', po.form_data->>'paymentType'), '') from public.purchase_orders po where po.id = po_scope.id)
+               when l.source_type = 'local_purchase' then (select nullif(lp.payment_mode, '') from public.local_purchases lp where lp.id = lp_scope.id)
+               else (select nullif(coalesce(so.form_data->'form'->>'paymentType', so.form_data->'form'->>'paymentCondition', so.form_data->>'paymentType'), '') from public.sales_orders so where so.id = so_scope.id)
              end as payment_condition,
              case
-               when l.source_type = 'purchase_booking' then (select nullif(po.form_data->'form'->>'advancePercent', '') from public.purchase_orders po where po.id = l.purchase_order_id)
-               when l.source_type = 'local_purchase' then (select lp.advance_percentage::text from public.local_purchases lp where lp.id = coalesce(l.local_purchase_id, l.source_id))
-               else (select nullif(so.form_data->'form'->>'advancePercent', '') from public.sales_orders so where so.id = coalesce(l.sales_order_id, l.source_id))
+               when l.source_type = 'purchase_booking' then (select nullif(po.form_data->'form'->>'advancePercent', '') from public.purchase_orders po where po.id = po_scope.id)
+               when l.source_type = 'local_purchase' then (select lp.advance_percentage::text from public.local_purchases lp where lp.id = lp_scope.id)
+               else (select nullif(so.form_data->'form'->>'advancePercent', '') from public.sales_orders so where so.id = so_scope.id)
              end as payment_advance_percent
       from public.purchase_lane_loads l
+      left join lateral (select po.id, po.country_id, po.country_branch_id, po.city_branch_id
+        from public.purchase_orders po where l.source_type = 'purchase_booking' and po.id = l.purchase_order_id and po.deleted_at is null) po_scope on true
+      left join lateral (select lp.id, lp.country_id, lp.country_branch_id, lp.city_branch_id
+        from public.local_purchases lp where l.source_type = 'local_purchase' and lp.id = coalesce(l.local_purchase_id, l.source_id) and lp.deleted_at is null) lp_scope on true
+      left join lateral (select so.id, so.country_id, so.country_branch_id, so.city_branch_id
+        from public.sales_orders so where l.source_type in ('sales_booking', 'local_sales') and so.id = coalesce(l.sales_order_id, l.source_id) and so.deleted_at is null) so_scope on true
       left join public.countries c on c.id = coalesce(l.country_id, l.owner_country_id)
       left join public.country_branches ob on ob.id = coalesce(l.country_branch_id, l.owner_country_branch_id)
       left join public.city_branches oc on oc.id = coalesce(l.city_branch_id, l.owner_city_branch_id)
@@ -480,8 +506,21 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
       order by l.updated_at desc
       limit ${Math.min(Math.max(f.limit ?? 300, 1), 1000)}`;
     // Purchase rows: total / paid / balance from the SAME rule the Transfer action enforces (one lookup per bill).
-    const payByBill = await purchasePaymentsForRows(sql, rows);
-    for (const r of rows) {
+    // A lane's destination/agent access is not permission to see the originating bill's money.
+    const financeRows = rows.filter((r: Record<string, any>) => {
+      const source = r._financial_source_scope as LaneBillReadScope | null;
+      delete r._financial_source_scope;
+      const reader = r.source_type === "purchase_booking" || r.source_type === "local_purchase" ? purchaseReader : salesReader;
+      const allowed = !!(source && reader && recordInSessionScope(reader, source));
+      r.payment_details_visible = allowed;
+      if (allowed) return true;
+      for (const key of ["pay_currency", "pay_total", "pay_paid", "pay_outstanding", "payment_status", "payment_condition", "payment_advance_percent", "expense_total"]) {
+        delete r[key];
+      }
+      return false;
+    });
+    const payByBill = await purchasePaymentsForRows(sql, financeRows);
+    for (const r of financeRows) {
       if (r.source_type !== "purchase_booking" && r.source_type !== "local_purchase") continue;
       const key = r.source_type === "purchase_booking" ? `pb:${r.purchase_order_id}` : `lp:${r.local_purchase_id ?? r.source_id}`;
       const p = payByBill.get(key);
