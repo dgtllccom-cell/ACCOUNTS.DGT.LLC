@@ -1,9 +1,10 @@
 /**
  * Full detail of one purchase bill, one loading entry or one stock transfer, shaped from EXISTING rows only.
  * Nothing is invented: a value the database does not hold is returned as null and shown as a dash.
- * Remaining balance = original quantity - transferred quantity - quantity sold straight from the lot (what has not yet left the purchase).
+ * Internal custody transfers are history, not reductions to owned stock.
  */
 
+import { createHash } from "node:crypto";
 import { destinationReference, parseDestination } from "@/lib/loading/entry-model";
 
 export const DASH = "—";
@@ -54,7 +55,14 @@ export type GoodsLine = {
   currency: string;
 };
 
+export type EntryLink = { kind: "loading" | "transfer" | "goods_transfer"; id: string; type?: "local"; billId?: string };
+export type EntryNavigation = { previous: EntryLink | null; next: EntryLink | null };
+export const EMBEDDED_LOADING_ID = /^(?:[0-9a-f-]{36}|lp-load-[0-9a-f]{64})$/i;
+export const RECORD_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export type LaneSummary = {
+  entryType?: "local";
+  entryBillId?: string;
   id: string;
   loadingNo: string;
   loadingDate: string;
@@ -98,9 +106,11 @@ export type SaleSummary = {
   status: string;
   paymentStatus: string;
   deliveryStatus: string;
+  quantityLines?: { unit: string; qty: number | null }[];
 };
 
 export type TransferSummary = {
+  entryKind?: "transfer" | "goods_transfer";
   id: string;
   transferNo: string;
   date: string;
@@ -119,6 +129,8 @@ export type TransferSummary = {
   driverPhone?: string;
   loadingDate?: string;
 };
+
+export type QuantityGroup = { unit: string; original: number | null; loaded: number | null; transferred: number | null; sold: number | null; remaining: number | null };
 
 export type BillDetail = {
   kind: "bill";
@@ -142,7 +154,8 @@ export type BillDetail = {
   loads: LaneSummary[];
   transfers: TransferSummary[];
   sales: SaleSummary[];
-  quantities: { original: number; loaded: number; transferred: number; sold: number; remaining: number };
+  quantities: Omit<QuantityGroup, "unit">;
+  quantityGroups: QuantityGroup[];
 };
 
 export type EntryHistory = { at: string; event: string; from: string; to: string; detail: string; actor: string };
@@ -177,9 +190,21 @@ export type LoadDetail = {
   billType: "booking" | "local" | null;
   billId: string | null;
   history: EntryHistory[];
+  warehouse?: string;
+  actor?: string;
+  navigation?: EntryNavigation;
 };
 
 export type TransferDetail = {
+  journal?: "stock" | "goods";
+  sourceWarehouse?: string;
+  truck?: string;
+  container?: string;
+  driver?: string;
+  driverPhone?: string;
+  bl?: string;
+  actor?: string;
+  navigation?: EntryNavigation;
   kind: "transfer";
   id: string;
   transferNo: string;
@@ -207,17 +232,30 @@ type Row = Record<string, unknown>;
 /** The goods lines of a purchase booking, read from its saved form (form_data.goodsEntries). */
 export function goodsLinesOf(formData: unknown, currency: string): GoodsLine[] {
   const fd = typeof formData === "string" ? safeJson(formData) : formData;
-  const entries = fd && typeof fd === "object" ? ((fd as Row).goodsEntries as Row[] | undefined) ?? [] : [];
+  const entries = rows(objectOf(fd).goodsEntries);
   return entries.map((g) => ({
     goodsName: txt(g.goodsName),
     qty: num(g.qtyNo ?? g.quantity),
-    unit: txt(g.qtyName) === DASH ? "" : txt(g.qtyName),
+    unit: unitOf(g.qtyName ?? g.unit),
     gross: num(g.grossWeight),
     net: num(g.netWeight),
     totalAmount: num(g.totalAmount),
     currency: txt(g.currencyType ?? g.purchaseCurrency ?? currency),
   }));
 }
+
+const objectOf = (v: unknown): Row => {
+  const parsed = typeof v === "string" ? safeJson(v) : v;
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Row : {};
+};
+const rows = (v: unknown): Row[] => Array.isArray(v) ? v.filter((x): x is Row => Boolean(x) && typeof x === "object" && !Array.isArray(x)) : [];
+const unitOf = (v: unknown): string => txt(v) === DASH ? "" : txt(v);
+const key = (v: unknown): string => String(v ?? "").trim().toLowerCase();
+const saleLinks = (r: Row): string[] => {
+  const ids = [r.managedLotId, r.selectedLotId, r.lotPurchaseId].map(key).filter(Boolean);
+  // The legacy picker stores the canonical reference with `@location` appended, not a prefix match.
+  return ids.length ? ids : [r.lotRef, r.stockLotNo, r.lotNo].map((v) => key(v).split("@", 1)[0].trim()).filter(Boolean);
+};
 
 function safeJson(s: string): unknown {
   try {
@@ -261,7 +299,7 @@ export function laneSummaryOf(r: Row): LaneSummary {
  * local_purchases.loading_details.entries (not into purchase_lane_loads). Shape them as lane summaries.
  * Older rows hold loading_details as a JSON string, so both forms are read.
  */
-export function localLoadingEntriesOf(loadingDetails: unknown, fallbackGoods: string, fallbackUnit: string): LaneSummary[] {
+export function localLoadingEntriesOf(loadingDetails: unknown, fallbackGoods: string, fallbackUnit: string, billId?: string): LaneSummary[] {
   let ld: unknown = loadingDetails;
   if (typeof ld === "string") {
     try { ld = JSON.parse(ld); } catch { ld = null; }
@@ -270,11 +308,16 @@ export function localLoadingEntriesOf(loadingDetails: unknown, fallbackGoods: st
   return entries
     .filter((e) => e && typeof e === "object" && (num(e.loadedQuantity) ?? 0) > 0)
     .map((e, i) => {
+      const savedId = String(e.id ?? "");
+      // A lookup token for older embedded rows, not a new DB identity. Bind it to the exact
+      // saved entry and its order; stale anonymous URLs fail closed if edited or reordered.
+      const id = RECORD_UUID.test(savedId) || !billId ? savedId || `entry-${i + 1}`
+        : `lp-load-${createHash("sha256").update(JSON.stringify([billId, i, e])).digest("hex")}`;
       // A new entry stores a destination OBJECT (warehouse / shift / export); an old one a plain string.
       const dest = parseDestination(e.destination);
       const legacyDest = typeof e.destination === "string" && !dest ? e.destination : undefined;
       return {
-        id: String(e.id ?? `entry-${i + 1}`),
+        id,
         loadingNo: txt(e.loadingNumber ?? (e.entryNo ? `#${e.entryNo}` : null)),
         loadingDate: day(e.loadingDate ?? e.createdAt),
         goodsName: txt(e.goodsName ?? fallbackGoods),
@@ -290,7 +333,9 @@ export function localLoadingEntriesOf(loadingDetails: unknown, fallbackGoods: st
         receivingPort: txt(dest ? destinationReference(dest) || dest.warehouse?.name : legacyDest ?? e.warehouseName),
         status: txt(e.status ?? "loaded"),
         disposition: txt(e.transportDetails ?? e.remarks),
-        linkable: false,
+        linkable: Boolean(billId),
+        entryType: "local",
+        entryBillId: billId,
         driverPhone: txt(e.driverPhone ?? e.driverMobile),
         containerType: txt(e.containerType),
         transportMode: txt(e.transportDetails ?? e.shipmentType),
@@ -303,43 +348,99 @@ export function localLoadingEntriesOf(loadingDetails: unknown, fallbackGoods: st
     });
 }
 
-/** One sales order that sold goods of this bill (linked through its lot / purchase reference). */
-export function saleSummaryOf(r: Row, billId: string, lotRefs: string[]): SaleSummary {
-  const fd = r.form_data && typeof r.form_data === "object" ? (r.form_data as Row) : {};
-  const lines = Array.isArray(fd.goodsEntries) ? (fd.goodsEntries as Row[]) : [];
-  const form = (fd.form as Row | undefined) ?? {};
-  const wholeOrder = String(form.lotPurchaseId ?? "") === billId || String(r.purchase_order_id ?? "") === billId;
-  // Only the lines that came from this bill's lot(s) when the order mixes lots; the whole order when it names the bill.
-  const mine = wholeOrder
-    ? lines
-    : lines.filter((l) => lotRefs.some((ref) => ref && String(l.lotNo ?? l.itemId ?? "").startsWith(ref)));
-  const pick = mine.length ? mine : lines;
-  const sum = (k: string) => pick.reduce((a, l) => a + (num(l[k]) ?? 0), 0);
-  const qty = pick.length ? sum("quantity") || sum("qtyNo") : num(r.quantity);
+/** The same loading can appear as a booking record and an exactly linked lane projection. */
+export function normalizeBookingLoad(r: Row): Row {
+  const payload = objectOf(r.report_payload);
+  const goods = rows(payload.goodsEntries);
+  const units = new Set(goods.map((g) => key(g.quantityName ?? g.qtyName ?? g.unit)));
+  const recordedUnit = unitOf(r.unit ?? payload.quantityName ?? payload.qtyName ?? payload.unit);
+  const unit = units.size === 1 && !units.has("")
+    ? recordedUnit || unitOf(goods[0]?.quantityName ?? goods[0]?.qtyName ?? goods[0]?.unit)
+    : units.size > 1 ? "" : recordedUnit;
+  return {
+    ...r,
+    loading_date: r.loaded_at ?? r.created_at,
+    goods_name: goods.map((g) => g.goodsName).filter(Boolean).join(", ") || payload.goodsName,
+    loaded_quantity: r.loaded_quantity ?? payload.loadedQuantity ?? payload.loadingQuantity,
+    unit,
+    gross_weight: r.gross_weight ?? payload.grossWeight,
+    net_weight: r.net_weight ?? payload.netWeight,
+    tare_weight: r.tare_weight ?? payload.tareWeight,
+    truck_number: r.vehicle_no ?? payload.truckNo,
+    driver_phone: r.driver_mobile ?? payload.driverPhone,
+    driver_name: r.driver_name ?? payload.driverName,
+    bl_number: r.bl_number ?? payload.blNumber ?? payload.blNo,
+    origin_text: r.loading_location,
+    destination_text: r.receiving_location,
+    lane_status: r.loading_status,
+    disposition_note: r.remarks,
+    purchase_ref_no: r.purchase_order_no,
+  };
+}
+
+export function mergeBillLoads(lanes: Row[], bookingLoads: Row[]): Row[] {
+  const laneSourceIds = new Set(lanes.filter((row) => row.source_type === "purchase_booking").map((row) => String(row.source_id ?? "")));
+  return [...lanes, ...bookingLoads.filter((row) => !laneSourceIds.has(String(row.id))).map(normalizeBookingLoad)];
+}
+
+export function embeddedLoadDetail(load: LaneSummary, purchaseNo: string): LoadDetail {
+  return {
+    kind: "loading", id: load.id, purchaseNo, loadingNo: load.loadingNo, loadingDate: load.loadingDate,
+    goodsName: load.goodsName, qty: load.qty, unit: load.unit, gross: load.gross, net: load.net,
+    tare: load.tare ?? null, container: load.container, containerType: load.containerType ?? DASH,
+    seal: DASH, truck: load.truck, driver: load.driver, driverPhone: load.driverPhone ?? DASH, bl: load.bl,
+    transport: load.transportMode ?? DASH, loadingPort: load.loadingPort, receivingPort: load.receivingPort,
+    status: load.status, disposition: load.disposition, dispositionAt: DASH, dispositionNote: load.remarks ?? DASH,
+    stockInLane: null, warehouse: load.warehouse, actor: load.responsible,
+    billType: "local", billId: load.entryBillId ?? null, history: [],
+  };
+}
+
+/** Scope is enforced in the route. Associate only exact stored bill/lot IDs or exact canonical lot refs. */
+export function saleSummaryOf(r: Row, billId: string, lotRefs: string[]): SaleSummary | null {
+  const fd = objectOf(r.form_data);
+  const lines = rows(fd.goodsEntries);
+  const form = objectOf(fd.form);
+  const identities = new Set([billId, ...lotRefs].map(key));
+  const headerLinks = [...saleLinks(form), key(r.purchase_order_id)].filter(Boolean);
+  const headerMatch = headerLinks.some((v) => identities.has(v));
+  const hasLineLinks = lines.some((line) => saleLinks(line).length);
+  const pick = lines.filter((line) => {
+    const links = saleLinks(line);
+    return links.length ? links.some((v) => identities.has(v)) : headerMatch && !hasLineLinks;
+  });
+  if (!pick.length && (lines.length || !headerMatch) && r.linked_by_transfer !== true) return null;
+  const wholeOrder = headerMatch && pick.length === lines.length;
+  const unitSet = new Set(pick.map((l) => key(l.qtyName ?? l.unit)));
+  const quantityLines = pick.map((l) => ({ unit: unitOf(l.qtyName ?? l.unit), qty: num(l.qtyNo ?? l.quantity) }));
+  const sum = (values: (number | null)[]) => values.length && values.every((v) => v !== null)
+    ? values.reduce<number>((a, v) => a + (v ?? 0), 0) : null;
   return {
     id: String(r.id ?? ""),
     saleNo: txt(r.sales_order_no ?? r.entry_serial),
     date: day(r.order_date ?? r.created_at),
     customer: txt(r.customer_name),
-    goodsName: txt(pick.map((l) => l.goodsName ?? l.productName).filter(Boolean).join(", ") || null),
-    qty,
-    unit: txt(pick[0]?.qtyName ?? pick[0]?.unit) === DASH ? "" : txt(pick[0]?.qtyName ?? pick[0]?.unit),
-    net: pick.length ? sum("netWeight") : num(r.total_weight),
-    amount: pick.length && !wholeOrder ? sum("finalAmount") : num(r.order_total),
+    goodsName: txt(pick.map((l) => l.goodsName ?? l.productName).filter(Boolean).join(", ")),
+    qty: pick.length && unitSet.size === 1 ? sum(quantityLines.map((l) => l.qty)) : lines.length || !wholeOrder ? null : num(r.quantity),
+    unit: unitSet.size === 1 ? unitOf(pick[0]?.qtyName ?? pick[0]?.unit) : "",
+    net: pick.length ? sum(pick.map((l) => num(l.netWeight))) : wholeOrder ? num(r.total_weight) : null,
+    amount: wholeOrder ? num(r.order_total) : sum(pick.map((l) => num(l.finalAmount))),
     currency: txt(r.currency_code),
     status: txt(r.sales_status),
     paymentStatus: txt(r.payment_status),
     deliveryStatus: txt(r.delivery_status),
+    quantityLines,
   };
 }
 
 export function transferSummaryOf(r: Row, warehouse: string, load?: LaneSummary): TransferSummary {
   return {
+    entryKind: r.journal === "goods" ? "goods_transfer" : "transfer",
     loadingNo: load?.loadingNo ?? DASH,
-    truck: load?.truck ?? DASH,
-    container: load?.container ?? DASH,
-    driver: load?.driver ?? DASH,
-    driverPhone: load?.driverPhone ?? DASH,
+    truck: r.truck_number != null ? txt(r.truck_number) : load?.truck ?? DASH,
+    container: r.container_number != null ? txt(r.container_number) : load?.container ?? DASH,
+    driver: r.driver_name != null ? txt(r.driver_name) : load?.driver ?? DASH,
+    driverPhone: r.driver_phone != null ? txt(r.driver_phone) : load?.driverPhone ?? DASH,
     loadingDate: load?.loadingDate ?? DASH,
     id: String(r.id ?? ""),
     transferNo: txt(r.transfer_no),
@@ -354,6 +455,21 @@ export function transferSummaryOf(r: Row, warehouse: string, load?: LaneSummary)
   };
 }
 
+function localGoodsLinesOf(bill: Row, currency: string): GoodsLine[] {
+  const stored = typeof bill.line_items === "string" ? safeJson(bill.line_items) : bill.line_items;
+  const lines = rows(stored);
+  if (lines.length) return lines.map((g) => ({
+    goodsName: txt(g.goodsName ?? bill.goods_name), qty: num(g.numbers ?? g.quantityCount ?? g.qty),
+    unit: unitOf(g.quantityName ?? bill.quantity_name), gross: num(g.totalGrossWeight), net: num(g.netWeight),
+    totalAmount: num(g.totalAmount ?? g.purchaseCost), currency,
+  }));
+  return [{
+    goodsName: txt(bill.goods_name), qty: (num(bill.numbers) ?? 0) > 0 ? num(bill.numbers) : num(bill.quantity_kgs),
+    unit: unitOf(bill.quantity_name), gross: num(bill.total_gross_weight), net: num(bill.net_weight),
+    totalAmount: num(bill.purchase_cost), currency,
+  }];
+}
+
 export function billDetailOf(
   billType: "booking" | "local",
   bill: Row,
@@ -361,32 +477,30 @@ export function billDetailOf(
   transfers: Row[],
   warehouseNames: Map<string, string>,
   sales: Row[] = [],
-  lotRefs: string[] = []
+  lotRefs: string[] = [],
+  lotBalances: Row[] = [],
+  canSeeSales = true
 ): BillDetail {
   const form = bill.form_data && typeof bill.form_data === "object" ? ((bill.form_data as Row).form as Row | undefined) ?? {} : {};
   const isBooking = billType === "booking";
   const currency = txt(isBooking ? bill.purchase_currency ?? bill.currency_code : bill.purchase_currency);
-  const goods = isBooking
-    ? goodsLinesOf(bill.form_data, currency)
-    : [{ goodsName: txt(bill.goods_name), qty: num(bill.quantity_kgs), unit: txt(bill.quantity_name) === DASH ? "" : txt(bill.quantity_name), gross: num(bill.total_gross_weight), net: num(bill.net_weight), totalAmount: num(bill.purchase_cost), currency }];
-  const original = goods.reduce((s, g) => s + (g.qty ?? 0), 0);
+  const goods = isBooking ? goodsLinesOf(bill.form_data, currency) : localGoodsLinesOf(bill, currency);
   const laneLoads = loads.map(laneSummaryOf);
-  // A Local Purchase records its loading on the bill itself; show those entries too (a bill never has both for the same load).
-  const billLoads = isBooking ? [] : localLoadingEntriesOf(bill.loading_details, String(bill.goods_name ?? ""), String(bill.quantity_name ?? ""));
-  const allLoads = [...laneLoads, ...billLoads];
-  const loaded = allLoads.reduce((s, l) => s + (l.qty ?? 0), 0);
-  // The truck / container that brought a transfer into the warehouse: its own loading row, else the bill's only loading.
+  const billLoads = isBooking ? [] : localLoadingEntriesOf(bill.loading_details, String(bill.goods_name ?? ""), String(bill.quantity_name ?? ""), String(bill.id ?? ""));
+  const represented = new Set(loads.map((row) => String(row.source_id ?? "")));
+  const allLoads = [...laneLoads, ...billLoads.filter((row) => !represented.has(row.id))]
+    .sort((a, b) => a.loadingDate.localeCompare(b.loadingDate) || a.loadingNo.localeCompare(b.loadingNo) || a.id.localeCompare(b.id));
   const loadFor = (t: Row): LaneSummary | undefined => {
-    const byId = t.loading_record_id ? allLoads.find((l) => l.id === String(t.loading_record_id)) : undefined;
-    return byId ?? (allLoads.length === 1 ? allLoads[0] : undefined);
+    const loadingId = String(t.loading_record_id ?? "");
+    if (!loadingId) return undefined;
+    const laneId = loads.find((row) => String(row.source_id ?? "") === loadingId)?.id;
+    return allLoads.find((l) => l.id === loadingId || l.id === laneId);
   };
-  const transferred = transfers.reduce((s, t) => s + (num(t.quantity) ?? 0), 0);
-  const saleRows = sales.map((r) => saleSummaryOf(r, String(bill.id ?? ""), lotRefs));
-  const liveSales = saleRows.filter((x) => !/cancel|void|reject/i.test(x.status));
-  const sold = liveSales.reduce((s, x) => s + (x.qty ?? 0), 0);
-  // A sale delivered through a stock transfer is already in "transferred"; count only the sales sold straight from the lot.
-  const viaTransfer = new Set(transfers.map((t) => String(t.sales_order_no ?? t.reference_no ?? "")).filter(Boolean));
-  const soldDirect = liveSales.filter((x) => !viaTransfer.has(x.saleNo)).reduce((s, x) => s + (x.qty ?? 0), 0);
+  const saleRows = sales.map((r) => saleSummaryOf(r, String(bill.id ?? ""), lotRefs)).filter((r): r is SaleSummary => r !== null);
+  const transferRows = transfers.map((t) => transferSummaryOf(t, String(t.warehouse_label ?? warehouseNames.get(String(t.warehouse_id ?? "")) ?? ""), loadFor(t)))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.transferNo.localeCompare(b.transferNo) || a.id.localeCompare(b.id));
+  const quantityGroups = billQuantityGroups(goods, allLoads, transferRows, lotBalances, canSeeSales);
+  const empty = { original: null, loaded: null, transferred: null, sold: null, remaining: null };
   return {
     kind: "bill",
     billType,
@@ -407,10 +521,49 @@ export function billDetailOf(
     paymentStatus: txt(bill.payment_status),
     goods,
     loads: allLoads,
-    transfers: transfers.map((t) => transferSummaryOf(t, warehouseNames.get(String(t.warehouse_id ?? "")) ?? "", loadFor(t))),
+    transfers: transferRows,
     sales: saleRows,
-    quantities: { original, loaded, transferred, sold, remaining: original - transferred - soldDirect },
+    quantities: quantityGroups.length === 1 ? quantityGroups[0] : empty,
+    quantityGroups,
   };
+}
+
+/** Transfer rows are event history, not additional stock. The current transferred quantity and
+ * remainder come only from conserved stock slots, or stay unknown without canonical proof. */
+export function billQuantityGroups(goods: GoodsLine[], loads: LaneSummary[], transfers: TransferSummary[], balances: Row[], canSeeSales = true): QuantityGroup[] {
+  const count = (items: { unit: string; qty: number | null }[], unit: string) => {
+    if (items.some((x) => x.qty !== 0 && !x.unit && unit)) return null;
+    const matching = items.filter((x) => key(x.unit) === key(unit));
+    return matching.some((x) => x.qty === null) ? null : matching.reduce((n, x) => n + (x.qty ?? 0), 0);
+  };
+  const liveLoads = loads.filter((x) => !/draft|pending|cancel|void|reject/i.test(x.status));
+  const liveTransfers = transfers.filter((x) => !/draft|pending|cancel|void|reject|revers|returned/i.test(x.status));
+  const units = new Map<string, string>();
+  for (const x of [...goods, ...liveLoads, ...liveTransfers]) {
+    if (x.unit || !units.size) units.set(key(x.unit), x.unit);
+  }
+  if (units.size > 1 && !goods.some((x) => !x.unit)) units.delete("");
+  return [...units.values()].map((unit) => {
+    const original = count(goods, unit);
+    const lotRows = balances.filter((b) => key(b.unit_name) === key(unit));
+    const all = lotRows.reduce((n, b) => n + (num(b.original) ?? 0), 0);
+    const complete = original !== null && lotRows.length > 0 && Math.abs(original - all) < 0.0001
+      && lotRows.every((b) => Math.abs((num(b.original) ?? 0) - (num(b.total) ?? 0)) < 0.0001);
+    return {
+      unit, original,
+      loaded: count(liveLoads, unit),
+      transferred: complete && lotRows.every((b) => num(b.transferred) !== null)
+        ? lotRows.reduce((n, b) => n + (num(b.transferred) ?? 0), 0)
+        : count(liveTransfers, unit) === 0 ? 0 : null,
+      sold: complete && canSeeSales ? lotRows.reduce((n, b) => n + (num(b.sold) ?? 0), 0) : null,
+      remaining: complete ? lotRows.reduce((n, b) => n + (num(b.remaining) ?? 0), 0) : null,
+    };
+  });
+}
+
+export function entryNavigation<T extends EntryLink>(entries: T[], kind: EntryLink["kind"], id: string): EntryNavigation {
+  const at = entries.findIndex((entry) => entry.kind === kind && entry.id === id);
+  return { previous: at > 0 ? entries[at - 1] : null, next: at >= 0 ? entries[at + 1] ?? null : null };
 }
 
 export function loadDetailOf(lane: Row, events: Row[]): LoadDetail {
@@ -444,6 +597,8 @@ export function loadDetailOf(lane: Row, events: Row[]): LoadDetail {
     stockInLane: num(lane.lane_stock_qty),
     billType: lane.purchase_order_id ? "booking" : lane.local_purchase_id ? "local" : null,
     billId: lane.purchase_order_id ? String(lane.purchase_order_id) : lane.local_purchase_id ? String(lane.local_purchase_id) : null,
+    warehouse: s.warehouse,
+    actor: s.responsible,
     history: events.map((e) => ({
       at: stamp(e.created_at),
       event: txt(e.event_type),
@@ -455,10 +610,14 @@ export function loadDetailOf(lane: Row, events: Row[]): LoadDetail {
   };
 }
 
-export function transferDetailOf(t: Row, warehouse: string, billType: "booking" | "local" | null, billId: string | null, purchaseNo: string): TransferDetail {
-  const s = transferSummaryOf(t, warehouse);
+export function transferDetailOf(t: Row, warehouse: string, billType: "booking" | "local" | null, billId: string | null, purchaseNo: string, load?: LaneSummary): TransferDetail {
+  const s = transferSummaryOf(t, warehouse, load);
   return {
     kind: "transfer",
+    journal: t.journal === "goods" ? "goods" : "stock",
+    sourceWarehouse: txt(t.source_warehouse_label),
+    truck: s.truck, container: s.container, driver: s.driver, driverPhone: s.driverPhone,
+    bl: txt(t.bl_number ?? load?.bl), actor: txt(t.actor_name),
     id: s.id,
     transferNo: s.transferNo,
     date: s.date,
@@ -471,7 +630,7 @@ export function transferDetailOf(t: Row, warehouse: string, billType: "booking" 
     reference: s.reference,
     remarks: txt(t.remarks),
     confirmedAt: stamp(t.confirmed_at),
-    issuedAt: stamp(t.issued_at),
+    issuedAt: stamp(t.issued_at ?? (t.journal === "goods" && t.status === "completed" ? t.completed_at : null)),
     reversedAt: stamp(t.reversed_at),
     customer: txt(t.customer_name),
     salesOrderNo: txt(t.sales_order_no),

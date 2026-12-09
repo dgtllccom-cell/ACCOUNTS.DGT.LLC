@@ -1,126 +1,232 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest } from "next/server";
+import type postgres from "postgres";
 import { apiError, apiOk, handleApiError } from "@/lib/api/response";
-import { authorizeApiScope, recordInSessionScope } from "@/lib/api/scope-middleware";
+import { authorizeApiScope, sessionSqlScope, sqlScopeCondition, type SqlScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
-import { getRequestLanguage } from "@/lib/i18n/server";
-import { billDetailOf, loadDetailOf, transferDetailOf } from "@/lib/stock/register-detail";
+import { ErpPermissionError } from "@/lib/permissions/middleware";
+import { billDetailOf, embeddedLoadDetail, entryNavigation, laneSummaryOf, loadDetailOf, localLoadingEntriesOf,
+  EMBEDDED_LOADING_ID, mergeBillLoads, normalizeBookingLoad, RECORD_UUID, transferDetailOf, type EntryLink } from "@/lib/stock/register-detail";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Sql = ReturnType<typeof postgres>;
+type BillType = "booking" | "local";
 
-/**
- * GET /api/erp/stock/warehouse-register/detail?kind=bill&type=booking|local&id=  -> one purchase bill with all its entries
- * GET /api/erp/stock/warehouse-register/detail?kind=loading&id=                  -> one loading entry with its history
- * GET /api/erp/stock/warehouse-register/detail?kind=transfer&id=                 -> one stock transfer
- * Reads the existing purchase, lane, transfer and event tables only. Writes nothing. Out-of-scope records return NOT_FOUND.
- */
+async function readBill(sql: Sql, scope: SqlScope, type: BillType, id: string) {
+  const selectScope = sql`c.name as country_name,
+      nullif(concat_ws(' / ', nullif(cb.name, ''), nullif(coalesce(cib.name, cib.city_name), '')), '') as branch_label`;
+  const [bill] = type === "booking"
+    ? await sql`select b.*, ${selectScope}
+      from public.purchase_orders b
+      left join public.countries c on c.id = b.country_id
+      left join public.country_branches cb on cb.id = b.country_branch_id
+      left join public.city_branches cib on cib.id = b.city_branch_id
+      where b.id = ${id} and b.deleted_at is null and ${sqlScopeCondition(sql, scope, "b")}`
+    : await sql`select b.*, ${selectScope}
+      from public.local_purchases b
+      left join public.countries c on c.id = b.country_id
+      left join public.country_branches cb on cb.id = b.country_branch_id
+      left join public.city_branches cib on cib.id = b.city_branch_id
+      where b.id = ${id} and b.deleted_at is null and ${sqlScopeCondition(sql, scope, "b")}`;
+  return bill;
+}
+
+async function readLoads(sql: Sql, scope: SqlScope, type: BillType, billId: string) {
+  const laneBill = type === "booking" ? sql`l.purchase_order_id = ${billId}` : sql`l.local_purchase_id = ${billId}`;
+  const lanes = await sql`select l.* from public.purchase_lane_loads l where ${laneBill}
+    and l.deleted_at is null and ${sqlScopeCondition(sql, scope, "l")}`;
+  const records = type === "booking" ? await sql`select r.* from public.purchase_loading_records r
+    where r.purchase_order_id = ${billId} and r.deleted_at is null and ${sqlScopeCondition(sql, scope, "r")}` : [];
+  return mergeBillLoads(lanes, records);
+}
+
+async function readTransfers(sql: Sql, scope: SqlScope, type: BillType, billId: string, hasGoods: boolean) {
+  const bill = type === "booking" ? sql`t.purchase_order_id = ${billId}` : sql`t.local_purchase_id = ${billId}`;
+  const stock = await sql`select t.*, w.warehouse_name as warehouse_label, sw.warehouse_name as source_warehouse_label, actor.full_name as actor_name
+    from public.journal_stock_transfers t left join public.warehouses w on w.id = t.warehouse_id
+    left join public.warehouses sw on sw.id = t.source_warehouse_id
+    left join public.profiles actor on actor.id = t.created_by
+    where ${bill} and t.deleted_at is null and ${sqlScopeCondition(sql, scope, "t")}`;
+  const goods = type === "local" && hasGoods ? await sql`
+    select t.id, t.transfer_no, t.local_purchase_id, t.qty as quantity, t.status, t.created_at as transfer_date, t.completed_at,
+           t.dest_warehouse_id as warehouse_id, p.unit_name as unit, p.goods_name, p.lot_ref as reference_no,
+           case when t.transport->>'flow' = 'export' then 'export' else t.purpose end as destination_type,
+           t.notes as remarks, t.sales_order_id, t.provider_name as customer_name, 'goods' as journal,
+           w.warehouse_name as warehouse_label, coalesce(sw.warehouse_name, nullif(t.source_location_label,'')) as source_warehouse_label,
+           coalesce(t.transport->>'truckNo', t.transport->>'truckNumber', t.transport->>'vehicleNo') as truck_number,
+           coalesce(t.transport->>'containerNo', t.transport->>'containerNumber') as container_number,
+           t.transport->>'driverName' as driver_name,
+           coalesce(t.transport->>'driverPhone', t.transport->>'driverMobile') as driver_phone,
+           coalesce(t.transport->>'blNo', t.transport->>'blNumber') as bl_number, actor.full_name as actor_name
+    from public.goods_transfers t
+    join public.purchase_lots p on p.id = t.lot_id and p.local_purchase_id = t.local_purchase_id
+    left join public.warehouses w on w.id = t.dest_warehouse_id
+    left join public.warehouses sw on sw.id = t.source_warehouse_id
+    left join public.profiles actor on actor.id = t.created_by
+    where t.local_purchase_id = ${billId} and ${sqlScopeCondition(sql, scope, "p")}
+  ` : [];
+  return [...stock, ...goods];
+}
+
+function ordered<T extends EntryLink & { date: string }>(entries: T[]): EntryLink[] {
+  return entries.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id))
+    .map(({ date: _date, ...link }) => link);
+}
+
+const hasCanonicalGoods = async (sql: Sql) => (await sql`select to_regclass('public.goods_transfers') is not null as installed`)[0]?.installed === true;
+
+async function readBillSales(sql: Sql, scope: SqlScope, billId: string, lotTokens: string[], transferSaleIds: string[]) {
+  const keys = ["managedLotId", "selectedLotId", "lotPurchaseId", "lotRef", "stockLotNo", "lotNo"];
+  const tokens = [billId, ...lotTokens].map((v) => v.trim().toLowerCase());
+  return sql`
+    select s.id, s.sales_order_no, s.entry_serial, s.order_date, s.created_at, s.customer_name, s.quantity, s.total_weight,
+           s.order_total, s.currency_code, s.sales_status, s.payment_status, s.delivery_status, s.purchase_order_id, s.form_data,
+           s.id::text = any(${transferSaleIds}::text[]) as linked_by_transfer
+    from public.sales_orders s
+    where s.deleted_at is null and ${sqlScopeCondition(sql, scope, "s")}
+      and (
+        s.purchase_order_id = ${billId}::uuid or s.id::text = any(${transferSaleIds}::text[])
+        or exists (select 1 from unnest(${keys}::text[]) as k(name)
+          where lower(btrim(split_part(s.form_data->'form'->>k.name, '@', 1))) = any(${tokens}::text[]))
+        or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(s.form_data->'goodsEntries') = 'array'
+                  then s.form_data->'goodsEntries' else '[]'::jsonb end) as l(data)
+          cross join unnest(${keys}::text[]) as k(name) where lower(btrim(split_part(l.data->>k.name, '@', 1))) = any(${tokens}::text[]))
+      )
+    order by s.order_date nulls last, s.created_at, s.id`;
+}
+
+/** Read only. Authorize the purchase first; any related row carrying its own scope is intersected with it. */
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireErpSession();
-    authorizeApiScope(session, { resource: "purchases", action: "read", countryId: null, countryBranchId: null, cityBranchId: null });
-    void (await getRequestLanguage(request.nextUrl.searchParams.get("lang")));
+    const auth = await requireErpSession();
+    const session = { ...auth };
+    authorizeApiScope(session, { resource: "purchases", action: "read" });
+    const scope = sessionSqlScope(session);
     const sp = request.nextUrl.searchParams;
     const kind = sp.get("kind");
     const id = sp.get("id") ?? "";
-    if (!UUID.test(id)) return apiError("INVALID_ID", "A valid record id is required", 400);
+    const type = sp.get("type") === "local" ? "local" : "booking";
+    const embeddedBillId = kind === "loading" && type === "local" ? sp.get("billId") ?? "" : "";
+    if (embeddedBillId ? !RECORD_UUID.test(embeddedBillId) || !EMBEDDED_LOADING_ID.test(id) : !RECORD_UUID.test(id)) {
+      return apiError("INVALID_ID", "A valid record id is required", 400);
+    }
 
     if (kind === "bill") {
-      const type = sp.get("type") === "local" ? "local" : "booking";
-      const data = await withLocalPg(async (sql) => {
-        const [bill] = type === "booking"
-          ? await sql`select o.id, o.purchase_order_no, o.created_at, o.purchase_currency, o.currency_code, o.exchange_rate, o.order_total,
-                             o.status, o.payment_status, o.form_data, o.country_id, o.country_branch_id, o.city_branch_id,
-                             coalesce(c.name, '') as country_name,
-                             nullif(concat_ws(' / ', nullif(cb.name, ''), nullif(coalesce(cib.name, cib.city_name), '')), '') as branch_label
-                      from public.purchase_orders o
-                      left join public.countries c on c.id = o.country_id
-                      left join public.country_branches cb on cb.id = o.country_branch_id
-                      left join public.city_branches cib on cib.id = o.city_branch_id
-                      where o.id = ${id} and o.deleted_at is null`
-          : await sql`select lp.id, lp.journal_serial_no, lp.manual_bill_no, lp.supplier_name, lp.purchase_account_no, lp.sales_account_no, lp.goods_name,
-                             lp.quantity_name, lp.quantity_kgs, lp.total_gross_weight, lp.net_weight, lp.purchase_cost, lp.final_cost,
-                             lp.purchase_currency, lp.exchange_rate, lp.status, lp.payment_mode, lp.created_at, lp.loading_details,
-                             lp.country_id, lp.country_branch_id, lp.city_branch_id,
-                             coalesce(c.name, '') as country_name,
-                             nullif(concat_ws(' / ', nullif(cb.name, ''), nullif(coalesce(cib.name, cib.city_name), '')), '') as branch_label
-                      from public.local_purchases lp
-                      left join public.countries c on c.id = lp.country_id
-                      left join public.country_branches cb on cb.id = lp.country_branch_id
-                      left join public.city_branches cib on cib.id = lp.city_branch_id
-                      where lp.id = ${id} and lp.deleted_at is null`;
-        if (!bill) return null;
-        const loads = type === "booking"
-          ? await sql`select * from public.purchase_lane_loads where purchase_order_id = ${id} and deleted_at is null order by loading_date nulls last, loading_record_no nulls last`
-          : await sql`select * from public.purchase_lane_loads where local_purchase_id = ${id} and deleted_at is null order by loading_date nulls last, loading_record_no nulls last`;
-        const transfers = type === "booking"
-          ? await sql`select t.*, w.warehouse_name as warehouse_label from public.journal_stock_transfers t left join public.warehouses w on w.id = t.warehouse_id where t.purchase_order_id = ${id} and t.deleted_at is null order by t.transfer_date nulls last`
-          : await sql`select t.*, w.warehouse_name as warehouse_label from public.journal_stock_transfers t left join public.warehouses w on w.id = t.warehouse_id where t.local_purchase_id = ${id} and t.deleted_at is null order by t.transfer_date nulls last`;
-        // Sales that sold this bill's goods: the sales form names the bill (lotPurchaseId / purchase_order_id)
-        // or sells from one of the bill's lots (lotRef). Read-only; deleted orders are left out.
-        const lots = type === "local"
-          ? await sql`select lot_ref from public.purchase_lots where local_purchase_id = ${id} and lot_ref is not null`.catch(() => [] as any[])
-          : [];
-        const lotRefs = (lots as Array<{ lot_ref: string | null }>).map((l) => String(l.lot_ref || "")).filter(Boolean);
-        const sales = await sql`
-          select s.id, s.sales_order_no, s.entry_serial, s.order_date, s.created_at, s.customer_name, s.quantity, s.total_weight,
-                 s.order_total, s.currency_code, s.sales_status, s.payment_status, s.delivery_status, s.purchase_order_id, s.form_data
-          from public.sales_orders s
-          where s.deleted_at is null
-            and (
-              s.form_data->'form'->>'lotPurchaseId' = ${id}
-              ${type === "booking" ? sql`or s.purchase_order_id = ${id}::uuid` : sql``}
-              ${lotRefs.length ? sql`or s.form_data->'form'->>'lotRef' = any(${lotRefs})` : sql``}
-            )
-          order by s.order_date nulls last, s.created_at`.catch(() => [] as any[]);
-        return { bill, loads, transfers, sales, lotRefs };
-      });
-      if (!data) return apiError("NOT_FOUND", "Purchase record not found", 404);
-      if (!recordInSessionScope(session, data.bill as never)) return apiError("NOT_FOUND", "Purchase record not found", 404);
-      const warehouseNames = new Map<string, string>();
-      for (const t of data.transfers as Record<string, unknown>[]) {
-        if (t.warehouse_id && t.warehouse_label) warehouseNames.set(String(t.warehouse_id), String(t.warehouse_label));
+      let salesScope: SqlScope = { kind: "none" };
+      try {
+        const salesSession = { ...auth };
+        authorizeApiScope(salesSession, { resource: "sales", action: "read" });
+        salesScope = sessionSqlScope(salesSession);
+      } catch (error) {
+        if (!(error instanceof ErpPermissionError)) throw error;
       }
-      const detail = billDetailOf(type, data.bill as Record<string, unknown>, data.loads as Record<string, unknown>[], data.transfers as Record<string, unknown>[], warehouseNames, data.sales as Record<string, unknown>[], data.lotRefs);
-      return apiOk({ detail });
+      const detail = await withLocalPg(async (sql) => {
+        const bill = await readBill(sql, scope, type, id);
+        if (!bill) return null;
+        const hasGoods = type === "local" && await hasCanonicalGoods(sql);
+        const [loads, transfers, lots] = await Promise.all([
+          readLoads(sql, scope, type, id),
+          readTransfers(sql, scope, type, id, hasGoods),
+          hasGoods ? sql`
+            select p.id, p.lot_ref, p.unit_name, p.qty_purchased as original, sum(ls.qty) as total,
+                   coalesce(sum(ls.qty) filter (where ls.state in ('available','reserved','loading','in_transit')), 0) as remaining,
+                   coalesce(sum(ls.qty) filter (where ls.state = 'sold'), 0) as sold,
+                   coalesce(sum(ls.qty) filter (where
+                     (ls.warehouse_id is not null and ls.state in ('available','reserved','loading'))
+                     or (ls.state = 'in_transit' and exists (
+                       select 1 from public.goods_transfers t where t.id = ls.reference_id and t.lot_id = p.id
+                     ))
+                   ), 0) as transferred
+            from public.purchase_lots p left join public.lot_stock ls on ls.lot_id = p.id
+            where p.local_purchase_id = ${id} and ${sqlScopeCondition(sql, scope, "p")}
+            group by p.id` : [],
+        ]);
+        const tokens = lots.flatMap((l) => [String(l.id), String(l.lot_ref)]);
+        const transferSaleIds = transfers.map((row) => String(row.sales_order_id ?? "")).filter((v) => RECORD_UUID.test(v));
+        const sales = salesScope.kind !== "none" ? await readBillSales(sql, salesScope, id, tokens, transferSaleIds) : [];
+        return billDetailOf(type, bill, loads, transfers, new Map(), sales, tokens, lots, salesScope.kind !== "none");
+      });
+      return detail ? apiOk({ detail }) : apiError("NOT_FOUND", "Purchase record not found", 404);
     }
 
     if (kind === "loading") {
-      const data = await withLocalPg(async (sql) => {
-        const [lane] = await sql`select * from public.purchase_lane_loads where id = ${id} and deleted_at is null`;
-        if (!lane) return null;
-        const events = await sql`select * from public.purchase_lane_events where lane_load_id = ${id} order by created_at`;
-        return { lane, events };
+      const detail = await withLocalPg(async (sql) => {
+        if (embeddedBillId) {
+          const bill = await readBill(sql, scope, "local", embeddedBillId);
+          if (!bill) return null;
+          const embedded = localLoadingEntriesOf(bill.loading_details, String(bill.goods_name ?? ""), String(bill.quantity_name ?? ""), embeddedBillId);
+          const match = embedded.filter((row) => row.linkable && row.id === id);
+          if (match.length !== 1) return null;
+          const detail = embeddedLoadDetail(match[0], String(bill.journal_serial_no ?? bill.manual_bill_no ?? ""));
+          const lanes = (await readLoads(sql, scope, "local", embeddedBillId)).map(laneSummaryOf);
+          const entries = ordered([
+            ...lanes.map((row) => ({ kind: "loading" as const, id: row.id, date: row.loadingDate })),
+            ...embedded.filter((row) => row.linkable).map((row) =>
+              ({ kind: "loading" as const, id: row.id, type: "local" as const, billId: embeddedBillId, date: row.loadingDate })),
+          ]);
+          return { ...detail, navigation: entryNavigation(entries, "loading", id) };
+        }
+
+        const [lane] = await sql`select l.* from public.purchase_lane_loads l where l.id = ${id}
+          and l.deleted_at is null and ${sqlScopeCondition(sql, scope, "l")}`;
+        const [canonical] = lane ? [] : await sql`select r.* from public.purchase_loading_records r where r.id = ${id}
+          and r.deleted_at is null and ${sqlScopeCondition(sql, scope, "r")}`;
+        const source = lane ?? (canonical ? normalizeBookingLoad(canonical) : null);
+        if (!source) return null;
+        const billType = source.purchase_order_id ? "booking" : source.local_purchase_id ? "local" : null;
+        const billId = String(source.purchase_order_id ?? source.local_purchase_id ?? "");
+        const bill = billType && billId ? await readBill(sql, scope, billType, billId) : null;
+        if (billId && !bill) return null;
+        // An event has no branch fields; its FK is anchored to the already-authorized lane.
+        const events = lane ? await sql`select * from public.purchase_lane_events where lane_load_id = ${id} order by created_at, id` : [];
+        const detail = loadDetailOf({ ...source, purchase_ref_no: bill?.purchase_order_no ?? bill?.journal_serial_no ?? source.purchase_ref_no }, events);
+        const siblings = bill && billType ? (await readLoads(sql, scope, billType, billId)).map(laneSummaryOf) : [];
+        // A canonical URL remains valid when its exact lane projection is what the bill lists.
+        const linkId = canonical ? String((await sql`select l.id from public.purchase_lane_loads l
+          where l.source_type = 'purchase_booking' and l.source_id = ${id} and l.deleted_at is null
+          and ${sqlScopeCondition(sql, scope, "l")}`)[0]?.id ?? id) : id;
+        const embedded = bill && billType === "local" ? localLoadingEntriesOf(bill.loading_details,
+          String(bill.goods_name ?? ""), String(bill.quantity_name ?? ""), billId).filter((row) => row.linkable) : [];
+        const entries = ordered([
+          ...siblings.map((row) => ({ kind: "loading" as const, id: row.id, date: row.loadingDate })),
+          ...embedded.map((row) => ({ kind: "loading" as const, id: row.id, type: "local" as const, billId, date: row.loadingDate })),
+        ]);
+        return { ...detail, navigation: entryNavigation(entries, "loading", linkId) };
       });
-      if (!data || !recordInSessionScope(session, data.lane as never)) return apiError("NOT_FOUND", "Loading entry not found", 404);
-      return apiOk({ detail: loadDetailOf(data.lane as Record<string, unknown>, data.events as Record<string, unknown>[]) });
+      return detail ? apiOk({ detail }) : apiError("NOT_FOUND", "Loading entry not found", 404);
     }
 
-    if (kind === "transfer") {
-      const data = await withLocalPg(async (sql) => {
-        const [t] = await sql`select t.*, w.warehouse_name as warehouse_label, lo.loading_record_no as loading_label
-                              from public.journal_stock_transfers t
-                              left join public.warehouses w on w.id = t.warehouse_id
-                              left join public.purchase_loading_records lo on lo.id = t.loading_record_id
-                              where t.id = ${id} and t.deleted_at is null`;
-        if (!t) return null;
-        const [po] = t.purchase_order_id ? await sql`select purchase_order_no as ref from public.purchase_orders where id = ${t.purchase_order_id}` : [];
-        const [lp] = !po && t.local_purchase_id ? await sql`select journal_serial_no as ref from public.local_purchases where id = ${t.local_purchase_id}` : [];
-        return { t, ref: (po?.ref ?? lp?.ref ?? "") as string, billType: t.purchase_order_id ? "booking" : t.local_purchase_id ? "local" : null, billId: t.purchase_order_id ?? t.local_purchase_id ?? null };
+    if (kind === "transfer" || kind === "goods_transfer") {
+      const detail = await withLocalPg(async (sql) => {
+        const hasGoods = await hasCanonicalGoods(sql);
+        const [owner] = kind === "goods_transfer" ? (hasGoods ? await sql`
+          select t.local_purchase_id, null::uuid as purchase_order_id from public.goods_transfers t
+          join public.purchase_lots p on p.id = t.lot_id and p.local_purchase_id = t.local_purchase_id
+          where t.id = ${id} and ${sqlScopeCondition(sql, scope, "p")}` : []) : await sql`
+          select t.purchase_order_id, t.local_purchase_id from public.journal_stock_transfers t
+          where t.id = ${id} and t.deleted_at is null and ${sqlScopeCondition(sql, scope, "t")}`;
+        if (!owner) return null;
+        const billType = owner.purchase_order_id ? "booking" : owner.local_purchase_id ? "local" : null;
+        const billId = String(owner.purchase_order_id ?? owner.local_purchase_id ?? "");
+        const bill = billType && billId ? await readBill(sql, scope, billType, billId) : null;
+        if (!bill || !billType) return null;
+        const rows = await readTransfers(sql, scope, billType, billId, hasGoods);
+        const row = rows.find((t) => (t.journal === "goods") === (kind === "goods_transfer") && t.id === id);
+        if (!row) return null;
+        const loads = row.loading_record_id ? await readLoads(sql, scope, billType, billId) : [];
+        const loaded = loads.find((load) => load.id === row.loading_record_id || load.source_id === row.loading_record_id);
+        const detail = transferDetailOf(row, String(row.warehouse_label ?? ""), billType, billId,
+          String(bill.purchase_order_no ?? bill.journal_serial_no ?? bill.manual_bill_no ?? ""), loaded ? laneSummaryOf(loaded) : undefined);
+        const entries = ordered(rows.map((t) => ({
+          kind: t.journal === "goods" ? "goods_transfer" as const : "transfer" as const,
+          id: String(t.id), date: t.transfer_date instanceof Date ? t.transfer_date.toISOString() : String(t.transfer_date ?? ""),
+        })));
+        return { ...detail, navigation: entryNavigation(entries, kind, id) };
       });
-      if (!data || !recordInSessionScope(session, data.t as never)) return apiError("NOT_FOUND", "Transfer not found", 404);
-      const detail = transferDetailOf(
-        data.t as Record<string, unknown>,
-        String((data.t as Record<string, unknown>).warehouse_label ?? ""),
-        data.billType as "booking" | "local" | null,
-        data.billId ? String(data.billId) : null,
-        data.ref || "—"
-      );
-      return apiOk({ detail });
+      return detail ? apiOk({ detail }) : apiError("NOT_FOUND", "Transfer not found", 404);
     }
-
-    return apiError("INVALID_KIND", "kind must be bill, loading or transfer", 400);
+    return apiError("INVALID_KIND", "kind must be bill, loading, transfer or goods_transfer", 400);
   } catch (error) {
     return handleApiError(error);
   }
