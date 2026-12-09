@@ -40,6 +40,7 @@ import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { accountInBookingScope, isCustomerAccount } from "@/lib/sales/ledger-scope";
 import { rtlLanguages } from "@/lib/i18n/languages";
 import {
   ArrowLeft, Save, Printer, ChevronRight, ChevronLeft, Package, Users, Receipt,
@@ -51,7 +52,8 @@ type AccountRow = {
   id: string | null; accountCode: string; accountName: string;
   companyId: string | null; companyName: string;
   mobile?: string; email?: string; trn?: string; address?: string; kind?: string;
-  countryId?: string | null; cityBranchId?: string | null;
+  countryId?: string | null; countryBranchId?: string | null; cityBranchId?: string | null;
+  operationalDomain?: string | null; status?: string; category?: string | null; customerId?: string | null;
 };
 
 type PriceBasis = "unit" | "kg" | "mt";
@@ -75,7 +77,7 @@ type StockLot = {
   available: number; unit: string; coursePrice: number;
 };
 
-type SessionInfo = { user?: { id?: string; email?: string | null; fullName?: string | null }; roles?: string[]; canViewFinancials?: boolean; scopes?: { isSuperAdmin?: boolean } };
+type SessionInfo = { user?: { id?: string; email?: string | null; fullName?: string | null }; roles?: string[]; canViewFinancials?: boolean; scopes?: { isSuperAdmin?: boolean; summary?: { level?: string | null; scopeLabel?: string | null; countryId?: string | null; branchCountryId?: string | null; countryBranchId?: string | null; cityBranchId?: string | null } } };
 
 type PostedResult = {
   salesOrderNo?: string; voucherNo?: string;
@@ -182,7 +184,9 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
           companyId: a.company_id ?? a.companyId ?? null, companyName: a.company_name || a.companyName || a.company?.name || "",
           mobile: a.customers?.mobile || a.mobile || "", email: a.customers?.email || a.email || "",
           trn: a.gst_trn || a.trn || a.customers?.gst_trn || "", address: a.address || a.customers?.address || "",
-          kind: (a.kind || "").toLowerCase(), countryId: a.country_id ?? null, cityBranchId: a.city_branch_id ?? null,
+          kind: (a.kind || "").toLowerCase(), countryId: a.country_id ?? null, countryBranchId: a.country_branch_id ?? null, cityBranchId: a.city_branch_id ?? null,
+          operationalDomain: a.operational_domain ?? null, status: String(a.status || "").toLowerCase(),
+          category: a.category ?? null, customerId: a.customer_id ?? null,
         })));
       } catch { /* ignore */ }
       try {
@@ -221,9 +225,26 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
   const brokerAcc = useMemo(() => accounts.find((a) => a.id === brokerAccId) || null, [accounts, brokerAccId]);
   const branchName = tt("ls.your_branch", "Your Branch");
 
-  const accountOptions = useCallback((filterKinds?: string[]): SearchSelectOption[] =>
-    accounts.filter((a) => !filterKinds || filterKinds.length === 0 || filterKinds.some((k) => (a.kind || "").includes(k)))
-      .map((a) => ({ value: a.id || "", label: `${a.companyName ? a.companyName + " · " : ""}${a.accountName}${a.accountCode ? ` (${a.accountCode})` : ""}` })), [accounts]);
+  // The user's own scope (country / main branch / city branch; empty for a global Super Admin). The accounts API already returns
+  // only accounts the user may see; the shared Sales rule (lib/sales/ledger-scope.ts) keeps the active business accounts of this scope.
+  const userScope = useMemo(() => {
+    // The summary also names a default branch for wider logins (display only), so each level keeps only its own levels:
+    // a Country Admin sees the whole country, a Main Branch user that main branch, a city-branch user that city branch.
+    const sm = session?.scopes?.summary;
+    // Levels from resolveReportScope: "global" | "country" (Country or Main Branch) | "branch" (city branch).
+    const level = sm?.level ?? null;
+    const branchLevel = level === "branch";
+    return {
+      countryId: level && level !== "global" ? sm?.countryId || sm?.branchCountryId || null : null,
+      countryBranchId: branchLevel || (level === "country" && sm?.scopeLabel === "Main Branch") ? sm?.countryBranchId || null : null,
+      cityBranchId: branchLevel ? sm?.cityBranchId || null : null,
+    };
+  }, [session]);
+
+  const accountOptions = useCallback((filterKinds?: string[], only?: (a: AccountRow) => boolean): SearchSelectOption[] =>
+    accounts.filter((a) => a.id && a.status === "active" && accountInBookingScope(a, userScope) && (!only || only(a)))
+      .filter((a) => !filterKinds || filterKinds.length === 0 || filterKinds.some((k) => (a.kind || "").includes(k)))
+      .map((a) => ({ value: a.id || "", label: `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}` })), [accounts, userScope]);
 
   const goodsOptions: SearchSelectOption[] = useMemo(() =>
     goods.map((g) => ({ value: g.id, label: `${g.name}${g.brand ? " · " + g.brand : ""}${g.lotNo ? " · " + g.lotNo : ""} · ${tt("ls.avail", "avail")} ${fmt(g.available)} ${g.unit}` })), [goods, tt]);
@@ -442,7 +463,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
                 <Button size="sm" className="h-6 px-2 text-[11px]">{tt("ls.start", "Start")}</Button>
               </div>
               <Field label={tt("ls.customer_company_dr", "Customer company (Dr)") + " *"}>
-                <SearchSelect label="" options={accountOptions(["customer", "receivable", "debtor"])} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
+                <SearchSelect label="" options={accountOptions(undefined, isCustomerAccount)} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
               </Field>
               <Field label={tt("ls.sales_company_cr", "Sales company (Cr)") + " *"}>
                 <SearchSelect label="" options={accountOptions(["sales", "income", "revenue"])} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_company", "Select company…")} />
@@ -515,7 +536,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
               <div className="flex items-center gap-2 pt-1 text-xs font-black text-slate-700 dark:text-slate-300"><Users className="h-4 w-4 text-purple-500" />{tt("ls.broker", "Broker")}</div>
               <div className="grid grid-cols-2 gap-2">
                 <Field label={tt("ls.broker_q", "Broker?")}><Select value={brokerYes ? "yes" : "no"} onChange={(v) => setBrokerYes(v === "yes")} options={[["no", tt("ls.no", "No")], ["yes", tt("ls.yes", "Yes")]]} /></Field>
-                {brokerYes && <Field label={tt("ls.broker_name", "Broker name") + " *"}><SearchSelect label="" options={accountOptions(["broker", "agent", "commission"])} value={brokerAccId} onValueChange={setBrokerAccId} placeholder={tt("ls.select_broker", "Select broker…")} /></Field>}
+                {brokerYes && <Field label={tt("ls.broker_name", "Broker name") + " *"}><SearchSelect label="" options={accountOptions()} value={brokerAccId} onValueChange={setBrokerAccId} placeholder={tt("ls.select_broker", "Select broker…")} /></Field>}
               </div>
               {brokerYes && brokerAcc && <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{tt("ls.broker_account", "Broker account")}: {brokerAcc.accountCode} · {brokerAcc.accountName}{brokerAcc.trn ? ` · TRN ${brokerAcc.trn}` : ""}</p>}
               <Field label={tt("ls.booking_remarks", "Booking remarks / terms")}>

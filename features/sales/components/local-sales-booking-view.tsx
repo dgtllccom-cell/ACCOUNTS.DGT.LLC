@@ -26,6 +26,7 @@ import { apiGet, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
+import { accountInBookingScope, isCustomerAccount } from "@/lib/sales/ledger-scope";
 import {
   ArrowLeft, Save, Printer, ChevronRight, ChevronLeft, Package, Users, Receipt,
   Truck, Wallet, FileText, Plus, Mic, CheckCircle2, Loader2, AlertTriangle, X
@@ -43,7 +44,12 @@ type AccountRow = {
   address?: string;
   kind?: string;
   countryId?: string | null;
+  countryBranchId?: string | null;
   cityBranchId?: string | null;
+  operationalDomain?: string | null;
+  status?: string;
+  category?: string | null;
+  customerId?: string | null;
 };
 
 type GoodsItem = {
@@ -105,7 +111,10 @@ type PostedResult = {
 type SessionInfo = {
   user?: { id?: string; email?: string | null; fullName?: string | null };
   roles?: string[];
-  scopes?: { isSuperAdmin?: boolean };
+  scopes?: {
+    isSuperAdmin?: boolean;
+    summary?: { level?: string | null; scopeLabel?: string | null; countryId?: string | null; branchCountryId?: string | null; countryBranchId?: string | null; cityBranchId?: string | null };
+  };
 };
 
 const fmt = (n: number) =>
@@ -194,7 +203,12 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           address: a.address || a.customers?.address || "",
           kind: (a.kind || "").toLowerCase(),
           countryId: a.country_id ?? null,
+          countryBranchId: a.country_branch_id ?? null,
           cityBranchId: a.city_branch_id ?? null,
+          operationalDomain: a.operational_domain ?? null,
+          status: String(a.status || "").toLowerCase(),
+          category: a.category ?? null,
+          customerId: a.customer_id ?? null,
         })));
       } catch { /* ignore */ }
       try {
@@ -248,13 +262,31 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
   const branchCurrency = "AED"; // local branch currency; server scopes the real one per branch
   const branchName = tt("ls.your_branch", "Your Branch");
 
-  const accountOptions = useCallback((filterKinds?: string[]): SearchSelectOption[] =>
+  // The user's own scope (country / main branch / city branch; all empty for a global Super Admin). The accounts API already
+  // returns only accounts the user may see; the shared Sales rule (lib/sales/ledger-scope.ts) keeps the business accounts of
+  // this scope — an account tied to another branch or country, or to the shipping side only, is not offered.
+  const userScope = useMemo(() => {
+    // The summary also names a default branch for wider logins (display only), so each level keeps only its own levels:
+    // a Country Admin sees the whole country, a Main Branch user that main branch, a city-branch user that city branch.
+    const sm = session?.scopes?.summary;
+    // Levels from resolveReportScope: "global" | "country" (Country or Main Branch) | "branch" (city branch).
+    const level = sm?.level ?? null;
+    const branchLevel = level === "branch";
+    return {
+      countryId: level && level !== "global" ? sm?.countryId || sm?.branchCountryId || null : null,
+      countryBranchId: branchLevel || (level === "country" && sm?.scopeLabel === "Main Branch") ? sm?.countryBranchId || null : null,
+      cityBranchId: branchLevel ? sm?.cityBranchId || null : null,
+    };
+  }, [session]);
+
+  const accountOptions = useCallback((filterKinds?: string[], only?: (a: AccountRow) => boolean): SearchSelectOption[] =>
     accounts
+      .filter((a) => a.id && a.status === "active" && accountInBookingScope(a, userScope) && (!only || only(a)))
       .filter((a) => !filterKinds || filterKinds.length === 0 || filterKinds.some((k) => (a.kind || "").includes(k)))
       .map((a) => ({
         value: a.id || "",
-        label: `${a.companyName ? a.companyName + " · " : ""}${a.accountName}${a.accountCode ? ` (${a.accountCode})` : ""}`,
-      })), [accounts]);
+        label: `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}`,
+      })), [accounts, userScope]);
 
   const goodsOptions: SearchSelectOption[] = useMemo(() =>
     goods.map((g) => ({
@@ -526,7 +558,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
               </div>
 
               <Field label={tt("ls.customer_company_dr", "Customer company (Dr)") + " *"}>
-                <SearchSelect label="" options={accountOptions(["customer", "receivable", "debtor"])} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
+                <SearchSelect label="" options={accountOptions(undefined, isCustomerAccount)} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
               </Field>
               <Field label={tt("ls.sales_company_cr", "Sales company (Cr)") + " *"}>
                 <SearchSelect label="" options={accountOptions(["sales", "income", "revenue"])} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_company", "Select company…")} />
@@ -615,7 +647,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
                 </Field>
                 {brokerYes && (
                   <Field label={tt("ls.broker_name", "Broker name") + " *"}>
-                    <SearchSelect label="" options={accountOptions(["broker", "agent", "commission"])} value={brokerAccId} onValueChange={setBrokerAccId} placeholder={tt("ls.select_broker", "Select broker…")} />
+                    <SearchSelect label="" options={accountOptions()} value={brokerAccId} onValueChange={setBrokerAccId} placeholder={tt("ls.select_broker", "Select broker…")} />
                   </Field>
                 )}
               </div>

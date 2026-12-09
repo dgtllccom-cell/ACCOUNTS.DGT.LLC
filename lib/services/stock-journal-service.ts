@@ -15,6 +15,7 @@
  *     (which offers quantity_available) can never sell the same stock twice;
  *   - physical stock leaves ONLY on an explicit Goods Issue / Dispatch / Delivery (issue) — once; negative stock is refused.
  */
+import { listWarehouseJournalLotSlots } from "@/lib/services/warehouse-transfer-journal-read";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import type { ErpSession } from "@/lib/auth/session";
 import { ApiClientError } from "@/lib/api/response";
@@ -475,9 +476,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           from public.purchase_lots l where l.local_purchase_id = any(${lpIds}::uuid[])`
       : [];
     const lotIds = lots.map((l: any) => l.id);
-    const lotStock = lotIds.length
-      ? await sql`select ls.lot_id, ls.state, ls.warehouse_id, ls.qty from public.lot_stock ls where ls.lot_id = any(${lotIds}::uuid[]) and ls.qty > 0`
-      : [];
+    const lotStock = lotIds.length ? await listWarehouseJournalLotSlots(sql, lotIds) : [];
 
     const confs = poIds.length || lpIds.length
       ? await sql`
@@ -793,7 +792,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           s.state === "available" ? "available" : s.state === "reserved" ? "reserved" : s.state === "sold" || s.state === "exported" ? "sold" : "transit";
         rows.push(
           mk({
-            id: `LT-${lot.id}-${s.state}-${s.warehouse_id ?? ""}`,
+            id: `LT-${lot.id}-${s.id}`,
             lineKey: lot.lot_ref || lot.id,
             stage: st,
             productName: lot.goods_name || lp.goods_name || "",
@@ -805,9 +804,13 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
             bookedQuantity: num(lot.qty_purchased),
             receivedQuantity: st === "transit" ? 0 : num(s.qty),
             outstandingQuantity: st === "transit" ? num(s.qty) : 0,
-            warehouseId: s.warehouse_id || null,
-            warehouseName: s.warehouse_id ? whName.get(s.warehouse_id) ?? null : null,
-            transferNo: lot.lot_ref || null,
+            warehouseId: s.report_warehouse_id || null,
+            warehouseName: s.report_warehouse_id ? whName.get(s.report_warehouse_id) ?? null : s.location_label || null,
+            truckOrContainer: s.transfer_vehicle_no || lp.truck_no || "",
+            transferNo: s.transfer_no || null,
+            destinationType: s.warehouse_destination ? "warehouse" : null,
+            stockStatus: s.state === "in_transit" ? "in_transit" : s.state === "loading" ? "loaded"
+              : (s.state === "available" || s.state === "reserved") && s.warehouse_id ? "in_warehouse" : null,
             // this lot's share of its own recorded weight (a part-sold lot shows only the part in this state)
             grossWeight: lotWeight(lot.gross_weight_kg, s.qty, lot.qty_purchased) ?? lpGross,
             netWeight: lotWeight(lot.net_weight_kg, s.qty, lot.qty_purchased) ?? lpNet,
@@ -1306,12 +1309,12 @@ export async function getStockHistory(session: ErpSession, q: { sourceType: "pur
       head = { billNo: localPurchaseBillNo(lp), supplier: lp.supplier_name, country: lp.country_name, goods: [{ name: lp.goods_name, unit: lp.quantity_name, booked: num(lp.numbers) || num(lp.quantity_kgs) }], status: lp.status };
       events.push({ at: iso(lp.created_at)!, type: "booking", title: "booking_created", reference: lp.manual_bill_no || lp.contract_no, quantity: num(lp.numbers) || num(lp.quantity_kgs), unit: lp.quantity_name });
       const lotMoves = await sql`
-        select m.*, l.lot_ref, wf.warehouse_name as from_wh, wt.warehouse_name as to_wh, p.full_name as actor
+        select m.*, l.lot_ref, l.unit_name as lot_unit, wf.warehouse_name as from_wh, wt.warehouse_name as to_wh, p.full_name as actor
         from public.lot_movements m join public.purchase_lots l on l.id = m.lot_id
         left join public.warehouses wf on wf.id = m.from_warehouse_id left join public.warehouses wt on wt.id = m.to_warehouse_id left join public.profiles p on p.id = m.created_by
-        where l.local_purchase_id = ${lp.id}::uuid order by m.created_at asc`;
+        where l.local_purchase_id = ${lp.id}::uuid order by m.created_at asc, m.id asc`;
       for (const m of lotMoves) {
-        events.push({ at: iso(m.created_at)!, type: "lot_move", title: `lot_${m.movement_type}`, quantity: num(m.qty), unit: lp.quantity_name, reference: m.reference_no || m.lot_ref, warehouse: m.to_wh || m.from_wh, actor: m.actor, note: `${m.from_state || ""} → ${m.to_state || ""}` });
+        events.push({ at: iso(m.created_at)!, type: "lot_move", title: `lot_${m.movement_type}`, quantity: num(m.qty), unit: m.lot_unit || lp.quantity_name, reference: m.reference_no || m.lot_ref, warehouse: m.to_wh || m.from_wh, actor: m.actor, note: `${m.from_state || ""} → ${m.to_state || ""}` });
       }
     }
     events.sort((a, b) => a.at.localeCompare(b.at));

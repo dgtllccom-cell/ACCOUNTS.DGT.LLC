@@ -9,8 +9,10 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 import { ErpPermissionError } from "@/lib/permissions/middleware";
 import { warehouseDashboard, warehouseRegisterView } from "@/lib/stock/warehouse-register-dashboard";
 import { loadBalance } from "@/lib/services/stock-balance-report-service";
-import { buildDestinationGroups, buildPurchaseRows, destinationTotals, type RawLaneLoad, type RawTransfer } from "@/lib/stock/purchase-movements";
+import { buildDestinationGroups, buildPurchaseRows, destinationTotals, type CurrentLotPosition, type RawLaneLoad, type RawTransfer } from "@/lib/stock/purchase-movements";
 import { loadTotals, normalizeBalanceRow, normalizeLoadRow, registerTotals } from "@/lib/stock/warehouse-register";
+
+import { receivedLotPositions } from "./received-positions";
 
 const PURCHASE_SOURCES = ["purchase_booking", "local_purchase"];
 
@@ -41,6 +43,13 @@ export async function GET(request: NextRequest) {
       and ${!loc.countryBranchId ? sql`true` : sql`${sql.unsafe(alias + ".country_branch_id")} = ${loc.countryBranchId}::uuid`}
       and ${!loc.cityBranchId ? sql`true` : sql`${sql.unsafe(alias + ".city_branch_id")} = ${loc.cityBranchId}::uuid`}`;
     const detailLocation = session.assignments?.length === 1 ? session.assignments[0] : loc;
+
+    // Purchase bills are scope-filtered in SQL by loadBalance (main). The register displays its source branch metadata; do not
+    // carry foreign source-bill details into a narrower role view. Lot positions are read only for these visible bills (PR #491).
+    const fetched = await loadBalance(session, { lang, ...loc, excludeLegacyShortage: true });
+    const bills = fetched.bills.filter(b => inDashboardScope({ country_id: b.countryId, country_branch_id: b.countryBranchId, city_branch_id: b.cityBranchId }));
+    const bookingIds = bills.filter(b => b.type === "booking").map(b => b.id);
+    const localIds = bills.filter(b => b.type === "local").map(b => b.id);
 
     const db = await withLocalPg(async (sql) => {
       const balanceRows = await sql`
@@ -162,6 +171,32 @@ export async function GET(request: NextRequest) {
           limit 5000`
         : [];
 
+      const positions = hasGoodsTransfers && localIds.length
+        ? await sql`
+          select pl.local_purchase_id::text as local_purchase_id, pl.lot_ref,
+                 s.id::text as slot_id, s.state, s.qty as quantity, pl.qty_purchased as purchased_quantity,
+                 pl.unit_name as unit, pl.goods_name, pl.gross_weight_kg, pl.net_weight_kg,
+                 w.warehouse_name, s.location_label, coalesce(active.transfer_no, last_arrival.reference_no) as transfer_no,
+                 coalesce(active.created_at, last_arrival.created_at, s.updated_at) as position_date
+          from public.purchase_lots pl
+          left join public.lot_stock s on s.lot_id = pl.id and s.qty > 0
+          left join public.warehouses w on w.id = s.warehouse_id
+          left join public.goods_transfers active on active.id = s.reference_id and active.lot_id = pl.id
+          left join lateral (
+            select m.reference_no, m.created_at
+            from public.lot_movements m
+            where s.warehouse_id is not null and m.lot_id = pl.id and m.to_warehouse_id = s.warehouse_id
+              and m.to_rack_bin = s.rack_bin and m.to_state = 'available' and m.transfer_id is not null
+              and m.movement_type <> 'hold'
+            order by m.created_at desc, m.id desc
+            limit 1
+          ) last_arrival on true
+          where pl.local_purchase_id = any(${localIds}::uuid[]) and pl.source_lot_id is null
+          `
+        : [];
+
+      const receivedPositions = hasGoodsTransfers ? await receivedLotPositions(sql, session) : [];
+
       const loadingDates = await sql`
         select plr.id::text as id, coalesce(plr.loaded_at::date, plr.created_at::date) as loading_date
         from public.purchase_loading_records plr
@@ -176,7 +211,7 @@ export async function GET(request: NextRequest) {
         left join public.city_branches cib on cib.id = ${detailLocation?.cityBranchId ?? null}::uuid
         left join public.country_branches cb on cb.id = coalesce(cib.country_branch_id, ${detailLocation?.countryBranchId ?? null}::uuid)
         left join public.countries c on c.id = coalesce(cb.country_id, ${detailLocation?.countryId ?? null}::uuid)`;
-      return { balanceRows, loadRows, transfers: [...stockTransfers, ...goodsTransfers], loadingDates, profile,
+      return { balanceRows, loadRows, transfers: [...stockTransfers, ...goodsTransfers], loadingDates, profile, positions, receivedPositions,
         limited: balanceRows.length === 1000 || loadRows.length === 2000 || stockTransfers.length === 5000 || goodsTransfers.length === 5000 };
 
     });
@@ -188,12 +223,6 @@ export async function GET(request: NextRequest) {
     const loads = scopedLoads.map(normalizeLoadRow);
 
     // Purchase bills are scope-filtered in SQL by loadBalance; transfers and loadings only attach to bills the caller can see.
-    const fetched = await loadBalance(session, { lang, ...loc, excludeLegacyShortage: true });
-    // The shared balance report can include an inbound bill by destination. The register displays its source branch metadata; do not
-    // carry foreign source-bill details into a narrower role view.
-    const bills = fetched.bills.filter(b => inDashboardScope({ country_id: b.countryId, country_branch_id: b.countryBranchId, city_branch_id: b.cityBranchId }));
-    const bookingIds = bills.filter(b => b.type === "booking").map(b => b.id);
-    const localIds = bills.filter(b => b.type === "local").map(b => b.id);
     const attribution = view.role === "branch_admin" ? await withLocalPg(async (sql) => {
       const bookings = bookingIds.length ? await sql`
         select b.id as bill_id, b.created_by as creator_id, p.full_name as creator_name
@@ -232,15 +261,13 @@ export async function GET(request: NextRequest) {
     const salesCounts = canReadSales
       ? new Map(bills.map(b => [b.id, new Set(b.sales.filter(s => s.linked && s.salesOrderId && verifiedSaleIds.has(s.salesOrderId)).map(s => s.salesOrderId)).size]))
       : new Map<string, number>();
-
-
     const dates: Record<string, string> = {};
     for (const r of db.loadingDates as Record<string, unknown>[]) {
       const d = r.loading_date instanceof Date ? r.loading_date.toISOString().slice(0, 10) : String(r.loading_date ?? "").slice(0, 10);
       if (d) dates[String(r.id)] = d;
     }
     const purchases = buildPurchaseRows(bills, scopedLoads as unknown as RawLaneLoad[], db.transfers as unknown as RawTransfer[], dates).map(b => ({ ...b, salesCount: salesCounts.get(b.billId) }));
-    const destinations = buildDestinationGroups(purchases);
+    const destinations = buildDestinationGroups(purchases, db.positions as unknown as CurrentLotPosition[], db.receivedPositions);
 
     return apiOk({
       role: view.role,

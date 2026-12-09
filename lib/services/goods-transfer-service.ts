@@ -28,12 +28,31 @@ export type TransferPurpose =
   | "export_dgt_branch"
   | "hold";
 
+export type WarehouseStockScope = {
+  country_id: string | null;
+  country_branch_id: string | null;
+  city_branch_id: string | null;
+};
+
+export type WarehouseTransferContext = WarehouseStockScope & {
+  id: string;
+  warehouse_name: string;
+  warehouse_code: string | null;
+  country_name: string | null;
+  main_branch_name: string | null;
+  city_branch_name: string | null;
+  account_no: string | null;
+};
+
+export type WarehouseAccess = (warehouse: WarehouseTransferContext, side: "source" | "destination") => void;
+
 export type Place = {
   state: StockState;
   warehouseId?: string | null;
   label?: string;
   rack?: string;
   referenceId?: string | null;
+  warehouseScope?: WarehouseStockScope;
 };
 
 const q4 = (v: unknown) => {
@@ -86,11 +105,35 @@ function parseLines(p: any): RawLine[] {
   ];
 }
 
+/** Legacy warehouse receipts must not be mirrored again. Caller already locks the Local
+ * Purchase before checking this; the legacy lane uses the same lock before disposition. */
+export async function assertNoLegacyWarehouseReceipt(tx: Tx, purchaseId: string) {
+  const [tables] = await tx`
+    select to_regclass('public.purchase_lane_loads') is not null as lane,
+           to_regclass('public.journal_stock_transfers') is not null as journal`;
+  const lane = tables.lane ? await tx`
+    select 1 from public.purchase_lane_loads
+    where source_type = 'local_purchase' and deleted_at is null
+      and (local_purchase_id = ${purchaseId}::uuid or source_id = ${purchaseId}::uuid)
+      and disposition = 'warehouse' and disposition_final and stock_movement_id is not null
+    limit 1` : [];
+  const journal = tables.journal ? await tx`
+    select 1 from public.journal_stock_transfers
+    where local_purchase_id = ${purchaseId}::uuid and deleted_at is null
+      and destination_type = 'warehouse' and warehouse_id is not null
+    limit 1` : [];
+  if (lane.length || journal.length) {
+    throw conflict("This purchase already has a legacy warehouse entry. Reconcile it before initializing or allocating stock.", "LEGACY_WAREHOUSE_RECEIPT");
+  }
+}
+
 /**
  * Creates (once) the permanent lot identity for every line of a POSTED local purchase and puts its
  * quantity at the purchase's current location. Idempotent: never recreates or changes existing lots.
  */
-export async function ensureLotsForPurchase(tx: Tx, purchaseId: string, userId: string | null) {
+export async function ensureLotsForPurchase(
+  tx: Tx, purchaseId: string, userId: string | null, authorizeWarehouse?: WarehouseAccess,
+) {
   const [p] = await tx`select * from public.local_purchases where id = ${purchaseId}::uuid and deleted_at is null for update`;
   if (!p) throw new ApiClientError("Purchase not found.", { status: 404, code: "PURCHASE_NOT_FOUND" });
   if (p.status !== "posted" || !p.roznamcha_entry_id) {
@@ -98,6 +141,14 @@ export async function ensureLotsForPurchase(tx: Tx, purchaseId: string, userId: 
   }
   const existing = await tx`select id from public.purchase_lots where local_purchase_id = ${purchaseId}::uuid limit 1`;
   if (existing[0]) return false;
+  await assertNoLegacyWarehouseReceipt(tx, purchaseId);
+  const initialWarehouse = p.warehouse_id ? await warehouseTransferContext(tx, p.warehouse_id) : null;
+  if (initialWarehouse) {
+    if (!p.country_id || p.country_id !== initialWarehouse.country_id) {
+      throw conflict("The initial warehouse assignment does not match this purchase.", "WAREHOUSE_SCOPE_UNVERIFIED");
+    }
+    authorizeWarehouse?.(initialWarehouse, "destination");
+  }
 
   const lines = parseLines(p).filter((l) => q4(l.numbers ?? l.quantityCount ?? l.qty ?? 0) > 0);
   if (lines.length === 0) {
@@ -172,6 +223,7 @@ export async function ensureLotsForPurchase(tx: Tx, purchaseId: string, userId: 
     if (startWarehouseId && lot.goods_id) {
       await mirrorWarehouse(tx, lot, {
         warehouseId: startWarehouseId,
+        scope: initialWarehouse ?? undefined,
         onHand: qty,
         reserved: 0,
         movementType: "STOCK_IN",
@@ -239,20 +291,32 @@ async function putInto(tx: Tx, lotId: string, place: Place, qty: number) {
 async function mirrorWarehouse(
   tx: Tx,
   lot: any,
-  o: { warehouseId: string; onHand: number; reserved: number; movementType: "STOCK_IN" | "STOCK_OUT" | "TRANSFER" | null; note: string; userId: string | null; referenceNo: string | null },
+  o: { warehouseId: string; scope?: WarehouseStockScope; strict?: boolean; onHand: number; reserved: number; movementType: "STOCK_IN" | "STOCK_OUT" | "TRANSFER" | null; note: string; userId: string | null; referenceNo: string | null },
 ) {
-  if (!lot.goods_id) return; // custom goods have no goods master row to mirror against
+  if (!lot.goods_id) {
+    if (o.strict) throw conflict("Link this lot to the Goods Master before moving warehouse stock.", "GOODS_MASTER_REQUIRED");
+    return; // Existing integrations may handle custom goods solely in the lot journal.
+  }
+  const scope = o.scope ?? lot;
+  if (o.strict && o.onHand < 0) {
+    const [b] = await tx`
+      select quantity_on_hand, quantity_reserved from public.product_inventory_balances
+      where product_id = ${lot.goods_id}::uuid and warehouse_id = ${o.warehouseId}::uuid for update`;
+    if (!b || q4(Number(b.quantity_on_hand) - Number(b.quantity_reserved)) + EPS < -o.onHand) {
+      throw conflict("The warehouse balance does not cover this lot. Reconcile the stock before moving it.", "WAREHOUSE_BALANCE_MISMATCH");
+    }
+  }
   const now = new Date().toISOString();
   if (o.onHand !== 0 || o.reserved !== 0) {
     const [g] = await tx`select goods_name, chs_code from public.goods where id = ${lot.goods_id}::uuid`;
     const code = g?.chs_code || "PRD-" + String(lot.goods_id).slice(0, 8);
     await tx`
       insert into public.products (id, product_code, product_name, hs_code, country_id, is_active, created_at, updated_at)
-      values (${lot.goods_id}::uuid, ${code}, ${g?.goods_name || lot.goods_name}, ${code}, ${lot.country_id}::uuid, true, ${now}, ${now})
+      values (${lot.goods_id}::uuid, ${code}, ${g?.goods_name || lot.goods_name}, ${code}, ${scope.country_id}::uuid, true, ${now}, ${now})
       on conflict (id) do nothing`;
     await tx`
       insert into public.product_inventory_balances (product_id, country_id, country_branch_id, city_branch_id, warehouse_id, quantity_on_hand, quantity_reserved, updated_at)
-      values (${lot.goods_id}::uuid, ${lot.country_id}::uuid, ${lot.country_branch_id}::uuid, ${lot.city_branch_id ?? null}::uuid, ${o.warehouseId}::uuid,
+      values (${lot.goods_id}::uuid, ${scope.country_id}::uuid, ${scope.country_branch_id}::uuid, ${scope.city_branch_id ?? null}::uuid, ${o.warehouseId}::uuid,
               ${Math.max(0, o.onHand)}, ${Math.max(0, o.reserved)}, ${now})
       on conflict (product_id, warehouse_id) do update set
         quantity_on_hand = GREATEST(0, public.product_inventory_balances.quantity_on_hand + ${o.onHand}),
@@ -265,8 +329,8 @@ async function mirrorWarehouse(
       await tx`
         insert into public.stock_movements (movement_type, goods_id, warehouse_id, country_id, country_branch_id, city_branch_id,
           quantity, unit_cost, total_amount, reference_no, notes, movement_date, created_by, created_at, updated_at)
-        values (${o.movementType}, ${lot.goods_id}::uuid, ${o.warehouseId}::uuid, ${lot.country_id}::uuid, ${lot.country_branch_id}::uuid,
-                ${lot.city_branch_id ?? null}::uuid, ${qty}, ${Number(lot.unit_cost || 0)}, ${q4(qty * Number(lot.unit_cost || 0))},
+        values (${o.movementType}, ${lot.goods_id}::uuid, ${o.warehouseId}::uuid, ${scope.country_id}::uuid, ${scope.country_branch_id}::uuid,
+                ${scope.city_branch_id ?? null}::uuid, ${qty}, ${Number(lot.unit_cost || 0)}, ${q4(qty * Number(lot.unit_cost || 0))},
                 ${o.referenceNo}, ${o.note}, ${now}, ${o.userId ?? null}::uuid, ${now}, ${now})`;
     }
   }
@@ -284,6 +348,7 @@ export type MoveInput = {
   referenceNo?: string | null;
   notes?: string | null;
   userId: string | null;
+  strictWarehouseBalance?: boolean;
 };
 
 /** Moves `qty` of a lot from one place/state to another, mirrors warehouse stock, and appends history. */
@@ -303,23 +368,23 @@ export async function moveStock(tx: Tx, m: MoveInput) {
   if (fromIn && toIn && fromIn === toIn) {
     // same warehouse: only the reserved portion of the balance can change (rack moves keep total stock)
     if (fromRes !== toRes) {
-      await mirrorWarehouse(tx, m.lot, { warehouseId: fromIn, onHand: 0, reserved: (toRes - fromRes) * qty, movementType: null, note: "", userId: m.userId, referenceNo: ref });
+      await mirrorWarehouse(tx, m.lot, { warehouseId: fromIn, scope: m.from.warehouseScope, strict: m.strictWarehouseBalance, onHand: 0, reserved: (toRes - fromRes) * qty, movementType: null, note: "", userId: m.userId, referenceNo: ref });
     }
   } else {
     if (fromIn) {
-      await mirrorWarehouse(tx, m.lot, { warehouseId: fromIn, onHand: -qty, reserved: -fromRes * qty, movementType: goneKind, note: `${m.movementType}: ${m.lot.lot_ref} out`, userId: m.userId, referenceNo: ref });
+      await mirrorWarehouse(tx, m.lot, { warehouseId: fromIn, scope: m.from.warehouseScope, strict: m.strictWarehouseBalance, onHand: -qty, reserved: -fromRes * qty, movementType: goneKind, note: `${m.movementType}: ${m.lot.lot_ref} out`, userId: m.userId, referenceNo: ref });
     }
     if (toIn) {
-      await mirrorWarehouse(tx, m.lot, { warehouseId: toIn, onHand: qty, reserved: toRes * qty, movementType: "STOCK_IN", note: `${m.movementType}: ${m.lot.lot_ref} in`, userId: m.userId, referenceNo: ref });
+      await mirrorWarehouse(tx, m.lot, { warehouseId: toIn, scope: m.to.warehouseScope, strict: m.strictWarehouseBalance, onHand: qty, reserved: toRes * qty, movementType: "STOCK_IN", note: `${m.movementType}: ${m.lot.lot_ref} in`, userId: m.userId, referenceNo: ref });
     }
   }
 
   await tx`
     insert into public.lot_movements (lot_id, transfer_id, movement_type, from_state, to_state, qty, from_warehouse_id, to_warehouse_id,
-      from_rack_bin, to_rack_bin, reference_type, reference_id, reference_no, notes, created_by)
+      from_rack_bin, to_rack_bin, reference_type, reference_id, reference_no, notes, created_by, created_at)
     values (${m.lot.id}::uuid, ${m.transferId ?? null}::uuid, ${m.movementType}, ${m.from.state}, ${m.to.state}, ${qty},
             ${m.from.warehouseId ?? null}::uuid, ${m.to.warehouseId ?? null}::uuid, ${m.from.rack ?? ""}, ${m.to.rack ?? ""},
-            ${m.referenceType ?? null}, ${m.referenceId ?? null}::uuid, ${m.referenceNo ?? null}, ${m.notes ?? null}, ${m.userId ?? null}::uuid)`;
+            ${m.referenceType ?? null}, ${m.referenceId ?? null}::uuid, ${m.referenceNo ?? null}, ${m.notes ?? null}, ${m.userId ?? null}::uuid, clock_timestamp())`;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -329,9 +394,12 @@ export async function moveStock(tx: Tx, m: MoveInput) {
 export type TransferInput = {
   lotId: string;
   purpose: TransferPurpose;
+  warehouseIntent?: "dispatch" | "correction";
+  previousTransferId?: string;
+  authorizeWarehouse?: WarehouseAccess;
   qty: number;
   idempotencyKey: string;
-  source: { warehouseId?: string | null; label?: string; rack?: string };
+  source: { warehouseId?: string | null; label?: string; rack?: string; stockRowId?: string; expectedQty?: number };
   dest?: {
     warehouseId?: string | null;
     rack?: string;
@@ -378,26 +446,158 @@ async function loadWarehouse(tx: Tx, id: string | null | undefined, label: strin
   return w;
 }
 
+/**
+ * Operational scope is the assigned warehouse country and its linked ERP account, not the
+ * physical address on Location Master. An ambiguous account link must never pick a branch.
+ */
+export async function warehouseTransferContexts(tx: Tx, warehouseId?: string): Promise<WarehouseTransferContext[]> {
+  return tx`
+    select w.id, w.warehouse_name, w.warehouse_code, coalesce(w.country_id, acct.country_id) as country_id,
+      acct.country_branch_id, acct.city_branch_id, c.name as country_name,
+      cb.name as main_branch_name, coalesce(cib.city_name, cib.name) as city_branch_name,
+      coalesce(nullif(acct.account_number, ''), nullif(acct.code, ''), nullif(to_jsonb(w)->>'account_no', '')) as account_no
+    from public.warehouses w
+    left join lateral (
+      select a.country_id, a.country_branch_id, a.city_branch_id, a.code, a.account_number
+      from public.enterprise_accounts a
+      where a.deleted_at is null and (a.country_id is null or w.country_id is null or a.country_id = w.country_id)
+        and (a.id::text = (to_jsonb(w)->>'account_id') or (
+          nullif(to_jsonb(w)->>'account_id', '') is null and exists (
+            select 1 from public.enterprise_account_warehouses link
+            where link.warehouse_id = w.id and link.account_id = a.id and link.is_primary
+              and not exists (
+                select 1 from public.enterprise_account_warehouses rival
+                join public.enterprise_accounts other on other.id = rival.account_id and other.deleted_at is null
+                where rival.warehouse_id = w.id and rival.is_primary and rival.account_id <> a.id
+              )
+          )
+        ))
+      limit 1
+    ) acct on true
+    left join public.countries c on c.id = coalesce(w.country_id, acct.country_id)
+    left join public.country_branches cb on cb.id = acct.country_branch_id
+    left join public.city_branches cib on cib.id = acct.city_branch_id
+    where w.deleted_at is null and coalesce(w.is_active, true)
+      ${warehouseId ? tx`and w.id = ${warehouseId}::uuid` : tx``}
+    order by w.warehouse_name`;
+}
+
+export async function warehouseTransferContext(tx: Tx, id: string): Promise<WarehouseTransferContext> {
+  if (!id) throw new ApiClientError("Select an active destination warehouse.", { status: 400, code: "WAREHOUSE_REQUIRED" });
+  const [warehouse] = await warehouseTransferContexts(tx, id);
+  if (!warehouse) throw new ApiClientError("Warehouse is unavailable or inactive.", { status: 400, code: "WAREHOUSE_NOT_FOUND" });
+  return warehouse;
+}
+
+const transferDate = /^\d{4}-\d{2}-\d{2}$/;
+const nonempty = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+
+function validTransferDate(value: unknown): value is string {
+  if (typeof value !== "string" || !transferDate.test(value)) return false;
+  const parsed = new Date(value);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function requireDispatchDetails(transport: TransferInput["transport"]) {
+  if (!transport || !nonempty(transport.vehicleNo) || !nonempty(transport.driverName)
+    || !nonempty(transport.driverPhone) || !validTransferDate(transport.dispatchDate)) {
+    throw new ApiClientError("Enter a truck or container number, driver name, driver phone, and dispatch date.",
+      { status: 400, code: "DISPATCH_DETAILS_REQUIRED" });
+  }
+}
+
+function samePlacement(transfer: any, src: Place) {
+  return (transfer.dest_warehouse_id ?? null) === (src.warehouseId ?? null)
+    && (transfer.dest_rack_bin || "") === (src.rack || "") && !src.label;
+}
+
+/** A correction can relocate only an intact previous allocation that is still the latest
+ * physical movement at that place. Never take stock left by a different/newer transfer. */
+async function requireLatestWarehouseAllocation(tx: Tx, lotId: string, previous: any, place: Place) {
+  if (!samePlacement(previous, place) || !place.warehouseId) {
+    throw conflict("The prior transfer does not match the current warehouse position.", "WAREHOUSE_POSITION_CHANGED");
+  }
+  const [last] = await tx`
+    select transfer_id, movement_type, from_warehouse_id, to_warehouse_id
+    from public.lot_movements
+    where lot_id = ${lotId}::uuid and (
+      (from_warehouse_id = ${place.warehouseId}::uuid and coalesce(from_rack_bin, '') = ${place.rack ?? ''})
+      or (to_warehouse_id = ${place.warehouseId}::uuid and coalesce(to_rack_bin, '') = ${place.rack ?? ''})
+    ) and movement_type <> 'hold'
+    order by created_at desc, id desc limit 1`;
+  if (!last || last.transfer_id !== previous.id || last.to_warehouse_id !== place.warehouseId
+    || !["warehouse_receipt", "warehouse_correction"].includes(last.movement_type)) {
+    throw conflict("This allocation has a newer movement or no verified receipt. Reconcile the lot first.", "WAREHOUSE_POSITION_CHANGED");
+  }
+  const row = await findRow(tx, lotId, place);
+  if (!row || q4(row.qty) + EPS < q4(previous.qty)) {
+    throw conflict("The full earlier allocation is no longer available. Reconcile the lot before correcting it.", "WAREHOUSE_POSITION_CHANGED");
+  }
+}
+
+/** A transfer's canonical in-transit position is keyed by transfer ID, not a mutable name. */
+async function lockedTransitPosition(tx: Tx, lotId: string, transferId: string): Promise<Place> {
+  const rows = await tx`
+    select location_label, rack_bin from public.lot_stock where lot_id = ${lotId}::uuid
+      and state = 'in_transit' and reference_id = ${transferId}::uuid and warehouse_id is null
+    for update`;
+  if (rows.length !== 1) throw conflict("The original in-transit position cannot be verified.", "TRANSIT_POSITION_NOT_FOUND");
+  return { state: "in_transit", referenceId: transferId, label: rows[0].location_label ?? "", rack: rows[0].rack_bin ?? "" };
+}
+
 export async function createTransfer(tx: Tx, input: TransferInput) {
   const lot = await lockLot(tx, input.lotId);
   const qty = q4(input.qty);
+  if (input.warehouseIntent === "dispatch" && input.purpose !== "dgt_warehouse"
+    || input.warehouseIntent === "correction" && input.purpose !== "own_warehouse") {
+    throw new ApiClientError("Transfer purpose and warehouse workflow do not match.", { status: 400, code: "BAD_PURPOSE" });
+  }
   if (!(qty > 0)) throw new ApiClientError("Transfer quantity must be greater than zero.", { status: 400, code: "BAD_QTY" });
   if (!input.idempotencyKey) throw new ApiClientError("An idempotency key is required.", { status: 400, code: "IDEMPOTENCY_REQUIRED" });
 
   // A repeated click / repeated API call returns the SAME transfer instead of moving stock again.
   const dup = await tx`select * from public.goods_transfers where lot_id = ${lot.id}::uuid and idempotency_key = ${input.idempotencyKey}`;
-  if (dup[0]) return { transfer: dup[0], replayed: true };
+  if (dup[0]) {
+    const previous = dup[0];
+    if (previous.purpose !== input.purpose || q4(previous.qty) !== qty
+      || (previous.transport?.warehouseIntent ?? null) !== (input.warehouseIntent ?? null)
+      || (previous.source_warehouse_id ?? null) !== (input.source.warehouseId ?? null)
+      || (previous.source_rack_bin || "") !== (input.source.rack || "")
+      || (previous.source_location_label || "") !== (input.source.label || "")
+      || (previous.dest_warehouse_id ?? null) !== (input.dest?.warehouseId ?? null)
+      || (previous.transport?.previousTransferId ?? null) !== (input.previousTransferId ?? null)) {
+      throw conflict("This request key belongs to a different stock operation.", "TRANSFER_KEY_CONFLICT");
+    }
+    if (input.authorizeWarehouse) {
+      if (previous.source_warehouse_id) input.authorizeWarehouse(await warehouseTransferContext(tx, previous.source_warehouse_id), "source");
+      if (previous.dest_warehouse_id) input.authorizeWarehouse(await warehouseTransferContext(tx, previous.dest_warehouse_id), "destination");
+    }
+    return { transfer: previous, replayed: true };
+  }
 
   const src: Place = { state: "available", warehouseId: input.source.warehouseId ?? null, label: input.source.label ?? "", rack: input.source.rack ?? "" };
   const purpose = input.purpose;
   let destPlace: Place | null = null;
   let status: string = "completed";
   let movementType = "transfer";
-  let destWh: any = null;
+  let destWh: WarehouseTransferContext | null = null;
+  const warehouseFlow = purpose === "own_warehouse" || purpose === "dgt_warehouse";
+  const transport: Record<string, unknown> = { ...(input.transport ?? {}) };
+  // Intent and prior transfer are server-owned. Do not let arbitrary transport JSON impersonate a correction.
+  for (const key of ["warehouseIntent", "previousTransferId", "approvedBy", "approvalAt", "unloading", "receivedBy", "receivedAt"]) delete transport[key];
+  if (warehouseFlow && !lot.country_id) throw conflict("The lot has no assigned country.", "WAREHOUSE_SCOPE_UNVERIFIED");
+  if (src.warehouseId) {
+    const sourceWh = await warehouseTransferContext(tx, src.warehouseId);
+    src.warehouseScope = sourceWh;
+    if (warehouseFlow && sourceWh.country_id !== lot.country_id) {
+      throw conflict("The stock source country cannot be verified against this lot.", "WAREHOUSE_SCOPE_UNVERIFIED");
+    }
+    input.authorizeWarehouse?.(sourceWh, "source");
+  }
 
   // Only the server-side flow may tag a transfer; a tag sent inside `transport` is dropped.
-  const { flow: _ignored, ...plainTransport } = (input.transport ?? {}) as Record<string, unknown>;
-  const transport = input.flow ? { ...plainTransport, flow: input.flow } : plainTransport;
+  delete transport.flow;
+  if (input.flow) transport.flow = input.flow;
 
   if (purpose === "hold" && input.flow === "export") {
     movementType = "export_handover";
@@ -408,30 +608,67 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
     movementType = "hold";
     destPlace = { ...src };
   } else if (purpose === "own_warehouse") {
-    destWh = await loadWarehouse(tx, input.dest?.warehouseId, "Destination warehouse");
-    if (lot.country_id && destWh.country_id && destWh.country_id !== lot.country_id) {
-      throw new ApiClientError("An own warehouse must be in the same country as the purchase. Use Export to Another DGT Country Branch for another country.", { status: 400, code: "WRONG_COUNTRY" });
+    destWh = await warehouseTransferContext(tx, input.dest?.warehouseId ?? "");
+    input.authorizeWarehouse?.(destWh, "destination");
+    if (destWh.country_id !== lot.country_id) {
+      throw new ApiClientError("An own warehouse must have the same assigned country as the purchase.", { status: 400, code: "WRONG_COUNTRY" });
     }
     const rack = String(input.dest?.rack ?? "").trim();
     if (!input.flow && (src.warehouseId ?? null) === destWh.id && (src.rack ?? "") === rack) {
       throw new ApiClientError("Source and destination are the same warehouse and rack/bin. Choose a different destination.", { status: 400, code: "SAME_PLACE" });
     }
-    movementType = !input.flow && (src.warehouseId ?? null) === destWh.id ? "rack_move" : "warehouse_receipt";
-    destPlace = { state: "available", warehouseId: destWh.id, rack };
+    if (input.warehouseIntent === "correction") {
+      if (!input.authorizeWarehouse || !input.userId || !input.previousTransferId || !nonempty(input.notes)
+        || !src.warehouseId || src.warehouseId === destWh.id) {
+        throw new ApiClientError("An authorized approval, different destination, prior transfer and correction reason are required.",
+          { status: 400, code: "CORRECTION_DETAILS_REQUIRED" });
+      }
+      const [previous] = await tx`
+        select * from public.goods_transfers where id = ${input.previousTransferId}::uuid and lot_id = ${lot.id}::uuid for update`;
+      if (!previous || !["own_warehouse", "dgt_warehouse"].includes(previous.purpose)
+        || !["completed", "received"].includes(previous.status) || q4(previous.qty) !== qty) {
+        throw conflict("The selected transfer does not match the intact warehouse allocation.", "WAREHOUSE_POSITION_CHANGED");
+      }
+      await requireLatestWarehouseAllocation(tx, lot.id, previous, src);
+      movementType = "warehouse_correction";
+      Object.assign(transport, {
+        warehouseIntent: "correction", previousTransferId: previous.id, approvedBy: input.userId,
+        approvalAt: new Date().toISOString(),
+      });
+    } else {
+      // The Transfer & Verification flow is the first confirmed move of posted goods (main); it is not a re-transfer.
+      if (!input.flow && src.warehouseId && src.warehouseId !== destWh.id) {
+        throw conflict("This stock has already been transferred to a warehouse. Use Loading & Warehouse Transfer or Wrong Warehouse Correction.", "ALREADY_TRANSFERRED");
+      }
+      movementType = !input.flow && (src.warehouseId ?? null) === destWh.id ? "rack_move" : "warehouse_receipt";
+    }
+    destPlace = { state: "available", warehouseId: destWh.id, rack, warehouseScope: destWh };
   } else if (purpose === "dgt_warehouse") {
-    destWh = await loadWarehouse(tx, input.dest?.warehouseId, "Destination warehouse");
-    if (lot.country_id && destWh.country_id && destWh.country_id !== lot.country_id) {
-      throw new ApiClientError("The destination warehouse is in another country. That is an Inter-Country Trade: use Export to Another DGT Country Branch.", { status: 400, code: "WRONG_COUNTRY" });
+    destWh = await warehouseTransferContext(tx, input.dest?.warehouseId ?? "");
+    input.authorizeWarehouse?.(destWh, "destination");
+    if (destWh.country_id !== lot.country_id) {
+      throw new ApiClientError("The destination warehouse must have the same assigned country as the purchase.", { status: 400, code: "WRONG_COUNTRY" });
     }
-    if (!input.dest?.countryBranchId) {
-      throw new ApiClientError("Destination branch is required.", { status: 400, code: "BRANCH_REQUIRED" });
+    if (src.warehouseId === destWh.id) {
+      throw new ApiClientError("The destination is the same warehouse.", { status: 400, code: "SAME_PLACE" });
     }
-    if ((src.warehouseId ?? null) === destWh.id) {
-      throw new ApiClientError("The destination is the same warehouse. Use Own Warehouse for a rack/bin move.", { status: 400, code: "SAME_PLACE" });
+    if (src.warehouseId && input.warehouseIntent !== "dispatch") {
+      throw conflict("This stock is already in a warehouse. Dispatch it through Loading & Warehouse Transfer.", "ALREADY_TRANSFERRED");
+    }
+    if (input.warehouseIntent === "dispatch") {
+      if (!src.warehouseId) throw conflict("Select the current warehouse position before dispatch.", "WAREHOUSE_SOURCE_REQUIRED");
+      requireDispatchDetails(input.transport);
+      if (!input.source.stockRowId || !Number.isFinite(input.source.expectedQty)) {
+        throw conflict("Reload the current warehouse stock and select the lot position before dispatch.", "WAREHOUSE_SOURCE_SNAPSHOT_REQUIRED");
+      }
+      Object.assign(transport, { warehouseIntent: "dispatch" });
     }
     movementType = "dispatch";
     status = "in_transit";
   } else if (purpose === "third_party_warehouse") {
+    if (src.warehouseId) {
+      throw conflict("This stock is already in a warehouse. Use a warehouse dispatch workflow.", "ALREADY_TRANSFERRED");
+    }
     const pr = input.provider ?? {};
     const missing = [
       !pr.accountId && "provider account",
@@ -456,6 +693,16 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
     throw new ApiClientError(`The purpose "${purpose}" is not handled by this endpoint.`, { status: 400, code: "BAD_PURPOSE" });
   }
 
+  if (input.source.stockRowId || input.source.expectedQty !== undefined) {
+    const canonical = await findRow(tx, lot.id, src);
+    if (!canonical || canonical.id !== input.source.stockRowId || q4(canonical.qty) !== q4(input.source.expectedQty)) {
+      throw conflict("Available stock changed after this screen was opened. Reload and confirm the quantity again.", "WAREHOUSE_SOURCE_CHANGED");
+    }
+  }
+  if (warehouseFlow && !src.warehouseId) await assertNoLegacyWarehouseReceipt(tx, lot.local_purchase_id);
+  if (warehouseFlow && !lot.goods_id) {
+    throw conflict("Link this lot to the Goods Master before moving warehouse stock.", "GOODS_MASTER_REQUIRED");
+  }
   const transferNo = await nextTransferNo(tx);
   const [row] = await tx`
     insert into public.goods_transfers (
@@ -469,7 +716,7 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
       ${transferNo}, ${lot.local_purchase_id}::uuid, ${lot.id}::uuid, ${purpose}, ${status}, ${qty},
       ${src.warehouseId ?? null}::uuid, ${src.label ?? ""}, ${src.rack ?? ""},
       ${destWh?.id ?? null}::uuid, ${String(input.dest?.rack ?? "")}, ${destWh?.country_id ?? input.dest?.countryId ?? null}::uuid,
-      ${input.dest?.countryBranchId ?? null}::uuid, ${input.dest?.cityBranchId ?? null}::uuid,
+      ${warehouseFlow ? destWh?.country_branch_id ?? null : input.dest?.countryBranchId ?? null}::uuid, ${warehouseFlow ? destWh?.city_branch_id ?? null : input.dest?.cityBranchId ?? null}::uuid,
       ${input.provider?.accountId ?? null}::uuid, ${input.provider?.name ?? null}, ${input.provider?.address ?? null}, ${input.provider?.city ?? null},
       ${input.provider?.contractRef ?? null}, ${input.provider?.storageCharge ?? null}, ${input.provider?.chargeCurrency ?? null},
       ${input.provider?.countryId ?? null}::uuid, ${input.provider?.stateProvinceId ?? null}::uuid, ${input.provider?.cityId ?? null}::uuid,
@@ -480,14 +727,14 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
   if (input.flow === "shortage") destPlace = { state: "in_transit", label: SHORTAGE_PLACE, referenceId: row.id };
   if (purpose === "dgt_warehouse") {
     await moveStock(tx, {
-      lot, from: src, to: { state: "in_transit", referenceId: row.id, label: `To ${destWh.warehouse_name}` }, qty,
+      lot, from: src, to: { state: "in_transit", referenceId: row.id, label: `To ${destWh?.warehouse_name ?? ""}` }, qty,
       movementType, transferId: row.id, referenceType: "goods_transfer", referenceId: row.id, referenceNo: transferNo,
-      notes: input.notes ?? null, userId: input.userId,
+      notes: input.notes ?? null, userId: input.userId, strictWarehouseBalance: warehouseFlow,
     });
   } else if (destPlace) {
     await moveStock(tx, {
       lot, from: src, to: destPlace, qty, movementType, transferId: row.id, referenceType: "goods_transfer", referenceId: row.id,
-      referenceNo: transferNo, notes: input.notes ?? null, userId: input.userId,
+      referenceNo: transferNo, notes: input.notes ?? null, userId: input.userId, strictWarehouseBalance: warehouseFlow,
     });
   }
   await syncDestinationQueueFlags(tx, lot.local_purchase_id, purpose, input.userId);
@@ -503,24 +750,53 @@ async function syncDestinationQueueFlags(tx: Tx, purchaseId: string, purpose: Tr
   }
 }
 
-export async function receiveTransfer(tx: Tx, transferId: string, o: { rack?: string; userId: string | null }) {
+export type WarehouseUnloading = { receivedDate: string; unloadingDate: string; details?: string };
+
+export async function receiveTransfer(tx: Tx, transferId: string, o: {
+  rack?: string;
+  unloading?: WarehouseUnloading;
+  authorizeWarehouse?: WarehouseAccess;
+  userId: string | null;
+}) {
   const [t0] = await tx`select lot_id from public.goods_transfers where id = ${transferId}::uuid`;
   if (!t0) throw new ApiClientError("Transfer not found.", { status: 404, code: "TRANSFER_NOT_FOUND" });
   const lot = await lockLot(tx, t0.lot_id);
   const [t] = await tx`select * from public.goods_transfers where id = ${transferId}::uuid for update`;
+  if (t.purpose !== "dgt_warehouse") throw conflict("This is not a warehouse dispatch.", "BAD_PURPOSE");
+  const wh = await warehouseTransferContext(tx, t.dest_warehouse_id);
+  if (!lot.country_id || wh.country_id !== lot.country_id || (t.dest_country_id && t.dest_country_id !== wh.country_id)) {
+    throw conflict("The destination assignment changed or is not verifiable.", "WAREHOUSE_SCOPE_UNVERIFIED");
+  }
+  if ((t.dest_country_branch_id && t.dest_country_branch_id !== wh.country_branch_id)
+    || (t.dest_city_branch_id && t.dest_city_branch_id !== wh.city_branch_id)) {
+    throw conflict("The destination branch changed since dispatch. Reconcile this transfer before receipt.", "WAREHOUSE_SCOPE_CHANGED");
+  }
+  o.authorizeWarehouse?.(wh, "destination");
   if (t.status === "received" || t.status === "completed") return { transfer: t, replayed: true };
   if (t.status !== "in_transit") throw conflict(`Only an In Transit transfer can be received (this one is ${t.status}).`, "NOT_IN_TRANSIT");
-  const [wh] = await tx`select warehouse_name from public.warehouses where id = ${t.dest_warehouse_id}::uuid`;
+  if (t.transport?.warehouseIntent === "dispatch" || o.unloading) {
+    const u = o.unloading;
+    const dateOfDispatch = t.transport?.dispatchDate;
+    if (!u || !validTransferDate(u.unloadingDate) || !validTransferDate(u.receivedDate) || u.unloadingDate > u.receivedDate
+      || (validTransferDate(dateOfDispatch) && u.unloadingDate < dateOfDispatch)) {
+      throw new ApiClientError("Enter unloading and receiving dates in order, on or after dispatch.",
+        { status: 400, code: "UNLOADING_DETAILS_REQUIRED" });
+    }
+  }
+  if (!lot.goods_id) throw conflict("Link this lot to the Goods Master before receiving warehouse stock.", "GOODS_MASTER_REQUIRED");
   const rack = String(o.rack ?? t.dest_rack_bin ?? "").trim();
+  const from = await lockedTransitPosition(tx, lot.id, t.id);
   await moveStock(tx, {
-    lot,
-    from: { state: "in_transit", referenceId: t.id, label: `To ${wh?.warehouse_name ?? ""}` },
-    to: { state: "available", warehouseId: t.dest_warehouse_id, rack },
+    lot, from,
+    to: { state: "available", warehouseId: wh.id, rack, warehouseScope: wh },
     qty: Number(t.qty), movementType: "warehouse_receipt", transferId: t.id, referenceType: "goods_transfer", referenceId: t.id,
-    referenceNo: t.transfer_no, notes: "Received at destination warehouse", userId: o.userId,
+    referenceNo: t.transfer_no, notes: o.unloading?.details || "Received at destination warehouse", userId: o.userId, strictWarehouseBalance: true,
   });
   const [u] = await tx`
-    update public.goods_transfers set status = 'completed', dest_rack_bin = ${rack}, completed_at = now(), updated_at = now()
+    update public.goods_transfers
+    set status = 'completed', dest_rack_bin = ${rack},
+        transport = transport || ${tx.json({ unloading: o.unloading ?? null, receivedBy: o.userId, receivedAt: new Date().toISOString() })},
+        completed_at = clock_timestamp(), updated_at = clock_timestamp()
     where id = ${t.id}::uuid returning *`;
   return { transfer: u, replayed: false };
 }
@@ -529,21 +805,53 @@ export async function receiveTransfer(tx: Tx, transferId: string, o: { rack?: st
  * Reverses a transfer that has not been sold/exported. In Transit / confirmed → back to the source place;
  * already received/completed → returned from the destination back to the source. Always an audited movement.
  */
-export async function cancelTransfer(tx: Tx, transferId: string, o: { reason: string; userId: string | null }) {
+export async function cancelTransfer(tx: Tx, transferId: string, o: {
+  reason: string;
+  userId: string | null;
+  warehouseReversal?: boolean;
+  stockAtSourceConfirmed?: boolean;
+  authorizeWarehouse?: WarehouseAccess;
+}) {
   const [t0] = await tx`select lot_id from public.goods_transfers where id = ${transferId}::uuid`;
   if (!t0) throw new ApiClientError("Transfer not found.", { status: 404, code: "TRANSFER_NOT_FOUND" });
   const lot = await lockLot(tx, t0.lot_id);
   const [t] = await tx`select * from public.goods_transfers where id = ${transferId}::uuid for update`;
-  if (t.status === "cancelled" || t.status === "returned") return { transfer: t, replayed: true };
   if (!String(o.reason || "").trim()) throw new ApiClientError("A reason is required to cancel or return a transfer.", { status: 400, code: "REASON_REQUIRED" });
   if (["local_sale", "export_customer", "export_dgt_branch"].includes(t.purpose)) {
     throw conflict("Sale and export transfers are cancelled from the Sales Order / Inter-Country Trade, not from here.", "USE_SALES_FLOW");
   }
+  const isWarehouseTransfer = ["own_warehouse", "dgt_warehouse"].includes(t.purpose);
+  if (Boolean(o.warehouseReversal) !== isWarehouseTransfer || (isWarehouseTransfer && !o.authorizeWarehouse)) {
+    throw conflict(isWarehouseTransfer ? "Use the approved Reverse Transfer action." : "This transfer is not eligible for warehouse reversal.", "WRONG_REVERSAL_WORKFLOW");
+  }
   const srcPlace: Place = { state: "available", warehouseId: t.source_warehouse_id, label: t.source_location_label ?? "", rack: t.source_rack_bin ?? "" };
+  let destScope: WarehouseTransferContext | undefined;
+  if (isWarehouseTransfer) {
+    destScope = await warehouseTransferContext(tx, t.dest_warehouse_id);
+    o.authorizeWarehouse?.(destScope, "destination");
+    if (srcPlace.warehouseId) {
+      srcPlace.warehouseScope = await warehouseTransferContext(tx, srcPlace.warehouseId);
+      o.authorizeWarehouse?.(srcPlace.warehouseScope as WarehouseTransferContext, "source");
+    }
+  }
+  if (t.status === "cancelled" || t.status === "returned") {
+    // Owner rule (2026-12-10): a second warehouse reversal is refused with a clear
+    // warning. Nothing is written, so no stock movement, voucher, journal or payment.
+    if (isWarehouseTransfer) throw conflict("This transfer has already been reversed. Duplicate reversal is not allowed.", "TRANSFER_ALREADY_REVERSED");
+    return { transfer: t, replayed: true };
+  }
+  if (!["in_transit", "completed", "received"].includes(t.status)) {
+    throw conflict("Only confirmed stock movements can be reversed.", "INVALID_REVERSAL_STATE");
+  }
+  if (isWarehouseTransfer && t.purpose === "dgt_warehouse" && t.status !== "in_transit") {
+    throw conflict("The goods were already received. Dispatch a physical return, or use Wrong Warehouse Correction for an incorrect allocation.", "USE_WAREHOUSE_RETURN");
+  }
   let from: Place;
   if (t.status === "in_transit") {
-    const [wh] = await tx`select warehouse_name from public.warehouses where id = ${t.dest_warehouse_id}::uuid`;
-    from = { state: "in_transit", referenceId: t.id, label: `To ${wh?.warehouse_name ?? ""}` };
+    if (isWarehouseTransfer && !o.stockAtSourceConfirmed) {
+      throw conflict("Confirm the goods are physically back at source before reversing this dispatch.", "SOURCE_RETURN_CONFIRMATION_REQUIRED");
+    }
+    from = await lockedTransitPosition(tx, lot.id, t.id);
   } else if (t.purpose === "third_party_warehouse") {
     from = { state: "available", warehouseId: null, label: `3P: ${String(t.provider_name).trim()} — ${String(t.provider_city).trim()}`, rack: "" };
   } else if (t.purpose === "hold" && t.transport?.flow === "export") {
@@ -556,15 +864,22 @@ export async function cancelTransfer(tx: Tx, transferId: string, o: { reason: st
              values (${lot.id}::uuid, ${t.id}::uuid, 'cancel', 'available', 'available', ${t.qty}, 'goods_transfer', ${t.id}::uuid, ${t.transfer_no}, ${o.reason}, ${o.userId ?? null}::uuid)`;
     return { transfer: u, replayed: false };
   } else {
-    from = { state: "available", warehouseId: t.dest_warehouse_id, rack: t.dest_rack_bin ?? "" };
+    from = { state: "available", warehouseId: t.dest_warehouse_id, rack: t.dest_rack_bin ?? "", warehouseScope: destScope };
+    if (isWarehouseTransfer) await requireLatestWarehouseAllocation(tx, lot.id, t, from);
   }
   await moveStock(tx, {
     lot, from, to: srcPlace, qty: Number(t.qty),
     movementType: t.status === "in_transit" ? "cancel" : "return",
-    transferId: t.id, referenceType: "goods_transfer", referenceId: t.id, referenceNo: t.transfer_no, notes: o.reason, userId: o.userId,
+    transferId: t.id, referenceType: "goods_transfer", referenceId: t.id, referenceNo: t.transfer_no, notes: o.reason, userId: o.userId, strictWarehouseBalance: isWarehouseTransfer,
   });
   const [u] = await tx`
-    update public.goods_transfers set status = ${t.status === "in_transit" ? "cancelled" : "returned"}, cancel_reason = ${o.reason}, updated_at = now()
+    update public.goods_transfers
+    set status = ${t.status === "in_transit" ? "cancelled" : "returned"}, cancel_reason = ${o.reason},
+        transport = transport || ${tx.json(isWarehouseTransfer ? {
+          reversalApprovedBy: o.userId, reversalApprovedAt: new Date().toISOString(),
+          reversalStockAtSourceConfirmed: o.stockAtSourceConfirmed === true,
+        } : {})},
+        updated_at = clock_timestamp()
     where id = ${t.id}::uuid returning *`;
   return { transfer: u, replayed: false };
 }
@@ -651,6 +966,12 @@ export async function getJournal(tx: Tx, purchaseId: string) {
   ]);
   const destTrade = destTradeRows[0];
   const costEntryIds = transfers.map((t: any) => t.cost_roznamcha_entry_id).filter(Boolean);
+  const activeTransferred = (lotId: string) => stock
+    .filter((position: any) => position.lot_id === lotId &&
+      (position.state === "in_transit" || (
+        (position.state === "available" || position.state === "reserved") && Boolean(position.warehouse_id)
+      )))
+    .reduce((sum: number, position: any) => sum + q4(position.qty), 0);
   const received = (lotId: string) =>
     movements.filter((m: any) => m.lot_id === lotId && m.movement_type === "initial_receipt").reduce((s: number, m: any) => s + Number(m.qty), 0);
 
@@ -668,7 +989,8 @@ export async function getJournal(tx: Tx, purchaseId: string) {
       purchaseAccountNo: p.purchase_account_no ?? null, purchaseAccountName: p.purchase_account_name ?? null,
       salesAccountNo: p.sales_account_no ?? null, salesAccountName: p.sales_account_name ?? null,
       originCountryName: p.origin_country_name ?? null, shippingMode: p.shipping_mode ?? null,
-      quantityName: p.quantity_name ?? "Bags", numbers: Number(p.numbers ?? 0), quantityKgs: Number(p.quantity_kgs ?? 0),
+      quantityName: p.quantity_name ?? "Bags", numbers: Number(p.numbers ?? p.quantity_kgs ?? 0), quantityKgs: Number(p.quantity_kgs ?? 0),
+      loadingStatus: p.loading_status ?? null,
       totalGrossWeight: Number(p.total_gross_weight ?? 0), netWeight: Number(p.net_weight ?? 0),
       purchaseRate: Number(p.purchase_rate ?? 0), purchaseCost: Number(p.purchase_cost ?? p.final_cost ?? 0),
       hsCode: p.hs_code ?? null, brand: p.brand ?? null, size: p.size ?? null,
@@ -685,7 +1007,7 @@ export async function getJournal(tx: Tx, purchaseId: string) {
       balance: {
         purchased: Number(l.qty_purchased), received: received(l.id), reserved: Number(l.qty_reserved), loading: Number(l.qty_loading),
         inTransit: Number(l.qty_in_transit), sold: Number(l.qty_sold), exported: Number(l.qty_exported), available: Number(l.qty_available),
-        transferred: transfers.filter((t: any) => t.lot_id === l.id && ["in_transit", "completed", "received"].includes(t.status) && t.purpose !== "hold").reduce((s: number, t: any) => s + Number(t.qty), 0),
+        transferred: q4(activeTransferred(l.id)),
       },
       stock: stock.filter((s: any) => s.lot_id === l.id),
     })),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
   Search,
 } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
+import { formatWarehouseLotTotals, type WarehouseLotUnitTotal } from "@/lib/stock/warehouse-register-display";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import { DateRangePresetPicker, defaultAugToToday } from "@/components/stock/date-range-preset-picker";
@@ -28,8 +29,11 @@ const fmtNum = (n: number, digits = 2) =>
     maximumFractionDigits: digits,
   });
 
-const fmtQty = (n: number) =>
-  (Number.isFinite(n) ? n : 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
+const csvField = (value: string | number | null | undefined) => {
+  const raw = String(value ?? "");
+  const safe = typeof value === "string" && /^[\s]*[=+@-]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replaceAll('"', '""')}"`;
+};
 
 type WarehouseRow = {
   warehouse_id: string;
@@ -45,16 +49,12 @@ type WarehouseRow = {
   goods_names?: string;
   lot_nos?: string;
   currency?: string;
-  total_stock_in: number;
-  total_stock_out: number;
-  remaining_stock: number;
-  reserved_stock: number;
-  available_stock: number;
-  gross_weight_kg: number;
-  net_weight_kg: number;
+  lot_totals_by_unit: WarehouseLotUnitTotal[];
+  gross_weight_kg: number | null;
+  net_weight_kg: number | null;
   last_movement_date: string | null;
-  charges_this_month?: number;
-  due_all_months?: number;
+  charges_this_month?: number | null;
+  due_all_months?: number | null;
   status: string;
 };
 
@@ -62,10 +62,8 @@ type ApiResponse = {
   rows: WarehouseRow[];
   summary: {
     totalWarehouses: number;
-    totalStockIn: number;
-    totalStockOut: number;
-    remainingStock: number;
-    totalChargesDue?: number;
+    lotTotalsByUnit: WarehouseLotUnitTotal[];
+    totalChargesDue?: number | null;
   };
   pagination: { page: number; limit: number; totalRecords: number; totalPages: number };
   filterOptions: { countries: { id: string; name: string; flag_emoji: string }[] };
@@ -85,6 +83,7 @@ export default function WarehouseAccountRegisterPage() {
   const [data, setData] = useState<ApiResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSeq = useRef(0);
 
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
@@ -111,8 +110,10 @@ export default function WarehouseAccountRegisterPage() {
   }, []);
 
   const load = useCallback(async () => {
+    const requestId = ++requestSeq.current;
     setLoading(true);
     setError(null);
+    setData(null);
     try {
       const params = new URLSearchParams();
       if (dateFrom) params.set("dateFrom", dateFrom);
@@ -121,16 +122,17 @@ export default function WarehouseAccountRegisterPage() {
       params.set("page", String(page));
       params.set("limit", String(pageSize));
       const res = await apiGet<ApiResponse>(`/api/erp/stock/warehouse-account-register?${params}`);
-      setData(res);
+      if (requestId === requestSeq.current) setData(res);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : s.t("err_load", "Failed to load"));
+      if (requestId === requestSeq.current) setError(e instanceof Error ? e.message : s.t("err_load", "Failed to load"));
     } finally {
-      setLoading(false);
+      if (requestId === requestSeq.current) setLoading(false);
     }
   }, [dateFrom, dateTo, search, page, pageSize]);
 
   useEffect(() => {
     void load();
+    return () => { requestSeq.current++; };
   }, [load]);
 
   const rows = data?.rows ?? [];
@@ -165,7 +167,7 @@ export default function WarehouseAccountRegisterPage() {
     () => rows.filter((r) => String(r.status || "Active").toLowerCase() === "active").length,
     [rows],
   );
-  const primaryCurrency = rows.find((r) => r.currency)?.currency || "AED";
+
 
   const handlePrintRegister = () => {
     openUniversalPrintReport({
@@ -174,12 +176,12 @@ export default function WarehouseAccountRegisterPage() {
       orientation: "landscape",
       lang: s.lang,
       title: s.t("title", "Warehouse Register"),
-      subtitle: `${dateFrom} → ${dateTo}`,
+      subtitle: `${s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")} · ${s.tGlobal("dtl.period", "Period")}: ${dateFrom} → ${dateTo}`,
       kpis: [
         { label: s.t("kpi_warehouses", "Warehouses"), value: summary?.totalWarehouses ?? rows.length, color: "blue" },
-        { label: s.t("kpi_stock_in", "Total received (in)"), value: fmtQty(summary?.totalStockIn ?? 0), color: "emerald" },
-        { label: s.t("kpi_stock_out", "Total gone out"), value: fmtQty(summary?.totalStockOut ?? 0), color: "red" },
-        { label: s.t("kpi_remaining", "Balance"), value: fmtQty(summary?.remainingStock ?? 0), color: "emerald" },
+        { label: s.t("kpi_stock_in", "Total received (in)"), value: formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "received"), color: "emerald" },
+        { label: s.t("kpi_stock_out", "Total gone out"), value: formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "dispatched"), color: "red" },
+        { label: s.tGlobal("inv.total_on_hand", "Total on hand"), value: formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "remaining"), color: "emerald" },
       ],
       columns: [
         { key: "warehouse", label: s.t("col_warehouse_name", "WAREHOUSE NAME") },
@@ -190,7 +192,11 @@ export default function WarehouseAccountRegisterPage() {
         { key: "lot", label: s.t("col_lot_no", "LOT NO.") },
         { key: "inQty", label: s.t("wh_in", "IN"), align: "right" },
         { key: "outQty", label: s.t("wh_out", "OUT"), align: "right" },
-        { key: "bal", label: s.t("col_balance", "BALANCE"), align: "right" },
+        { key: "bal", label: s.tGlobal("inv.total_on_hand", "Total on hand"), align: "right" },
+        { key: "available", label: s.t("col_available", "Available"), align: "right" },
+        { key: "transit", label: s.tGlobal("gtj.state_in_transit", "In Transit"), align: "right" },
+        { key: "gross", label: s.t("col_gross_kg", "Gross (Kg)"), align: "right" },
+        { key: "net", label: s.t("col_net_kg", "Net (Kg)"), align: "right" },
         { key: "lastMov", label: s.t("col_last_movement", "LAST MOVEMENT") },
         { key: "chargesMonth", label: s.t("col_charges_month", "CHARGES · THIS MONTH"), align: "right" },
         { key: "dueAll", label: s.t("col_due_all", "DUE · ALL MONTHS"), align: "right" },
@@ -202,12 +208,16 @@ export default function WarehouseAccountRegisterPage() {
         country: r.country_name || "—",
         goods: r.goods_names || "—",
         lot: r.lot_nos || "—",
-        inQty: Number(r.total_stock_in) > 0 ? fmtQty(Number(r.total_stock_in)) : "—",
-        outQty: Number(r.total_stock_out) > 0 ? fmtQty(Number(r.total_stock_out)) : "—",
-        bal: Number(r.remaining_stock) === 0 ? "NIL" : fmtQty(Number(r.remaining_stock)),
-        lastMov: r.last_movement_date ? String(r.last_movement_date).slice(0, 16).replace("T", " ") : "—",
-        chargesMonth: `${fmtNum(Number(r.charges_this_month ?? 0))}`,
-        dueAll: `${fmtNum(Number(r.due_all_months ?? 0))}`,
+        inQty: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "received"),
+        outQty: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "dispatched"),
+        bal: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "remaining"),
+        available: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "available"),
+        transit: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "transit"),
+        gross: r.gross_weight_kg == null ? "—" : fmtNum(r.gross_weight_kg),
+        net: r.net_weight_kg == null ? "—" : fmtNum(r.net_weight_kg),
+        lastMov: r.last_movement_date ? String(r.last_movement_date).slice(0, 10) : "—",
+        chargesMonth: r.charges_this_month == null ? "—" : [fmtNum(r.charges_this_month), r.currency].filter(Boolean).join(" "),
+        dueAll: r.due_all_months == null ? "—" : [fmtNum(r.due_all_months), r.currency].filter(Boolean).join(" "),
       })),
     });
   };
@@ -223,6 +233,10 @@ export default function WarehouseAccountRegisterPage() {
       "In",
       "Out",
       "Balance",
+      "Available",
+      "In Transit",
+      "Gross (Kg)",
+      "Net (Kg)",
       "Last Movement",
       "Charges This Month",
       "Due All Months",
@@ -231,19 +245,12 @@ export default function WarehouseAccountRegisterPage() {
       headers.join(","),
       ...rows.map((r) =>
         [
-          `"${r.warehouse_name}"`,
-          `"${r.account_no || ""}"`,
-          `"${r.city_branch_name || r.main_branch_name || ""}"`,
-          `"${r.country_name || ""}"`,
-          `"${r.goods_names || ""}"`,
-          `"${r.lot_nos || ""}"`,
-          r.total_stock_in,
-          r.total_stock_out,
-          r.remaining_stock,
-          `"${r.last_movement_date || ""}"`,
-          r.charges_this_month ?? 0,
-          r.due_all_months ?? 0,
-        ].join(","),
+          r.warehouse_name, r.account_no,
+          r.city_branch_name || r.main_branch_name, r.country_name, r.goods_names, r.lot_nos,
+          ...(["received", "dispatched", "remaining", "available", "transit"] as const)
+            .map((key) => formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], key)),
+          r.gross_weight_kg, r.net_weight_kg, r.last_movement_date, r.charges_this_month, r.due_all_months,
+        ].map(csvField).join(","),
       ),
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -399,39 +406,35 @@ export default function WarehouseAccountRegisterPage() {
               <dt className="text-slate-500">{s.t("lbl_goods_names", "Goods names")}</dt>
               <dd className="font-bold text-end">{uniqueGoodsNames.join(" · ") || "—"}</dd>
             </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("lbl_lots_with_stock", "Lots with stock")}</dt>
-              <dd className="font-mono font-black" dir="ltr">
-                {rows.filter((r) => Number(r.remaining_stock) > 0).length}
-              </dd>
-            </div>
           </dl>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
-            3 · {s.t("card_total_stock", "TOTAL STOCK")}
+            3 · {s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")}
           </div>
           <dl className="space-y-1">
             <div className="flex justify-between gap-2">
               <dt className="text-slate-500">{s.t("wh_total_in", "Total received (in)")}</dt>
-              <dd className="font-mono font-black text-emerald-700" dir="ltr">{fmtQty(summary?.totalStockIn ?? 0)}</dd>
+              <dd className="font-mono font-black text-emerald-700" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "received")}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-slate-500">{s.t("wh_total_out", "Total gone out")}</dt>
-              <dd className="font-mono font-black text-rose-700" dir="ltr">{fmtQty(summary?.totalStockOut ?? 0)}</dd>
+              <dd className="font-mono font-black text-rose-700" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "dispatched")}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-slate-500">{s.t("col_balance", "Balance")}</dt>
               <dd className="font-mono font-black text-slate-950 dark:text-white" dir="ltr">
-                {fmtQty(summary?.remainingStock ?? 0)}
+                {formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "remaining")}
               </dd>
             </div>
-            <div className="flex justify-between gap-2 border-t border-slate-100 pt-1 dark:border-slate-800">
-              <dt className="text-slate-500">{s.t("wh_charges_due", "Warehouse charges due")}</dt>
-              <dd className="font-mono font-black text-rose-600" dir="ltr">
-                {fmtNum(summary?.totalChargesDue ?? 0)} {primaryCurrency}
-              </dd>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">{s.t("col_available", "Available")}</dt>
+              <dd className="font-mono font-black" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "available")}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-slate-500">{s.tGlobal("gtj.state_in_transit", "In Transit")}</dt>
+              <dd className="font-mono font-black" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "transit")}</dd>
             </div>
           </dl>
         </section>
@@ -466,23 +469,27 @@ export default function WarehouseAccountRegisterPage() {
                 <th className="px-3 py-2 text-start">{s.t("col_lot_no", "LOT NO.")}</th>
                 <th className="px-3 py-2 text-end">{s.t("wh_in", "IN")}</th>
                 <th className="px-3 py-2 text-end">{s.t("wh_out", "OUT")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_balance", "BALANCE")}</th>
+                <th className="px-3 py-2 text-end">{s.tGlobal("inv.total_on_hand", "Total on hand")}</th>
+                <th className="px-3 py-2 text-end">{s.t("col_available", "Available")}</th>
+                <th className="px-3 py-2 text-end">{s.tGlobal("gtj.state_in_transit", "In Transit")}</th>
+                <th className="px-3 py-2 text-end">{s.t("col_gross_kg", "Gross (Kg)")}</th>
+                <th className="px-3 py-2 text-end">{s.t("col_net_kg", "Net (Kg)")}</th>
                 <th className="px-3 py-2 text-start">{s.t("col_last_movement", "LAST MOVEMENT")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_charges_month", "CHARGES · THIS MONTH")} ({primaryCurrency})</th>
-                <th className="px-3 py-2 text-end">{s.t("col_due_all", "DUE · ALL MONTHS")} ({primaryCurrency})</th>
+                <th className="px-3 py-2 text-end">{s.t("col_charges_month", "CHARGES · THIS MONTH")}</th>
+                <th className="px-3 py-2 text-end">{s.t("col_due_all", "DUE · ALL MONTHS")}</th>
                 <th className="w-12 px-2 py-2 text-center"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="p-10 text-center text-slate-400">
+                  <td colSpan={17} className="p-10 text-center text-slate-400">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="p-10 text-center font-medium text-slate-400">
+                  <td colSpan={17} className="p-10 text-center font-medium text-slate-400">
                     {s.t("empty", "No warehouses found.")}
                   </td>
                 </tr>
@@ -519,22 +526,26 @@ export default function WarehouseAccountRegisterPage() {
                         {r.lot_nos || "—"}
                       </td>
                       <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700" dir="ltr">
-                        {Number(r.total_stock_in) > 0 ? fmtQty(Number(r.total_stock_in)) : "—"}
+                        {formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "received")}
                       </td>
                       <td className="px-3 py-2 text-end font-mono font-bold text-rose-700" dir="ltr">
-                        {Number(r.total_stock_out) > 0 ? fmtQty(Number(r.total_stock_out)) : "—"}
+                        {formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "dispatched")}
                       </td>
                       <td className="px-3 py-2 text-end font-mono font-black text-slate-950 dark:text-white" dir="ltr">
-                        {Number(r.remaining_stock) === 0 ? "—" : fmtQty(Number(r.remaining_stock))}
+                        {formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "remaining")}
                       </td>
+                      <td className="px-3 py-2 text-end font-mono" dir="ltr">{formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "available")}</td>
+                      <td className="px-3 py-2 text-end font-mono" dir="ltr">{formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "transit")}</td>
+                      <td className="px-3 py-2 text-end font-mono" dir="ltr">{r.gross_weight_kg == null ? "—" : fmtNum(r.gross_weight_kg)}</td>
+                      <td className="px-3 py-2 text-end font-mono" dir="ltr">{r.net_weight_kg == null ? "—" : fmtNum(r.net_weight_kg)}</td>
                       <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-slate-500" dir="ltr">
-                        {r.last_movement_date ? String(r.last_movement_date).slice(0, 16).replace("T", " ") : "—"}
+                        {r.last_movement_date ? String(r.last_movement_date).slice(0, 10) : "—"}
                       </td>
                       <td className="px-3 py-2 text-end font-mono font-bold" dir="ltr">
-                        {Number(r.charges_this_month ?? 0) > 0 ? fmtNum(Number(r.charges_this_month ?? 0)) : "—"}
+                        {r.charges_this_month == null ? "—" : [fmtNum(r.charges_this_month), r.currency].filter(Boolean).join(" ")}
                       </td>
                       <td className="px-3 py-2 text-end font-mono font-black text-rose-600" dir="ltr">
-                        {Number(r.due_all_months ?? 0) > 0 ? fmtNum(Number(r.due_all_months ?? 0)) : "—"}
+                        {r.due_all_months == null ? "—" : [fmtNum(r.due_all_months), r.currency].filter(Boolean).join(" ")}
                       </td>
                       <td className="relative px-2 py-2 text-center">
                         <button
@@ -550,6 +561,7 @@ export default function WarehouseAccountRegisterPage() {
 
                         {rowMenuOpen && (
                           <div className="absolute end-2 top-11 z-40 w-48 rounded-xl border border-slate-200 bg-white p-1.5 text-start text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                            {r.charges_this_month != null && <>
                             <button
                               type="button"
                               onClick={() => {
@@ -583,6 +595,7 @@ export default function WarehouseAccountRegisterPage() {
                               <Calendar className="h-3.5 w-3.5 text-amber-600" aria-hidden />
                               <span>{s.t("wh_monthly_charges", "Monthly charges")}</span>
                             </button>
+                            </>}
                             <button
                               type="button"
                               onClick={() => {

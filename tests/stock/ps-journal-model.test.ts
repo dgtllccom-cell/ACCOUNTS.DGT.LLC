@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyPsStockFilters,
   buildJournalBookingStockView,
+  buildJournalLocalPurchaseStockView,
   buildPsJournalView,
   buildPsLotDetailView,
   formatUnitQty,
@@ -231,4 +232,34 @@ describe("P/S Journal & Journal Booking Stock canonical model", () => {
     expect(applyPsStockFilters([c1, c2], { stockStatus: "sold_out" }).map((x) => x.chunkId)).toEqual(["c2"]);
     expect(applyPsStockFilters([c1, c2], { countryId: "c-pk" }).map((x) => x.chunkId)).toEqual(["c2"]);
   });
+});
+
+it("projects managed stock at the actual warehouse without multiplying the original bill", () => {
+  const a = { warehouseId: "wh-1", warehouseName: "DAMAAN", state: "available", unit: "CARTON",
+    qty: 1500, grossKg: 15375, netKg: 15000, transferNo: "GT-DEV-08" } as const;
+  const b = { warehouseId: "wh-2", warehouseName: "Asad", state: "available", unit: "CARTON",
+    qty: 1000, grossKg: 10250, netKg: 10000, transferNo: "GT-DEV-11" } as const;
+  const transit = { ...b, warehouseId: "wh-1", warehouseName: "DAMAAN", state: "in_transit" } as const;
+  const chunk = makeChunk({
+    sourceKind: "local_purchase", purchaseBillId: "lp-48", purchaseBillNo: "LP-JRN-00000048",
+    lotKey: "LOT-DEMO", warehouseId: null, warehouseName: "DAMAAN · Asad", unit: "CARTONS",
+    purchasedQty: 2500, purchasedNetKg: 25000, purchasedGrossKg: 25625, managedPositions: [a,b],
+  });
+  const inMotion = { ...chunk, managedPositions: [a, transit], inTransitQty: 1000 };
+  const sent = buildPsJournalView([inMotion], { warehouseId: "wh-1" });
+  expect(sent.lots[0]).toMatchObject({ pQtyByUnit: { CARTON: 2500 }, balQtyByUnit: { CARTON: 1500 },
+    status: "in_transit", managedPositions: [a, transit] });
+  expect(buildPsJournalView([inMotion], { warehouseId: "wh-2" }).lots).toEqual([]);
+  for (const [warehouseId, quantity] of [["wh-1", 1500], ["wh-2", 1000]] as const) {
+    expect(buildPsJournalView([chunk], { warehouseId }).lots[0]).toMatchObject({
+      warehouseId, balQtyByUnit: { CARTON: quantity }, balNetKg: quantity * 10,
+    });
+    expect(buildJournalLocalPurchaseStockView([chunk], { warehouseId }).rows[0]).toMatchObject({
+      purchaseBillNo: "LP-JRN-00000048", pQty: 2500, remQty: quantity,
+    });
+  }
+  const whole = buildPsJournalView([chunk], {});
+  expect(whole.cards.purchase).toMatchObject({ bills: 1, qtyByUnit: { CARTON: 2500 } });
+  expect(whole.cards.balance.qtyByUnit).toEqual({ CARTON: 2500 });
+  expect(buildPsLotDetailView([chunk], "LOT-DEMO")?.lot.managedPositions).toEqual([a,b]);
 });
