@@ -5,20 +5,22 @@ import { apiOk, ApiClientError, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { withReadPg } from "@/lib/db/local-postgres";
 import { documentScope } from "@/lib/sales/loading-sql";
-import { TRANSFER_TYPES, destinationRoute, isModuleDestination } from "@/lib/purchases/lane-rules";
-import { transferSalesLoading } from "@/lib/services/purchase-lane-service";
+import { PS_JOURNAL_HANDOFF, TRANSFER_TYPES, destinationRoute, isModuleDestination, psJournalRoute } from "@/lib/purchases/lane-rules";
+import { sendSalesLoadingToJournal, transferSalesLoading } from "@/lib/services/purchase-lane-service";
 
 /**
  * Transfer ONE saved Sales Booking loading onward (owner 06-Dec-2026): the same destinations as the P/S Transit Lane
  * (Remaining Payment, Sales Expenses, JC, PC, own / other branch, agents, user, self-managed). Only this loading's
  * quantity moves — "10 containers, 2 loaded → transfer 2 → Remaining pays and invoices 2". The transfer itself never
  * posts to the ledger; payment and invoice happen in the destination module. Sales scope (not Purchase rights) decides access.
+ * "ps_general_transfer_journal" sends it to the P/S General Transfer Journal without a destination; a module routing with
+ * nothing recorded in the module yet may be changed (owner 09-Dec-2026).
  */
 export const dynamic = "force-dynamic";
 const uuid = z.string().uuid();
 const bodySchema = z.object({
   transfer: z.object({
-    type: z.enum(TRANSFER_TYPES as unknown as [string, ...string[]]),
+    type: z.enum([...TRANSFER_TYPES, PS_JOURNAL_HANDOFF] as unknown as [string, ...string[]]),
     countryId: uuid.nullish(), countryBranchId: uuid.nullish(), cityBranchId: uuid.nullish(),
     agentId: uuid.nullish(), agentName: z.string().trim().max(200).nullish(), userId: uuid.nullish(),
     expectedLocation: z.string().trim().max(240).nullish(), responsibility: z.string().trim().max(40).nullish(), note: z.string().trim().max(1000).nullish(),
@@ -40,6 +42,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return row as { id: string; sales_order_id: string; sales_order_no: string } | undefined;
     });
     if (!record) throw new ApiClientError("This loading is not available.", { status: 404, code: "LOADING_NOT_FOUND" });
+    // Send to the P/S General Transfer Journal: no destination yet — the onward transfer is made from the journal.
+    if (transfer.type === PS_JOURNAL_HANDOFF) {
+      const result = await sendSalesLoadingToJournal(session, id, transfer.note ?? null);
+      return apiOk({ result, destinationRoute: psJournalRoute("sales_booking") });
+    }
     const result = await transferSalesLoading(session, id, transfer as never);
     const route = isModuleDestination(transfer.type) ? destinationRoute(transfer.type, "sales_booking", record.sales_order_no, id, record.sales_order_id) : null;
     return apiOk({ result, destinationRoute: route });

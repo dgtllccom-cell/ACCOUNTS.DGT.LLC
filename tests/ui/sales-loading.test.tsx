@@ -173,7 +173,8 @@ it("does not present partial loading scope as real summary totals", async () => 
   render(<SalesLoadingView/>);
   expect(await screen.findByText(/Narrow by country, branch, booking or date/)).toBeTruthy();
   const summary = screen.getByRole("heading", { name: "Sales Loading Summary" }).parentElement!;
-  expect(within(summary).getAllByText("–")).toHaveLength(4);
+  // 6 summary rows: bills, loading, received at destination, in transit, payments received, payment remaining
+  expect(within(summary).getAllByText("–")).toHaveLength(6);
   expect(within(summary).queryByText("0")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Advanced Search & Filter" }));
   expect(screen.getByRole("option", { name: "UAE" })).toBeTruthy();
