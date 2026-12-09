@@ -58,6 +58,7 @@ const labels = {
   dispatched: ["Dispatched. The quantity is now in transit.", "مال روانہ ہو گیا۔ یہ مقدار اب راستے میں ہے۔", "تم الإرسال. الكمية الآن قيد النقل.", "ارسال شد. مقدار اکنون در راه است.", "مال ولېږل شو؛ دا مقدار اوس په لاره کې دی."],
   corrected: ["Warehouse corrected. The original transfer remains in the history.", "گودام درست ہو گیا۔ اصل ٹرانسفر ہسٹری میں محفوظ ہے۔", "تم تصحيح المستودع مع إبقاء النقل الأصلي في السجل.", "انبار اصلاح شد و انتقال اولیه در تاریخچه محفوظ است.", "ګودام سم شو؛ اصلي لېږد په تاریخچه کې پاتې دی."],
   received: ["Receipt confirmed. Stock is now at the destination.", "وصولی کی تصدیق ہو گئی۔ مال اب منزل پر ہے۔", "تم تأكيد الاستلام. المخزون الآن في الوجهة.", "دریافت تأیید شد. موجودی اکنون در مقصد است.", "رسید تایید شو؛ موجودي اوس په منزل کې ده."],
+  alreadyReversed: ["This transfer has already been reversed. Duplicate reversal is not allowed.", "یہ ٹرانسفر پہلے ہی واپس ہو چکا ہے۔ دوبارہ واپسی کی اجازت نہیں۔", "تم عكس هذا النقل مسبقًا. لا يُسمح بالعكس المكرر.", "این انتقال قبلاً برگردانده شده است. برگشت تکراری مجاز نیست.", "دا لېږد مخکې بېرته ګرځول شوی دی. بیا بېرته ګرځول اجازه نه لري."],
   reversed: ["Transfer reversed. Its history was preserved.", "ٹرانسفر واپس کر دیا گیا۔ اصل ہسٹری محفوظ ہے۔", "تم عكس النقل مع حفظ سجله.", "انتقال برگردانده شد و تاریخچه حفظ شد.", "لېږد بېرته وګرځول شو او تاریخچه خوندي ده."],
   initialize: ["Prepare the posted bill’s stock lots", "پوسٹ شدہ بل کے اسٹاک لاٹ تیار کریں", "تهيئة دفعات مخزون الفاتورة المرحّلة", "آماده‌سازی بچ‌های موجودی فاکتور ثبت‌شده", "د ثبت شوي بل د موجودۍ لاټونه چمتو کړئ"],
   initialized: ["Posted bill’s lot records are ready.", "پوسٹ شدہ بل کے لاٹ ریکارڈ تیار ہیں۔", "سجلات دفعات الفاتورة المرحّلة جاهزة.", "سوابق بچ‌های فاکتور ثبت‌شده آماده است.", "د ثبت شوي بل د لاټ اسناد چمتو دي."],
@@ -429,7 +430,7 @@ export function WarehouseHistoryDialog({ s, action, voucherNo, write, close, onD
           action: "receive", rack: rack.trim(),
           unloading: { receivedDate, unloadingDate, details: unloadingDetails.trim() },
         });
-      if (!response.ok) { setError(response.error); return; }
+      if (!response.ok) { setError(response.code === "TRANSFER_ALREADY_REVERSED" ? t(s, "alreadyReversed") : response.error); return; }
       await onDone(t(s, reverse ? "reversed" : "received"));
     } finally {
       lock.current = false;

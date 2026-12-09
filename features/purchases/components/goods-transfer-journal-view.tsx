@@ -46,7 +46,7 @@ type Json = any;
 const fmt = (n: unknown, d = 2) =>
   Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-async function api(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<{ ok: boolean; data: Json; error: string }> {
+async function api(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<{ ok: boolean; data: Json; error: string; code?: string }> {
   try {
     const res = await fetch(url, {
       method,
@@ -56,7 +56,7 @@ async function api(method: string, url: string, body?: unknown, headers?: Record
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.ok === false) {
-      return { ok: false, data: null, error: json?.error?.message || json?.error || `HTTP ${res.status}` };
+      return { ok: false, data: null, error: json?.error?.message || json?.error || `HTTP ${res.status}`, code: json?.error?.code || json?.code || undefined };
     }
     return { ok: true, data: json.data ?? json, error: "" };
   } catch (e: any) {

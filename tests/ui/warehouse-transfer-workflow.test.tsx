@@ -245,6 +245,18 @@ describe("Local Purchase warehouse transfer controls", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(2));
   });
 
+  it("shows the approved warning when a transfer was already reversed", async () => {
+    const transfer = { ...data().transfers[0], purpose: "own_warehouse", status: "completed" };
+    const write = vi.fn().mockResolvedValue({ ok: false, data: null, error: "HTTP 409", code: "TRANSFER_ALREADY_REVERSED" });
+    const onDone = vi.fn();
+    render(<WarehouseHistoryDialog s={lang()} voucherNo="LP-JRN-00000048" action={{ method: "reverse", transfer }}
+      write={write} onDone={onDone} close={() => undefined} />);
+    type("Reason (required)", "Wrong destination recorded");
+    press("Confirm");
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "This transfer has already been reversed. Duplicate reversal is not allowed.");
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
   it("offers receipt only for eligible transfers and restricts reverse by permission", () => {
     const transfer = { ...data().transfers[0], purpose: "dgt_warehouse", status: "in_transit" };
     const onOpen = vi.fn();

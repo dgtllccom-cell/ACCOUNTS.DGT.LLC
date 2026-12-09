@@ -145,7 +145,7 @@ const reversal={reason:'Destination verified as B after review',userId:actor,war
 const reversed = await tx(t=>s.cancelTransfer(t,corrected.transfer.id,reversal));
 assert.equal(reversed.transfer.status,'returned');
 assert.equal(reversed.transfer.transport.reversalApprovedBy,actor);
-assert.equal((await tx(t=>s.cancelTransfer(t,corrected.transfer.id,reversal))).replayed,true);
+await assert.rejects(tx(t=>s.cancelTransfer(t,corrected.transfer.id,reversal)),e=>e.code==='TRANSFER_ALREADY_REVERSED'&&/already been reversed/.test(e.message));
 await state([1500,1000,0],0);
 await assert.rejects(tx(t=>s.cancelTransfer(t,alloc.transfer.id,reversal)),e=>e.code==='WAREHOUSE_POSITION_CHANGED');
 const newSource = await sourceSnapshot(whA);

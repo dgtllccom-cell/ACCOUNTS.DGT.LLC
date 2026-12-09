@@ -834,7 +834,12 @@ export async function cancelTransfer(tx: Tx, transferId: string, o: {
       o.authorizeWarehouse?.(srcPlace.warehouseScope as WarehouseTransferContext, "source");
     }
   }
-  if (t.status === "cancelled" || t.status === "returned") return { transfer: t, replayed: true };
+  if (t.status === "cancelled" || t.status === "returned") {
+    // Owner rule (2026-12-10): a second warehouse reversal is refused with a clear
+    // warning. Nothing is written, so no stock movement, voucher, journal or payment.
+    if (isWarehouseTransfer) throw conflict("This transfer has already been reversed. Duplicate reversal is not allowed.", "TRANSFER_ALREADY_REVERSED");
+    return { transfer: t, replayed: true };
+  }
   if (!["in_transit", "completed", "received"].includes(t.status)) {
     throw conflict("Only confirmed stock movements can be reversed.", "INVALID_REVERSAL_STATE");
   }
