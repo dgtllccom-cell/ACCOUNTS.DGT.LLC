@@ -59,6 +59,7 @@ const CATEGORY_LABEL: Record<DestinationCategory, string> = {
   re_export: "RE-EXPORT",
   local_sale: "LOCAL SALE",
   in_transit: "IN TRANSIT",
+  loading: "LOADING",
   hold: "HOLD",
 };
 const CATEGORY_TONE: Record<DestinationCategory, "blue" | "amber" | "rose" | "emerald" | "slate"> = {
@@ -66,6 +67,7 @@ const CATEGORY_TONE: Record<DestinationCategory, "blue" | "amber" | "rose" | "em
   re_export: "blue",
   local_sale: "amber",
   in_transit: "rose",
+  loading: "amber",
   hold: "slate",
 };
 
@@ -260,7 +262,7 @@ export default function WarehouseStockRegisterPage() {
   const [stockByUnit, setStockByUnit] = useState<RegisterStock[]>([]);
   const [purchaseRows, setPurchaseRows] = useState<RegisterPurchase[]>([]);
   const [destinations, setDestinations] = useState<DestinationGroup[]>([]);
-  const [view, setView] = useState<"purchase" | "destination">("purchase");
+  const [view, setView] = useState<"purchase" | "destination" | "in_transit">("purchase");
   const [openDest, setOpenDest] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -339,10 +341,14 @@ export default function WarehouseStockRegisterPage() {
   const shownDestinations = useMemo(
     () =>
       destinations
-        .map((g) => ({ ...g, rows: g.rows.filter((r) => matches([g.destination, r.purchaseNo, r.refNo, r.goodsName, r.lot, r.brand, r.size])) }))
+        .filter((g) => view !== "in_transit" || g.category === "in_transit")
+        .map((g) => {
+          const rows = g.rows.filter((r) => matches([g.destination, r.purchaseNo, r.refNo, r.goodsName, r.lot, r.brand, r.size]));
+          return { ...g, rows, gross: rows.reduce((n, r) => n + r.gross, 0), net: rows.reduce((n, r) => n + r.net, 0) };
+        })
         .filter((g) => g.rows.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [destinations, q]
+    [destinations, q, view]
   );
 
   const isSuperAdmin = role === "super_admin";
@@ -376,6 +382,8 @@ export default function WarehouseStockRegisterPage() {
     if (p.unit) return qtyText([{ unit: p.unit, quantity: p[field] }]);
     return qtyText(quantities(p.entries, (entry) => entry.unit, (entry) => entry[field]));
   };
+  // The In Transit view (PR #491) shows only the in-transit destination category; the Destination view shows them all.
+  const shownCategories = DESTINATION_CATEGORIES.filter((c) => view !== "in_transit" || c === "in_transit");
 
   const toggleDest = (key: string) =>
     setOpenDest((prev) => {
@@ -495,8 +503,8 @@ export default function WarehouseStockRegisterPage() {
     ]);
     openUniversalPrintReport({
       moduleType: "inventory", reportType: "register", orientation: "landscape", lang,
-      title: t("WAREHOUSE STOCK REGISTER"), subtitle: t("DESTINATION & RE-EXPORT STOCK"),
-      kpis: DESTINATION_CATEGORIES.map((c) => ({ label: t(CATEGORY_LABEL[c]), value: destinationKpi(c) })),
+      title: t("WAREHOUSE STOCK REGISTER"), subtitle: t(view === "in_transit" ? "IN TRANSIT" : "DESTINATION & RE-EXPORT STOCK"),
+      kpis: shownCategories.map((c) => ({ label: t(CATEGORY_LABEL[c]), value: destinationKpi(c) })),
       columns: [
         { key: "destination", label: t("DESTINATION") }, { key: "type", label: "" }, { key: "no", label: t("PURCHASE NO.") }, { key: "date", label: t("PURCHASE DATE") },
         { key: "entry", label: t("ENTRY NO.") }, { key: "movedOn", label: t("DATE") }, { key: "goods", label: t("GOODS NAME") }, { key: "brand", label: t("BRAND") },
@@ -724,9 +732,9 @@ export default function WarehouseStockRegisterPage() {
         </aside>
       )}
 
-      {!loading && view === "destination" && (
+      {!loading && view !== "purchase" && (
         <section className="grid grid-cols-2 gap-2 md:grid-cols-5">
-          {DESTINATION_CATEGORIES.map((c) => (
+          {shownCategories.map((c) => (
             <Kpi key={c} label={t(CATEGORY_LABEL[c])} value={destinationKpi(c)} unit="" tone={CATEGORY_TONE[c]} />
           ))}
         </section>
@@ -738,19 +746,19 @@ export default function WarehouseStockRegisterPage() {
           className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-slate-100 px-2.5 py-1.5"
           role="tablist"
         >
-          <div className="flex items-center gap-1">
-            {(["purchase", "destination"] as const).map((v) => (
+          <div className="flex flex-wrap items-center gap-1">
+            {(["purchase", "destination", "in_transit"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => setView(v)}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition ${
+                className={`min-h-11 rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition ${
                   view === v ? "bg-teal-800 text-white shadow-xs" : "text-slate-600 hover:bg-white"
                 }`}
               >
-                {v === "purchase" ? t("PURCHASE STOCK DETAILS") : t("DESTINATION & RE-EXPORT STOCK")}
+                {v === "purchase" ? t("PURCHASE STOCK DETAILS") : v === "in_transit" ? t("IN TRANSIT") : t("DESTINATION & RE-EXPORT STOCK")}
               </button>
             ))}
           </div>
@@ -1048,7 +1056,7 @@ export default function WarehouseStockRegisterPage() {
         )}
 
         {/* ══ DESTINATION & RE-EXPORT VIEW ══ */}
-        {view === "destination" && (
+        {view !== "purchase" && (
           <div className="max-h-[660px] overflow-auto">
             <table className="w-full min-w-[1220px] border-collapse text-[10.5px]">
               <thead className="sticky top-0 z-10 bg-teal-900 text-[9.5px] font-black uppercase text-white">

@@ -31,6 +31,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import { canViewSalesFx } from "@/lib/sales/fx-visibility";
 import { loadSaleInvoiceTypes } from "@/lib/services/sale-invoice-types";
+import { listWarehouseJournalLotSlots } from "@/lib/services/warehouse-transfer-journal-read";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import { proportional, treatmentFigures, treatmentSplit } from "@/lib/stock-balance/model";
 import { allocateLoadings, EPS, extractPoGoodsLines, loadingFactFromRow, parseJsonish, q4, truckOrContainerOf, type LoadingFact } from "@/lib/stock-journal/model";
@@ -42,6 +43,7 @@ import {
   normalizeStockUnit,
   type PsAdvancedFilters,
   type PsContainerItem,
+  type PsManagedPosition,
   type PsSaleItem,
   type PsStockChunk,
   type StockRoleTier,
@@ -344,7 +346,7 @@ export async function loadCanonicalPsStockChunks(
       sql`
         SELECT lp.id::text AS id, lp.goods_id::text AS goods_id, lp.goods_name, lp.brand, lp.size,
                lp.supplier_name, lp.quantity_name, lp.quantity_kgs, lp.numbers, lp.net_weight, lp.total_gross_weight,
-               lp.status, lp.manual_bill_no, lp.contract_no, lp.lot_no, lp.truck_no, lp.warehouse_name,
+               lp.status, lp.manual_bill_no, lp.journal_serial_no, lp.contract_no, lp.lot_no, lp.truck_no, lp.warehouse_name,
                lp.origin_country_name, lp.purchase_account_no, lp.sales_account_no,
                to_jsonb(lp)->>'purchase_account_name' AS purchase_account_name,
                to_jsonb(lp)->>'sales_account_name' AS sales_account_name,
@@ -456,11 +458,7 @@ export async function loadCanonicalPsStockChunks(
     const lotIds = lots.map((l: Row) => l.id);
     const [lotStock, gts] = await Promise.all([
       lotIds.length
-        ? sql`
-            SELECT ls.lot_id::text AS lot_id, ls.state, ls.warehouse_id::text AS warehouse_id, ls.qty
-            FROM public.lot_stock ls
-            WHERE ls.lot_id = ANY(${lotIds}::uuid[]) AND ls.qty > 0
-          `
+        ? listWarehouseJournalLotSlots(sql, lotIds)
         : Promise.resolve([]),
       lotIds.length
         ? sql`
@@ -1026,14 +1024,28 @@ export async function loadCanonicalPsStockChunks(
       });
 
       const stockRows = lot.id ? stockByLot.get(lot.id) ?? [] : [];
-      const activeWhId =
-        stockRows.find((s: Row) => s.warehouse_id && ["available", "reserved"].includes(str(s.state)))?.warehouse_id ?? null;
-      const whName = (activeWhId && whNameMap.get(activeWhId)) || cleanDash(lp.warehouse_name);
-      const inTransitQty = q4(
-        stockRows
-          .filter((s: Row) => ["in_transit", "loading"].includes(str(s.state)))
-          .reduce((acc: number, s: Row) => acc + num(s.qty), 0),
-      );
+      const states = new Set<PsManagedPosition["state"]>(["available", "reserved", "loading", "in_transit"]);
+      const managedPositions: PsManagedPosition[] | undefined = lot.id ? stockRows
+        .filter((s: Row) => states.has(s.state))
+        .map((s: Row) => {
+          const weight = wFor(num(s.qty));
+          return {
+            warehouseId: s.report_warehouse_id,
+            warehouseName: (s.report_warehouse_id && whNameMap.get(s.report_warehouse_id)) || "",
+            state: s.state, unit, qty: num(s.qty), grossKg: weight.gross, netKg: weight.net,
+            transferNo: s.transfer_no || null,
+          };
+        }) : undefined;
+      const occupied = (managedPositions ?? [])
+        .filter((p) => p.warehouseId && (p.state === "available" || p.state === "reserved"));
+      const occupiedIds = new Set(occupied.map((p) => p.warehouseId));
+      const activeWhId = occupiedIds.size === 1 ? occupied[0].warehouseId : null;
+      const whName = managedPositions
+        ? [...new Set(occupied.map((p) => p.warehouseName).filter(Boolean))].join(" · ")
+        : cleanDash(lp.warehouse_name);
+      const inTransitQty = q4((managedPositions ?? [])
+        .filter((p) => p.state === "in_transit" || p.state === "loading")
+        .reduce((acc, p) => acc + p.qty, 0));
 
       const transfers = lot.id ? gtByLot.get(lot.id) ?? [] : [];
       const branchTransferQty = q4(
@@ -1121,6 +1133,7 @@ export async function loadCanonicalPsStockChunks(
         branchName,
         warehouseId: activeWhId,
         warehouseName: whName,
+        managedPositions,
         lotKey,
         lotName,
         entryNo: lotIdx + 1,

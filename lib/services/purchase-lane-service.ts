@@ -12,6 +12,7 @@ import {
 import { stockInToWarehouse } from "@/lib/services/purchase-warehouse-stock";
 import { resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
 import { verifiedPaid } from "@/lib/purchases/loaded-payable";
+import { listWarehouseTransferJournal } from "@/lib/services/warehouse-transfer-journal-read";
 import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
 import { authorize as authorizeLaneBillRead } from "@/lib/permissions/middleware";
 
@@ -537,7 +538,14 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
     for (const s of LANE_STATUSES) summary[s] = 0;
     for (const r of rows) summary[r.lane_status] = (summary[r.lane_status] ?? 0) + 1;
     const laneStock = rows.filter((r: any) => r.lane_status !== "completed").reduce((a: number, r: any) => a + num(r.lane_stock_qty), 0);
-    return { rows, summary, laneStockQty: laneStock };
+    // Project the existing Goods Transfer journal into this screen, without minting a lane,
+    // duplicating any stock mutation, or including historic amounts in the lane stock total.
+    const showWarehouse = !f.purchaseOrderId && (!f.sourceType || f.sourceType === "local_purchase") &&
+      (!f.status || f.status === "in_transit" || f.status === "arrived" || f.status === "completed");
+    const installed = showWarehouse &&
+      (await sql`select to_regclass('public.goods_transfers') is not null as ok`)[0]?.ok === true;
+    const warehouseTransfers = installed ? await listWarehouseTransferJournal(sql, session, f) : [];
+    return { rows, summary, laneStockQty: laneStock, warehouseTransfers };
   });
 }
 
@@ -953,6 +961,17 @@ export async function chooseDisposition(session: ErpSession, id: string, req: Di
       const qtyInLane = num(l.lane_stock_qty);
 
       if (out.stockEffect === "warehouse_in") {
+        if (l.source_type === "local_purchase") {
+          // Serialize legacy receiving with the Local Purchase Goods Transfer writer.
+          // A managed bill has one stock ledger; receiving it here would add a second inventory mirror.
+          const purchaseId = l.local_purchase_id ?? l.source_id;
+          await tx`select id from public.local_purchases where id = ${purchaseId}::uuid for update`;
+          const [schema] = await tx`select to_regclass('public.purchase_lots') is not null as managed`;
+          if (schema?.managed) {
+            const [managed] = await tx`select id from public.purchase_lots where local_purchase_id = ${purchaseId}::uuid limit 1`;
+            if (managed) throw fail("This bill has managed lots. Receive its stock in Local Purchase → Goods Transfer, not from the lane.", "MANAGED_WAREHOUSE_RECEIPT", 409);
+          }
+        }
         const wh = (await tx`select id, country_id from public.warehouses where id = ${req.warehouseId}::uuid and deleted_at is null`)[0];
         if (!wh) throw fail("The selected warehouse does not exist.", "WAREHOUSE_INVALID");
         if (l.source_type === "local_purchase") {

@@ -61,6 +61,7 @@ import {
 } from "@/features/stock/components/stock-advanced-search-modal";
 import type { PsFilterOptionSet } from "@/lib/services/ps-stock-journal-service";
 import {
+  addUnitQty,
   formatUnitQty,
   hasNegativeUnit,
   type PsAdvancedFilters,
@@ -70,6 +71,7 @@ import {
   type PsPlaceSummaryRow,
   type PsPurchasedDetailItem,
   type PsSaleItem,
+  type UnitQty,
   type StockRoleTier,
 } from "@/lib/stock/ps-journal-model";
 
@@ -562,6 +564,21 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
     );
     const warehouseBalanceQty = Math.max(0, receivedQty - (soldDeliveredQty + soldOnWayQty));
     const ourStockQty = warehouseBalanceQty + inTransitQty;
+    const currentPositions = lot?.managedPositions;
+    const atWarehouse = new Map<string, { name: string; quantities: UnitQty }>();
+    const transitUnits: UnitQty = {};
+    const ourStockUnits: UnitQty = {};
+    for (const position of currentPositions ?? []) {
+      if (position.state === "in_transit" || position.state === "loading") {
+        addUnitQty(transitUnits, position.unit, position.qty);
+        addUnitQty(ourStockUnits, position.unit, position.qty);
+      } else if (position.warehouseId) {
+        const group = atWarehouse.get(position.warehouseId) ?? { name: position.warehouseName, quantities: {} };
+        addUnitQty(group.quantities, position.unit, position.qty);
+        addUnitQty(ourStockUnits, position.unit, position.qty);
+        atWarehouse.set(position.warehouseId, group);
+      }
+    }
 
     const exportLotCsv = () => {
       if (!lot) return;
@@ -926,6 +943,27 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   {s.t("psj_where_is_goods", "WHERE IS THE GOODS NOW")}
                 </div>
                 <dl className="space-y-1.5">
+                  {currentPositions ? (
+                    atWarehouse.size ? [...atWarehouse].map(([warehouseId, position]) => (
+                      <div key={warehouseId} className="flex items-center justify-between gap-2" data-testid="psj-managed-warehouse-position">
+                        <dt>
+                          <button
+                            type="button"
+                            onClick={() => setWarehouseModal({ warehouseId })}
+                            className="font-bold text-blue-700 underline decoration-dotted dark:text-blue-300"
+                          >
+                            {position.name || s.t("lbl_in_warehouse", "In warehouse")}
+                          </button>
+                        </dt>
+                        <dd className="font-mono font-bold" dir="ltr">{formatUnitQty(position.quantities)}</dd>
+                      </div>
+                    )) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt>{s.t("lbl_in_warehouse", "In warehouse")}</dt>
+                        <dd className="font-mono font-bold" dir="ltr">0</dd>
+                      </div>
+                    )
+                  ) : (
                   <div className="flex items-center justify-between gap-2">
                     <dt className="flex items-center gap-1.5">
                       <Warehouse className="h-3.5 w-3.5 text-emerald-700" aria-hidden />
@@ -945,12 +983,13 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                       {warehouseBalanceQty <= 0 ? "NIL" : fmtQtyPlain(warehouseBalanceQty, mainUnit)}
                     </dd>
                   </div>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-slate-600 dark:text-slate-400">
                       {s.t("psj_coming_to_us", "Coming to us (on the way)")}
                     </dt>
                     <dd className="font-mono font-bold text-amber-700" dir="ltr">
-                      {inTransitQty <= 0 ? "0" : fmtQtyPlain(inTransitQty, mainUnit)}
+                      {currentPositions ? formatUnitQty(transitUnits) : inTransitQty <= 0 ? "0" : fmtQtyPlain(inTransitQty, mainUnit)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
@@ -972,7 +1011,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-1.5 font-black dark:border-slate-700">
                     <dt>{s.t("psj_our_stock", "Our stock (warehouse + coming)")}</dt>
                     <dd className="font-mono text-slate-950 dark:text-white" dir="ltr">
-                      {ourStockQty <= 0 ? "NIL" : fmtQtyPlain(ourStockQty, mainUnit)}
+                      {currentPositions ? formatUnitQty(ourStockUnits) : ourStockQty <= 0 ? "NIL" : fmtQtyPlain(ourStockQty, mainUnit)}
                     </dd>
                   </div>
                 </dl>
