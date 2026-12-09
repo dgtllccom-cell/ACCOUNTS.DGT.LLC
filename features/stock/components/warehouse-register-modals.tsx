@@ -18,6 +18,7 @@ import {
 import { apiFetch, apiGet } from "@/lib/api/client";
 import { warehouseAccountLabels, warehouseMobileContact, warehouseMovementDates, warehouseMovementDirection, warehouseStockDates } from "@/lib/stock/warehouse-account-display";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { formatWarehouseLotTotals, type WarehouseLotUnitTotal } from "@/lib/stock/warehouse-register-display";
 import { openGoodsInReceiptPrint, WarehouseGoodsInReceipt, WAREHOUSE_PRINT_FORMATS, warehouseReceiptLabel, type PrintFormat } from "./warehouse-goods-in-receipt";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import {
@@ -48,6 +49,7 @@ export type WarehouseDetailApiPayload = {
   warehouse: {
     warehouse_id: string;
     account_id?: string | null;
+    linked_ledger_id?: string | null;
     account_name?: string;
     account_no: string;
     warehouse_name: string;
@@ -71,8 +73,9 @@ export type WarehouseDetailApiPayload = {
     available: number;
     productCount: number;
     lastMovement: string | null;
-    grossWeightKg?: number;
-    netWeightKg?: number;
+    lotTotalsByUnit?: WarehouseLotUnitTotal[];
+    grossWeightKg?: number | null;
+    netWeightKg?: number | null;
   };
   movements: Array<{
     id: string;
@@ -1098,14 +1101,16 @@ export function WarehouseDetailWindowModal({
       orientation: "landscape",
       lang: lang as any,
       title: `${w.warehouse_name} — ${tr("wh_day_by_day", "Day-by-Day Register")}`,
-      subtitle: `${w.account_no} · ${[w.main_branch_name, w.city_branch_name].filter(Boolean).join(" · ")}`,
+      subtitle: [w.account_no, w.main_branch_name, w.city_branch_name, [dateFrom, dateTo].filter(Boolean).join(" → ")].filter(Boolean).join(" · "),
       kpis: [
-        { label: tr("wh_total_in", "Total received (in)"), value: fmtQty(sum.totalIn), color: "emerald" },
-        { label: tr("wh_total_out", "Total gone out"), value: fmtQty(sum.totalOut), color: "red" },
-        { label: tr("wh_balance", "Balance in warehouse"), value: fmtQty(sum.remaining), color: "blue" },
+        { label: tr("wh_total_in", "Total received (in)"), value: formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "received"), color: "emerald" },
+        { label: tr("wh_total_out", "Total gone out"), value: formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "dispatched"), color: "red" },
+        { label: tr("wh_balance", "Balance in warehouse"), value: formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "remaining"), color: "blue" },
+        { label: tr("col_available", "Available"), value: formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "available"), color: "blue" },
+        { label: s.tGlobal("gtj.state_in_transit", "In Transit"), value: formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "transit"), color: "blue" },
       ],
       columns: [
-        { key: "date", label: tr("col_date", "DATE · TIME") },
+        { key: "date", label: s.tGlobal("common.date", "Date") },
         { key: "movement", label: tr("col_movement", "MOVEMENT") },
         { key: "doc", label: tr("wh_doc_entry", "DOCUMENT / ENTRY") },
         { key: "vehicle", label: tr("wh_container_truck", "CONTAINER / TRUCK") },
@@ -1115,7 +1120,7 @@ export function WarehouseDetailWindowModal({
         { key: "dateOut", label: wording.dateOut },
         { key: "inQty", label: tr("wh_in", "IN"), align: "right" },
         { key: "outQty", label: tr("wh_out", "OUT"), align: "right" },
-        { key: "bal", label: tr("col_balance", "BALANCE"), align: "right" },
+        { key: "qty", label: s.tGlobal("common.quantity", "Quantity"), align: "right" },
       ],
       rows: moves.map((m) => ({
         date: String(m.movement_date || "").slice(0, 16).replace("T", " "),
@@ -1159,6 +1164,18 @@ export function WarehouseDetailWindowModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {w ? (
+              <Link
+                href={`/dashboard/stock/warehouse-account-register/${encodeURIComponent(w.warehouse_id)}`}
+                className="inline-flex min-h-[44px] items-center rounded-xl border px-3 text-xs font-bold"
+              >{s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")}</Link>
+            ) : null}
+            {w?.linked_ledger_id ? (
+              <Link
+                href={`/dashboard/ledger/general-report?ledgerId=${encodeURIComponent(w.linked_ledger_id)}`}
+                className="inline-flex min-h-[44px] items-center rounded-xl border px-3 text-xs font-bold"
+              >{s.tGlobal("nav.ledger_general_report", "Ledger General Report")}</Link>
+            ) : null}
             <button
               type="button"
               onClick={handlePrintFullRegister}
@@ -1171,7 +1188,7 @@ export function WarehouseDetailWindowModal({
             <button
               type="button"
               onClick={() => setChargesOpen(true)}
-              disabled={!detail}
+              disabled={!detail?.chargesSummary}
               className="inline-flex min-h-[44px] sm:min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-3 text-xs font-black text-blue-800 hover:bg-blue-100 disabled:opacity-40"
             >
               <DollarSign className="h-3.5 w-3.5" aria-hidden />
@@ -1240,13 +1257,15 @@ export function WarehouseDetailWindowModal({
                 {/* Card 3: Stock of this warehouse / lot */}
                 <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 text-xs dark:border-blue-900/50 dark:bg-blue-950/20">
                   <div className="mb-2 text-[10px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-300">
-                    3 · {tr("wh_card_stock", "STOCK OF THIS LOT / WAREHOUSE")}
+                    3 · {s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")}
                   </div>
                   <dl className="space-y-1">
-                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_total_in", "Total received (in)")}</dt><dd className="font-mono font-black text-emerald-700" dir="ltr">{fmtQty(sum.totalIn)}</dd></div>
-                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_total_out", "Total gone out (loaded)")}</dt><dd className="font-mono font-black text-rose-700" dir="ltr">{fmtQty(sum.totalOut)}</dd></div>
-                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_balance", "Balance in warehouse")}</dt><dd className="font-mono font-black text-blue-800" dir="ltr">{sum.remaining === 0 ? "NIL" : fmtQty(sum.remaining)}</dd></div>
-                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_gross_net_bal", "Gross / Net balance")}</dt><dd className="font-mono font-bold" dir="ltr">{fmtNum(sum.grossWeightKg ?? 0)} / {fmtNum(sum.netWeightKg ?? 0)} kg</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_total_in", "Total received (in)")}</dt><dd className="font-mono font-black text-emerald-700" dir="ltr">{formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "received")}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_total_out", "Total gone out (loaded)")}</dt><dd className="font-mono font-black text-rose-700" dir="ltr">{formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "dispatched")}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_balance", "Balance in warehouse")}</dt><dd className="font-mono font-black text-blue-800" dir="ltr">{formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "remaining")}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("col_available", "Available")}</dt><dd className="font-mono font-bold" dir="ltr">{formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "available")}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{s.tGlobal("gtj.state_in_transit", "In Transit")}</dt><dd className="font-mono font-bold" dir="ltr">{formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "transit")}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_gross_net_bal", "Gross / Net balance")}</dt><dd className="font-mono font-bold" dir="ltr">{sum.grossWeightKg == null ? "—" : `${fmtNum(sum.grossWeightKg)} kg`} / {sum.netWeightKg == null ? "—" : `${fmtNum(sum.netWeightKg)} kg`}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("col_goods_name", "Goods name")}</dt><dd className="font-bold text-end">{uniqueGoods}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("col_lot_name", "Lot")}</dt><dd className="font-mono font-bold" dir="ltr">{uniqueLots}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_in_out_counts", "Entries in · Loadings out")}</dt><dd className="font-mono font-bold" dir="ltr">{inCount} · {outCount}</dd></div>
@@ -1267,13 +1286,13 @@ export function WarehouseDetailWindowModal({
               {/* Day-by-Day Register */}
               <div>
                 <div className="mb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                  {tr("wh_day_by_day_sub", "DAY-BY-DAY REGISTER — running balance · click a row, a document or a truck to open its detail")}
+                  {s.tGlobal("gtj.show_history", "Movement history")}
                 </div>
                 <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
                   <table className="w-full min-w-[1040px] border-collapse text-xs">
                     <thead className="bg-teal-900 text-[10px] font-black uppercase text-white dark:bg-teal-950">
                       <tr className="divide-x divide-slate-200 dark:divide-slate-700">
-                        <th className="px-3 py-2 text-start">{tr("col_date", "DATE · TIME")}</th>
+                        <th className="px-3 py-2 text-start">{s.tGlobal("common.date", "Date")}</th>
                         <th className="px-3 py-2 text-start">{tr("col_movement", "MOVEMENT")}</th>
                         <th className="px-3 py-2 text-start">{tr("wh_doc_entry", "DOCUMENT / ENTRY")}</th>
                         <th className="px-3 py-2 text-start">{tr("wh_container_truck", "CONTAINER / TRUCK")}</th>
@@ -1314,7 +1333,7 @@ export function WarehouseDetailWindowModal({
                               }`}
                             >
                               <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px]" dir="ltr">
-                                {String(m.movement_date || "").slice(0, 16).replace("T", " ")}
+                                {String(m.movement_date || "").slice(0, 10) || "—"}
                               </td>
                               <td className="px-3 py-2">
                                 <span
@@ -1326,7 +1345,7 @@ export function WarehouseDetailWindowModal({
                                         : "bg-slate-100 text-slate-700"
                                   }`}
                                 >
-                                  {isIn ? tr("wh_goods_in", "GOODS IN") : isOut ? tr("wh_loaded_out", "LOADED OUT") : m.movement_type}
+                                  {m.movement_type === "STOCK_IN" ? tr("wh_goods_in", "GOODS IN") : m.movement_type === "STOCK_OUT" ? tr("wh_loaded_out", "LOADED OUT") : m.movement_type}
                                 </span>
                               </td>
                               <td className="px-3 py-2 font-mono font-bold text-blue-700" dir="ltr">

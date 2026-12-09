@@ -30,6 +30,14 @@ import { EXPORT_PLACE_PREFIX, buildTransferFlow, type FlowEvent } from "@/lib/pu
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import { KV, LocalPurchaseTransferPanel, dateFmt, qtyFmt, wtFmt } from "./local-purchase-transfer-panel";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import {
+  WarehouseHistoryDialog,
+  WarehouseHistoryMenu,
+  WarehouseTransferPanel,
+  warehouseTransferIntentLabel,
+  type WarehouseHistoryAction,
+  type WarehouseEntrySource,
+} from "./warehouse-transfer-workflow";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
 
@@ -38,7 +46,7 @@ type Json = any;
 const fmt = (n: unknown, d = 2) =>
   Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-async function api(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<{ ok: boolean; data: Json; error: string }> {
+async function api(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<{ ok: boolean; data: Json; error: string; code?: string }> {
   try {
     const res = await fetch(url, {
       method,
@@ -48,7 +56,7 @@ async function api(method: string, url: string, body?: unknown, headers?: Record
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.ok === false) {
-      return { ok: false, data: null, error: json?.error?.message || json?.error || `HTTP ${res.status}` };
+      return { ok: false, data: null, error: json?.error?.message || json?.error || `HTTP ${res.status}`, code: json?.error?.code || json?.code || undefined };
     }
     return { ok: true, data: json.data ?? json, error: "" };
   } catch (e: any) {
@@ -307,7 +315,7 @@ function goodsRows(purchase: Json, lots: Json[]) {
   });
 }
 
-export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: string; lang?: string }) {
+export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: { purchaseId: string; lang?: string; warehouseEntry?: WarehouseEntrySource }) {
   const s = useErpScreen("gtj", lang);
   const v = useErpScreen("lptv", lang);
   const router = useRouter();
@@ -316,6 +324,8 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   const [error, setError] = useState("");
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [picking, setPicking] = useState(false);
+  // PR #491: lot-tied warehouse dispatch, partial receipt, wrong-warehouse correction and reversal.
+  const [warehouseAction, setWarehouseAction] = useState<WarehouseHistoryAction | null>(null);
   const [form, setForm] = useState<{ purpose: PurposeId; lot: Json; row: Json } | null>(null);
   const [cancelling, setCancelling] = useState<Json>(null);
   const [next, setNext] = useState<"receive" | "load" | null>(null);
@@ -349,6 +359,13 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
   }, [toast]);
 
   const flow = useMemo(() => (data?.purchase ? buildTransferFlow(data) : null), [data]);
+  const warehouseTransfers: Json[] = useMemo(() => (data?.transfers ?? []).filter((t: Json) =>
+    t.purpose === "own_warehouse" || t.purpose === "dgt_warehouse"), [data]);
+  const finishWarehouseAction = async (message: string) => {
+    setWarehouseAction(null);
+    setToast({ kind: "ok", text: message });
+    await load();
+  };
   const lots: Json[] = useMemo(() => data?.lots ?? [], [data]);
   const lotById = useMemo(() => new Map(lots.map((l) => [l.id, l])), [lots]);
   const rows = useMemo(() => (data?.purchase ? goodsRows(data.purchase, lots) : []), [data, lots]);
@@ -968,6 +985,52 @@ export function GoodsTransferJournalView({ purchaseId, lang }: { purchaseId: str
                 </table>
               </div>
             </section>
+
+            {/* PR #491: the server ties every dispatch / receipt / correction / reversal to the original lot, so available + in transit never changes. */}
+            <WarehouseTransferPanel
+              key={`${purchaseId}:${warehouseEntry?.lotId ?? ""}:${warehouseEntry?.warehouseId ?? ""}`}
+              s={s} data={data} purchaseId={purchaseId} voucherNo={voucherNo} write={api}
+              onDone={finishWarehouseAction} onReload={load} refreshing={loading} warehouseEntry={warehouseEntry}
+            />
+            {warehouseTransfers.length ? (
+              <section className={CARD} data-testid="gtj-warehouse-transfers">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-[11px] 2xl:text-xs">
+                    <thead><tr>
+                      <th className={th}>{s.t("col_no", "No.")}</th>
+                      <th className={th}>{s.t("col_lot", "Lot")}</th>
+                      <th className={th}>{s.t("col_purpose", "Purpose")}</th>
+                      <th className={th}>{s.t("col_destination", "Destination")}</th>
+                      <th className={th}>{s.t("col_qty", "Qty")}</th>
+                      <th className={th}>{s.t("col_status", "Status")}</th>
+                      <th className={th}>{s.tGlobal("common.actions", "Actions")}</th>
+                    </tr></thead>
+                    <tbody>
+                      {warehouseTransfers.map((t: Json) => (
+                        <tr key={t.id} data-testid="gtj-warehouse-transfer-row">
+                          <td className={`${td} font-mono`} dir="ltr">{t.transfer_no || "—"}</td>
+                          <td className={`${td} font-mono`} dir="ltr">{lotById.get(t.lot_id)?.lot_ref || "—"}</td>
+                          <td className={td}>{warehouseTransferIntentLabel(s, t)}</td>
+                          <td className={td}>{t.dest_warehouse_name || "—"}</td>
+                          <td className={`${td} tabular-nums`} dir="ltr">{fmt(t.qty, 0)} {lotById.get(t.lot_id)?.unit_name ?? ""}</td>
+                          <td className={td}>{t.status}</td>
+                          <td className={td}>
+                            <WarehouseHistoryMenu s={s} transfer={t}
+                              canReverse={data.canApproveWarehouseCorrections === true}
+                              canReceive={data.canReceiveWarehouseTransfers === true}
+                              onOpen={setWarehouseAction} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ) : null}
+            {warehouseAction ? <WarehouseHistoryDialog
+              s={s} action={warehouseAction} voucherNo={voucherNo} write={api}
+              close={() => setWarehouseAction(null)} onDone={finishWarehouseAction}
+            /> : null}
           </div>
 
           <div className="order-1 min-w-0 scroll-mt-4 xl:order-2" ref={panelRef}>
