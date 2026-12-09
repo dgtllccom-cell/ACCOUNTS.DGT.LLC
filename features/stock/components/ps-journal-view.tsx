@@ -39,6 +39,7 @@ import { SavedText } from "@/components/i18n/saved-text";
 import { LoadingSlipViewer, type LoadingSlipData } from "@/components/reports/loading-slip-viewer";
 import { StockSummaryCard, UnitQtyChips } from "@/components/reports/stock-summary-card";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { translateValue } from "@/lib/i18n/table-values";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 import type { BrandingScope } from "@/lib/reports/resolve-document-branding";
@@ -609,7 +610,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
         dir={s.dir}
         data-page-chrome="true"
         data-testid="psj-lot-detail"
-        className="mx-auto max-w-[1920px] space-y-4 overflow-x-hidden p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
+        className="w-full max-w-none space-y-4 overflow-x-hidden p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
       >
         {/* Header: Back + Lot Name + ONE Date Range Picker + 3-dot Menu */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -783,7 +784,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                 <dl className="space-y-1.5 text-xs">
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500">{s.t("f_country", "Country")}</dt>
-                    <dd className="font-bold">{lot.countryName}</dd>
+                    <dd className="font-bold">{translateValue(s.lang, lot.countryName)}</dd>
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500">{s.t("f_branch", "Branch")}</dt>
@@ -807,14 +808,14 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500">{s.t("col_origin", "Origin")}</dt>
-                    <dd className="font-bold">{lot.origin}</dd>
+                    <dd className="font-bold">{translateValue(s.lang, lot.origin)}</dd>
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500">
                       {s.t("col_brand", "Brand")} / {s.t("col_size", "Size")}
                     </dt>
                     <dd className="font-bold">
-                      {[lot.brand !== "—" ? lot.brand : "", lot.size !== "—" ? lot.size : ""]
+                      {[lot.brand !== "—" ? lot.brand : "", lot.size !== "—" ? translateValue(s.lang, lot.size) : ""]
                         .filter(Boolean)
                         .join(" · ") || "—"}
                     </dd>
@@ -1861,7 +1862,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
       dir={s.dir}
       data-page-chrome="true"
       data-testid="psj-dashboard"
-      className="mx-auto max-w-[1920px] space-y-3.5 p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
+      className="w-full max-w-none space-y-3.5 p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
     >
       {/* Header — Single Search & Filter Dropdown Button */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -2214,17 +2215,17 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                         {l.branchCode}
                       </div>
                       <div className="text-[9px] text-slate-400">
-                        {l.countryName} · {l.branchName}
+                        {translateValue(s.lang, l.countryName)} · {l.branchName}
                       </div>
                     </td>
                     <td className="px-2 py-1.5 font-bold text-slate-900 dark:text-slate-100">
                       {l.goodsName}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
-                      {[l.brand, l.size].filter(Boolean).join(" · ") || "—"}
+                      {[l.brand, l.size ? translateValue(s.lang, l.size) : ""].filter(Boolean).join(" · ") || "—"}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-[10.5px] text-slate-600 dark:text-slate-300">
-                      {l.origin}
+                      {translateValue(s.lang, l.origin)}
                     </td>
                     <td className="whitespace-nowrap bg-emerald-50/35 px-2 py-1.5 text-end font-mono font-black text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-300" dir="ltr">
                       {formatUnitQty(l.pQtyByUnit)}
