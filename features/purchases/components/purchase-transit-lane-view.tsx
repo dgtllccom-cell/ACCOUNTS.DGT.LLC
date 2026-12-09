@@ -71,6 +71,7 @@ import {
 } from "@/lib/purchases/lane-rules";
 import { Th } from "@/components/ui/translated-th";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import { LanePaymentPreview } from "./lane-payment-preview";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 
@@ -92,12 +93,12 @@ function rowPay(r: Row, fetched?: PayInfo): PayInfo | undefined {
   if (fetched) return { ...fetched, condition, advancePercent };
   return condition ? { condition, advancePercent, currency: "", billTotal: NaN, totalPaid: null, outstanding: null, loadingValues: {} } : undefined;
 }
-function PayLines({ p, sourceId, T }: { p?: PayInfo; sourceId?: string; T: (k: string, fb: string) => string }) {
+function PayLines({ p, sourceId, T, lang }: { p?: PayInfo; sourceId?: string; T: (k: string, fb: string) => string; lang: string }) {
   if (!p) return null;
   const loadValue = sourceId ? p.loadingValues[String(sourceId)] : undefined;
   return (
     <div className="mt-1 space-y-0.5 text-[10px] font-semibold normal-case leading-tight text-slate-500 dark:text-slate-400" data-testid="lane-pay-info">
-      {p.condition && <div className="font-black text-slate-700 dark:text-slate-200" dir="auto">{p.condition}{p.advancePercent > 0 ? ` · ${T("pay_advance", "Advance")} ${p.advancePercent}%` : ""}</div>}
+      {p.condition && <div className="font-black text-slate-700 dark:text-slate-200" dir="auto">{translateOptionLabel(lang, p.condition)}{p.advancePercent > 0 ? ` · ${T("pay_advance", "Advance")} ${p.advancePercent}%` : ""}</div>}
       {Number.isFinite(p.billTotal) && <div dir="ltr" className="tabular-nums">{T("pay_total", "Total")}: {money2(p.billTotal)} {p.currency}</div>}
       {loadValue != null && Math.abs(loadValue - p.billTotal) > 0.005 && <div dir="ltr" className="tabular-nums">{T("pay_load_value", "Loaded value")}: {money2(loadValue)} {p.currency}</div>}
       {p.totalPaid != null && <div dir="ltr" className="tabular-nums">{T("pay_paid", "Paid")}: {money2(p.totalPaid)}</div>}
@@ -749,7 +750,7 @@ export function PurchaseTransitLaneView({
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${payBadgeTone}`}>
                             {payLabel}
                           </span>
-                          <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} />
+                          <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} lang={s.lang} />
                         </td>
 
                         {/* Expense Status */}
@@ -852,7 +853,7 @@ export function PurchaseTransitLaneView({
                         {T("col_location", "Location / Assigned")}: <b dir="auto">{r.current_location || ownerLabel(r, T)}</b>
                       </span>
                       <span className="col-span-2">
-                        {T("col_payment_status", "Payment Status")}: <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} />
+                        {T("col_payment_status", "Payment Status")}: <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} lang={s.lang} />
                       </span>
                     </div>
 
