@@ -1,6 +1,7 @@
 "use client";
 
 import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
+import { LiveReportCardMenu } from "@/features/clearing-agent/components/live-report-card-menu";
 import { pl } from "@/lib/reports/print-label";
 import React, { Fragment, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useSearchParams } from "next/navigation";
@@ -1545,6 +1546,23 @@ export function CustomerOrderManagementView() {
   };
 
   const tt = (k: string, f: string) => t(lang, ("com." + k) as never, f);
+  // Live Customer Order Report — one ⋮ menu per card (View · Edit · Report (A4) · Bill)
+  const liveMenuLabels = {
+    more: tt("card_more_options", "More options"),
+    view: tt("card_menu_view", "View"),
+    edit: tt("card_menu_edit", "Edit"),
+    report: tt("card_menu_report_a4", "Report (A4)"),
+    bill: tt("card_menu_bill", "Bill"),
+  };
+  const liveCardMenu = (onEdit: () => void, onView?: () => void) => (
+    <LiveReportCardMenu
+      labels={liveMenuLabels}
+      onView={onView ?? (() => setCurrentStep(4))}
+      onEdit={onEdit}
+      onReport={() => window.print()}
+      onBill={() => window.location.assign("/dashboard/clearing-agent/customer-bill")}
+    />
+  );
   const refreshLabel = t(lang, "common.refresh", "Refresh");
 
   const setActiveRecord = useSetActiveRecord();
@@ -5335,33 +5353,6 @@ export function CustomerOrderManagementView() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setIsFormOpen(false)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-850 dark:text-slate-200 transition"
-                      title={tt("back", "Back")}
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>{tt("back", "Back")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-850 dark:text-slate-200 transition"
-                      title={tt("print", "Print")}
-                    >
-                      <Printer className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>{tt("print", "Print")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-850 dark:text-slate-200 transition"
-                      title={tt("pdf", "PDF")}
-                    >
-                      <FileDown className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>{tt("pdf", "PDF")}</span>
-                    </button>
-                    <button
-                      type="button"
                       className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 transition"
                     >
                       <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -5371,7 +5362,7 @@ export function CustomerOrderManagementView() {
                 </div>
 
                 {/* TOP ROW: 3 Unified Summary Cards (Order Bill & Serials, Customer / Receiver Details, Ship Types Report) */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                   {/* CARD 1: ORDER BILL & SERIALS */}
                   <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
                     <div className="space-y-2.5">
@@ -5382,15 +5373,7 @@ export function CustomerOrderManagementView() {
                           </span>
                           <span>{tt("order_bill_serials_report", "ORDER BILL & SERIALS")}</span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => { setStep1SubStep("1A"); setCurrentStep(1); }}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 shadow-2xs transition whitespace-nowrap"
-                          title={tt("edit", "Edit")}
-                        >
-                          <Pencil className="h-2.5 w-2.5" />
-                          <span>{tt("edit", "Edit")}</span>
-                        </button>
+                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
                       </div>
 
                       {/* Prominent Center Entry Number */}
@@ -5440,15 +5423,7 @@ export function CustomerOrderManagementView() {
                           </span>
                           <span>{tt("customer_receiver_details", "CUSTOMER / RECEIVER DETAILS")}</span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => { setStep1SubStep("1A"); setCurrentStep(1); }}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 shadow-2xs transition whitespace-nowrap"
-                          title={tt("edit", "Edit")}
-                        >
-                          <Pencil className="h-2.5 w-2.5" />
-                          <span>{tt("edit", "Edit")}</span>
-                        </button>
+                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
                       </div>
 
                       <div className="space-y-1.5 text-[11.5px]">
@@ -5508,15 +5483,7 @@ export function CustomerOrderManagementView() {
                           </span>
                           <span>{tt("ship_types_report", "SHIP TYPES REPORT")}</span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => { setStep1SubStep("1A"); setCurrentStep(1); }}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 shadow-2xs transition whitespace-nowrap"
-                          title={tt("edit", "Edit")}
-                        >
-                          <Pencil className="h-2.5 w-2.5" />
-                          <span>{tt("edit", "Edit")}</span>
-                        </button>
+                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
                       </div>
 
                       <div className="space-y-1.5 text-[11.5px]">
@@ -5575,6 +5542,48 @@ export function CustomerOrderManagementView() {
                       </div>
                     </div>
                   </div>
+                  {/* CARD 3: FINAL DESTINATION & DELIVERY LOCATION */}
+                  <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
+                          <Flag className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <span className="truncate">{tt("final_destination_title", "Final Destination")}</span>
+                        </div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 whitespace-nowrap">
+                          {tt("delivery_location", "Delivery Spot")}
+                        </span>
+                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
+                      </div>
+
+                      <div className="space-y-1.5 text-[11px]">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">{tt("country", "Country")}</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                            {formData.final_destination_country_name || formData.receiving_country_name || "—"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">{tt("state_province", "State / Province")}</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                            {formData.final_destination_state || "—"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">{tt("city_star", "City")}</span>
+                          <span className="font-bold text-slate-900 dark:text-white truncate max-w-[170px]">
+                            {formData.final_destination_city || formData.destination_city || "—"}
+                          </span>
+                        </div>
+                        <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                          <span className="text-slate-500 block text-[11px]">{tt("full_delivery_address", "Delivery Address")}</span>
+                          <p className="font-medium text-slate-800 dark:text-slate-200 line-clamp-2">
+                            {formData.final_destination_address || formData.final_delivery_location || "—"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 {/* ROW 2: MOVEMENT & ROUTE JOURNEY */}
@@ -5588,13 +5597,7 @@ export function CustomerOrderManagementView() {
                         {tt("movement_route_journey_report", "MOVEMENT & ROUTE JOURNEY")}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowRouteMapModal(true)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 shadow-2xs transition"
-                    >
-                      <span>{tt("view_more", "View More")}</span>
-                    </button>
+                    {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); }, () => setShowRouteMapModal(true))}
                   </div>
 
                   {/* 3 Horizontal Columns */}
@@ -5716,7 +5719,7 @@ export function CustomerOrderManagementView() {
                 </div>
 
                 {/* ROW 3: DEDICATED LIVE REPORT CARDS (Loading Customs, Receiving Customs, Final Destination) */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                   {/* CARD 1: LOADING CUSTOMS (ORIGIN) */}
                   <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
                     <div className="space-y-2">
@@ -5725,6 +5728,7 @@ export function CustomerOrderManagementView() {
                           <Building2 className="h-4 w-4 text-blue-600 shrink-0" />
                           <span className="truncate">{tt("loading_customs_origin", "Loading Customs (Origin)")}</span>
                         </div>
+                        <div className="flex items-center gap-1.5">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
                           formData.loading_customs_required !== false
                             ? "bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
@@ -5732,6 +5736,8 @@ export function CustomerOrderManagementView() {
                         }`}>
                           {formData.loading_customs_required !== false ? tt("required_yes", "● Required") : tt("not_required", "○ Optional")}
                         </span>
+                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
+                        </div>
                       </div>
 
                       <div className="space-y-1.5 text-[11px]">
@@ -5798,6 +5804,7 @@ export function CustomerOrderManagementView() {
                           <Building2 className="h-4 w-4 text-purple-600 shrink-0" />
                           <span className="truncate">{tt("receiving_customs_dest", "Receiving Customs (Dest)")}</span>
                         </div>
+                        <div className="flex items-center gap-1.5">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
                           formData.receiving_customs_required !== false
                             ? "bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800"
@@ -5805,6 +5812,8 @@ export function CustomerOrderManagementView() {
                         }`}>
                           {formData.receiving_customs_required !== false ? tt("required_yes", "● Required") : tt("not_required", "○ Optional")}
                         </span>
+                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
+                        </div>
                       </div>
 
                       <div className="space-y-1.5 text-[11px]">
@@ -5863,47 +5872,6 @@ export function CustomerOrderManagementView() {
                     </div>
                   </div>
 
-                  {/* CARD 3: FINAL DESTINATION & DELIVERY LOCATION */}
-                  <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                          <Flag className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span className="truncate">{tt("final_destination_title", "Final Destination")}</span>
-                        </div>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 whitespace-nowrap">
-                          {tt("delivery_location", "Delivery Spot")}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5 text-[11px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("country", "Country")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
-                            {formData.final_destination_country_name || formData.receiving_country_name || "—"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("state_province", "State / Province")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
-                            {formData.final_destination_state || "—"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("city_star", "City")}</span>
-                          <span className="font-bold text-slate-900 dark:text-white truncate max-w-[170px]">
-                            {formData.final_destination_city || formData.destination_city || "—"}
-                          </span>
-                        </div>
-                        <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                          <span className="text-slate-500 block text-[11px]">{tt("full_delivery_address", "Delivery Address")}</span>
-                          <p className="font-medium text-slate-800 dark:text-slate-200 line-clamp-2">
-                            {formData.final_destination_address || formData.final_delivery_location || "—"}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
                 </div>
 
                 {/* ROW 4: VEHICLE & FLEET REPORT */}
@@ -5917,14 +5885,7 @@ export function CustomerOrderManagementView() {
                         {tt("vehicle_fleet_report", "VEHICLE & FLEET REPORT")}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowVehicleMoreDetails((prev) => !prev)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 shadow-2xs transition"
-                    >
-                      <span>{tt("view_more", "View More")}</span>
-                      <ChevronDown className={`h-3 w-3 transition-transform ${showVehicleMoreDetails ? "rotate-180" : ""}`} />
-                    </button>
+                    {liveCardMenu(() => { setStep1SubStep("1B"); setCurrentStep(2); }, () => setShowVehicleMoreDetails((prev) => !prev))}
                   </div>
 
                   <div className="flex flex-col lg:flex-row items-center gap-4">
@@ -6062,13 +6023,7 @@ export function CustomerOrderManagementView() {
                             </span>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => { setStep1SubStep("1C"); setCurrentStep(3); }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 shadow-2xs transition"
-                          >
-                            <span>{tt("view_more", "View More")}</span>
-                          </button>
+                          {liveCardMenu(() => { setStep1SubStep("1C"); setCurrentStep(3); })}
                         </div>
 
                         {/* Manifest Table */}

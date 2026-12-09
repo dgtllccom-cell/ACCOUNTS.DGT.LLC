@@ -13218,6 +13218,11 @@ export type UiKey =
   | "com.total_gross_weight_col"
   | "com.movement_route_journey_report"
   | "com.view_more"
+  | "com.card_more_options"
+  | "com.card_menu_view"
+  | "com.card_menu_edit"
+  | "com.card_menu_report_a4"
+  | "com.card_menu_bill"
   | "com.origin_loading_stage"
   | "com.country"
   | "com.place_port"
@@ -42731,6 +42736,11 @@ const en: Dict = {
   "com.total_gross_weight_col": "Total Gross Weight",
   "com.movement_route_journey_report": "MOVEMENT & ROUTE JOURNEY",
   "com.view_more": "View More",
+  "com.card_more_options": "More options",
+  "com.card_menu_view": "View",
+  "com.card_menu_edit": "Edit",
+  "com.card_menu_report_a4": "Report (A4)",
+  "com.card_menu_bill": "Bill",
   "com.origin_loading_stage": "Origin & Loading",
   "com.country": "Country",
   "com.place_port": "Place / Port",
@@ -72145,6 +72155,11 @@ const ur: Dict = {
   "com.total_gross_weight_col": "کل مجموعی وزن",
   "com.movement_route_journey_report": "نقل و حرکت اور راستے کا سفر",
   "com.view_more": "مزید دیکھیں",
+  "com.card_more_options": "مزید آپشنز",
+  "com.card_menu_view": "دیکھیں",
+  "com.card_menu_edit": "ترمیم",
+  "com.card_menu_report_a4": "رپورٹ (A4)",
+  "com.card_menu_bill": "بل",
   "com.origin_loading_stage": "روانگی اور لوڈنگ",
   "com.country": "ملک",
   "com.place_port": "جگہ / بندرگاہ",
@@ -101775,6 +101790,11 @@ const ar: Dict = {
   "com.total_gross_weight_col": "إجمالي الوزن القائم",
   "com.movement_route_journey_report": "الحركة ومسار الرحلة",
   "com.view_more": "عرض المزيد",
+  "com.card_more_options": "خيارات إضافية",
+  "com.card_menu_view": "عرض",
+  "com.card_menu_edit": "تعديل",
+  "com.card_menu_report_a4": "تقرير (A4)",
+  "com.card_menu_bill": "فاتورة",
   "com.origin_loading_stage": "المنشأ والتحميل",
   "com.country": "الدولة",
   "com.place_port": "المكان / الميناء",
@@ -131404,6 +131424,11 @@ const fa: Dict = {
   "com.total_gross_weight_col": "مجموع وزن ناخالص",
   "com.movement_route_journey_report": "حرکت و مسیر سفر",
   "com.view_more": "مشاهده بیشتر",
+  "com.card_more_options": "گزینه‌های بیشتر",
+  "com.card_menu_view": "مشاهده",
+  "com.card_menu_edit": "ویرایش",
+  "com.card_menu_report_a4": "گزارش (A4)",
+  "com.card_menu_bill": "صورتحساب",
   "com.origin_loading_stage": "مبدأ و بارگیری",
   "com.country": "کشور",
   "com.place_port": "مکان / بندر",
@@ -161038,6 +161063,11 @@ const ps: Dict = {
   "com.total_gross_weight_col": "ټول ناخالص وزن",
   "com.movement_route_journey_report": "حرکت او د لارې سفر",
   "com.view_more": "نور وګورئ",
+  "com.card_more_options": "نور انتخابونه",
+  "com.card_menu_view": "کتل",
+  "com.card_menu_edit": "سمون",
+  "com.card_menu_report_a4": "راپور (A4)",
+  "com.card_menu_bill": "بل",
   "com.origin_loading_stage": "پیل او بارول",
   "com.country": "هیواد",
   "com.place_port": "ځای / بندر",
