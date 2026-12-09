@@ -574,7 +574,7 @@ export function PurchaseTransitLaneView({
                       : isRemaining
                       ? "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300"
                       : "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300";
-                    const payLabel = isPaid
+                    const payLabel = r.payment_details_visible === false ? "—" : isPaid
                       ? T("st_paid", "Paid")
                       : isCredit
                       ? T("st_credit", "Credit")
