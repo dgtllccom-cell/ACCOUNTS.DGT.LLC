@@ -35,9 +35,10 @@ async function lockRecord(tx: any, id: string, scope: ReturnType<typeof sessionS
 }
 
 
-/** A loading already transferred onward (P/S Transit Lane) cannot be edited or deleted: its quantity is in the next module. */
+/** A loading already transferred onward (P/S Transit Lane) cannot be edited or deleted: its quantity is in the next module.
+ *  That includes a loading sent to the P/S General Transfer Journal without a destination yet (its journal row holds the quantity). */
 async function assertNotTransferred(tx: any, id: string) {
-  const [lane] = await tx`select transfer_destination from public.purchase_lane_loads where source_type = 'sales_booking' and source_id = ${id}::uuid and deleted_at is null and transfer_destination is not null limit 1`;
+  const [lane] = await tx`select transfer_destination from public.purchase_lane_loads where source_type = 'sales_booking' and source_id = ${id}::uuid and deleted_at is null limit 1`;
   if (lane) throw new ApiClientError("This loading was already transferred, so it cannot be edited or deleted.", { status: 409, code: "LOADING_TRANSFERRED" });
 }
 

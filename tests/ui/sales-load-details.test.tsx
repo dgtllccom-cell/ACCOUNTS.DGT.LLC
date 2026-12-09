@@ -138,8 +138,11 @@ it("Transfer sends only this loading to Remaining Payment, shows the destination
   fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Transfer" }));
   const modal = within(screen.getByTestId("sld-transfer-modal"));
-  expect((modal.getByTestId("sld-transfer-type") as HTMLSelectElement).value).toBe("remaining_payment");
+  // default: the P/S General Transfer Journal (owner 09-Dec-2026); Remaining Payment is still one choice away
+  expect((modal.getByTestId("sld-transfer-type") as HTMLSelectElement).value).toBe("ps_general_transfer_journal");
+  expect(modal.getByTestId("sld-journal-note")).toBeTruthy();
   expect(modal.queryByRole("option", { name: "General Purchase Expenses" })).toBeNull();
+  fireEvent.change(modal.getByTestId("sld-transfer-type"), { target: { value: "remaining_payment" } });
   fireEvent.click(modal.getByTestId("sld-transfer-confirm"));
   await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => u === "/api/erp/sales/loading/a/transfer" && i?.method === "POST")).toBe(true));
   const body = JSON.parse(String(fetchMock.mock.calls.find(([u]) => String(u).endsWith("/transfer"))?.[1]?.body));
@@ -147,12 +150,36 @@ it("Transfer sends only this loading to Remaining Payment, shows the destination
   expect(await screen.findByText(/transferred to Remaining Payment/)).toBeTruthy();
   expect(screen.getByTestId("sld-open-destination").getAttribute("href")).toContain("loadingRecordId=a");
   expect(onChanged).toHaveBeenCalled();
-  // after refresh the record carries its lane state: badge shown, Transfer / Edit / Delete closed
-  const transferred = { ...record("a", 1, 500, "MSKU1234567"), lane: { laneId: "l", laneStatus: "assigned", transferDestination: "remaining_payment", assignedTo: null } };
+  // after refresh the record carries its lane state: badge shown, Edit / Delete closed; the module routing can still be
+  // changed while nothing is recorded there ("Change transfer"), and is locked once something is.
+  const transferred = { ...record("a", 1, 500, "MSKU1234567"), lane: { laneId: "l", laneStatus: "assigned", transferDestination: "remaining_payment", assignedTo: null, rerouteLocked: false } };
   rerender(<SalesLoadDetails order={order} records={[transferred]} canLoad canManage financials={false} onBack={() => {}} onChanged={onChanged} />);
   expect(within(screen.getByTestId("sld-history")).getByTestId("sld-transferred").textContent).toContain("Remaining Payment");
   fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
-  for (const name of ["Transfer", "Edit", "Delete"]) expect((screen.getByRole("menuitem", { name }) as HTMLButtonElement).disabled).toBe(true);
+  for (const name of ["Edit", "Delete"]) expect((screen.getByRole("menuitem", { name }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("menuitem", { name: "Change transfer" }) as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  const locked = { ...transferred, lane: { ...transferred.lane, rerouteLocked: true } };
+  rerender(<SalesLoadDetails order={order} records={[locked]} canLoad canManage financials={false} onBack={() => {}} onChanged={onChanged} />);
+  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  expect((screen.getByRole("menuitem", { name: "Change transfer" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("sends a loading to the P/S General Transfer Journal by default and shows money per loading", async () => {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => ok(url.endsWith("/transfer") && init?.method === "POST"
+    ? { result: { to: "loaded" }, destinationRoute: "/dashboard/purchase/purchase-transit-lane?source=sales_booking" } : bill));
+  vi.stubGlobal("fetch", fetchMock);
+  const finance = { finalCurrency: "AED", originalCurrency: "USD", rate: 3.6724, operator: "*" as const, billFinal: 1000, billOriginal: 272.3, received: 400, advance: 300, remaining: 600 };
+  render(<SalesLoadDetails order={{ ...order, finance }} records={[record("a", 1, 500, "MSKU1234567")]} canLoad canManage financials onBack={() => {}} onChanged={vi.fn()} />);
+  expect(screen.getByTestId("sld-finance").textContent).toContain("Advance paid");
+  expect(within(screen.getByTestId("sld-history")).getByTestId("sld-loading-money").textContent).toContain("AED");
+  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Transfer" }));
+  fireEvent.click(within(screen.getByTestId("sld-transfer-modal")).getByTestId("sld-transfer-confirm"));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/transfer"))).toBe(true));
+  const body = JSON.parse(String(fetchMock.mock.calls.find(([u]) => String(u).endsWith("/transfer"))?.[1]?.body));
+  expect(body.transfer.type).toBe("ps_general_transfer_journal");
+  expect(await screen.findByText(/transferred to P\/S General Transfer Journal/)).toBeTruthy();
 });
 
 it("a branch / agent transfer needs its fields before it is sent", async () => {

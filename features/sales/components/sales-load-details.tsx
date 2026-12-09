@@ -23,9 +23,11 @@ import {
 import { openBillOfLoading } from "@/lib/reports/open-bill-of-loading";
 import { LoadingDocumentsDialog, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { LOADING_DOCUMENTS, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
-import { PS_TRANSFER_DESTINATIONS, RESPONSIBILITIES, isModuleDestination, transferProblems, type TransferRequest, type TransferType } from "@/lib/purchases/lane-rules";
+import { PS_JOURNAL_HANDOFF, PS_TRANSFER_DESTINATIONS, RESPONSIBILITIES, isModuleDestination, transferProblems, type TransferRequest, type TransferType } from "@/lib/purchases/lane-rules";
+import { loadingShare, type LoadingFinance } from "@/lib/sales/loading-finance";
 
-type Order = LoadingOrder & { readiness?: string; canLoad?: boolean };
+type Order = LoadingOrder & { readiness?: string; canLoad?: boolean; finance?: LoadingFinance | null };
+const money = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "–" : v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 type CompanyLite = { id: string; name: string; country: string; city: string };
 type Side = { account: { id: string; no: string; name: string; branch: string }; companies: CompanyLite[]; companyId: string | null };
 type NotifyParty = { accountId: string; accountNo: string; accountName: string; companyId: string; companyName: string; location: string };
@@ -66,6 +68,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
   const contractGross = order.goods.reduce((s, g) => s + g.gross, 0);
   const contractNet = order.goods.reduce((s, g) => s + g.net, 0);
   const contractAmount = order.goods.reduce((s, g) => s + g.amount, 0);
+  const fin = financials ? order.finance ?? null : null;
   const latest = [...records].sort((a, b) => (Number(b.entry_no) || 0) - (Number(a.entry_no) || 0))[0];
 
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -396,6 +399,16 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
               <SumRow k={tt("current_loading", "Current loading")} v={`${fmt(draftQty)} ${unit}`} tone="green" />
               <SumRow k={tt("total_loaded", "Total loaded")} v={`${fmt(round(totals.loaded + (panel?.mode === "new" ? draftQty : 0)))} ${unit}`} tone="green" />
               <SumRow k={tt("remaining_to_load", "Remaining to load")} v={`${fmt(round(Math.max(0, totals.remaining - (panel?.mode === "new" ? draftQty : 0))))} ${unit}`} tone="red" />
+              {fin && <div className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-700" data-testid="sld-finance">
+                <div className="mb-1 text-[10px] font-black uppercase text-slate-500">{tt("fin_title", "Bill payment position")}</div>
+                {fin.originalCurrency && <SumRow k={tt("fin_purchase_value", "Bill value (purchase currency)")} v={<span dir="ltr">{money(fin.billOriginal)} {fin.originalCurrency}</span>} />}
+                {fin.originalCurrency && fin.rate != null && <SumRow k={tt("fin_rate", "Exchange rate")} v={<span dir="ltr">{fin.operator} {fin.rate}</span>} />}
+                <SumRow k={tt("fin_final_value", "Final bill value")} v={<span dir="ltr">{money(fin.billFinal)} {fin.finalCurrency}</span>} />
+                <SumRow k={tt("fin_advance", "Advance paid")} v={<span dir="ltr">{money(fin.advance)} {fin.finalCurrency}</span>} tone="green" />
+                <SumRow k={tt("fin_received", "Total received")} v={<span dir="ltr">{money(fin.received)} {fin.finalCurrency}</span>} tone="green" />
+                <SumRow k={tt("fin_remaining", "Remaining to receive")} v={<span dir="ltr">{money(fin.remaining)} {fin.finalCurrency}</span>} tone="red" />
+                {fin.originalCurrency && <SumRow k={tt("fin_remaining_purchase", "Remaining (purchase currency)")} v={<span dir="ltr">{money(loadingShare(fin, 1, 1)?.remainingOriginal ?? null)} {fin.originalCurrency}</span>} tone="red" />}
+              </div>}
               <p className="mt-2 rounded border border-slate-200 p-1.5 text-[10px] text-slate-500 dark:border-slate-700">{tt("payment_note", "Payment is separate from loading. An outstanding balance stays in Accounts Receivable; it never blocks loading and is not part of Remaining to Load.")}</p>
             </section>
           </div>
@@ -431,30 +444,43 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
             <div className="mb-2 flex items-center justify-between gap-2"><div><h3 className="text-[11px] font-black uppercase text-slate-700">{tt("history_title", "Loading History")}</h3><p className="text-[10px] text-slate-500">{tt("history_sub", "All B/L and container loading records of this sales bill, with the balance after each entry.")}</p></div>
               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800">{records.length} {tt("saved_loading", "saved loading")}</span></div>
             <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-[11px]">
-              <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 dark:bg-slate-800"><tr>{[tt("sr", "Sr#"), tt("loading_no", "Loading no."), tt("date", "Date"), tt("bl_number", "B/L number"), tt("container", "Container"), tt("load_qty", "Load qty"), tt("balance_after", "Balance after"), tt("gross_net", "Gross / Net"), tt("vessel_l", "Vessel"), tt("ports_dates", "Ports / dates"), tt("done_by", "Done by"), tt("actions", "Actions")].map((h) => <th key={h} className="px-2 py-2 text-start font-black">{h}</th>)}</tr></thead>
+              <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 dark:bg-slate-800"><tr>{[tt("sr", "Sr#"), tt("loading_no", "Loading no."), tt("date", "Date"), tt("bl_number", "B/L number"), tt("container", "Container"), tt("load_qty", "Load qty"), tt("balance_after", "Balance after"), ...(fin ? [tt("fin_loading_money", "Value / Received / Remaining")] : []), tt("gross_net", "Gross / Net"), tt("vessel_l", "Vessel"), tt("ports_dates", "Ports / dates"), tt("done_by", "Done by"), tt("actions", "Actions")].map((h) => <th key={h} className="px-2 py-2 text-start font-black">{h}</th>)}</tr></thead>
               <tbody>
-                {ledger.length === 0 && <tr><td colSpan={12} className="p-6 text-center text-slate-500">{tt("no_history", "No loading saved yet.")}</td></tr>}
+                {ledger.length === 0 && <tr><td colSpan={fin ? 13 : 12} className="p-6 text-center text-slate-500">{tt("no_history", "No loading saved yet.")}</td></tr>}
                 {ledger.map((row, i) => {
                   const r = records.find((x) => x.id === row.id)!;
                   return <tr key={row.id} className={cn("border-t border-slate-100 dark:border-slate-800", panel?.recordId === row.id && "bg-amber-50 dark:bg-amber-950/30")}>
                     <td className="px-2 py-2">{String(i + 1).padStart(2, "0")}</td>
                     <td className="px-2 py-2"><button type="button" className="font-black text-blue-700 hover:underline" onClick={() => viewBill(r)}>{row.entryNo}</button>
-                      {r.lane?.transferDestination && <div data-testid="sld-transferred" className="mt-0.5 inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-black text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"><ArrowRightLeft className="h-3 w-3" />{destinationLabel(r.lane.transferDestination, lang)}</div>}</td>
+                      {r.lane && <div data-testid="sld-transferred" className="mt-0.5 inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-black text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"><ArrowRightLeft className="h-3 w-3" />{destinationLabel(r.lane.transferDestination || PS_JOURNAL_HANDOFF, lang)}</div>}</td>
                     <td className="px-2 py-2">{row.date}</td>
                     <td className="px-2 py-2 font-bold text-blue-700">{String(r.details.bl ?? "") || "–"}</td>
                     <td className="px-2 py-2"><b>{r.container_number}</b><div className="text-[10px] text-slate-500">{r.container_type}{r.details.seal ? ` · ${r.details.seal}` : ""}</div></td>
                     <td className="px-2 py-2 font-black text-emerald-700">{fmt(row.quantity)} {unit}</td>
                     <td className="px-2 py-2 font-black text-rose-700">{fmt(row.balanceAfter)}</td>
+                    {fin && (() => {
+                      const share = loadingShare(fin, contract, row.quantity);
+                      return <td className="px-2 py-2" dir="ltr" data-testid="sld-loading-money">
+                        <div className="font-black">{money(share?.value ?? null)} {fin.finalCurrency} <span className="text-[10px] font-semibold text-slate-500">({share?.percent ?? 0}%)</span></div>
+                        <div className="text-[10px] text-emerald-700">{tt("fin_adv_short", "Adv.")} {money(share?.advance ?? null)} · {tt("fin_rec_short", "Rec.")} {money(share?.received ?? null)}</div>
+                        <div className="text-[10px] font-bold text-rose-700">{tt("fin_rem_short", "Rem.")} {money(share?.remaining ?? null)} {fin.finalCurrency}</div>
+                        {fin.originalCurrency && <div className="text-[10px] text-slate-500">{money(share?.valueOriginal ?? null)} / {tt("fin_rem_short", "Rem.")} {money(share?.remainingOriginal ?? null)} {fin.originalCurrency}</div>}
+                      </td>;
+                    })()}
                     <td className="px-2 py-2" dir="ltr">{fmt(recW(r, "gross"))} / {fmt(recW(r, "net"))}</td>
                     <td className="px-2 py-2">{String(r.details.vessel ?? "") || "–"}</td>
                     <td className="px-2 py-2">{[r.details.loadingPort, r.details.receivedPort].filter(Boolean).join(" → ") || "–"}<div className="text-[10px] text-slate-500">{day(r.loading_date)}{r.received_date ? ` → ${day(r.received_date)}` : ""}</div></td>
                     <td className="px-2 py-2">{r.created_by_name || "–"}{r.details.updatedByName ? <div className="text-[10px] text-slate-500">{tt("updated_by", "Updated by")} {String(r.details.updatedByName)}</div> : null}</td>
                     <td className="px-2 py-2"><RowMenu label={tt("actions", "Actions")} items={[
                       { label: tt("view", "View"), icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => viewBill(r) },
-                      { label: tt("transfer", "Transfer"), icon: <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-600" />, disabled: !canLoad || Boolean(r.lane?.transferDestination && isModuleDestination(r.lane.transferDestination)), title: r.lane?.transferDestination ? tt("transferred_lock", "Already transferred — edit and delete are closed") : undefined, onSelect: () => { setServerError(""); setTransferFor(r); } },
-                      { label: tt("edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5" />, disabled: !canManage || Boolean(r.lane?.transferDestination), title: r.lane?.transferDestination ? tt("transferred_lock", "Already transferred — edit and delete are closed") : !canManage ? tt("no_permission", "You do not have permission") : undefined, onSelect: () => startEdit(r) },
+                      { label: r.lane?.transferDestination ? tt("change_transfer", "Change transfer") : tt("transfer", "Transfer"), icon: <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-600" />,
+                        // A module routing (Expenses / Remaining / JC / PC) can be changed while nothing is recorded there; a hand-over to a branch / agent / user is changed in the journal.
+                        disabled: !canLoad || Boolean(r.lane?.rerouteLocked) || Boolean(r.lane?.transferDestination && !isModuleDestination(r.lane.transferDestination)),
+                        title: r.lane?.rerouteLocked ? tt("reroute_locked", "Already recorded in its destination — the transfer can no longer change") : r.lane?.transferDestination && !isModuleDestination(r.lane.transferDestination) ? tt("change_in_journal", "Handed over — change it in the P/S General Transfer Journal") : undefined,
+                        onSelect: () => { setServerError(""); setTransferFor(r); } },
+                      { label: tt("edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5" />, disabled: !canManage || Boolean(r.lane), title: r.lane ? tt("transferred_lock", "Already transferred — edit and delete are closed") : !canManage ? tt("no_permission", "You do not have permission") : undefined, onSelect: () => startEdit(r) },
                       { label: tt("new_copy", "New loading (copy shipping)"), icon: <Copy className="h-3.5 w-3.5" />, disabled: !canLoad || totals.remaining <= 1e-8, onSelect: () => startNewLoading(r) },
-                      { label: tt("delete", "Delete"), icon: <Trash2 className="h-3.5 w-3.5 text-rose-600" />, disabled: !canManage || Boolean(r.lane?.transferDestination), danger: true, onSelect: () => setConfirmDelete(r) },
+                      { label: tt("delete", "Delete"), icon: <Trash2 className="h-3.5 w-3.5 text-rose-600" />, disabled: !canManage || Boolean(r.lane), danger: true, onSelect: () => setConfirmDelete(r) },
                       // Loading documents (owner 08-Dec-2026): this loading only, in the Invoice Templates layout
                       ...LOADING_DOCUMENTS.map((d) => ({ label: t(lang, d.labelKey as never), icon: <FileText className="h-3.5 w-3.5 text-indigo-600" />, title: t(lang, "ldoc.menu", "Loading Documents"),
                         onSelect: () => setDocReq({ source: "sales_order", docType: d.docType, billId: order.id, billNo: order.bookingNo, loading: salesLoadingOverride(r) }) })),
@@ -670,6 +696,7 @@ export function destinationLabel(dest: string, lang: string) {
     case "external_agent": return L("tt_external_agent", "External clearing agent / logistics partner");
     case "other_user": return L("tt_other_user", "Another authorised user");
     case "self_managed": return L("tt_self", "Self-managed clearance");
+    case PS_JOURNAL_HANDOFF: return L("dest_ps_journal", "P/S General Transfer Journal");
     default: return dest;
   }
 }
@@ -683,7 +710,9 @@ function TransferDialog({ record, order, unit, tt, lang, dir, onClose, onDone }:
   record: LoadingRecord; order: Order; unit: string; tt: Tt; lang: string; dir: string; onClose: () => void; onDone: (dest: string, link: string | null) => void | Promise<void>;
 }) {
   const P = (k: string, fb: string) => t(lang, `plane.${k}` as never, fb);
-  const [type, setType] = useState<TransferType>("remaining_payment");
+  // Default: the P/S General Transfer Journal — the onward transfer (Expenses, Remaining …) is then made from the journal.
+  const [type, setType] = useState<TransferType | typeof PS_JOURNAL_HANDOFF>(PS_JOURNAL_HANDOFF);
+  const current = record.lane?.transferDestination ?? null;
   const [countryId, setCountryId] = useState(""); const [countryBranchId, setCountryBranchId] = useState(""); const [cityBranchId, setCityBranchId] = useState("");
   const [agentId, setAgentId] = useState(""); const [agentName, setAgentName] = useState(""); const [userId, setUserId] = useState("");
   const [expectedLocation, setExpectedLocation] = useState(String(record.details.receivedPort ?? "")); const [responsibility, setResponsibility] = useState("custody"); const [note, setNote] = useState("");
@@ -698,9 +727,10 @@ function TransferDialog({ record, order, unit, tt, lang, dir, onClose, onDone }:
     if (type === "internal_agent" || type === "external_agent") void get("/api/erp/clearing-agents?limit=200", "clearingAgents").then(setAgents);
     if (type === "other_user") void get("/api/erp/users/eligible-assignees", "users").then(setUsers);
   }, [type]);
-  const isMod = isModuleDestination(type);
+  const toJournal = type === PS_JOURNAL_HANDOFF;
+  const isMod = toJournal || isModuleDestination(type);
   const req: TransferRequest = {
-    type, countryId: countryId || null,
+    type: type as TransferType, countryId: countryId || null,
     countryBranchId: type === "own_branch" ? (order.mainBranchId || null) : countryBranchId || null,
     cityBranchId: type === "own_branch" ? (order.cityBranchId || null) : cityBranchId || null,
     agentId: agentId || null, agentName: agentName || null, userId: userId || null,
@@ -708,7 +738,7 @@ function TransferDialog({ record, order, unit, tt, lang, dir, onClose, onDone }:
   };
   const qty = record.goods.reduce((s2, g) => s2 + (Number(g.quantity) || 0), 0);
   const submit = async () => {
-    const p = transferProblems(req);
+    const p = toJournal ? [] : transferProblems(req);
     setProblems(p);
     if (p.length) return;
     setBusy(true); setError("");
@@ -720,18 +750,21 @@ function TransferDialog({ record, order, unit, tt, lang, dir, onClose, onDone }:
     } finally { setBusy(false); }
   };
   const bad = (k: string) => problems.includes(k) ? "!border-rose-400" : "";
-  const destinations = PS_TRANSFER_DESTINATIONS.filter((d) => d !== "general_purchase_expenses");
+  // The journal first; the loading's current destination is not offered again.
+  const destinations = [...(record.lane && !current ? [] : [PS_JOURNAL_HANDOFF]), ...PS_TRANSFER_DESTINATIONS.filter((d) => d !== "general_purchase_expenses" && d !== current)];
   return <Modal title={tt("transfer_title", "Transfer loading {no}", { no: loadingNo(record.entry_no) })} onClose={onClose} closeLabel={tt("close", "Close")} dir={dir}>
     <div className="grid gap-3 text-xs" data-testid="sld-transfer-modal">
       <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 dark:border-indigo-900 dark:bg-indigo-950/30">
         <div className="font-black">{order.bookingNo} · {record.container_number} · <span dir="ltr">{fmt(qty)} {unit}</span></div>
+        {current && <p className="mt-1 text-[11px] font-bold text-amber-700">{tt("transfer_current", "Now at: {dest}. Nothing has been recorded there yet, so it can be changed.", { dest: destinationLabel(current, lang) })}</p>}
         <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">{tt("transfer_help", "Only this loading's quantity moves on. In Remaining Payment the payment and invoice are made for this quantity only.")}</p>
       </div>
       <label className={label}>{P("confirm_destination_select", "Select Applicable Destination")}
-        <select data-testid="sld-transfer-type" className={cn(input, bad("type"))} value={type} onChange={(e) => { setType(e.target.value as TransferType); setProblems([]); }}>
+        <select data-testid="sld-transfer-type" className={cn(input, bad("type"))} value={type} onChange={(e) => { setType(e.target.value as TransferType | typeof PS_JOURNAL_HANDOFF); setProblems([]); }}>
           {destinations.map((d) => <option key={d} value={d}>{destinationLabel(d, lang)}</option>)}
         </select>
       </label>
+      {toJournal && <p className="text-[11px] font-semibold text-indigo-700" data-testid="sld-journal-note">{tt("journal_note", "The loading goes to the P/S General Transfer Journal with no destination yet. From the journal you then transfer it to Sales Expenses, Remaining Payment or a branch.")}</p>}
       {type === "own_branch" && <p className="text-[11px] font-semibold text-slate-600">{tt("own_branch_note", "The bill's own branch keeps it: {branch}", { branch: [order.mainBranch, order.cityBranch].filter(Boolean).join(" / ") || "–" })}</p>}
       {type === "other_branch" && <div className="grid gap-2 sm:grid-cols-3">
         <label className={label}>{P("country", "Country")}<select className={cn(input, bad("country"))} value={countryId} onChange={(e) => setCountryId(e.target.value)}><option value="">{P("select", "Select")}</option>{countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>

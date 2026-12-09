@@ -99,7 +99,7 @@ export type LoadingRecord = {
   container_type: string; loading_date: string; received_date: string | null; details: Record<string, string>;
   goods: LoadedLine[]; created_by_name: string | null;
   /** Booking loadings: where the loading went in the P/S Transit Lane (absent = not transferred yet). */
-  lane?: { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null };
+  lane?: { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null; rerouteLocked?: boolean };
 };
 export type LoadingOrder = ReturnType<typeof toLoadingOrder>;
 export class LoadingValidationError extends Error {
@@ -128,7 +128,10 @@ export function toLoadingOrder(row: Record<string, unknown>, viewFinancials: boo
     orderDate: text(row.order_date), customer: text(row.customer_name) || text(form.customerAccountName),
     mainBranch: text(row.main_branch_name), cityBranch: text(row.city_branch_name), country: text(row.country_name),
     countryId: text(row.country_id), mainBranchId: text(row.country_branch_id), cityBranchId: text(row.city_branch_id), byUser: text(form.transferAudit?.userName) || text(form.userName),
-    purchaseDR: viewFinancials ? [text(form.purchaseAccountNo), text(form.purchaseAccountName)].filter(Boolean) : [],
+    // Bookings keep the purchase account on each goods line; the bill-level DR falls back to the first line that has one.
+    purchaseDR: viewFinancials ? ([text(form.purchaseAccountNo), text(form.purchaseAccountName)].filter(Boolean).length
+      ? [text(form.purchaseAccountNo), text(form.purchaseAccountName)].filter(Boolean)
+      : goods.find((g: LoadingLine) => g.purchaseDR.length)?.purchaseDR ?? []) : [],
     salesCR: viewFinancials ? [text(form.salesAccountNo), text(form.salesAccountName)].filter(Boolean) : [],
     notify: text(form.notifyPartyName) || text(form.notifyParty), supplier: text(form.supplierName), shipper: text(form.exporterName),
     loadingCountry: text(form.loadingCountry), loadingPort: text(form.loadingPort) || text(form.airportName) || text(form.loadingBorder),
