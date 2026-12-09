@@ -143,6 +143,8 @@ export function WarehouseBillPrintSheet({
   const q = (amount: "original" | "loaded" | "transferred" | "sold" | "remaining") =>
     (detail.quantityGroups ?? []).filter((group) => group.unit && group.unit !== DASH && group[amount] !== null)
       .map((group) => `${fmt(group[amount])} ${group.unit}`).join(" / ") || DASH;
+  const shortage = (detail.quantityGroups ?? []).filter((group) => (group.shortage ?? 0) > 0)
+    .map((group) => [fmt(group.shortage ?? null), group.unit].filter(Boolean).join(" ")).join(" / ");
   const printedAt = new Date().toLocaleString("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   const movementRows: ReactNode[][] = [
@@ -202,8 +204,9 @@ export function WarehouseBillPrintSheet({
         <Card title={t("LOADING & RECEIVING DETAILS")} tone="#b45309" rows={[
           [t("ORIGINAL QUANTITY"), q("original")],
           [t("LOADED QUANTITY"), q("loaded")],
-          [t("RECEIVED QUANTITY"), q("transferred")],
+          [t("TRANSFERRED QUANTITY"), q("transferred")],
           [t("REMAINING BALANCE"), q("remaining")],
+          ...(shortage ? [[t("SHORTAGE / DAMAGE"), shortage] as [string, string]] : []),
           [t("LAST LOADING DATE"), lastLoad],
           [t("TRUCK / CONTAINER"), firstLoad ? [firstLoad.truck, firstLoad.container].filter((x) => x && x !== "—").join(" / ") || "—" : "—"],
         ]} />

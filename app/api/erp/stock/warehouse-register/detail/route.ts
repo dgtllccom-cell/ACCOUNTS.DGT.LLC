@@ -135,15 +135,32 @@ export async function GET(request: NextRequest) {
           readTransfers(sql, scope, type, id, hasGoods),
           hasGoods ? sql`
             select p.id, p.lot_ref, p.unit_name, p.qty_purchased as original, sum(ls.qty) as total,
-                   coalesce(sum(ls.qty) filter (where ls.state in ('available','reserved','loading','in_transit')), 0) as remaining,
+                   case when count(*) filter (where custody.kind = 'unverified') = 0 then
+                     coalesce(sum(ls.qty) filter (where ls.state in ('available','reserved','loading') or custody.kind = 'transit'), 0)
+                   end as remaining,
+                   coalesce(sum(ls.qty) filter (where custody.kind = 'shortage'), 0) as shortage,
                    coalesce(sum(ls.qty) filter (where ls.state = 'sold'), 0) as sold,
-                   coalesce(sum(ls.qty) filter (where
-                     (ls.warehouse_id is not null and ls.state in ('available','reserved','loading'))
-                     or (ls.state = 'in_transit' and exists (
-                       select 1 from public.goods_transfers t where t.id = ls.reference_id and t.lot_id = p.id
-                     ))
-                   ), 0) as transferred
+                   case when count(*) filter (where custody.kind = 'unverified') = 0 then
+                     coalesce(sum(ls.qty) filter (where
+                       (ls.warehouse_id is not null and ls.state in ('available','reserved','loading')) or custody.kind = 'transit'
+                     ), 0)
+                   end as transferred
             from public.purchase_lots p left join public.lot_stock ls on ls.lot_id = p.id
+            left join public.goods_transfers gt on gt.id = ls.reference_id and gt.lot_id = p.id
+              and gt.local_purchase_id = p.local_purchase_id
+            -- The historical shortage writer used the transit state. Preserve the original
+            -- slot for conservation, but require dispatch evidence for custody reporting.
+            cross join lateral (select case
+              when ls.state is distinct from 'in_transit' or ls.qty <= 0 then null
+              when ls.location_label = 'Shortage / Damage' or gt.transport->>'flow' = 'shortage' then 'shortage'
+              when exists (
+                select 1 from public.lot_movements lm
+                where lm.lot_id = p.id and lm.transfer_id = gt.id and lm.to_state = 'in_transit'
+                  and ((gt.purpose = 'dgt_warehouse' and gt.status = 'in_transit' and lm.movement_type = 'dispatch')
+                    or (gt.purpose = 'export_customer' and gt.status = 'confirmed' and lm.movement_type = 'in_transit'))
+              ) then 'transit'
+              else 'unverified'
+            end as kind) custody
             where p.local_purchase_id = ${id} and ${sqlScopeCondition(sql, scope, "p")}
             group by p.id` : [],
         ]);

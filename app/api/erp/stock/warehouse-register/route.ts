@@ -146,7 +146,7 @@ export async function GET(request: NextRequest) {
     const loads = scopedLoads.map(normalizeLoadRow);
 
     // Purchase bills are scope-filtered in SQL by loadBalance; transfers and loadings only attach to bills the caller can see.
-    const fetched = await loadBalance(session, { lang, ...loc });
+    const fetched = await loadBalance(session, { lang, ...loc, excludeLegacyShortage: true });
     // The shared balance report can include an inbound bill by destination. The register displays its source branch metadata; do not
     // carry foreign source-bill details into a narrower role view.
     const bills = fetched.bills.filter(b => inDashboardScope({ country_id: b.countryId, country_branch_id: b.countryBranchId, city_branch_id: b.cityBranchId }));

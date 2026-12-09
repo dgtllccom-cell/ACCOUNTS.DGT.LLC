@@ -38,6 +38,7 @@ const WAREHOUSE_DETAIL_LABELS: Record<string, readonly [string, string, string, 
   "TRANSFER NO.": ["ٹرانسفر نمبر", "رقم التحويل", "شماره انتقال", "د لېږد شمېره"],
   "SALES ORDER NO.": ["سیلز آرڈر نمبر", "رقم أمر البيع", "شماره سفارش فروش", "د پلور امر شمېره"],
   "ORIGINAL QUANTITY": ["اصل مقدار", "الكمية الأصلية", "مقدار اصلی", "اصلي مقدار"],
+  "SHORTAGE / DAMAGE": ["کمی / نقصان", "نقص / تلف", "کسری / خسارت", "کموالی / زیان"],
   "TRANSFERRED QUANTITY": ["منتقل شدہ مقدار", "الكمية المحوّلة", "مقدار انتقال‌یافته", "لېږدول شوی مقدار"],
   "WAREHOUSE STOCK REGISTER": ["گودام اسٹاک رجسٹر", "سجل مخزون المستودع", "دفتر موجودی انبار", "د ګودام د سټاک راجستر"],
   "ENTRY DETAILS": ["اندراج کی تفصیلات", "تفاصيل القيد", "جزئیات ثبت", "د ثبت جزئیات"],
@@ -167,7 +168,7 @@ function BillContent({ detail, t }: { detail: BillDetail; t: Translate }) {
   const empty = t("NO ENTRIES FOUND");
   const balanceRows = detail.quantityGroups?.length
     ? detail.quantityGroups
-    : [{ unit: "", original: null, loaded: null, transferred: null, sold: null, remaining: null }];
+    : [{ unit: "", original: null, loaded: null, transferred: null, sold: null, remaining: null, shortage: 0 }];
   const remaining = balanceRows.map((group) => group.unit ? `${fmt(group.remaining)} ${group.unit}` : fmt(group.remaining)).join(" / ");
   const flow = [
     ["PURCHASE", "bill-details", detail.purchaseNo, "border-blue-200 bg-blue-50 text-blue-950"],
@@ -298,6 +299,11 @@ function BillContent({ detail, t }: { detail: BillDetail; t: Translate }) {
                   </div>
                 ))}
               </dl>
+              {(balance.shortage ?? 0) > 0 && (
+                <p className="mt-2 text-xs font-bold text-amber-950">
+                  {t("SHORTAGE / DAMAGE")}: <bdi>{fmt(balance.shortage ?? null)} {balance.unit}</bdi>
+                </p>
+              )}
             </div>
           ))}
         </div>

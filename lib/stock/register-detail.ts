@@ -130,7 +130,7 @@ export type TransferSummary = {
   loadingDate?: string;
 };
 
-export type QuantityGroup = { unit: string; original: number | null; loaded: number | null; transferred: number | null; sold: number | null; remaining: number | null };
+export type QuantityGroup = { unit: string; original: number | null; loaded: number | null; transferred: number | null; sold: number | null; remaining: number | null; shortage?: number };
 
 export type BillDetail = {
   kind: "bill";
@@ -549,14 +549,17 @@ export function billQuantityGroups(goods: GoodsLine[], loads: LaneSummary[], tra
     const all = lotRows.reduce((n, b) => n + (num(b.original) ?? 0), 0);
     const complete = original !== null && lotRows.length > 0 && Math.abs(original - all) < 0.0001
       && lotRows.every((b) => Math.abs((num(b.original) ?? 0) - (num(b.total) ?? 0)) < 0.0001);
+    const shortage = lotRows.reduce((n, b) => n + (num(b.shortage) ?? 0), 0);
     return {
       unit, original,
+      ...(shortage > 0 ? { shortage } : {}),
       loaded: count(liveLoads, unit),
-      transferred: complete && lotRows.every((b) => num(b.transferred) !== null)
-        ? lotRows.reduce((n, b) => n + (num(b.transferred) ?? 0), 0)
+      transferred: complete
+        ? lotRows.every((b) => num(b.transferred) !== null) ? lotRows.reduce((n, b) => n + (num(b.transferred) ?? 0), 0) : null
         : count(liveTransfers, unit) === 0 ? 0 : null,
       sold: complete && canSeeSales ? lotRows.reduce((n, b) => n + (num(b.sold) ?? 0), 0) : null,
-      remaining: complete ? lotRows.reduce((n, b) => n + (num(b.remaining) ?? 0), 0) : null,
+      remaining: complete && lotRows.every((b) => num(b.remaining) !== null)
+        ? lotRows.reduce((n, b) => n + (num(b.remaining) ?? 0), 0) : null,
     };
   });
 }

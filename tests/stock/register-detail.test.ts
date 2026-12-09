@@ -163,6 +163,19 @@ describe("register detail views", () => {
     expect(inconsistent.quantityGroups[0].remaining).toBeNull();
   });
 
+  it("reports legacy shortage separately while retaining raw transfer history and purchase quantity", () => {
+    const unit = "Cartons";
+    const bill = { id: "lp", quantity_kgs: 2500, quantity_name: unit };
+    const row = { unit_name: unit, original: 2500, total: 2500, sold: 0 };
+    const history = [{ id: "gt", journal: "goods", quantity: 100, unit, status: "completed" }];
+    const build = (balance: Record<string, unknown>) => billDetailOf("local", bill, [], history, new Map(), [], [], [{ ...row, ...balance }]);
+    const shortage = build({ remaining: 2400, transferred: 2400, shortage: 100 });
+    expect(shortage.quantityGroups[0]).toMatchObject({ original: 2500, remaining: 2400, transferred: 2400, shortage: 100 });
+    expect(shortage.transfers[0]).toMatchObject({ qty: 100 });
+    expect(build({ remaining: 2500, transferred: 2500, shortage: 0 }).quantityGroups[0]).toMatchObject({ remaining: 2500, transferred: 2500 });
+    expect(build({ remaining: null, transferred: null }).quantityGroups[0]).toMatchObject({ remaining: null, transferred: null });
+  });
+
   it("includes only exactly linked lines and never falls back to every sales line", () => {
     const row = { id: "s", quantity: 110, order_total: 10000, form_data: {
       form: { lotPurchaseId: "bill-a" },

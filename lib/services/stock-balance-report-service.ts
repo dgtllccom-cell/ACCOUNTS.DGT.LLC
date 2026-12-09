@@ -54,6 +54,8 @@ export interface BalanceFilters {
   dateTo?: string;
   status?: StockStatus;
   lang?: SupportedLanguage;
+  /** Warehouse Stock Register: legacy shortage slots are adjustments, not current transit. */
+  excludeLegacyShortage?: boolean;
 }
 
 export interface BalanceSale {
@@ -340,7 +342,16 @@ export async function loadBalance(session: ErpSession, f: BalanceFilters) {
                   from public.purchase_lots l where l.local_purchase_id = any(${lpIds}::uuid[]) order by l.created_at asc, l.id asc`
       : [];
     const lotIds = lots.map((l: any) => l.id);
-    const lotStock = lotIds.length ? await sql`select ls.lot_id, ls.state, ls.warehouse_id, ls.qty from public.lot_stock ls where ls.lot_id = any(${lotIds}::uuid[]) and ls.qty > 0` : [];
+    const lotStock = lotIds.length ? await sql`
+      select ls.lot_id, ls.state, ls.warehouse_id, ls.qty,
+        ${f.excludeLegacyShortage ? sql`ls.state = 'in_transit' and (
+          ls.location_label = 'Shortage / Damage' or exists (
+            select 1 from public.goods_transfers gt join public.purchase_lots pl on pl.id = gt.lot_id
+            where gt.id = ls.reference_id and gt.lot_id = ls.lot_id and gt.local_purchase_id = pl.local_purchase_id
+              and gt.transport->>'flow' = 'shortage'
+          )
+        )` : sql`false`} as legacy_shortage
+      from public.lot_stock ls where ls.lot_id = any(${lotIds}::uuid[]) and ls.qty > 0` : [];
     const gts = lotIds.length
       ? await sql`select t.id, t.lot_id, t.purpose, t.status, t.qty, t.sales_order_id, t.created_at, t.completed_at, t.transfer_no, t.dest_warehouse_id, t.source_warehouse_id
                   from public.goods_transfers t where t.lot_id = any(${lotIds}::uuid[])`
@@ -583,7 +594,8 @@ export async function loadBalance(session: ErpSession, f: BalanceFilters) {
       const w = (q: number): Weighted => ({ qty: q4(q), gross: proportional(gross, q, qty), net: proportional(net, q, qty) });
       const transfers = lot.id ? gtByLot.get(lot.id) ?? [] : [];
       const stock = lot.id ? stockByLot.get(lot.id) ?? [] : [];
-      const sumState = (...st: string[]) => q4(stock.filter((s: any) => st.includes(s.state)).reduce((a: number, s: any) => a + num(s.qty), 0));
+      const sumState = (...st: string[]) => q4(stock.filter((s: any) => !s.legacy_shortage && st.includes(s.state)).reduce((a: number, s: any) => a + num(s.qty), 0));
+      const shortageQty = q4(stock.filter((s: any) => s.legacy_shortage).reduce((sum: number, s: any) => sum + num(s.qty), 0));
       const done = (p: (t: any) => boolean) => transfers.filter((t: any) => t.status === "completed" && p(t));
       const soldQty = done((t) => SALE_PURPOSES.has(t.purpose)).reduce((a: number, t: any) => a + num(t.qty), 0);
       const branchOut = transfers.filter((t: any) => t.purpose === "export_dgt_branch" && ["in_transit", "completed", "confirmed"].includes(t.status)).reduce((a: number, t: any) => a + num(t.qty), 0);
@@ -591,7 +603,7 @@ export async function loadBalance(session: ErpSession, f: BalanceFilters) {
       const e: BalanceEntry = {
         entryId: `lp:${lp.id}::${lotNo}::${str(lot.line_key) || String(entryNo)}`, lotNo, lotName: str(lot.lot_name || lot.lot_ref || lotNo), entryNo, lotEntryLabel: entryLabel(lotNo, entryNo), goodsName: str(lot.goods_name), goodsId: lot.goods_id ?? null,
         brand: str(lot.brand) === "-" ? "" : str(lot.brand), size: str(lot.size) === "-" ? "" : str(lot.size), origin: str(lot.origin) || str(lp.origin_country_name), unit: normalizeUnit(str(lot.unit_name || lp.quantity_name)), purchased, sold: w(soldQty), transferred: w(branchOut),
-        adjusted: zero(), reservedQty: sumState("reserved"), inTransitQty: sumState("in_transit", "loading"), remaining: purchased, unitPrice: money && lot.unit_cost != null ? num(lot.unit_cost) : null,
+        adjusted: w(shortageQty), reservedQty: sumState("reserved"), inTransitQty: sumState("in_transit", "loading"), remaining: purchased, unitPrice: money && lot.unit_cost != null ? num(lot.unit_cost) : null,
         amount: money && lot.original_cost != null ? num(lot.original_cost) : null, currency: str(lot.currency_code) || currency,
         warehouseId: stock.find((s: any) => s.warehouse_id && ["available", "reserved"].includes(s.state))?.warehouse_id ?? null, warehouseName: null, loadingRecordId: null, lotRef: lot.lot_ref ?? null, status: "available",
         treatment: { received: 0, treated: 0, loss: 0, pending: 0 },
