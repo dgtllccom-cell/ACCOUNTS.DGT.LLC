@@ -2,6 +2,8 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
 import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { ApiClientError } from "@/lib/api/response";
+import { assertFinancialAccess, authorize } from "@/lib/permissions/middleware";
+import { assertBillExpenseModuleAllowed } from "@/lib/permissions/bill-expense-domain";
 import {
   canChooseDisposition, canMoveStatus, destinationRoute, dispositionOutcome, dispositionProblems, isFinalDisposition,
   isModuleDestination, LANE_STATUSES, purchaseIsFinallyCompleted, remainingToLoad, transferNeedsAcceptance, transferProblems,
@@ -401,6 +403,28 @@ async function backfillScope(sql: Sql, session: ErpSession) {
 
 export type LaneFilters = { status?: string; q?: string; purchaseOrderId?: string; sourceType?: string; sourceId?: string; limit?: number };
 
+// Read the actual financial routing history, not the last physical lane destination.
+function expenseDestinationSql(sql: Sql, laneId: Sql, currentDestination: Sql) {
+  return sql`coalesce(
+    (select case when ev.event_type = 'bill_expenses_routed' then 'bill_expenses' else 'general_expenses' end
+      from public.purchase_lane_events ev
+      where ev.lane_load_id = ${laneId} and (
+        ev.event_type = 'bill_expenses_routed' or
+        (ev.event_type = 'transferred_destination' and ev.detail->>'transferType' in ('general_purchase_expenses', 'general_sales_expenses'))
+      ) order by ev.created_at desc, ev.id desc limit 1),
+    case when ${currentDestination} in ('general_purchase_expenses', 'general_sales_expenses') then 'general_expenses' end,
+    case when exists (
+      select 1 from public.purchase_lane_expenses e where e.lane_load_id = ${laneId}
+        and e.deleted_at is null and e.status = 'confirmed' and e.bill_expense_line_id is not null
+    ) then 'bill_expenses' end
+  )`;
+}
+
+function reviewedLaneExpenseSql(sql: Sql, laneId: Sql) {
+  return sql`exists (select 1 from public.purchase_lane_expenses e where e.lane_load_id = ${laneId}
+    and e.deleted_at is null and e.status in ('confirmed', 'reviewed'))`;
+}
+
 export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
   return withLocalPg(async (sql: Sql) => {
     // No automatic lane creation: a lane record is created only by the explicit Transfer action (transferFromSources).
@@ -414,11 +438,9 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
              (select count(*)::int from public.purchase_lane_events ev where ev.lane_load_id = l.id) as history_count,
              (select count(*)::int from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null) as expense_count,
              (select coalesce(sum(e.amount),0) from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null and e.status <> 'cancelled') as expense_total,
-             case
-               when exists (select 1 from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null and e.status in ('confirmed', 'reviewed'))
-                    or l.transfer_destination in ('general_purchase_expenses', 'general_sales_expenses') then 'transferred'
-               else 'pending'
-             end as expense_status,
+             expense_route.destination as expense_transfer_destination,
+             case when expense_route.destination is not null or ${reviewedLaneExpenseSql(sql, sql`l.id`)}
+               then 'transferred' else 'pending' end as expense_status,
              coalesce(
                case
                  when l.source_type = 'purchase_booking' then (select coalesce(po.payment_status, po.form_data->'form'->>'paymentStatus') from public.purchase_orders po where po.id = l.purchase_order_id)
@@ -446,6 +468,9 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
       left join public.city_branches oc on oc.id = coalesce(l.city_branch_id, l.owner_city_branch_id)
       left join public.country_branches cb on cb.id = l.owner_country_branch_id
       left join public.city_branches ci on ci.id = l.owner_city_branch_id
+      cross join lateral (
+        select ${expenseDestinationSql(sql, sql`l.id`, sql`l.transfer_destination`)} as destination
+      ) expense_route
       where l.deleted_at is null and ${laneScopeSql(sql, session, "l")}
         ${f.status && (LANE_STATUSES as readonly string[]).includes(f.status) ? sql`and l.lane_status = ${f.status}` : sql``}
         ${f.purchaseOrderId ? sql`and l.purchase_order_id = ${f.purchaseOrderId}::uuid` : sql``}
@@ -734,6 +759,48 @@ export async function transferFromSources(
   );
 }
 
+async function expenseRouteEvidence(tx: Sql, l: Record<string, any>) {
+  const laneId = tx`${l.id}::uuid`;
+  const [proof] = await tx`select
+    ${expenseDestinationSql(tx, laneId, tx`${l.transfer_destination ?? null}::text`)} as destination,
+    ${reviewedLaneExpenseSql(tx, laneId)} as reviewed`;
+  return proof as { destination: "bill_expenses" | "general_expenses" | null; reviewed: boolean };
+}
+
+/** Route an existing lane to its existing Bill Expenses record. A lane event is the receipt.
+ * This never creates an expense, posts money, moves stock, or changes which branch owns the load. */
+export async function routeLaneToBillExpenses(session: ErpSession, id: string) {
+  assertFinancialAccess(session);
+  authorize(session, { resource: "reports", action: "read" });
+  return withLocalPg(async (sql: Sql) => sql.begin(async (tx: Sql) => {
+    const l = await loadForUpdate(tx, session, id);
+    const sourceId = l.source_type === "purchase_booking" ? l.purchase_order_id
+      : l.source_type === "local_purchase" ? l.local_purchase_id ?? l.source_id
+      : l.source_type === "sales_booking" || l.source_type === "local_sales" ? l.sales_order_id ?? l.source_id
+      : null;
+    if (!sourceId) throw fail("The original bill could not be verified.", "SOURCE_NOT_FOUND", 404);
+    assertBillExpenseModuleAllowed(session, l.source_type);
+    const [bill] = await tx`select be.id from public.bill_expenses be
+      where be.source_module = ${l.source_type} and be.source_id = ${sourceId}::uuid
+        and be.deleted_at is null and be.eligibility = 'active'
+        and ${sqlScopeCondition(tx, sessionSqlScope(session), "be")}
+      for share`;
+    if (!bill) throw fail("The source bill is not eligible for Bill Expenses or is outside your scope.", "BILL_EXPENSE_UNAVAILABLE", 404);
+    const prior = await expenseRouteEvidence(tx, l);
+    if (prior.destination === "bill_expenses") return { billExpenseId: String(bill.id) };
+    if (prior.destination || prior.reviewed) throw fail("This load already has an expense transfer or reviewed expense.", "DUPLICATE_TRANSFER", 409);
+    if (l.lane_status === "completed" || l.lane_status === "transfer_pending") {
+      throw fail("This load cannot be transferred in its current state.", "BAD_STATE", 409);
+    }
+    await assertTransferPaymentSettled(tx, l);
+    await addEvent(tx, l, {
+      type: "bill_expenses_routed", from: l.lane_status, to: l.lane_status,
+      detail: { transferType: "bill_expenses", billExpenseId: String(bill.id), sourceId },
+    }, session);
+    return { billExpenseId: String(bill.id) };
+  }));
+}
+
 async function applyTransfer(tx: Sql, session: ErpSession, ids: string[], req: TransferRequest) {
   const target = await resolveTarget(tx, session, req);
   const results: Array<{ id: string; from: string; to: string }> = [];
@@ -741,6 +808,10 @@ async function applyTransfer(tx: Sql, session: ErpSession, ids: string[], req: T
     const l = await loadForUpdate(tx, session, id);
     if (l.lane_status === "completed") throw fail(`Load ${l.container_number || l.purchase_ref_no} is completed and cannot be transferred.`, "LOAD_COMPLETED");
     assertNotDuplicateTransfer(l, req, target);
+    if (req.type === "general_purchase_expenses" || req.type === "general_sales_expenses") {
+      const prior = await expenseRouteEvidence(tx, l);
+      if (prior.destination || prior.reviewed) throw fail("This load already has an expense transfer or reviewed expense.", "DUPLICATE_TRANSFER", 409);
+    }
     await assertTransferPaymentSettled(tx, l);
     const isMod = isModuleDestination(req.type);
         const needsAccept = transferNeedsAcceptance(req.type);
