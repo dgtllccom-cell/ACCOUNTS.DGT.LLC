@@ -13,7 +13,7 @@ import { TRANSFER_TYPES } from "@/lib/purchases/lane-rules";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import {
   ensureLaneSchema, ensureLaneFromLoadingRecord, ensureLaneFromLocalPurchase, ensureLaneFromSalesOrder, ensureLaneFromLocalSale, ensureLaneFromSalesLoadingRecord,
-  laneStatesForLoadingRecords, listLaneLoads, transferFromSources, transferLoads,
+  laneStatesForLoadingRecords, listLaneLoads, routeLaneToBillExpenses, transferFromSources, transferLoads,
 } from "@/lib/services/purchase-lane-service";
 
 const uuid = z.string().uuid();
@@ -57,6 +57,7 @@ const transferSchema = z.object({
   note: z.string().trim().max(1000).nullish(),
 });
 const bodySchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("route_bill_expenses"), laneId: uuid }),
   z.object({ action: z.literal("ensure"), loadingRecordId: uuid.optional(), localPurchaseId: uuid.optional(), salesOrderId: uuid.optional() }),
   // "Send to P/S Journal" from the Local Purchase / Local Sales loading screens: only a LOADED bill in the caller's scope.
   z.object({ action: z.literal("send_loaded"), localPurchaseId: uuid.optional(), salesLoadingRecordIds: z.array(uuid).min(1).max(100).optional() }),
@@ -74,6 +75,7 @@ export async function POST(request: NextRequest) {
     const session = await requireErpSession();
     authorizeLogistics(session, { action: "update" });
     const body = bodySchema.parse(await request.json());
+    if (body.action === "route_bill_expenses") return apiOk(await routeLaneToBillExpenses(session, body.laneId));
     if (body.action === "ensure") {
       const out = await withLocalPg(async (sql) => {
         await ensureLaneSchema(sql);
