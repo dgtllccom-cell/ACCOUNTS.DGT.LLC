@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { printLoadingRecord } from "@/lib/reports/print-loading-record";
 import {
   Search,
   Filter,
@@ -89,6 +90,7 @@ export function PurchaseLoadingPaymentStatement({
   const tt = (key: string, fb: string) => t((activeLang || "en") as any, key as any, fb);
   const label = (head: string) => translateHeader(activeLang, head);
   const isRtl = ["ur", "ar", "fa", "ps"].includes(activeLang);
+  const detailsBodyRef = useRef<HTMLDivElement>(null);
 
   // ── Search & Filter State ──
   const [searchTerm, setSearchTerm] = useState("");
@@ -1080,8 +1082,9 @@ export function PurchaseLoadingPaymentStatement({
 
       {/* ── Separate Full-Detail Modal (Requirement 9) ── */}
       {viewModalRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-6 backdrop-blur-xs overflow-y-auto animate-in fade-in">
-          <div className="w-full max-w-6xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] flex flex-col overflow-hidden">
+        // Owner 09-Dec-2026: the details open on the full screen, not in a small box
+        <div className="fixed inset-0 z-50 flex bg-black/60 animate-in fade-in" data-testid="loading-record-details-full">
+          <div className="flex h-full w-full flex-col overflow-hidden bg-white dark:bg-slate-900">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 shrink-0">
               <div className="flex items-center gap-3">
@@ -1115,7 +1118,27 @@ export function PurchaseLoadingPaymentStatement({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    // A4 print of exactly this record (owner design: 3 + 2 cards, statement, summary, signatures)
+                    const body = detailsBodyRef.current;
+                    if (!body || !printLoadingRecord({
+                      body,
+                      title: `Loading Record Details — ${viewModalRecord.poNo}`,
+                      subtitle: `Loading Ref: ${viewModalRecord.loadingRef} | Date: ${viewModalRecord.billDate} | Branch: ${viewModalRecord.mainBranch} (${viewModalRecord.cityBranch})`,
+                      status: String(viewModalRecord.loadingStatus || ""),
+                      brand: String(viewModalRecord.mainBranch || ""),
+                      lang: activeLang,
+                      dir: isRtl ? "rtl" : "ltr",
+                      labels: {
+                        preparedBy: tt("acct.apv_prepared_by", "Prepared By"),
+                        checkedBy: tt("lp.checked_by", "Checked By"),
+                        approvedBy: tt("acctprof.approved", "Approved By"),
+                        printedOn: tt("common.printed", "Printed"),
+                        page: tt("acct.page", "Page"),
+                      },
+                    })) window.print();
+                  }}
+                  data-testid="loading-record-print"
                   className="h-8 gap-1.5 text-xs font-bold"
                 >
                   <Printer className="h-3.5 w-3.5" />
@@ -1149,9 +1172,9 @@ export function PurchaseLoadingPaymentStatement({
             </div>
 
             {/* Modal Scrollable Body */}
-            <div className="p-6 space-y-6 overflow-y-auto">
+            <div ref={detailsBodyRef} className="flex-1 p-6 space-y-6 overflow-y-auto text-[13px] [&_.text-\[10px\]]:text-[12px] [&_.text-\[11px\]]:text-[13px] [&_.text-xs]:text-[13.5px]">
               {/* 5 Detail Sections */}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
+              <div data-loading-record-cards className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
                 {/* 01 — Purchase Booking / Contract */}
                 <div className="rounded-xl border border-blue-200 bg-white p-3.5 shadow-xs dark:border-blue-900 dark:bg-slate-900">
                   <div className="mb-2.5 flex items-center justify-between border-b border-blue-100 pb-1.5 dark:border-blue-900">

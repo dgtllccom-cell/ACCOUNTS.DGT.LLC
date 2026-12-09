@@ -147,6 +147,7 @@ it("blocks a quantity above what is left before anything is sent", async () => {
 it("preserves saved measured weights on Edit until the quantity is deliberately changed", async () => {
   historyRecords = [{ ...record, id: "saved-load", loading_status: "loaded", loaded_quantity: 100, gross_weight: 1015, net_weight: 995, tare_weight: 20, report_payload: { goodsName: "Walnuts", qtyName: "CARTON", oneQtyKgs: "10.1", oneEmptyKgs: 0, loadedQuantity: 100 } }];
   await act(async () => { render(<LoadDetailsModal record={record} onClose={vi.fn()} />); });
+  fireEvent.click((await screen.findAllByLabelText("Loading actions"))[0]);
   fireEvent.click(await screen.findByTitle("Edit Entry"));
   fireEvent.click(screen.getByRole("button", { name: "Next Step" }));
   expect(screen.queryByTestId("lent-panel")).toBeNull();
@@ -160,6 +161,7 @@ it("keeps the destination and truck of an entry through an Edit Entry save, and 
   const destination = { kind: "shift", shift: { toTruckNo: "DXB 9", toDriverMobile: "+971500000009", date: "2026-12-02" } };
   historyRecords = [{ ...record, id: "saved-load", loading_status: "loaded", container_number: "DXB 1", vehicle_no: "DXB 1", loaded_quantity: 100, report_payload: { goodsName: "Walnuts", qtyName: "CARTON", loadedQuantity: 100, truckNo: "DXB 1", truckName: "Truck A", destination } }];
   await act(async () => { render(<LoadDetailsModal record={record} onClose={vi.fn()} />); });
+  fireEvent.click((await screen.findAllByLabelText("Loading actions"))[0]);
   fireEvent.click(await screen.findByTitle("Edit Entry"));
   fireEvent.click(screen.getByRole("button", { name: "Next Step" }));
   await act(async () => { fireEvent.click(screen.getByTestId("ld-save")); });
@@ -173,6 +175,7 @@ it("shows the refusal of an Edit Entry save in a red banner instead of failing s
   postReply = { status: 422, body: { ok: false, error: { message: "Loading blocked: the booking is not fully paid." } } };
   historyRecords = [{ ...record, id: "saved-load", loading_status: "loaded", container_number: "DXB 1", vehicle_no: "DXB 1", loaded_quantity: 100, report_payload: { goodsName: "Walnuts", qtyName: "CARTON", loadedQuantity: 100 } }];
   await act(async () => { render(<LoadDetailsModal record={record} onClose={vi.fn()} />); });
+  fireEvent.click((await screen.findAllByLabelText("Loading actions"))[0]);
   fireEvent.click(await screen.findByTitle("Edit Entry"));
   fireEvent.click(screen.getByRole("button", { name: "Next Step" }));
   await act(async () => { fireEvent.click(screen.getByTestId("ld-save")); });

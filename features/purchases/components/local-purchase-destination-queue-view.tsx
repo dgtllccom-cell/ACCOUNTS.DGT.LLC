@@ -1822,6 +1822,7 @@ export function LocalPurchaseDestinationQueueView({
           isOpen
           onClose={() => setSelectedRowForVoucher(null)}
           fit="page"
+          fullScreen
           testId="lp-voucher-fullscreen"
           icon={<FileText className="h-4 w-4 text-blue-600" />}
           title={<>{th("VOUCHER DETAILS FOR")}{" "}
