@@ -25,9 +25,9 @@ const receipt = {
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-function show(opts?: { unknown?: boolean; rtl?: boolean; printOpen?: boolean; lang?: string }) {
+function show(opts?: { unknown?: boolean; rtl?: boolean; printOpen?: boolean; lang?: string; untouched?: boolean }) {
   const onSelectLoading = vi.fn();
-  render(<WarehouseGoodsInReceipt warehouse={warehouse} receipt={opts?.unknown ? undefined : receipt}
+  render(<WarehouseGoodsInReceipt warehouse={warehouse} receipt={opts?.unknown ? undefined : opts?.untouched ? { ...receipt, wentOut: 0, balance: 2500, allocations: [] } : receipt}
     movement={{ ...movement, gross_kg: opts?.unknown ? undefined : movement.gross_kg }}
     dir={opts?.rtl ? "rtl" : "ltr"} lang={opts?.lang} tr={(_key, fallback) => fallback} onClose={() => {}}
     onSelectLoading={onSelectLoading} openPrintMenu={opts?.printOpen} />);
@@ -43,7 +43,8 @@ describe("Warehouse Goods In receipt", () => {
     expect(within(source).getAllByRole("cell").slice(-3).map((cell) => cell.textContent)).toEqual(["2,500", "—", "2,500"]);
     expect(within(out).getAllByRole("cell").slice(-3).map((cell) => cell.textContent)).toEqual(["—", "− 100", "2,400"]);
     expect(within(out).getAllByRole("cell").slice(-3).every((node) => node.classList.contains("wr-number"))).toBe(true);
-    expect(screen.getByText("25,625.00 / 25,000.00 kg")).toBeTruthy();
+    expect(screen.getByText("Received gross / net").nextElementSibling?.textContent).toBe("25,625.00 / 25,000.00 kg");
+    expect(screen.getByText("Gross / Net balance").nextElementSibling?.textContent).toBe("—");
     expect(screen.getByText("LP-JRN-00000048")).toBeTruthy();
     expect(screen.getByText("LOT-2612-000009")).toBeTruthy();
     fireEvent.click(within(out).getByRole("button", { name: "LOADING-1" }));
@@ -56,8 +57,14 @@ describe("Warehouse Goods In receipt", () => {
     const [, source] = within(table).getAllByRole("row");
     expect(within(source).getAllByRole("cell").slice(-3).map((cell) => cell.textContent)).toEqual(["2,500", "—", "—"]);
     expect(screen.queryByText("Nothing has gone out of this receipt yet.")).toBeNull();
-    expect(screen.getByText("— / 25,000.00 kg")).toBeTruthy();
+    expect(screen.getByText("Received gross / net").nextElementSibling?.textContent).toBe("— / 25,000.00 kg");
+    expect(screen.getByText("Gross / Net balance").nextElementSibling?.textContent).toBe("—");
     expect(screen.queryByText("0 Cartons")).toBeNull();
+  });
+
+  it("retains the known original weight as balance only when nothing went out", () => {
+    show({ untouched: true });
+    expect(screen.getByText("Gross / Net balance").nextElementSibling?.textContent).toBe("25,625.00 / 25,000.00 kg");
   });
 
   it.each([["A4", "A4 portrait", "A4"], ["A5", "A5 portrait", "A5"], ["Thermal 80mm", "80mm", "80mm"]])(

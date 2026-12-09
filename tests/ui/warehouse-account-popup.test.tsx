@@ -54,6 +54,36 @@ describe("Warehouse Account register popup", () => {
     expect(print.mock.calls[0][0].rows[0]).toMatchObject({ dateIn: "2026-12-05", dateOut: "—", inQty: "2,500" });
   });
 
+  it("keeps the selected lot card dates when the register's visible period hides the movements", async () => {
+    apiGet.mockResolvedValueOnce({ ...detail, movements: [], stockDates: { dateIn: "2026-11-05", dateOut: "2026-11-08" } });
+    render(<WarehouseDetailWindowModal warehouseId={warehouseId} lotKey="LOT-9" dateFrom="2026-12-01" open dir="ltr" lang="en" onClose={vi.fn()} />);
+    const popup = await screen.findByRole("dialog", { name: "Warehouse Register Test" });
+    expect(apiGet).toHaveBeenCalledWith(`/api/erp/stock/warehouse-account-register/${warehouseId}?limit=200&lotKey=LOT-9&dateFrom=2026-12-01`);
+    expect(within(popup).getByText("2026-11-05")).toBeTruthy();
+    expect(within(popup).getByText("2026-11-08")).toBeTruthy();
+  });
+
+  it.each([["A4", "A4"], ["A5", "A5"], ["Thermal 80mm", "80mm"]])("prints the actual outgoing slip from the row menu in %s", async (name, format) => {
+    const printed = document.implementation.createHTMLDocument();
+    const printSlip = vi.fn();
+    const windowOpen = vi.spyOn(window, "open").mockReturnValue({
+      document: printed, opener: window, closed: false, focus: vi.fn(), print: printSlip, setTimeout: (cb: () => void) => cb(),
+    } as unknown as Window);
+    try {
+      render(<WarehouseDetailWindowModal warehouseId={warehouseId} open dir="ltr" lang="en" onClose={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Actions: LP-JRN-X" }));
+      fireEvent.click(within(screen.getByRole("group", { name: "Actions" })).getByRole("button", { name: "Print" }));
+      const slip = screen.getByRole("dialog", { name: "Loading detail" });
+      fireEvent.click(within(slip).getByRole("button", { name }));
+      expect(printed.body.dataset.printFormat).toBe(format);
+      expect(printed.head.textContent).toContain(`@page { size: ${format}`);
+      expect(printed.body.textContent).toContain("LP-JRN-X");
+      expect(printed.body.textContent).toContain("5 Cartons");
+      expect(printed.querySelector("button")).toBeNull();
+      expect(printSlip).toHaveBeenCalledOnce();
+    } finally { windowOpen.mockRestore(); }
+  });
+
   it("exposes one entry menu, carries exact transfer keys, and does not auto-write when opening Bill", async () => {
     render(<WarehouseDetailWindowModal warehouseId={warehouseId} open dir="ltr" lang="en" onClose={vi.fn()} />);
     const menuButton = await screen.findByRole("button", { name: "Actions: LP-JRN-48" });

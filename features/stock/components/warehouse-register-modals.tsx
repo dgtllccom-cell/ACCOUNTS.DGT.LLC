@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useId, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -19,7 +19,7 @@ import { apiFetch, apiGet } from "@/lib/api/client";
 import { warehouseEntryTransferHref } from "@/features/stock/components/warehouse-register-row-actions";
 import { warehouseAccountLabels, warehouseMobileContact, warehouseMovementDates, warehouseMovementDirection, warehouseStockDates } from "@/lib/stock/warehouse-account-display";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { WarehouseGoodsInReceipt } from "./warehouse-goods-in-receipt";
+import { openGoodsInReceiptPrint, WarehouseGoodsInReceipt, WAREHOUSE_PRINT_FORMATS, warehouseReceiptLabel, type PrintFormat } from "./warehouse-goods-in-receipt";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import {
   DEFAULT_WAREHOUSE_INVOICE_TEMPLATE,
@@ -102,6 +102,7 @@ export type WarehouseDetailApiPayload = {
     running_balance: number;
     created_at: string;
   }>;
+  stockDates?: ReturnType<typeof warehouseStockDates>;
   chargesSummary?: WarehouseChargesSummary | null;
   traceability?: {
     receipts: Record<string, ReceiptTraceability>;
@@ -112,31 +113,6 @@ export type WarehouseDetailApiPayload = {
 type SelectedMovementView =
   | { kind: "receipt"; id: string; openPrintMenu?: boolean; fallbackRow?: WarehouseDetailApiPayload["movements"][number] }
   | { kind: "loading"; id: string; openPrintMenu?: boolean; fallbackRow?: WarehouseDetailApiPayload["movements"][number] };
-
-export function printSlipDocument(title: string, htmlBody: string, dir: "ltr" | "rtl") {
-  const win = window.open("", "_blank", "width=900,height=720");
-  if (!win) {
-    window.print();
-    return;
-  }
-  win.document.write(`<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8" /><title>${title}</title>
-  <style>
-    @page { size: A4 portrait; margin: 12mm; }
-    body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #0f172a; margin: 0; padding: 18px; font-size: 11px; }
-    h1 { margin: 0 0 6px; font-size: 16px; }
-    .meta { color: #475569; margin-bottom: 12px; font-size: 10.5px; }
-    table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-    th { background: #0f172a; color: #fff; text-align: start; padding: 6px 8px; border: 1px solid #0f172a; font-size: 10px; }
-    td { padding: 6px 8px; border: 1px solid #cbd5e1; }
-    .num { text-align: end; font-family: ui-monospace, monospace; }
-    .sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 34px; }
-    .sig { border-top: 1px solid #94a3b8; padding-top: 5px; text-align: center; font-size: 10px; color: #475569; }
-    @media print { body { padding: 0; } }
-  </style></head><body>${htmlBody}</body></html>`);
-  win.document.close();
-  win.focus();
-  setTimeout(() => win.print(), 180);
-}
 
 /**
  * Second modal rendered on top of WarehouseDetailWindowModal (Part B §3 & Row 3-dot menu).
@@ -166,7 +142,6 @@ export function WarehouseMovementDetailModal({
 
   const w = detail.warehouse;
   const receipts = detail.traceability?.receipts ?? {};
-  const loadings = detail.traceability?.loadings ?? {};
 
   const row = selected.fallbackRow?.id === selected.id
     ? selected.fallbackRow
@@ -176,37 +151,41 @@ export function WarehouseMovementDetailModal({
       dir={dir} lang={s.lang} tr={tr} onSelectLoading={onSelectLoading} onClose={onClose} openPrintMenu={selected.openPrintMenu} />;
   }
 
-  // Keep the existing loading-out slip; escape stored record text before using its HTML print helper.
-  const escape = (value: string) => value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  }[character] ?? character));
-  const printCurrentSlip = () => {
-    const ld = loadings[selected.id];
-    const qtyOut = ld?.qtyOut ?? Number(row?.quantity ?? 0);
-    const truck = ld?.containerOrTruck ?? row?.container_or_truck ?? "—";
-    const doc = ld?.document ?? row?.purchase_bill_no ?? "—";
-    const soldTo = ld?.soldTo ?? row?.party_name ?? "—";
-    const goods = row?.goods_name ?? "—";
-    const dt = ld?.date ?? String(row?.movement_date ?? "").slice(0, 16);
+  return <WarehouseLoadingOutSlip key={selected.id} detail={detail} row={row} selected={selected}
+    dir={dir} lang={s.lang} tr={tr} onSelectReceipt={onSelectReceipt} onClose={onClose} />;
+}
 
-    printSlipDocument(
-      `GOODS LOADING SLIP - ${escape(w.warehouse_name)}`,
-      `<h1>${tr("wh_loading_slip", "GOODS LOADING SLIP")}</h1>
-       <div class="meta">${escape(w.warehouse_name)} (${escape(w.account_no)}) · ${escape(goods)} · ${escape(doc)}</div>
-       <table>
-         <thead><tr><th>${tr("col_date", "DATE · TIME")}</th><th>${tr("wh_container_truck", "CONTAINER / TRUCK")}</th><th>${tr("wh_document", "DOCUMENT")}</th><th>${tr("wh_sold_to", "SOLD TO")}</th><th class="num">${tr("wh_out", "OUT")}</th></tr></thead>
-         <tbody><tr><td dir="ltr">${escape(dt)}</td><td dir="ltr">${escape(truck)}</td><td dir="ltr">${escape(doc)}</td><td>${escape(soldTo)}</td><td class="num"><strong>${fmtQty(qtyOut)}</strong></td></tr></tbody>
-       </table>
-       <div class="sigs">
-         <div class="sig">${tr("sig_prepared", "Prepared by")}</div>
-         <div class="sig">${tr("sig_checked", "Checked by")}</div>
-         <div class="sig">${tr("sig_keeper", "Warehouse keeper")}</div>
-       </div>`,
-      dir
-    );
+function WarehouseLoadingOutSlip({ detail, row, selected, dir, lang, tr, onSelectReceipt, onClose }: {
+  detail: WarehouseDetailApiPayload;
+  row?: WarehouseDetailApiPayload["movements"][number];
+  selected: Extract<SelectedMovementView, { kind: "loading" }>;
+  dir: "ltr" | "rtl";
+  lang?: string;
+  tr: (key: string, fallback: string) => string;
+  onSelectReceipt: (id: string) => void;
+  onClose: () => void;
+}) {
+  const w = detail.warehouse;
+  const ld = detail.traceability?.loadings?.[selected.id];
+  const [printMenu, setPrintMenu] = useState(Boolean(selected.openPrintMenu));
+  const [printBlocked, setPrintBlocked] = useState(false);
+  const menuId = useId();
+  const paper = useRef<HTMLElement>(null);
+  const firstOption = useRef<HTMLButtonElement>(null);
+  const printTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (printMenu) firstOption.current?.focus(); }, [printMenu]);
+  const printCurrentSlip = (format: PrintFormat) => {
+    if (paper.current) setPrintBlocked(!openGoodsInReceiptPrint(paper.current, format, dir, `${tr("wh_loading_slip", "GOODS LOADING SLIP")} - ${w.warehouse_name}`));
+    setPrintMenu(false);
+    printTrigger.current?.focus();
   };
-
-  const ld = loadings[selected.id];
+  const fields = [
+    [tr("col_date", "DATE · TIME"), ld?.date || String(row?.movement_date ?? "").slice(0, 16) || "—"],
+    [tr("wh_container_truck", "CONTAINER / TRUCK"), ld?.containerOrTruck || row?.container_or_truck || "—"],
+    [tr("wh_document", "DOCUMENT"), ld?.document || row?.purchase_bill_no || row?.reference_no || "—"],
+    [tr("wh_sold_to", "SOLD TO"), ld?.soldTo || row?.party_name || "—"],
+    [tr("wh_out", "OUT"), [fmtQty(ld?.qtyOut ?? Number(row?.quantity ?? 0)), row?.unit].filter(Boolean).join(" ")],
+  ];
 
   return (
     <div
@@ -217,7 +196,16 @@ export function WarehouseMovementDetailModal({
     >
       <div
         className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-2xl sm:border sm:border-slate-200 dark:bg-slate-900 dark:sm:border-slate-700"
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("wh_loading_detail", "Loading detail")}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.stopPropagation();
+          if (printMenu) { setPrintMenu(false); printTrigger.current?.focus(); }
+          else onClose();
+        }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-800/70">
           <div>
@@ -233,14 +221,18 @@ export function WarehouseMovementDetailModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={printCurrentSlip}
-              className="inline-flex min-h-[44px] sm:min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <Printer className="h-3.5 w-3.5" aria-hidden />
-              <span>{tr("btn_print", "Print")}</span>
-            </button>
+            <div className="relative">
+              <button ref={printTrigger} type="button" aria-controls={menuId} aria-expanded={printMenu} onClick={() => setPrintMenu(!printMenu)}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-xs font-bold dark:border-slate-700">
+                <Printer className="h-3.5 w-3.5" aria-hidden />{tr("btn_print", "Print")}
+              </button>
+              {printMenu && <div id={menuId} className="absolute end-0 top-full z-10 mt-1 min-w-36 rounded-lg border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                {WAREHOUSE_PRINT_FORMATS.map((format, index) => <button key={format} type="button" ref={index === 0 ? firstOption : undefined}
+                  onClick={() => printCurrentSlip(format)} className="block min-h-11 w-full whitespace-nowrap rounded px-3 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700">
+                  {format === "80mm" ? warehouseReceiptLabel(lang, "wh_thermal_80mm") : format}
+                </button>)}
+              </div>}
+            </div>
             <button
               type="button"
               onClick={onClose}
@@ -252,6 +244,17 @@ export function WarehouseMovementDetailModal({
           </div>
         </div>
 
+        {printBlocked && <p role="alert" className="px-5 pt-2 text-xs font-semibold text-rose-800 dark:text-rose-200">{warehouseReceiptLabel(lang, "wh_print_popup_blocked")}</p>}
+        <div hidden><article ref={paper} className="wr-receipt">
+          <header className="wr-head"><div>
+            <h2>{tr("wh_loading_slip", "GOODS LOADING SLIP")}</h2>
+            <div className="wr-meta">{w.warehouse_name} (<bdi>{w.account_no}</bdi>) · <bdi>{row?.goods_name || "—"}</bdi></div>
+          </div></header>
+          <section className="wr-card"><dl>{fields.map(([label, value]) => <div className="wr-field" key={label}>
+            <dt>{label}</dt><dd><bdi>{value}</bdi></dd>
+          </div>)}</dl></section>
+          <div className="wr-signatures"><span>{tr("sig_prepared", "Prepared by")}</span><span>{tr("sig_checked", "Checked by")}</span><span>{tr("sig_keeper", "Warehouse keeper")}</span></div>
+        </article></div>
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1029,6 +1032,7 @@ export function WarehouseDetailWindowModal({
   const s = useErpScreen("war", lang);
   const tr = s.t;
   const [loading, setLoading] = useState(false);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<WarehouseDetailApiPayload | null>(null);
   const [selectedMovement, setSelectedMovement] = useState<SelectedMovementView | null>(null);
@@ -1070,35 +1074,29 @@ export function WarehouseDetailWindowModal({
     setRowMenu((previous) => previous?.id === id ? null : { id, left, top: above ? rect.top - 4 : rect.bottom + 4, above, trigger });
   };
 
-  const load = useCallback(async () => {
+  useEffect(() => {
     if (!open || !warehouseId) return;
+    let active = true;
     setLoading(true);
     setError(null);
-    try {
-      const sp = new URLSearchParams({ limit: "200" });
-      if (dateFrom) sp.set("dateFrom", dateFrom);
-      if (dateTo) sp.set("dateTo", dateTo);
-      const res = await apiGet<WarehouseDetailApiPayload>(
-        `/api/erp/stock/warehouse-account-register/${warehouseId}?${sp}`
-      );
-      setDetail(res);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : tr("err_load", "Failed to load warehouse detail"));
-    } finally {
-      setLoading(false);
-    }
-  }, [open, warehouseId, dateFrom, dateTo]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+    setDetail(null);
+    const sp = new URLSearchParams({ limit: "200" });
+    if (lotKey) sp.set("lotKey", lotKey);
+    if (dateFrom) sp.set("dateFrom", dateFrom);
+    if (dateTo) sp.set("dateTo", dateTo);
+    apiGet<WarehouseDetailApiPayload>(`/api/erp/stock/warehouse-account-register/${warehouseId}?${sp}`)
+      .then((res) => { if (active) setDetail(res); })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : tr("err_load", "Failed to load warehouse detail")); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [open, warehouseId, lotKey, dateFrom, dateTo, reload]);
 
   if (!open) return null;
 
   const w = detail?.warehouse;
   const sum = detail?.summary;
   const moves = detail?.movements ?? [];
-  const stockDates = warehouseStockDates(moves, lotKey);
+  const stockDates = detail?.stockDates ?? warehouseStockDates(moves, lotKey);
   const uniqueGoods = [...new Set(moves.map((m) => m.goods_name).filter(Boolean))].join(", ") || "—";
   const uniqueLots = [...new Set(moves.map((m) => m.lot_no).filter(Boolean))].join(", ") || lotKey || "—";
   const inCount = moves.filter((m) => warehouseMovementDirection(m) === "in").length;
@@ -1471,7 +1469,7 @@ export function WarehouseDetailWindowModal({
           lang={lang}
           tr={tr}
           onClose={() => { setChargesOpen(false); setRowBill(null); }}
-          onInvoiceChanged={() => void load()}
+          onInvoiceChanged={() => setReload((n) => n + 1)}
         />
       )}
     </div>

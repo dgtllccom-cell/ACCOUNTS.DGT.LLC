@@ -6,12 +6,13 @@ import type { ReceiptTraceability } from "@/lib/stock/warehouse-charges";
 import type { WarehouseDetailApiPayload } from "./warehouse-register-modals";
 
 type Translate = (key: string, fallback: string) => string;
-type PrintFormat = "A4" | "A5" | "80mm";
-const FORMATS = ["A4", "A5", "80mm"] as const;
+export type PrintFormat = "A4" | "A5" | "80mm";
+export const WAREHOUSE_PRINT_FORMATS = ["A4", "A5", "80mm"] as const;
 const DASH = "—";
 
 // New receipt-only print labels; all existing register labels still come from the active ERP translator.
 const RECEIPT_LABELS = {
+  wh_received_weights: ["Received gross / net", "وصول شدہ مجموعی / خالص وزن", "الوزن الإجمالي / الصافي عند الاستلام", "وزن ناخالص / خالص دریافتی", "ترلاسه شوی ناخالص / خالص وزن"],
   wh_goods_lot: ["GOODS / LOT", "سامان / لاٹ", "البضاعة / الدفعة", "کالا / بچ", "توکي / لاټ"],
   wh_thermal_80mm: ["Thermal 80mm", "تھرمل 80 ملی میٹر", "حراري 80 مم", "حرارتی ۸۰ میلی‌متر", "حرارتي ۸۰ ملي‌متر"],
   wh_print_popup_blocked: ["Allow pop-ups to print this receipt.", "یہ رسید پرنٹ کرنے کے لیے پاپ اَپ ونڈوز کی اجازت دیں۔", "اسمح بالنوافذ المنبثقة لطباعة هذا الإيصال.", "برای چاپ این رسید پنجره‌های بازشو را مجاز کنید.", "د دې رسید د چاپ لپاره راڅرګندېدونکو کړکیو ته اجازه ورکړئ."],
@@ -19,6 +20,10 @@ const RECEIPT_LABELS = {
 } as const;
 const RECEIPT_LANGUAGES: readonly string[] = ["en", "ur", "ar", "fa", "ps"];
 
+
+export function warehouseReceiptLabel(lang: string | undefined, key: keyof typeof RECEIPT_LABELS) {
+  return RECEIPT_LABELS[key][Math.max(0, RECEIPT_LANGUAGES.indexOf(lang ?? "en"))];
+}
 
 const text = (value?: string | null) => value?.trim() ? value : DASH;
 const quantity = (value?: number | null) =>
@@ -153,8 +158,7 @@ export function WarehouseGoodsInReceipt({ warehouse, receipt, movement, dir, lan
   onClose: () => void;
   openPrintMenu?: boolean;
 }) {
-  const receiptLanguage = Math.max(0, RECEIPT_LANGUAGES.indexOf(lang ?? "en"));
-  const label = (key: keyof typeof RECEIPT_LABELS) => RECEIPT_LABELS[key][receiptLanguage];
+  const label = (key: keyof typeof RECEIPT_LABELS) => warehouseReceiptLabel(lang, key);
   const heading = useId();
   const menuId = useId();
   const paper = useRef<HTMLElement>(null);
@@ -169,6 +173,10 @@ export function WarehouseGoodsInReceipt({ warehouse, receipt, movement, dir, lan
     (movement?.qty_direction === undefined && movement?.movement_type === "STOCK_IN") ? movement?.quantity : undefined);
   const wentOut = receipt?.wentOut;
   const balance = receipt?.balance;
+  const recordedWeight = movement?.gross_kg != null || movement?.net_kg != null
+    ? `${weight(movement.gross_kg)} / ${weight(movement.net_kg)} kg` : DASH;
+  // Lane weights describe the incoming entry, not an outgoing allocation. Never prorate.
+  const weightBalance = wentOut === 0 && balance === cameIn && balance != null ? recordedWeight : DASH;
   const remaining = balance === 0 ? "NIL" : quantity(balance);
   const allocations = receipt?.allocations ?? [];
   const date = text(movement?.movement_date ? String(movement.movement_date).slice(0, 16).replace("T", " ") : receipt?.date);
@@ -217,7 +225,7 @@ export function WarehouseGoodsInReceipt({ warehouse, receipt, movement, dir, lan
               <Printer className="size-4" aria-hidden />{tr("btn_print", "Print")} <ChevronDown className="size-3" aria-hidden />
             </button>
             {showPrint && <div id={menuId} className="absolute end-0 top-full z-10 mt-1 min-w-36 rounded-lg border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-              {FORMATS.map((format, index) => <button key={format} ref={index === 0 ? firstPrint : undefined} type="button" onClick={() => print(format)}
+              {WAREHOUSE_PRINT_FORMATS.map((format, index) => <button key={format} ref={index === 0 ? firstPrint : undefined} type="button" onClick={() => print(format)}
                 className="block min-h-11 w-full rounded px-3 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700">
                 {format === "80mm" ? label("wh_thermal_80mm") : format}
               </button>)}
@@ -259,6 +267,7 @@ export function WarehouseGoodsInReceipt({ warehouse, receipt, movement, dir, lan
               [tr("wh_doc_entry", "DOCUMENT / ENTRY"), documentNo],
               [tr("wh_container_truck", "CONTAINER / TRUCK"), truck],
               [tr("wh_party", "PARTY"), text(movement?.party_name)],
+              [label("wh_received_weights"), recordedWeight],
             ]} />
             <ReceiptCard title={`3 · ${label("wh_goods_lot")}`} entries={[
               [tr("col_goods_name", "GOODS NAME"), text(receipt?.goodsName || movement?.goods_name)],
@@ -266,7 +275,7 @@ export function WarehouseGoodsInReceipt({ warehouse, receipt, movement, dir, lan
               [tr("wh_total_in", "Total received (in)"), quantity(cameIn)],
               [tr("wh_total_out", "Total gone out (loaded)"), quantity(wentOut)],
               [tr("wh_balance", "Balance in warehouse"), remaining],
-              [tr("wh_gross_net_bal", "Gross / Net balance"), `${weight(movement?.gross_kg)} / ${weight(movement?.net_kg)}${movement?.gross_kg != null || movement?.net_kg != null ? " kg" : ""}`],
+              [tr("wh_gross_net_bal", "Gross / Net balance"), weightBalance],
             ]} />
           </div>
           <section className="wr-movements">

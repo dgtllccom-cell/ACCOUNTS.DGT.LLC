@@ -18,6 +18,7 @@ const querySchema = z.object({
   movementType: z.string().trim().max(60).optional(),
   goods: z.string().trim().max(120).optional(),
   purchaseBill: z.string().trim().max(140).optional(),
+  lotKey: z.string().trim().max(240).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
@@ -223,6 +224,23 @@ export async function GET(
         ORDER BY m.movement_date DESC, m.created_at DESC, m.id DESC
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`;
       const [countRow] = await sql`SELECT count(*)::int AS total FROM (${movementsQuery}) filtered`;
+      // Card dates use physical history, not the filtered/paginated register list.
+      const lotKey = q.lotKey?.toLowerCase();
+      const lotDateFilter = lotKey
+        ? sql`AND (lower(trim(l.billing_lot_ref)) = ${lotKey} OR lower(trim(l.lot_no)) = ${lotKey})`
+        : sql``;
+      const [dateSummary] = await sql`
+        ${movementLedger},
+        target_dates AS (
+          SELECT max(l.movement_date) FILTER (WHERE l.qty_direction = 'in') AS date_in,
+                 max(l.movement_date) FILTER (WHERE l.qty_direction = 'out') AS date_out,
+                 count(DISTINCT l.purchase_lot_id) AS lot_count
+          FROM ledger l
+          WHERE l.qty_direction IN ('in', 'out') ${lotDateFilter}
+        )
+        SELECT CASE WHEN NOT ${Boolean(lotKey)} OR lot_count = 1 THEN date_in::date::text END AS date_in,
+               CASE WHEN NOT ${Boolean(lotKey)} OR lot_count = 1 THEN date_out::date::text END AS date_out
+        FROM target_dates`;
       const visibleLotIds = [...new Set(movements.map(m => m.purchase_lot_id).filter(Boolean))] as string[];
       const lotHistory = visibleLotIds.length ? await sql`
         ${movementLedger}
@@ -270,6 +288,7 @@ export async function GET(
           capacity: chargeBundle?.rates?.capacity || "",
         },
         stockSummary,
+        stockDates: { dateIn: dateSummary?.date_in ?? null, dateOut: dateSummary?.date_out ?? null },
         balanceSummary,
         movements: datedMovements,
         laneLoads,
@@ -299,6 +318,7 @@ export async function GET(
       },
       chargesSummary: data.chargesSummary,
       traceability: data.traceability,
+      stockDates: data.stockDates,
       movements: data.movements,
       laneLoads: data.laneLoads,
       pagination: {
