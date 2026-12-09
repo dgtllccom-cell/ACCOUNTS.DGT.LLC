@@ -7,6 +7,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { isGlobalSession } from "@/lib/permissions/middleware";
 import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource } from "@/lib/stock/warehouse-register-scope";
+import { describeWarehouseReceiptMovements } from "@/lib/stock/warehouse-account-receipt-ledger";
 import { computeWarehouseSummaryBundle } from "@/lib/services/warehouse-charges-server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,6 +18,7 @@ const querySchema = z.object({
   movementType: z.string().trim().max(60).optional(),
   goods: z.string().trim().max(120).optional(),
   purchaseBill: z.string().trim().max(140).optional(),
+  lotKey: z.string().trim().max(240).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
@@ -107,7 +109,7 @@ export async function GET(
 
       // Prefer explicit source links. A journal stock confirmation can exist without
       // another physical move when the receipt was already at this warehouse.
-      const movementsQuery = sql`
+      const movementLedger = sql`
         WITH ledger AS (
           SELECT sm.id::text AS id, sm.super_admin_serial, sm.country_serial, sm.branch_serial, sm.entry_serial,
                  sm.movement_type, sm.movement_date, sm.quantity, sm.unit_cost, sm.total_amount,
@@ -118,10 +120,20 @@ export async function GET(
                  coalesce(lot.lot_no, lot.lot_ref, '') AS lot_no,
                  coalesce(nullif(lane.vehicle_number, ''), nullif(lane.container_number, ''), sm.reference_no, '') AS container_or_truck,
                  coalesce(lane.seal_no, '') AS seal_no,
-                 coalesce(lane.gross_weight, 0) AS gross_kg,
-                 coalesce(lane.net_weight, 0) AS net_kg,
+                 lane.gross_weight AS gross_kg,
+                 lane.net_weight AS net_kg,
                  coalesce(p.full_name, sm.notes, '') AS party_name,
-                 coalesce(p.full_name, '') AS created_by_name, sm.created_at
+                 coalesce(p.full_name, '') AS created_by_name, sm.created_at,
+                 lot.id::text AS purchase_lot_id, lot.lot_ref AS billing_lot_ref,
+                 CASE WHEN sm.movement_type = 'STOCK_IN' THEN 'in'
+                      WHEN sm.movement_type = 'STOCK_OUT' THEN 'out'
+                      WHEN sm.movement_type = 'TRANSFER' AND lot.id IS NOT NULL
+                        AND EXISTS (SELECT 1 FROM public.lot_movements lm
+                          WHERE lm.lot_id = lot.id AND lm.transfer_id = transfer.id
+                            AND lm.from_warehouse_id = sm.warehouse_id AND lm.to_warehouse_id IS DISTINCT FROM sm.warehouse_id
+                            AND lm.from_state IN ('available','reserved','loading') AND lm.qty = sm.quantity
+                            AND lm.movement_type <> 'shortage')
+                        THEN 'out' END AS qty_direction
           FROM public.stock_movements sm
           LEFT JOIN public.goods g ON g.id = sm.goods_id
           LEFT JOIN public.goods_variations gv ON gv.id = sm.goods_variation_id
@@ -151,8 +163,8 @@ export async function GET(
           LEFT JOIN public.goods_transfers transfer
             ON transfer.transfer_no = sm.reference_no
             AND sm.warehouse_id IN (transfer.dest_warehouse_id, transfer.source_warehouse_id)
-          LEFT JOIN public.purchase_lots lot ON lot.lot_ref = sm.reference_no OR lot.id = transfer.lot_id
-          LEFT JOIN public.local_purchases lp ON lp.id = coalesce(journal.local_purchase_id, transfer.local_purchase_id, lot.local_purchase_id)
+          LEFT JOIN public.purchase_lots lot ON lot.id = transfer.lot_id OR (transfer.id IS NULL AND lot.lot_ref = sm.reference_no)
+          LEFT JOIN public.local_purchases lp ON lp.id = coalesce(journal.local_purchase_id, transfer.local_purchase_id, lot.local_purchase_id) AND lp.deleted_at IS NULL
           WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL
 
           UNION ALL
@@ -160,7 +172,8 @@ export async function GET(
           SELECT j.id::text AS id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION', j.confirmed_at,
                  j.quantity, NULL, NULL, j.transfer_no, j.remarks, j.goods_name, '',
                  coalesce(po.purchase_order_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))), j.unit,
-                 '', j.transfer_no, '', 0, 0, coalesce(p.full_name, ''), coalesce(p.full_name, ''), j.created_at
+                 '', j.transfer_no, '', NULL, NULL, coalesce(p.full_name, ''), coalesce(p.full_name, ''), j.created_at,
+                 NULL, NULL, NULL
           FROM public.journal_stock_transfers j
           LEFT JOIN public.purchase_orders po ON po.id = j.purchase_order_id
           LEFT JOIN public.local_purchases lp ON lp.id = j.local_purchase_id
@@ -175,7 +188,12 @@ export async function GET(
                  coalesce(transfer.completed_at, transfer.created_at),
                  transfer.qty, NULL, NULL, transfer.transfer_no, transfer.notes, lot.goods_name, '',
                  coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8)), lot.unit_name,
-                 coalesce(lot.lot_no, lot.lot_ref, ''), transfer.transfer_no, '', 0, 0, coalesce(p.full_name, ''), coalesce(p.full_name, ''), transfer.created_at
+                 coalesce(lot.lot_no, lot.lot_ref, ''), transfer.transfer_no, '', NULL, NULL, coalesce(p.full_name, ''), coalesce(p.full_name, ''), transfer.created_at,
+                 lot.id::text, lot.lot_ref,
+                 CASE WHEN EXISTS (SELECT 1 FROM public.lot_movements lm
+                   WHERE lm.lot_id = lot.id AND lm.transfer_id = transfer.id AND lm.to_warehouse_id = transfer.dest_warehouse_id
+                     AND lm.from_warehouse_id IS DISTINCT FROM transfer.dest_warehouse_id AND lm.to_state = 'available' AND lm.qty = transfer.qty
+                 ) THEN 'in' END
           FROM public.goods_transfers transfer
           JOIN public.purchase_lots lot ON lot.id = transfer.lot_id
           JOIN public.local_purchases lp ON lp.id = transfer.local_purchase_id
@@ -195,7 +213,9 @@ export async function GET(
           ) OVER (ORDER BY movement_date DESC, created_at DESC, id DESC
                   ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS running_balance
           FROM ledger
-        )
+        )`;
+      const movementsQuery = sql`
+        ${movementLedger}
         SELECT m.*
         FROM balances m
         WHERE true ${dateFromF} ${dateToF} ${typeF} ${goodsF} ${billF}`;
@@ -204,6 +224,41 @@ export async function GET(
         ORDER BY m.movement_date DESC, m.created_at DESC, m.id DESC
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`;
       const [countRow] = await sql`SELECT count(*)::int AS total FROM (${movementsQuery}) filtered`;
+      // Card dates use physical history, not the filtered/paginated register list.
+      const lotKey = q.lotKey?.toLowerCase();
+      const lotDateFilter = lotKey
+        ? sql`AND (lower(trim(l.billing_lot_ref)) = ${lotKey} OR lower(trim(l.lot_no)) = ${lotKey})`
+        : sql``;
+      const [dateSummary] = await sql`
+        ${movementLedger},
+        target_dates AS (
+          SELECT max(l.movement_date) FILTER (WHERE l.qty_direction = 'in') AS date_in,
+                 max(l.movement_date) FILTER (WHERE l.qty_direction = 'out') AS date_out,
+                 count(DISTINCT l.purchase_lot_id) AS lot_count
+          FROM ledger l
+          WHERE l.qty_direction IN ('in', 'out') ${lotDateFilter}
+        )
+        SELECT CASE WHEN NOT ${Boolean(lotKey)} OR lot_count = 1 THEN date_in::date::text END AS date_in,
+               CASE WHEN NOT ${Boolean(lotKey)} OR lot_count = 1 THEN date_out::date::text END AS date_out
+        FROM target_dates`;
+      const visibleLotIds = [...new Set(movements.map(m => m.purchase_lot_id).filter(Boolean))] as string[];
+      const lotHistory = visibleLotIds.length ? await sql`
+        ${movementLedger}
+        SELECT * FROM ledger
+        WHERE purchase_lot_id = any(${visibleLotIds}::text[]) AND (qty_direction IN ('in','out') OR movement_type = 'TRANSFER')
+        ORDER BY movement_date ASC, created_at ASC, id ASC` : [];
+      const receiptProjection = describeWarehouseReceiptMovements(lotHistory);
+      const datedMovements = movements.map(({ purchase_lot_id, ...m }) => {
+        void purchase_lot_id;
+        return {
+          ...m,
+          quantity: Number(m.quantity),
+          gross_kg: m.gross_kg == null ? null : Number(m.gross_kg),
+          net_kg: m.net_kg == null ? null : Number(m.net_kg),
+          date_in: m.qty_direction === "in" ? m.movement_date : receiptProjection.dateIn.get(String(m.id)) ?? null,
+          date_out: m.qty_direction === "out" ? m.movement_date : receiptProjection.dateOut.get(String(m.id)) ?? null,
+        };
+      });
 
       // Lane loads (stock received from purchases) for this warehouse
       const laneLoads = await sql`
@@ -236,17 +291,13 @@ export async function GET(
           capacity: chargeBundle?.rates?.capacity || "",
         },
         stockSummary,
+        stockDates: { dateIn: dateSummary?.date_in ?? null, dateOut: dateSummary?.date_out ?? null },
         balanceSummary,
-        movements,
+        movements: datedMovements,
         laneLoads,
         total: countRow?.total ?? 0,
         chargesSummary: chargeBundle?.summary ?? null,
-        traceability: chargeBundle
-          ? {
-              receipts: Object.fromEntries(chargeBundle.traceability.receiptsById.entries()),
-              loadings: Object.fromEntries(chargeBundle.traceability.loadingsById.entries()),
-            }
-          : { receipts: {}, loadings: {} },
+        traceability: receiptProjection.traceability,
       };
     });
 
@@ -270,6 +321,7 @@ export async function GET(
       },
       chargesSummary: data.chargesSummary,
       traceability: data.traceability,
+      stockDates: data.stockDates,
       movements: data.movements,
       laneLoads: data.laneLoads,
       pagination: {
