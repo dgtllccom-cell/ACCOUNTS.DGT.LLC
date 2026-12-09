@@ -26,7 +26,7 @@ import { apiGet, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
-import { accountInBookingScope } from "@/lib/sales/ledger-scope";
+import { accountInBookingScope, isCustomerAccount } from "@/lib/sales/ledger-scope";
 import {
   ArrowLeft, Save, Printer, ChevronRight, ChevronLeft, Package, Users, Receipt,
   Truck, Wallet, FileText, Plus, Mic, CheckCircle2, Loader2, AlertTriangle, X
@@ -47,6 +47,9 @@ type AccountRow = {
   countryBranchId?: string | null;
   cityBranchId?: string | null;
   operationalDomain?: string | null;
+  status?: string;
+  category?: string | null;
+  customerId?: string | null;
 };
 
 type GoodsItem = {
@@ -110,7 +113,7 @@ type SessionInfo = {
   roles?: string[];
   scopes?: {
     isSuperAdmin?: boolean;
-    summary?: { countryId?: string | null; branchCountryId?: string | null; countryBranchId?: string | null; cityBranchId?: string | null };
+    summary?: { level?: string | null; scopeLabel?: string | null; countryId?: string | null; branchCountryId?: string | null; countryBranchId?: string | null; cityBranchId?: string | null };
   };
 };
 
@@ -203,6 +206,9 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           countryBranchId: a.country_branch_id ?? null,
           cityBranchId: a.city_branch_id ?? null,
           operationalDomain: a.operational_domain ?? null,
+          status: String(a.status || "").toLowerCase(),
+          category: a.category ?? null,
+          customerId: a.customer_id ?? null,
         })));
       } catch { /* ignore */ }
       try {
@@ -260,17 +266,26 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
   // returns only accounts the user may see; the shared Sales rule (lib/sales/ledger-scope.ts) keeps the business accounts of
   // this scope — an account tied to another branch or country, or to the shipping side only, is not offered.
   const userScope = useMemo(() => {
+    // The summary also names a default branch for wider logins (display only), so each level keeps only its own levels:
+    // a Country Admin sees the whole country, a Main Branch user that main branch, a city-branch user that city branch.
     const sm = session?.scopes?.summary;
-    return { countryId: sm?.countryId || sm?.branchCountryId || null, countryBranchId: sm?.countryBranchId || null, cityBranchId: sm?.cityBranchId || null };
+    // Levels from resolveReportScope: "global" | "country" (Country or Main Branch) | "branch" (city branch).
+    const level = sm?.level ?? null;
+    const branchLevel = level === "branch";
+    return {
+      countryId: level && level !== "global" ? sm?.countryId || sm?.branchCountryId || null : null,
+      countryBranchId: branchLevel || (level === "country" && sm?.scopeLabel === "Main Branch") ? sm?.countryBranchId || null : null,
+      cityBranchId: branchLevel ? sm?.cityBranchId || null : null,
+    };
   }, [session]);
 
-  const accountOptions = useCallback((filterKinds?: string[]): SearchSelectOption[] =>
+  const accountOptions = useCallback((filterKinds?: string[], only?: (a: AccountRow) => boolean): SearchSelectOption[] =>
     accounts
-      .filter((a) => accountInBookingScope(a, userScope))
+      .filter((a) => a.id && a.status === "active" && accountInBookingScope(a, userScope) && (!only || only(a)))
       .filter((a) => !filterKinds || filterKinds.length === 0 || filterKinds.some((k) => (a.kind || "").includes(k)))
       .map((a) => ({
         value: a.id || "",
-        label: `${a.companyName ? a.companyName + " · " : ""}${a.accountName}${a.accountCode ? ` (${a.accountCode})` : ""}`,
+        label: `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}`,
       })), [accounts, userScope]);
 
   const goodsOptions: SearchSelectOption[] = useMemo(() =>
@@ -543,7 +558,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
               </div>
 
               <Field label={tt("ls.customer_company_dr", "Customer company (Dr)") + " *"}>
-                <SearchSelect label="" options={accountOptions()} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
+                <SearchSelect label="" options={accountOptions(undefined, isCustomerAccount)} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
               </Field>
               <Field label={tt("ls.sales_company_cr", "Sales company (Cr)") + " *"}>
                 <SearchSelect label="" options={accountOptions(["sales", "income", "revenue"])} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_company", "Select company…")} />
