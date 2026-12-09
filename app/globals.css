@@ -1189,7 +1189,7 @@ button, a {
   [data-erp-content] table[data-lane-table] > tbody > tr > td .truncate { white-space: normal; overflow: visible; max-width: none; }
   [data-erp-content] :has(> table[data-lane-table]) { container: lane-table / inline-size; }
 }
-@container lane-table (max-width: 1179.98px) {
+@container lane-table (max-width: 1199.98px) {
   [data-erp-content] table[data-lane-table] { display: block !important; overflow: visible !important; border: 0; }
   [data-erp-content] table[data-lane-table] > thead { display: none; }
   [data-erp-content] table[data-lane-table] > tbody {
@@ -1209,4 +1209,7 @@ button, a {
     letter-spacing: 0.04em; text-transform: uppercase; color: hsl(var(--muted-foreground)); padding-top: 0.1rem;
   }
   [data-erp-content] table[data-lane-table] > tbody > tr > td:has(> :nth-child(2))::before { grid-row: 1 / span 2; }
+  /* "gross / net" stays on one line beside its heading */
+  [data-erp-content] table[data-lane-table] > tbody > tr > td.whitespace-nowrap { display: flex; align-items: baseline; gap: 0.25rem; }
+  [data-erp-content] table[data-lane-table] > tbody > tr > td.whitespace-nowrap::before { margin-inline-end: auto; }
 }

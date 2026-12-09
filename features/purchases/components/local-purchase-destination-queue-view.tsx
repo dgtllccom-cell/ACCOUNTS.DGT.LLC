@@ -272,7 +272,8 @@ export function LocalPurchaseDestinationQueueView({
     setJournalBusy(row.id);
     try {
       const laneIds = await sendLoadedToJournal({ localPurchaseId: row.id });
-      router.push(laneReportHref({ laneIds, action: "transfer", source: "local_purchase" }) as never);
+      // full navigation: the journal reads its deep link (laneIds / action) from the URL on first render
+      window.location.assign(laneReportHref({ laneIds, action: "transfer", source: "local_purchase" }));
     } catch (e) {
       setJournalError(e instanceof Error ? e.message : String(e));
     } finally {
