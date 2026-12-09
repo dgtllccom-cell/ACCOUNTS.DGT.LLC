@@ -1,0 +1,106 @@
+import React from "react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LocalPurchaseView } from "@/features/purchases/components/local-purchase-view";
+
+(globalThis as any).React = React;
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  usePathname: () => "/dashboard/purchase/local-purchase",
+}));
+vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
+
+const bill = {
+  id: "81ae54b1-b180-471d-a91c-2a0fbfbccc0c",
+  journal_serial_no: "LP-JRN-TEST-0001",
+  goods_name: "Walnut Kernels",
+  status: "posted",
+  purchase_currency: "AED",
+  created_at: "2026-11-01T08:00:00Z",
+  country_id: "country-a",
+  country_branch_id: "main-a",
+  city_branch_id: "city-a",
+};
+let unavailable = false;
+
+beforeEach(() => {
+  unavailable = false;
+  window.history.replaceState(null, "", "/dashboard/purchase/local-purchase");
+  vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+    if (String(input).startsWith("/api/erp/purchases/local-purchase")) {
+      return unavailable
+        ? { ok: false, status: 503, json: async () => ({ ok: false, error: { message: "Internal upstream detail" } }) }
+        : { ok: true, status: 200, json: async () => ({ ok: true, data: { purchases: [bill] } }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, data: [] }) };
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function openPurchase(isSuperAdmin = false) {
+  return render(
+    <LocalPurchaseView
+      session={{ isSuperAdmin, roles: [isSuperAdmin ? "super_admin" : "city_branch_admin"], userId: "user-a" }}
+      goodsList={[]}
+      countries={[{ id: "country-a", name: "United Arab Emirates", code: "AE" }]}
+      companies={[]}
+      countryBranches={[{ id: "main-a", country_id: "country-a", country_name: "United Arab Emirates", name: "Main Branch" }]}
+      cityBranches={[{ id: "city-a", country_branch_id: "main-a", name: "City Branch" }]}
+    />
+  );
+}
+
+describe("Local Purchase register entry", () => {
+  it("shows saved bills in the first table, opens New on demand, and returns to the same register", async () => {
+    openPurchase();
+    const serial = await screen.findByText(bill.journal_serial_no);
+    const register = screen.getAllByRole("table")[0];
+    expect(register.hasAttribute("data-lp-bill-table")).toBe(true);
+    expect(register.contains(serial)).toBe(true);
+    expect(screen.queryByTitle("Back to Registry")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /new purchase/i }));
+    expect(screen.queryByText(bill.journal_serial_no)).toBeNull();
+    fireEvent.click(screen.getByTitle("Back to Registry"));
+    expect(await screen.findByText(bill.journal_serial_no)).toBeTruthy();
+  });
+
+  it("keeps the global branch-selection gate behind New, not on initial load", async () => {
+    openPurchase(true);
+    await screen.findByText(bill.journal_serial_no);
+    expect(screen.queryByText(/Select Working Location Scope/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /new purchase/i }));
+    expect(screen.getByText(/Select Working Location Scope/i)).toBeTruthy();
+    fireEvent.change(screen.getByRole("option", { name: "United Arab Emirates" }).closest("select")!, { target: { value: "country-a" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /confirm scope/i })); });
+    expect(screen.getByTitle("Back to Registry")).toBeTruthy();
+    expect(screen.queryByText(bill.journal_serial_no)).toBeNull();
+  });
+
+  it("keeps an explicit create link working without changing the default route", async () => {
+    window.history.replaceState(null, "", "/dashboard/purchase/local-purchase?create=true");
+    await act(async () => { openPurchase(); });
+    expect(screen.getByTitle("Back to Registry")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /new purchase/i })).toBeNull();
+  });
+
+  it("shows request failure distinctly from an empty register and can retry", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    unavailable = true;
+    openPurchase();
+    const error = await screen.findByRole("alert");
+    expect(error.textContent).toContain("Purchase records could not be loaded.");
+    expect(error.textContent).not.toContain("Internal upstream detail");
+
+    unavailable = false;
+    fireEvent.click(within(error).getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText(bill.journal_serial_no)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
