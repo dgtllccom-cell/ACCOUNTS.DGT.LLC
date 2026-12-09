@@ -143,7 +143,8 @@ describe("Purchase Loading entry", () => {
       return new Response(JSON.stringify({ ok: true, data }), { status: 200 });
     }));
     await act(async () => { render(<LoadDetailsModal record={record} onClose={vi.fn()} />); });
-    fireEvent.click(await screen.findByTitle("Edit Entry"));
+    fireEvent.click((await screen.findAllByLabelText("Loading actions"))[0]);
+  fireEvent.click(await screen.findByTitle("Edit Entry"));
     const recv = within(screen.getByTestId("purchase-receiving-route"));
     await waitFor(() => expect((recv.getByLabelText("Receiving Border") as HTMLSelectElement).value).toBe("l-tor"), WAIT);
     const loading = within(screen.getByTestId("purchase-loading-route"));

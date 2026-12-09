@@ -9155,6 +9155,7 @@ export type UiKey =
   | "tdoc.t_purchase_invoice" | "tdoc.t_sales_invoice" | "tdoc.t_tax_invoice" | "tdoc.t_purchase_order"
   | "tdoc.t_bl_receipt" | "tdoc.t_truck_receipt" | "tdoc.t_bilty" | "tdoc.t_loading_slip"
   | "ldoc.invoice" | "ldoc.menu" | "ldoc.help"
+  | "plr.row_actions"
   | "tdoc.sec_contract_goods" | "tdoc.sign_seller" | "tdoc.sign_buyer" | "tdoc.contract_terms"
   | "rvp.company_copy" | "rvp.customer_copy" | "rvp.title_receipt" | "rvp.title_payment" | "rvp.title_expense" | "rvp.title_exchange" | "rvp.receipt_no" | "rvp.date" | "rvp.party_details" | "rvp.paid_to" | "rvp.received_from" | "rvp.account_code" | "rvp.account_title" | "rvp.contact" | "rvp.emirates_id" | "rvp.trade_license" | "rvp.reference" | "rvp.payment_method" | "rvp.cash" | "rvp.cheque" | "rvp.bank_transfer" | "rvp.cheque_no" | "rvp.bank_branch" | "rvp.amount" | "rvp.amount_words" | "rvp.remarks" | "rvp.account_details" | "rvp.side" | "rvp.dr" | "rvp.cr" | "rvp.narration" | "rvp.prepared_by" | "rvp.checked_by" | "rvp.authorized_by" | "rvp.website" | "rvp.print_voucher" | "rvp.save_pdf" | "rvp.close" | "rvp.cut_here"
   | "uae.trn" | "uae.ms" | "uae.address" | "uae.place_of_supply" | "uae.reference_no" | "uae.ship_mode" | "uae.transport" | "uae.import_export" | "uae.import" | "uae.export" | "uae.awb" | "uae.loading_country" | "uae.receiving_country" | "uae.sr" | "uae.product_service" | "uae.hs_code" | "uae.qty" | "uae.rate" | "uae.taxable_value" | "uae.vat_pct" | "uae.vat_amount" | "uae.total_col" | "uae.total_qty" | "uae.terms" | "uae.due_date" | "uae.authorised_signatory" | "uae.summary_taxable" | "uae.add_vat" | "uae.total_tax" | "uae.total_after_tax" | "uae.tagline" | "uae.only" | "uae.local_sale" | "expbill.title" | "expbill.pricing_basis" | "expbill.item_vat_note" | "expbill.other_details" | "expbill.bank_details" | "expbill.beneficiary_name" | "expbill.terms_1" | "expbill.terms_2"
@@ -28707,6 +28708,7 @@ const en: Dict = {
   "ldoc.invoice": "Invoice",
   "ldoc.menu": "Loading Documents",
   "ldoc.help": "Printed for this loading only, with the template chosen in Invoice Templates.",
+  "plr.row_actions": "Loading actions",
   "tdoc.t_proforma_invoice": "Proforma Invoice",
   "tdoc.brand_fallback": "Digital Dock ERP",
   "tdoc.scope_local": "Local",
@@ -58254,6 +58256,7 @@ const ur: Dict = {
   "ldoc.invoice": "انوائس",
   "ldoc.menu": "لوڈنگ کے کاغذات",
   "ldoc.help": "صرف اسی لوڈنگ کے لیے، Invoice Templates میں چنے گئے ٹیمپلیٹ سے پرنٹ ہوتا ہے۔",
+  "plr.row_actions": "لوڈنگ کے اختیارات",
   "tdoc.t_proforma_invoice": "پروفارما انوائس",
   "tdoc.brand_fallback": "ڈیجیٹل ڈاک ERP",
   "tdoc.scope_local": "مقامی",
@@ -87864,6 +87867,7 @@ const ar: Dict = {
   "ldoc.invoice": "فاتورة",
   "ldoc.menu": "مستندات التحميل",
   "ldoc.help": "يُطبع لهذا التحميل فقط، بالقالب المختار في قوالب الفواتير.",
+  "plr.row_actions": "إجراءات التحميل",
   "tdoc.t_proforma_invoice": "فاتورة مبدئية",
   "tdoc.brand_fallback": "ديجيتال دوك ERP",
   "tdoc.scope_local": "محلي",
@@ -117524,6 +117528,7 @@ const fa: Dict = {
   "ldoc.invoice": "فاکتور",
   "ldoc.menu": "اسناد بارگیری",
   "ldoc.help": "فقط برای همین بارگیری، با قالبی که در قالب‌های فاکتور انتخاب شده چاپ می‌شود.",
+  "plr.row_actions": "عملیات بارگیری",
   "tdoc.t_proforma_invoice": "پیش‌فاکتور",
   "tdoc.brand_fallback": "دیجیتال داک ERP",
   "tdoc.scope_local": "محلی",
@@ -147182,6 +147187,7 @@ const ps: Dict = {
   "ldoc.invoice": "بل",
   "ldoc.menu": "د بارولو اسناد",
   "ldoc.help": "یوازې د همدې بارولو لپاره، په Invoice Templates کې د ټاکل شوي ټیمپلیټ سره چاپیږي.",
+  "plr.row_actions": "د بارولو کړنې",
   "tdoc.t_proforma_invoice": "پروفارما انوائس",
   "tdoc.brand_fallback": "ډیجیټل ډاک ERP",
   "tdoc.scope_local": "محلي",
