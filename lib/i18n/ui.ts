@@ -5790,6 +5790,8 @@ export type UiKey =
   | "lpdest.confirm_loading"
   | "lpdest.confirm_export"
   | "so.not_found"
+  | "so.delete_blocked_linked"
+  | "lp.delete_blocked_linked"
   | "so.already_transferred_readonly"
   | "so.bill_number_immutable"
   | "so.bill_scope_immutable"
@@ -22316,6 +22318,8 @@ const en: Dict = {
   "lpdest.confirm_loading": "Confirm this bill has been loaded onto the truck?",
   "lpdest.confirm_export": "Confirm this bill has been handed over to the Export/Shipping module?",
   "so.not_found": "Sales order not found",
+  "so.delete_blocked_linked": "This Sales Booking has linked ledger, payment, loading or transfer records and cannot be deleted. Cancel it with a reversal instead.",
+  "lp.delete_blocked_linked": "This Local Purchase is posted or has linked payments, lots, loading or transfers and cannot be deleted. Cancel it with a reversal instead.",
   "so.already_transferred_readonly": "This Sales Order has already been transferred and is read-only.",
   "so.bill_number_immutable": "The original sales booking number cannot be changed.",
   "so.bill_scope_immutable": "The issuing country and branches cannot be changed on an existing sales booking.",
@@ -52016,6 +52020,8 @@ const ur: Dict = {
   "lpdest.confirm_loading": "کیا آپ تصدیق کرتے ہیں کہ اس بل کا مال ٹرک پر لوڈ ہو چکا ہے؟",
   "lpdest.confirm_export": "کیا آپ تصدیق کرتے ہیں کہ یہ بل برآمد/شپنگ ماڈیول کے حوالے کر دیا گیا ہے؟",
   "so.not_found": "سیلز آرڈر نہیں ملا",
+  "so.delete_blocked_linked": "اس سیلز بکنگ کے ساتھ لیجر، ادائیگی، لوڈنگ یا ٹرانسفر کے ریکارڈ جڑے ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔ اسے ریورسل کے ذریعے منسوخ کریں۔",
+  "lp.delete_blocked_linked": "یہ لوکل پرچیز پوسٹ ہو چکی ہے یا اس کے ساتھ ادائیگیاں، لاٹس، لوڈنگ یا ٹرانسفر جڑے ہیں، اس لیے حذف نہیں ہو سکتی۔ ریورسل کے ذریعے منسوخ کریں۔",
   "so.already_transferred_readonly": "یہ سیلز آرڈر پہلے ہی منتقل ہو چکا ہے اور صرف پڑھنے کے لیے ہے۔",
   "so.bill_number_immutable": "اصل سیلز بکنگ نمبر تبدیل نہیں کیا جا سکتا۔",
   "so.bill_scope_immutable": "موجودہ سیلز بکنگ کا جاری کرنے والا ملک اور برانچ تبدیل نہیں کی جا سکتی۔",
@@ -81572,6 +81578,8 @@ const ar: Dict = {
   "lpdest.confirm_loading": "هل تؤكد أن هذه الفاتورة قد حُمّلت على الشاحنة؟",
   "lpdest.confirm_export": "هل تؤكد تسليم هذه الفاتورة إلى وحدة التصدير/الشحن؟",
   "so.not_found": "أمر البيع غير موجود",
+  "so.delete_blocked_linked": "يحتوي حجز المبيعات هذا على سجلات دفتر أستاذ أو دفعات أو تحميل أو تحويل مرتبطة به ولا يمكن حذفه. ألغِه بقيد عكسي بدلاً من ذلك.",
+  "lp.delete_blocked_linked": "تم ترحيل هذا الشراء المحلي أو ترتبط به دفعات أو دفعات بضائع أو تحميل أو تحويلات، ولا يمكن حذفه. ألغِه بقيد عكسي بدلاً من ذلك.",
   "so.already_transferred_readonly": "تم بالفعل ترحيل أمر البيع هذا وهو للقراءة فقط.",
   "so.bill_number_immutable": "لا يمكن تغيير رقم حجز المبيعات الأصلي.",
   "so.bill_scope_immutable": "لا يمكن تغيير البلد والفروع المصدِرة لحجز مبيعات موجود.",
@@ -111118,6 +111126,8 @@ const fa: Dict = {
   "lpdest.confirm_loading": "آیا تأیید می‌کنید که این صورتحساب روی کامیون بارگیری شده است؟",
   "lpdest.confirm_export": "آیا تأیید می‌کنید که این صورتحساب به واحد صادرات/حمل‌ونقل تحویل داده شده است؟",
   "so.not_found": "سفارش فروش یافت نشد",
+  "so.delete_blocked_linked": "این رزرو فروش دارای سوابق دفتر کل، پرداخت، بارگیری یا انتقال مرتبط است و حذف نمی‌شود. به‌جای آن با ثبت برگشت لغو کنید.",
+  "lp.delete_blocked_linked": "این خرید محلی ثبت شده یا دارای پرداخت، لات، بارگیری یا انتقال مرتبط است و حذف نمی‌شود. به‌جای آن با ثبت برگشت لغو کنید.",
   "so.already_transferred_readonly": "این سفارش فروش قبلاً انتقال یافته و فقط قابل خواندن است.",
   "so.bill_number_immutable": "شماره اصلی رزرو فروش قابل تغییر نیست.",
   "so.bill_scope_immutable": "کشور و شعبه‌های صادرکننده یک رزرو فروش موجود قابل تغییر نیستند.",
@@ -140707,6 +140717,8 @@ const ps: Dict = {
   "lpdest.confirm_loading": "ایا تاسو تایید کوئ چې دا بېل په ټرک باندې بار شوی؟",
   "lpdest.confirm_export": "ایا تاسو تایید کوئ چې دا بېل د صادراتو/بار وړلو برخې ته سپارل شوی؟",
   "so.not_found": "د خرڅلاو امر ونه موندل شو",
+  "so.delete_blocked_linked": "دا د پلور بکنګ د لیجر، تادیې، بارولو یا لیږد اړوند ریکارډونه لري او نه شي ړنګیدای. پر ځای یې د ریورسل په وسیله لغوه کړئ.",
+  "lp.delete_blocked_linked": "دا ځایي پیرود پوسټ شوی یا تادیې، لاټونه، بارول یا لیږد ورسره تړلي دي او نه شي ړنګیدای. پر ځای یې د ریورسل په وسیله لغوه کړئ.",
   "so.already_transferred_readonly": "دا د خرڅلاو امر مخکې لېږدول شوی او یوازې د لوستلو وړ دی.",
   "so.bill_number_immutable": "د پلور د بکینګ اصلي شمېره نشي بدلېدای.",
   "so.bill_scope_immutable": "د موجوده پلور بکینګ صادرونکی هېواد او څانګې نشي بدلېدای.",

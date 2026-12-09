@@ -9,6 +9,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { deriveLocalPurchasePostingState } from "@/lib/services/local-purchase-posting-state";
 import { z } from "zod";
+import { t } from "@/lib/i18n/ui";
+import { loadLocalPurchaseDeleteImpact, localPurchaseDeleteBlockers } from "@/lib/purchases/local-purchase-delete-guard";
+import { writeAuditLog } from "@/lib/api/supabase";
 
 
 // NOTE: Schema for local_purchases table is managed via Supabase migrations
@@ -566,6 +569,32 @@ export async function PATCH(request: NextRequest) {
     }
 
     return NextResponse.json({ ok: true, data: { purchase: updated } });
+  } catch (err: any) {
+    return handleApiError(err);
+  }
+}
+
+/** DELETE ?id= — only an untouched draft is removed; anything with money, lots, loading or transfers needs a reversal. */
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await requireErpSession();
+    const id = z.string().uuid().parse(new URL(request.url).searchParams.get("id"));
+    const row = await withLocalPg(async (sql) => {
+      const rows = await sql`select id, country_id, country_branch_id, city_branch_id, status from local_purchases where id = ${id}::uuid and deleted_at is null limit 1`;
+      return rows[0] ?? null;
+    });
+    if (!row) throw new ApiClientError("Local purchase record not found", { status: 404, code: "NOT_FOUND" });
+    authorizeApiScope(session, { resource: "purchases", action: "delete", countryId: row.country_id ?? null, countryBranchId: row.country_branch_id ?? null, cityBranchId: row.city_branch_id ?? null });
+    const impact = await withLocalPg((sql) => loadLocalPurchaseDeleteImpact(sql, id));
+    const blockers = impact ? localPurchaseDeleteBlockers(impact) : ["not_draft"];
+    if (blockers.length) {
+      throw new ApiClientError(t(session.preferredLanguage, "lp.delete_blocked_linked", "This Local Purchase is posted or has linked payments, lots, loading or transfers and cannot be deleted. Cancel it with a reversal instead."),
+        { status: 409, code: "LOCAL_PURCHASE_CANCELLATION_REQUIRED", details: { blockers, impact } });
+    }
+    const now = new Date().toISOString();
+    await withLocalPg(async (sql) => { await sql`update local_purchases set deleted_at = ${now}, updated_at = ${now} where id = ${id}::uuid and deleted_at is null and status = 'draft'`; });
+    await writeAuditLog({ action: "delete", entityTable: "local_purchases", entityId: id, before: row, after: { deleted_at: now }, ipAddress: request.headers.get("x-forwarded-for") ?? null });
+    return NextResponse.json({ ok: true, data: { success: true, deletedId: id } });
   } catch (err: any) {
     return handleApiError(err);
   }
