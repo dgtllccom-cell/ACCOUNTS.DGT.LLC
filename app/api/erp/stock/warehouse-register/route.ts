@@ -44,26 +44,68 @@ export async function GET(request: NextRequest) {
 
     const db = await withLocalPg(async (sql) => {
       const balanceRows = await sql`
+        with managed as (
+          select sl.warehouse_id, l.goods_id, coalesce(a.country_id, w.country_id) as country_id,
+                 a.country_branch_id, a.city_branch_id, nullif(btrim(l.unit_name), '') as unit,
+                 min(l.goods_name) as goods_name, sum(sl.qty) as on_hand,
+                 coalesce(sum(sl.qty) filter (where sl.state = 'reserved'),0) as reserved,
+                 coalesce(sum(sl.qty) filter (where sl.state = 'available'),0) as available
+          from public.lot_stock sl
+          join public.purchase_lots l on l.id = sl.lot_id
+          join public.local_purchases lp on lp.id = l.local_purchase_id and lp.deleted_at is null
+          join public.warehouses w on w.id = sl.warehouse_id and w.deleted_at is null
+          left join public.enterprise_accounts a on a.id = w.account_id and a.deleted_at is null
+          where sl.qty > 0 and sl.state in ('available','reserved','loading')
+            and ${sqlScopeCondition(sql, scope, "l")} and ${viewSql(sql, "l")}
+            and ${sqlScopeCondition(sql, scope, "lp")} and ${viewSql(sql, "lp")}
+            and ${sqlScopeCondition(sql, scope, "a")} and ${viewSql(sql, "a")}
+          group by sl.warehouse_id, l.goods_id, coalesce(a.country_id, w.country_id),
+                   a.country_branch_id, a.city_branch_id, nullif(btrim(l.unit_name), '')
+        ), managed_unit_hint as (
+          select warehouse_id, goods_id, min(unit) as unit, sum(on_hand) as on_hand,
+                 sum(reserved) as reserved, sum(available) as available
+          from managed where goods_id is not null
+          group by warehouse_id, goods_id
+          having count(*) filter (where unit is null) = 0 and count(distinct lower(unit)) = 1
+        ), balances as (
+          -- A pooled row may already mirror the lot. Its quantity is never added to its mirror.
+          -- Infer a missing unit only if the whole pooled position agrees with one recorded lot unit.
+          select b.warehouse_id, b.product_id as goods_id, g.goods_name,
+                 b.country_id, b.country_branch_id, b.city_branch_id,
+                 b.quantity_on_hand, b.quantity_reserved, b.quantity_available,
+                 coalesce(nullif(btrim(u.unit_name), ''), h.unit) as inventory_unit
+          from public.product_inventory_balances b
+          join public.goods g on g.id = b.product_id and g.deleted_at is null
+          left join public.product_units u on u.id = b.unit_id
+          left join managed_unit_hint h on h.warehouse_id = b.warehouse_id and h.goods_id = b.product_id
+            and h.on_hand = b.quantity_on_hand and h.reserved = b.quantity_reserved and h.available = b.quantity_available
+          where ${sqlScopeCondition(sql, scope, "b")} and ${viewSql(sql, "b")}
+          union all
+          select m.warehouse_id, m.goods_id, m.goods_name, m.country_id, m.country_branch_id, m.city_branch_id,
+                 m.on_hand, m.reserved, m.available, m.unit
+          from managed m
+          where not exists (
+            select 1 from public.product_inventory_balances projected
+            where projected.product_id = m.goods_id and projected.warehouse_id = m.warehouse_id
+          )
+        )
         select b.warehouse_id::text as warehouse_id,
                coalesce(w.warehouse_name, w.name_en, '') as warehouse_name,
-               b.product_id::text as goods_id,
-               coalesce(g.goods_name, '') as goods_name,
+               b.goods_id::text as goods_id,
+               coalesce(b.goods_name, '') as goods_name,
                coalesce(c.name, '') as country_name,
                b.country_id, b.country_branch_id, b.city_branch_id,
                coalesce(cb.name, '') as country_branch_name,
                coalesce(cib.name, cib.city_name, '') as city_branch_name,
                coalesce(cb.code, '') as country_branch_code,
                coalesce(cib.code, '') as city_branch_code,
-               b.quantity_on_hand, b.quantity_reserved, b.quantity_available, u.unit_name as inventory_unit
-        from public.product_inventory_balances b
+               b.quantity_on_hand, b.quantity_reserved, b.quantity_available, b.inventory_unit
+        from balances b
         join public.warehouses w on w.id = b.warehouse_id and w.deleted_at is null
-        join public.goods g on g.id = b.product_id and g.deleted_at is null
         left join public.countries c on c.id = b.country_id
         left join public.country_branches cb on cb.id = b.country_branch_id
         left join public.city_branches cib on cib.id = b.city_branch_id
-        left join public.product_units u on u.id = b.unit_id
-        where ${sqlScopeCondition(sql, scope, "b")} and ${viewSql(sql, "b")}
-        order by warehouse_name, goods_name
+        order by warehouse_name, goods_name, b.goods_id, b.inventory_unit
         limit 1000`;
 
       // Purchase sources only: Sales Booking / Local Sales loads share this table and are not purchase stock.
