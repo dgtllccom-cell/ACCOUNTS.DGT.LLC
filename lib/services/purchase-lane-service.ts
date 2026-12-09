@@ -403,7 +403,11 @@ function expenseDestinationSql(sql: Sql, laneId: Sql, currentDestination: Sql) {
   return sql`coalesce(
     (select case when ev.event_type = 'bill_expenses_routed' then 'bill_expenses' else 'general_expenses' end
       from public.purchase_lane_events ev
-      where ev.lane_load_id = ${laneId} and (
+      where ev.lane_load_id = ${laneId}
+        -- a load sent back to the P/S General Transfer Journal (nothing was posted) starts its routing afresh
+        and ev.created_at > coalesce((select max(rj.created_at) from public.purchase_lane_events rj
+          where rj.lane_load_id = ${laneId} and rj.event_type = 'returned_to_journal'), '-infinity'::timestamptz)
+        and (
         ev.event_type = 'bill_expenses_routed' or
         (ev.event_type = 'transferred_destination' and ev.detail->>'transferType' in ('general_purchase_expenses', 'general_sales_expenses'))
       ) order by ev.created_at desc, ev.id desc limit 1),
@@ -1110,7 +1114,57 @@ export async function ensureLaneFromSalesLoadingRecord(sql: Sql, recordId: strin
   return { id: rows[0].id, created: Boolean(rows[0].created) };
 }
 
-/** Transfer ONE Sales loading (creates its lane record in the same transaction). Same rules / audit events as the lane screen. */
+/**
+ * Why a module routing of a Sales loading can no longer be changed: something was already recorded against it (a lane
+ * expense, a Bill Expenses routing) or the load moved on. Null = it can go back to the P/S General Transfer Journal.
+ */
+export async function salesRerouteBlocker(tx: Sql, l: Record<string, any>): Promise<string | null> {
+  if (!l.transfer_destination || !isModuleDestination(l.transfer_destination)) return null;
+  if (l.lane_status !== "assigned") return "LOAD_MOVED_ON";
+  const [proof] = await tx`select
+    exists (select 1 from public.purchase_lane_expenses e where e.lane_load_id = ${l.id}::uuid and e.deleted_at is null and e.status <> 'cancelled') as has_expense,
+    exists (select 1 from public.purchase_lane_events ev where ev.lane_load_id = ${l.id}::uuid and ev.event_type = 'bill_expenses_routed'
+      and ev.created_at > coalesce((select max(rj.created_at) from public.purchase_lane_events rj
+        where rj.lane_load_id = ${l.id}::uuid and rj.event_type = 'returned_to_journal'), '-infinity'::timestamptz)) as bill_routed`;
+  if (proof?.has_expense) return "EXPENSE_RECORDED";
+  if (proof?.bill_routed) return "BILL_EXPENSES_ROUTED";
+  return null;
+}
+
+/**
+ * Send a Sales loading's lane record back to the P/S General Transfer Journal (status Loaded / Arrived, no destination,
+ * owned by the bill's own branch) — only while nothing was recorded in the module it had been routed to. Audit event only;
+ * it never posts to the ledger, moves stock or changes a payment.
+ */
+async function returnSalesLaneToJournal(tx: Sql, session: ErpSession, laneId: string, note?: string | null) {
+  const l = await loadForUpdate(tx, session, laneId);
+  if (!l.transfer_destination) return { id: laneId, from: l.lane_status, to: l.lane_status, unchanged: true };
+  const blocker = await salesRerouteBlocker(tx, l);
+  if (blocker) throw fail("Something was already recorded for this loading in its destination, so its transfer cannot be changed.", blocker, 409);
+  const [src] = await tx`select received_date from public.sales_loading_records where id = ${l.source_id}::uuid`;
+  const to: LaneStatus = src?.received_date ? "arrived" : "loaded";
+  await tx`
+    update public.purchase_lane_loads set
+      lane_status = ${to}, owner_type = 'branch',
+      owner_country_id = country_id, owner_country_branch_id = country_branch_id, owner_city_branch_id = city_branch_id,
+      owner_agent_id = null, owner_agent_name = null, owner_user_id = null, owner_user_name = null,
+      responsibility = null, expected_location = null, transfer_destination = null, updated_at = now()
+    where id = ${laneId}::uuid`;
+  // Stamped just before now(): a re-route writes its new transfer event in this same transaction (same now()), and that
+  // event must count as AFTER the return so the new routing is recognised.
+  await tx`
+    insert into public.purchase_lane_events (lane_load_id, purchase_order_id, event_type, from_status, to_status, detail, actor_id, actor_name, created_at)
+    values (${l.id}::uuid, ${l.purchase_order_id ?? null}, 'returned_to_journal', ${l.lane_status}, ${to},
+      ${tx.json({ previousDestination: l.transfer_destination, note: note ?? null } as never)}, ${session.userId}::uuid, ${session.fullName ?? null},
+      now() - interval '1 millisecond')`;
+  return { id: laneId, from: l.lane_status, to, unchanged: false };
+}
+
+/**
+ * Transfer ONE Sales loading (creates its lane record in the same transaction). Same rules / audit events as the lane screen.
+ * A loading already routed to a module (Expenses, Remaining Payment, JC, PC) with nothing recorded there yet can be
+ * re-routed: it first returns to the journal, then goes to the new destination — all in one transaction.
+ */
 export async function transferSalesLoading(session: ErpSession, recordId: string, req: TransferRequest) {
   const problems = transferProblems(req);
   if (problems.length) throw fail("The transfer is incomplete: " + problems.join(", "), "TRANSFER_INCOMPLETE", 422, { problems });
@@ -1119,23 +1173,54 @@ export async function transferSalesLoading(session: ErpSession, recordId: string
     sql.begin(async (tx: Sql) => {
       const ensured = await ensureLaneFromSalesLoadingRecord(tx, recordId, session);
       if (!ensured) throw fail("That loading was not found, so it cannot be transferred.", "SOURCE_NOT_FOUND", 404);
+      const [current] = await tx`select transfer_destination from public.purchase_lane_loads where id = ${ensured.id}::uuid`;
+      if (current?.transfer_destination && isModuleDestination(current.transfer_destination) && current.transfer_destination !== req.type) {
+        await returnSalesLaneToJournal(tx, session, ensured.id, req.note ?? null);
+      }
       const [result] = await applyTransfer(tx, session, [ensured.id], req);
       return { ...result, laneId: ensured.id };
     })
   );
 }
 
+/**
+ * "Send to P/S General Transfer Journal" (owner 09-Dec-2026): the loading enters the journal WITHOUT a destination, so it
+ * is transferred onward (Sales Expenses, Remaining Payment, branch …) from the journal itself. A loading that was routed
+ * to a module with nothing recorded there yet comes back to the journal.
+ */
+export async function sendSalesLoadingToJournal(session: ErpSession, recordId: string, note?: string | null) {
+  if (!uuidRe.test(recordId)) throw fail("Select a loading.", "NO_LOADS");
+  return withLocalPg(async (sql: Sql) =>
+    sql.begin(async (tx: Sql) => {
+      const ensured = await ensureLaneFromSalesLoadingRecord(tx, recordId, session);
+      if (!ensured) throw fail("That loading was not found, so it cannot be transferred.", "SOURCE_NOT_FOUND", 404);
+      const [current] = await tx`select transfer_destination, lane_status from public.purchase_lane_loads where id = ${ensured.id}::uuid`;
+      if (current?.transfer_destination && !isModuleDestination(current.transfer_destination)) {
+        throw fail("This loading was handed to a branch, agent or user. Change it from the P/S General Transfer Journal.", "HANDED_OVER", 409);
+      }
+      const result = await returnSalesLaneToJournal(tx, session, ensured.id, note);
+      return { ...result, laneId: ensured.id, created: ensured.created };
+    })
+  );
+}
+
+type SalesLaneState = { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null; rerouteLocked: boolean };
 /** Lane state of Sales loadings (by loading record id) — the Loading History shows where each one went. */
 export async function laneStatesForSalesLoadingRecords(sql: Sql, recordIds: string[]) {
-  if (!recordIds.length) return {} as Record<string, { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null }>;
+  if (!recordIds.length) return {} as Record<string, SalesLaneState>;
   const rows = await sql`
     select l.id, l.source_id, l.lane_status, l.transfer_destination,
+      (l.lane_status = 'completed'
+        or exists (select 1 from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null and e.status <> 'cancelled')
+        or exists (select 1 from public.purchase_lane_events ev where ev.lane_load_id = l.id and ev.event_type = 'bill_expenses_routed'
+          and ev.created_at > coalesce((select max(rj.created_at) from public.purchase_lane_events rj
+            where rj.lane_load_id = l.id and rj.event_type = 'returned_to_journal'), '-infinity'::timestamptz))) as reroute_locked,
       coalesce(l.owner_agent_name, l.owner_user_name,
         (select cb.name from public.city_branches cb where cb.id = l.owner_city_branch_id),
         (select b.name from public.country_branches b where b.id = l.owner_country_branch_id)) as assigned_to
     from public.purchase_lane_loads l
     where l.deleted_at is null and l.source_type = 'sales_booking' and l.source_id = any(${recordIds}::uuid[])`;
-  const out: Record<string, { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null }> = {};
-  for (const r of rows) out[String(r.source_id)] = { laneId: String(r.id), laneStatus: String(r.lane_status), transferDestination: r.transfer_destination ?? null, assignedTo: r.assigned_to ?? null };
+  const out: Record<string, SalesLaneState> = {};
+  for (const r of rows) out[String(r.source_id)] = { laneId: String(r.id), laneStatus: String(r.lane_status), transferDestination: r.transfer_destination ?? null, assignedTo: r.assigned_to ?? null, rerouteLocked: Boolean(r.reroute_locked) };
   return out;
 }
