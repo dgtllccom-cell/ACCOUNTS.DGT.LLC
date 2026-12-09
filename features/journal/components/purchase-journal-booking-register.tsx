@@ -13,6 +13,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Boxes, ChevronDown, ChevronRight, Loader2, Search, ShoppingCart, X } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
+import { translateValue } from "@/lib/i18n/table-values";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 import {
@@ -227,14 +228,14 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
       goodsName: r.goodsName,
       size: r.size || "—",
       origin: r.origin,
-      pQty: fmtQtyPlain(r.pQty, r.unit),
+      pQty: fmtQtyPlain(r.pQty, translateValue(s.lang, r.unit || "")),
       pGross: fmtNum(r.pGrossKg),
       pNet: fmtNum(r.pNetKg),
       sBill: r.salesBillDisplay,
-      sQty: fmtQtyPlain(r.sQty, r.unit),
+      sQty: fmtQtyPlain(r.sQty, translateValue(s.lang, r.unit || "")),
       sGross: fmtNum(r.sGrossKg),
       sNet: fmtNum(r.sNetKg),
-      remQty: fmtQtyPlain(r.remQty, r.unit),
+      remQty: fmtQtyPlain(r.remQty, translateValue(s.lang, r.unit || "")),
       remGross: fmtNum(r.remGrossKg),
       remNet: fmtNum(r.remNetKg),
     })),
@@ -249,7 +250,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
       dir={s.dir}
       data-page-chrome="true"
       data-testid="jbs-dashboard"
-      className="mx-auto max-w-[1920px] space-y-3.5 p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
+      className="w-full max-w-none space-y-3.5 p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
     >
       {/* Page Header — Single Search & Filter Dropdown Button */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -534,20 +535,20 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
                           {r.blNo || "—"}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300" dir="ltr">
-                          {r.containerNo || "—"}
+                          {r.containerNo ? translateValue(s.lang, r.containerNo) : "—"}
                         </td>
                         <td className="px-2.5 py-2 font-bold text-slate-900 dark:text-slate-100">
                           <div>{r.goodsName}</div>
                           {r.brand ? <div className="text-[10px] font-normal text-slate-400">{r.brand}</div> : null}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-600 dark:text-slate-300">
-                          {r.size || "—"}
+                          {r.size ? translateValue(s.lang, r.size) : "—"}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-600 dark:text-slate-300">
-                          {r.origin || "—"}
+                          {r.origin ? translateValue(s.lang, r.origin) : "—"}
                         </td>
                         <td className="whitespace-nowrap bg-emerald-50/35 px-2.5 py-2 text-end font-mono font-black text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-300" dir="ltr">
-                          {fmtQtyPlain(r.pQty, r.unit)}
+                          {fmtQtyPlain(r.pQty, translateValue(s.lang, r.unit || ""))}
                         </td>
                         <td className="whitespace-nowrap bg-emerald-50/35 px-2.5 py-2 text-end font-mono text-slate-800 dark:bg-emerald-950/20 dark:text-slate-200" dir="ltr">
                           {fmtNum(r.pGrossKg)}
@@ -570,7 +571,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
                           )}
                         </td>
                         <td className="whitespace-nowrap bg-rose-50/35 px-2.5 py-2 text-end font-mono font-black text-rose-700 dark:bg-rose-950/20 dark:text-rose-300" dir="ltr">
-                          {r.sQty > 0 ? fmtQtyPlain(r.sQty, r.unit) : "0"}
+                          {r.sQty > 0 ? fmtQtyPlain(r.sQty, translateValue(s.lang, r.unit || "")) : "0"}
                         </td>
                         <td className="whitespace-nowrap bg-rose-50/35 px-2.5 py-2 text-end font-mono text-slate-800 dark:bg-rose-950/20 dark:text-slate-200" dir="ltr">
                           {fmtNum(r.sGrossKg)}
@@ -584,7 +585,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
                           }`}
                           dir="ltr"
                         >
-                          {fmtQtyPlain(r.remQty, r.unit)}
+                          {fmtQtyPlain(r.remQty, translateValue(s.lang, r.unit || ""))}
                         </td>
                         <td
                           className={`whitespace-nowrap bg-blue-50/35 px-2.5 py-2 text-end font-mono font-bold dark:bg-blue-950/20 ${
@@ -615,7 +616,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
                               {si.salesBillNo}
                             </td>
                             <td className="px-2.5 py-1.5 text-end font-mono font-bold text-rose-700 dark:text-rose-300" dir="ltr">
-                              {fmtQtyPlain(si.qty, si.unit)}
+                              {fmtQtyPlain(si.qty, translateValue(s.lang, si.unit || ""))}
                             </td>
                             <td className="px-2.5 py-1.5 text-end font-mono text-rose-700 dark:text-rose-300" dir="ltr">
                               {fmtNum(si.grossKg)}
@@ -915,20 +916,20 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
                           {r.blNo || "—"}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300" dir="ltr">
-                          {r.containerNo || "—"}
+                          {r.containerNo ? translateValue(s.lang, r.containerNo) : "—"}
                         </td>
                         <td className="px-2.5 py-2 font-bold text-slate-900 dark:text-slate-100">
                           <div>{r.goodsName}</div>
                           {r.brand ? <div className="text-[10px] font-normal text-slate-400">{r.brand}</div> : null}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-600 dark:text-slate-300">
-                          {r.size || "—"}
+                          {r.size ? translateValue(s.lang, r.size) : "—"}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-600 dark:text-slate-300">
-                          {r.origin || "—"}
+                          {r.origin ? translateValue(s.lang, r.origin) : "—"}
                         </td>
                         <td className="whitespace-nowrap bg-indigo-50/35 px-2.5 py-2 text-end font-mono font-black text-indigo-700 dark:bg-indigo-950/20 dark:text-indigo-300" dir="ltr">
-                          {fmtQtyPlain(r.pQty, r.unit)}
+                          {fmtQtyPlain(r.pQty, translateValue(s.lang, r.unit || ""))}
                         </td>
                         <td className="whitespace-nowrap bg-indigo-50/35 px-2.5 py-2 text-end font-mono text-slate-800 dark:bg-indigo-950/20 dark:text-slate-200" dir="ltr">
                           {fmtNum(r.pGrossKg)}
@@ -951,7 +952,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
                           )}
                         </td>
                         <td className="whitespace-nowrap bg-rose-50/35 px-2.5 py-2 text-end font-mono font-black text-rose-700 dark:bg-rose-950/20 dark:text-rose-300" dir="ltr">
-                          {r.sQty > 0 ? fmtQtyPlain(r.sQty, r.unit) : "0"}
+                          {r.sQty > 0 ? fmtQtyPlain(r.sQty, translateValue(s.lang, r.unit || "")) : "0"}
                         </td>
                         <td className="whitespace-nowrap bg-rose-50/35 px-2.5 py-2 text-end font-mono text-slate-800 dark:bg-rose-950/20 dark:text-slate-200" dir="ltr">
                           {fmtNum(r.sGrossKg)}
@@ -965,7 +966,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
                           }`}
                           dir="ltr"
                         >
-                          {fmtQtyPlain(r.remQty, r.unit)}
+                          {fmtQtyPlain(r.remQty, translateValue(s.lang, r.unit || ""))}
                         </td>
                         <td
                           className={`whitespace-nowrap bg-blue-50/35 px-2.5 py-2 text-end font-mono dark:bg-blue-950/20 ${
@@ -994,7 +995,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
                               {si.salesBillNo}
                             </td>
                             <td className="px-2.5 py-1.5 text-end font-mono font-bold text-rose-700 dark:text-rose-300" dir="ltr">
-                              {fmtQtyPlain(si.qty, si.unit)}
+                              {fmtQtyPlain(si.qty, translateValue(s.lang, si.unit || ""))}
                             </td>
                             <td className="px-2.5 py-1.5 text-end font-mono text-rose-700 dark:text-rose-300" dir="ltr">
                               {fmtNum(si.grossKg)}
