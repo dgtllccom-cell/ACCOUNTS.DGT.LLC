@@ -6,6 +6,7 @@ import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope, sessionSqlScope, sqlScopeCondition, type SqlScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { getRequestLanguage } from "@/lib/i18n/server";
 import { ErpPermissionError } from "@/lib/permissions/middleware";
 import { billDetailOf, embeddedLoadDetail, entryNavigation, laneSummaryOf, loadDetailOf, localLoadingEntriesOf,
   EMBEDDED_LOADING_ID, mergeBillLoads, normalizeBookingLoad, RECORD_UUID, transferDetailOf, type EntryLink } from "@/lib/stock/register-detail";
@@ -104,6 +105,10 @@ export async function GET(request: NextRequest) {
     authorizeApiScope(session, { resource: "purchases", action: "read" });
     const scope = sessionSqlScope(session);
     const sp = request.nextUrl.searchParams;
+    const language = await getRequestLanguage(sp.get("lang"));
+    // Labels and print templates use the viewer language. Keep names, remarks and other
+    // historical evidence as recorded, including when the display language changes.
+    const presentationHeaders = { "Content-Language": language, "Cache-Control": "private, no-store" };
     const kind = sp.get("kind");
     const id = sp.get("id") ?? "";
     const type = sp.get("type") === "local" ? "local" : "booking";
@@ -147,7 +152,7 @@ export async function GET(request: NextRequest) {
         const sales = salesScope.kind !== "none" ? await readBillSales(sql, salesScope, id, tokens, transferSaleIds) : [];
         return billDetailOf(type, bill, loads, transfers, new Map(), sales, tokens, lots, salesScope.kind !== "none");
       });
-      return detail ? apiOk({ detail }) : apiError("NOT_FOUND", "Purchase record not found", 404);
+      return detail ? apiOk({ detail }, { headers: presentationHeaders }) : apiError("NOT_FOUND", "Purchase record not found", 404);
     }
 
     if (kind === "loading") {
@@ -194,7 +199,7 @@ export async function GET(request: NextRequest) {
         ]);
         return { ...detail, navigation: entryNavigation(entries, "loading", linkId) };
       });
-      return detail ? apiOk({ detail }) : apiError("NOT_FOUND", "Loading entry not found", 404);
+      return detail ? apiOk({ detail }, { headers: presentationHeaders }) : apiError("NOT_FOUND", "Loading entry not found", 404);
     }
 
     if (kind === "transfer" || kind === "goods_transfer") {
@@ -224,7 +229,7 @@ export async function GET(request: NextRequest) {
         })));
         return { ...detail, navigation: entryNavigation(entries, kind, id) };
       });
-      return detail ? apiOk({ detail }) : apiError("NOT_FOUND", "Transfer not found", 404);
+      return detail ? apiOk({ detail }, { headers: presentationHeaders }) : apiError("NOT_FOUND", "Transfer not found", 404);
     }
     return apiError("INVALID_KIND", "kind must be bill, loading, transfer or goods_transfer", 400);
   } catch (error) {
