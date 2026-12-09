@@ -16,7 +16,10 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch, apiGet } from "@/lib/api/client";
+import { warehouseEntryTransferHref } from "@/features/stock/components/warehouse-register-row-actions";
+import { warehouseAccountLabels, warehouseMobileContact, warehouseMovementDates, warehouseMovementDirection, warehouseStockDates } from "@/lib/stock/warehouse-account-display";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { WarehouseGoodsInReceipt } from "./warehouse-goods-in-receipt";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import {
   DEFAULT_WAREHOUSE_INVOICE_TEMPLATE,
@@ -76,6 +79,12 @@ export type WarehouseDetailApiPayload = {
     id: string;
     movement_type: string;
     movement_date: string;
+    qty_direction?: "in" | "out" | null;
+    date_in?: string | null;
+    date_out?: string | null;
+    purchase_id?: string | null;
+    purchase_lot_id?: string | null;
+    billing_lot_ref?: string | null;
     quantity: number;
     reference_no: string | null;
     purchase_bill_no: string | null;
@@ -86,8 +95,8 @@ export type WarehouseDetailApiPayload = {
     lot_no?: string;
     container_or_truck?: string;
     seal_no?: string;
-    gross_kg?: number;
-    net_kg?: number;
+    gross_kg?: number | null;
+    net_kg?: number | null;
     party_name?: string;
     created_by_name: string;
     running_balance: number;
@@ -101,8 +110,8 @@ export type WarehouseDetailApiPayload = {
 };
 
 type SelectedMovementView =
-  | { kind: "receipt"; id: string; fallbackRow?: WarehouseDetailApiPayload["movements"][number] }
-  | { kind: "loading"; id: string; fallbackRow?: WarehouseDetailApiPayload["movements"][number] };
+  | { kind: "receipt"; id: string; openPrintMenu?: boolean; fallbackRow?: WarehouseDetailApiPayload["movements"][number] }
+  | { kind: "loading"; id: string; openPrintMenu?: boolean; fallbackRow?: WarehouseDetailApiPayload["movements"][number] };
 
 export function printSlipDocument(title: string, htmlBody: string, dir: "ltr" | "rtl") {
   const win = window.open("", "_blank", "width=900,height=720");
@@ -159,57 +168,34 @@ export function WarehouseMovementDetailModal({
   const receipts = detail.traceability?.receipts ?? {};
   const loadings = detail.traceability?.loadings ?? {};
 
+  const row = selected.fallbackRow?.id === selected.id
+    ? selected.fallbackRow
+    : detail.movements.find((movement) => movement.id === selected.id);
+  if (selected.kind === "receipt") {
+    return <WarehouseGoodsInReceipt key={selected.id} warehouse={w} receipt={receipts[selected.id]} movement={row}
+      dir={dir} lang={s.lang} tr={tr} onSelectLoading={onSelectLoading} onClose={onClose} openPrintMenu={selected.openPrintMenu} />;
+  }
+
+  // Keep the existing loading-out slip; escape stored record text before using its HTML print helper.
+  const escape = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[character] ?? character));
   const printCurrentSlip = () => {
-    if (selected.kind === "receipt") {
-      const rec = receipts[selected.id];
-      const cameIn = rec?.cameIn ?? Number(selected.fallbackRow?.quantity ?? 0);
-      const wentOut = rec?.wentOut ?? 0;
-      const balance = rec?.balance ?? cameIn;
-      const doc = rec?.entryRef ?? selected.fallbackRow?.purchase_bill_no ?? "—";
-      const truck = rec?.containerOrTruck ?? selected.fallbackRow?.container_or_truck ?? "—";
-      const goods = rec?.goodsName ?? selected.fallbackRow?.goods_name ?? "—";
-      const dt = rec?.date ?? String(selected.fallbackRow?.movement_date ?? "").slice(0, 16);
-      const rowsHtml = (rec?.allocations ?? [])
-        .map(
-          (a) =>
-            `<tr><td>${a.date}</td><td dir="ltr">${a.wentOutIn}</td><td>${a.soldTo}</td><td dir="ltr">${a.document}</td><td class="num">${fmtQty(a.qtyOut)}</td><td class="num">${fmtQty(a.leftAfter)}</td></tr>`
-        )
-        .join("");
-
-      printSlipDocument(
-        `GOODS RECEIPT - ${w.warehouse_name}`,
-        `<h1>${tr("wh_goods_receipt", "GOODS RECEIPT")}</h1>
-         <div class="meta">${w.warehouse_name} (${w.account_no}) · ${goods} · ${doc}</div>
-         <table>
-           <thead><tr><th>${tr("col_date", "DATE · TIME")}</th><th>${tr("wh_container_truck", "CONTAINER / TRUCK")}</th><th>${tr("wh_doc_entry", "DOCUMENT / ENTRY")}</th><th class="num">${tr("wh_came_in", "CAME IN")}</th><th class="num">${tr("wh_went_out", "WENT OUT")}</th><th class="num">${tr("wh_balance_receipt", "BALANCE OF THIS RECEIPT")}</th></tr></thead>
-           <tbody><tr><td dir="ltr">${dt}</td><td dir="ltr">${truck}</td><td dir="ltr">${doc}</td><td class="num">${fmtQty(cameIn)}</td><td class="num">${fmtQty(wentOut)}</td><td class="num"><strong>${fmtQty(balance)}</strong></td></tr></tbody>
-         </table>
-         ${rowsHtml ? `<table><thead><tr><th>${tr("col_date", "DATE · TIME")}</th><th>${tr("wh_went_out_in", "WENT OUT IN")}</th><th>${tr("wh_sold_to", "SOLD TO")}</th><th>${tr("wh_document", "DOCUMENT")}</th><th class="num">${tr("wh_out", "OUT")}</th><th class="num">${tr("wh_left_receipt", "LEFT OF THIS RECEIPT")}</th></tr></thead><tbody>${rowsHtml}</tbody></table>` : ""}
-         <div class="sigs">
-           <div class="sig">${tr("sig_prepared", "Prepared by")}</div>
-           <div class="sig">${tr("sig_checked", "Checked by")}</div>
-           <div class="sig">${tr("sig_keeper", "Warehouse keeper")}</div>
-         </div>`,
-        dir
-      );
-      return;
-    }
-
     const ld = loadings[selected.id];
-    const qtyOut = ld?.qtyOut ?? Number(selected.fallbackRow?.quantity ?? 0);
-    const truck = ld?.containerOrTruck ?? selected.fallbackRow?.container_or_truck ?? "—";
-    const doc = ld?.document ?? selected.fallbackRow?.purchase_bill_no ?? "—";
-    const soldTo = ld?.soldTo ?? selected.fallbackRow?.party_name ?? "—";
-    const goods = selected.fallbackRow?.goods_name ?? "—";
-    const dt = ld?.date ?? String(selected.fallbackRow?.movement_date ?? "").slice(0, 16);
+    const qtyOut = ld?.qtyOut ?? Number(row?.quantity ?? 0);
+    const truck = ld?.containerOrTruck ?? row?.container_or_truck ?? "—";
+    const doc = ld?.document ?? row?.purchase_bill_no ?? "—";
+    const soldTo = ld?.soldTo ?? row?.party_name ?? "—";
+    const goods = row?.goods_name ?? "—";
+    const dt = ld?.date ?? String(row?.movement_date ?? "").slice(0, 16);
 
     printSlipDocument(
-      `GOODS LOADING SLIP - ${w.warehouse_name}`,
+      `GOODS LOADING SLIP - ${escape(w.warehouse_name)}`,
       `<h1>${tr("wh_loading_slip", "GOODS LOADING SLIP")}</h1>
-       <div class="meta">${w.warehouse_name} (${w.account_no}) · ${goods} · ${doc}</div>
+       <div class="meta">${escape(w.warehouse_name)} (${escape(w.account_no)}) · ${escape(goods)} · ${escape(doc)}</div>
        <table>
          <thead><tr><th>${tr("col_date", "DATE · TIME")}</th><th>${tr("wh_container_truck", "CONTAINER / TRUCK")}</th><th>${tr("wh_document", "DOCUMENT")}</th><th>${tr("wh_sold_to", "SOLD TO")}</th><th class="num">${tr("wh_out", "OUT")}</th></tr></thead>
-         <tbody><tr><td dir="ltr">${dt}</td><td dir="ltr">${truck}</td><td dir="ltr">${doc}</td><td>${soldTo}</td><td class="num"><strong>${fmtQty(qtyOut)}</strong></td></tr></tbody>
+         <tbody><tr><td dir="ltr">${escape(dt)}</td><td dir="ltr">${escape(truck)}</td><td dir="ltr">${escape(doc)}</td><td>${escape(soldTo)}</td><td class="num"><strong>${fmtQty(qtyOut)}</strong></td></tr></tbody>
        </table>
        <div class="sigs">
          <div class="sig">${tr("sig_prepared", "Prepared by")}</div>
@@ -220,13 +206,7 @@ export function WarehouseMovementDetailModal({
     );
   };
 
-  const rec = selected.kind === "receipt" ? receipts[selected.id] : undefined;
-  const ld = selected.kind === "loading" ? loadings[selected.id] : undefined;
-  const row = selected.fallbackRow;
-  const cameIn = rec?.cameIn ?? Number(row?.quantity ?? 0);
-  const wentOut = rec?.wentOut ?? 0;
-  const balance = rec?.balance ?? cameIn;
-  const outPct = cameIn > 0 ? Math.min(100, Math.round((wentOut / cameIn) * 100)) : 0;
+  const ld = loadings[selected.id];
 
   return (
     <div
@@ -242,17 +222,13 @@ export function WarehouseMovementDetailModal({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-800/70">
           <div>
             <div className="text-[11px] font-semibold text-slate-500">
-              {w.warehouse_name} · {selected.kind === "receipt" ? tr("wh_receipt_detail", "Receipt detail") : tr("wh_loading_detail", "Loading detail")}
+              {w.warehouse_name} · {tr("wh_loading_detail", "Loading detail")}
             </div>
             <h3 className="font-mono text-base font-black text-slate-950 dark:text-white" dir="ltr">
-              {selected.kind === "receipt"
-                ? `${tr("wh_goods_in", "Goods in")} · ${rec?.date ?? String(row?.movement_date ?? "").slice(0, 16)}`
-                : `${tr("wh_loaded_out", "Loaded out")} · ${ld?.date ?? String(row?.movement_date ?? "").slice(0, 16)}`}
+              {`${tr("wh_loaded_out", "Loaded out")} · ${ld?.date ?? String(row?.movement_date ?? "").slice(0, 16)}`}
             </h3>
             <div className="mt-0.5 text-[11px] text-slate-500" dir="ltr">
-              {selected.kind === "receipt"
-                ? `${rec?.containerOrTruck ?? row?.container_or_truck ?? "—"} · ${row?.seal_no ? `seal ${row.seal_no} · ` : ""}${rec?.entryRef ?? row?.purchase_bill_no ?? "—"}`
-                : `${ld?.containerOrTruck ?? row?.container_or_truck ?? "—"} · ${ld?.document ?? row?.purchase_bill_no ?? "—"}`}
+              {`${ld?.containerOrTruck ?? row?.container_or_truck ?? "—"} · ${ld?.document ?? row?.purchase_bill_no ?? "—"}`}
             </div>
           </div>
 
@@ -277,109 +253,6 @@ export function WarehouseMovementDetailModal({
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          {selected.kind === "receipt" ? (
-            <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-                  <div className="text-[10px] font-black uppercase text-emerald-800 dark:text-emerald-300">
-                    {tr("wh_came_in", "CAME IN")}
-                  </div>
-                  <div className="mt-1 font-mono text-xl font-black text-emerald-900 dark:text-emerald-200" dir="ltr">
-                    {fmtQty(cameIn)} {row?.unit || ""}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900/50 dark:bg-rose-950/30">
-                  <div className="text-[10px] font-black uppercase text-rose-800 dark:text-rose-300">
-                    {tr("wh_went_out", "WENT OUT")}
-                  </div>
-                  <div className="mt-1 font-mono text-xl font-black text-rose-800 dark:text-rose-200" dir="ltr">
-                    {fmtQty(wentOut)} {row?.unit || ""}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 dark:border-blue-900/50 dark:bg-blue-950/30">
-                  <div className="text-[10px] font-black uppercase text-blue-800 dark:text-blue-300">
-                    {tr("wh_balance_receipt", "BALANCE OF THIS RECEIPT")}
-                  </div>
-                  <div className="mt-1 font-mono text-xl font-black text-blue-900 dark:text-blue-200" dir="ltr">
-                    {balance === 0 ? "NIL" : `${fmtQty(balance)} ${row?.unit || ""}`}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-slate-500">
-                  {tr("wh_when_went_out", "WHEN IT WENT OUT")} ({rec?.allocations.length ?? 0} {tr("lbl_loadings", "loadings")})
-                </div>
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                  <table className="w-full min-w-[680px] border-collapse text-xs">
-                    <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      <tr>
-                        <th className="border-b px-3 py-2 text-start">{tr("col_date", "DATE · TIME")}</th>
-                        <th className="border-b px-3 py-2 text-start">{tr("wh_went_out_in", "WENT OUT IN")}</th>
-                        <th className="border-b px-3 py-2 text-start">{tr("wh_sold_to", "SOLD TO")}</th>
-                        <th className="border-b px-3 py-2 text-start">{tr("wh_document", "DOCUMENT")}</th>
-                        <th className="border-b px-3 py-2 text-start">{tr("col_status", "STATUS")}</th>
-                        <th className="border-b px-3 py-2 text-end">{tr("wh_out", "OUT")}</th>
-                        <th className="border-b px-3 py-2 text-end">{tr("wh_left_receipt", "LEFT OF THIS RECEIPT")}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      <tr className="bg-emerald-50/40 dark:bg-emerald-950/20">
-                        <td className="px-3 py-2 font-mono" dir="ltr">{rec?.date ?? String(row?.movement_date ?? "").slice(0, 16)}</td>
-                        <td className="px-3 py-2 font-mono" dir="ltr">{rec?.containerOrTruck ?? row?.container_or_truck ?? "—"}</td>
-                        <td className="px-3 py-2">{tr("wh_received_supplier", "Received from supplier")}</td>
-                        <td className="px-3 py-2 font-mono font-bold text-blue-700" dir="ltr">{rec?.entryRef ?? row?.purchase_bill_no ?? "—"}</td>
-                        <td className="px-3 py-2">
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800">
-                            {tr("st_received", "RECEIVED")}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700" dir="ltr">
-                          IN {fmtQty(cameIn)}
-                        </td>
-                        <td className="px-3 py-2 text-end font-mono font-bold" dir="ltr">
-                          {fmtQty(cameIn)}
-                        </td>
-                      </tr>
-                      {(rec?.allocations ?? []).map((a) => (
-                        <tr
-                          key={a.loadingId}
-                          onClick={() => onSelectLoading(a.loadingId)}
-                          className="cursor-pointer hover:bg-blue-50/40 dark:hover:bg-slate-800/60"
-                        >
-                          <td className="px-3 py-2 font-mono" dir="ltr">{a.date}</td>
-                          <td className="px-3 py-2 font-mono font-bold text-slate-900 dark:text-slate-100" dir="ltr">{a.wentOutIn}</td>
-                          <td className="px-3 py-2">{a.soldTo}</td>
-                          <td className="px-3 py-2 font-mono font-bold text-blue-700 underline decoration-dotted" dir="ltr">{a.document}</td>
-                          <td className="px-3 py-2">
-                            <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-black text-blue-800">{a.status}</span>
-                          </td>
-                          <td className="px-3 py-2 text-end font-mono font-bold text-rose-700" dir="ltr">− {fmtQty(a.qtyOut)}</td>
-                          <td className="px-3 py-2 text-end font-mono font-bold" dir="ltr">{fmtQty(a.leftAfter)}</td>
-                        </tr>
-                      ))}
-                      {(rec?.allocations ?? []).length === 0 && (
-                        <tr>
-                          <td colSpan={7} className="px-3 py-3 text-center text-slate-400">
-                            {tr("wh_nothing_out", "Nothing has gone out of this receipt yet.")}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/50">
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-emerald-500/20">
-                  <div className="h-full bg-amber-500 transition-all" style={{ width: `${outPct}%` }} />
-                </div>
-                <div className="text-end font-mono text-xs font-bold text-slate-700 dark:text-slate-300" dir="ltr">
-                  Out {fmtQty(wentOut)} · Still in warehouse {balance === 0 ? "NIL" : fmtQty(balance)}
-                </div>
-              </div>
-            </>
-          ) : (
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900/50 dark:bg-rose-950/30">
@@ -435,7 +308,6 @@ export function WarehouseMovementDetailModal({
                 )}
               </div>
             </div>
-          )}
         </div>
       </div>
     </div>
@@ -676,6 +548,7 @@ export function WarehouseMonthlyChargesModal({
   dir,
   lang,
   initialAction,
+  focusMonth,
   onClose,
   onInvoiceChanged,
 }: {
@@ -688,6 +561,7 @@ export function WarehouseMonthlyChargesModal({
   lang: string;
   tr?: (key: string, fallback: string) => string;
   initialAction?: "generate_current" | "print_current" | null;
+  focusMonth?: string;
   onClose: () => void;
   onInvoiceChanged?: () => void;
 }) {
@@ -780,7 +654,7 @@ export function WarehouseMonthlyChargesModal({
   );
 
   useEffect(() => {
-    if (!open || !bundle || !initialAction) return;
+    if (!open || !bundle || !initialAction || focusMonth) return;
     if (bundle.summary?.thisMonth?.billable && !previewInvoice) {
       if (initialAction === "print_current") {
         const existing = (bundle.invoices || []).find((i) => i.billing_month === bundle.summary.thisMonth.month);
@@ -791,7 +665,13 @@ export function WarehouseMonthlyChargesModal({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialAction, Boolean(bundle)]);
+  }, [open, initialAction, focusMonth, Boolean(bundle)]);
+
+  useEffect(() => {
+    if (!open || !bundle || !focusMonth || !lotKey) return;
+    const exactInvoice = bundle.invoices.find(inv => inv.billing_month === focusMonth && inv.lot_key === lotKey);
+    if (exactInvoice) setPreviewInvoice(exactInvoice);
+  }, [bundle, focusMonth, lotKey, open]);
 
   if (!open) return null;
 
@@ -846,14 +726,14 @@ export function WarehouseMonthlyChargesModal({
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            {!focusMonth && <button
               type="button"
               onClick={() => setRateEditorOpen((v) => !v)}
               className="inline-flex min-h-[44px] sm:min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <Settings2 className="h-3.5 w-3.5" aria-hidden />
               <span>{tr("wh_rate_master", "Rate Master")}</span>
-            </button>
+            </button>}
             <button
               type="button"
               onClick={onClose}
@@ -941,7 +821,7 @@ export function WarehouseMonthlyChargesModal({
           ) : sum ? (
             <>
               {/* 3 Summary Cards */}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {!focusMonth && <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-950/40">
                   <div className="text-[10px] font-black uppercase text-slate-400">
                     {tr("wh_this_month", "THIS MONTH")} · {sum.thisMonth.monthLabel.toUpperCase()}
@@ -991,7 +871,7 @@ export function WarehouseMonthlyChargesModal({
                     </div>
                   </div>
                 </div>
-              </div>
+              </div>}
 
               {/* Month-by-Month Breakdown Table */}
               <div>
@@ -1017,7 +897,7 @@ export function WarehouseMonthlyChargesModal({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {sum.months.map((m) => {
+                      {sum.months.filter(m => !focusMonth || m.month === focusMonth).map((m) => {
                         const existing = (bundle?.invoices || []).find(
                           (inv) => inv.billing_month === m.month && (inv.lot_key || "") === (lotKey || "")
                         );
@@ -1029,16 +909,16 @@ export function WarehouseMonthlyChargesModal({
                             <td className="px-3 py-2 text-end font-mono" dir="ltr">{m.billable ? fmtNum(m.goodsInAmount) : "—"}</td>
                             <td className="px-3 py-2 text-end font-mono" dir="ltr">{m.billable ? fmtNum(m.goodsOutAmount) : "—"}</td>
                             <td className="px-3 py-2 text-end font-mono font-black" dir="ltr">{m.billable ? fmtNum(m.totalAmount) : "—"}</td>
-                            <td className="px-3 py-2 text-end font-mono text-emerald-700" dir="ltr">{m.paidAmount > 0 ? fmtNum(m.paidAmount) : "—"}</td>
-                            <td className="px-3 py-2 text-end font-mono font-black text-rose-600" dir="ltr">{m.billable ? fmtNum(m.dueAmount) : "—"}</td>
+                            <td className="px-3 py-2 text-end font-mono text-emerald-700" dir="ltr">{!focusMonth && m.paidAmount > 0 ? fmtNum(m.paidAmount) : "—"}</td>
+                            <td className="px-3 py-2 text-end font-mono font-black text-rose-600" dir="ltr">{!focusMonth && m.billable ? fmtNum(m.dueAmount) : "—"}</td>
                             <td className="px-3 py-2 text-end">
-                              {!m.billable ? (
+                              {!existing && (!m.billable || focusMonth) ? (
                                 <span className="text-[11px] italic text-slate-400">{tr("wh_nothing_to_bill", "nothing to bill")}</span>
                               ) : (
                                 <button
                                   type="button"
                                   disabled={generatingMonth === m.month}
-                                  onClick={() => void handleGenerateOrOpen(m)}
+                                  onClick={() => { if (existing) setPreviewInvoice(existing); else if (!focusMonth) void handleGenerateOrOpen(m); }}
                                   className="min-h-[36px] sm:min-h-[28px] cursor-pointer rounded-lg border border-blue-300 bg-blue-50 px-2.5 text-[11px] font-black text-blue-800 hover:bg-blue-100 disabled:opacity-50"
                                 >
                                   {generatingMonth === m.month
@@ -1057,8 +937,8 @@ export function WarehouseMonthlyChargesModal({
                 </div>
               </div>
 
-              {/* Payments Table */}
-              <div>
+              {/* Warehouse-level payments are not attributed to a single entry. */}
+              {!focusMonth && <div>
                 <div className="mb-1.5 text-[11px] font-black uppercase text-slate-500">
                   {tr("wh_payments_made", "PAYMENTS MADE TO THIS WAREHOUSE")}
                 </div>
@@ -1094,7 +974,7 @@ export function WarehouseMonthlyChargesModal({
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </div>}
             </>
           ) : null}
         </div>
@@ -1152,8 +1032,43 @@ export function WarehouseDetailWindowModal({
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<WarehouseDetailApiPayload | null>(null);
   const [selectedMovement, setSelectedMovement] = useState<SelectedMovementView | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [rowMenu, setRowMenu] = useState<{ id: string; top: number; left: number; above: boolean; trigger: HTMLButtonElement } | null>(null);
   const [chargesOpen, setChargesOpen] = useState(false);
+  const [rowBill, setRowBill] = useState<{ lotKey: string; date: string } | null>(null);
+  const wording = warehouseAccountLabels(lang);
+
+  useEffect(() => {
+    if (!rowMenu) return;
+    const close = () => setRowMenu(null);
+    const dismissOutside = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest("[data-wh-row-actions]")) close();
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      close();
+      rowMenu.trigger.focus();
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", handleEscape, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", handleEscape, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [rowMenu]);
+
+  const toggleMenu = (id: string, trigger: HTMLButtonElement) => {
+    const rect = trigger.getBoundingClientRect();
+    const menuWidth = 192;
+    const x = dir === "rtl" ? rect.left : rect.right - menuWidth;
+    const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, x));
+    const above = rect.bottom > window.innerHeight - 166 && rect.top > 166;
+    setRowMenu((previous) => previous?.id === id ? null : { id, left, top: above ? rect.top - 4 : rect.bottom + 4, above, trigger });
+  };
 
   const load = useCallback(async () => {
     if (!open || !warehouseId) return;
@@ -1183,12 +1098,11 @@ export function WarehouseDetailWindowModal({
   const w = detail?.warehouse;
   const sum = detail?.summary;
   const moves = detail?.movements ?? [];
-  const receipts = detail?.traceability?.receipts ?? {};
-  const loadings = detail?.traceability?.loadings ?? {};
+  const stockDates = warehouseStockDates(moves, lotKey);
   const uniqueGoods = [...new Set(moves.map((m) => m.goods_name).filter(Boolean))].join(", ") || "—";
   const uniqueLots = [...new Set(moves.map((m) => m.lot_no).filter(Boolean))].join(", ") || lotKey || "—";
-  const inCount = moves.filter((m) => m.movement_type === "STOCK_IN").length;
-  const outCount = moves.filter((m) => m.movement_type === "STOCK_OUT").length;
+  const inCount = moves.filter((m) => warehouseMovementDirection(m) === "in").length;
+  const outCount = moves.filter((m) => warehouseMovementDirection(m) === "out").length;
 
   const handlePrintFullRegister = () => {
     if (!w || !sum) return;
@@ -1211,19 +1125,23 @@ export function WarehouseDetailWindowModal({
         { key: "vehicle", label: tr("wh_container_truck", "CONTAINER / TRUCK") },
         { key: "goods", label: tr("col_goods_name", "GOODS NAME") },
         { key: "party", label: tr("wh_party", "PARTY") },
+        { key: "dateIn", label: wording.dateIn },
+        { key: "dateOut", label: wording.dateOut },
         { key: "inQty", label: tr("wh_in", "IN"), align: "right" },
         { key: "outQty", label: tr("wh_out", "OUT"), align: "right" },
         { key: "bal", label: tr("col_balance", "BALANCE"), align: "right" },
       ],
       rows: moves.map((m) => ({
         date: String(m.movement_date || "").slice(0, 16).replace("T", " "),
-        movement: m.movement_type === "STOCK_IN" ? "GOODS IN" : m.movement_type === "STOCK_OUT" ? "LOADED OUT" : m.movement_type,
+        movement: warehouseMovementDirection(m) === "in" ? tr("wh_goods_in", "GOODS IN") : warehouseMovementDirection(m) === "out" ? tr("wh_loaded_out", "LOADED OUT") : m.movement_type,
         doc: m.purchase_bill_no || m.reference_no || "—",
         vehicle: m.container_or_truck || m.reference_no || "—",
         goods: m.goods_name || "—",
         party: m.party_name || m.created_by_name || "—",
-        inQty: m.movement_type === "STOCK_IN" ? fmtQty(Number(m.quantity)) : "",
-        outQty: m.movement_type === "STOCK_OUT" ? fmtQty(Number(m.quantity)) : "",
+        dateIn: warehouseMovementDates(m).dateIn ?? "—",
+        dateOut: warehouseMovementDates(m).dateOut ?? "—",
+        inQty: warehouseMovementDirection(m) === "in" ? fmtQty(Number(m.quantity)) : "",
+        outQty: warehouseMovementDirection(m) === "out" ? fmtQty(Number(m.quantity)) : "",
         bal: fmtQty(Number(m.running_balance)),
       })),
     });
@@ -1237,7 +1155,10 @@ export function WarehouseDetailWindowModal({
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-6xl sm:rounded-2xl sm:border sm:border-slate-200 dark:bg-slate-900 dark:sm:border-slate-700"
+        role="dialog"
+        aria-modal="true"
+        aria-label={w?.warehouse_name || tr("wh_register_crumb", "Warehouse Register")}
+        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-7xl sm:rounded-2xl sm:border sm:border-slate-200 dark:bg-slate-900 dark:sm:border-slate-700"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -1325,7 +1246,7 @@ export function WarehouseDetailWindowModal({
                     <div className="flex justify-between gap-2"><dt className="text-slate-500">{tr("wh_full_name", "Full name")}</dt><dd className="font-bold text-end">{w.warehouse_name}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-500">{tr("wh_address", "Address")}</dt><dd className="font-bold text-end">{w.full_address || "—"}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-500">{tr("wh_manager", "Manager / keeper")}</dt><dd className="font-bold">{w.owner_name || "—"}</dd></div>
-                    <div className="flex justify-between gap-2"><dt className="text-slate-500">{tr("wh_mobile", "Mobile")}</dt><dd className="font-mono font-bold" dir="ltr">{w.contact_number || "—"}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-slate-500">{tr("wh_mobile", "Mobile")}</dt><dd className="font-mono font-bold" dir="ltr">{warehouseMobileContact(w.contact_number, wording.contract)}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-500">{tr("wh_capacity", "Capacity")}</dt><dd className="font-mono font-bold" dir="ltr">{w.capacity || "—"}</dd></div>
                   </dl>
                 </section>
@@ -1344,6 +1265,16 @@ export function WarehouseDetailWindowModal({
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("col_lot_name", "Lot")}</dt><dd className="font-mono font-bold" dir="ltr">{uniqueLots}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_in_out_counts", "Entries in · Loadings out")}</dt><dd className="font-mono font-bold" dir="ltr">{inCount} · {outCount}</dd></div>
                   </dl>
+                  <dl className="mt-3 grid grid-cols-2 gap-2">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                      <dt className="text-[10px] font-black">{wording.dateIn}</dt>
+                      <dd className="mt-0.5 text-start font-mono font-bold" dir="ltr">{stockDates.dateIn ?? "—"}</dd>
+                    </div>
+                    <div className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-rose-900 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">
+                      <dt className="text-[10px] font-black">{wording.dateOut}</dt>
+                      <dd className="mt-0.5 text-start font-mono font-bold" dir="ltr">{stockDates.dateOut ?? "—"}</dd>
+                    </div>
+                  </dl>
                 </section>
               </div>
 
@@ -1353,8 +1284,8 @@ export function WarehouseDetailWindowModal({
                   {tr("wh_day_by_day_sub", "DAY-BY-DAY REGISTER — running balance · click a row, a document or a truck to open its detail")}
                 </div>
                 <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                  <table className="w-full min-w-[920px] border-collapse text-xs">
-                    <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <table className="w-full min-w-[1040px] border-collapse text-xs">
+                    <thead className="bg-teal-900 text-[10px] font-black uppercase text-white dark:bg-teal-950">
                       <tr className="divide-x divide-slate-200 dark:divide-slate-700">
                         <th className="px-3 py-2 text-start">{tr("col_date", "DATE · TIME")}</th>
                         <th className="px-3 py-2 text-start">{tr("col_movement", "MOVEMENT")}</th>
@@ -1362,30 +1293,40 @@ export function WarehouseDetailWindowModal({
                         <th className="px-3 py-2 text-start">{tr("wh_container_truck", "CONTAINER / TRUCK")}</th>
                         <th className="px-3 py-2 text-start">{tr("col_goods_name", "GOODS NAME")}</th>
                         <th className="px-3 py-2 text-start">{tr("wh_party", "PARTY")}</th>
+                        <th className="whitespace-nowrap px-3 py-2 text-start">{wording.dateIn}</th>
+                        <th className="whitespace-nowrap px-3 py-2 text-start">{wording.dateOut}</th>
                         <th className="px-3 py-2 text-end">{tr("wh_in", "IN")}</th>
                         <th className="px-3 py-2 text-end">{tr("wh_out", "OUT")}</th>
                         <th className="px-3 py-2 text-end">{tr("col_balance", "BALANCE")}</th>
-                        <th className="w-10 px-2 py-2 text-center"></th>
+                        <th scope="col" className="w-10 px-2 py-2 text-center"><span className="sr-only">{tr("col_actions", "Actions")}</span></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {moves.length === 0 ? (
                         <tr>
-                          <td colSpan={10} className="p-6 text-center text-slate-400">
+                          <td colSpan={12} className="p-6 text-center text-slate-400">
                             {tr("wh_no_movements", "No movements recorded for this warehouse in the selected period.")}
                           </td>
                         </tr>
                       ) : (
                         moves.map((m) => {
-                          const isIn = m.movement_type === "STOCK_IN" || m.movement_type === "WAREHOUSE_CONFIRMATION";
-                          const isOut = m.movement_type === "STOCK_OUT";
+                          const direction = warehouseMovementDirection(m);
+                          const isIn = direction === "in";
+                          const isOut = direction === "out";
+                          const dates = warehouseMovementDates(m);
                           const kind: "receipt" | "loading" = isOut ? "loading" : "receipt";
-                          const linkedRec = isOut ? loadings[m.id]?.receiptLinks?.[0] : undefined;
-                          const recHasOuts = isIn && (receipts[m.id]?.allocations?.length ?? 0) > 0;
+                          const viewRow = { kind, id: m.id, fallbackRow: m };
+                          const moveHref = warehouseEntryTransferHref(warehouseId, m);
+                          const billLot = m.billing_lot_ref?.trim();
+                          const billDate = isOut ? dates.dateOut : dates.dateIn;
+                          const canOpenBill = Boolean(billLot && billDate);
+                          const menu = rowMenu?.id === m.id ? rowMenu : null;
+                          const menuId = `wh-actions-${warehouseId}-${m.id}`;
+                          const doc = m.purchase_bill_no || m.reference_no || "—";
                           return (
                             <tr
                               key={m.id}
-                              onClick={() => setSelectedMovement({ kind, id: m.id, fallbackRow: m })}
+                              onClick={() => setSelectedMovement(viewRow)}
                               className={`cursor-pointer divide-x divide-slate-100 transition hover:bg-blue-50/40 dark:divide-slate-800 dark:hover:bg-slate-800/50 ${
                                 highlightOutgoing && isOut ? "bg-amber-50/70 dark:bg-amber-950/20" : ""
                               }`}
@@ -1406,8 +1347,10 @@ export function WarehouseDetailWindowModal({
                                   {isIn ? tr("wh_goods_in", "GOODS IN") : isOut ? tr("wh_loaded_out", "LOADED OUT") : m.movement_type}
                                 </span>
                               </td>
-                              <td className="px-3 py-2 font-mono font-bold text-blue-700 underline decoration-dotted" dir="ltr">
-                                {m.purchase_bill_no || m.reference_no || "—"}
+                              <td className="px-3 py-2 font-mono font-bold text-blue-700" dir="ltr">
+                                <button type="button" className="text-start underline decoration-dotted focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700" onClick={(event) => { event.stopPropagation(); setSelectedMovement(viewRow); }}>
+                                  {doc}
+                                </button>
                               </td>
                               <td className="px-3 py-2 font-mono font-bold" dir="ltr">
                                 {m.container_or_truck || m.reference_no || "—"}
@@ -1418,6 +1361,8 @@ export function WarehouseDetailWindowModal({
                               <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
                                 {m.party_name || m.created_by_name || "—"}
                               </td>
+                              <td className="whitespace-nowrap px-3 py-2 font-mono text-emerald-800 dark:text-emerald-200" dir="ltr">{dates.dateIn ?? "—"}</td>
+                              <td className="whitespace-nowrap px-3 py-2 font-mono text-rose-800 dark:text-rose-200" dir="ltr">{dates.dateOut ?? "—"}</td>
                               <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700" dir="ltr">
                                 {isIn ? fmtQty(Number(m.quantity)) : ""}
                               </td>
@@ -1427,77 +1372,50 @@ export function WarehouseDetailWindowModal({
                               <td className="px-3 py-2 text-end font-mono font-black text-slate-900 dark:text-white" dir="ltr">
                                 {Number(m.running_balance) === 0 ? "NIL" : fmtQty(Number(m.running_balance))}
                               </td>
-                              <td
-                                className="relative px-2 py-2 text-center"
-                                onClick={(e) => e.stopPropagation()}
-                              >
+                              <td data-wh-row-actions className="px-2 py-2 text-center" onClick={(event) => event.stopPropagation()}>
                                 <button
                                   type="button"
-                                  aria-label={tr("col_actions", "Actions")}
-                                  onClick={() => setOpenMenuId((prev) => (prev === m.id ? null : m.id))}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                  aria-label={`${tr("col_actions", "Actions")}: ${doc}`}
+                                  aria-expanded={Boolean(menu)}
+                                  aria-controls={menu ? menuId : undefined}
+                                  onClick={(event) => toggleMenu(m.id, event.currentTarget)}
+                                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-teal-900 text-white hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 sm:min-h-8 sm:min-w-8"
                                 >
                                   <MoreVertical className="h-3.5 w-3.5" aria-hidden />
                                 </button>
-                                {openMenuId === m.id && (
-                                  <div className="absolute end-2 top-10 z-30 w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-start text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setOpenMenuId(null);
-                                        setSelectedMovement({ kind, id: m.id, fallbackRow: m });
-                                      }}
-                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                                    >
-                                      <FileText className="h-3.5 w-3.5 text-blue-600" aria-hidden />
-                                      <span>{tr("wh_open_detail", "Open detail")}</span>
+                                {menu && (
+                                  <div
+                                    role="group"
+                                    aria-label={tr("col_actions", "Actions")}
+                                    id={menuId}
+                                    className="fixed z-[70] w-48 rounded-xl border border-slate-200 bg-white p-1.5 text-start text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                                    style={{ left: menu.left, top: menu.top, transform: menu.above ? "translateY(-100%)" : undefined }}
+                                  >
+                                    <button type="button" onClick={() => {
+                                      setRowMenu(null);
+                                      setSelectedMovement({ ...viewRow, openPrintMenu: true });
+                                    }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                                      <Printer className="h-3.5 w-3.5 text-slate-600" aria-hidden />
+                                      <span>{wording.print}</span>
                                     </button>
-                                    {(isIn && recHasOuts) || (isOut && linkedRec) ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenMenuId(null);
-                                          if (isOut && linkedRec) {
-                                            setSelectedMovement({ kind: "receipt", id: linkedRec.receiptId });
-                                          } else {
-                                            setSelectedMovement({ kind: "receipt", id: m.id, fallbackRow: m });
-                                          }
-                                        }}
-                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                                      >
-                                        <ArrowLeft className="h-3.5 w-3.5 text-amber-600" aria-hidden />
-                                        <span>
-                                          {isOut
-                                            ? tr("wh_open_source_receipt", "Open the receipt it came from")
-                                            : tr("wh_open_receipt_loadings", "Open loadings out of this receipt")}
-                                        </span>
+                                    {moveHref ? (
+                                      <Link href={moveHref} onClick={() => { setRowMenu(null); onClose(); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                                        <ArrowLeft className="h-3.5 w-3.5 text-teal-700" aria-hidden />
+                                        <span>{wording.transfer}</span>
+                                      </Link>
+                                    ) : (
+                                      <button type="button" disabled title={wording.noLink} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 font-semibold opacity-50">
+                                        <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                                        <span>{wording.transfer}</span>
                                       </button>
-                                    ) : null}
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setOpenMenuId(null);
-                                        setSelectedMovement({ kind, id: m.id, fallbackRow: m });
-                                      }}
-                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                                    >
-                                      <Printer className="h-3.5 w-3.5 text-slate-600" aria-hidden />
-                                      <span>
-                                        {isOut
-                                          ? tr("wh_print_this_loading", "Print this loading")
-                                          : tr("wh_print_this_receipt", "Print this receipt")}
-                                      </span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setOpenMenuId(null);
-                                        handlePrintFullRegister();
-                                      }}
-                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                                    >
-                                      <Printer className="h-3.5 w-3.5 text-slate-600" aria-hidden />
-                                      <span>{tr("wh_print_full_register", "Print full register")}</span>
+                                    )}
+                                    <button type="button" disabled={!canOpenBill} title={!canOpenBill ? wording.noLink : undefined} onClick={() => {
+                                      if (!billLot || !billDate) return;
+                                      setRowMenu(null);
+                                      setRowBill({ lotKey: billLot, date: billDate });
+                                    }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 font-semibold hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800">
+                                      <FileText className="h-3.5 w-3.5 text-blue-600" aria-hidden />
+                                      <span>{wording.bill}</span>
                                     </button>
                                   </div>
                                 )}
@@ -1540,18 +1458,22 @@ export function WarehouseDetailWindowModal({
       )}
 
       {/* Monthly Charges Modal */}
-      <WarehouseMonthlyChargesModal
-        open={chargesOpen}
-        warehouseId={warehouseId}
-        lotKey={lotKey}
-        dateFrom={dateFrom}
-        dateTo={dateTo}
-        dir={dir}
-        lang={lang}
-        tr={tr}
-        onClose={() => setChargesOpen(false)}
-        onInvoiceChanged={() => void load()}
-      />
+      {(chargesOpen || rowBill) && (
+        <WarehouseMonthlyChargesModal
+          key={rowBill ? `entry:${rowBill.lotKey}:${rowBill.date}` : "register"}
+          open={true}
+          warehouseId={warehouseId}
+          lotKey={rowBill?.lotKey ?? lotKey}
+          dateFrom={rowBill ? undefined : dateFrom}
+          dateTo={rowBill ? undefined : dateTo}
+          focusMonth={rowBill?.date.slice(0, 7)}
+          dir={dir}
+          lang={lang}
+          tr={tr}
+          onClose={() => { setChargesOpen(false); setRowBill(null); }}
+          onInvoiceChanged={() => void load()}
+        />
+      )}
     </div>
   );
 }
