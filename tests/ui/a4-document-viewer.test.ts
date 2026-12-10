@@ -19,3 +19,12 @@ describe("A4 document viewer — whole page on any screen", () => {
     expect(a4FitZoom(100)).toBe(0.3);
   });
 });
+
+import { a4FullScreenZoom } from "@/components/ui/a4-document-viewer";
+describe("full-screen viewer (owner 09-Dec-2026)", () => {
+  it("enlarges the A4 page on a wide screen, but never past 145%, and still shrinks on a phone", () => {
+    expect(a4FullScreenZoom(1920)).toBe(1.45);
+    expect(a4FullScreenZoom(1024)).toBeCloseTo((1024 - 96) / 794, 5);
+    expect(a4FullScreenZoom(390)).toBeLessThan(1);
+  });
+});

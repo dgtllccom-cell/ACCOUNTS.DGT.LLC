@@ -12,6 +12,9 @@ import {
 import { stockInToWarehouse } from "@/lib/services/purchase-warehouse-stock";
 import { resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
 import { verifiedPaid } from "@/lib/purchases/loaded-payable";
+import { listWarehouseTransferJournal } from "@/lib/services/warehouse-transfer-journal-read";
+import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
+import { authorize as authorizeLaneBillRead } from "@/lib/permissions/middleware";
 
 /**
  * Purchase Transit & Lane service.
@@ -305,13 +308,17 @@ export async function ensureLaneFromLocalPurchase(sql: Sql, localPurchaseId: str
       lp.truck_no,
       coalesce(lp.truck_no, lp.loading_details->'entries'->0->>'truckNo'),
       coalesce(lp.driver_name, lp.loading_details->'entries'->0->>'driverName'),
-      coalesce(lp.driver_phone, lp.loading_details->'entries'->0->>'driverPhone'),
+      coalesce(lp.driver_phone, lp.loading_details->'entries'->0->>'driverPhone', lp.loading_details->'entries'->0->>'driverMobile'),
       coalesce(lp.loading_date, lp.created_at::date),
-      coalesce(lp.numbers, (lp.loading_details->'entries'->0->>'loadedQuantity')::numeric, 0),
-      lp.quantity_name, lp.total_gross_weight, lp.net_weight,
+      -- what was actually LOADED (sum of the saved loading entries); the booked quantity only for older bills without entries
+      coalesce(nullif((select sum(nullif(e->>'loadedQuantity', '')::numeric) from jsonb_array_elements(coalesce(lp.loading_details->'entries', '[]'::jsonb)) e), 0), lp.numbers, 0),
+      lp.quantity_name,
+      coalesce(nullif((select sum(nullif(e->>'grossWeight', '')::numeric) from jsonb_array_elements(coalesce(lp.loading_details->'entries', '[]'::jsonb)) e), 0), lp.total_gross_weight),
+      coalesce(nullif((select sum(nullif(e->>'netWeight', '')::numeric) from jsonb_array_elements(coalesce(lp.loading_details->'entries', '[]'::jsonb)) e), 0), lp.net_weight),
       'Local Yard', coalesce(lp.warehouse_name, 'Local Warehouse'),
       lp.shipping_mode, 'loaded', lp.warehouse_name, 'branch',
-      lp.country_id, lp.country_branch_id, lp.city_branch_id, coalesce(lp.numbers, 0),
+      lp.country_id, lp.country_branch_id, lp.city_branch_id,
+      coalesce(nullif((select sum(nullif(e->>'loadedQuantity', '')::numeric) from jsonb_array_elements(coalesce(lp.loading_details->'entries', '[]'::jsonb)) e), 0), lp.numbers, 0),
       lp.country_id, lp.country_branch_id, lp.city_branch_id, ${session.userId}::uuid
     from public.local_purchases lp
     where lp.id = ${localPurchaseId}::uuid and lp.deleted_at is null
@@ -430,7 +437,7 @@ function laneFinanceReader(session: ErpSession, resource: "purchases" | "sales")
   if (!session.isSuperAdmin && session.canViewFinancials !== true) return null;
   const scoped = { ...session };
   try {
-    authorize(scoped, { resource, action: "read" });
+    authorizeLaneBillRead(scoped, { resource, action: "read" });
     return scoped;
   } catch {
     return null;
@@ -468,7 +475,18 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
                end,
                'pending'
              ) as payment_status,
-             coalesce(l.remaining_quantity, 0) as remaining_quantity
+             coalesce(l.remaining_quantity, 0) as remaining_quantity,
+             -- the payment option chosen on the bill (read-only, carried to the journal row)
+             case
+               when l.source_type = 'purchase_booking' then (select nullif(coalesce(po.form_data->'form'->>'paymentType', po.form_data->'form'->>'paymentCondition', po.form_data->>'paymentType'), '') from public.purchase_orders po where po.id = po_scope.id)
+               when l.source_type = 'local_purchase' then (select nullif(lp.payment_mode, '') from public.local_purchases lp where lp.id = lp_scope.id)
+               else (select nullif(coalesce(so.form_data->'form'->>'paymentType', so.form_data->'form'->>'paymentCondition', so.form_data->>'paymentType'), '') from public.sales_orders so where so.id = so_scope.id)
+             end as payment_condition,
+             case
+               when l.source_type = 'purchase_booking' then (select nullif(po.form_data->'form'->>'advancePercent', '') from public.purchase_orders po where po.id = po_scope.id)
+               when l.source_type = 'local_purchase' then (select lp.advance_percentage::text from public.local_purchases lp where lp.id = lp_scope.id)
+               else (select nullif(so.form_data->'form'->>'advancePercent', '') from public.sales_orders so where so.id = so_scope.id)
+             end as payment_advance_percent
       from public.purchase_lane_loads l
       left join lateral (select po.id, po.country_id, po.country_branch_id, po.city_branch_id
         from public.purchase_orders po where l.source_type = 'purchase_booking' and po.id = l.purchase_order_id and po.deleted_at is null) po_scope on true
@@ -492,23 +510,42 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
         ${term ? sql`and (l.purchase_ref_no ilike ${"%" + term + "%"} or l.container_number ilike ${"%" + term + "%"} or l.bl_number ilike ${"%" + term + "%"} or l.supplier_name ilike ${"%" + term + "%"} or l.goods_name ilike ${"%" + term + "%"})` : sql``}
       order by l.updated_at desc
       limit ${Math.min(Math.max(f.limit ?? 300, 1), 1000)}`;
+    // Purchase rows: total / paid / balance from the SAME rule the Transfer action enforces (one lookup per bill).
     // A lane's destination/agent access is not permission to see the originating bill's money.
-    for (const r of rows as Record<string, any>[]) {
+    const financeRows = rows.filter((r: Record<string, any>) => {
       const source = r._financial_source_scope as LaneBillReadScope | null;
       delete r._financial_source_scope;
       const reader = r.source_type === "purchase_booking" || r.source_type === "local_purchase" ? purchaseReader : salesReader;
       const allowed = !!(source && reader && recordInSessionScope(reader, source));
       r.payment_details_visible = allowed;
-      if (allowed) continue;
+      if (allowed) return true;
       for (const key of ["pay_currency", "pay_total", "pay_paid", "pay_outstanding", "payment_status", "payment_condition", "payment_advance_percent", "expense_total"]) {
         delete r[key];
+      }
+      return false;
+    });
+    const payByBill = await purchasePaymentsForRows(sql, financeRows);
+    for (const r of financeRows) {
+      if (r.source_type !== "purchase_booking" && r.source_type !== "local_purchase") continue;
+      const key = r.source_type === "purchase_booking" ? `pb:${r.purchase_order_id}` : `lp:${r.local_purchase_id ?? r.source_id}`;
+      const p = payByBill.get(key);
+      if (p && p.total > 0) {
+        r.pay_currency = p.currency; r.pay_total = Math.round(p.total * 100) / 100;
+        r.pay_paid = Math.round(Math.min(p.paid, p.total) * 100) / 100; r.pay_outstanding = transferOutstanding(p.total, p.paid);
       }
     }
     const summary: Record<string, number> = {};
     for (const s of LANE_STATUSES) summary[s] = 0;
     for (const r of rows) summary[r.lane_status] = (summary[r.lane_status] ?? 0) + 1;
     const laneStock = rows.filter((r: any) => r.lane_status !== "completed").reduce((a: number, r: any) => a + num(r.lane_stock_qty), 0);
-    return { rows, summary, laneStockQty: laneStock };
+    // Project the existing Goods Transfer journal into this screen, without minting a lane,
+    // duplicating any stock mutation, or including historic amounts in the lane stock total.
+    const showWarehouse = !f.purchaseOrderId && (!f.sourceType || f.sourceType === "local_purchase") &&
+      (!f.status || f.status === "in_transit" || f.status === "arrived" || f.status === "completed");
+    const installed = showWarehouse &&
+      (await sql`select to_regclass('public.goods_transfers') is not null as ok`)[0]?.ok === true;
+    const warehouseTransfers = installed ? await listWarehouseTransferJournal(sql, session, f) : [];
+    return { rows, summary, laneStockQty: laneStock, warehouseTransfers };
   });
 }
 
@@ -621,7 +658,24 @@ const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 
  * Sales sources are not gated by this rule.
  */
 export async function assertTransferPaymentSettled(tx: Sql, l: Record<string, any>) {
-  if (l.source_type !== "purchase_booking" && l.source_type !== "local_purchase") return;
+  const p = await purchaseTransferPayment(tx, l);
+  if (!p) return;
+  const { billNo, currency, total, paid } = p;
+  if (!(total > 0)) throw fail(`Bill ${billNo} has no purchase amount, so its payment cannot be verified. Transfer blocked.`, "PAYMENT_UNVERIFIED", 409);
+  const outstanding = transferOutstanding(total, paid);
+  if (outstanding > 0.005) {
+    throw fail(`Transfer blocked: bill ${billNo} still has ${money(outstanding)} ${currency} unpaid. Settle and post the full balance before transferring.`, "PAYMENT_NOT_SETTLED", 409,
+      { billNo, outstanding, currency, total: Math.round(total * 100) / 100, paid: Math.round(paid * 100) / 100 });
+  }
+}
+
+/**
+ * The purchase bill's total and ledger-verified paid amount, exactly as the transfer payment rule counts them
+ * (null for sales sources). Shared by the transfer gate and the journal rows, so a row never shows a different balance
+ * from the one the Transfer action enforces.
+ */
+export async function purchaseTransferPayment(tx: Sql, l: Record<string, any>): Promise<{ billNo: string; currency: string; total: number; paid: number } | null> {
+  if (l.source_type !== "purchase_booking" && l.source_type !== "local_purchase") return null;
   const fallbackNo = l.purchase_ref_no || l.loading_record_no || l.container_number || String(l.id).slice(0, 8);
   let billNo = fallbackNo;
   let currency = "";
@@ -638,34 +692,61 @@ export async function assertTransferPaymentSettled(tx: Sql, l: Record<string, an
       from public.purchase_orders po left join public.countries c on c.id = po.country_id
       where po.id = ${poId}::uuid and po.deleted_at is null`)[0] : null;
     if (!row) throw fail(`Bill ${fallbackNo}: its purchase order was not found (it may be deleted), so its payment cannot be verified. Transfer blocked.`, "PAYMENT_UNVERIFIED", 409);
-    const order = { ...row, form_data: typeof row.form_data === "string" ? JSON.parse(row.form_data) : row.form_data };
-    billNo = row.purchase_order_no || fallbackNo;
-    currency = String(row.currency_code || "USD").toUpperCase();
-    total = resolvePurchaseAmounts(order as never).totalPurchaseFC;
     const payments = await tx`select amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id, to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount from public.purchase_order_payments pop where purchase_order_id = ${poId}::uuid and deleted_at is null`;
-    const baseCcy = String(row.country_currency || currency).toUpperCase();
-    const rateToBase = currency === baseCcy ? 1 : Number(row.exchange_rate) > 0 ? Number(row.exchange_rate) : 1;
-    const v = verifiedPaid(payments as never, currency, rateToBase);
-    paid = v.settledFC; // Already includes advance, remaining and credit exactly once.
+    ({ billNo, currency, total, paid } = bookingPayment(row, payments, fallbackNo));
   } else {
     const lpId = l.local_purchase_id ?? l.source_id;
     const lp = (await tx`select id, purchase_currency, local_currency, exchange_rate, purchase_cost, manual_bill_no, entry_serial from public.local_purchases where id = ${lpId}::uuid and deleted_at is null`)[0];
     if (!lp) throw fail(`Bill ${fallbackNo} was not found, so its payment cannot be verified. Transfer blocked.`, "PAYMENT_UNVERIFIED", 409);
-    billNo = lp.manual_bill_no || lp.entry_serial || fallbackNo;
-    currency = String(lp.purchase_currency || lp.local_currency || "USD").toUpperCase();
-    total = Number(lp.purchase_cost) || 0;
     const payments = await tx`select amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id from public.purchase_order_payments where local_purchase_id = ${lp.id}::uuid and deleted_at is null`;
-    const baseCcy = String(lp.local_currency || currency).toUpperCase();
-    const rateToBase = currency === baseCcy ? 1 : Number(lp.exchange_rate) > 0 ? Number(lp.exchange_rate) : 1;
-    const v = verifiedPaid(payments as never, currency, rateToBase);
-    paid = v.advanceFC + v.settledFC;
+    ({ billNo, currency, total, paid } = localPurchasePayment(lp, payments, fallbackNo));
   }
-  if (!(total > 0)) throw fail(`Bill ${billNo} has no purchase amount, so its payment cannot be verified. Transfer blocked.`, "PAYMENT_UNVERIFIED", 409);
-  const outstanding = transferOutstanding(total, paid);
-  if (outstanding > 0.005) {
-    throw fail(`Transfer blocked: bill ${billNo} still has ${money(outstanding)} ${currency} unpaid. Settle and post the full balance before transferring.`, "PAYMENT_NOT_SETTLED", 409,
-      { billNo, outstanding, currency, total: Math.round(total * 100) / 100, paid: Math.round(paid * 100) / 100 });
+  return { billNo, currency, total, paid };
+}
+
+/** Purchase Booking: bill total (resolvePurchaseAmounts) and ledger-verified settled amount (verifiedPaid). */
+function bookingPayment(row: Record<string, any>, payments: unknown[], fallbackNo: string) {
+  const order = { ...row, form_data: typeof row.form_data === "string" ? JSON.parse(row.form_data) : row.form_data };
+  const currency = String(row.currency_code || "USD").toUpperCase();
+  const total = resolvePurchaseAmounts(order as never).totalPurchaseFC;
+  const baseCcy = String(row.country_currency || currency).toUpperCase();
+  const rateToBase = currency === baseCcy ? 1 : Number(row.exchange_rate) > 0 ? Number(row.exchange_rate) : 1;
+  const v = verifiedPaid(payments as never, currency, rateToBase);
+  return { billNo: String(row.purchase_order_no || fallbackNo), currency, total, paid: v.settledFC }; // settledFC already includes advance, remaining and credit once
+}
+
+/** Local Purchase: purchase cost and ledger-verified advance + settled amount. */
+function localPurchasePayment(lp: Record<string, any>, payments: unknown[], fallbackNo: string) {
+  const currency = String(lp.purchase_currency || lp.local_currency || "USD").toUpperCase();
+  const baseCcy = String(lp.local_currency || currency).toUpperCase();
+  const rateToBase = currency === baseCcy ? 1 : Number(lp.exchange_rate) > 0 ? Number(lp.exchange_rate) : 1;
+  const v = verifiedPaid(payments as never, currency, rateToBase);
+  return { billNo: String(lp.manual_bill_no || lp.entry_serial || fallbackNo), currency, total: Number(lp.purchase_cost) || 0, paid: v.advanceFC + v.settledFC };
+}
+
+/** Bulk version for the journal list: 4 queries in all, same formulas as the Transfer payment rule. */
+async function purchasePaymentsForRows(sql: Sql, rows: Record<string, any>[]) {
+  const poIds = [...new Set(rows.filter((r) => r.source_type === "purchase_booking" && r.purchase_order_id).map((r) => String(r.purchase_order_id)))];
+  const lpIds = [...new Set(rows.filter((r) => r.source_type === "local_purchase").map((r) => String(r.local_purchase_id ?? r.source_id)))];
+  const out = new Map<string, { currency: string; total: number; paid: number }>();
+  if (poIds.length) {
+    const pos = await sql`
+      select po.id, po.purchase_order_no, po.currency_code, po.exchange_rate, po.order_total, po.total_goods_original, po.form_data, c.currency_code as country_currency
+      from public.purchase_orders po left join public.countries c on c.id = po.country_id
+      where po.id = any(${poIds}::uuid[]) and po.deleted_at is null`;
+    const pays = await sql`select purchase_order_id, amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id, to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount from public.purchase_order_payments pop where purchase_order_id = any(${poIds}::uuid[]) and deleted_at is null`;
+    for (const po of pos) {
+      try { const p = bookingPayment(po, pays.filter((x: any) => String(x.purchase_order_id) === String(po.id)), ""); out.set(`pb:${po.id}`, p); } catch { /* row keeps its status badge */ }
+    }
   }
+  if (lpIds.length) {
+    const lps = await sql`select id, purchase_currency, local_currency, exchange_rate, purchase_cost, manual_bill_no, entry_serial from public.local_purchases where id = any(${lpIds}::uuid[]) and deleted_at is null`;
+    const pays = await sql`select local_purchase_id, amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id from public.purchase_order_payments where local_purchase_id = any(${lpIds}::uuid[]) and deleted_at is null`;
+    for (const lp of lps) {
+      try { const p = localPurchasePayment(lp, pays.filter((x: any) => String(x.local_purchase_id) === String(lp.id)), ""); out.set(`lp:${lp.id}`, p); } catch { /* row keeps its status badge */ }
+    }
+  }
+  return out;
 }
 
 /** Unpaid amount of a bill: total minus the ledger-verified settled amount, never below zero, rounded to cents. */
@@ -880,6 +961,17 @@ export async function chooseDisposition(session: ErpSession, id: string, req: Di
       const qtyInLane = num(l.lane_stock_qty);
 
       if (out.stockEffect === "warehouse_in") {
+        if (l.source_type === "local_purchase") {
+          // Serialize legacy receiving with the Local Purchase Goods Transfer writer.
+          // A managed bill has one stock ledger; receiving it here would add a second inventory mirror.
+          const purchaseId = l.local_purchase_id ?? l.source_id;
+          await tx`select id from public.local_purchases where id = ${purchaseId}::uuid for update`;
+          const [schema] = await tx`select to_regclass('public.purchase_lots') is not null as managed`;
+          if (schema?.managed) {
+            const [managed] = await tx`select id from public.purchase_lots where local_purchase_id = ${purchaseId}::uuid limit 1`;
+            if (managed) throw fail("This bill has managed lots. Receive its stock in Local Purchase → Goods Transfer, not from the lane.", "MANAGED_WAREHOUSE_RECEIPT", 409);
+          }
+        }
         const wh = (await tx`select id, country_id from public.warehouses where id = ${req.warehouseId}::uuid and deleted_at is null`)[0];
         if (!wh) throw fail("The selected warehouse does not exist.", "WAREHOUSE_INVALID");
         if (l.source_type === "local_purchase") {
@@ -1082,7 +1174,9 @@ export async function ensureLaneFromSalesLoadingRecord(sql: Sql, recordId: strin
       owner_country_id, owner_country_branch_id, owner_city_branch_id, lane_stock_qty,
       country_id, country_branch_id, city_branch_id, created_by)
     select
-      'sales_booking', slr.id, so.id, so.sales_order_no, 'LE-' || lpad(slr.entry_no::text, 6, '0'),
+      -- Local Sales loadings use the same loading table; their lane source is 'local_sales' (owner 09-Dec-2026).
+      case when ${sqlLocalSalesSource(sql, sql`so.form_data`)} then 'local_sales' else 'sales_booking' end,
+      slr.id, so.id, so.sales_order_no, 'LE-' || lpad(slr.entry_no::text, 6, '0'),
       coalesce(so.customer_name, so.form_data->'form'->>'salesAccountName'),
       (select string_agg(distinct nullif(g->>'goods', ''), ', ') from jsonb_array_elements(slr.goods) g),
       nullif(slr.details->>'bl', ''), slr.container_number, slr.container_type, slr.loading_date,
@@ -1108,9 +1202,9 @@ export async function ensureLaneFromSalesLoadingRecord(sql: Sql, recordId: strin
       container_number = excluded.container_number, container_type = excluded.container_type, bl_number = excluded.bl_number,
       gross_weight = excluded.gross_weight, tare_weight = excluded.tare_weight, net_weight = excluded.net_weight,
       origin_text = excluded.origin_text, destination_text = excluded.destination_text, loading_date = excluded.loading_date, updated_at = now()
-    returning id, (xmax = 0) as created`;
+    returning id, source_type, (xmax = 0) as created`;
   if (!rows[0]) return null;
-  if (rows[0].created) await addEvent(sql, { id: rows[0].id }, { type: "loaded", to: "loaded", detail: { source: "sales_booking", salesLoadingRecordId: recordId } }, session);
+  if (rows[0].created) await addEvent(sql, { id: rows[0].id }, { type: "loaded", to: "loaded", detail: { source: rows[0].source_type, salesLoadingRecordId: recordId } }, session);
   return { id: rows[0].id, created: Boolean(rows[0].created) };
 }
 
@@ -1219,7 +1313,7 @@ export async function laneStatesForSalesLoadingRecords(sql: Sql, recordIds: stri
         (select cb.name from public.city_branches cb where cb.id = l.owner_city_branch_id),
         (select b.name from public.country_branches b where b.id = l.owner_country_branch_id)) as assigned_to
     from public.purchase_lane_loads l
-    where l.deleted_at is null and l.source_type = 'sales_booking' and l.source_id = any(${recordIds}::uuid[])`;
+    where l.deleted_at is null and l.source_type in ('sales_booking', 'local_sales') and l.source_id = any(${recordIds}::uuid[])`;
   const out: Record<string, SalesLaneState> = {};
   for (const r of rows) out[String(r.source_id)] = { laneId: String(r.id), laneStatus: String(r.lane_status), transferDestination: r.transfer_destination ?? null, assignedTo: r.assigned_to ?? null, rerouteLocked: Boolean(r.reroute_locked) };
   return out;

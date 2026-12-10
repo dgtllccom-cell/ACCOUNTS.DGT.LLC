@@ -6,6 +6,7 @@ import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { readLocalPurchaseWarehouseStages } from "@/lib/purchases/local-purchase-warehouse-status";
 import { getJournal, localizeLotNames } from "@/lib/services/goods-transfer-service";
 import { getRequestLanguage } from "@/lib/i18n/server";
 
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       const nameIds = [p.created_by, p.accepted_by, ...journal.transfers.map((t: any) => t.created_by), ...journal.movements.map((m: any) => m.created_by)].filter(Boolean);
 
       // Independent reads, issued together (the database is remote: round trips are the cost).
-      const [purchaseEntryRows, payableActivity, payableLedgerRows, costEntries, tradeEntries, destPurchases, destLots, names] = await Promise.all([
+      const [purchaseEntryRows, payableActivity, payableLedgerRows, costEntries, tradeEntries, destPurchases, destLots, names, warehouseStages] = await Promise.all([
         p.roznamcha_entry_id
           ? sql`
               select e.id, e.voucher_no, e.journal_no, e.entry_date, e.status, e.narration, e.reference_no,
@@ -78,7 +79,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
                  from public.purchase_lots l join public.purchase_lot_balance_v b on b.lot_id = l.id where l.source_lot_id = any(${lotIds}::uuid[])`
           : Promise.resolve([] as any[]),
         nameIds.length ? sql`select id, full_name from public.profiles where id = any(${nameIds}::uuid[])` : Promise.resolve([] as any[]),
+        readLocalPurchaseWarehouseStages(sql, [id]),
       ]);
+      const wh = warehouseStages.get(id);
       const purchaseEntry = purchaseEntryRows[0] ?? null;
       const payableLedger = payableLedgerRows[0] ?? null;
       const nameOf = (uid: string | null) => names.find((n: any) => n.id === uid)?.full_name ?? null;
@@ -96,7 +99,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       const loading = {
         shippingMode: p.shipping_mode, truckNo: p.truck_no, driverName: p.driver_name, loadingDate: p.loading_date,
         details: p.loading_details ?? {}, warehouseName: p.warehouse_name, warehousePlotNo: p.warehouse_plot_no,
-        warehouseTransferStatus: p.warehouse_transfer_status, loadingStatus: p.loading_status, exportStatus: p.export_status,
+        warehouseTransferStatus: wh ? wh.state : p.warehouse_transfer_status,
+        warehouseTransferredAt: wh ? wh.completed_at : p.warehouse_transferred_at,
+        loadingStatus: p.loading_status, exportStatus: p.export_status,
       };
       const lots = await localizeLotNames(journal.lots as any[], lang);
       return { ...journal, lots, purchaseEntry, payableActivity, payableLedger, costEntries, tradeEntries, destPurchases, destLots, events, loading, extraCharges: p.extra_charges ?? [] };

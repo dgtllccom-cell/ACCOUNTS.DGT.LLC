@@ -18,6 +18,7 @@ import { salesOrderTranslationFields } from "@/lib/i18n/sales-order-translations
 import { assertBookingCurrency, assertConfiguredSalesSettlement, assertSalesWithinStock, resolveSalesCountryCurrency } from "@/lib/sales/booking-rules";
 import { trustedTranslationMap } from "@/lib/i18n/localize-records";
 import { getDbUrl, withLocalPg, withReadPg } from "@/lib/db/local-postgres";
+import { loadSalesDeleteImpact, salesDeleteBlockers } from "@/lib/sales/booking-delete-guard";
 import { readSalesTransferProof, readSalesTransferReceipts } from "@/lib/sales/sales-transfer-proof";
 import { readSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer";
 import { readSalesTransferContext } from "@/lib/sales/sales-transfer-context";
@@ -423,6 +424,18 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
       countryBranchId: (before as any).country_branch_id,
       cityBranchId: (before as any).city_branch_id
     });
+
+    // A bill with a ledger posting, payments, loading or a transfer cannot be silently deleted: its journal lines and
+    // payments would stay live and the customer balance would stay wrong. It needs a controlled cancellation.
+    const impact = getDbUrl() ? await withReadPg((sql: any) => loadSalesDeleteImpact(sql, params.id)) : null;
+    const blockers = impact ? salesDeleteBlockers(impact) : [];
+    if (isSalesBookingEditLocked(before as any) && !blockers.includes("posted_to_ledger") && !blockers.includes("transferred")) blockers.push("locked_state");
+    if (blockers.length) {
+      throw new ApiClientError(
+        t(session.preferredLanguage, "so.delete_blocked_linked", "This Sales Booking has linked ledger, payment, loading or transfer records and cannot be deleted. Cancel it with a reversal instead."),
+        { status: 409, code: "SALES_CANCELLATION_REQUIRED", details: { blockers, impact } }
+      );
+    }
 
     const { data: deleted, error } = await supabase
       .from("sales_orders")

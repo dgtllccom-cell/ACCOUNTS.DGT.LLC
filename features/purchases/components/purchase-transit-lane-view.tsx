@@ -73,15 +73,69 @@ import {
   type TransferType,
 } from "@/lib/purchases/lane-rules";
 import { Th } from "@/components/ui/translated-th";
+import { translateHeader } from "@/lib/i18n/table-headers";
+import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { printStore } from "@/lib/store/print-store";
 import { escapeHtml } from "@/lib/reports/erp-report-template-builder";
 import { LanePaymentPreview } from "./lane-payment-preview";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
+import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
 type Row = Record<string, any>;
 type Detail = { load: Row; events: Row[]; expenses: Row[]; canAct: boolean };
+type WarehouseTransferRow = {
+  id: string; purchase_id: string | null; transfer_no: string; bill_no: string | null; lot_ref: string;
+  goods_name: string; unit_name: string; quantity: string | number; source_warehouse: string | null;
+  destination_warehouse: string | null; status: string; vehicle_no: string | null;
+  created_at: string; completed_at: string | null; in_transit_qty: string | number;
+  inbound_pending?: boolean; can_receive?: boolean; receiving_warehouse_id?: string | null; dispatch_date?: string | null;
+};
+const WAREHOUSE_LOG_LABEL: Record<string, string> = {
+  en: "Warehouse Transfer History", ur: "گودام ٹرانسفر ہسٹری", ar: "سجل تحويلات المستودع",
+  fa: "سابقه انتقال انبار", ps: "د ګودام د لېږد تاریخچه",
+};
+
+const writeWarehouseReceipt: WarehouseWrite = async (method, url, body) => {
+  if (method !== "POST") return { ok: false, data: {}, error: "" };
+  try {
+    await apiPost(url, body);
+    return { ok: true, data: {}, error: "" };
+  } catch (error) {
+    return { ok: false, data: {}, error: error instanceof Error ? error.message : String(error) };
+  }
+};
+/** The bill's payment option and amounts as the existing payment calculations give them (read-only). */
+type PayInfo = { condition: string; advancePercent: number; currency: string; billTotal: number; totalPaid: number | null; outstanding: number | null; loadingValues: Record<string, number> };
+/** One payment lookup per bill: Purchase Booking by order no., the other types by their own bill no. */
+const payKey = (r: Row): string => (r.purchase_ref_no ? `${r.source_type === "purchase_booking" ? "pb" : r.source_type}:${r.purchase_ref_no}` : "");
+const money2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Purchase rows: total / paid / balance come with the row from the server (the Transfer payment rule); the payment option too. */
+function rowPay(r: Row, fetched?: PayInfo): PayInfo | undefined {
+  if (r.payment_details_visible === false) return undefined;
+  const condition = String(r.payment_condition ?? fetched?.condition ?? "");
+  const advancePercent = Number(r.payment_advance_percent) || fetched?.advancePercent || 0;
+  if (r.pay_total != null) {
+    return { condition, advancePercent, currency: String(r.pay_currency ?? fetched?.currency ?? ""), billTotal: Number(r.pay_total),
+      totalPaid: Number(r.pay_paid), outstanding: Number(r.pay_outstanding), loadingValues: fetched?.loadingValues ?? {} };
+  }
+  if (fetched) return { ...fetched, condition, advancePercent };
+  return condition ? { condition, advancePercent, currency: "", billTotal: NaN, totalPaid: null, outstanding: null, loadingValues: {} } : undefined;
+}
+function PayLines({ p, sourceId, T, lang }: { p?: PayInfo; sourceId?: string; T: (k: string, fb: string) => string; lang: string }) {
+  if (!p) return null;
+  const loadValue = sourceId ? p.loadingValues[String(sourceId)] : undefined;
+  return (
+    <div className="mt-1 space-y-0.5 text-[10px] font-semibold normal-case leading-tight text-slate-500 dark:text-slate-400" data-testid="lane-pay-info">
+      {p.condition && <div className="font-black text-slate-700 dark:text-slate-200" dir="auto">{translateOptionLabel(lang, p.condition)}{p.advancePercent > 0 ? ` · ${T("pay_advance", "Advance")} ${p.advancePercent}%` : ""}</div>}
+      {Number.isFinite(p.billTotal) && <div dir="ltr" className="tabular-nums">{T("pay_total", "Total")}: {money2(p.billTotal)} {p.currency}</div>}
+      {loadValue != null && Math.abs(loadValue - p.billTotal) > 0.005 && <div dir="ltr" className="tabular-nums">{T("pay_load_value", "Loaded value")}: {money2(loadValue)} {p.currency}</div>}
+      {p.totalPaid != null && <div dir="ltr" className="tabular-nums">{T("pay_paid", "Paid")}: {money2(p.totalPaid)}</div>}
+      {p.outstanding != null && <div dir="ltr" className={`tabular-nums ${p.outstanding > 0.005 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>{T("pay_balance", "Balance")}: {money2(p.outstanding)}</div>}
+    </div>
+  );
+}
 
 const journalAction = "flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -121,6 +175,8 @@ export function PurchaseTransitLaneView({
 }) {
   const s = useErpScreen("plane", lang);
   const T = useCallback((k: string, fb: string) => s.t(k, fb), [s]);
+  // card labels use the same translation as the table's own headings (Th translates the heading text)
+  const HL = useCallback((k: string, fb: string) => { const v = T(k, fb); return v === fb ? translateHeader(s.lang as never, fb) : v; }, [T, s.lang]);
   const stLabel = (st: string) =>
     T(LANE_STATUS_LABEL[st as LaneStatus]?.key ?? st, LANE_STATUS_LABEL[st as LaneStatus]?.en ?? st);
 
@@ -129,6 +185,8 @@ export function PurchaseTransitLaneView({
   const isBranchUser = !isSuperAdmin && !isCountryAdmin;
 
   const [rows, setRows] = useState<Row[]>([]);
+  const [warehouseTransfers, setWarehouseTransfers] = useState<WarehouseTransferRow[]>([]);
+  const [receipt, setReceipt] = useState<{ action: WarehouseHistoryAction; bill: string } | null>(null);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [laneStock, setLaneStock] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -144,6 +202,59 @@ export function PurchaseTransitLaneView({
   const [transferTargetLoads, setTransferTargetLoads] = useState<Row[] | null>(null);
   const [historyLoad, setHistoryLoad] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
+  const [payInfo, setPayInfo] = useState<Record<string, PayInfo>>({});
+
+  // Each row carries its bill's payment option and amounts from the SAME calculations the transfer uses:
+  // purchase rows from the server (Transfer payment rule); sales rows from the lane settlement preview. Read-only.
+  useEffect(() => {
+    let active = true;
+    const urls = new Map<string, string>();
+    for (const r of rows) {
+      // purchase rows already carry total / paid / balance from the server (the Transfer payment rule)
+      if (r.source_type !== "sales_booking" && r.source_type !== "local_sales") continue;
+      if (r.payment_details_visible === false) continue;
+      const k = payKey(r);
+      if (!k || urls.has(k)) continue;
+      urls.set(k, `/api/erp/purchases/lane/${encodeURIComponent(r.id)}/payment-preview?lang=${s.lang}`);
+    }
+    void (async () => {
+      const out: Record<string, PayInfo> = {};
+      const list = [...urls];
+      for (let i = 0; i < list.length; i += 6) {
+        await Promise.all(list.slice(i, i + 6).map(async ([k, url]) => {
+          try {
+            const d = await apiGet<{ bills: Row[] }>(url);
+            const ref = k.slice(k.indexOf(":") + 1);
+            const b = (d.bills ?? []).find((x) => x.billNo === ref) ?? (d.bills ?? [])[0];
+            if (!b) return;
+            const values: Record<string, number> = {};
+            for (const l of (b.loadings ?? []) as Row[]) if (l?.id != null && Number.isFinite(Number(l.value))) values[String(l.id)] = Number(l.value);
+            out[k] = {
+              condition: String(b.condition ?? ""), advancePercent: Number(b.advancePercent) || 0, currency: String(b.currency ?? ""),
+              billTotal: Number(b.billTotal) || 0, totalPaid: b.totalPaid == null ? null : Number(b.totalPaid),
+              outstanding: b.outstanding == null ? null : Number(b.outstanding), loadingValues: values,
+            };
+          } catch { /* the row keeps its status badge; payment details need purchase/sales read rights */ }
+        }));
+        if (active) setPayInfo({ ...out }); // show each batch as soon as it is ready
+      }
+    })();
+    return () => { active = false; };
+  }, [rows, s.lang]);
+
+  const cards = useMemo(() => {
+    const qty = (list: Row[]) => list.reduce((a, r) => a + (Number(r.loaded_quantity) || 0), 0);
+    const bySource: Record<string, number> = {};
+    for (const r of rows) bySource[r.source_type] = (bySource[r.source_type] ?? 0) + 1;
+    const awaiting = rows.filter((r) => r.lane_status !== "completed" && !r.transfer_destination);
+    const onward = rows.filter((r) => Boolean(r.transfer_destination) || r.lane_status === "completed");
+    return {
+      total: rows.length, totalQty: qty(rows), bySource,
+      awaiting: awaiting.length, awaitingQty: qty(awaiting),
+      onward: onward.length, onwardQty: qty(onward), completed: rows.filter((r) => r.lane_status === "completed").length,
+    };
+  }, [rows]);
+
   const [openActionId, setOpenActionId] = useState<string | null>(null);
   const [billExpenseTarget, setBillExpenseTarget] = useState<Row | null>(null);
   const [billExpenseBusy, setBillExpenseBusy] = useState(false);
@@ -180,14 +291,16 @@ export function PurchaseTransitLaneView({
       if (sourceType) qs.set("sourceType", sourceType);
       if (deep.po) qs.set("purchaseOrderId", deep.po);
       if (deep.sourceId) qs.set("sourceId", deep.sourceId);
-      const d = await apiGet<{ rows: Row[]; summary: Record<string, number>; laneStockQty: number }>(
+      const d = await apiGet<{ rows: Row[]; summary: Record<string, number>; laneStockQty: number; warehouseTransfers?: WarehouseTransferRow[] }>(
         `/api/erp/purchases/lane?${qs.toString()}`
       );
       setRows(d.rows ?? []);
+      setWarehouseTransfers(d.warehouseTransfers ?? []);
       setSummary(d.summary ?? {});
       setLaneStock(d.laneStockQty ?? 0);
       setSelected(new Set());
     } catch (e) {
+      setWarehouseTransfers([]);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
@@ -349,7 +462,7 @@ export function PurchaseTransitLaneView({
       className="min-h-screen bg-slate-50 pb-16 text-slate-900 dark:bg-slate-950 dark:text-slate-50"
       data-testid="plane-general-transfer"
     >
-      <div className="mx-auto max-w-[1550px] space-y-3 px-3 py-4 sm:px-6">
+      <div className="w-full space-y-3 px-1 py-4 sm:px-2">
         {/* Header */}
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-3 dark:border-slate-800">
           <div>
@@ -393,6 +506,32 @@ export function PurchaseTransitLaneView({
             </button>
           </div>
         </header>
+
+        {/* Summary cards: real totals of the loads listed below (owner 09-Dec-2026) */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="lane-cards-summary" title={T("card_note", "Real totals of the loads listed below")}>
+          <div className="rounded-xl border border-blue-200 bg-white p-3 shadow-sm dark:border-blue-900 dark:bg-slate-900" data-testid="lane-card-total">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">{T("card_in_journal", "Loads in journal")}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.total.toLocaleString()}</p>
+            <p className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
+              {(["purchase_booking", "local_purchase", "sales_booking", "local_sales"] as const).map((k) => (
+                <span key={k}>{billTypeLabel(k)}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.bySource[k] ?? 0}</b></span>
+              ))}
+            </p>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-white p-3 shadow-sm dark:border-amber-900 dark:bg-slate-900" data-testid="lane-card-awaiting">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">{T("card_awaiting", "Awaiting onward transfer")}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.awaiting.toLocaleString()}</p>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{T("card_qty", "Quantity")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.awaitingQty.toLocaleString()}</b></p>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-white p-3 shadow-sm dark:border-emerald-900 dark:bg-slate-900" data-testid="lane-card-onward">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{T("card_transferred", "Transferred onward")}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.onward.toLocaleString()}</p>
+            <p className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>{T("card_qty", "Quantity")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.onwardQty.toLocaleString()}</b></span>
+              <span>{T("card_completed", "Completed")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.completed}</b></span>
+            </p>
+          </div>
+        </div>
 
         {/* Status Chips */}
         <div className="flex flex-wrap gap-1.5" data-testid="lane-chips">
@@ -522,6 +661,48 @@ export function PurchaseTransitLaneView({
           </div>; })}
         </div>}
 
+        {!loading && warehouseTransfers.length > 0 && (
+          <details open className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900" data-testid="lane-linked-warehouse-transfers">
+            <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold">{WAREHOUSE_LOG_LABEL[lang ?? "en"] ?? WAREHOUSE_LOG_LABEL.en} ({warehouseTransfers.length})</summary>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+              {warehouseTransfers.map((r) => (
+                <li key={r.id} className="grid grid-cols-1 gap-1 p-2 text-xs sm:grid-cols-4">
+                  {r.purchase_id ? (
+                    <Link className="inline-flex min-h-11 flex-wrap items-center gap-1 font-mono font-bold text-blue-700 dark:text-blue-300" href={`/dashboard/purchase/local-purchase/${r.purchase_id}/goods-transfer`}>
+                      <bdi>{r.bill_no ?? "—"}</bdi> · <bdi>{r.transfer_no}</bdi>
+                    </Link>
+                  ) : (
+                    <div className="inline-flex min-h-11 flex-wrap items-center gap-1 font-mono font-bold">
+                      <bdi>{r.bill_no ?? "—"}</bdi> · <bdi>{r.transfer_no}</bdi>
+                    </div>
+                  )}
+                  <div className="self-center"><bdi>{r.lot_ref}</bdi> · <bdi>{r.goods_name}</bdi><br /><bdi>{Number(r.quantity).toLocaleString(lang)} {r.unit_name}</bdi></div>
+                  <div className="self-center"><bdi>{r.source_warehouse ?? "—"}</bdi> → <bdi>{r.destination_warehouse ?? "—"}</bdi><br /><bdi>{r.vehicle_no ?? "—"}</bdi></div>
+                  <div className="self-center">
+                    <bdi>{r.inbound_pending ? s.tGlobal("pjb.cnf_not_received", "Not received yet")
+                      : r.status === "received" ? stLabel("arrived") : stLabel(r.status)}</bdi>
+                    {Number(r.in_transit_qty) > 0 && <bdi> · {Number(r.in_transit_qty).toLocaleString(lang)} {r.unit_name} · {stLabel("in_transit")}</bdi>}
+                    <br /><bdi>{(r.completed_at ?? r.created_at).slice(0, 10)}</bdi>
+                    {r.can_receive === true && r.receiving_warehouse_id && <div>
+                      <WarehouseHistoryMenu s={s} canReceive={true} canReverse={false} transfer={{
+                        id: r.id, transfer_no: r.transfer_no, qty: r.quantity, purpose: "dgt_warehouse", status: r.status,
+                        dest_warehouse_id: r.receiving_warehouse_id, dest_warehouse_name: r.destination_warehouse,
+                        transport: { dispatchDate: r.dispatch_date },
+                      }} onOpen={(action) => setReceipt({ action, bill: r.bill_no ?? "" })} />
+                    </div>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {receipt && <WarehouseHistoryDialog
+          s={s} action={receipt.action} voucherNo={receipt.bill} write={writeWarehouseReceipt}
+          close={() => setReceipt(null)} onDone={async (message) => {
+            setReceipt(null);
+            setNotice(message);
+            await load();
+          }} />}
         {/* Content Body */}
         {loading ? (
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -537,8 +718,8 @@ export function PurchaseTransitLaneView({
         ) : (
           <>
             {/* Main Table */}
-            <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900">
-              <table className="w-full min-w-[1500px] text-start text-xs" data-testid="lane-table">
+            <div className="hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900">
+              <table className="w-full text-start text-xs" data-testid="lane-table" data-lane-table>
                 <thead className="border-b border-slate-200/80 bg-slate-50 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
                   <tr>
                     <Th className="p-2.5 w-8" />
@@ -564,9 +745,12 @@ export function PurchaseTransitLaneView({
                   {rows.map((r) => {
                     const na = nextAction(r);
                     const rawPayStatus = String(r.payment_status || "pending").toLowerCase();
-                    const isPaid = rawPayStatus.includes("paid") || rawPayStatus.includes("completed");
-                    const isCredit = rawPayStatus.includes("credit");
-                    const isRemaining = rawPayStatus.includes("remaining") || rawPayStatus.includes("partial");
+                    // purchase rows: the badge follows the ledger-verified balance the Transfer rule uses (a Credit bill is not "Paid")
+                    const verified = r.pay_total != null;
+                    const verifiedOpen = verified && Number(r.pay_outstanding) > 0.005;
+                    const isPaid = verified ? !verifiedOpen : rawPayStatus.includes("paid") || rawPayStatus.includes("completed");
+                    const isCredit = verified ? verifiedOpen && String(r.payment_condition ?? "").toLowerCase().includes("credit") : rawPayStatus.includes("credit");
+                    const isRemaining = verified ? verifiedOpen && Number(r.pay_paid) > 0 : rawPayStatus.includes("remaining") || rawPayStatus.includes("partial");
                     const payBadgeTone = isPaid
                       ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300"
                       : isCredit
@@ -595,7 +779,7 @@ export function PurchaseTransitLaneView({
                         data-testid={`lane-row-${r.container_number || r.id}`}
                       >
                         {/* Checkbox */}
-                        <td className="p-2.5">
+                        <td className="p-2.5" data-label={HL("select", "Select")}>
                           <input
                             type="checkbox"
                             checked={selected.has(r.id)}
@@ -607,12 +791,12 @@ export function PurchaseTransitLaneView({
                         </td>
 
                         {/* Bill No. */}
-                        <td className="p-2.5 font-mono font-bold text-blue-700 dark:text-blue-400 text-xs" dir="ltr">
+                        <td data-label={HL("col_bill_no", "Bill No.")} className="p-2.5 font-mono font-bold text-blue-700 dark:text-blue-400 text-xs" dir="ltr">
                           {r.purchase_ref_no || "—"}
                         </td>
 
                         {/* Loading No. & Date */}
-                        <td className="p-2.5" dir="ltr">
+                        <td data-label={HL("col_loading_no_date", "Loading No. & Date")} className="p-2.5" dir="ltr">
                           <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
                             {r.loading_record_no || r.container_number || r.bl_number || "—"}
                           </div>
@@ -622,7 +806,7 @@ export function PurchaseTransitLaneView({
                         </td>
 
                         {/* Source */}
-                        <td className="p-2.5">
+                        <td data-label={HL("col_source", "Source")} className="p-2.5">
                           <span
                             className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                               SOURCE_TONE[r.source_type] || "bg-slate-100 text-slate-700 border-slate-200"
@@ -634,37 +818,37 @@ export function PurchaseTransitLaneView({
 
                         {/* Country (Super Admin only) */}
                         {isSuperAdmin && (
-                          <td className="p-2.5 font-semibold text-slate-800 dark:text-slate-100 text-[11px]" dir="auto">
+                          <td data-label={HL("col_country", "Country")} className="p-2.5 font-semibold text-slate-800 dark:text-slate-100 text-[11px]" dir="auto">
                             {r.country_name || (r.country_iso2 ? r.country_iso2.toUpperCase() : "—")}
                           </td>
                         )}
 
                         {/* Branch (Super Admin & Country Admin only) */}
                         {(isSuperAdmin || isCountryAdmin) && (
-                          <td className="p-2.5 text-slate-600 dark:text-slate-300 text-[11px]" dir="auto">
+                          <td data-label={HL("col_branch", "Branch")} className="p-2.5 text-slate-600 dark:text-slate-300 text-[11px]" dir="auto">
                             {r.branch_name || r.owner_country_branch_name || "—"}
                           </td>
                         )}
 
                         {/* Goods */}
-                        <td className="p-2.5 text-xs" dir="auto">
+                        <td data-label={HL("col_goods", "Goods")} className="p-2.5 text-xs" dir="auto">
                           <span className="font-medium text-slate-700 dark:text-slate-200">{r.goods_name || "—"}</span>
                         </td>
 
                         {/* Loaded Qty */}
-                        <td className="p-2.5 text-end font-mono font-bold text-slate-900 dark:text-white text-xs">
+                        <td data-label={HL("col_qty", "Loaded Qty")} className="p-2.5 text-end font-mono font-bold text-slate-900 dark:text-white text-xs">
                           {Number(r.loaded_quantity || 0).toLocaleString()} <span className="text-[10px] font-normal text-slate-400">{r.unit || ""}</span>
                         </td>
 
                         {/* Gross / Net (KG) */}
-                        <td className="p-2.5 text-end font-mono text-xs whitespace-nowrap">
+                        <td data-label={HL("col_weights", "Gross / Net (KG)")} className="p-2.5 text-end font-mono text-xs whitespace-nowrap">
                           <span className="font-semibold text-slate-800 dark:text-slate-200">{Number(r.gross_weight || 0).toLocaleString()}</span>
                           <span className="text-slate-400 mx-1">/</span>
                           <span className="font-semibold text-slate-800 dark:text-slate-200">{Number(r.net_weight || 0).toLocaleString()}</span>
                         </td>
 
                         {/* Truck / Container No */}
-                        <td className="p-2.5 text-xs font-mono" dir="ltr">
+                        <td data-label={HL("col_truck_container", "Truck / Container No")} className="p-2.5 text-xs font-mono" dir="ltr">
                           <div className="font-bold text-slate-800 dark:text-slate-200">
                             {r.truck_number || r.container_number || r.vehicle_no || "—"}
                           </div>
@@ -674,34 +858,35 @@ export function PurchaseTransitLaneView({
                         </td>
 
                         {/* Driver Details */}
-                        <td className="p-2.5 text-xs" dir="auto">
+                        <td data-label={HL("col_driver", "Driver Details")} className="p-2.5 text-xs" dir="auto">
                           <div className="font-medium text-slate-700 dark:text-slate-200">{r.driver_name || "—"}</div>
                           {r.driver_phone && <div className="font-mono text-[10px] text-slate-400" dir="ltr">{r.driver_phone}</div>}
                         </td>
 
                         {/* Origin → Destination */}
-                        <td className="p-2.5 text-xs" dir="auto">
+                        <td data-label={HL("col_route", "Origin → Destination")} className="p-2.5 text-xs" dir="auto">
                           <div className="font-medium text-slate-700 dark:text-slate-300 max-w-[170px] truncate" title={`${r.origin_text || "—"} → ${r.destination_text || "—"}`}>
                             {r.origin_text || "—"} <span className="text-slate-400">→</span> {r.destination_text || "—"}
                           </div>
                         </td>
 
                         {/* Movement Status */}
-                        <td className="p-2.5 text-center">
+                        <td data-label={HL("col_movement_status", "Movement Status")} className="p-2.5 text-center">
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${STATUS_TONE[r.lane_status] || "bg-slate-100 text-slate-700 border-slate-300"}`}>
                             {stLabel(r.lane_status)}
                           </span>
                         </td>
 
                         {/* Payment Status (READ-ONLY) */}
-                        <td className="p-2.5 text-center">
+                        <td data-label={HL("col_payment_status", "Payment Status")} className="p-2.5 text-center">
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${payBadgeTone}`}>
                             {payLabel}
                           </span>
+                          <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} lang={s.lang} />
                         </td>
 
                         {/* Expense Status */}
-                        <td className="p-2.5 text-center">
+                        <td data-label={HL("col_expense_status", "Expense Status")} className="p-2.5 text-center">
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
                             isTransferredExp
                               ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300"
@@ -712,7 +897,7 @@ export function PurchaseTransitLaneView({
                         </td>
 
                         {/* Actions */}
-                        <td className="p-2.5 text-end">
+                        <td data-label={HL("col_action", "Action")} className="p-2.5 text-end">
                           <div className="flex flex-col items-end gap-1">
                             <Popover open={openActionId === r.id} onOpenChange={(open) => setOpenActionId(open ? r.id : null)}>
                               <PopoverTrigger asChild>
@@ -813,6 +998,9 @@ export function PurchaseTransitLaneView({
                       </span>
                       <span className="col-span-2">
                         {T("col_location", "Location / Assigned")}: <b dir="auto">{r.current_location || ownerLabel(r, T)}</b>
+                      </span>
+                      <span className="col-span-2">
+                        {T("col_payment_status", "Payment Status")}: <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} lang={s.lang} />
                       </span>
                     </div>
 

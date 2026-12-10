@@ -6,6 +6,15 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { localizeCountryName } from "@/lib/i18n/country-names";
 import { cn } from "@/lib/utils";
 import "./purchase-approved.css";
+import { translateValue } from "@/lib/i18n/table-values";
+
+/** Scope strip values: system words (ALL, ALL BRANCHES, Super Admin, SUPER_ADMIN) in the viewer's language; real codes and names stay as saved. */
+function scopeValue(lang: string, value: string | null | undefined): string {
+  const raw = (value ?? "").toString().trim();
+  if (!raw) return "—";
+  if (/^ALL$/i.test(raw)) return translateValue(lang, "All");
+  return translateValue(lang, /^[A-Z]+(_[A-Z]+)+$/.test(raw) ? raw.replace(/_/g, " ") : raw);
+}
 
 /**
  * The owner-approved header for the FIVE Purchase pages (Booking Details, Purchase Payments, Purchase Orders Payment,
@@ -402,11 +411,11 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
               </div>
               {countries.branchScopeInfo ? (
                 <div className="dgt-pa-scope-card">
-                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("countryCode", "Country Code")}:</span><span className="dgt-pa-scope-val">{countries.branchScopeInfo.countryCode || "—"}</span></div>
-                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("branchCode", "Branch Code")}:</span><span className="dgt-pa-scope-val">{countries.branchScopeInfo.branchCode || "—"}</span></div>
+                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("countryCode", "Country Code")}:</span><span className="dgt-pa-scope-val">{scopeValue(s.lang, countries.branchScopeInfo.countryCode)}</span></div>
+                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("branchCode", "Branch Code")}:</span><span className="dgt-pa-scope-val">{scopeValue(s.lang, countries.branchScopeInfo.branchCode)}</span></div>
                   <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("userCode", "User Code")}:</span><span className="dgt-pa-scope-val">{countries.branchScopeInfo.userCode || "—"}</span></div>
-                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("userName", "User Name")}:</span><span className="dgt-pa-scope-val truncate max-w-[130px]" title={countries.branchScopeInfo.userName}>{countries.branchScopeInfo.userName || "—"}</span></div>
-                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("role", "Role")}:</span><span className="dgt-pa-scope-val text-blue-600 dark:text-blue-400 font-bold uppercase">{countries.branchScopeInfo.role || "—"}</span></div>
+                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("userName", "User Name")}:</span><span className="dgt-pa-scope-val truncate max-w-[130px]" title={countries.branchScopeInfo.userName}>{scopeValue(s.lang, countries.branchScopeInfo.userName)}</span></div>
+                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("role", "Role")}:</span><span className="dgt-pa-scope-val text-blue-600 dark:text-blue-400 font-bold uppercase">{scopeValue(s.lang, countries.branchScopeInfo.role)}</span></div>
                 </div>
               ) : (
                 <div className="dgt-pa-rows dgt-pa-scroll">

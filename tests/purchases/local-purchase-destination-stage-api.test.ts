@@ -178,3 +178,15 @@ describe("POST local-purchase destination-stage (loading) with the New Loading E
     expect(over.error).toMatchObject({ status: 422, code: "OVERLOADING" });
   });
 });
+
+
+describe("POST local-purchase destination-stage (warehouse)", () => {
+  it.each([null, "in_progress", "completed"])("never marks a warehouse selection as received (%s)", async (prior) => {
+    install(makePurchase({ shipping_mode: "Transfer Layout", warehouse_transfer_status: prior }));
+    const response = await POST({
+      json: async () => ({ purchaseId: PURCHASE_ID, stage: "warehouse_transfer" }),
+    } as unknown as NextRequest) as any;
+    expect(response.error).toMatchObject({ status: 409, code: "USE_GOODS_TRANSFER_JOURNAL" });
+    expect(mocks.calls.map((call) => call.text).join(" ")).not.toMatch(/update\s+public\.local_purchases|insert into/i);
+  });
+});

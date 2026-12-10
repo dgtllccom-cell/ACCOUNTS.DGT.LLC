@@ -51,6 +51,7 @@ import {
 import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { combineLoadingOverrides, localPurchaseEntryOverride } from "@/lib/reports/trade-documents/loading-documents";
+import { laneReportHref, sendLoadedToJournal } from "@/lib/purchases/lane-client";
 
 type Stage = "warehouse_transfer" | "loading" | "export";
 
@@ -263,6 +264,22 @@ export function LocalPurchaseDestinationQueueView({
 
   const [purchases, setPurchases] = useState<LocalPurchaseDestinationRecord[]>([]);
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
+  const [journalBusy, setJournalBusy] = useState<string | null>(null);
+  const [journalError, setJournalError] = useState("");
+  // After loading: send the bill to the P/S General Transfer Journal, then route it onward from there.
+  const sendToJournal = async (row: LocalPurchaseDestinationRecord) => {
+    setJournalError("");
+    setJournalBusy(row.id);
+    try {
+      const laneIds = await sendLoadedToJournal({ localPurchaseId: row.id });
+      // full navigation: the journal reads its deep link (laneIds / action) from the URL on first render
+      window.location.assign(laneReportHref({ laneIds, action: "transfer", source: "local_purchase" }));
+    } catch (e) {
+      setJournalError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setJournalBusy(null);
+    }
+  };
   // ?billId= deep link (from Transfer & Payment). If that bill belongs to another
   // queue, or is not posted yet, say so instead of showing a silently empty list.
   const searchParams = useSearchParams();
@@ -745,6 +762,9 @@ export function LocalPurchaseDestinationQueueView({
       className="space-y-5 p-4 sm:p-6 text-slate-900 dark:text-slate-100 bg-slate-50/50 dark:bg-slate-950 min-h-screen"
       dir={isRtl ? "rtl" : "ltr"}
     >
+      {journalError && (
+        <div role="alert" data-testid="lp-journal-error" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{journalError}</div>
+      )}
       {linkedBillNotice && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
           <span>
@@ -1403,6 +1423,22 @@ export function LocalPurchaseDestinationQueueView({
                                         <span>{th("TRANSFER GOODS")}</span>
                                       </button>
 
+                                      {/* after loading: into the P/S General Transfer Journal (owner 09-Dec-2026) */}
+                                      <button
+                                        type="button"
+                                        data-testid="lp-send-to-journal"
+                                        disabled={loaded <= 0 || journalBusy === row.id}
+                                        title={loaded <= 0 ? th("ADD LOADING") : undefined}
+                                        onClick={() => {
+                                          setOpenRowMenuId(null);
+                                          void sendToJournal(row);
+                                        }}
+                                        className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-40 cursor-pointer"
+                                      >
+                                        <Send className="h-3.5 w-3.5 text-indigo-600" />
+                                        <span>{tt("plane.send_to_journal", "Transfer to P/S Journal")}</span>
+                                      </button>
+
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -1632,11 +1668,11 @@ export function LocalPurchaseDestinationQueueView({
                               {/* Actions */}
                               <td className="p-2 text-center">
                                 <div className="flex items-center justify-center gap-1.5">
-                                  {!isCompleted && (
+                                  {(!isCompleted || stage === "warehouse_transfer") && (
                                     <Button
                                       size="sm"
                                       disabled={actingId === row.id}
-                                      onClick={() => void markComplete(row.id)}
+                                      onClick={() => stage === "warehouse_transfer" ? router.push(goodsTransferHref(row)) : void markComplete(row.id)}
                                       className="h-6 px-2 text-[11px] font-bold bg-slate-800 hover:bg-slate-900 text-white rounded-md flex items-center gap-1 shadow-xs whitespace-nowrap"
                                     >
                                       {actingId === row.id ? (
@@ -1644,7 +1680,7 @@ export function LocalPurchaseDestinationQueueView({
                                       ) : (
                                         <Send className="h-3 w-3" />
                                       )}
-                                      {th(config.actionLabel.toUpperCase())}
+                                      {stage === "warehouse_transfer" ? th("TRANSFER GOODS") : th(config.actionLabel.toUpperCase())}
                                     </Button>
                                   )}
 
@@ -1786,6 +1822,7 @@ export function LocalPurchaseDestinationQueueView({
           isOpen
           onClose={() => setSelectedRowForVoucher(null)}
           fit="page"
+          fullScreen
           testId="lp-voucher-fullscreen"
           icon={<FileText className="h-4 w-4 text-blue-600" />}
           title={<>{th("VOUCHER DETAILS FOR")}{" "}

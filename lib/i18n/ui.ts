@@ -3937,6 +3937,60 @@ export type UiKey =
   | "bexp.posting_post"
   | "bexp.posting_void"
   | "bexp.posting_locked_super_admin"
+  | "ebl.edit"
+  | "ebl.transfer"
+  | "ebl.transfer_confirm"
+  | "ebl.transferred_ok"
+  | "ebl.no_accounts"
+  | "ebl.reopen"
+  | "ebl.reopen_title"
+  | "ebl.reopen_note"
+  | "ebl.reopen_reason"
+  | "ebl.reopen_confirm"
+  | "ebl.reopen_done"
+  | "ebl.card_src_purchase"
+  | "ebl.card_src_sales"
+  | "ebl.card_src_other"
+  | "ebl.card_new_bill"
+  | "ebl.src_bill_no"
+  | "ebl.src_manual"
+  | "ebl.src_date"
+  | "ebl.src_party"
+  | "ebl.src_goods"
+  | "ebl.src_amount"
+  | "ebl.src_branch"
+  | "ebl.src_country"
+  | "ebl.expense_bill_no"
+  | "ebl.bill_no_on_save"
+  | "ebl.debit_purchase"
+  | "ebl.debit_sales"
+  | "ebl.credit_hint"
+  | "ebl.no_account"
+  | "ebl.title"
+  | "ebl.kind"
+  | "ebl.kind_customs"
+  | "ebl.kind_clearing_agent"
+  | "ebl.kind_truck"
+  | "ebl.kind_shipping_line"
+  | "ebl.kind_other"
+  | "ebl.linked_bill"
+  | "ebl.debit_auto"
+  | "ebl.close"
+  | "ebl.credit_required"
+  | "ebl.new_bill"
+  | "ebl.choose_kind"
+  | "ebl.continue"
+  | "ebl.linked_bills"
+  | "ebl.no_bills"
+  | "ebl.col_bill_no"
+  | "ebl.col_type"
+  | "ebl.col_amount"
+  | "ebl.col_status"
+  | "ebl.status_open"
+  | "ebl.status_transferred"
+  | "ebl.open_print"
+  | "ebl.total_expenses"
+  | "ebl.legacy_add"
   | "bexp.posting_title"
   | "bexp.posting_intro"
   | "bexp.posting_expense_account"
@@ -4363,6 +4417,7 @@ export type UiKey =
   | "setmenu.filter_settings_ph"
   | "iab.title"
   | "iab.auto_dl_ready"
+  | "iab.install_title"
   | "iab.subtitle"
   | "iab.download_now"
   | "iab.ios_title"
@@ -5790,6 +5845,8 @@ export type UiKey =
   | "lpdest.confirm_loading"
   | "lpdest.confirm_export"
   | "so.not_found"
+  | "so.delete_blocked_linked"
+  | "lp.delete_blocked_linked"
   | "so.already_transferred_readonly"
   | "so.bill_number_immutable"
   | "so.bill_scope_immutable"
@@ -9155,6 +9212,7 @@ export type UiKey =
   | "tdoc.t_purchase_invoice" | "tdoc.t_sales_invoice" | "tdoc.t_tax_invoice" | "tdoc.t_purchase_order"
   | "tdoc.t_bl_receipt" | "tdoc.t_truck_receipt" | "tdoc.t_bilty" | "tdoc.t_loading_slip"
   | "ldoc.invoice" | "ldoc.menu" | "ldoc.help"
+  | "plr.row_actions"
   | "tdoc.sec_contract_goods" | "tdoc.sign_seller" | "tdoc.sign_buyer" | "tdoc.contract_terms"
   | "rvp.company_copy" | "rvp.customer_copy" | "rvp.title_receipt" | "rvp.title_payment" | "rvp.title_expense" | "rvp.title_exchange" | "rvp.receipt_no" | "rvp.date" | "rvp.party_details" | "rvp.paid_to" | "rvp.received_from" | "rvp.account_code" | "rvp.account_title" | "rvp.contact" | "rvp.emirates_id" | "rvp.trade_license" | "rvp.reference" | "rvp.payment_method" | "rvp.cash" | "rvp.cheque" | "rvp.bank_transfer" | "rvp.cheque_no" | "rvp.bank_branch" | "rvp.amount" | "rvp.amount_words" | "rvp.remarks" | "rvp.account_details" | "rvp.side" | "rvp.dr" | "rvp.cr" | "rvp.narration" | "rvp.prepared_by" | "rvp.checked_by" | "rvp.authorized_by" | "rvp.website" | "rvp.print_voucher" | "rvp.save_pdf" | "rvp.close" | "rvp.cut_here"
   | "uae.trn" | "uae.ms" | "uae.address" | "uae.place_of_supply" | "uae.reference_no" | "uae.ship_mode" | "uae.transport" | "uae.import_export" | "uae.import" | "uae.export" | "uae.awb" | "uae.loading_country" | "uae.receiving_country" | "uae.sr" | "uae.product_service" | "uae.hs_code" | "uae.qty" | "uae.rate" | "uae.taxable_value" | "uae.vat_pct" | "uae.vat_amount" | "uae.total_col" | "uae.total_qty" | "uae.terms" | "uae.due_date" | "uae.authorised_signatory" | "uae.summary_taxable" | "uae.add_vat" | "uae.total_tax" | "uae.total_after_tax" | "uae.tagline" | "uae.only" | "uae.local_sale" | "expbill.title" | "expbill.pricing_basis" | "expbill.item_vat_note" | "expbill.other_details" | "expbill.bank_details" | "expbill.beneficiary_name" | "expbill.terms_1" | "expbill.terms_2"
@@ -12066,6 +12124,37 @@ export type UiKey =
   | "plane.ev_expense_cancelled"
   | "plane.src_sales_booking"
   | "plane.src_local_sales"
+  | "plane.send_to_journal"
+  | "plane.card_in_journal"
+  | "plane.card_awaiting"
+  | "plane.card_transferred"
+  | "plane.card_qty"
+  | "plane.card_completed"
+  | "plane.card_note"
+  | "plane.pay_total"
+  | "plane.pay_paid"
+  | "plane.pay_balance"
+  | "plane.pay_advance"
+  | "plane.pay_load_value"
+  | "plane.act_view"
+  | "plane.col_action"
+  | "plane.col_branch"
+  | "plane.col_country"
+  | "plane.col_expense_status"
+  | "plane.col_loading_date"
+  | "plane.col_loading_no_date"
+  | "plane.col_movement_status"
+  | "plane.col_payment_status"
+  | "plane.col_source"
+  | "plane.col_truck_container"
+  | "plane.col_truck_no"
+  | "plane.col_weights"
+  | "plane.st_credit"
+  | "plane.st_paid"
+  | "plane.st_pending"
+  | "plane.st_remaining"
+  | "plane.st_transferred"
+  | "plane.title_journal"
   | "plane.col_bill_no"
   | "plane.col_bill_type"
   | "plane.col_party"
@@ -22312,6 +22401,8 @@ const en: Dict = {
   "lpdest.confirm_loading": "Confirm this bill has been loaded onto the truck?",
   "lpdest.confirm_export": "Confirm this bill has been handed over to the Export/Shipping module?",
   "so.not_found": "Sales order not found",
+  "so.delete_blocked_linked": "This Sales Booking has linked ledger, payment, loading or transfer records and cannot be deleted. Cancel it with a reversal instead.",
+  "lp.delete_blocked_linked": "This Local Purchase is posted or has linked payments, lots, loading or transfers and cannot be deleted. Cancel it with a reversal instead.",
   "so.already_transferred_readonly": "This Sales Order has already been transferred and is read-only.",
   "so.bill_number_immutable": "The original sales booking number cannot be changed.",
   "so.bill_scope_immutable": "The issuing country and branches cannot be changed on an existing sales booking.",
@@ -28681,6 +28772,7 @@ const en: Dict = {
   "ldoc.invoice": "Invoice",
   "ldoc.menu": "Loading Documents",
   "ldoc.help": "Printed for this loading only, with the template chosen in Invoice Templates.",
+  "plr.row_actions": "Loading actions",
   "tdoc.t_proforma_invoice": "Proforma Invoice",
   "tdoc.brand_fallback": "Digital Dock ERP",
   "tdoc.scope_local": "Local",
@@ -34082,6 +34174,60 @@ const en: Dict = {
 
   "bexp.posting_void": "Void posting",
   "bexp.posting_locked_super_admin": "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.",
+  "ebl.edit": "Edit",
+  "ebl.transfer": "Transfer to Journal",
+  "ebl.transfer_confirm": "Post this bill to the journal? Debit: the linked bill's account. Credit: the account chosen on the bill. It is locked afterwards.",
+  "ebl.transferred_ok": "Bill transferred to the journal.",
+  "ebl.no_accounts": "Open the bill, choose the credit account and save it first.",
+  "ebl.reopen": "Reopen",
+  "ebl.reopen_title": "Reopen transferred bill (Super Admin)",
+  "ebl.reopen_note": "The original journal entry is not deleted. A reversal entry is posted, and the reason, user, date and time are saved. Afterwards the bill can be corrected and transferred again.",
+  "ebl.reopen_reason": "Reason for reopening (required)",
+  "ebl.reopen_confirm": "Reverse and reopen",
+  "ebl.reopen_done": "Reversal posted. The bill is open for correction.",
+  "ebl.card_src_purchase": "1. Purchase Bill",
+  "ebl.card_src_sales": "1. Sales Bill",
+  "ebl.card_src_other": "1. Source Bill",
+  "ebl.card_new_bill": "2. New Expense Bill",
+  "ebl.src_bill_no": "Bill No.",
+  "ebl.src_manual": "Manual Bill / Contract",
+  "ebl.src_date": "Bill date",
+  "ebl.src_party": "Party / Account",
+  "ebl.src_goods": "Goods / Details",
+  "ebl.src_amount": "Original bill amount",
+  "ebl.src_branch": "Branch",
+  "ebl.src_country": "Country",
+  "ebl.expense_bill_no": "Expense bill no.",
+  "ebl.bill_no_on_save": "Assigned automatically when saved",
+  "ebl.debit_purchase": "Debit: the purchase account of this bill (the account that took the goods). It cannot be changed.",
+  "ebl.debit_sales": "Debit: the sales account of this bill (the account that made the sale). It cannot be changed.",
+  "ebl.credit_hint": "Credit: the cash / bank account the expense is paid from.",
+  "ebl.no_account": "This bill has no account to debit yet — set the bill's account first.",
+  "ebl.title": "Expenses Bill",
+  "ebl.kind": "Expense for",
+  "ebl.kind_customs": "Customs",
+  "ebl.kind_clearing_agent": "Clearing Agent",
+  "ebl.kind_truck": "Truck",
+  "ebl.kind_shipping_line": "Shipping Line",
+  "ebl.kind_other": "Other",
+  "ebl.linked_bill": "Linked bill",
+  "ebl.debit_auto": "Debit account is taken from the linked bill and cannot be changed.",
+  "ebl.close": "Back to bill",
+  "ebl.credit_required": "Choose the credit (cash / bank) account.",
+  "ebl.new_bill": "New Expense Bill",
+  "ebl.choose_kind": "What is this expense for?",
+  "ebl.continue": "Continue",
+  "ebl.linked_bills": "Expense bills",
+  "ebl.no_bills": "No expense bills yet. Click “New Expense Bill”.",
+  "ebl.col_bill_no": "Bill No.",
+  "ebl.col_type": "Type",
+  "ebl.col_amount": "Amount",
+  "ebl.col_status": "Status",
+  "ebl.status_open": "Not transferred",
+  "ebl.status_transferred": "Transferred",
+  "ebl.open_print": "Open / Print",
+  "ebl.total_expenses": "Total expenses",
+  "ebl.legacy_add": "Add a single quick line instead",
 
 
   "bexp.posting_title": "Post Expense to Accounts",
@@ -34936,6 +35082,7 @@ const en: Dict = {
   "iab.title": "Install Digital Dock ERP Mobile & Desktop App",
 
   "iab.auto_dl_ready": "Automatic Download Ready",
+  "iab.install_title": "Install Damaan Business Group App (DGT ERP)",
 
   "iab.subtitle": "Click below to automatically download the app installer directly into your computer for 1-click desktop access.",
 
@@ -39587,9 +39734,9 @@ const en: Dict = {
   "plane.act_mark": "Mark",
   "plane.done_status": "Status updated.",
   "plane.title": "Purchase Transit & Lane",
-  "plane.subtitle": "Every loaded container, from loading to final disposition — for Purchase Booking and Local Purchase.",
+  "plane.subtitle": "Every loaded container, from loading to final disposition — for Purchase Booking, Local Purchase, Sales Booking and Local Sales.",
   "plane.source": "Source",
-  "plane.src_all": "Purchase Booking & Local Purchase",
+  "plane.src_all": "All 4 bill types",
   "plane.src_booking": "Purchase Booking",
   "plane.src_local": "Local Purchase",
   "plane.refresh": "Refresh",
@@ -39714,6 +39861,37 @@ const en: Dict = {
   "plane.ev_expense_cancelled": "Expense cancelled",
   "plane.src_sales_booking": "Sales Booking",
   "plane.src_local_sales": "Local Sales",
+  "plane.send_to_journal": "Transfer to P/S Journal",
+  "plane.card_in_journal": "Loads in journal",
+  "plane.card_awaiting": "Awaiting onward transfer",
+  "plane.card_transferred": "Transferred onward",
+  "plane.card_qty": "Quantity",
+  "plane.card_completed": "Completed",
+  "plane.card_note": "Real totals of the loads listed below",
+  "plane.pay_total": "Total",
+  "plane.pay_paid": "Paid",
+  "plane.pay_balance": "Balance",
+  "plane.pay_advance": "Advance",
+  "plane.pay_load_value": "Loaded value",
+  "plane.act_view": "View",
+  "plane.col_action": "Action",
+  "plane.col_branch": "Branch",
+  "plane.col_country": "Country",
+  "plane.col_expense_status": "Expense Status",
+  "plane.col_loading_date": "Loading Date",
+  "plane.col_loading_no_date": "Loading No. & Date",
+  "plane.col_movement_status": "Movement Status",
+  "plane.col_payment_status": "Payment Status",
+  "plane.col_source": "Source",
+  "plane.col_truck_container": "Truck / Container No",
+  "plane.col_truck_no": "Truck No.",
+  "plane.col_weights": "Gross / Net (KG)",
+  "plane.st_credit": "Credit",
+  "plane.st_paid": "Paid",
+  "plane.st_pending": "Pending",
+  "plane.st_remaining": "Remaining",
+  "plane.st_transferred": "Transferred",
+  "plane.title_journal": "P/S General Transfer Journal",
   "plane.col_bill_no": "Bill No. / Ref",
   "plane.col_bill_type": "Bill Type",
   "plane.col_party": "Party (Supplier/Customer)",
@@ -52024,6 +52202,8 @@ const ur: Dict = {
   "lpdest.confirm_loading": "کیا آپ تصدیق کرتے ہیں کہ اس بل کا مال ٹرک پر لوڈ ہو چکا ہے؟",
   "lpdest.confirm_export": "کیا آپ تصدیق کرتے ہیں کہ یہ بل برآمد/شپنگ ماڈیول کے حوالے کر دیا گیا ہے؟",
   "so.not_found": "سیلز آرڈر نہیں ملا",
+  "so.delete_blocked_linked": "اس سیلز بکنگ کے ساتھ لیجر، ادائیگی، لوڈنگ یا ٹرانسفر کے ریکارڈ جڑے ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔ اسے ریورسل کے ذریعے منسوخ کریں۔",
+  "lp.delete_blocked_linked": "یہ لوکل پرچیز پوسٹ ہو چکی ہے یا اس کے ساتھ ادائیگیاں، لاٹس، لوڈنگ یا ٹرانسفر جڑے ہیں، اس لیے حذف نہیں ہو سکتی۔ ریورسل کے ذریعے منسوخ کریں۔",
   "so.already_transferred_readonly": "یہ سیلز آرڈر پہلے ہی منتقل ہو چکا ہے اور صرف پڑھنے کے لیے ہے۔",
   "so.bill_number_immutable": "اصل سیلز بکنگ نمبر تبدیل نہیں کیا جا سکتا۔",
   "so.bill_scope_immutable": "موجودہ سیلز بکنگ کا جاری کرنے والا ملک اور برانچ تبدیل نہیں کی جا سکتی۔",
@@ -58202,6 +58382,7 @@ const ur: Dict = {
   "ldoc.invoice": "انوائس",
   "ldoc.menu": "لوڈنگ کے کاغذات",
   "ldoc.help": "صرف اسی لوڈنگ کے لیے، Invoice Templates میں چنے گئے ٹیمپلیٹ سے پرنٹ ہوتا ہے۔",
+  "plr.row_actions": "لوڈنگ کے اختیارات",
   "tdoc.t_proforma_invoice": "پروفارما انوائس",
   "tdoc.brand_fallback": "ڈیجیٹل ڈاک ERP",
   "tdoc.scope_local": "مقامی",
@@ -63283,6 +63464,60 @@ const ur: Dict = {
 
   "bexp.posting_void": "پوسٹنگ منسوخ کریں",
   "bexp.posting_locked_super_admin": "مقفل۔ منتقل شدہ بل کو صرف سپر ایڈمن دوبارہ کھول، ایڈٹ یا حذف کر سکتا ہے۔",
+  "ebl.edit": "ایڈٹ",
+  "ebl.transfer": "جرنل میں منتقل کریں",
+  "ebl.transfer_confirm": "یہ بل جرنل میں پوسٹ کریں؟ ڈیبٹ: لنک شدہ بل کا اکاؤنٹ۔ کریڈٹ: بل پر منتخب اکاؤنٹ۔ اس کے بعد بل مقفل ہو جائے گا۔",
+  "ebl.transferred_ok": "بل جرنل میں منتقل ہو گیا۔",
+  "ebl.no_accounts": "پہلے بل کھول کر کریڈٹ اکاؤنٹ چنیں اور محفوظ کریں۔",
+  "ebl.reopen": "دوبارہ کھولیں",
+  "ebl.reopen_title": "منتقل شدہ بل دوبارہ کھولیں (سپر ایڈمن)",
+  "ebl.reopen_note": "اصل جرنل انٹری حذف نہیں ہوتی۔ ریورسل انٹری پوسٹ ہوتی ہے اور وجہ، یوزر، تاریخ اور وقت محفوظ ہوتے ہیں۔ اس کے بعد بل درست کر کے دوبارہ منتقل ہو سکتا ہے۔",
+  "ebl.reopen_reason": "دوبارہ کھولنے کی وجہ (لازمی)",
+  "ebl.reopen_confirm": "ریورس کریں اور کھولیں",
+  "ebl.reopen_done": "ریورسل پوسٹ ہو گیا۔ بل درستگی کے لیے کھلا ہے۔",
+  "ebl.card_src_purchase": "1. پرچیز بل",
+  "ebl.card_src_sales": "1. سیلز بل",
+  "ebl.card_src_other": "1. اصل بل",
+  "ebl.card_new_bill": "2. نیا ایکسپنس بل",
+  "ebl.src_bill_no": "بل نمبر",
+  "ebl.src_manual": "دستی بل / کنٹریکٹ",
+  "ebl.src_date": "بل کی تاریخ",
+  "ebl.src_party": "پارٹی / اکاؤنٹ",
+  "ebl.src_goods": "مال / تفصیل",
+  "ebl.src_amount": "اصل بل کی رقم",
+  "ebl.src_branch": "برانچ",
+  "ebl.src_country": "ملک",
+  "ebl.expense_bill_no": "ایکسپنس بل نمبر",
+  "ebl.bill_no_on_save": "محفوظ کرتے ہی خود بنتا ہے",
+  "ebl.debit_purchase": "ڈیبٹ: اس بل کا پرچیز اکاؤنٹ (جس نے مال لیا)۔ بدلا نہیں جا سکتا۔",
+  "ebl.debit_sales": "ڈیبٹ: اس بل کا سیلز اکاؤنٹ (جس نے سیل کیا)۔ بدلا نہیں جا سکتا۔",
+  "ebl.credit_hint": "کریڈٹ: وہ کیش / بینک اکاؤنٹ جس سے خرچہ ادا ہوگا۔",
+  "ebl.no_account": "اس بل کا ڈیبٹ اکاؤنٹ ابھی طے نہیں — پہلے بل کا اکاؤنٹ طے کریں۔",
+  "ebl.title": "ایکسپنسز بل",
+  "ebl.kind": "خرچہ کس کا",
+  "ebl.kind_customs": "کسٹم",
+  "ebl.kind_clearing_agent": "کلیئرنگ ایجنٹ",
+  "ebl.kind_truck": "ٹرک",
+  "ebl.kind_shipping_line": "شپنگ لائن",
+  "ebl.kind_other": "دیگر",
+  "ebl.linked_bill": "منسلک بل",
+  "ebl.debit_auto": "ڈیبٹ اکاؤنٹ منسلک بل سے خود لیا جاتا ہے اور بدلا نہیں جا سکتا۔",
+  "ebl.close": "بل پر واپس",
+  "ebl.credit_required": "کریڈٹ (کیش / بینک) اکاؤنٹ منتخب کریں۔",
+  "ebl.new_bill": "نیا ایکسپنس بل",
+  "ebl.choose_kind": "یہ خرچہ کس چیز کا ہے؟",
+  "ebl.continue": "جاری رکھیں",
+  "ebl.linked_bills": "ایکسپنس بل",
+  "ebl.no_bills": "ابھی کوئی ایکسپنس بل نہیں۔ “نیا ایکسپنس بل” دبائیں۔",
+  "ebl.col_bill_no": "بل نمبر",
+  "ebl.col_type": "قسم",
+  "ebl.col_amount": "رقم",
+  "ebl.col_status": "حالت",
+  "ebl.status_open": "منتقل نہیں ہوا",
+  "ebl.status_transferred": "منتقل شدہ",
+  "ebl.open_print": "کھولیں / پرنٹ",
+  "ebl.total_expenses": "کل اخراجات",
+  "ebl.legacy_add": "صرف ایک سطر فوری شامل کریں",
 
 
   "bexp.posting_title": "اخراجات اکاؤنٹس میں پوسٹ کریں",
@@ -64137,6 +64372,7 @@ const ur: Dict = {
   "iab.title": "ڈیجیٹل ڈاک ERP موبائل اور ڈیسک ٹاپ ایپ انسٹال کریں",
 
   "iab.auto_dl_ready": "خودکار ڈاؤن لوڈ تیار",
+  "iab.install_title": "دامان بزنس گروپ ایپ انسٹال کریں (DGT ERP)",
 
   "iab.subtitle": "1-کلک ڈیسک ٹاپ رسائی کے لیے ایپ انسٹالر براہ راست اپنے کمپیوٹر میں خودکار طور پر ڈاؤن لوڈ کرنے کے لیے نیچے کلک کریں۔",
 
@@ -69006,9 +69242,9 @@ const ur: Dict = {
   "plane.act_mark": "نشان زد کریں",
   "plane.done_status": "حالت اپ ڈیٹ ہو گئی۔",
   "plane.title": "خریداری ٹرانزٹ اور لین",
-  "plane.subtitle": "لوڈنگ سے حتمی تصرف تک ہر لوڈ شدہ کنٹینر — خریداری بکنگ اور مقامی خریداری دونوں کے لیے۔",
+  "plane.subtitle": "لوڈنگ سے حتمی تصرف تک ہر لوڈ شدہ کنٹینر — خریداری بکنگ، مقامی خریداری، سیلز بکنگ اور لوکل سیلز کے لیے۔",
   "plane.source": "ماخذ",
-  "plane.src_all": "خریداری بکنگ اور مقامی خریداری",
+  "plane.src_all": "تمام 4 بل اقسام",
   "plane.src_booking": "خریداری بکنگ",
   "plane.src_local": "مقامی خریداری",
   "plane.refresh": "تازہ کریں",
@@ -69133,6 +69369,37 @@ const ur: Dict = {
   "plane.ev_expense_cancelled": "خرچ منسوخ",
   "plane.src_sales_booking": "سیلز بکنگ",
   "plane.src_local_sales": "لوکل سیلز",
+  "plane.send_to_journal": "پی/ایس جرنل میں منتقل کریں",
+  "plane.card_in_journal": "جرنل میں لوڈز",
+  "plane.card_awaiting": "آگے منتقلی کے منتظر",
+  "plane.card_transferred": "آگے منتقل شدہ",
+  "plane.card_qty": "مقدار",
+  "plane.card_completed": "مکمل",
+  "plane.card_note": "نیچے دیے گئے لوڈز کے اصل مجموعے",
+  "plane.pay_total": "کل",
+  "plane.pay_paid": "ادا شدہ",
+  "plane.pay_balance": "بقایا",
+  "plane.pay_advance": "ایڈوانس",
+  "plane.pay_load_value": "لوڈ شدہ مال کی مالیت",
+  "plane.act_view": "دیکھیں",
+  "plane.col_action": "کارروائی",
+  "plane.col_branch": "برانچ",
+  "plane.col_country": "ملک",
+  "plane.col_expense_status": "اخراجات کی حالت",
+  "plane.col_loading_date": "لوڈنگ کی تاریخ",
+  "plane.col_loading_no_date": "لوڈنگ نمبر اور تاریخ",
+  "plane.col_movement_status": "نقل و حرکت کی حالت",
+  "plane.col_payment_status": "ادائیگی کی حیثیت",
+  "plane.col_source": "ذریعہ",
+  "plane.col_truck_container": "ٹرک / کنٹینر نمبر",
+  "plane.col_truck_no": "ٹرک نمبر",
+  "plane.col_weights": "مجموعی / خالص (کلو)",
+  "plane.st_credit": "کریڈٹ",
+  "plane.st_paid": "ادا شدہ",
+  "plane.st_pending": "زیر التوا",
+  "plane.st_remaining": "بقایا",
+  "plane.st_transferred": "منتقل شدہ",
+  "plane.title_journal": "خرید/فروخت جنرل ٹرانسفر جرنل",
   "plane.col_bill_no": "بل نمبر / حوالہ",
   "plane.col_bill_type": "بل کی قسم",
   "plane.col_party": "پارٹی (سپلائر / کسٹمر)",
@@ -81592,6 +81859,8 @@ const ar: Dict = {
   "lpdest.confirm_loading": "هل تؤكد أن هذه الفاتورة قد حُمّلت على الشاحنة؟",
   "lpdest.confirm_export": "هل تؤكد تسليم هذه الفاتورة إلى وحدة التصدير/الشحن؟",
   "so.not_found": "أمر البيع غير موجود",
+  "so.delete_blocked_linked": "يحتوي حجز المبيعات هذا على سجلات دفتر أستاذ أو دفعات أو تحميل أو تحويل مرتبطة به ولا يمكن حذفه. ألغِه بقيد عكسي بدلاً من ذلك.",
+  "lp.delete_blocked_linked": "تم ترحيل هذا الشراء المحلي أو ترتبط به دفعات أو دفعات بضائع أو تحميل أو تحويلات، ولا يمكن حذفه. ألغِه بقيد عكسي بدلاً من ذلك.",
   "so.already_transferred_readonly": "تم بالفعل ترحيل أمر البيع هذا وهو للقراءة فقط.",
   "so.bill_number_immutable": "لا يمكن تغيير رقم حجز المبيعات الأصلي.",
   "so.bill_scope_immutable": "لا يمكن تغيير البلد والفروع المصدِرة لحجز مبيعات موجود.",
@@ -87786,6 +88055,7 @@ const ar: Dict = {
   "ldoc.invoice": "فاتورة",
   "ldoc.menu": "مستندات التحميل",
   "ldoc.help": "يُطبع لهذا التحميل فقط، بالقالب المختار في قوالب الفواتير.",
+  "plr.row_actions": "إجراءات التحميل",
   "tdoc.t_proforma_invoice": "فاتورة مبدئية",
   "tdoc.brand_fallback": "ديجيتال دوك ERP",
   "tdoc.scope_local": "محلي",
@@ -92867,6 +93137,60 @@ const ar: Dict = {
 
   "bexp.posting_void": "إلغاء الترحيل",
   "bexp.posting_locked_super_admin": "مقفل. يمكن لمدير النظام الأعلى فقط إعادة فتح الفاتورة المحوّلة أو تعديلها أو حذفها.",
+  "ebl.edit": "تعديل",
+  "ebl.transfer": "تحويل إلى اليومية",
+  "ebl.transfer_confirm": "ترحيل هذه الفاتورة إلى اليومية؟ مدين: حساب الفاتورة المرتبطة. دائن: الحساب المختار في الفاتورة. ستُقفل بعد ذلك.",
+  "ebl.transferred_ok": "تم ترحيل الفاتورة إلى اليومية.",
+  "ebl.no_accounts": "افتح الفاتورة واختر حساب الدائن واحفظها أولاً.",
+  "ebl.reopen": "إعادة فتح",
+  "ebl.reopen_title": "إعادة فتح فاتورة محوّلة (المدير الأعلى)",
+  "ebl.reopen_note": "لا يُحذف القيد الأصلي. يُرحَّل قيد عكسي ويُحفظ السبب والمستخدم والتاريخ والوقت. بعدها يمكن تصحيح الفاتورة وتحويلها مرة أخرى.",
+  "ebl.reopen_reason": "سبب إعادة الفتح (مطلوب)",
+  "ebl.reopen_confirm": "عكس وإعادة الفتح",
+  "ebl.reopen_done": "تم ترحيل القيد العكسي. الفاتورة مفتوحة للتصحيح.",
+  "ebl.card_src_purchase": "1. فاتورة الشراء",
+  "ebl.card_src_sales": "1. فاتورة البيع",
+  "ebl.card_src_other": "1. الفاتورة الأصلية",
+  "ebl.card_new_bill": "2. فاتورة مصروفات جديدة",
+  "ebl.src_bill_no": "رقم الفاتورة",
+  "ebl.src_manual": "فاتورة يدوية / عقد",
+  "ebl.src_date": "تاريخ الفاتورة",
+  "ebl.src_party": "الطرف / الحساب",
+  "ebl.src_goods": "البضاعة / التفاصيل",
+  "ebl.src_amount": "مبلغ الفاتورة الأصلي",
+  "ebl.src_branch": "الفرع",
+  "ebl.src_country": "الدولة",
+  "ebl.expense_bill_no": "رقم فاتورة المصروفات",
+  "ebl.bill_no_on_save": "يُعيَّن تلقائياً عند الحفظ",
+  "ebl.debit_purchase": "مدين: حساب الشراء لهذه الفاتورة (الحساب الذي استلم البضاعة). لا يمكن تغييره.",
+  "ebl.debit_sales": "مدين: حساب البيع لهذه الفاتورة (الحساب الذي نفّذ البيع). لا يمكن تغييره.",
+  "ebl.credit_hint": "دائن: حساب النقد / البنك الذي يُدفع منه المصروف.",
+  "ebl.no_account": "لا يوجد حساب مدين لهذه الفاتورة بعد — حدّد حساب الفاتورة أولاً.",
+  "ebl.title": "فاتورة المصروفات",
+  "ebl.kind": "المصروف لـ",
+  "ebl.kind_customs": "الجمارك",
+  "ebl.kind_clearing_agent": "المخلّص الجمركي",
+  "ebl.kind_truck": "الشاحنة",
+  "ebl.kind_shipping_line": "خط الشحن",
+  "ebl.kind_other": "أخرى",
+  "ebl.linked_bill": "الفاتورة المرتبطة",
+  "ebl.debit_auto": "يُؤخذ حساب المدين من الفاتورة المرتبطة ولا يمكن تغييره.",
+  "ebl.close": "العودة إلى الفاتورة",
+  "ebl.credit_required": "اختر حساب الدائن (نقد / بنك).",
+  "ebl.new_bill": "فاتورة مصروفات جديدة",
+  "ebl.choose_kind": "لأي غرض هذا المصروف؟",
+  "ebl.continue": "متابعة",
+  "ebl.linked_bills": "فواتير المصروفات",
+  "ebl.no_bills": "لا توجد فواتير مصروفات بعد. اضغط «فاتورة مصروفات جديدة».",
+  "ebl.col_bill_no": "رقم الفاتورة",
+  "ebl.col_type": "النوع",
+  "ebl.col_amount": "المبلغ",
+  "ebl.col_status": "الحالة",
+  "ebl.status_open": "غير محوّل",
+  "ebl.status_transferred": "محوّل",
+  "ebl.open_print": "فتح / طباعة",
+  "ebl.total_expenses": "إجمالي المصروفات",
+  "ebl.legacy_add": "إضافة سطر واحد سريع",
 
 
   "bexp.posting_title": "ترحيل المصروف إلى الحسابات",
@@ -93721,6 +94045,7 @@ const ar: Dict = {
   "iab.title": "ثبّت تطبيق ديجيتال دوك ERP للجوال وسطح المكتب",
 
   "iab.auto_dl_ready": "التنزيل التلقائي جاهز",
+  "iab.install_title": "تثبيت تطبيق مجموعة دامان للأعمال (DGT ERP)",
 
   "iab.subtitle": "انقر أدناه لتنزيل مثبّت التطبيق تلقائيًا مباشرةً إلى حاسوبك للوصول بنقرة واحدة من سطح المكتب.",
 
@@ -98641,9 +98966,9 @@ const ar: Dict = {
   "plane.act_mark": "تحديد",
   "plane.done_status": "تم تحديث الحالة.",
   "plane.title": "عبور المشتريات والمسار",
-  "plane.subtitle": "كل حاوية محمّلة، من التحميل حتى التصرف النهائي — لحجز المشتريات والمشتريات المحلية.",
+  "plane.subtitle": "كل حاوية محمّلة، من التحميل حتى التصرف النهائي — لحجز المشتريات والمشتريات المحلية وحجز المبيعات والمبيعات المحلية.",
   "plane.source": "المصدر",
-  "plane.src_all": "حجز المشتريات والمشتريات المحلية",
+  "plane.src_all": "جميع أنواع الفواتير الأربعة",
   "plane.src_booking": "حجز المشتريات",
   "plane.src_local": "المشتريات المحلية",
   "plane.refresh": "تحديث",
@@ -98768,6 +99093,37 @@ const ar: Dict = {
   "plane.ev_expense_cancelled": "أُلغي المصروف",
   "plane.src_sales_booking": "حجز المبيعات",
   "plane.src_local_sales": "مبيعات محلية",
+  "plane.send_to_journal": "تحويل إلى دفتر المشتريات/المبيعات",
+  "plane.card_in_journal": "الشحنات في الدفتر",
+  "plane.card_awaiting": "بانتظار التحويل التالي",
+  "plane.card_transferred": "تم تحويلها",
+  "plane.card_qty": "الكمية",
+  "plane.card_completed": "مكتمل",
+  "plane.card_note": "المجاميع الفعلية للشحنات المدرجة أدناه",
+  "plane.pay_total": "الإجمالي",
+  "plane.pay_paid": "المدفوع",
+  "plane.pay_balance": "الرصيد",
+  "plane.pay_advance": "الدفعة المقدمة",
+  "plane.pay_load_value": "قيمة البضاعة المحملة",
+  "plane.act_view": "عرض",
+  "plane.col_action": "إجراء",
+  "plane.col_branch": "الفرع",
+  "plane.col_country": "الدولة",
+  "plane.col_expense_status": "حالة المصروفات",
+  "plane.col_loading_date": "تاريخ التحميل",
+  "plane.col_loading_no_date": "رقم وتاريخ التحميل",
+  "plane.col_movement_status": "حالة الحركة",
+  "plane.col_payment_status": "حالة الدفع",
+  "plane.col_source": "المصدر",
+  "plane.col_truck_container": "رقم الشاحنة / الحاوية",
+  "plane.col_truck_no": "رقم الشاحنة",
+  "plane.col_weights": "الإجمالي / الصافي (كغ)",
+  "plane.st_credit": "آجل",
+  "plane.st_paid": "مدفوع",
+  "plane.st_pending": "معلق",
+  "plane.st_remaining": "متبقٍ",
+  "plane.st_transferred": "تم التحويل",
+  "plane.title_journal": "دفتر التحويل العام للمشتريات/المبيعات",
   "plane.col_bill_no": "رقم الفاتورة / المرجع",
   "plane.col_bill_type": "نوع الفاتورة",
   "plane.col_party": "الطرف (المورد / العميل)",
@@ -111150,6 +111506,8 @@ const fa: Dict = {
   "lpdest.confirm_loading": "آیا تأیید می‌کنید که این صورتحساب روی کامیون بارگیری شده است؟",
   "lpdest.confirm_export": "آیا تأیید می‌کنید که این صورتحساب به واحد صادرات/حمل‌ونقل تحویل داده شده است؟",
   "so.not_found": "سفارش فروش یافت نشد",
+  "so.delete_blocked_linked": "این رزرو فروش دارای سوابق دفتر کل، پرداخت، بارگیری یا انتقال مرتبط است و حذف نمی‌شود. به‌جای آن با ثبت برگشت لغو کنید.",
+  "lp.delete_blocked_linked": "این خرید محلی ثبت شده یا دارای پرداخت، لات، بارگیری یا انتقال مرتبط است و حذف نمی‌شود. به‌جای آن با ثبت برگشت لغو کنید.",
   "so.already_transferred_readonly": "این سفارش فروش قبلاً انتقال یافته و فقط قابل خواندن است.",
   "so.bill_number_immutable": "شماره اصلی رزرو فروش قابل تغییر نیست.",
   "so.bill_scope_immutable": "کشور و شعبه‌های صادرکننده یک رزرو فروش موجود قابل تغییر نیستند.",
@@ -117420,6 +117778,7 @@ const fa: Dict = {
   "ldoc.invoice": "فاکتور",
   "ldoc.menu": "اسناد بارگیری",
   "ldoc.help": "فقط برای همین بارگیری، با قالبی که در قالب‌های فاکتور انتخاب شده چاپ می‌شود.",
+  "plr.row_actions": "عملیات بارگیری",
   "tdoc.t_proforma_invoice": "پیش‌فاکتور",
   "tdoc.brand_fallback": "دیجیتال داک ERP",
   "tdoc.scope_local": "محلی",
@@ -122501,6 +122860,60 @@ const fa: Dict = {
 
   "bexp.posting_void": "ابطال ثبت",
   "bexp.posting_locked_super_admin": "قفل شده. فقط سوپر ادمین می‌تواند صورتحساب منتقل‌شده را دوباره باز، ویرایش یا حذف کند.",
+  "ebl.edit": "ویرایش",
+  "ebl.transfer": "انتقال به ژورنال",
+  "ebl.transfer_confirm": "این صورتحساب در ژورنال ثبت شود؟ بدهکار: حساب صورتحساب مرتبط. بستانکار: حساب انتخاب‌شده در صورتحساب. پس از آن قفل می‌شود.",
+  "ebl.transferred_ok": "صورتحساب به ژورنال منتقل شد.",
+  "ebl.no_accounts": "ابتدا صورتحساب را باز کنید، حساب بستانکار را انتخاب و ذخیره کنید.",
+  "ebl.reopen": "بازگشایی",
+  "ebl.reopen_title": "بازگشایی صورتحساب منتقل‌شده (سوپر ادمین)",
+  "ebl.reopen_note": "سند اصلی حذف نمی‌شود. یک سند معکوس ثبت و دلیل، کاربر، تاریخ و ساعت ذخیره می‌شود. سپس صورتحساب قابل اصلاح و انتقال دوباره است.",
+  "ebl.reopen_reason": "دلیل بازگشایی (الزامی)",
+  "ebl.reopen_confirm": "معکوس و بازگشایی",
+  "ebl.reopen_done": "سند معکوس ثبت شد. صورتحساب برای اصلاح باز است.",
+  "ebl.card_src_purchase": "1. صورتحساب خرید",
+  "ebl.card_src_sales": "1. صورتحساب فروش",
+  "ebl.card_src_other": "1. صورتحساب اصلی",
+  "ebl.card_new_bill": "2. صورتحساب هزینه جدید",
+  "ebl.src_bill_no": "شماره صورتحساب",
+  "ebl.src_manual": "صورتحساب دستی / قرارداد",
+  "ebl.src_date": "تاریخ صورتحساب",
+  "ebl.src_party": "طرف / حساب",
+  "ebl.src_goods": "کالا / جزئیات",
+  "ebl.src_amount": "مبلغ اصلی صورتحساب",
+  "ebl.src_branch": "شعبه",
+  "ebl.src_country": "کشور",
+  "ebl.expense_bill_no": "شماره صورتحساب هزینه",
+  "ebl.bill_no_on_save": "هنگام ذخیره خودکار ساخته می‌شود",
+  "ebl.debit_purchase": "بدهکار: حساب خرید این صورتحساب (حسابی که کالا را گرفته). قابل تغییر نیست.",
+  "ebl.debit_sales": "بدهکار: حساب فروش این صورتحساب (حسابی که فروش کرده). قابل تغییر نیست.",
+  "ebl.credit_hint": "بستانکار: حساب نقد / بانکی که هزینه از آن پرداخت می‌شود.",
+  "ebl.no_account": "این صورتحساب هنوز حساب بدهکار ندارد — ابتدا حساب صورتحساب را تعیین کنید.",
+  "ebl.title": "صورتحساب هزینه‌ها",
+  "ebl.kind": "هزینه برای",
+  "ebl.kind_customs": "گمرک",
+  "ebl.kind_clearing_agent": "ترخیص‌کار",
+  "ebl.kind_truck": "کامیون",
+  "ebl.kind_shipping_line": "خط کشتیرانی",
+  "ebl.kind_other": "سایر",
+  "ebl.linked_bill": "صورتحساب مرتبط",
+  "ebl.debit_auto": "حساب بدهکار از صورتحساب مرتبط گرفته می‌شود و قابل تغییر نیست.",
+  "ebl.close": "بازگشت به صورتحساب",
+  "ebl.credit_required": "حساب بستانکار (نقد / بانک) را انتخاب کنید.",
+  "ebl.new_bill": "صورتحساب هزینه جدید",
+  "ebl.choose_kind": "این هزینه برای چیست؟",
+  "ebl.continue": "ادامه",
+  "ebl.linked_bills": "صورتحساب‌های هزینه",
+  "ebl.no_bills": "هنوز صورتحساب هزینه‌ای نیست. «صورتحساب هزینه جدید» را بزنید.",
+  "ebl.col_bill_no": "شماره صورتحساب",
+  "ebl.col_type": "نوع",
+  "ebl.col_amount": "مبلغ",
+  "ebl.col_status": "وضعیت",
+  "ebl.status_open": "منتقل نشده",
+  "ebl.status_transferred": "منتقل‌شده",
+  "ebl.open_print": "باز کردن / چاپ",
+  "ebl.total_expenses": "جمع هزینه‌ها",
+  "ebl.legacy_add": "افزودن یک ردیف سریع",
 
 
   "bexp.posting_title": "ثبت هزینه در حساب‌ها",
@@ -123355,6 +123768,7 @@ const fa: Dict = {
   "iab.title": "برنامه موبایل و دسکتاپ دیجیتال داک ERP را نصب کنید",
 
   "iab.auto_dl_ready": "دانلود خودکار آماده",
+  "iab.install_title": "نصب برنامه گروه تجاری دامان (DGT ERP)",
 
   "iab.subtitle": "برای دانلود خودکار نصب‌کننده برنامه مستقیماً در رایانه خود جهت دسترسی یک‌کلیکی از دسکتاپ، پایین را کلیک کنید.",
 
@@ -128275,9 +128689,9 @@ const fa: Dict = {
   "plane.act_mark": "علامت‌گذاری",
   "plane.done_status": "وضعیت به‌روزرسانی شد.",
   "plane.title": "ترانزیت و مسیر خرید",
-  "plane.subtitle": "هر کانتینر بارگیری‌شده، از بارگیری تا تعیین تکلیف نهایی — برای رزرو خرید و خرید محلی.",
+  "plane.subtitle": "هر کانتینر بارگیری‌شده، از بارگیری تا تعیین تکلیف نهایی — برای رزرو خرید، خرید محلی، رزرو فروش و فروش محلی.",
   "plane.source": "منبع",
-  "plane.src_all": "رزرو خرید و خرید محلی",
+  "plane.src_all": "هر ۴ نوع صورت‌حساب",
   "plane.src_booking": "رزرو خرید",
   "plane.src_local": "خرید محلی",
   "plane.refresh": "بازآوری",
@@ -128402,6 +128816,37 @@ const fa: Dict = {
   "plane.ev_expense_cancelled": "هزینه لغو شد",
   "plane.src_sales_booking": "ثبت فروش",
   "plane.src_local_sales": "فروش محلی",
+  "plane.send_to_journal": "انتقال به دفتر خرید/فروش",
+  "plane.card_in_journal": "بارها در دفتر",
+  "plane.card_awaiting": "در انتظار انتقال بعدی",
+  "plane.card_transferred": "انتقال‌یافته",
+  "plane.card_qty": "مقدار",
+  "plane.card_completed": "تکمیل‌شده",
+  "plane.card_note": "جمع واقعی بارهای فهرست‌شده در پایین",
+  "plane.pay_total": "کل",
+  "plane.pay_paid": "پرداخت‌شده",
+  "plane.pay_balance": "مانده",
+  "plane.pay_advance": "پیش‌پرداخت",
+  "plane.pay_load_value": "ارزش کالای بارگیری‌شده",
+  "plane.act_view": "مشاهده",
+  "plane.col_action": "اقدام",
+  "plane.col_branch": "شعبه",
+  "plane.col_country": "کشور",
+  "plane.col_expense_status": "وضعیت هزینه",
+  "plane.col_loading_date": "تاریخ بارگیری",
+  "plane.col_loading_no_date": "شماره و تاریخ بارگیری",
+  "plane.col_movement_status": "وضعیت حرکت",
+  "plane.col_payment_status": "وضعیت پرداخت",
+  "plane.col_source": "منبع",
+  "plane.col_truck_container": "شماره کامیون / کانتینر",
+  "plane.col_truck_no": "شماره کامیون",
+  "plane.col_weights": "ناخالص / خالص (کیلوگرم)",
+  "plane.st_credit": "نسیه",
+  "plane.st_paid": "پرداخت‌شده",
+  "plane.st_pending": "در انتظار",
+  "plane.st_remaining": "مانده",
+  "plane.st_transferred": "انتقال‌یافته",
+  "plane.title_journal": "دفتر انتقال عمومی خرید/فروش",
   "plane.col_bill_no": "شماره صورتحساب / مرجع",
   "plane.col_bill_type": "نوع صورتحساب",
   "plane.col_party": "طرف حساب (تامین‌کننده / مشتری)",
@@ -140751,6 +141196,8 @@ const ps: Dict = {
   "lpdest.confirm_loading": "ایا تاسو تایید کوئ چې دا بېل په ټرک باندې بار شوی؟",
   "lpdest.confirm_export": "ایا تاسو تایید کوئ چې دا بېل د صادراتو/بار وړلو برخې ته سپارل شوی؟",
   "so.not_found": "د خرڅلاو امر ونه موندل شو",
+  "so.delete_blocked_linked": "دا د پلور بکنګ د لیجر، تادیې، بارولو یا لیږد اړوند ریکارډونه لري او نه شي ړنګیدای. پر ځای یې د ریورسل په وسیله لغوه کړئ.",
+  "lp.delete_blocked_linked": "دا ځایي پیرود پوسټ شوی یا تادیې، لاټونه، بارول یا لیږد ورسره تړلي دي او نه شي ړنګیدای. پر ځای یې د ریورسل په وسیله لغوه کړئ.",
   "so.already_transferred_readonly": "دا د خرڅلاو امر مخکې لېږدول شوی او یوازې د لوستلو وړ دی.",
   "so.bill_number_immutable": "د پلور د بکینګ اصلي شمېره نشي بدلېدای.",
   "so.bill_scope_immutable": "د موجوده پلور بکینګ صادرونکی هېواد او څانګې نشي بدلېدای.",
@@ -147052,6 +147499,7 @@ const ps: Dict = {
   "ldoc.invoice": "بل",
   "ldoc.menu": "د بارولو اسناد",
   "ldoc.help": "یوازې د همدې بارولو لپاره، په Invoice Templates کې د ټاکل شوي ټیمپلیټ سره چاپیږي.",
+  "plr.row_actions": "د بارولو کړنې",
   "tdoc.t_proforma_invoice": "پروفارما انوائس",
   "tdoc.brand_fallback": "ډیجیټل ډاک ERP",
   "tdoc.scope_local": "محلي",
@@ -152131,6 +152579,60 @@ const ps: Dict = {
 
   "bexp.posting_void": "پوسټ لغوه کړئ",
   "bexp.posting_locked_super_admin": "قفل شوی. یوازې سوپر اډمین کولی شي لیږدول شوی بل بیا خلاص، سمون یا حذف کړي.",
+  "ebl.edit": "سمون",
+  "ebl.transfer": "ژورنال ته لیږدول",
+  "ebl.transfer_confirm": "دا بل ژورنال ته واستول شي؟ ډیبیټ: د تړلي بل حساب. کریډیټ: په بل کې ټاکل شوی حساب. وروسته به بند شي.",
+  "ebl.transferred_ok": "بل ژورنال ته ولیږدول شو.",
+  "ebl.no_accounts": "لومړی بل خلاص کړئ، د کریډیټ حساب وټاکئ او خوندي یې کړئ.",
+  "ebl.reopen": "بیا پرانیستل",
+  "ebl.reopen_title": "لیږدول شوی بل بیا پرانیستل (سوپر اډمین)",
+  "ebl.reopen_note": "اصلي ژورنال ثبت نه ړنګېږي. یو بیرته ګرځوونکی ثبت پوسټ کېږي او لامل، کاروونکی، نېټه او وخت خوندي کېږي. وروسته بل سمېدلی شي او بیا لیږدول کېږي.",
+  "ebl.reopen_reason": "د بیا پرانیستلو لامل (اړین)",
+  "ebl.reopen_confirm": "بیرته ګرځول او پرانیستل",
+  "ebl.reopen_done": "بیرته ګرځوونکی ثبت وشو. بل د سمون لپاره خلاص دی.",
+  "ebl.card_src_purchase": "1. د پیرود بل",
+  "ebl.card_src_sales": "1. د پلور بل",
+  "ebl.card_src_other": "1. اصلي بل",
+  "ebl.card_new_bill": "2. نوی د لګښت بل",
+  "ebl.src_bill_no": "د بل شمېره",
+  "ebl.src_manual": "لاسي بل / قرارداد",
+  "ebl.src_date": "د بل نېټه",
+  "ebl.src_party": "ډله / حساب",
+  "ebl.src_goods": "توکي / جزئیات",
+  "ebl.src_amount": "د اصلي بل اندازه",
+  "ebl.src_branch": "څانګه",
+  "ebl.src_country": "هیواد",
+  "ebl.expense_bill_no": "د لګښت بل شمېره",
+  "ebl.bill_no_on_save": "د خوندي کولو پر مهال په اتوماتیک ډول جوړېږي",
+  "ebl.debit_purchase": "ډیبیټ: د دې بل د پیرود حساب (هغه حساب چې توکي یې اخیستي). نشي بدلېدلی.",
+  "ebl.debit_sales": "ډیبیټ: د دې بل د پلور حساب (هغه حساب چې پلور یې کړی). نشي بدلېدلی.",
+  "ebl.credit_hint": "کریډیټ: هغه نغد / بانک حساب چې لګښت ترې ورکول کېږي.",
+  "ebl.no_account": "دې بل ته لا د ډیبیټ حساب نشته — لومړی د بل حساب وټاکئ.",
+  "ebl.title": "د لګښتونو بل",
+  "ebl.kind": "لګښت د",
+  "ebl.kind_customs": "کسټم",
+  "ebl.kind_clearing_agent": "کلیرنګ اجنټ",
+  "ebl.kind_truck": "ټرک",
+  "ebl.kind_shipping_line": "شپینګ لاین",
+  "ebl.kind_other": "نور",
+  "ebl.linked_bill": "تړلی بل",
+  "ebl.debit_auto": "د ډیبیټ حساب له تړلي بل څخه اخیستل کېږي او نشي بدلېدلی.",
+  "ebl.close": "بل ته بیرته",
+  "ebl.credit_required": "د کریډیټ (نغد / بانک) حساب وټاکئ.",
+  "ebl.new_bill": "نوی د لګښت بل",
+  "ebl.choose_kind": "دا لګښت د څه لپاره دی؟",
+  "ebl.continue": "دوام",
+  "ebl.linked_bills": "د لګښت بلونه",
+  "ebl.no_bills": "تر اوسه د لګښت بل نشته. «نوی د لګښت بل» کېکاږئ.",
+  "ebl.col_bill_no": "د بل شمېره",
+  "ebl.col_type": "ډول",
+  "ebl.col_amount": "اندازه",
+  "ebl.col_status": "حالت",
+  "ebl.status_open": "نه دی لیږدول شوی",
+  "ebl.status_transferred": "لیږدول شوی",
+  "ebl.open_print": "خلاصول / چاپ",
+  "ebl.total_expenses": "ټول لګښتونه",
+  "ebl.legacy_add": "یوازې یو چټک کرښه زیاتول",
 
 
   "bexp.posting_title": "لګښت حسابونو ته پوسټ کړئ",
@@ -152985,6 +153487,7 @@ const ps: Dict = {
   "iab.title": "د ډیجیټل ډاک ERP موبایل او ډیسک ټاپ اپلیکیشن نصب کړئ",
 
   "iab.auto_dl_ready": "اتومات ډاونلوډ چمتو",
+  "iab.install_title": "د دامان سوداګریز ګروپ اپ نصب کړئ (DGT ERP)",
 
   "iab.subtitle": "د 1-کلیک ډیسک ټاپ لاسرسي لپاره د اپ انسټالر مستقیم ستاسو کمپیوټر ته د اتومات ډاونلوډ لپاره لاندې کلیک وکړئ.",
 
@@ -157914,9 +158417,9 @@ const ps: Dict = {
   "plane.act_mark": "نخښه کړئ",
   "plane.done_status": "حالت تازه شو.",
   "plane.title": "د پیرود ترانزیت او مسیر",
-  "plane.subtitle": "هر بار شوی کانتینر، له بارولو څخه تر وروستي تصمیم پورې — د پیرود بکینګ او ځایي پیرود لپاره.",
+  "plane.subtitle": "هر بار شوی کانتینر، له بارولو څخه تر وروستي تصمیم پورې — د پیرود بکینګ، ځایي پیرود، پلور بکینګ او محلي پلور لپاره.",
   "plane.source": "سرچینه",
-  "plane.src_all": "د پیرود بکینګ او ځایي پیرود",
+  "plane.src_all": "ټول ۴ ډوله بلونه",
   "plane.src_booking": "د پیرود بکینګ",
   "plane.src_local": "ځایي پیرود",
   "plane.refresh": "تازه کړئ",
@@ -158041,6 +158544,37 @@ const ps: Dict = {
   "plane.ev_expense_cancelled": "لګښت لغوه شو",
   "plane.src_sales_booking": "د پلور بکینګ",
   "plane.src_local_sales": "محلي پلور",
+  "plane.send_to_journal": "پیرود/پلور ژورنال ته لېږدول",
+  "plane.card_in_journal": "په ژورنال کې بارونه",
+  "plane.card_awaiting": "د راتلونکي لېږد په تمه",
+  "plane.card_transferred": "مخکې لېږدول شوي",
+  "plane.card_qty": "مقدار",
+  "plane.card_completed": "بشپړ",
+  "plane.card_note": "لاندې د لیست شویو بارونو اصلي مجموعې",
+  "plane.pay_total": "ټول",
+  "plane.pay_paid": "ورکړل شوی",
+  "plane.pay_balance": "پاتې",
+  "plane.pay_advance": "پیشکي",
+  "plane.pay_load_value": "د بار شوي مال ارزښت",
+  "plane.act_view": "کتل",
+  "plane.col_action": "کړنه",
+  "plane.col_branch": "څانګه",
+  "plane.col_country": "هېواد",
+  "plane.col_expense_status": "د لګښت حالت",
+  "plane.col_loading_date": "د بارولو نېټه",
+  "plane.col_loading_no_date": "د بارولو شمېره او نېټه",
+  "plane.col_movement_status": "د خوځښت حالت",
+  "plane.col_payment_status": "د تادیې حالت",
+  "plane.col_source": "سرچینه",
+  "plane.col_truck_container": "د ټرک / کانټینر شمېره",
+  "plane.col_truck_no": "د ټرک شمېره",
+  "plane.col_weights": "ټول / خالص (کیلو)",
+  "plane.st_credit": "پور",
+  "plane.st_paid": "ورکړل شوی",
+  "plane.st_pending": "په تمه",
+  "plane.st_remaining": "پاتې",
+  "plane.st_transferred": "لېږدول شوی",
+  "plane.title_journal": "د پیرود/پلور عمومي لېږد ژورنال",
   "plane.col_bill_no": "د بل شمېره / مرجع",
   "plane.col_bill_type": "د بل ډول",
   "plane.col_party": "اړخ (عرضه کوونکی / پیرودونکی)",

@@ -7,7 +7,7 @@ const { apiGet, apiFetch, print } = vi.hoisted(() => ({ apiGet: vi.fn(), apiFetc
 vi.mock("@/lib/api/client", () => ({ apiGet, apiFetch }));
 vi.mock("@/lib/reports/universal-print-engine", () => ({ openUniversalPrintReport: print }));
 vi.mock("@/lib/i18n/use-erp-screen", () => ({
-  useErpScreen: () => ({ t: (_key: string, fallback: string) => fallback }),
+  useErpScreen: () => ({ t: (_key: string, fallback: string) => fallback, tGlobal: (_key: string, fallback: string) => fallback }),
 }));
 
 const warehouseId = "00000000-0000-4000-8000-000000000001";

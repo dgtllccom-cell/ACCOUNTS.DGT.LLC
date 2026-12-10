@@ -44,7 +44,7 @@ describe("P/S Lane list financial projection", () => {
     expect(mock.sql.mock.calls.filter(c => c[0]?.join?.("").includes("from public.purchase_order_payments"))).toHaveLength(0);
   });
 
-  it("scopes financial details to the real bill, not the lane's destination", async () => {
+  it("scopes finance to the real bill, not the lane's destination, and reads only permitted IDs", async () => {
     mock.rows = [linked(10, origin), linked(11, other)];
     authorize(account(), { resource: "purchases", action: "read" });
     const result = await listLaneLoads(account());
@@ -52,6 +52,8 @@ describe("P/S Lane list financial projection", () => {
     expect(result?.rows[1]).toMatchObject({ payment_details_visible: false });
     expect(result?.rows[1]).not.toHaveProperty("expense_total");
     expect(result?.rows[0]).not.toHaveProperty("_financial_source_scope");
+    const lookup = mock.sql.mock.calls.find(c => c[0]?.join?.("").includes("from public.purchase_order_payments"));
+    expect(lookup?.[1]).toEqual([uid(110)]);
   });
 
   it("does not reveal a bill even with finance visibility when bill module read permission is missing", async () => {
