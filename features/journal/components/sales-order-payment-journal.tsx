@@ -1,5 +1,6 @@
 "use client";
  
+import { TableCellLabeler } from "@/components/layout/table-cell-labeler";
 import { PaymentSummaryStrip } from "@/features/journal/components/payment-summary-strip";
 import { LoadingPayableBanner } from "@/features/sales/components/loading-payable-banner";
 import { buildPaymentEntryModel, orderPaymentPercent, paymentAmountsOf, paymentSummaryFigures } from "@/lib/journal/purchase-payment-entry-model";
@@ -97,6 +98,9 @@ import { PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchas
 import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
 import "@/components/purchase-ui/purchase-table-skin.css";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { translateValue } from "@/lib/i18n/table-values";
+import { formatErpDate } from "@/lib/datetime/erp-date";
+import { localizeUom } from "@/lib/i18n/uom";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { CurrencyTotalsGrid } from "@/components/payment-report/currency-totals-grid";
 import { PaymentJournalV2Header } from "./payment-journal-v2-header";
@@ -4140,7 +4144,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
 
     const rawDate = form.saleDate || form.purchaseDate || form.bookingDate || row.created_at;
     const dateStr = rawDate
-      ? new Date(rawDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" })
+      ? (formatErpDate(String(rawDate).slice(0, 10), currentLanguage) || String(rawDate).slice(0, 10))
       : "â";
 
     const partyName = form.customerName || form.salesAccountName || form.salesCompanyName || form.partyName || "â";
@@ -4213,11 +4217,11 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               <div className="flex items-center gap-1 mt-0.5">
                 {(row as any).order_type === "local_sales" ? (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 whitespace-nowrap">
-                    Local Sales
+                    {translateValue(currentLanguage, "Local Sales")}
                   </span>
                 ) : (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-300 dark:border-blue-800 whitespace-nowrap">
-                    Sales Booking
+                    {translateValue(currentLanguage, "Sales Booking")}
                   </span>
                 )}
               </div>
@@ -4226,7 +4230,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
 
           {/* 2. TYPE */}
           <td className="py-2.5 px-2 text-center font-bold text-xs">
-            {(row as any).order_type === "local_sales" ? "Local" : (type || "Booking")}
+            {translateValue(currentLanguage, (row as any).order_type === "local_sales" ? "Local" : (type || "Booking"))}
           </td>
 
           {/* 3. BRANCH / COUNTRY */}
@@ -4258,7 +4262,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           {/* 6. QTY / UNIT */}
           <td className="py-3 px-2 text-right font-mono whitespace-nowrap">
             <div className="font-bold text-slate-900 dark:text-white">{totalQty.toLocaleString()}</div>
-            <div className="text-[10px] text-slate-500">{form.quantityUnit || form.unit || "Cartons"}</div>
+            <div className="text-[10px] text-slate-500">{localizeUom(currentLanguage, form.quantityUnit || form.unit || "Cartons")}</div>
           </td>
 
           {/* 7. GROSS / NET WT (KG) */}
@@ -4475,7 +4479,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   // webpack chunk-splitting bug where the in-component const became undefined.
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className={cn("flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950", isRtl ? "text-right" : "text-left")}>
+    <div data-responsive-tables dir={isRtl ? "rtl" : "ltr"} className={cn("flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950", isRtl ? "text-right" : "text-left")}>
+      <TableCellLabeler />
       {postedReceipt && <section className="m-3 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
         <span>{tGlobal(currentLanguage, "rvp.receipt_no", "Receipt No.")}: <bdi className="font-bold">{postedReceipt.number}</bdi></span>
         <Button type="button" size="sm" onClick={() => printSalesReceiptCopies(postedReceipt, currentLanguage)}>
@@ -4575,7 +4580,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         <div className="px-4 py-2.5 border-b border-blue-700 bg-blue-700 text-white dark:bg-blue-800 flex flex-wrap justify-between items-center gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-xs font-black tracking-wide text-white">
-              SALES ORDER PAYMENTS ({filtered.length})
+              {translateHeader(currentLanguage, "SALES ORDER PAYMENTS")} ({filtered.length})
             </h3>
             {/* Source Segmented Control — hidden on a Daily Payment Entry option page (source fixed by the menu) */}
             {!lockedSource && <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-100/60 dark:bg-slate-950/60 text-xs">
@@ -4618,12 +4623,12 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
             </div>}
             {activeFiltersCount > 0 && (
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#2563eb] border border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-400 whitespace-nowrap">
-                {activeFiltersCount} Active
+                {activeFiltersCount} {translateHeader(currentLanguage, "Active")}
               </span>
             )}
           </div>
           <span className="text-xs font-semibold text-blue-100">
-            Showing {pageRows.length > 0 ? pageIndex * pageSize + 1 : 0} to {Math.min((pageIndex + 1) * pageSize, pageRows.length)} of {pageRows.length} entries
+            {tGlobal(currentLanguage as never, "ujr.showing_range" as never, "Showing {from} to {to} of {count} entries").replace("{from}", String(pageRows.length > 0 ? pageIndex * pageSize + 1 : 0)).replace("{to}", String(Math.min((pageIndex + 1) * pageSize, pageRows.length))).replace("{count}", String(pageRows.length))}
           </span>
         </div>
 

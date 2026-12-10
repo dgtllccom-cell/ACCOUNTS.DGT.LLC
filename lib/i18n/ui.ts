@@ -4363,6 +4363,7 @@ export type UiKey =
   | "setmenu.filter_settings_ph"
   | "iab.title"
   | "iab.auto_dl_ready"
+  | "iab.install_title"
   | "iab.subtitle"
   | "iab.download_now"
   | "iab.ios_title"
@@ -34964,6 +34965,7 @@ const en: Dict = {
   "iab.title": "Install Digital Dock ERP Mobile & Desktop App",
 
   "iab.auto_dl_ready": "Automatic Download Ready",
+  "iab.install_title": "Install Damaan Business Group App (DGT ERP)",
 
   "iab.subtitle": "Click below to automatically download the app installer directly into your computer for 1-click desktop access.",
 
@@ -64192,6 +64194,7 @@ const ur: Dict = {
   "iab.title": "ڈیجیٹل ڈاک ERP موبائل اور ڈیسک ٹاپ ایپ انسٹال کریں",
 
   "iab.auto_dl_ready": "خودکار ڈاؤن لوڈ تیار",
+  "iab.install_title": "دامان بزنس گروپ ایپ انسٹال کریں (DGT ERP)",
 
   "iab.subtitle": "1-کلک ڈیسک ٹاپ رسائی کے لیے ایپ انسٹالر براہ راست اپنے کمپیوٹر میں خودکار طور پر ڈاؤن لوڈ کرنے کے لیے نیچے کلک کریں۔",
 
@@ -93803,6 +93806,7 @@ const ar: Dict = {
   "iab.title": "ثبّت تطبيق ديجيتال دوك ERP للجوال وسطح المكتب",
 
   "iab.auto_dl_ready": "التنزيل التلقائي جاهز",
+  "iab.install_title": "تثبيت تطبيق مجموعة دامان للأعمال (DGT ERP)",
 
   "iab.subtitle": "انقر أدناه لتنزيل مثبّت التطبيق تلقائيًا مباشرةً إلى حاسوبك للوصول بنقرة واحدة من سطح المكتب.",
 
@@ -123464,6 +123468,7 @@ const fa: Dict = {
   "iab.title": "برنامه موبایل و دسکتاپ دیجیتال داک ERP را نصب کنید",
 
   "iab.auto_dl_ready": "دانلود خودکار آماده",
+  "iab.install_title": "نصب برنامه گروه تجاری دامان (DGT ERP)",
 
   "iab.subtitle": "برای دانلود خودکار نصب‌کننده برنامه مستقیماً در رایانه خود جهت دسترسی یک‌کلیکی از دسکتاپ، پایین را کلیک کنید.",
 
@@ -153121,6 +153126,7 @@ const ps: Dict = {
   "iab.title": "د ډیجیټل ډاک ERP موبایل او ډیسک ټاپ اپلیکیشن نصب کړئ",
 
   "iab.auto_dl_ready": "اتومات ډاونلوډ چمتو",
+  "iab.install_title": "د دامان سوداګریز ګروپ اپ نصب کړئ (DGT ERP)",
 
   "iab.subtitle": "د 1-کلیک ډیسک ټاپ لاسرسي لپاره د اپ انسټالر مستقیم ستاسو کمپیوټر ته د اتومات ډاونلوډ لپاره لاندې کلیک وکړئ.",
 

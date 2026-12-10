@@ -5,6 +5,10 @@ import { RemainingBookingTable } from "./remaining-booking-table";
 import { remainingBookingRow } from "@/lib/journal/remaining-booking-table";
 import { resolveAgreedDueDate } from "@/lib/services/payment-due-tracking";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { translateValue } from "@/lib/i18n/table-values";
+import { localizeUom } from "@/lib/i18n/uom";
+import { localizeCountryName } from "@/lib/i18n/country-names";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
 import { LoadingReceivingCell } from "./loading-receiving-cell";
 import { purchaseInvoiceSummary } from "@/lib/journal/purchase-invoice-summary";
@@ -293,8 +297,8 @@ export function SourceFilteredTable({
           }
 
           const billDate = bill?.order_date || poForm.orderDate || poForm.billDate || bill?.created_at?.slice(0, 10) || "—";
-          const mainBranch = po?.country_branches?.name || poForm.mainBranchName || poForm.branchName || bill?.branch_name || poForm.branchCode || "Main Branch";
-          const cityBranch = po?.city_branches?.name || po?.city_branches?.city_name || poForm.cityBranchName || poForm.city_branch || "City Branch";
+          const mainBranch = po?.country_branches?.name || poForm.mainBranchName || poForm.branchName || bill?.branch_name || poForm.branchCode || label("Main Branch");
+          const cityBranch = po?.city_branches?.name || po?.city_branches?.city_name || poForm.cityBranchName || poForm.city_branch || label("City Branch");
           const branch = poForm.branchName || bill?.branch_name || poForm.branchCode || "—";
           const purchaseAccount = poForm.purchaseAccountName || poForm.purchaseAccountNo
             ? (poForm.purchaseAccountNo ? `${poForm.purchaseAccountNo} — ${poForm.purchaseAccountName || "Purchase Account"}` : poForm.purchaseAccountName)
@@ -401,8 +405,8 @@ export function SourceFilteredTable({
         const receiveDate = rawReceiveDate || (payload.etaDate ? `${String(payload.etaDate).slice(0, 10)} (ETA)` : "— / Pending");
 
         const billDate = po?.order_date || poForm.orderDate || poForm.billDate || po?.created_at?.slice(0, 10) || "—";
-        const mainBranch = po?.country_branches?.name || poForm.mainBranchName || poForm.branchName || po?.branch_name || poForm.branchCode || "Main Branch";
-        const cityBranch = po?.city_branches?.name || po?.city_branches?.city_name || poForm.cityBranchName || poForm.city_branch || "City Branch";
+        const mainBranch = po?.country_branches?.name || poForm.mainBranchName || poForm.branchName || po?.branch_name || poForm.branchCode || label("Main Branch");
+        const cityBranch = po?.city_branches?.name || po?.city_branches?.city_name || poForm.cityBranchName || poForm.city_branch || label("City Branch");
         const branch = poForm.branchName || po?.branch_name || poForm.branchCode || "—";
         const purchaseAccount = poForm.purchaseAccountName || poForm.purchaseAccountNo
           ? (poForm.purchaseAccountNo ? `${poForm.purchaseAccountNo} — ${poForm.purchaseAccountName || "Purchase Account"}` : poForm.purchaseAccountName)
@@ -489,8 +493,8 @@ export function SourceFilteredTable({
 
       const lpForm = (lp?.form_data?.form || lp.formData?.form || {}) as Record<string, any>;
       const billDate = lp.date ? String(lp.date).slice(0, 10) : (lp.created_at ? String(lp.created_at).slice(0, 10) : "—");
-      const mainBranch = lp?.country_branches?.name || lpForm.mainBranchName || lp.main_branch_name || lp.branch_name || "Main Branch";
-      const cityBranch = lp?.city_branches?.name || lp?.city_branches?.city_name || lpForm.cityBranchName || lp.city_branch_name || "City Branch";
+      const mainBranch = lp?.country_branches?.name || lpForm.mainBranchName || lp.main_branch_name || lp.branch_name || label("Main Branch");
+      const cityBranch = lp?.city_branches?.name || lp?.city_branches?.city_name || lpForm.cityBranchName || lp.city_branch_name || label("City Branch");
       const branch = lp.branch_name || lp.branch_code || "—";
       const purchaseAccount = lpForm.purchaseAccountName || lpForm.purchaseAccountNo
         ? (lpForm.purchaseAccountNo ? `${lpForm.purchaseAccountNo} — ${lpForm.purchaseAccountName || "Purchase Account"}` : lpForm.purchaseAccountName)
@@ -706,14 +710,14 @@ export function SourceFilteredTable({
     const d = new Date(s);
     if (!isNaN(d.getTime())) {
       const day = String(d.getDate()).padStart(2, "0");
-      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
       const mon = months[d.getMonth()];
       const yr = d.getFullYear();
       return `${day}-${mon}-${yr}`;
     }
     const match = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (match) {
-      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
       const mIdx = parseInt(match[2], 10) - 1;
       return `${match[3]}-${months[mIdx] || match[2]}-${match[1]}`;
     }
@@ -1075,7 +1079,7 @@ export function SourceFilteredTable({
               <span className="text-blue-300 font-bold">|</span>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-100">
                 <Globe className="h-3.5 w-3.5" />
-                <span>Super Admin: Country &gt; Branch Wise &gt; Branch User: Branch only</span>
+                <span>{label("Super Admin: Country > Branch Wise > Branch User: Branch only")}</span>
               </div>
             </div>
 
@@ -1112,7 +1116,7 @@ export function SourceFilteredTable({
               <Shield className="h-4.5 w-4.5" />
             </div>
             <span className="text-base font-black tracking-wide">
-              Remaining Payment Records
+              {label("Remaining Payment Records")}
             </span>
             {!sourceLocked && <div className="inline-flex rounded-lg bg-blue-900/60 p-1 border border-blue-400/30 ml-2">
               <button
@@ -1156,7 +1160,7 @@ export function SourceFilteredTable({
 
           {/* Right: Show: [All Branches v] */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-blue-100">Show:</span>
+            <span className="text-xs font-bold text-blue-100">{label("Show:")}</span>
             <select
               value={remainingBranchFilter}
               onChange={(e) => setRemainingBranchFilter(e.target.value)}
@@ -1176,14 +1180,14 @@ export function SourceFilteredTable({
               {sourceFilter === "all" ? "1" : sourceFilter === "purchase_booking" ? "2" : "3"}
             </span>
             <span className="text-sm font-black tracking-wide">
-              {sourceFilter === "all" && "Journal / All Sources selected"}
-              {sourceFilter === "purchase_booking" && "Purchase Booking selected"}
-              {sourceFilter === "local_purchase" && "Local Purchase selected"}
+              {sourceFilter === "all" && label("Journal / All Sources selected")}
+              {sourceFilter === "purchase_booking" && label("Purchase Booking selected")}
+              {sourceFilter === "local_purchase" && label("Local Purchase selected")}
             </span>
           </div>
 
           {!sourceLocked && <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-blue-100">Source:</span>
+            <span className="text-xs font-bold text-blue-100">{label("Source:")}</span>
             <div className="inline-flex rounded-lg bg-blue-900/60 p-1 border border-blue-400/30">
               <button
                 type="button"
@@ -1265,7 +1269,7 @@ export function SourceFilteredTable({
                   const form = resolvedForm;
                   const billNo = r.purchase_order_no || r.bill_no || r.order_no || form.billNo || "—";
                   const billDate = formatDashDate(r.order_date || form.orderDate || form.billDate || r.created_at);
-                  const branchName = r.branch_name || form.branchName || form.branchCode || "—";
+                  const branchName = r.branchName || r.branch_name || form.branchName || form.branchCode || "—";
                   const purchaseAccount = form.purchaseAccountName || form.purchaseAccountNo || r.purchase_account_name || r.purchase_account_no || r.supplier_name || "—";
 
                   const linkedLr = (loadingRecords || []).find((lr: any) =>
@@ -1335,14 +1339,14 @@ export function SourceFilteredTable({
                           <span>🥜</span>
                           <span className="truncate">{goodsName}</span>
                         </div>
-                        <div className="text-[10px] text-slate-500 truncate" title={[brand && `Brand: ${brand}`, size && `Size: ${size}`].filter(Boolean).join(" | ")}>
-                          {[brand && `Brand: ${brand}`, size && `Size: ${size}`].filter(Boolean).join(" | ") || "—"}
+                        <div className="text-[10px] text-slate-500 truncate" title={[brand && `${label("Brand")}: ${brand}`, size && `${label("Size")}: ${translateValue(lang, size)}`].filter(Boolean).join(" | ")}>
+                          {[brand && `${label("Brand")}: ${brand}`, size && `${label("Size")}: ${translateValue(lang, size)}`].filter(Boolean).join(" | ") || "—"}
                         </div>
                       </td>
 
                       {/* 5. Qty (Unit) */}
                       <td className="py-2.5 px-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
-                        <div className="font-bold text-slate-900 dark:text-white">{fmtQty(qty)} {unit}</div>
+                        <div className="font-bold text-slate-900 dark:text-white">{fmtQty(qty)} {localizeUom(lang, unit)}</div>
                       </td>
 
                       {/* 6. Gross Wt Net Wt (Kg) */}
@@ -1353,7 +1357,7 @@ export function SourceFilteredTable({
 
                       {/* 7. Origin */}
                       <td className="py-2.5 px-2.5 border-r border-slate-200 dark:border-slate-800 font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        {origin}
+                        {origin === "—" ? origin : localizeCountryName(origin, lang)}
                       </td>
 
                       {/* 8. Purchase Amount (USD) / Final Amount (AED) */}
@@ -1555,7 +1559,7 @@ export function SourceFilteredTable({
 
                     {/* 8. Origin */}
                     <td className="py-2.5 px-2.5 border-r border-slate-200 dark:border-slate-800 font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                      {r.origin}
+                      {r.origin ? localizeCountryName(r.origin, lang) : r.origin}
                     </td>
 
                     {/* 9. Purchase Amount (USD) / Final Amount (AED) */}
@@ -1735,7 +1739,7 @@ export function SourceFilteredTable({
                         <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">{supplier}</td>
                         <td className="py-3 px-3 font-semibold">{goods}</td>
                         <td className="py-3 px-2 text-right font-mono font-bold">{fmtQty(qty)}</td>
-                        <td className="py-3 px-2 text-center text-slate-500">{unit}</td>
+                        <td className="py-3 px-2 text-center text-slate-500">{localizeUom(lang, unit)}</td>
                         <td className="py-3 px-2 text-right font-mono">{grossKg == null ? "—" : fmtQty(grossKg)}</td>
                         <td className="py-3 px-2 text-right font-mono">{netKg == null ? "—" : fmtQty(netKg)}</td>
                         <td className="py-3 px-2 text-center font-bold text-indigo-600">{ccy}</td>
@@ -1777,24 +1781,24 @@ export function SourceFilteredTable({
               <table className="w-full min-w-[1700px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="bg-[#ffd257] text-slate-900 font-black uppercase text-[11px] border-b border-amber-300">
-                    <th className="py-3 px-3 border-r border-amber-300">Bill No</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">Date</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">Country / Branch</th>
-                    <th className="py-3 px-3 border-r border-amber-300">Supplier</th>
-                    <th className="py-3 px-3 border-r border-amber-300">Goods Name</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">Qty</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">Unit</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">Gross kg</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">Net kg</th>
+                    <th className="py-3 px-3 border-r border-amber-300">{label("Bill No")}</th>
+                    <th className="py-3 px-2.5 border-r border-amber-300">{label("Date")}</th>
+                    <th className="py-3 px-2.5 border-r border-amber-300">{label("Country / Branch")}</th>
+                    <th className="py-3 px-3 border-r border-amber-300">{label("Supplier")}</th>
+                    <th className="py-3 px-3 border-r border-amber-300">{label("Goods Name")}</th>
+                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Qty")}</th>
+                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("Unit")}</th>
+                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Gross kg")}</th>
+                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Net kg")}</th>
                     <th className="py-3 px-4 border-r border-amber-300 bg-amber-200/90 text-center min-w-[340px]">
                       {label("Loading & Receiving")}
                     </th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">Currency</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">Exchange Rate</th>
-                    <th className="py-3 px-2.5 text-right border-r border-amber-300">Bill Total</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">Paid</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">Balance</th>
-                    <th className="py-3 px-3 text-center">Journal</th>
+                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("Currency")}</th>
+                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("Exchange Rate")}</th>
+                    <th className="py-3 px-2.5 text-right border-r border-amber-300">{label("Bill Total")}</th>
+                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Paid")}</th>
+                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Balance")}</th>
+                    <th className="py-3 px-3 text-center">{label("Journal")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
@@ -1823,7 +1827,7 @@ export function SourceFilteredTable({
                         <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">{supplier}</td>
                         <td className="py-3 px-3 font-semibold">{goods}</td>
                         <td className="py-3 px-2 text-right font-mono font-bold">{fmtQty(qty)}</td>
-                        <td className="py-3 px-2 text-center text-slate-500">{unit}</td>
+                        <td className="py-3 px-2 text-center text-slate-500">{localizeUom(lang, unit)}</td>
                         <td className="py-3 px-2 text-right font-mono">{fmtQty(grossKg)}</td>
                         <td className="py-3 px-2 text-right font-mono">{fmtQty(netKg)}</td>
                         <td className="py-2.5 px-3 bg-slate-50/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 align-top">
@@ -1855,20 +1859,20 @@ export function SourceFilteredTable({
               <table className="w-full min-w-[1300px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="bg-[#ffd257] text-slate-900 font-black uppercase text-[11px] border-b border-amber-300">
-                    <th className="py-3 px-3 border-r border-amber-300">Bill No</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">Date</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">Country / Branch</th>
-                    <th className="py-3 px-3 border-r border-amber-300">Supplier</th>
-                    <th className="py-3 px-3 border-r border-amber-300">Goods Name</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">Qty</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">Unit</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">Gross kg</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">Net kg</th>
+                    <th className="py-3 px-3 border-r border-amber-300">{label("Bill No")}</th>
+                    <th className="py-3 px-2.5 border-r border-amber-300">{label("Date")}</th>
+                    <th className="py-3 px-2.5 border-r border-amber-300">{label("Country / Branch")}</th>
+                    <th className="py-3 px-3 border-r border-amber-300">{label("Supplier")}</th>
+                    <th className="py-3 px-3 border-r border-amber-300">{label("Goods Name")}</th>
+                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Qty")}</th>
+                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("Unit")}</th>
+                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Gross kg")}</th>
+                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Net kg")}</th>
                     <th className="py-3 px-4 border-r border-amber-300 bg-amber-200/90 text-center min-w-[340px]">{label("Loading & Receiving")}</th>
-                    <th className="py-3 px-3 text-right border-r border-amber-300">Bill Total</th>
-                    <th className="py-3 px-2.5 text-right border-r border-amber-300">Paid</th>
-                    <th className="py-3 px-2.5 text-right border-r border-amber-300">Balance</th>
-                    <th className="py-3 px-3 text-center">Journal</th>
+                    <th className="py-3 px-3 text-right border-r border-amber-300">{label("Bill Total")}</th>
+                    <th className="py-3 px-2.5 text-right border-r border-amber-300">{label("Paid")}</th>
+                    <th className="py-3 px-2.5 text-right border-r border-amber-300">{label("Balance")}</th>
+                    <th className="py-3 px-3 text-center">{label("Journal")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
@@ -1896,7 +1900,7 @@ export function SourceFilteredTable({
                         <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">{supplier}</td>
                         <td className="py-3 px-3 font-semibold">{goods}</td>
                         <td className="py-3 px-2 text-right font-mono font-bold">{fmtQty(qty)}</td>
-                        <td className="py-3 px-2 text-center text-slate-500">{unit}</td>
+                        <td className="py-3 px-2 text-center text-slate-500">{localizeUom(lang, unit)}</td>
                         <td className="py-3 px-2 text-right font-mono">{fmtQty(grossKg)}</td>
                         <td className="py-3 px-2 text-right font-mono">{fmtQty(netKg)}</td>
                         <td className="py-2.5 px-3 bg-slate-50/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 align-top">
@@ -1927,7 +1931,7 @@ export function SourceFilteredTable({
         {isEmpty && (
           <div className="py-16 text-center text-slate-400">
             <FileSpreadsheet className="h-10 w-10 mx-auto opacity-30 mb-2" />
-            <p className="text-sm font-semibold">No records found for this view.</p>
+            <p className="text-sm font-semibold">{label("No records found for this view.")}</p>
           </div>
         )}
       </div>
@@ -1935,7 +1939,7 @@ export function SourceFilteredTable({
       {/* ── Footer Guidance Strip Matching Screenshot ── */}
       <div className="px-6 py-3 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 text-[11.5px] font-medium text-slate-500 flex items-center justify-between">
         <div>
-          <span className="font-bold text-blue-600">ⓘ Journal button</span> opens the selected bill details and Print on demand. | Alternative tab states — app shows one selected table at a time.
+          <span className="font-bold text-blue-600">ⓘ {label("Journal button")}</span> {label("opens the selected bill details and Print on demand. | Alternative tab states — app shows one selected table at a time.")}
         </div>
       </div>
     </div>

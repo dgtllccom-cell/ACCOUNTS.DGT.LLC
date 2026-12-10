@@ -1213,3 +1213,53 @@ button, a {
   [data-erp-content] table[data-lane-table] > tbody > tr > td.whitespace-nowrap { display: flex; align-items: baseline; gap: 0.25rem; }
   [data-erp-content] table[data-lane-table] > tbody > tr > td.whitespace-nowrap::before { margin-inline-end: auto; }
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Responsive tables inside [data-responsive-tables] (components/layout/table-cell-labeler.tsx).
+   Used by the Purchase / Sales / Local payment journals (Advance/Invoice, Credit, Remaining, Final, Endorsement, History).
+   When the screen root is narrower than a laptop, every labelled table shows its rows as "heading: value" cards that
+   wrap to the screen — no sideways scrolling on phones and tablets. Wide screens keep the real table; print is unaffected.
+   ─────────────────────────────────────────────────────────────────────────── */
+@media screen {
+  [data-erp-content] [data-responsive-tables] { container: responsive-tables / inline-size; }
+  /* every size: tables shrink to the screen instead of forcing a sideways scroll (headers wrap) */
+  [data-responsive-tables] table:is([data-cells-labelled], [data-fit-table]) { width: 100% !important; min-width: 0 !important; table-layout: auto !important; }
+  [data-responsive-tables] table:is([data-cells-labelled], [data-fit-table]) > thead > tr > th { white-space: normal !important; min-width: 0 !important; overflow-wrap: normal; word-break: normal; }
+  [data-responsive-tables] table[data-fit-table] > tbody > tr > td { white-space: normal !important; min-width: 0 !important; overflow-wrap: anywhere; }
+  [data-responsive-tables] table[data-fit-table] :is(th, td) { padding-inline: 0.35rem !important; }
+  [data-responsive-tables] :has(> table[data-fit-table]) { overflow-x: visible !important; min-width: 0 !important; max-width: 100%; }
+}
+/* registers (7+ columns) become "heading: value" cards until the screen is a wide desktop */
+@container responsive-tables (max-width: 1399.98px) {
+  [data-responsive-tables] table[data-cells-labelled] { display: block !important; width: 100% !important; min-width: 0 !important; max-width: 100%; table-layout: auto !important; border: 0; background: transparent; }
+  [data-responsive-tables] table[data-cells-labelled] > thead,
+  [data-responsive-tables] table[data-cells-labelled] > colgroup { display: none !important; }
+  [data-responsive-tables] table[data-cells-labelled] > tbody {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 0.625rem; padding: 0.375rem 0; align-items: start;
+  }
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr {
+    display: block; min-width: 0; border: 1px solid hsl(var(--border)) !important; border-radius: 0.8rem; background: hsl(var(--card));
+    padding: 0.5rem 0.75rem; height: auto !important;
+  }
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr > td {
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.15rem 0.75rem;
+    width: auto !important; min-width: 0 !important; max-width: none !important; border: 0 !important; padding: 0.18rem 0 !important;
+    text-align: end !important; white-space: normal !important; position: static !important; overflow-wrap: anywhere; height: auto !important;
+  }
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr > td::before {
+    content: attr(data-label); flex: 0 0 38%; max-width: 42%; text-align: start; font-size: max(11px, 0.66rem); font-weight: 700;
+    letter-spacing: 0.02em; color: hsl(var(--muted-foreground)); padding-top: 0.1rem; overflow-wrap: normal;
+  }
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr > td[data-label=""]::before { display: none; }
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr > td[data-label=""] { justify-content: flex-start; text-align: start !important; }
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr > td :is(.whitespace-nowrap, .truncate) { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; }
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr > td :is([class*="min-w-"]) { min-width: 0 !important; }
+  /* "no records" / group rows and expanded detail rows span the whole grid */
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr:has(> td[colspan]:only-child) { grid-column: 1 / -1; border: 0 !important; padding: 0; background: transparent; }
+  [data-responsive-tables] table[data-cells-labelled] > tbody > tr > td[colspan]:only-child { display: block; text-align: start !important; }
+  [data-responsive-tables] table[data-cells-labelled] > tfoot { display: block; margin-top: 0.5rem; }
+  [data-responsive-tables] table[data-cells-labelled] > tfoot > tr { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 0.8rem; padding: 0.5rem 0.75rem; }
+  [data-responsive-tables] table[data-cells-labelled] > tfoot > tr > :is(td, th) { display: block; border: 0 !important; padding: 0.1rem 0 !important; min-width: 0 !important; width: auto !important; }
+  /* the tables' horizontal-scroll wrappers must not clip or scroll the cards */
+  [data-responsive-tables] :has(> table[data-cells-labelled]) { overflow-x: visible !important; min-width: 0 !important; max-width: 100%; }
+}
