@@ -20,6 +20,7 @@ import { COMPANY_STATUS_OPTIONS, COMPANY_TYPES, LEGAL_STRUCTURE_OPTIONS, REGISTR
 import { cn } from "@/lib/utils";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { Th } from "@/components/ui/translated-th";
+import { BranchesPopup, OwnerPopup, UserPopup } from "@/features/companies/components/company-detail-popups";
 
 type C360 = {
   company: any;
@@ -70,6 +71,8 @@ export function Company360Panel({
   const [assignees, setAssignees] = useState<Array<{ id: string; name: string }>>([]);
   const [reminderFor, setReminderFor] = useState<string | null>(null);
   const [assignTo, setAssignTo] = useState("");
+  const [popup, setPopup] = useState<null | "branches" | "owner">(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [reminderMsg, setReminderMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -283,6 +286,9 @@ export function Company360Panel({
 
   return (
     <div dir={s.dir} data-testid="company-360" className="space-y-4 font-sans">
+      {popup === "branches" && <BranchesPopup companyId={data.company.id} companyName={data.company.legal_name || data.company.name} lang={s.lang} onClose={() => setPopup(null)} onUser={(id) => { setPopup(null); setUserId(id); }} />}
+      {popup === "owner" && <OwnerPopup companyId={data.company.id} lang={s.lang} onClose={() => setPopup(null)} />}
+      {userId && <UserPopup companyId={data.company.id} userId={userId} lang={s.lang} onClose={() => setUserId(null)} onBack={() => { setUserId(null); setPopup("branches"); }} />}
       {/* Header — owner 06-Dec-2026: in Company Setup it lives in the ERP top bar (Back · name · Edit · Print · ✕), not a second strip. */}
       {inTopBar ? (
         <>
@@ -344,9 +350,12 @@ export function Company360Panel({
           ].filter(Boolean);
           void navigator.clipboard?.writeText(lines.join("\n"));
         };
-        const stat = (label: string, value: number) => (
-          <div className="rounded-xl bg-white/15 px-3 py-2 text-center"><div className="text-lg font-bold">{value}</div><div className="text-[11px] opacity-90">{label}</div></div>
-        );
+        const stat = (label: string, value: number, onClick?: () => void) => {
+          const body = <><div className="text-lg font-bold">{value}</div><div className="text-[11px] opacity-90">{label}</div></>;
+          return onClick
+            ? <button type="button" data-testid="c360-branches-stat" onClick={onClick} className="rounded-xl bg-white/15 px-3 py-2 text-center hover:bg-white/25">{body}</button>
+            : <div className="rounded-xl bg-white/15 px-3 py-2 text-center">{body}</div>;
+        };
         return (
           <div data-testid="c360-banner" className="rounded-2xl bg-gradient-to-br from-blue-700 to-blue-500 p-4 text-white">
             <div className="flex flex-wrap items-center gap-3">
@@ -358,7 +367,7 @@ export function Company360Panel({
               <button type="button" data-testid="c360-copy" onClick={copy} className="rounded-lg bg-white/20 px-3 py-1.5 text-xs font-semibold hover:bg-white/30">{s.t("pb_copy", "Copy as message")}</button>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {stat(s.t("pb_branches", "Branches"), data.branches.length)}
+              {stat(s.t("pb_branches", "Branches"), data.branches.length, () => setPopup("branches"))}
               {stat(s.t("pb_times_used", "Times used"), used)}
               {stat(s.t("pb_places_used", "Places used"), places)}
               {stat(s.t("pb_numbers", "Numbers"), regs.length)}
@@ -456,7 +465,7 @@ export function Company360Panel({
               <h3 className="mb-2 text-sm font-bold text-slate-900 dark:text-white">{s.t("sec_owner", "Customer / Owner")}</h3>
               {data.owner ? (
                 <div data-testid="c360-owner" className="mb-3 text-xs">
-                  <div className="font-bold text-slate-900 dark:text-white">{data.owner.customer_name}</div>
+                  <button type="button" data-testid="c360-owner-open" onClick={() => setPopup("owner")} className="font-bold text-blue-700 underline dark:text-blue-300">{data.owner.customer_name}</button>
                   <div className="text-slate-500">{[data.owner.person_code, data.owner.mobile, data.owner.email].filter(Boolean).join(" · ") || "—"}</div>
                 </div>
               ) : (
