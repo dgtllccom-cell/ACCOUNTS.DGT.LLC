@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeReopenReason } from "@/lib/expenses/linked-expense-kinds";
 import { isExpenseKind, linkedBillTitle, sourceAccountRef } from "@/lib/expenses/linked-expense-bill";
 
 describe("linked expense bill", () => {
@@ -19,5 +20,10 @@ describe("linked expense bill", () => {
     expect(linkedBillTitle("customs", "purchase_booking")).toBe("linked_customs");
     expect(linkedBillTitle("customs", "shipping_bl")).toBe("customs_expenses");
     expect(linkedBillTitle("truck", "clearing_bill")).toBe("truck_expenses");
+  });
+  it("a reopen needs a written reason", () => {
+    expect(normalizeReopenReason("  wrong   amount ")).toBe("wrong amount");
+    expect(normalizeReopenReason("ok")).toBeNull();
+    expect(normalizeReopenReason(undefined)).toBeNull();
   });
 });

@@ -3937,6 +3937,17 @@ export type UiKey =
   | "bexp.posting_post"
   | "bexp.posting_void"
   | "bexp.posting_locked_super_admin"
+  | "ebl.edit"
+  | "ebl.transfer"
+  | "ebl.transfer_confirm"
+  | "ebl.transferred_ok"
+  | "ebl.no_accounts"
+  | "ebl.reopen"
+  | "ebl.reopen_title"
+  | "ebl.reopen_note"
+  | "ebl.reopen_reason"
+  | "ebl.reopen_confirm"
+  | "ebl.reopen_done"
   | "ebl.card_src_purchase"
   | "ebl.card_src_sales"
   | "ebl.card_src_other"
@@ -34122,6 +34133,17 @@ const en: Dict = {
 
   "bexp.posting_void": "Void posting",
   "bexp.posting_locked_super_admin": "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.",
+  "ebl.edit": "Edit",
+  "ebl.transfer": "Transfer to Journal",
+  "ebl.transfer_confirm": "Post this bill to the journal? Debit: the linked bill's account. Credit: the account chosen on the bill. It is locked afterwards.",
+  "ebl.transferred_ok": "Bill transferred to the journal.",
+  "ebl.no_accounts": "Open the bill, choose the credit account and save it first.",
+  "ebl.reopen": "Reopen",
+  "ebl.reopen_title": "Reopen transferred bill (Super Admin)",
+  "ebl.reopen_note": "The original journal entry is not deleted. A reversal entry is posted, and the reason, user, date and time are saved. Afterwards the bill can be corrected and transferred again.",
+  "ebl.reopen_reason": "Reason for reopening (required)",
+  "ebl.reopen_confirm": "Reverse and reopen",
+  "ebl.reopen_done": "Reversal posted. The bill is open for correction.",
   "ebl.card_src_purchase": "1. Purchase Bill",
   "ebl.card_src_sales": "1. Sales Bill",
   "ebl.card_src_other": "1. Source Bill",
@@ -63362,6 +63384,17 @@ const ur: Dict = {
 
   "bexp.posting_void": "پوسٹنگ منسوخ کریں",
   "bexp.posting_locked_super_admin": "مقفل۔ منتقل شدہ بل کو صرف سپر ایڈمن دوبارہ کھول، ایڈٹ یا حذف کر سکتا ہے۔",
+  "ebl.edit": "ایڈٹ",
+  "ebl.transfer": "جرنل میں منتقل کریں",
+  "ebl.transfer_confirm": "یہ بل جرنل میں پوسٹ کریں؟ ڈیبٹ: لنک شدہ بل کا اکاؤنٹ۔ کریڈٹ: بل پر منتخب اکاؤنٹ۔ اس کے بعد بل مقفل ہو جائے گا۔",
+  "ebl.transferred_ok": "بل جرنل میں منتقل ہو گیا۔",
+  "ebl.no_accounts": "پہلے بل کھول کر کریڈٹ اکاؤنٹ چنیں اور محفوظ کریں۔",
+  "ebl.reopen": "دوبارہ کھولیں",
+  "ebl.reopen_title": "منتقل شدہ بل دوبارہ کھولیں (سپر ایڈمن)",
+  "ebl.reopen_note": "اصل جرنل انٹری حذف نہیں ہوتی۔ ریورسل انٹری پوسٹ ہوتی ہے اور وجہ، یوزر، تاریخ اور وقت محفوظ ہوتے ہیں۔ اس کے بعد بل درست کر کے دوبارہ منتقل ہو سکتا ہے۔",
+  "ebl.reopen_reason": "دوبارہ کھولنے کی وجہ (لازمی)",
+  "ebl.reopen_confirm": "ریورس کریں اور کھولیں",
+  "ebl.reopen_done": "ریورسل پوسٹ ہو گیا۔ بل درستگی کے لیے کھلا ہے۔",
   "ebl.card_src_purchase": "1. پرچیز بل",
   "ebl.card_src_sales": "1. سیلز بل",
   "ebl.card_src_other": "1. اصل بل",
@@ -92985,6 +93018,17 @@ const ar: Dict = {
 
   "bexp.posting_void": "إلغاء الترحيل",
   "bexp.posting_locked_super_admin": "مقفل. يمكن لمدير النظام الأعلى فقط إعادة فتح الفاتورة المحوّلة أو تعديلها أو حذفها.",
+  "ebl.edit": "تعديل",
+  "ebl.transfer": "تحويل إلى اليومية",
+  "ebl.transfer_confirm": "ترحيل هذه الفاتورة إلى اليومية؟ مدين: حساب الفاتورة المرتبطة. دائن: الحساب المختار في الفاتورة. ستُقفل بعد ذلك.",
+  "ebl.transferred_ok": "تم ترحيل الفاتورة إلى اليومية.",
+  "ebl.no_accounts": "افتح الفاتورة واختر حساب الدائن واحفظها أولاً.",
+  "ebl.reopen": "إعادة فتح",
+  "ebl.reopen_title": "إعادة فتح فاتورة محوّلة (المدير الأعلى)",
+  "ebl.reopen_note": "لا يُحذف القيد الأصلي. يُرحَّل قيد عكسي ويُحفظ السبب والمستخدم والتاريخ والوقت. بعدها يمكن تصحيح الفاتورة وتحويلها مرة أخرى.",
+  "ebl.reopen_reason": "سبب إعادة الفتح (مطلوب)",
+  "ebl.reopen_confirm": "عكس وإعادة الفتح",
+  "ebl.reopen_done": "تم ترحيل القيد العكسي. الفاتورة مفتوحة للتصحيح.",
   "ebl.card_src_purchase": "1. فاتورة الشراء",
   "ebl.card_src_sales": "1. فاتورة البيع",
   "ebl.card_src_other": "1. الفاتورة الأصلية",
@@ -122658,6 +122702,17 @@ const fa: Dict = {
 
   "bexp.posting_void": "ابطال ثبت",
   "bexp.posting_locked_super_admin": "قفل شده. فقط سوپر ادمین می‌تواند صورتحساب منتقل‌شده را دوباره باز، ویرایش یا حذف کند.",
+  "ebl.edit": "ویرایش",
+  "ebl.transfer": "انتقال به ژورنال",
+  "ebl.transfer_confirm": "این صورتحساب در ژورنال ثبت شود؟ بدهکار: حساب صورتحساب مرتبط. بستانکار: حساب انتخاب‌شده در صورتحساب. پس از آن قفل می‌شود.",
+  "ebl.transferred_ok": "صورتحساب به ژورنال منتقل شد.",
+  "ebl.no_accounts": "ابتدا صورتحساب را باز کنید، حساب بستانکار را انتخاب و ذخیره کنید.",
+  "ebl.reopen": "بازگشایی",
+  "ebl.reopen_title": "بازگشایی صورتحساب منتقل‌شده (سوپر ادمین)",
+  "ebl.reopen_note": "سند اصلی حذف نمی‌شود. یک سند معکوس ثبت و دلیل، کاربر، تاریخ و ساعت ذخیره می‌شود. سپس صورتحساب قابل اصلاح و انتقال دوباره است.",
+  "ebl.reopen_reason": "دلیل بازگشایی (الزامی)",
+  "ebl.reopen_confirm": "معکوس و بازگشایی",
+  "ebl.reopen_done": "سند معکوس ثبت شد. صورتحساب برای اصلاح باز است.",
   "ebl.card_src_purchase": "1. صورتحساب خرید",
   "ebl.card_src_sales": "1. صورتحساب فروش",
   "ebl.card_src_other": "1. صورتحساب اصلی",
@@ -152327,6 +152382,17 @@ const ps: Dict = {
 
   "bexp.posting_void": "پوسټ لغوه کړئ",
   "bexp.posting_locked_super_admin": "قفل شوی. یوازې سوپر اډمین کولی شي لیږدول شوی بل بیا خلاص، سمون یا حذف کړي.",
+  "ebl.edit": "سمون",
+  "ebl.transfer": "ژورنال ته لیږدول",
+  "ebl.transfer_confirm": "دا بل ژورنال ته واستول شي؟ ډیبیټ: د تړلي بل حساب. کریډیټ: په بل کې ټاکل شوی حساب. وروسته به بند شي.",
+  "ebl.transferred_ok": "بل ژورنال ته ولیږدول شو.",
+  "ebl.no_accounts": "لومړی بل خلاص کړئ، د کریډیټ حساب وټاکئ او خوندي یې کړئ.",
+  "ebl.reopen": "بیا پرانیستل",
+  "ebl.reopen_title": "لیږدول شوی بل بیا پرانیستل (سوپر اډمین)",
+  "ebl.reopen_note": "اصلي ژورنال ثبت نه ړنګېږي. یو بیرته ګرځوونکی ثبت پوسټ کېږي او لامل، کاروونکی، نېټه او وخت خوندي کېږي. وروسته بل سمېدلی شي او بیا لیږدول کېږي.",
+  "ebl.reopen_reason": "د بیا پرانیستلو لامل (اړین)",
+  "ebl.reopen_confirm": "بیرته ګرځول او پرانیستل",
+  "ebl.reopen_done": "بیرته ګرځوونکی ثبت وشو. بل د سمون لپاره خلاص دی.",
   "ebl.card_src_purchase": "1. د پیرود بل",
   "ebl.card_src_sales": "1. د پلور بل",
   "ebl.card_src_other": "1. اصلي بل",

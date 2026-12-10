@@ -6,7 +6,7 @@ import type { ErpSession } from "@/lib/auth/session";
 
 /**
  * A standalone expense bill (`expenses_bills`) can belong to ONE source bill listed in the Purchase / Sales Expenses register
- * (`bill_expenses`). No new table: two nullable columns on `expenses_bills` (migration 20261268) carry the link.
+ * (`bill_expenses`). No new table: two nullable columns on `expenses_bills` (migration 20261272) carry the link.
  * The DEBIT account is never typed by the user — it is the source bill's own account, resolved here on the server.
  */
 import { EXPENSE_KINDS, isExpenseKind, linkedBillTitle, type ExpenseKind } from "@/lib/expenses/linked-expense-kinds";

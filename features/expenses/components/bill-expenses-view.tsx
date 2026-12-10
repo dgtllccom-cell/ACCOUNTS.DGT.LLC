@@ -1092,13 +1092,46 @@ function BillExpenseDetailModal({
   const lines: Line[] = data?.lines ?? [];
   // "New Expense Bill": one Office-Expenses-Bill form per bill (Customs, Clearing Agent, Truck, …), all linked to this source bill.
   const lt = (k: string, fb: string) => uiT(s.lang as SupportedLanguage, k as never, fb);
-  const linkedBills: Array<{ id: string; serialNo: string; billDate: string; billTitle: string; kind: ExpenseKind | null; currency: string; transferred: boolean; total: number }> = data?.linkedBills ?? [];
+  const linkedBills: Array<{ id: string; serialNo: string; billDate: string; billTitle: string; kind: ExpenseKind | null; currency: string; transferred: boolean; hasAccounts?: boolean; total: number }> = data?.linkedBills ?? [];
   const linkedTotal = linkedBills.reduce((a, b) => a + (b.total || 0), 0);
   const debitAccount: { ledgerId: string; name: string; code?: string | null; currency?: string | null } | null = data?.debitAccount ?? null;
   const [chooserOpen, setChooserOpen] = useState(false);
   const [pickKind, setPickKind] = useState<ExpenseKind>("customs");
   const [linkedKind, setLinkedKind] = useState<ExpenseKind | null>(null);
   const [showLegacyAdd, setShowLegacyAdd] = useState(false);
+  const [editBill, setEditBill] = useState<any | null>(null);
+  const [reopenFor, setReopenFor] = useState<{ id: string; serialNo: string } | null>(null);
+  const [reopenReason, setReopenReason] = useState("");
+  const [rowBusy, setRowBusy] = useState<string | null>(null);
+  async function postJson(url: string, body: unknown) {
+    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j?.error?.message || j?.error || j?.message || `HTTP ${res.status}`);
+    return j;
+  }
+  async function transferLinked(b: { id: string; hasAccounts?: boolean }) {
+    if (!b.hasAccounts) { setErr(lt("ebl.no_accounts", "Open the bill, choose the credit account and save it first.")); return; }
+    if (!window.confirm(lt("ebl.transfer_confirm", "Post this bill to the journal? Debit: the linked bill's account. Credit: the account chosen on the bill. It is locked afterwards."))) return;
+    setRowBusy(b.id); setErr(null);
+    try {
+      // the server posts the accounts saved with the bill; the ids below are only required by the endpoint's schema
+      await postJson("/api/erp/expenses/transfer", { billId: b.id, debitLedgerId: debitAccount?.ledgerId, creditLedgerId: debitAccount?.ledgerId });
+      await reload(); onChanged();
+    } catch (e: any) { setErr(String(e?.message || e)); } finally { setRowBusy(null); }
+  }
+  async function reopenLinked() {
+    if (!reopenFor) return;
+    setRowBusy(reopenFor.id); setErr(null);
+    try { await postJson("/api/erp/expenses/reopen", { billId: reopenFor.id, reason: reopenReason }); setReopenFor(null); setReopenReason(""); await reload(); onChanged(); }
+    catch (e: any) { setErr(String(e?.message || e)); } finally { setRowBusy(null); }
+  }
+  async function editLinked(id: string) {
+    if (!be) return;
+    const res = await fetch(`/api/erp/expenses?billExpenseId=${encodeURIComponent(be.id)}`);
+    const j = await res.json().catch(() => null);
+    const bill = (j?.bills ?? []).find((x: any) => x.id === id);
+    if (bill) { setEditBill(bill); setLinkedKind((bill.expense_kind as ExpenseKind) || "other"); }
+  }
   async function openLinkedBill(id: string) {
     if (!be) return;
     const res = await fetch(`/api/erp/expenses?billExpenseId=${encodeURIComponent(be.id)}`);
@@ -1339,12 +1372,36 @@ function BillExpenseDetailModal({
                         <td className="px-3 py-2 font-semibold">{b.kind ? lt(`ebl.kind_${b.kind}`, b.kind) : "—"}</td>
                         <td className="px-3 py-2 text-right font-mono">{b.currency} {money(b.total)}</td>
                         <td className="px-3 py-2 text-center">{b.transferred ? lt("ebl.status_transferred", "Transferred") : lt("ebl.status_open", "Not transferred")}</td>
-                        <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold" onClick={() => void openLinkedBill(b.id)}>{lt("ebl.open_print", "Open / Print")}</Button></td>
+                        <td className="px-3 py-2 text-right">
+                          <div className="flex flex-wrap justify-end gap-1">
+                            <Button variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold" onClick={() => void openLinkedBill(b.id)}>{lt("ebl.open_print", "Open / Print")}</Button>
+                            {!b.transferred && <Button data-testid="linked-edit-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => void editLinked(b.id)}>{lt("ebl.edit", "Edit")}</Button>}
+                            {!b.transferred && <Button data-testid="linked-transfer-btn" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => void transferLinked(b)}>{lt("ebl.transfer", "Transfer to Journal")}</Button>}
+                            {b.transferred && canReopen && <Button data-testid="linked-reopen-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold text-amber-700" disabled={rowBusy === b.id} onClick={() => { setReopenReason(""); setReopenFor({ id: b.id, serialNo: b.serialNo }); }}>{lt("ebl.reopen", "Reopen")}</Button>}
+                            {b.transferred && !canReopen && <span data-testid="linked-locked" className="inline-flex h-6 items-center text-slate-400" title={s.t("posting_locked_super_admin", "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.")}><Lock className="h-3 w-3" /></span>}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </Card>
+
+              {err && <p className="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">{err}</p>}
+
+              {reopenFor && (
+                <SimpleModal onClose={() => setReopenFor(null)} title={`${lt("ebl.reopen_title", "Reopen transferred bill (Super Admin)")} — ${reopenFor.serialNo}`} className="max-w-[520px] w-[94vw]">
+                  <div dir={s.dir} className="space-y-3 p-4 text-xs">
+                    <p className="rounded border border-amber-200 bg-amber-50 p-2 text-amber-900">{lt("ebl.reopen_note", "The original journal entry is not deleted. A reversal entry is posted, and the reason, user, date and time are saved. Afterwards the bill can be corrected and transferred again.")}</p>
+                    <label className="block"><span className="mb-1 block font-semibold text-slate-600">{lt("ebl.reopen_reason", "Reason for reopening (required)")}</span>
+                      <textarea data-testid="reopen-reason" value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} rows={3} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-950" /></label>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={() => setReopenFor(null)}>{lt("common.cancel", "Cancel")}</Button>
+                      <Button data-testid="reopen-confirm" disabled={reopenReason.trim().length < 5 || rowBusy === reopenFor.id} onClick={() => void reopenLinked()} className="bg-amber-600 font-bold text-white hover:bg-amber-700">{lt("ebl.reopen_confirm", "Reverse and reopen")}</Button>
+                    </div>
+                  </div>
+                </SimpleModal>
+              )}
 
               {chooserOpen && (
                 <SimpleModal onClose={() => setChooserOpen(false)} title={lt("ebl.choose_kind", "What is this expense for?")} className="max-w-[420px] w-[92vw]">
@@ -1368,6 +1425,7 @@ function BillExpenseDetailModal({
                       countryId: be.countryId ?? null, countryBranchId: be.countryBranchId ?? null, cityBranchId: be.cityBranchId ?? null,
                       debitLedgerId: debitAccount.ledgerId, debitLedgerName: debitAccount.name,
                       debitLedgerCode: debitAccount.code ?? null, debitLedgerCurrency: debitAccount.currency ?? null,
+                      editBill,
                       sourceKind: be.sourceModule === "purchase_booking" || be.sourceModule === "local_purchase" ? "purchase" : be.sourceModule === "sales_booking" || be.sourceModule === "local_sales" ? "sales" : "other",
                       sourceRows: [
                         { key: "ebl.src_bill_no", value: String(be.billNo ?? "") },
@@ -1380,8 +1438,8 @@ function BillExpenseDetailModal({
                         { key: "ebl.src_country", value: String(be.countryName ?? "") }
                       ]
                     }}
-                    onLinkedClose={() => { setLinkedKind(null); void reload(); onChanged(); }}
-                    onLinkedSaved={() => { setLinkedKind(null); void reload(); onChanged(); }}
+                    onLinkedClose={() => { setLinkedKind(null); setEditBill(null); void reload(); onChanged(); }}
+                    onLinkedSaved={() => { setLinkedKind(null); setEditBill(null); void reload(); onChanged(); }}
                   />
                 </div>
               )}

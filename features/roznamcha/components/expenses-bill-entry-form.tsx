@@ -236,6 +236,8 @@ export type LinkedExpenseBill = {
   sourceKind: "purchase" | "sales" | "other";
   /** card 1: the original bill's own details, as [label key, value] */
   sourceRows: Array<{ key: string; value: string }>;
+  /** when set, the form opens on this saved (not yet transferred) bill for editing */
+  editBill?: any | null;
 };
 
 export function ExpensesBillEntryForm({
@@ -700,6 +702,16 @@ export function ExpensesBillEntryForm({
       setEditingBillId(null);
     }
   }, [viewMode]);
+
+  // Linked mode: "Edit" on a saved expense bill opens it here once (header values come from the bill itself).
+  const linkedEditApplied = useRef<string | null>(null);
+  useEffect(() => {
+    const b = linkedBill?.editBill;
+    if (!b || linkedEditApplied.current === String(b.id)) return;
+    linkedEditApplied.current = String(b.id);
+    handleEditBill(b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedBill?.editBill?.id]);
 
   // Opened from a customer order: a new bill is ATTACHED to it (reference = the order number) and keeps this page's own bill
   // category; with billId the order's existing bill opens — for editing, or read-only once it is posted to Roznamcha.

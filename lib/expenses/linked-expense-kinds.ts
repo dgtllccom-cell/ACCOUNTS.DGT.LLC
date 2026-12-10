@@ -17,3 +17,9 @@ export function linkedBillTitle(kind: ExpenseKind, sourceModule: string): string
   }
   return `linked_${kind}`;
 }
+
+/** A reopen reason must be written (audited with who / when). Returns the trimmed reason, or null when it is too short. */
+export function normalizeReopenReason(v: unknown): string | null {
+  const r = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
+  return r.length >= 5 ? r.slice(0, 500) : null;
+}

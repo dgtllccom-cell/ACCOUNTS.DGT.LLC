@@ -151,18 +151,18 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       } catch { debitAccount = null; }
       try {
         linkedBills = await sql`
-          select b.id, b.serial_no, b.bill_date, b.bill_title, b.expense_kind, b.base_currency, b.transferred_to_roznamcha,
+          select b.id, b.serial_no, b.bill_date, b.bill_title, b.expense_kind, b.base_currency, b.transferred_to_roznamcha, b.debit_ledger_id, b.credit_ledger_id,
                  coalesce((select sum(l.grand_amount) from public.expenses_bill_lines l where l.bill_id = b.id), 0) as total
           from public.expenses_bills b
           where b.bill_expense_id = ${id}::uuid and b.deleted_at is null
           order by b.created_at asc`;
-      } catch { linkedBills = []; } // the link column arrives with migration 20261268 — until then there are none
+      } catch { linkedBills = []; } // the link column arrives with migration 20261272 — until then there are none
 
       return {
         debitAccount,
         linkedBills: linkedBills.map((b: any) => ({
           id: b.id, serialNo: b.serial_no, billDate: b.bill_date, billTitle: b.bill_title, kind: b.expense_kind,
-          currency: b.base_currency, transferred: !!b.transferred_to_roznamcha, total: Number(b.total || 0)
+          currency: b.base_currency, transferred: !!b.transferred_to_roznamcha, hasAccounts: !!(b.debit_ledger_id && b.credit_ledger_id), total: Number(b.total || 0)
         })),
         billExpense: {
           id: be.id,
