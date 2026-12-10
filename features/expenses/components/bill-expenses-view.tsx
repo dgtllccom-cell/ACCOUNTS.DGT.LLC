@@ -19,6 +19,7 @@ import { Th } from "@/components/ui/translated-th";
 import { formatCurrencyTotals, type CurrencyTotal } from "@/lib/finance/currency-totals";
 import { calculateExpenseLine, type TaxMode } from "@/lib/finance/expense-line-calculator";
 import { BillDrilldownView } from "@/features/expenses/components/bill-drilldown-view";
+import { DocumentAttachmentIcon } from "@/components/documents/document-attachment-icon";
 import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-bill-entry-form";
 import { EXPENSE_KINDS, type ExpenseKind } from "@/lib/expenses/linked-expense-kinds";
 import { openExpensesBillDocument } from "@/lib/reports/expenses-bill/open-expense-bill-document";
@@ -1375,6 +1376,8 @@ function BillExpenseDetailModal({
                         <td className="px-3 py-2 text-right">
                           <div className="flex flex-wrap justify-end gap-1">
                             <Button variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold" onClick={() => void openLinkedBill(b.id)}>{lt("ebl.open_print", "Open / Print")}</Button>
+                            {/* paper-bill photo / PDF: the existing document store (entity "expenses_bill") */}
+                            <span data-testid="linked-attach"><DocumentAttachmentIcon entityType="expenses_bill" entityId={b.id} className="h-6 px-2 py-0" /></span>
                             {!b.transferred && <Button data-testid="linked-edit-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => void editLinked(b.id)}>{lt("ebl.edit", "Edit")}</Button>}
                             {!b.transferred && <Button data-testid="linked-transfer-btn" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => void transferLinked(b)}>{lt("ebl.transfer", "Transfer to Journal")}</Button>}
                             {b.transferred && canReopen && <Button data-testid="linked-reopen-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold text-amber-700" disabled={rowBusy === b.id} onClick={() => { setReopenReason(""); setReopenFor({ id: b.id, serialNo: b.serialNo }); }}>{lt("ebl.reopen", "Reopen")}</Button>}
