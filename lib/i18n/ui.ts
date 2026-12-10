@@ -3937,6 +3937,60 @@ export type UiKey =
   | "bexp.posting_post"
   | "bexp.posting_void"
   | "bexp.posting_locked_super_admin"
+  | "ebl.edit"
+  | "ebl.transfer"
+  | "ebl.transfer_confirm"
+  | "ebl.transferred_ok"
+  | "ebl.no_accounts"
+  | "ebl.reopen"
+  | "ebl.reopen_title"
+  | "ebl.reopen_note"
+  | "ebl.reopen_reason"
+  | "ebl.reopen_confirm"
+  | "ebl.reopen_done"
+  | "ebl.card_src_purchase"
+  | "ebl.card_src_sales"
+  | "ebl.card_src_other"
+  | "ebl.card_new_bill"
+  | "ebl.src_bill_no"
+  | "ebl.src_manual"
+  | "ebl.src_date"
+  | "ebl.src_party"
+  | "ebl.src_goods"
+  | "ebl.src_amount"
+  | "ebl.src_branch"
+  | "ebl.src_country"
+  | "ebl.expense_bill_no"
+  | "ebl.bill_no_on_save"
+  | "ebl.debit_purchase"
+  | "ebl.debit_sales"
+  | "ebl.credit_hint"
+  | "ebl.no_account"
+  | "ebl.title"
+  | "ebl.kind"
+  | "ebl.kind_customs"
+  | "ebl.kind_clearing_agent"
+  | "ebl.kind_truck"
+  | "ebl.kind_shipping_line"
+  | "ebl.kind_other"
+  | "ebl.linked_bill"
+  | "ebl.debit_auto"
+  | "ebl.close"
+  | "ebl.credit_required"
+  | "ebl.new_bill"
+  | "ebl.choose_kind"
+  | "ebl.continue"
+  | "ebl.linked_bills"
+  | "ebl.no_bills"
+  | "ebl.col_bill_no"
+  | "ebl.col_type"
+  | "ebl.col_amount"
+  | "ebl.col_status"
+  | "ebl.status_open"
+  | "ebl.status_transferred"
+  | "ebl.open_print"
+  | "ebl.total_expenses"
+  | "ebl.legacy_add"
   | "bexp.posting_title"
   | "bexp.posting_intro"
   | "bexp.posting_expense_account"
@@ -34079,6 +34133,60 @@ const en: Dict = {
 
   "bexp.posting_void": "Void posting",
   "bexp.posting_locked_super_admin": "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.",
+  "ebl.edit": "Edit",
+  "ebl.transfer": "Transfer to Journal",
+  "ebl.transfer_confirm": "Post this bill to the journal? Debit: the linked bill's account. Credit: the account chosen on the bill. It is locked afterwards.",
+  "ebl.transferred_ok": "Bill transferred to the journal.",
+  "ebl.no_accounts": "Open the bill, choose the credit account and save it first.",
+  "ebl.reopen": "Reopen",
+  "ebl.reopen_title": "Reopen transferred bill (Super Admin)",
+  "ebl.reopen_note": "The original journal entry is not deleted. A reversal entry is posted, and the reason, user, date and time are saved. Afterwards the bill can be corrected and transferred again.",
+  "ebl.reopen_reason": "Reason for reopening (required)",
+  "ebl.reopen_confirm": "Reverse and reopen",
+  "ebl.reopen_done": "Reversal posted. The bill is open for correction.",
+  "ebl.card_src_purchase": "1. Purchase Bill",
+  "ebl.card_src_sales": "1. Sales Bill",
+  "ebl.card_src_other": "1. Source Bill",
+  "ebl.card_new_bill": "2. New Expense Bill",
+  "ebl.src_bill_no": "Bill No.",
+  "ebl.src_manual": "Manual Bill / Contract",
+  "ebl.src_date": "Bill date",
+  "ebl.src_party": "Party / Account",
+  "ebl.src_goods": "Goods / Details",
+  "ebl.src_amount": "Original bill amount",
+  "ebl.src_branch": "Branch",
+  "ebl.src_country": "Country",
+  "ebl.expense_bill_no": "Expense bill no.",
+  "ebl.bill_no_on_save": "Assigned automatically when saved",
+  "ebl.debit_purchase": "Debit: the purchase account of this bill (the account that took the goods). It cannot be changed.",
+  "ebl.debit_sales": "Debit: the sales account of this bill (the account that made the sale). It cannot be changed.",
+  "ebl.credit_hint": "Credit: the cash / bank account the expense is paid from.",
+  "ebl.no_account": "This bill has no account to debit yet — set the bill's account first.",
+  "ebl.title": "Expenses Bill",
+  "ebl.kind": "Expense for",
+  "ebl.kind_customs": "Customs",
+  "ebl.kind_clearing_agent": "Clearing Agent",
+  "ebl.kind_truck": "Truck",
+  "ebl.kind_shipping_line": "Shipping Line",
+  "ebl.kind_other": "Other",
+  "ebl.linked_bill": "Linked bill",
+  "ebl.debit_auto": "Debit account is taken from the linked bill and cannot be changed.",
+  "ebl.close": "Back to bill",
+  "ebl.credit_required": "Choose the credit (cash / bank) account.",
+  "ebl.new_bill": "New Expense Bill",
+  "ebl.choose_kind": "What is this expense for?",
+  "ebl.continue": "Continue",
+  "ebl.linked_bills": "Expense bills",
+  "ebl.no_bills": "No expense bills yet. Click “New Expense Bill”.",
+  "ebl.col_bill_no": "Bill No.",
+  "ebl.col_type": "Type",
+  "ebl.col_amount": "Amount",
+  "ebl.col_status": "Status",
+  "ebl.status_open": "Not transferred",
+  "ebl.status_transferred": "Transferred",
+  "ebl.open_print": "Open / Print",
+  "ebl.total_expenses": "Total expenses",
+  "ebl.legacy_add": "Add a single quick line instead",
 
 
   "bexp.posting_title": "Post Expense to Accounts",
@@ -63276,6 +63384,60 @@ const ur: Dict = {
 
   "bexp.posting_void": "پوسٹنگ منسوخ کریں",
   "bexp.posting_locked_super_admin": "مقفل۔ منتقل شدہ بل کو صرف سپر ایڈمن دوبارہ کھول، ایڈٹ یا حذف کر سکتا ہے۔",
+  "ebl.edit": "ایڈٹ",
+  "ebl.transfer": "جرنل میں منتقل کریں",
+  "ebl.transfer_confirm": "یہ بل جرنل میں پوسٹ کریں؟ ڈیبٹ: لنک شدہ بل کا اکاؤنٹ۔ کریڈٹ: بل پر منتخب اکاؤنٹ۔ اس کے بعد بل مقفل ہو جائے گا۔",
+  "ebl.transferred_ok": "بل جرنل میں منتقل ہو گیا۔",
+  "ebl.no_accounts": "پہلے بل کھول کر کریڈٹ اکاؤنٹ چنیں اور محفوظ کریں۔",
+  "ebl.reopen": "دوبارہ کھولیں",
+  "ebl.reopen_title": "منتقل شدہ بل دوبارہ کھولیں (سپر ایڈمن)",
+  "ebl.reopen_note": "اصل جرنل انٹری حذف نہیں ہوتی۔ ریورسل انٹری پوسٹ ہوتی ہے اور وجہ، یوزر، تاریخ اور وقت محفوظ ہوتے ہیں۔ اس کے بعد بل درست کر کے دوبارہ منتقل ہو سکتا ہے۔",
+  "ebl.reopen_reason": "دوبارہ کھولنے کی وجہ (لازمی)",
+  "ebl.reopen_confirm": "ریورس کریں اور کھولیں",
+  "ebl.reopen_done": "ریورسل پوسٹ ہو گیا۔ بل درستگی کے لیے کھلا ہے۔",
+  "ebl.card_src_purchase": "1. پرچیز بل",
+  "ebl.card_src_sales": "1. سیلز بل",
+  "ebl.card_src_other": "1. اصل بل",
+  "ebl.card_new_bill": "2. نیا ایکسپنس بل",
+  "ebl.src_bill_no": "بل نمبر",
+  "ebl.src_manual": "دستی بل / کنٹریکٹ",
+  "ebl.src_date": "بل کی تاریخ",
+  "ebl.src_party": "پارٹی / اکاؤنٹ",
+  "ebl.src_goods": "مال / تفصیل",
+  "ebl.src_amount": "اصل بل کی رقم",
+  "ebl.src_branch": "برانچ",
+  "ebl.src_country": "ملک",
+  "ebl.expense_bill_no": "ایکسپنس بل نمبر",
+  "ebl.bill_no_on_save": "محفوظ کرتے ہی خود بنتا ہے",
+  "ebl.debit_purchase": "ڈیبٹ: اس بل کا پرچیز اکاؤنٹ (جس نے مال لیا)۔ بدلا نہیں جا سکتا۔",
+  "ebl.debit_sales": "ڈیبٹ: اس بل کا سیلز اکاؤنٹ (جس نے سیل کیا)۔ بدلا نہیں جا سکتا۔",
+  "ebl.credit_hint": "کریڈٹ: وہ کیش / بینک اکاؤنٹ جس سے خرچہ ادا ہوگا۔",
+  "ebl.no_account": "اس بل کا ڈیبٹ اکاؤنٹ ابھی طے نہیں — پہلے بل کا اکاؤنٹ طے کریں۔",
+  "ebl.title": "ایکسپنسز بل",
+  "ebl.kind": "خرچہ کس کا",
+  "ebl.kind_customs": "کسٹم",
+  "ebl.kind_clearing_agent": "کلیئرنگ ایجنٹ",
+  "ebl.kind_truck": "ٹرک",
+  "ebl.kind_shipping_line": "شپنگ لائن",
+  "ebl.kind_other": "دیگر",
+  "ebl.linked_bill": "منسلک بل",
+  "ebl.debit_auto": "ڈیبٹ اکاؤنٹ منسلک بل سے خود لیا جاتا ہے اور بدلا نہیں جا سکتا۔",
+  "ebl.close": "بل پر واپس",
+  "ebl.credit_required": "کریڈٹ (کیش / بینک) اکاؤنٹ منتخب کریں۔",
+  "ebl.new_bill": "نیا ایکسپنس بل",
+  "ebl.choose_kind": "یہ خرچہ کس چیز کا ہے؟",
+  "ebl.continue": "جاری رکھیں",
+  "ebl.linked_bills": "ایکسپنس بل",
+  "ebl.no_bills": "ابھی کوئی ایکسپنس بل نہیں۔ “نیا ایکسپنس بل” دبائیں۔",
+  "ebl.col_bill_no": "بل نمبر",
+  "ebl.col_type": "قسم",
+  "ebl.col_amount": "رقم",
+  "ebl.col_status": "حالت",
+  "ebl.status_open": "منتقل نہیں ہوا",
+  "ebl.status_transferred": "منتقل شدہ",
+  "ebl.open_print": "کھولیں / پرنٹ",
+  "ebl.total_expenses": "کل اخراجات",
+  "ebl.legacy_add": "صرف ایک سطر فوری شامل کریں",
 
 
   "bexp.posting_title": "اخراجات اکاؤنٹس میں پوسٹ کریں",
@@ -92856,6 +93018,60 @@ const ar: Dict = {
 
   "bexp.posting_void": "إلغاء الترحيل",
   "bexp.posting_locked_super_admin": "مقفل. يمكن لمدير النظام الأعلى فقط إعادة فتح الفاتورة المحوّلة أو تعديلها أو حذفها.",
+  "ebl.edit": "تعديل",
+  "ebl.transfer": "تحويل إلى اليومية",
+  "ebl.transfer_confirm": "ترحيل هذه الفاتورة إلى اليومية؟ مدين: حساب الفاتورة المرتبطة. دائن: الحساب المختار في الفاتورة. ستُقفل بعد ذلك.",
+  "ebl.transferred_ok": "تم ترحيل الفاتورة إلى اليومية.",
+  "ebl.no_accounts": "افتح الفاتورة واختر حساب الدائن واحفظها أولاً.",
+  "ebl.reopen": "إعادة فتح",
+  "ebl.reopen_title": "إعادة فتح فاتورة محوّلة (المدير الأعلى)",
+  "ebl.reopen_note": "لا يُحذف القيد الأصلي. يُرحَّل قيد عكسي ويُحفظ السبب والمستخدم والتاريخ والوقت. بعدها يمكن تصحيح الفاتورة وتحويلها مرة أخرى.",
+  "ebl.reopen_reason": "سبب إعادة الفتح (مطلوب)",
+  "ebl.reopen_confirm": "عكس وإعادة الفتح",
+  "ebl.reopen_done": "تم ترحيل القيد العكسي. الفاتورة مفتوحة للتصحيح.",
+  "ebl.card_src_purchase": "1. فاتورة الشراء",
+  "ebl.card_src_sales": "1. فاتورة البيع",
+  "ebl.card_src_other": "1. الفاتورة الأصلية",
+  "ebl.card_new_bill": "2. فاتورة مصروفات جديدة",
+  "ebl.src_bill_no": "رقم الفاتورة",
+  "ebl.src_manual": "فاتورة يدوية / عقد",
+  "ebl.src_date": "تاريخ الفاتورة",
+  "ebl.src_party": "الطرف / الحساب",
+  "ebl.src_goods": "البضاعة / التفاصيل",
+  "ebl.src_amount": "مبلغ الفاتورة الأصلي",
+  "ebl.src_branch": "الفرع",
+  "ebl.src_country": "الدولة",
+  "ebl.expense_bill_no": "رقم فاتورة المصروفات",
+  "ebl.bill_no_on_save": "يُعيَّن تلقائياً عند الحفظ",
+  "ebl.debit_purchase": "مدين: حساب الشراء لهذه الفاتورة (الحساب الذي استلم البضاعة). لا يمكن تغييره.",
+  "ebl.debit_sales": "مدين: حساب البيع لهذه الفاتورة (الحساب الذي نفّذ البيع). لا يمكن تغييره.",
+  "ebl.credit_hint": "دائن: حساب النقد / البنك الذي يُدفع منه المصروف.",
+  "ebl.no_account": "لا يوجد حساب مدين لهذه الفاتورة بعد — حدّد حساب الفاتورة أولاً.",
+  "ebl.title": "فاتورة المصروفات",
+  "ebl.kind": "المصروف لـ",
+  "ebl.kind_customs": "الجمارك",
+  "ebl.kind_clearing_agent": "المخلّص الجمركي",
+  "ebl.kind_truck": "الشاحنة",
+  "ebl.kind_shipping_line": "خط الشحن",
+  "ebl.kind_other": "أخرى",
+  "ebl.linked_bill": "الفاتورة المرتبطة",
+  "ebl.debit_auto": "يُؤخذ حساب المدين من الفاتورة المرتبطة ولا يمكن تغييره.",
+  "ebl.close": "العودة إلى الفاتورة",
+  "ebl.credit_required": "اختر حساب الدائن (نقد / بنك).",
+  "ebl.new_bill": "فاتورة مصروفات جديدة",
+  "ebl.choose_kind": "لأي غرض هذا المصروف؟",
+  "ebl.continue": "متابعة",
+  "ebl.linked_bills": "فواتير المصروفات",
+  "ebl.no_bills": "لا توجد فواتير مصروفات بعد. اضغط «فاتورة مصروفات جديدة».",
+  "ebl.col_bill_no": "رقم الفاتورة",
+  "ebl.col_type": "النوع",
+  "ebl.col_amount": "المبلغ",
+  "ebl.col_status": "الحالة",
+  "ebl.status_open": "غير محوّل",
+  "ebl.status_transferred": "محوّل",
+  "ebl.open_print": "فتح / طباعة",
+  "ebl.total_expenses": "إجمالي المصروفات",
+  "ebl.legacy_add": "إضافة سطر واحد سريع",
 
 
   "bexp.posting_title": "ترحيل المصروف إلى الحسابات",
@@ -122486,6 +122702,60 @@ const fa: Dict = {
 
   "bexp.posting_void": "ابطال ثبت",
   "bexp.posting_locked_super_admin": "قفل شده. فقط سوپر ادمین می‌تواند صورتحساب منتقل‌شده را دوباره باز، ویرایش یا حذف کند.",
+  "ebl.edit": "ویرایش",
+  "ebl.transfer": "انتقال به ژورنال",
+  "ebl.transfer_confirm": "این صورتحساب در ژورنال ثبت شود؟ بدهکار: حساب صورتحساب مرتبط. بستانکار: حساب انتخاب‌شده در صورتحساب. پس از آن قفل می‌شود.",
+  "ebl.transferred_ok": "صورتحساب به ژورنال منتقل شد.",
+  "ebl.no_accounts": "ابتدا صورتحساب را باز کنید، حساب بستانکار را انتخاب و ذخیره کنید.",
+  "ebl.reopen": "بازگشایی",
+  "ebl.reopen_title": "بازگشایی صورتحساب منتقل‌شده (سوپر ادمین)",
+  "ebl.reopen_note": "سند اصلی حذف نمی‌شود. یک سند معکوس ثبت و دلیل، کاربر، تاریخ و ساعت ذخیره می‌شود. سپس صورتحساب قابل اصلاح و انتقال دوباره است.",
+  "ebl.reopen_reason": "دلیل بازگشایی (الزامی)",
+  "ebl.reopen_confirm": "معکوس و بازگشایی",
+  "ebl.reopen_done": "سند معکوس ثبت شد. صورتحساب برای اصلاح باز است.",
+  "ebl.card_src_purchase": "1. صورتحساب خرید",
+  "ebl.card_src_sales": "1. صورتحساب فروش",
+  "ebl.card_src_other": "1. صورتحساب اصلی",
+  "ebl.card_new_bill": "2. صورتحساب هزینه جدید",
+  "ebl.src_bill_no": "شماره صورتحساب",
+  "ebl.src_manual": "صورتحساب دستی / قرارداد",
+  "ebl.src_date": "تاریخ صورتحساب",
+  "ebl.src_party": "طرف / حساب",
+  "ebl.src_goods": "کالا / جزئیات",
+  "ebl.src_amount": "مبلغ اصلی صورتحساب",
+  "ebl.src_branch": "شعبه",
+  "ebl.src_country": "کشور",
+  "ebl.expense_bill_no": "شماره صورتحساب هزینه",
+  "ebl.bill_no_on_save": "هنگام ذخیره خودکار ساخته می‌شود",
+  "ebl.debit_purchase": "بدهکار: حساب خرید این صورتحساب (حسابی که کالا را گرفته). قابل تغییر نیست.",
+  "ebl.debit_sales": "بدهکار: حساب فروش این صورتحساب (حسابی که فروش کرده). قابل تغییر نیست.",
+  "ebl.credit_hint": "بستانکار: حساب نقد / بانکی که هزینه از آن پرداخت می‌شود.",
+  "ebl.no_account": "این صورتحساب هنوز حساب بدهکار ندارد — ابتدا حساب صورتحساب را تعیین کنید.",
+  "ebl.title": "صورتحساب هزینه‌ها",
+  "ebl.kind": "هزینه برای",
+  "ebl.kind_customs": "گمرک",
+  "ebl.kind_clearing_agent": "ترخیص‌کار",
+  "ebl.kind_truck": "کامیون",
+  "ebl.kind_shipping_line": "خط کشتیرانی",
+  "ebl.kind_other": "سایر",
+  "ebl.linked_bill": "صورتحساب مرتبط",
+  "ebl.debit_auto": "حساب بدهکار از صورتحساب مرتبط گرفته می‌شود و قابل تغییر نیست.",
+  "ebl.close": "بازگشت به صورتحساب",
+  "ebl.credit_required": "حساب بستانکار (نقد / بانک) را انتخاب کنید.",
+  "ebl.new_bill": "صورتحساب هزینه جدید",
+  "ebl.choose_kind": "این هزینه برای چیست؟",
+  "ebl.continue": "ادامه",
+  "ebl.linked_bills": "صورتحساب‌های هزینه",
+  "ebl.no_bills": "هنوز صورتحساب هزینه‌ای نیست. «صورتحساب هزینه جدید» را بزنید.",
+  "ebl.col_bill_no": "شماره صورتحساب",
+  "ebl.col_type": "نوع",
+  "ebl.col_amount": "مبلغ",
+  "ebl.col_status": "وضعیت",
+  "ebl.status_open": "منتقل نشده",
+  "ebl.status_transferred": "منتقل‌شده",
+  "ebl.open_print": "باز کردن / چاپ",
+  "ebl.total_expenses": "جمع هزینه‌ها",
+  "ebl.legacy_add": "افزودن یک ردیف سریع",
 
 
   "bexp.posting_title": "ثبت هزینه در حساب‌ها",
@@ -152112,6 +152382,60 @@ const ps: Dict = {
 
   "bexp.posting_void": "پوسټ لغوه کړئ",
   "bexp.posting_locked_super_admin": "قفل شوی. یوازې سوپر اډمین کولی شي لیږدول شوی بل بیا خلاص، سمون یا حذف کړي.",
+  "ebl.edit": "سمون",
+  "ebl.transfer": "ژورنال ته لیږدول",
+  "ebl.transfer_confirm": "دا بل ژورنال ته واستول شي؟ ډیبیټ: د تړلي بل حساب. کریډیټ: په بل کې ټاکل شوی حساب. وروسته به بند شي.",
+  "ebl.transferred_ok": "بل ژورنال ته ولیږدول شو.",
+  "ebl.no_accounts": "لومړی بل خلاص کړئ، د کریډیټ حساب وټاکئ او خوندي یې کړئ.",
+  "ebl.reopen": "بیا پرانیستل",
+  "ebl.reopen_title": "لیږدول شوی بل بیا پرانیستل (سوپر اډمین)",
+  "ebl.reopen_note": "اصلي ژورنال ثبت نه ړنګېږي. یو بیرته ګرځوونکی ثبت پوسټ کېږي او لامل، کاروونکی، نېټه او وخت خوندي کېږي. وروسته بل سمېدلی شي او بیا لیږدول کېږي.",
+  "ebl.reopen_reason": "د بیا پرانیستلو لامل (اړین)",
+  "ebl.reopen_confirm": "بیرته ګرځول او پرانیستل",
+  "ebl.reopen_done": "بیرته ګرځوونکی ثبت وشو. بل د سمون لپاره خلاص دی.",
+  "ebl.card_src_purchase": "1. د پیرود بل",
+  "ebl.card_src_sales": "1. د پلور بل",
+  "ebl.card_src_other": "1. اصلي بل",
+  "ebl.card_new_bill": "2. نوی د لګښت بل",
+  "ebl.src_bill_no": "د بل شمېره",
+  "ebl.src_manual": "لاسي بل / قرارداد",
+  "ebl.src_date": "د بل نېټه",
+  "ebl.src_party": "ډله / حساب",
+  "ebl.src_goods": "توکي / جزئیات",
+  "ebl.src_amount": "د اصلي بل اندازه",
+  "ebl.src_branch": "څانګه",
+  "ebl.src_country": "هیواد",
+  "ebl.expense_bill_no": "د لګښت بل شمېره",
+  "ebl.bill_no_on_save": "د خوندي کولو پر مهال په اتوماتیک ډول جوړېږي",
+  "ebl.debit_purchase": "ډیبیټ: د دې بل د پیرود حساب (هغه حساب چې توکي یې اخیستي). نشي بدلېدلی.",
+  "ebl.debit_sales": "ډیبیټ: د دې بل د پلور حساب (هغه حساب چې پلور یې کړی). نشي بدلېدلی.",
+  "ebl.credit_hint": "کریډیټ: هغه نغد / بانک حساب چې لګښت ترې ورکول کېږي.",
+  "ebl.no_account": "دې بل ته لا د ډیبیټ حساب نشته — لومړی د بل حساب وټاکئ.",
+  "ebl.title": "د لګښتونو بل",
+  "ebl.kind": "لګښت د",
+  "ebl.kind_customs": "کسټم",
+  "ebl.kind_clearing_agent": "کلیرنګ اجنټ",
+  "ebl.kind_truck": "ټرک",
+  "ebl.kind_shipping_line": "شپینګ لاین",
+  "ebl.kind_other": "نور",
+  "ebl.linked_bill": "تړلی بل",
+  "ebl.debit_auto": "د ډیبیټ حساب له تړلي بل څخه اخیستل کېږي او نشي بدلېدلی.",
+  "ebl.close": "بل ته بیرته",
+  "ebl.credit_required": "د کریډیټ (نغد / بانک) حساب وټاکئ.",
+  "ebl.new_bill": "نوی د لګښت بل",
+  "ebl.choose_kind": "دا لګښت د څه لپاره دی؟",
+  "ebl.continue": "دوام",
+  "ebl.linked_bills": "د لګښت بلونه",
+  "ebl.no_bills": "تر اوسه د لګښت بل نشته. «نوی د لګښت بل» کېکاږئ.",
+  "ebl.col_bill_no": "د بل شمېره",
+  "ebl.col_type": "ډول",
+  "ebl.col_amount": "اندازه",
+  "ebl.col_status": "حالت",
+  "ebl.status_open": "نه دی لیږدول شوی",
+  "ebl.status_transferred": "لیږدول شوی",
+  "ebl.open_print": "خلاصول / چاپ",
+  "ebl.total_expenses": "ټول لګښتونه",
+  "ebl.legacy_add": "یوازې یو چټک کرښه زیاتول",
 
 
   "bexp.posting_title": "لګښت حسابونو ته پوسټ کړئ",
