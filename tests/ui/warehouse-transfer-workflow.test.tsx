@@ -106,6 +106,7 @@ describe("Local Purchase warehouse transfer controls", () => {
     type("Driver phone", "0500000000");
     type("Dispatch date", "2026-12-05");
     type("Transport details", "DEV sealed truck");
+    type("Reason (required)", "Customer asked to move the goods");
     press("Confirm");
     await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
     expect(write).toHaveBeenCalledExactlyOnceWith("POST", `/api/erp/purchases/local-purchase/${purchaseId}/goods-transfer`,
@@ -170,6 +171,13 @@ describe("Local Purchase warehouse transfer controls", () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it("does not let an operator without approval permission transfer already-transferred goods again", () => {
+    const { fixture, write } = panel({ canApproveWarehouseCorrections: false });
+    selectPosition(fixture, 0);
+    expect((screen.getByRole("button", { name: "Loading & Warehouse Transfer" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("uses dispatch, never a second direct allocation, keeps the same key for a retry, and does not send guessed branch IDs", async () => {
     const { fixture, write, onDone } = panel();
     write.mockResolvedValueOnce({ ok: false, error: "Response lost", data: {} });
@@ -183,6 +191,7 @@ describe("Local Purchase warehouse transfer controls", () => {
     type("Driver phone", "0500000000");
     type("Dispatch date", "2026-12-05");
     type("Transport details", "Sealed truck");
+    type("Reason (required)", "Customer asked to move the goods");
     press("Confirm");
     await screen.findByRole("alert");
     press("Confirm");
