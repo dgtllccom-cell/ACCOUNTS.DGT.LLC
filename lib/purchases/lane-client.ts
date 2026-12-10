@@ -39,13 +39,29 @@ export async function ensureLaneForLoading(loadingRecordId: string): Promise<str
   return j.data.lane.id as string;
 }
 
+/**
+ * "Send to P/S Journal" from the Local Purchase / Local Sales loading screens: the server checks the bill is loaded and in scope,
+ * creates its journal row(s) (idempotent — never a second row for the same load) and returns the lane ids. No payment, no posting.
+ */
+export async function sendLoadedToJournal(body: { localPurchaseId?: string; salesLoadingRecordIds?: string[] }): Promise<string[]> {
+  const r = await fetch("/api/erp/purchases/lane", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "send_loaded", ...body }),
+  });
+  const j = await r.json().catch(() => ({}));
+  const ids = (j?.data?.lanes ?? []).map((l: { id: string }) => l.id).filter(Boolean) as string[];
+  if (!r.ok || !j?.ok || !ids.length) throw new Error(j?.error?.message || "Could not send this bill to the P/S General Transfer Journal.");
+  return ids;
+}
+
 /** Deep link into the Purchase Transit & Lane report: filter to one booking, open the transfer form, or open one load. */
-export function laneReportHref(p: { purchaseOrderId?: string | null; laneIds?: string[]; action?: "transfer"; focus?: string }): string {
+export function laneReportHref(p: { purchaseOrderId?: string | null; laneIds?: string[]; action?: "transfer"; focus?: string; source?: "purchase_booking" | "local_purchase" | "sales_booking" | "local_sales" }): string {
   const qs = new URLSearchParams();
   if (p.purchaseOrderId) qs.set("po", String(p.purchaseOrderId));
   if (p.laneIds?.length) qs.set("laneIds", p.laneIds.join(","));
   if (p.action) qs.set("action", p.action);
   if (p.focus) qs.set("focus", p.focus);
-  qs.set("source", "purchase_booking");
+  qs.set("source", p.source ?? "purchase_booking");
   return `/dashboard/purchase/purchase-transit-lane?${qs.toString()}`;
 }

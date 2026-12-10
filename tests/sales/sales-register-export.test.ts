@@ -33,6 +33,16 @@ describe("sales register export", () => {
     ]);
   });
 
+  it("totals paid and remaining in the accounting currency, not the sales currency", () => {
+    const mixed = registerExportRows([
+      { currency: "USD", balanceCurrency: "AED", totalSalesAmount: 100, paid_amount: 67.3, remaining_amount: 300 },
+    ], isTransferred, tr);
+    expect(totalsByCurrency(mixed)).toEqual([
+      { currency: "USD", bills: 1, amount: 100, paid: 0, remaining: 0 },
+      { currency: "AED", bills: 0, amount: 0, paid: 67.3, remaining: 300 },
+    ]);
+  });
+
   it("writes a CSV that Excel opens with quoting and a BOM", () => {
     const csv = registerCsv(columns, out);
     expect(csv.startsWith("﻿#,Bill No,")).toBe(true);

@@ -34,6 +34,7 @@ export function registerExportColumns(tr: (label: string) => string): RegisterEx
     { key: "unit", label: tr("Unit"), align: "center", width: "4%" },
     { key: "currency", label: tr("Currency"), align: "center", width: "4%" },
     { key: "amount", label: tr("Sales Amount"), align: "right", format: "currency", width: "8%" },
+    { key: "balanceCurrency", label: tr("Final Currency"), align: "center", width: "4%" },
     { key: "paid", label: tr("Paid"), align: "right", format: "currency", width: "6%" },
     { key: "remaining", label: tr("Remaining"), align: "right", format: "currency", width: "6%" },
     { key: "status", label: tr("Status"), align: "center", width: "6%" },
@@ -58,23 +59,29 @@ export function registerExportRows(
     unit: text(r.unit),
     currency: text(r.currency),
     amount: num(r.totalSalesAmount ?? r.salesAmount),
+    balanceCurrency: text(r.balanceCurrency || r.currency),
     paid: num(r.paid_amount),
     remaining: num(r.remaining_amount),
     status: isTransferred(r) ? tr("Transferred") : tr("Awaiting Transfer"),
   }));
 }
 
-/** Per-currency totals (never mixes currencies). */
+/** Per-currency totals (never mixes currencies). Paid / remaining belong to the balance currency. */
 export function totalsByCurrency(rows: RegisterExportRow[]) {
   const map = new Map<string, { amount: number; paid: number; remaining: number; bills: number }>();
+  const bucket = (cur: string) => {
+    const t = map.get(cur) ?? { amount: 0, paid: 0, remaining: 0, bills: 0 };
+    map.set(cur, t);
+    return t;
+  };
   for (const r of rows) {
     const cur = String(r.currency || "—");
-    const t = map.get(cur) ?? { amount: 0, paid: 0, remaining: 0, bills: 0 };
-    t.amount += Number(r.amount) || 0;
-    t.paid += Number(r.paid) || 0;
-    t.remaining += Number(r.remaining) || 0;
-    t.bills += 1;
-    map.set(cur, t);
+    const sales = bucket(cur);
+    sales.amount += Number(r.amount) || 0;
+    sales.bills += 1;
+    const balance = bucket(String(r.balanceCurrency || cur));
+    balance.paid += Number(r.paid) || 0;
+    balance.remaining += Number(r.remaining) || 0;
   }
   const round = (n: number) => Math.round(n * 100) / 100;
   return [...map.entries()].map(([currency, t]) => ({

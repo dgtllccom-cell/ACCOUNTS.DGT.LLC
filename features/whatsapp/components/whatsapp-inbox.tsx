@@ -94,9 +94,9 @@ export function WhatsAppInbox({ session }: Props) {
   const activeConversation = conversations.find((c) => c.id === activeConversationId) ?? null;
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] min-h-[520px] overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--background))]">
-      {/* ── Left Panel: Conversation List ── */}
-      <div className="flex w-[320px] flex-shrink-0 flex-col border-e border-border/50 bg-card/80 backdrop-blur-sm">
+    <div className="relative flex h-[calc(100vh-8rem)] min-h-[520px] overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--background))]">
+      {/* ── Left Panel: Conversation List (phones: the whole width until a conversation is opened) ── */}
+      <div className={`${activeConversationId ? "hidden md:flex" : "flex"} w-full md:w-[320px] flex-shrink-0 flex-col border-e border-border/50 bg-card/80 backdrop-blur-sm`}>
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -148,7 +148,7 @@ export function WhatsAppInbox({ session }: Props) {
       </div>
 
       {/* ── Center Panel: Chat ── */}
-      <div className="flex flex-1 flex-col min-w-0">
+      <div className={`${activeConversationId ? "flex" : "hidden md:flex"} flex-1 flex-col min-w-0`}>
         {activeConversationId && detail ? (
           <ChatPanel
             conversation={activeConversation}
@@ -161,6 +161,7 @@ export function WhatsAppInbox({ session }: Props) {
             onLoadMore={loadMore}
             onToggleContact={() => setShowContact((v) => !v)}
             showContact={showContact}
+            onBack={() => setActiveConversationId(null)}
           />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground">
@@ -179,7 +180,7 @@ export function WhatsAppInbox({ session }: Props) {
 
       {/* ── Right Panel: Contact / ERP Info ── */}
       {activeConversationId && detail && showContact && (
-        <div className="w-[280px] flex-shrink-0 border-s border-border/50 bg-card/80 backdrop-blur-sm overflow-y-auto">
+        <div className="absolute inset-y-0 end-0 z-10 w-full max-w-[280px] border-s border-border/50 bg-card/95 backdrop-blur-sm overflow-y-auto shadow-xl lg:static lg:w-[280px] lg:flex-shrink-0 lg:bg-card/80 lg:shadow-none">
           <ContactPanel detail={detail} />
         </div>
       )}
