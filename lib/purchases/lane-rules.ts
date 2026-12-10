@@ -100,7 +100,7 @@ export type ModuleDestination = (typeof MODULE_DESTINATIONS)[number];
 export const isModuleDestination = (t: string): t is ModuleDestination =>
   (MODULE_DESTINATIONS as readonly string[]).includes(t as ModuleDestination);
 
-export function destinationRoute(dest: string, sourceType?: string, refNo?: string, loadingRecordId?: string): string {
+export function destinationRoute(dest: string, sourceType?: string, refNo?: string, loadingRecordId?: string, salesOrderId?: string): string {
   switch (dest) {
     case "general_purchase_expenses": {
       const params = new URLSearchParams();
@@ -115,7 +115,17 @@ export function destinationRoute(dest: string, sourceType?: string, refNo?: stri
       return "/dashboard/expenses/sales" + (params.size ? `?${params}` : "");
     }
     case "remaining_payment":
-      if (sourceType === "sales_booking" || sourceType === "local_sales") return "/dashboard/sales/sales-order";
+      if (sourceType === "sales_booking" || sourceType === "local_sales") {
+        // A single Sales loading transferred from its Load Details (owner 06-Dec-2026): the Sales Remaining Payment journal,
+        // opened on that booking and loading so only the transferred quantity is paid / invoiced.
+        if (salesOrderId) {
+          const params = new URLSearchParams({ orderId: salesOrderId });
+          if (refNo) params.set("salesOrderNo", refNo); // the journal selects the bill by its number
+          if (loadingRecordId) { params.set("fromLoading", "true"); params.set("loadingRecordId", loadingRecordId); }
+          return "/dashboard/journal/sales-order-payment/remaining?" + params;
+        }
+        return "/dashboard/sales/sales-order";
+      }
       {
         const params = new URLSearchParams();
         if (refNo) params.set("purchaseOrderNo", refNo);
@@ -130,6 +140,13 @@ export function destinationRoute(dest: string, sourceType?: string, refNo?: stri
       return "/dashboard/purchase/purchase-transit-lane";
   }
 }
+
+/**
+ * Sales loading → "Send to P/S General Transfer Journal" (owner 09-Dec-2026). Not a stored destination: the loading enters
+ * the journal with NO destination and is transferred onward (Expenses, Remaining Payment, branch …) from the journal.
+ */
+export const PS_JOURNAL_HANDOFF = "ps_general_transfer_journal" as const;
+export const psJournalRoute = (sourceType = "sales_booking") => `/dashboard/purchase/purchase-transit-lane?source=${sourceType}`;
 
 export const RESPONSIBILITIES = ["custody", "transport", "customs_clearance", "full_handling"] as const;
 export type Responsibility = (typeof RESPONSIBILITIES)[number];

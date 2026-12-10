@@ -278,9 +278,11 @@ export function LocalPurchaseTransferPaymentView({
   const postingLock = useRef(false);
 
   useEffect(() => {
+    // Reset only when a different bill is opened: a list reload hands back the same bill as a new object, and that must
+    // not wipe the reviewer's tick or a failed-post message.
     setReviewConfirmed(false);
     setPostError(null);
-  }, [viewingBill]);
+  }, [viewingBill?.id]);
 
   // Edit Form State
   const [editForm, setEditForm] = useState({

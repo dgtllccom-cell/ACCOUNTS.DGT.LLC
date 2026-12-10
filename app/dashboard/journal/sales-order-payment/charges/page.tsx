@@ -1,8 +1,7 @@
-import { SalesOrderPaymentJournal } from "@/features/journal/components/sales-order-payment-journal";
+import { redirect } from "next/navigation";
+import { searchParamsToQuery } from "@/lib/journal/payment-options";
 
-export const metadata = { title: "Journal — Sales Order Payment — Charges" };
-
-
-export default function SalesOrderChargesPaymentPage() {
-  return <SalesOrderPaymentJournal mode="charges" />;
+// "Charges" was a second route to the same Credit Payment screen. One screen, one route: /credit (owner request 2026-12-06).
+export default async function SalesOrderChargesRedirect({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(`/dashboard/journal/sales-order-payment/credit${searchParamsToQuery(await searchParams)}`);
 }

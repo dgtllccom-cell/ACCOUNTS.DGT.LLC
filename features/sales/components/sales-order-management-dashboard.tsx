@@ -3,17 +3,19 @@
 import { pl } from "@/lib/reports/print-label";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeDollarSign, Edit3, Eye, FileText, Printer } from "lucide-react";
+import { BadgeDollarSign, Copy, Edit3, Eye, FileText, MoreVertical, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { openSalesA4ReportWindow } from "@/lib/reports/open-sales-a4-report-window";
 import { apiGet, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { deriveSalesBookingPostingState } from "@/lib/services/sales-booking-posting-state";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { resolveVerifiedTranslation, translationPendingLabel } from "@/lib/i18n/verified-record-translations";
 import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
-import { RecordTranslationCorrectionDialog } from "@/features/translations/components/record-translation-correction-dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { ERP_TABLE_STYLES } from "@/components/ui/erp-data-table";
 import { TradeDocumentCenter } from "@/features/reports/components/trade-document-center";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
@@ -53,6 +55,11 @@ type SearchFacet = { field: string; value: string; label: string };
 
 type SalesOrderList = { salesOrders: SalesOrder[]; nextOffset?: number | null; nextCursor?: string | null };
 
+const INVOICE_DUPLICATE_LABEL: Record<string, string> = {
+  en: "Invoice Duplicate", ur: "انوائس کی نقل", ar: "نسخة من الفاتورة", fa: "نسخهٔ فاکتور", ps: "د بل کاپي",
+};
+
+const ACTION_ITEM = "h-auto min-h-11 w-full justify-start gap-2 whitespace-normal px-3 py-2 text-start text-xs";
 const TRANSFER_PAGE_SIZE = 100;
 
 function validNextOffset(value: number | null | undefined, offset: number): number | null {
@@ -115,7 +122,7 @@ function salesOrdersToPayRows(list: SalesOrder[]): PayRow[] {
   });
 }
 
-export function SalesOrderManagementDashboard({ initialStage, transferOnly = false, localTransfer = false }: { initialStage?: string; transferOnly?: boolean; localTransfer?: boolean }) {
+export function SalesOrderManagementDashboard({ initialStage, transferOnly = false, localTransfer = false, templateSource }: { initialStage?: string; transferOnly?: boolean; localTransfer?: boolean; templateSource?: "local" | "booking" }) {
   const activeLang = useActiveLanguage();
   const router = useRouter();
   const scope = useErpScope();
@@ -135,6 +142,17 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
   const transferCursors = useRef(new Map<number, string>());
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [tradeDocsOrder, setTradeDocsOrder] = useState<SalesOrder | null>(null);
+  const [openActionsId, setOpenActionsId] = useState<string | null>(null);
+  const [invoiceCopyOrder, setInvoiceCopyOrder] = useState<SalesOrder | null>(null);
+  const invoiceCopyScope = useMemo(() => ({
+    countryId: invoiceCopyOrder?.country_id || null,
+    countryBranchId: invoiceCopyOrder?.country_branch_id || null,
+    cityBranchId: invoiceCopyOrder?.city_branch_id || null,
+    countryName: invoiceCopyOrder?.country_name || null,
+    branchName: invoiceCopyOrder?.branch_name || null,
+  }), [invoiceCopyOrder]);
+  const invoiceDuplicateLabel = INVOICE_DUPLICATE_LABEL[activeLang] ?? INVOICE_DUPLICATE_LABEL.en;
+
   const localized = (order: SalesOrder, field: string, fallback: string) =>
     resolveVerifiedTranslation(order.translations?.[field], activeLang) || fallback || translationPendingLabel(activeLang);
   const tr = (label: string) => translateHeader(activeLang, label);
@@ -210,7 +228,10 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
       }
       const res = await apiGet<SalesOrderList>(`/api/erp/sales/orders?${qp.toString()}`);
       if (transferOnly && version !== requestVersion.current) return;
-      setOrders(res.salesOrders || []);
+      const fetched = res.salesOrders || [];
+      setOrders(templateSource ? fetched.filter((order) =>
+        isLocalSalesFormData(order.form_data) === (templateSource === "local")
+      ) : fetched);
       if (transferOnly) {
         const nextOffset = validNextOffset(res.nextOffset, offset);
         if (nextOffset !== null && res.nextCursor) transferCursors.current.set(nextOffset, res.nextCursor);
@@ -230,7 +251,7 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
   useEffect(() => {
     loadOrders().catch(() => null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, transferFilters, transferOnly, localTransfer]);
+  }, [search, transferFilters, transferOnly, localTransfer, templateSource]);
 
   useEffect(() => {
     if (!transferOnly || !filtersOpen || transferFacets !== null) return;
@@ -673,44 +694,6 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                             type="button" variant="outline" size="sm" aria-label={tr("View")} title={tr("View")}>
                             <Eye className="h-3.5 w-3.5" />
                           </Button> : <>
-                          {canReviewTransfer && <Button
-                            onClick={() => router.push(`/dashboard/sales/sales-order/view?id=${encodeURIComponent(order.id)}&transfer=1`)}
-                            type="button" variant="outline" size="sm" aria-label={t(activeLang, "nav.sales_transfer_payment", "Sales Transfer Payment")}
-                            title={t(activeLang, "nav.sales_transfer_payment", "Sales Transfer Payment")} className="h-8 w-8 p-0">
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>}
-                          <RecordTranslationCorrectionDialog recordTable="sales_orders" recordId={order.id} onSaved={() => loadOrders()} />
-                          <AddExpenseBillButton sourceId={order.id} lang={activeLang} size="icon" variant="outline" className="h-8 w-8 p-0" />
-                          {!["transferred", "finalized", "completed"].includes(String(order.sales_status || "").toLowerCase()) && (
-                            <Button
-                              onClick={() => router.push(`/dashboard/sales/new-sales-booking-order?id=${encodeURIComponent(order.id)}`)}
-                              variant="outline"
-                              size="sm"
-                              className="h-8 w-8 p-0 border-slate-300 dark:border-slate-700 text-blue-600 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-                              title={t(activeLang, "common.edit", "Edit Sales Order")}
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                          <Button
-                            onClick={() => handlePrint(order)}
-                            variant="outline"
-                            size="sm"
-                            className="h-8 w-8 p-0 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-                            title={t(activeLang, "sales.sodash_print_sales_order_title", "Print Sales Order")}
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            onClick={() => setTradeDocsOrder(order)}
-                            variant="outline"
-                            size="sm"
-                            className="h-8 w-8 p-0 border-slate-300 dark:border-slate-700 text-blue-600 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-                            title={t(activeLang, "tdoc.center_title", "Commercial Document Center")}
-                          >
-                            <FileText className="h-3.5 w-3.5" />
-                          </Button>
-                          
                           {order.sales_status === "draft" && (
                             <Button
                               disabled={updatingId === order.id}
@@ -726,6 +709,56 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                               className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 rounded-lg shadow-sm"
                             >{t(activeLang, "sales.sodash_finalize_post_gl_btn", "Finalize & Post GL")}</Button>
                           )}
+                          <Popover open={openActionsId === order.id} onOpenChange={(open) => setOpenActionsId(open ? order.id : null)}>
+                            <PopoverTrigger asChild>
+                              <Button type="button" variant="outline" size="sm" className="h-11 w-11 shrink-0 p-0"
+                                aria-label={`${tr("Actions")}: ${order.sales_order_no}`}>
+                                <MoreVertical aria-hidden="true" className="h-4 w-4" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent align="end" sideOffset={6} collisionPadding={8}
+                              aria-label={tr("Actions")} dir={["ur", "ar", "fa", "ps"].includes(activeLang) ? "rtl" : "ltr"}
+                              className="w-56 max-w-[calc(100vw-1rem)] p-1.5">
+                              {canReviewTransfer && (
+                                <Button type="button" variant="ghost" className={ACTION_ITEM}
+                                  onClick={() => {
+                                    setOpenActionsId(null);
+                                    router.push(`/dashboard/sales/sales-order/view?id=${encodeURIComponent(order.id)}&transfer=1`);
+                                  }}>
+                                  <Eye aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                  {tr("View")}
+                                </Button>
+                              )}
+                              {!["transferred", "finalized", "completed"].includes(String(order.sales_status || "").toLowerCase()) && (
+                                <Button type="button" variant="ghost" className={ACTION_ITEM}
+                                  onClick={() => {
+                                    setOpenActionsId(null);
+                                    router.push(`/dashboard/sales/new-sales-booking-order?id=${encodeURIComponent(order.id)}`);
+                                  }}>
+                                  <Edit3 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                  {t(activeLang, "common.edit", "Edit")}
+                                </Button>
+                              )}
+                              <div className="[&>span]:flex">
+                                <AddExpenseBillButton sourceId={order.id} lang={activeLang} variant="ghost" className={ACTION_ITEM} />
+                              </div>
+                              <Button type="button" variant="ghost" className={ACTION_ITEM}
+                                onClick={() => { setOpenActionsId(null); handlePrint(order); }}>
+                                <Printer aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                {t(activeLang, "sales.sodash_print_sales_order_title", "Print Sales Order")}
+                              </Button>
+                              <Button type="button" variant="ghost" className={ACTION_ITEM}
+                                onClick={() => { setOpenActionsId(null); setTradeDocsOrder(order); }}>
+                                <FileText aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                {t(activeLang, "invtpl.invoice_templates", "Invoice Templates")}
+                              </Button>
+                              <Button type="button" variant="ghost" className={ACTION_ITEM}
+                                onClick={() => { setOpenActionsId(null); setInvoiceCopyOrder(order); }}>
+                                <Copy aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                {invoiceDuplicateLabel}
+                              </Button>
+                            </PopoverContent>
+                          </Popover>
                           </>}
                         </div>
                       </td>
@@ -754,6 +787,17 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
       </div>
       </section>
 
+      {invoiceCopyOrder && (
+        <InvoiceDocumentView
+          isOpen
+          onClose={() => setInvoiceCopyOrder(null)}
+          title={`${invoiceDuplicateLabel} · ${invoiceCopyOrder.sales_order_no}`}
+          source="sales_order"
+          record={invoiceCopyOrder}
+          scope={invoiceCopyScope}
+          companyId={invoiceCopyOrder.form_data?.form?.salesCompanyId || invoiceCopyOrder.seller_company_id || invoiceCopyOrder.company_id || null}
+        />
+      )}
       {tradeDocsOrder && (
         <TradeDocumentCenter
           open={!!tradeDocsOrder}

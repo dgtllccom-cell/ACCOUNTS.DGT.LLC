@@ -4012,6 +4012,7 @@ export function LocalPurchaseView({
       <LocalPurchaseGlobalRegisterView
         purchases={purchases}
         loading={loadingHistory}
+        loadFailed={Boolean(historyLoadError)}
         onRefresh={loadHistory}
         countryBranches={countryBranches}
         cityBranches={cityBranches}
@@ -4036,6 +4037,7 @@ export function LocalPurchaseView({
         onViewVoucher={(p) => {
           setSelectedRowForVoucher(p);
         }}
+        onInvoiceTemplates={setInvoiceGalleryRow}
         onDeletePurchase={async (id) => {
           try {
             const res = await fetch("/api/erp/purchases/local-purchase?id=" + encodeURIComponent(id), { method: "DELETE" });
@@ -4420,7 +4422,7 @@ export function LocalPurchaseView({
                   data-testid="lp-print-invoice"
                   className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm"
                 >
-                  <FileText className="h-3.5 w-3.5" /> {t(lang, "lp.print_invoice", "Print Invoice")}
+                  <FileText className="h-3.5 w-3.5" /> {t(lang, "invtpl.invoice_templates", "Invoice Templates")}
                 </Button>
                 {selectedRowForVoucher.status !== "draft" && (
                   <Button

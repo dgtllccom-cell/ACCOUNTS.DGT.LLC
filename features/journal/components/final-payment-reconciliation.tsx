@@ -8,9 +8,11 @@ import type { RemainingDueBill } from "@/lib/journal/remaining-loading-entry";
 
 type Row = Record<string, any>;
 type Source = "all" | "purchase_booking" | "local_purchase";
-export function FinalPaymentReconciliation({ rows, dueBills, ready, error, sourceFilter, onSourceChange, lang, onOpenFullBill, onPrintStatement }: {
+export function FinalPaymentReconciliation({ rows, dueBills, ready, error, sourceFilter, sourceLocked = false, onSourceChange, lang, onOpenFullBill, onPrintStatement }: {
   rows: Row[]; dueBills: RemainingDueBill[]; ready: boolean; error?: string; sourceFilter: Source;
   onSourceChange: (source: Source) => void; lang: string;
+  /** Daily Payment Entry option page: source fixed by the menu → no source buttons. */
+  sourceLocked?: boolean;
   onOpenFullBill: (row: Row) => void; onPrintStatement: (row: Row) => void;
 }) {
   const tr = (key: string, fallback: string) => t(lang as any, key, fallback);
@@ -23,11 +25,11 @@ export function FinalPaymentReconciliation({ rows, dueBills, ready, error, sourc
   const completed = summaries.filter(({ report }) => report.completed.length > 0);
   const cell = "px-3 py-2 whitespace-nowrap border-b border-slate-200 dark:border-slate-700";
   return <section className="mx-3 md:mx-6 mb-6 space-y-4 text-xs">
-    <div className="flex flex-wrap gap-2" aria-label={label("Source")}>
+    {!sourceLocked && <div className="flex flex-wrap gap-2" aria-label={label("Source")}>
       {(["all", "purchase_booking", "local_purchase"] as Source[]).map(source => <button key={source} type="button" aria-pressed={source === sourceFilter} onClick={() => onSourceChange(source)} className={`rounded border px-3 py-2 ${source === sourceFilter ? "bg-blue-800 text-white" : "bg-white text-slate-900"}`}>
         {label(source === "all" ? "All Sources" : source === "purchase_booking" ? "Purchase Booking" : "Local Purchase")}
       </button>)}
-    </div>
+    </div>}
     <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
       <table className="w-full text-start"><thead className="bg-amber-100 text-slate-900"><tr>
         {[label("Bill No."), label("Date"), label("Supplier"), label("Branch"), label("Currency"), tr("rdue.col_bill_total", "Bill Total"), tr("ppe.f_advance_paid", "Total Advance Paid"), `${tr("ppe.kind_advance", "Advance")} · ${tr("ppe.f_balance", "Balance")}`, tr("ppe.f_remaining_paid", "Total Remaining Paid"), tr("ppe.f_total_paid", "Total Paid"), tr("ppe.f_balance", "Balance"), label("Status"), label("Actions")].map((title, i) => <th className={cell + " text-start"} key={i}>{title}</th>)}

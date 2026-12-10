@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import type { ErpSession } from "@/lib/auth/session";
 
-const state = vi.hoisted(() => ({ session: {} as any, rows: [] as any[], usePg: true, failPrimary: false, queries: [] as string[] }));
+const state = vi.hoisted(() => ({ session: {} as any, rows: [] as any[], usePg: true, failPrimary: false, queries: [] as string[], stageIds: [] as string[][], stageRows: [] as any[] }));
 vi.mock("@/lib/auth/session", () => ({ requireErpSession: async () => state.session }));
 vi.mock("@/lib/api/response", () => ({
   ApiClientError: class extends Error {},
@@ -11,9 +11,13 @@ vi.mock("@/lib/api/response", () => ({
 }));
 vi.mock("@/lib/api/branch-scope-guard", () => ({ assertBusinessCityBranch: vi.fn() }));
 vi.mock("@/lib/db/local-postgres", () => ({
-  withLocalPg: async (fn: any) => state.usePg ? fn(async (strings: TemplateStringsArray) => {
+  withLocalPg: async (fn: any) => state.usePg ? fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const query = strings.join("?");
     state.queries.push(query);
+    if (query.includes("with managed as")) {
+      state.stageIds.push(values[0] as string[]);
+      return state.stageRows;
+    }
     if (state.failPrimary && query.includes("lateral")) throw new Error("Enrichment unavailable");
     return state.rows;
   }) : null,
@@ -40,7 +44,7 @@ const row = (id: string, over: Record<string, unknown> = {}) => ({ id, country_i
 async function list(params = "") { const response = await GET(new NextRequest(`http://localhost/api/erp/purchases/local-purchase${params}`)); return { response, body: await response.json() }; }
 
 beforeEach(() => {
-  state.session = session(); state.usePg = true; state.failPrimary = false; state.queries = [];
+  state.session = session(); state.usePg = true; state.failPrimary = false; state.queries = []; state.stageIds = []; state.stageRows = [];
   state.rows = [row("own"), row("sibling", { city_branch_id: otherCity }), row("main-only", { city_branch_id: null }),
     row("foreign", { country_id: otherCountry, country_branch_id: null, city_branch_id: null })];
 });
@@ -79,6 +83,20 @@ for (const usePg of [true, false]) describe(usePg ? "Postgres registry" : "Supab
 it("uses the real countries schema in primary and reduced queries", async () => {
   state.failPrimary = true;
   expect((await list()).body.data.purchases.map((r: any) => r.id)).toEqual(["own"]);
-  expect(state.queries).toHaveLength(2);
-  for (const query of state.queries) { expect(query).toContain("c.iso3 as country_code"); expect(query).not.toContain("c.iso_code"); }
+  const registryQueries = state.queries.filter((query) => !query.includes("with managed as"));
+  expect(registryQueries).toHaveLength(2);
+  for (const query of registryQueries) { expect(query).toContain("c.iso3 as country_code"); expect(query).not.toContain("c.iso_code"); }
+  expect(state.stageIds).toEqual([["own"]]);
+});
+
+it("overlays the authoritative warehouse status only for authorized bills", async () => {
+  const completedAt = "2026-12-08T06:00:00.000Z";
+  state.rows[0].warehouse_transfer_status = "in_progress";
+  state.stageRows = [{ purchase_id: "own", state: "completed", completed_at: completedAt }];
+  const { response, body } = await list();
+  expect(response.status).toBe(200);
+  expect(state.stageIds).toEqual([["own"]]);
+  expect(body.data.purchases).toHaveLength(1);
+  expect(body.data.purchases[0]).toMatchObject({ id: "own", warehouse_transfer_status: "completed", warehouse_transferred_at: completedAt });
+  expect(state.rows[0].warehouse_transfer_status).toBe("in_progress");
 });

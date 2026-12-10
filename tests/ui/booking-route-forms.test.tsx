@@ -130,17 +130,25 @@ describe("Sales Loading entry", { timeout: 30000 }, () => {
 });
 
 describe("Purchase Loading entry", () => {
-  const record: any = { id: "rec-1", loading_record_no: "L1", purchase_order_no: "P-ROUTE", purchase_order_id: "p1", loading_status: "pending", container_number: "", created_at: "2026-11-01", report_payload: {},
+  const record: any = { id: "rec-1", loading_record_no: "L1", purchase_order_no: "P-ROUTE", purchase_order_id: "p1", loading_status: "loaded", transport_mode: "By Road", container_number: "CONT-1", created_at: "2026-11-01", loaded_quantity: 50, report_payload: { goodsName: "Walnuts", qtyName: "CARTON", loadedQuantity: 50, loadingCountry: "United Arab Emirates", loadingPort: "Hatta Border", receivingCountry: "Pakistan", receivingPort: "Torkham Border" },
     purchase_orders: { id: "p1", order_total: 0, form_data: { form: { shippingMode: "By Road", loadingCountry: "United Arab Emirates", loadingBorder: "Hatta Border", loadingPort: "Hatta Border", receivedCountry: "Pakistan", receivedPort: "Torkham Border" },
       goodsEntries: [{ goodsName: "Walnuts", qtyNo: 100, qtyName: "CARTON" }] } } };
   it("opens with the booking's route preselected and lists borders for a by-road booking", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      if (init?.method && init.method !== "GET") {
+        posted = JSON.parse(String(init.body));
+        return new Response(JSON.stringify({ ok: true, data: { records: [{ id: "saved" }] } }), { status: 200 });
+      }
+      const data = routeMasterResponse(input) || { records: [record], ports: [], countries: [], trucks: [] };
+      return new Response(JSON.stringify({ ok: true, data }), { status: 200 });
+    }));
     await act(async () => { render(<LoadDetailsModal record={record} onClose={vi.fn()} />); });
-    fireEvent.click(screen.getByTestId("new-loading-btn"));
+    fireEvent.click((await screen.findAllByLabelText("Loading actions"))[0]);
+  fireEvent.click(await screen.findByTitle("Edit Entry"));
     const recv = within(screen.getByTestId("purchase-receiving-route"));
-    fireEvent.change(screen.getByLabelText("Transport Mode"), { target: { value: "By Road" } });
-    await waitFor(() => expect((recv.getByLabelText("Receiving Border") as HTMLSelectElement).value).toBe("l-tor"));
+    await waitFor(() => expect((recv.getByLabelText("Receiving Border") as HTMLSelectElement).value).toBe("l-tor"), WAIT);
     const loading = within(screen.getByTestId("purchase-loading-route"));
-    await waitFor(() => expect((loading.getByLabelText("Loading Border") as HTMLSelectElement).value).toBe("l-hatta"));
+    await waitFor(() => expect((loading.getByLabelText("Loading Border") as HTMLSelectElement).value).toBe("l-hatta"), WAIT);
     expect((loading.getByLabelText("Loading Country") as HTMLSelectElement).value).toBe("c-ae");
   });
 });
@@ -154,15 +162,13 @@ describe("Local Sales stays a simple local form (owner rule: no Loading & Receiv
     expect(screen.getByText("Payment Information")).toBeTruthy();
   });
 
-  it("keeps the Local Sales loading entry on its existing plain fields — no Route & Location Master picker", () => {
+  it("opens the shared New Loading Entry side panel for Local Sales with no Route & Location Master picker", async () => {
     const order = toLoadingOrder({ id: "f73b8a60-042e-4ff5-a7e1-fce71c64a502", sales_order_no: "LS-1", order_date: "2026-11-27",
       form_data: { form: { loadingCountry: "United Arab Emirates", loadingPort: "Al Ras" }, goodsEntries: [{ goodsName: "Walnut kernels", qtyNo: 10, qtyName: "Cartons" }] } }, true);
     render(<SalesLoadingEntry source="local" order={order} records={[]} tt={(_k, f) => f} onBack={vi.fn()} onSaved={vi.fn()} />);
-    const entry = within(screen.getByTestId("sales-loading-entry"));
-    for (const next of ["Next: Parties", "Next: Goods", "Next: New Loading"]) fireEvent.click(entry.getByRole("button", { name: next }));
-    expect(entry.queryByTestId("sales-loading-route-0")).toBeNull();
-    expect(entry.queryByTestId("sales-receiving-route-0")).toBeNull();
-    expect((entry.getByLabelText("Loading Port") as HTMLInputElement).tagName).toBe("INPUT");
+    const panel = await screen.findByTestId("lent-panel");
+    expect(within(panel).queryByTestId("sales-loading-route-0")).toBeNull();
+    expect(within(panel).queryByTestId("sales-receiving-route-0")).toBeNull();
   });
 });
 

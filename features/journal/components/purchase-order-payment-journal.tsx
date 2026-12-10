@@ -1,5 +1,6 @@
 "use client";
 
+import { purchaseSourceFilter, withPaymentSource, type PaymentSource } from "@/lib/journal/payment-options";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
 import { EntryPortal } from "./payment-entry-portal";
 import { SourceFilteredTable } from "./source-filtered-table";
@@ -2813,7 +2814,7 @@ function PaymentPanelShell({ docMode, children, ...modalProps }: { docMode: bool
   return <SimpleModal {...modalProps}>{children}</SimpleModal>;
 }
 
-export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout = false, paymentPage = false }: { mode?: PaymentMode; approvedLayout?: boolean; paymentPage?: boolean }) {
+export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout = false, paymentPage = false, source }: { mode?: PaymentMode; approvedLayout?: boolean; paymentPage?: boolean; /** Daily Payment Entry option (Purchase Booking / Local Purchase). Set → source filter fixed; unset → combined view. */ source?: PaymentSource }) {
   const router = useRouter();
   const activeMode: PaymentMode = mode === "charges" ? "credit" : mode;
   const logClientError = (msg: string) => {
@@ -2841,7 +2842,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     setModalTab(initialTab);
     setIsDoubleEntryExpanded(true);
   };
-  const [sourceFilter, setSourceFilter] = useState<"all" | "purchase_booking" | "local_purchase">("all");
+  const lockedSource = purchaseSourceFilter(source);
+  const [sourceFilterState, setSourceFilterState] = useState<"all" | "purchase_booking" | "local_purchase">(lockedSource ?? "all");
+  const sourceFilter = lockedSource ?? sourceFilterState;
+  const setSourceFilter = (value: "all" | "purchase_booking" | "local_purchase") => { if (!lockedSource) setSourceFilterState(value); };
   const [settlementFilter, setSettlementFilter] = useState<"all" | "paid" | "remaining">("all");
   const [query, setQuery] = useState("");
   const [draftFilter, setDraftFilter] = useState("");
@@ -5652,7 +5656,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       {activeMode === "remaining" && paymentSuccess && !selected && (
         <div role="status" className="mx-6 my-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           {paymentSuccess}
-          <a className="ms-3 underline" href="/dashboard/journal/purchase-order-payment/final">{translateHeader(currentLanguage, "Final Payment")}</a>
+          <a className="ms-3 underline" href={withPaymentSource("/dashboard/journal/purchase-order-payment/final", source)}>{translateHeader(currentLanguage, "Final Payment")}</a>
         </div>
       )}
 
@@ -5660,7 +5664,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       {activeMode === "final" ? (
         <FinalPaymentReconciliation
           rows={displayRows} dueBills={registryDueBills} ready={registryDueReady} error={error}
-          sourceFilter={sourceFilter} onSourceChange={setSourceFilter} lang={currentLanguage}
+          sourceFilter={sourceFilter} sourceLocked={Boolean(lockedSource)} onSourceChange={setSourceFilter} lang={currentLanguage}
           onOpenFullBill={(row: any) => setViewingRow(row)} onPrintStatement={(row: any) => {
             const r = finalPaymentReconciliation(row, registryDueBills.find(bill => String(bill.id) === String(row.id)));
             const tr = (key: string, fallback: string) => tGlobal(currentLanguage, key, fallback);
@@ -5702,6 +5706,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         />
       ) : <SourceFilteredTable
         sourceFilter={sourceFilter}
+        sourceLocked={Boolean(lockedSource)}
         onSourceChange={(s: any) => { setSourceFilter(s); setPageIndex(0); }}
         rows={displayRows}
         counts={{ all: sourceCounts.all, booking: sourceCounts.booking, local: sourceCounts.local }}
@@ -6067,7 +6072,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                   ) : selectedDueBill?.loadings?.some(entry => entry.complete && Number(entry.outstanding || 0) <= 0.05) ? (
                     <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900">
                       {tGlobal(currentLanguage, "plr.history_title", "Loading History")} · {tGlobal(currentLanguage, "rdue.status_paid", "Paid in full")}
-                      <a className="ms-3 underline" href="/dashboard/journal/purchase-order-payment/final">{translateHeader(currentLanguage, "Final Payment")}</a>
+                      <a className="ms-3 underline" href={withPaymentSource("/dashboard/journal/purchase-order-payment/final", source)}>{translateHeader(currentLanguage, "Final Payment")}</a>
                     </div>
                   ) : (
                     <p className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">

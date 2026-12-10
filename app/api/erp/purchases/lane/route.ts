@@ -11,7 +11,7 @@ import { TRANSFER_TYPES } from "@/lib/purchases/lane-rules";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import {
   ensureLaneSchema, ensureLaneFromLoadingRecord, ensureLaneFromLocalPurchase, ensureLaneFromSalesOrder, ensureLaneFromLocalSale,
-  laneStatesForLoadingRecords, listLaneLoads, transferFromSources, transferLoads,
+  laneStatesForLoadingRecords, listLaneLoads, routeLaneToBillExpenses, transferFromSources, transferLoads,
 } from "@/lib/services/purchase-lane-service";
 
 const uuid = z.string().uuid();
@@ -55,6 +55,7 @@ const transferSchema = z.object({
   note: z.string().trim().max(1000).nullish(),
 });
 const bodySchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("route_bill_expenses"), laneId: uuid }),
   z.object({ action: z.literal("ensure"), loadingRecordId: uuid.optional(), localPurchaseId: uuid.optional(), salesOrderId: uuid.optional() }),
   z.object({ action: z.literal("transfer"), ids: z.array(uuid).min(1).max(200), transfer: transferSchema }),
   // Transfer from a bill that has no lane record yet: the server creates the lane record and applies the payment rule.
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
     const session = await requireErpSession();
     authorizeLogistics(session, { action: "update" });
     const body = bodySchema.parse(await request.json());
+    if (body.action === "route_bill_expenses") return apiOk(await routeLaneToBillExpenses(session, body.laneId));
     if (body.action === "ensure") {
       const out = await withLocalPg(async (sql) => {
         await ensureLaneSchema(sql);

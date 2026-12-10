@@ -1,0 +1,200 @@
+/**
+ * Loading documents (owner, 08-Dec-2026): the six papers printed for ONE loading from every loading screen —
+ * Purchase Booking, Local Purchase, Sales Booking and Local Sales. They all go through the same invoice-template
+ * engine (Invoice Templates → the chosen / default template, e.g. "Damaan A4"), so the owner designs them in one
+ * place. Only the Invoice carries prices; the other five are shipping papers (no prices, like the Packing List).
+ *
+ * A loading prints only what that loading carried: the bill's lines are scaled to the loaded quantity (owner rule
+ * 06-Dec-2026: 10 containers, 2 loaded → the invoice is for the 2), and the loading's own B/L, vessel or truck,
+ * container, ports and driver replace the bill's planned ones.
+ */
+
+import type { TradeDocType, TradeDocumentInput, TradeLineItem } from "./types";
+
+export type LoadingDocType = "commercial_invoice" | "packing_list" | "bl_receipt" | "truck_receipt" | "bilty" | "loading_slip";
+
+/** Menu order and labels (all keys exist in lib/i18n/ui.ts in five languages). */
+export const LOADING_DOCUMENTS: ReadonlyArray<{ docType: LoadingDocType; labelKey: string }> = [
+  { docType: "commercial_invoice", labelKey: "ldoc.invoice" },
+  { docType: "packing_list", labelKey: "tdoc.t_packing_list" },
+  { docType: "bl_receipt", labelKey: "tdoc.t_bl_receipt" },
+  { docType: "truck_receipt", labelKey: "tdoc.t_truck_receipt" },
+  { docType: "bilty", labelKey: "tdoc.t_bilty" },
+  { docType: "loading_slip", labelKey: "tdoc.t_loading_slip" },
+];
+
+const SHIPPING_DOCS: ReadonlySet<TradeDocType> = new Set<TradeDocType>(["packing_list", "bl_receipt", "truck_receipt", "bilty", "loading_slip"]);
+
+/** A shipping paper: printed without prices (packing-list layout). */
+export function isShippingDocType(docType: TradeDocType | null | undefined): boolean {
+  return !!docType && SHIPPING_DOCS.has(docType);
+}
+
+/** What one loading carried, read from the loading record by each screen. Every field is optional. */
+export type LoadingDocOverride = {
+  loadingNo?: string | null;
+  loadingDate?: string | null;
+  quantity?: number | null;
+  unit?: string | null;
+  netWeight?: number | null;
+  grossWeight?: number | null;
+  blNumber?: string | null;
+  vessel?: string | null;
+  vehicleNo?: string | null;
+  driver?: string | null;
+  containers?: string[] | null;
+  containerSize?: string | null;
+  portOfLoading?: string | null;
+  portOfDischarge?: string | null;
+};
+
+const num = (v: unknown): number | null => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+const text = (v: unknown): string | null => {
+  const s = v == null ? "" : String(v).trim();
+  return s && s !== "-" ? s : null;
+};
+const round = (v: number, dp = 2) => Math.round(v * 10 ** dp) / 10 ** dp;
+
+/**
+ * The bill's document narrowed to one loading. Pure: the input is not changed.
+ * Lines and money are scaled by loaded quantity ÷ bill quantity; advance / balance are dropped (they belong to the bill).
+ */
+export function applyLoadingOverride(input: TradeDocumentInput, o: LoadingDocOverride | null | undefined): TradeDocumentInput {
+  if (!o) return input;
+  const billQty = input.goods.reduce((s, g) => s + (num(g.quantity) ?? 0), 0);
+  const loadedQty = num(o.quantity);
+  const factor = loadedQty != null && billQty > 0 ? Math.min(1, loadedQty / billQty) : null;
+  const scale = (v: number | null | undefined, dp = 2) => (v == null || factor == null ? v ?? null : round(v * factor, dp));
+
+  const goods: TradeLineItem[] = factor == null ? input.goods : input.goods.map((g) => ({
+    ...g,
+    quantity: scale(g.quantity, 3),
+    packages: scale(g.packages, 0),
+    amount: scale(g.amount),
+    discount: scale(g.discount),
+    taxAmount: scale(g.taxAmount),
+    netWeight: scale(g.netWeight, 3),
+    grossWeight: scale(g.grossWeight, 3),
+    ...(o.unit && !g.unit ? { unit: o.unit } : {}),
+  }));
+  // A single-line bill takes the loading's own weights; several lines keep the scaled share.
+  if (goods.length === 1) {
+    if (num(o.netWeight) != null) goods[0] = { ...goods[0], netWeight: num(o.netWeight) };
+    if (num(o.grossWeight) != null) goods[0] = { ...goods[0], grossWeight: num(o.grossWeight) };
+  }
+
+  const t = input.totals || {};
+  const totals = {
+    ...t,
+    totalQuantity: factor == null ? t.totalQuantity : loadedQty,
+    totalPackages: scale(t.totalPackages, 0),
+    totalNetWeight: num(o.netWeight) ?? scale(t.totalNetWeight, 3),
+    totalGrossWeight: num(o.grossWeight) ?? scale(t.totalGrossWeight, 3),
+    subTotal: scale(t.subTotal),
+    taxAmount: scale(t.taxAmount),
+    freight: scale(t.freight),
+    insurance: scale(t.insurance),
+    grandTotal: scale(t.grandTotal),
+    advanceAmount: factor == null ? t.advanceAmount : null,
+    balanceAmount: factor == null ? t.balanceAmount : null,
+  };
+
+  const tr = input.transport || {};
+  const containers = (o.containers || []).map(text).filter((c): c is string => !!c);
+  const vehicle = text(o.vehicleNo);
+  const transport = {
+    ...tr,
+    ...(text(o.blNumber) ? { blNumber: text(o.blNumber) } : {}),
+    ...(text(o.vessel) || vehicle ? { vessel: text(o.vessel) || vehicle } : {}),
+    ...(vehicle && !text(o.vessel) ? { mode: tr.mode || "Truck" } : {}),
+    ...(containers.length ? { containers } : {}),
+    ...(text(o.containerSize) ? { containerSize: text(o.containerSize) } : {}),
+    ...(text(o.portOfLoading) ? { portOfLoading: text(o.portOfLoading) } : {}),
+    ...(text(o.portOfDischarge) ? { portOfDischarge: text(o.portOfDischarge) } : {}),
+    ...(text(o.loadingDate) ? { etd: text(o.loadingDate) } : {}),
+  };
+
+  const loadingNo = text(o.loadingNo);
+  const driver = text(o.driver);
+  const extraNotes = [vehicle && text(o.vessel) ? vehicle : null, driver].filter(Boolean).join(" · ");
+  return {
+    ...input,
+    docNo: loadingNo ? `${input.docNo}-${loadingNo}` : input.docNo,
+    docDate: text(o.loadingDate) || input.docDate,
+    goods,
+    totals,
+    transport,
+    notes: extraNotes ? [input.notes, extraNotes].filter(Boolean).join(" · ") : input.notes,
+  };
+}
+
+/** A Sales Booking / Local Sales loading (sales_loading_records row as the screens hold it) as a loading override. */
+export function salesLoadingOverride(rec: {
+  entry_no?: string | number | null; container_number?: string | null; container_type?: string | null; loading_date?: string | null;
+  details?: Record<string, string> | null; goods?: Array<{ quantity?: number | null; gross?: number | null; net?: number | null; unit?: string | null }> | null;
+}): LoadingDocOverride {
+  const d = rec.details || {};
+  const goods = rec.goods || [];
+  const sum = (k: "quantity" | "gross" | "net") => goods.reduce((s, g) => s + (Number(g[k]) || 0), 0);
+  const entry = rec.entry_no == null || rec.entry_no === "" ? null : `LE-${String(rec.entry_no).padStart(6, "0")}`;
+  return {
+    loadingNo: entry,
+    loadingDate: rec.loading_date || null,
+    quantity: sum("quantity") || null,
+    unit: goods.find((g) => g.unit)?.unit || null,
+    netWeight: sum("net") || null,
+    grossWeight: sum("gross") || null,
+    blNumber: d.bl || null,
+    vessel: d.vessel || null,
+    vehicleNo: d.vehicle || d.truckName || null,
+    driver: [d.driver, d.driverMobile].filter(Boolean).join(" ") || null,
+    containers: rec.container_number ? [rec.container_number] : null,
+    containerSize: rec.container_type || null,
+    portOfLoading: [d.loadingPort, d.loadingCountry].filter(Boolean).join(", ") || null,
+    portOfDischarge: [d.receivedPort, d.receivedCountry].filter(Boolean).join(", ") || null,
+  };
+}
+
+/** A Local Purchase loading entry (truck dispatch saved on the bill) as a loading override. */
+export function localPurchaseEntryOverride(e: {
+  loadedQuantity?: number | string | null; grossWeight?: number | string | null; netWeight?: number | string | null;
+  truckNo?: string | null; driverName?: string | null; loadingDate?: string | null;
+}, index?: number): LoadingDocOverride {
+  return {
+    loadingNo: index == null ? null : `L${index + 1}`,
+    loadingDate: e.loadingDate || null,
+    quantity: Number(e.loadedQuantity) || null,
+    netWeight: Number(e.netWeight) || null,
+    grossWeight: Number(e.grossWeight) || null,
+    vehicleNo: e.truckNo || null,
+    driver: e.driverName || null,
+  };
+}
+
+/** Several loadings of one bill printed together (a bill-level menu): quantities and weights added, references listed. */
+export function combineLoadingOverrides(list: LoadingDocOverride[]): LoadingDocOverride | null {
+  if (list.length === 0) return null;
+  if (list.length === 1) return list[0];
+  const add = (k: "quantity" | "netWeight" | "grossWeight") => list.reduce((s, o) => s + (Number(o[k]) || 0), 0) || null;
+  const join = (k: "blNumber" | "vessel" | "vehicleNo" | "driver") => [...new Set(list.map((o) => o[k]).filter((v): v is string => !!v))].join(", ") || null;
+  const last = list[list.length - 1];
+  return {
+    loadingNo: null,
+    loadingDate: last.loadingDate ?? null,
+    quantity: add("quantity"),
+    unit: list.find((o) => o.unit)?.unit ?? null,
+    netWeight: add("netWeight"),
+    grossWeight: add("grossWeight"),
+    blNumber: join("blNumber"),
+    vessel: join("vessel"),
+    vehicleNo: join("vehicleNo"),
+    driver: join("driver"),
+    containers: [...new Set(list.flatMap((o) => o.containers || []))],
+    containerSize: last.containerSize ?? null,
+    portOfLoading: last.portOfLoading ?? null,
+    portOfDischarge: last.portOfDischarge ?? null,
+  };
+}

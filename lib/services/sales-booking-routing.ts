@@ -14,7 +14,7 @@ export function resolveSalesBookingPaymentRoute(paymentType: unknown): SalesBook
   const normalized = normalize(paymentType);
 
   if (normalized.includes("credit")) {
-    return { paymentKind: "credit", paymentLabel: "Credit", path: "/dashboard/journal/sales-order-payment/charges" };
+    return { paymentKind: "credit", paymentLabel: "Credit", path: "/dashboard/journal/sales-order-payment/credit" };
   }
 
   if (normalized.includes("final") || normalized.includes("remaining")) {

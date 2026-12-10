@@ -231,9 +231,11 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
             <div class="sec">${isPurchaseInvoice ? "Buyer:" : "Consignee (Notify Party):"}</div>
             <div class="v"><b>${dash(buyer.name)}</b></div>
             ${buyer.accountCode || buyer.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">A/C: ${esc([buyer.accountCode, buyer.accountName && buyer.accountName !== buyer.name ? buyer.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
+            ${isReal(buyer.accountNumber) && buyer.accountNumber !== buyer.accountCode ? `<div class="v">Account No: ${esc(buyer.accountNumber)}</div>` : ""}
             ${isReal(buyer.address) ? `<div class="v">${esc(buyer.address)}</div>` : ""}
             ${isReal(buyer.phone) ? `<div class="v">TEL: ${esc(buyer.phone)}</div>` : ""}
             ${isReal(buyer.email) ? `<div class="v">EMAIL: ${esc(buyer.email)}</div>` : ""}
+            ${isReal(buyer.registrationNumber) ? `<div class="v">Registration No: ${esc(buyer.registrationNumber)}</div>` : ""}
             ${isReal(buyer.taxId) ? `<div class="v">${TAXID}: ${esc(buyer.taxId)}</div>` : ""}
           </td>
           <td style="width:25%">

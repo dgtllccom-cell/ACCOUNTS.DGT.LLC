@@ -15,6 +15,7 @@
  *     (which offers quantity_available) can never sell the same stock twice;
  *   - physical stock leaves ONLY on an explicit Goods Issue / Dispatch / Delivery (issue) — once; negative stock is refused.
  */
+import { listWarehouseJournalLotSlots } from "@/lib/services/warehouse-transfer-journal-read";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import type { ErpSession } from "@/lib/auth/session";
 import { ApiClientError } from "@/lib/api/response";
@@ -39,8 +40,12 @@ import {
   confirmationStage,
   extractPoGoodsLines,
   isCustomsOk,
+  loadingFactFromRow,
+  loadingStockStatus,
   parseJsonish,
   q4,
+  shipDetailsOf,
+  truckOrContainerOf,
   type Chunk,
   type ConfirmationFact,
   type CustomsStatus,
@@ -48,6 +53,7 @@ import {
   type GoodsLine,
   type LoadingFact,
   type StockStage,
+  type StockStatus,
 } from "@/lib/stock-journal/model";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -153,6 +159,8 @@ export interface StockJournalRow {
   paymentHold: boolean;
   /** Local Purchase stock is confirmed in its own Goods Transfer Journal */
   goodsTransferHref: string | null;
+  /** Loaded / In transit / At port / In warehouse chip of a loaded row (from the loading entry's destination) - DISPLAY ONLY, never changes stage or quantity */
+  stockStatus?: StockStatus | null;
   /** loading / receipt facts of the row's loading record (Purchase Journal Booking register) - display only */
   loadingDetail?: LoadingDetail | null;
   /** the bill's invoice figures (Purchase Journal Booking register) - display only, never a payment */
@@ -308,28 +316,8 @@ function toLoadingDetail(p: any): LoadingDetail {
   };
 }
 
-function toLoadingFact(p: any, clearing: Map<string, CustomsStatus>): LoadingFact {
-  const c = customsFor(p, clearing);
-  return {
-    id: p.id,
-    no: p.loading_record_no || "",
-    containerNo: p.container_number || "",
-    vehicleNo: p.vehicle_no || "",
-    blNumber: p.bl_number || "",
-    createdAt: iso(p.created_at) || "",
-    loadedAt: iso(p.loaded_at),
-    loaded: num(p.loaded_quantity),
-    received: p.received_quantity == null ? null : num(p.received_quantity),
-    damaged: num(p.damaged_quantity),
-    shortage: num(p.shortage_quantity),
-    loadingStatus: p.loading_status || "",
-    receivingWarehouseId: p.receiving_warehouse_id || null,
-    receivingGoodsId: p.receiving_goods_id || null,
-    customsStatus: c.status,
-    customsSource: c.source,
-    payload: p.report_payload,
-  };
-}
+// ONE builder for all three read models (see loadingFactFromRow in the model): the current truck / destination cannot differ between screens
+const toLoadingFact = (p: any, clearing: Map<string, CustomsStatus>): LoadingFact => loadingFactFromRow(p, customsFor(p, clearing));
 
 function toConfirmationFact(r: any): ConfirmationFact {
   return {
@@ -488,9 +476,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           from public.purchase_lots l where l.local_purchase_id = any(${lpIds}::uuid[])`
       : [];
     const lotIds = lots.map((l: any) => l.id);
-    const lotStock = lotIds.length
-      ? await sql`select ls.lot_id, ls.state, ls.warehouse_id, ls.qty from public.lot_stock ls where ls.lot_id = any(${lotIds}::uuid[]) and ls.qty > 0`
-      : [];
+    const lotStock = lotIds.length ? await listWarehouseJournalLotSlots(sql, lotIds) : [];
 
     const confs = poIds.length || lpIds.length
       ? await sql`
@@ -666,9 +652,9 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
         const chunkBase = {
           loadingRecordId: lf.id,
           loadingRecordNo: lf.no,
-          truckOrContainer: lf.containerNo || lf.vehicleNo || "",
+          truckOrContainer: truckOrContainerOf(lf),
           blNumber: lf.blNumber,
-          shipDetails: [lf.containerNo, lf.vehicleNo, lf.blNumber].filter(Boolean).join(" · ") || lf.containerNo || lf.vehicleNo || "—",
+          shipDetails: shipDetailsOf(lf),
           customsStatus: lf.customsStatus,
           loadedQuantity: ch.loaded,
           receivedQuantity: ch.receivedGood,
@@ -682,7 +668,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           loadingDetail: plrById.has(lf.id) ? toLoadingDetail(plrById.get(lf.id)) : null,
         };
         if (ch.inTransit > EPS) {
-          rows.push(common({ ...chunkBase, id: `TR-${lf.id}-${line.lineKey}`, stage: "transit", quantity: ch.inTransit, payment: rowPayment(bill, lf.id) }));
+          rows.push(common({ ...chunkBase, id: `TR-${lf.id}-${line.lineKey}`, stage: "transit", quantity: ch.inTransit, payment: rowPayment(bill, lf.id), stockStatus: loadingStockStatus(lf) }));
         }
         const eligible = confirmableQuantity(ch, poConfs);
         const loadingPayment = rowPayment(bill, lf.id);
@@ -691,7 +677,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           const payOk = loadingPaymentOk(bill, lf.id);
           const ready = isCustomsOk(lf.customsStatus) && payOk;
           rows.push(
-            common({ ...chunkBase, id: `RV-${lf.id}-${line.lineKey}`, stage: ready ? "ready" : "receiving", quantity: eligible, canConfirm: ready && perms.confirm, payment: loadingPayment, paymentHold: !payOk && isCustomsOk(lf.customsStatus) }),
+            common({ ...chunkBase, id: `RV-${lf.id}-${line.lineKey}`, stage: ready ? "ready" : "receiving", quantity: eligible, canConfirm: ready && perms.confirm, payment: loadingPayment, paymentHold: !payOk && isCustomsOk(lf.customsStatus), stockStatus: loadingStockStatus(lf, { received: true }) }),
           );
         }
         for (const c of poConfs) {
@@ -806,7 +792,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
           s.state === "available" ? "available" : s.state === "reserved" ? "reserved" : s.state === "sold" || s.state === "exported" ? "sold" : "transit";
         rows.push(
           mk({
-            id: `LT-${lot.id}-${s.state}-${s.warehouse_id ?? ""}`,
+            id: `LT-${lot.id}-${s.id}`,
             lineKey: lot.lot_ref || lot.id,
             stage: st,
             productName: lot.goods_name || lp.goods_name || "",
@@ -818,9 +804,13 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
             bookedQuantity: num(lot.qty_purchased),
             receivedQuantity: st === "transit" ? 0 : num(s.qty),
             outstandingQuantity: st === "transit" ? num(s.qty) : 0,
-            warehouseId: s.warehouse_id || null,
-            warehouseName: s.warehouse_id ? whName.get(s.warehouse_id) ?? null : null,
-            transferNo: lot.lot_ref || null,
+            warehouseId: s.report_warehouse_id || null,
+            warehouseName: s.report_warehouse_id ? whName.get(s.report_warehouse_id) ?? null : s.location_label || null,
+            truckOrContainer: s.transfer_vehicle_no || lp.truck_no || "",
+            transferNo: s.transfer_no || null,
+            destinationType: s.warehouse_destination ? "warehouse" : null,
+            stockStatus: s.state === "in_transit" ? "in_transit" : s.state === "loading" ? "loaded"
+              : (s.state === "available" || s.state === "reserved") && s.warehouse_id ? "in_warehouse" : null,
             // this lot's share of its own recorded weight (a part-sold lot shows only the part in this state)
             grossWeight: lotWeight(lot.gross_weight_kg, s.qty, lot.qty_purchased) ?? lpGross,
             netWeight: lotWeight(lot.net_weight_kg, s.qty, lot.qty_purchased) ?? lpNet,
@@ -1319,12 +1309,12 @@ export async function getStockHistory(session: ErpSession, q: { sourceType: "pur
       head = { billNo: localPurchaseBillNo(lp), supplier: lp.supplier_name, country: lp.country_name, goods: [{ name: lp.goods_name, unit: lp.quantity_name, booked: num(lp.numbers) || num(lp.quantity_kgs) }], status: lp.status };
       events.push({ at: iso(lp.created_at)!, type: "booking", title: "booking_created", reference: lp.manual_bill_no || lp.contract_no, quantity: num(lp.numbers) || num(lp.quantity_kgs), unit: lp.quantity_name });
       const lotMoves = await sql`
-        select m.*, l.lot_ref, wf.warehouse_name as from_wh, wt.warehouse_name as to_wh, p.full_name as actor
+        select m.*, l.lot_ref, l.unit_name as lot_unit, wf.warehouse_name as from_wh, wt.warehouse_name as to_wh, p.full_name as actor
         from public.lot_movements m join public.purchase_lots l on l.id = m.lot_id
         left join public.warehouses wf on wf.id = m.from_warehouse_id left join public.warehouses wt on wt.id = m.to_warehouse_id left join public.profiles p on p.id = m.created_by
-        where l.local_purchase_id = ${lp.id}::uuid order by m.created_at asc`;
+        where l.local_purchase_id = ${lp.id}::uuid order by m.created_at asc, m.id asc`;
       for (const m of lotMoves) {
-        events.push({ at: iso(m.created_at)!, type: "lot_move", title: `lot_${m.movement_type}`, quantity: num(m.qty), unit: lp.quantity_name, reference: m.reference_no || m.lot_ref, warehouse: m.to_wh || m.from_wh, actor: m.actor, note: `${m.from_state || ""} → ${m.to_state || ""}` });
+        events.push({ at: iso(m.created_at)!, type: "lot_move", title: `lot_${m.movement_type}`, quantity: num(m.qty), unit: m.lot_unit || lp.quantity_name, reference: m.reference_no || m.lot_ref, warehouse: m.to_wh || m.from_wh, actor: m.actor, note: `${m.from_state || ""} → ${m.to_state || ""}` });
       }
     }
     events.sort((a, b) => a.at.localeCompare(b.at));

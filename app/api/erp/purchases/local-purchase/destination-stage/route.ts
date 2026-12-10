@@ -8,15 +8,16 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { acquireIdempotencyLock, buildReplayedResponse, commitIdempotencySuccess, releaseIdempotencyLock } from "@/lib/api/idempotency";
 import { z } from "zod";
 import { checkLocalPurchaseLoadingEligibility, isCreditApprovedForLoading, remainingLocalPurchaseQuantity } from "@/lib/purchases/local-purchase-loading-rules";
-import { localPurchaseHasWarehouse, parseLoadingDetails } from "@/lib/purchases/local-purchase-destination";
+import { localPurchaseHasWarehouse, parseLoadingDetails, stageForShippingMode } from "@/lib/purchases/local-purchase-destination";
 import { requiredAdvanceForBill, totalPayableForBill } from "@/lib/purchases/local-purchase-payment-routing";
+import { checkLocalPurchaseDestination, localPurchaseEntryDestinationFields } from "@/lib/purchases/local-purchase-loading-entry";
 
 /**
  * POST /api/erp/purchases/local-purchase/destination-stage
  *
  * Handles Local Purchase destination movements:
  * 1. Loading (with single or multiple partial loading entries, stock protection, and payment eligibility validation).
- * 2. Warehouse Transfer.
+ * 2. Warehouse Transfer requests are directed to the journal (no status-only stock confirmation).
  * 3. Export Shipment.
  *
  * Never posts or duplicates financial transactions; all financial postings are handled
@@ -33,17 +34,23 @@ const destinationStageSchema = z.object({
   stage: z.enum(["warehouse_transfer", "loading", "export"]),
   loadingEntry: z
     .object({
-      loadingDate: z.string().optional(),
-      loadingNumber: z.string().optional(),
-      truckNo: z.string().optional(),
-      driverName: z.string().optional(),
-      blOrContainerNo: z.string().optional(),
-      transportDetails: z.string().optional(),
-      route: z.string().optional(),
-      remarks: z.string().optional(),
-      loadedQuantity: z.coerce.number().positive(),
-      grossWeight: z.coerce.number().optional(),
-      netWeight: z.coerce.number().optional(),
+      entryId: z.string().trim().max(120).optional(),
+      loadingDate: z.string().trim().max(40).optional(),
+      loadingNumber: z.string().trim().max(80).optional(),
+      truckId: z.union([z.string().uuid(), z.literal("")]).optional(),
+      truckNo: z.string().trim().max(160).optional(),
+      truckName: z.string().trim().max(160).optional(),
+      driverName: z.string().trim().max(160).optional(),
+      driverMobile: z.string().trim().max(40).optional(),
+      blOrContainerNo: z.string().trim().max(160).optional(),
+      transportDetails: z.string().trim().max(1000).optional(),
+      route: z.string().trim().max(240).optional(),
+      remarks: z.string().trim().max(1000).optional(),
+      destination: z.unknown().optional(),
+      transferTo: z.string().trim().max(200).optional(),
+      loadedQuantity: z.coerce.number().positive().max(1e12),
+      grossWeight: z.coerce.number().nonnegative().max(1e12).optional(),
+      netWeight: z.coerce.number().nonnegative().max(1e12).optional(),
     })
     .optional(),
 });
@@ -108,7 +115,8 @@ export async function POST(request: NextRequest) {
         }
 
         const expectedMode = STAGE_TO_SHIPPING_MODE[stage];
-        if (String(purchase.shipping_mode || "") !== expectedMode) {
+        // Same resolver as the queue pages: older bills hold the form's own words ("Loading by Truck"), which is the Loading queue.
+        if (stageForShippingMode(purchase.shipping_mode) !== stage) {
           throw new ApiClientError(
             `This bill's selected destination is '${purchase.shipping_mode || "Local Market"}', not '${expectedMode}'.`,
             { status: 409, code: "WRONG_DESTINATION" }
@@ -169,37 +177,40 @@ export async function POST(request: NextRequest) {
         const nowIso = new Date().toISOString();
         let updatedRows;
         if (stage === "warehouse_transfer") {
-          if (String(purchase.warehouse_transfer_status || "") === "completed") {
-            throw new ApiClientError("This warehouse transfer stage has already been marked complete.", { status: 409, code: "ALREADY_COMPLETED" });
-          }
-          // A warehouse transfer needs a warehouse on the bill. Without one, completing the stage moved nothing and hid the bill
-          // from both the Warehouse and Loading queues.
-          if (!localPurchaseHasWarehouse(purchase)) {
-            throw new ApiClientError(
-              "This bill has no warehouse recorded, so the warehouse transfer cannot be marked complete. Change its destination first, or record the warehouse.",
-              { status: 422, code: "WAREHOUSE_REQUIRED" }
-            );
-          }
-          updatedRows = await tx`
-            update public.local_purchases
-            set warehouse_transfer_status = 'completed',
-                warehouse_transferred_at = ${nowIso},
-                warehouse_transferred_by = ${session.userId}::uuid,
-                updated_at = ${nowIso}
-            where id = ${purchaseId}::uuid
-            returning *;
-          `;
+          // A selected warehouse or old completion flag is not a receipt and must
+          // not advance this stage. Only the scoped lot workflow may move the goods.
+          throw new ApiClientError(
+            "Open the Goods Transfer Journal to allocate warehouse stock or confirm receipt.",
+            { status: 409, code: "USE_GOODS_TRANSFER_JOURNAL" }
+          );
         } else if (stage === "loading") {
           // Rows written by older code hold loading_details as a JSON string: parse it, or the earlier entries are lost
           // and the whole quantity looks loadable again.
           const loadingDetails = parseLoadingDetails(purchase.loading_details);
           const existingEntries: any[] = Array.isArray(loadingDetails.entries) ? [...loadingDetails.entries] : [];
 
-          const bookedQty = Number(purchase.numbers ?? purchase.quantity_kgs ?? 0);
-          const previouslyLoaded = existingEntries.reduce((sum, e) => sum + Number(e.loadedQuantity ?? 0), 0);
-          const remaining = remainingLocalPurchaseQuantity(bookedQty, previouslyLoaded);
+          // Bills saved by the 4-step booking keep numbers = 0 and the count in their goods lines (= the lots), so 0 must not mean "nothing booked".
+          const [lotSum] = await tx`select coalesce(sum(qty_purchased), 0)::float8 as qty from public.purchase_lots where local_purchase_id = ${purchaseId}::uuid`;
+          const bookedQty = Number(purchase.numbers ?? 0) || Number(lotSum?.qty ?? 0) || Number(purchase.quantity_kgs ?? 0);
+          const editEntryId = String(loadingEntry?.entryId ?? "").trim();
+          const editIdx = editEntryId
+            ? existingEntries.findIndex((e) => String(e?.id ?? "") === editEntryId)
+            : -1;
+          if (editEntryId && editIdx < 0) {
+            throw new ApiClientError("Loading entry not found.", { status: 404, code: "ENTRY_NOT_FOUND" });
+          }
+          const prevEntry = editIdx >= 0 ? existingEntries[editIdx] : null;
+          const previouslyLoaded = existingEntries.reduce(
+            (sum, e, idx) => (idx === editIdx ? sum : sum + Number(e?.loadedQuantity ?? 0)),
+            0,
+          );
+          // Goods already received into a warehouse without loading (Transfer & Verification) can never be loaded again.
+          const [received] = await tx`
+            select coalesce(sum(qty), 0)::float8 as qty from public.goods_transfers
+            where local_purchase_id = ${purchaseId}::uuid and status not in ('cancelled', 'returned', 'draft') and transport->>'direct' = 'true'`;
+          const remaining = Math.max(0, remainingLocalPurchaseQuantity(bookedQty, previouslyLoaded) - Number(received?.qty ?? 0));
 
-          if (remaining <= 0 && existingEntries.length > 0) {
+          if (!editEntryId && remaining <= 0 && existingEntries.length > 0) {
             throw new ApiClientError("This bill is already fully loaded.", { status: 409, code: "ALREADY_COMPLETED" });
           }
 
@@ -217,11 +228,11 @@ export async function POST(request: NextRequest) {
             );
           }
 
-          const entrySeq = existingEntries.length + 1;
+          const entrySeq = prevEntry ? Number(prevEntry.entryNo || editIdx + 1) : existingEntries.length + 1;
           const voucherSerial = purchase.journal_serial_no || purchase.manual_bill_no || `LP-${purchaseId.slice(0, 5).toUpperCase()}`;
-          const entryId = crypto.randomUUID();
-          const loadingNo = loadingEntry?.loadingNumber || `LD-${voucherSerial}-${String(entrySeq).padStart(2, "0")}`;
-          const entryDate = loadingEntry?.loadingDate || new Date().toISOString().slice(0, 10);
+          const entryId = prevEntry ? String(prevEntry.id) : crypto.randomUUID();
+          const loadingNo = loadingEntry?.loadingNumber || prevEntry?.loadingNumber || `LD-${voucherSerial}-${String(entrySeq).padStart(2, "0")}`;
+          const entryDate = loadingEntry?.loadingDate || prevEntry?.loadingDate || new Date().toISOString().slice(0, 10);
           const truck = loadingEntry?.truckNo || purchase.truck_no || "—";
           const driver = loadingEntry?.driverName || purchase.driver_name || "—";
 
@@ -236,16 +247,36 @@ export async function POST(request: NextRequest) {
           const entryGross = Number(loadingEntry?.grossWeight ?? propGross);
           const entryNet = Number(loadingEntry?.netWeight ?? propNet);
 
+          // "Where will it go?" is re-validated here with the same pure rules as the panel: its checks are a convenience, not a
+          // control. The choice is an ATTRIBUTE of this one entry — its quantity is still counted once. A legacy caller that
+          // sends no destination keeps the old behaviour (nothing stored).
+          const destCheck = checkLocalPurchaseDestination(loadingEntry?.destination, { truckNo: truck });
+          if (!destCheck.ok) {
+            throw new ApiClientError(destCheck.message, { status: 422, code: "INVALID_DESTINATION", details: destCheck.errors });
+          }
+          const { blOrContainerNo, transportDetails, route, ...destExtras } = localPurchaseEntryDestinationFields(destCheck.destination, {
+            originName: purchase.origin_country_name,
+            billWarehouseName: purchase.warehouse_name,
+            shippingMode: purchase.shipping_mode,
+          });
+          const driverMobile = String(loadingEntry?.driverMobile ?? "").trim();
+
           const entryRecord = {
             id: entryId,
             entryNo: entrySeq,
             loadingNumber: loadingNo,
             loadingDate: entryDate,
+            ...(loadingEntry?.truckId ? { truckId: String(loadingEntry.truckId).trim() } : {}),
             truckNo: truck,
+            ...(loadingEntry?.truckName ? { truckName: String(loadingEntry.truckName).trim() } : {}),
             driverName: driver,
-            blOrContainerNo: loadingEntry?.blOrContainerNo || "—",
-            transportDetails: loadingEntry?.transportDetails || purchase.shipping_mode || "Road Transport",
-            route: loadingEntry?.route || `${purchase.origin_country_name || "Local"} → ${purchase.warehouse_name || "Warehouse"}`,
+            ...(driverMobile ? { driverMobile, driverPhone: driverMobile } : {}),
+            blOrContainerNo: loadingEntry?.blOrContainerNo || blOrContainerNo,
+            transportDetails: loadingEntry?.transportDetails || transportDetails,
+            route: loadingEntry?.route || route,
+            ...destExtras,
+            // Display status comes from stockStatusOf() at read time; a loading entry never records "received" or touches stock.
+            status: "loaded",
             goodsName: purchase.goods_name,
             quantityName: purchase.quantity_name || "Bags",
             loadedQuantity: newQty,
@@ -254,13 +285,16 @@ export async function POST(request: NextRequest) {
             remainingQuantity: newRemaining,
             grossWeight: entryGross,
             netWeight: entryNet,
+            transferTo: loadingEntry?.transferTo || null,
             remarks: loadingEntry?.remarks || "Local purchase loading entry",
             responsibleUser: session.fullName || "User",
-            createdAt: nowIso,
-            createdBy: session.userId,
+            createdAt: prevEntry?.createdAt ?? nowIso,
+            createdBy: prevEntry?.createdBy ?? session.userId,
+            ...(prevEntry ? { updatedAt: nowIso, updatedBy: session.userId } : {}),
           };
 
-          existingEntries.push(entryRecord);
+          if (editIdx >= 0) existingEntries[editIdx] = entryRecord;
+          else existingEntries.push(entryRecord);
           loadingDetails.entries = existingEntries;
           loadingDetails.cumulativeLoadedQuantity = newCumulative;
           loadingDetails.remainingQuantity = newRemaining;

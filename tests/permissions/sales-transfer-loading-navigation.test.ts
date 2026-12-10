@@ -27,6 +27,7 @@ describe("Sales Booking transfer and loading navigation", () => {
     const trade = DAMAN_SIDEBAR_ITEMS.find((item) => item.key === "purchase-sales-trade");
     expect(trade?.children?.find(item => item.key === "sub-local-sales")?.children?.map(item => item.href)).toEqual([
       "/dashboard/sales/local-sales", localTransfer, localLoading, transfer,
+      "/dashboard/sales/sales-order?templates=1&source=local",
     ]);
   });
 

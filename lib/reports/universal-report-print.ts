@@ -225,6 +225,7 @@ export function openUniversalReport(input: UniversalReportInput) {
   const html = buildUniversalReportHtml(input);
   printStore.openPrint(html, input.title, {
     lang: input.lang || "en",
+    templateKey: input.fileSlug,
     rebuild: ({ lang, orientation }) => buildUniversalReportHtml({ ...input, lang, orientation }),
   });
 }

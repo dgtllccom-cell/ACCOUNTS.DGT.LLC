@@ -6,6 +6,7 @@ import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { readLocalPurchaseWarehouseStages } from "@/lib/purchases/local-purchase-warehouse-status";
 import { postingStage } from "@/lib/purchases/local-purchase-wizard";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         countryId: p.country_id, countryBranchId: p.country_branch_id, cityBranchId: p.city_branch_id ?? null,
       });
 
-      const [entryRows, lineRows, journalRows, paymentRows] = await Promise.all([
+      const [entryRows, lineRows, journalRows, paymentRows, warehouseStages] = await Promise.all([
         p.roznamcha_entry_id
           ? sql`select id, type, voucher_no, journal_no, reference_no, status, posted_at, created_by, approved_by,
                        super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number
@@ -55,7 +56,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
             from public.purchase_order_payments
             where local_purchase_id = ${id}::uuid and coalesce(status::text, '') <> 'cancelled'
             order by created_at desc limit 5`.catch(() => [] as any[]),
+        readLocalPurchaseWarehouseStages(sql, [id]),
       ]);
+      const wh = warehouseStages.get(id);
       const entry = entryRows[0] ?? null;
       const journal = journalRows[0] ?? null;
       const debitLine = lineRows.find((l: any) => String(l.payment_entry_type) === "debit" || Number(l.debit) > 0) ?? null;
@@ -116,7 +119,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         })),
         loading: {
           shippingMode: p.shipping_mode, loadingStatus: p.loading_status, loadingCompletedAt: p.loading_completed_at,
-          warehouseTransferStatus: p.warehouse_transfer_status, warehouseTransferredAt: p.warehouse_transferred_at,
+          warehouseTransferStatus: wh ? wh.state : p.warehouse_transfer_status,
+          warehouseTransferredAt: wh ? wh.completed_at : p.warehouse_transferred_at,
           exportStatus: p.export_status,
         },
       };

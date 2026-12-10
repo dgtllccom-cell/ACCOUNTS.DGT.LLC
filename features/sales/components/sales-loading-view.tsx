@@ -9,12 +9,15 @@ import { loadingProgress, loadingValues, type LoadedLine, type LoadingOrder, typ
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { loadSalesLoadingPages, type LoadingRegisterData, type LoadingRegisterOrder } from "@/lib/sales/loading-pagination";
 import { SalesLoadingEntry, type LoadingText } from "./sales-loading-entry";
+import { LocalSalesLoadingQueueView } from "./local-sales-loading-queue-view";
+import { SalesLoadDetails } from "./sales-load-details";
+import { billLedger, billTotals } from "@/lib/sales/load-details-model";
 import { LoadingPartiesFields } from "@/components/erp/loading-parties";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
 
 type ViewOrder = LoadingRegisterOrder;
 type FilterState = Record<string, string>;
-const empty: LoadingRegisterData = { orders: [], records: [], locations: [], canLoad: false, financials: false, complete: true };
+const empty: LoadingRegisterData = { orders: [], records: [], locations: [], canLoad: false, financials: false, canManage: false, complete: true };
 const card = "rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-700 dark:bg-slate-900";
 const selectClass = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
 const btn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800";
@@ -76,6 +79,9 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
   const [directOrderId, setDirectOrderId] = useState(initialAction === "loading" ? initialOrderId : "");
   const requestRef = useRef<AbortController | null>(null);
   const [view, setView] = useState<{ order: string; record?: string } | null>(null);
+  // Sales Booking: the Load Details Form (brief) replaces the old full-page entry. startNew opens the left panel at once.
+  const [loadDetails, setLoadDetails] = useState<{ orderId: string; startNew: boolean } | null>(!local && initialOrderId && initialAction === "loading" ? { orderId: initialOrderId, startNew: true } : null);
+  const [entriesFor, setEntriesFor] = useState("");
 
   const backendQuery = new URLSearchParams({ lang });
   if (local) backendQuery.set("source", source);
@@ -157,15 +163,18 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     const recordMatches = records.filter(record => matchesRecord(order, record, filter));
     return (recordMatches.length || (!records.length && matchesRecord(order, undefined, filter))) ? [{ order, records: recordMatches, status }] : [];
   });
-  const totals = new Map<string, { loading: number; received: number }>();
+  const totals = new Map<string, { loading: number; received: number; paid: number; due: number }>();
   const countries = new Map<string, { country: string; currency: string; bills: number; amount: number }>();
   const statusCounts = { loaded: 0, partial: 0, pending: 0 };
   for (const { order, records, status } of visible) {
     statusCounts[status]++;
     const values = loadingValues(order, records);
     if (order.finalCurrency) {
-      const total = totals.get(order.finalCurrency) ?? { loading: 0, received: 0 };
+      const total = totals.get(order.finalCurrency) ?? { loading: 0, received: 0, paid: 0, due: 0 };
       total.loading += values.loading; total.received += values.received;
+      // Money (owner 09-Dec-2026): customer receipts and what is still to collect, beside the goods values.
+      const fin = (order as LoadingOrder & { finance?: { finalCurrency: string; received: number | null; remaining: number | null } | null }).finance;
+      if (fin && fin.finalCurrency === order.finalCurrency) { total.paid += fin.received ?? 0; total.due += fin.remaining ?? 0; }
       totals.set(order.finalCurrency, total);
     }
     const key = `${order.countryId}/${order.finalCurrency}`;
@@ -174,7 +183,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     country.amount += values.loading;
     countries.set(key, country);
   }
-  const sum = (key: "loading" | "received" | "balance") => [...totals.entries()].map(([cc, value]) => `${cc} ${dollar(key === "balance" ? Math.max(0, value.loading - value.received) : value[key])}`).join(" · ") || "–";
+  const sum = (key: "loading" | "received" | "balance" | "paid" | "due") => [...totals.entries()].map(([cc, value]) => `${cc} ${dollar(key === "balance" ? Math.max(0, value.loading - value.received) : value[key])}`).join(" · ") || "–";
   const exitEntry = () => { setEntryOrderId(""); if (directOrderId) setDirectOrderId(""); };
   const selectedEntry = entryOrderId && choices.find(row => row.order.id === entryOrderId);
   const detail = view && orders.find(row => row.order.id === view.order);
@@ -182,7 +191,33 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
   let rowIndex = 0;
   const rowCount = visible.reduce((n, r) => n + Math.max(1, r.records.length), 0);
 
-  if (selectedEntry && data.canLoad) return <div dir={dir}><SalesLoadingEntry key={selectedEntry.order.id} source={source} order={selectedEntry.order} records={selectedEntry.records} tt={tt} onBack={exitEntry} onSaved={() => { exitEntry(); setNotice(true); if (!directOrderId) void refresh(); }}/></div>;
+  const entryScreen = selectedEntry && data.canLoad
+    ? <SalesLoadingEntry key={selectedEntry.order.id} source={source} order={selectedEntry.order} records={selectedEntry.records} tt={tt} onBack={exitEntry} onSaved={() => { exitEntry(); setNotice(true); if (!directOrderId) void refresh(); }}/>
+    : null;
+  const detailsRow = !local && loadDetails ? orders.find(row => row.order.id === loadDetails.orderId) : undefined;
+  if (detailsRow) {
+    return <SalesLoadDetails key={detailsRow.order.id} order={detailsRow.order} records={detailsRow.records}
+      canLoad={data.canLoad && detailsRow.order.canLoad !== false && detailsRow.order.readiness === "ready" && detailsRow.order.goods.length > 0}
+      canManage={Boolean(data.canManage) && detailsRow.order.canLoad !== false} financials={data.financials} startNew={loadDetails?.startNew}
+      onBack={() => { setLoadDetails(null); if (directOrderId) setDirectOrderId(""); }} onChanged={refresh} />;
+  }
+  const detailDialog = detail ? <Dialog title={`${tt("sales_loading.view", "View")} · ${detail.order.bookingNo}`} onClose={() => setView(null)} tt={tt}>
+      <p className={`font-semibold ${tones[detail.status]}`}>{statusLabel(detail.status)}</p>
+      {detail.order.readiness !== "ready" && readinessKeys[detail.order.readiness] && <p className="my-2 rounded bg-amber-50 p-2 text-sm text-amber-800">{tt(...readinessKeys[detail.order.readiness])}</p>}
+      <p className="my-2 text-sm">{detail.order.customer}</p>
+      {(detailRecord ? [detailRecord] : detail.records).map(record => <ReceiveRecord key={record.id} source={source} record={record} tt={tt} canLoad={data.canLoad && detail.order.canLoad !== false} onSaved={() => { setView(null); setNotice(true); void refresh(); }}/>) }
+      {detail.records.length === 0 && <p className="text-sm text-slate-500">{tt("plrf.no_loading_yet", "No Loading Records Yet")}</p>}
+    </Dialog> : null;
+  // Local Sales opens the side panel over the register (below).
+  if (entryScreen && !local) return <div dir={dir}>{entryScreen}</div>;
+  if (local) {
+    return <LocalSalesLoadingQueueView lang={lang} dir={dir} tt={tt} rows={orders} locations={data.locations}
+      canLoad={data.canLoad} financials={data.financials} isLoading={isLoading} error={error} notice={notice}
+      complete={data.complete} directOrderId={directOrderId} entryMissing={Boolean(entryOrderId && !selectedEntry)}
+      onExitDirectEntry={exitEntry} onRefresh={() => void refresh()}
+      onOpenLoading={id => setEntryOrderId(id)} onOpenView={id => setView({ order: id })}
+      entryScreen={entryScreen} detailDialog={detailDialog} />;
+  }
 
   return <div dir={dir} className="space-y-3" data-testid="sales-loading-dashboard">
     <div className={`${card} flex flex-wrap items-center gap-2`}>
@@ -193,14 +228,18 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
       </div>
       <button type="button" className={blue} aria-haspopup="dialog" aria-expanded={filterOpen} onClick={() => setFilterOpen(true)}><Filter className="h-4 w-4"/>{searchLabel}</button>
       <button type="button" onClick={() => void refresh()} className={btn} aria-label={tt("sales_loading.refresh", "Refresh")}><RefreshCw className="h-4 w-4"/></button>
-      {data.canLoad && <button type="button" className={green} disabled={isLoading} onClick={() => { setPicked(""); setPicker(true); }}><Plus className="h-4 w-4"/>{tt("sales_loading.new", "New Loading")}</button>}
+      {data.canLoad && <button type="button" className={green} disabled={isLoading} onClick={() => {
+        // Brief §1: top-right "New Loading" opens the first bill that still has remaining quantity.
+        if (!local && choices[0]) { setLoadDetails({ orderId: choices[0].order.id, startNew: true }); return; }
+        setPicked(""); setPicker(true);
+      }}><Plus className="h-4 w-4"/>{tt("sales_loading.new", "New Loading")}</button>}
     </div>
     {notice && <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 font-semibold text-emerald-800">{tt("sales_loading.saved", "Sales Loading saved")}</p>}
     {(error || (!isLoading && entryOrderId && !selectedEntry)) && <div role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">{error ? tt("sales_loading.load_error", "Sales Loading is unavailable. Refresh to try again.") : (local ? tt("", "Loading is not available for this Local Sale.") : tt("sales_loading.entry_unavailable", "Loading is not available for this Sales Booking."))}{directOrderId && <button type="button" className={`${btn} ms-3`} onClick={exitEntry}>{tt("plrf.back_to_dashboard", "Dashboard")}</button>}</div>}
     {!data.complete && <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">{translateHeader(lang, "Only part of this scope is shown. Narrow by country, branch, booking or date for complete totals.")}</p>}
     <div className="grid gap-3 lg:grid-cols-[0.95fr_1fr_1.1fr]">
       <section className={card}><h2 className="mb-2 text-xs font-extrabold uppercase">{(local ? tt("", "Local Sales Loading Summary") : tt("sales_loading.summary", "Sales Loading Summary"))}</h2><dl className="space-y-1.5 text-xs sm:text-sm">
-        {([["sales_loading.total_bills", "Total Bills", visible.length, ""], ["sales_loading.total_loading", "Total Loading", sum("loading"), "text-blue-700"], ["sales_loading.total_received", "Total Received", sum("received"), "text-emerald-700"], ["sales_loading.balance", "Balance (Remaining)", sum("balance"), "bg-amber-50 dark:bg-amber-950"]] as const).map(([key, name, val, style]) => <div key={key} className={`flex justify-between gap-2 rounded px-2 py-0.5 ${style}`}><dt>{tt(key, name)}</dt><dd className="font-bold tabular-nums" dir="ltr">{data.complete && !isLoading && !error ? val : "–"}</dd></div>)}
+        {([["sales_loading.total_bills", "Total Bills", visible.length, ""], ["sales_loading.total_loading", "Total Loading", sum("loading"), "text-blue-700"], ["sales_loading.received_at_destination", "Received at Destination (goods value)", sum("received"), "text-emerald-700"], ["sales_loading.in_transit_value", "In Transit (loaded, not received)", sum("balance"), ""], ["sales_loading.payments_received", "Payments Received (advance + receipts)", data.financials ? sum("paid") : "–", "text-emerald-700"], ["sales_loading.payment_remaining", "Payment Remaining (receivable)", data.financials ? sum("due") : "–", "bg-amber-50 dark:bg-amber-950"]] as const).map(([key, name, val, style]) => <div key={key} className={`flex justify-between gap-2 rounded px-2 py-0.5 ${style}`}><dt>{tt(key, name)}</dt><dd className="font-bold tabular-nums" dir="ltr">{data.complete && !isLoading && !error ? val : "–"}</dd></div>)}
       </dl></section>
       <section className={card}><h2 className="mb-2 text-xs font-extrabold uppercase">{tt("sales_loading.status", "Loading Status")}</h2><table className="w-full text-xs sm:text-sm"><thead className="bg-slate-100 text-xs uppercase dark:bg-slate-800"><tr><th className="p-1 text-start">{tt("sales_loading.status_col", "Status")}</th><th className="p-1 text-end">{tt("sales_loading.bills", "Bills")}</th><th className="p-1 text-end">%</th></tr></thead><tbody>{statuses.map(s => <tr key={s}><td className={`p-1 font-semibold ${tones[s]}`}><span className="me-1" aria-hidden>●</span>{statusLabel(s)}</td><td className="p-1 text-end font-bold">{data.complete && !isLoading && !error ? statusCounts[s] : "–"}</td><td className="p-1 text-end font-bold">{data.complete && !isLoading && !error ? `${(visible.length ? statusCounts[s] / visible.length * 100 : 0).toFixed(1)}%` : "–"}</td></tr>)}</tbody></table></section>
       <section className={card}><h2 className="mb-2 text-xs font-extrabold uppercase">{tt("sales_loading.country_summary", "Country Wise Loading")}</h2><div className="max-h-32 overflow-auto"><table className="w-full text-xs sm:text-sm"><thead className="bg-slate-100 text-xs uppercase dark:bg-slate-800"><tr><th className="p-1 text-start">{tt("sales_loading.country", "Country")}</th><th className="p-1 text-end">{tt("sales_loading.currency", "Currency")}</th><th className="p-1 text-end">{tt("sales_loading.bills", "Bills")}</th><th className="p-1 text-end">{tt("sales_loading.amount", "Amount")}</th></tr></thead><tbody>{(data.complete && !isLoading && !error ? [...countries.values()] : []).map((r, i) => <tr key={i} className="font-semibold"><td className="p-1">{r.country || "–"}</td><td className="p-1 text-end">{r.currency || "–"}</td><td className="p-1 text-end">{r.bills}</td><td className="p-1 text-end">{data.financials && r.currency ? dollar(r.amount) : "–"}</td></tr>)}</tbody></table></div></section>
@@ -208,9 +247,10 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="flex items-center justify-between bg-gradient-to-r from-blue-700 to-blue-800 px-3 py-2 text-white"><h2 className="flex items-center gap-2 text-sm font-bold uppercase"><Truck className="h-5 w-5"/>{(local ? tt("", "Local Sales Loading List") : tt("sales_loading.list", "Sales Loading List"))}{filter.country ? ` (${countryChoices.find(option => option.value === filter.country)?.label ?? "–"})` : ""}</h2><span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{rowCount} {tt("sales_loading.records", "Records")}</span></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[1250px] text-xs"><thead className="bg-slate-100 text-[11px] dark:bg-slate-800"><tr>{[
-        ["", "#"], ["sales_loading.entry_no", "Loading Entry No. / Date"], local ? ["", "Local Sales Bill No. / Date"] : ["sales_loading.booking_no", "Sales Booking No. / Date"], ["sales_loading.vessel_bl", "Vessel Name / B/L Number"], ["sales_loading.branch", "Branch Name (Main / City Branch)"], ["sales_loading.posted_by", "User Name (Posted By)"], ["sales_loading.purchase_dr", "Purchase DR (Acc. No. / Name)"], ["sales_loading.sales_cr", "Sales CR (Acc. No. / Name)"], ["sales_loading.goods", "Goods Name (Brand / Size)"], ["sales_loading.lot", "Lot Name"], ["sales_loading.qty_unit", "Qty (Unit)"], ["sales_loading.weight", "Weight (KG) Gross / Net"], ["sales_loading.load_route", "Loading Country / Port"], ["sales_loading.receive_route", "Received Country / Port"], ["sales_loading.actions", "Actions"],
-      ].map(([key, fallback]) => <th key={key} scope="col" className="border-e border-slate-200 px-2 py-2.5 text-start font-bold dark:border-slate-700">{key ? tt(key, fallback) : fallback}</th>)}</tr></thead><tbody>
-        {!visible.length && <tr><td colSpan={15} className="p-8 text-center text-slate-500">{isLoading ? tt("sales_loading.wait", "Loading sales bookings…") : data.complete ? tt("sales_loading.empty", "No matching sales loading records") : "–"}</td></tr>}
+        ["", "#"], ["sales_loading.entry_no", "Loading Entry No. / Date"], local ? ["", "Local Sales Bill No. / Date"] : ["sales_loading.booking_no", "Sales Booking No. / Date"], ["sales_loading.vessel_bl", "Vessel Name / B/L Number"], ["sales_loading.branch", "Branch Name (Main / City Branch)"], ["sales_loading.posted_by", "User Name (Posted By)"], ["sales_loading.purchase_dr", "Purchase DR (Acc. No. / Name)"], ["sales_loading.sales_cr", "Sales CR (Acc. No. / Name)"], ["sales_loading.goods", "Goods Name (Brand / Size)"], ["sales_loading.lot", "Lot Name"], ["sales_loading.qty_unit", "Qty (Unit)"], ["sales_loading.weight", "Weight (KG) Gross / Net"], ["sales_loading.load_route", "Loading Country / Port"], ["sales_loading.receive_route", "Received Country / Port"],
+        ...(local ? [] : [["sld.col_quantity", "Quantity"], ["sld.col_status", "Status"]] as const), ["sales_loading.actions", "Actions"],
+      ].map(([key, fallback]) => <th key={key || fallback} scope="col" className="border-e border-slate-200 px-2 py-2.5 text-start font-bold dark:border-slate-700">{key ? tt(key, fallback) : fallback}</th>)}</tr></thead><tbody>
+        {!visible.length && <tr><td colSpan={local ? 15 : 17} className="p-8 text-center text-slate-500">{isLoading ? tt("sales_loading.wait", "Loading sales bookings…") : data.complete ? tt("sales_loading.empty", "No matching sales loading records") : "–"}</td></tr>}
         {visible.flatMap(({ order, records, status }) => (records.length ? records : [undefined]).map(r => {
           const rowId = r?.id ?? order.id;
           const goods: LoadedLine[] = r?.goods ?? order.goods;
@@ -224,30 +264,51 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
             <Cell>{goods.map(g => <Stack key={g.line} value={g.goods} detail={[g.brand, g.size, g.hs ? `HS ${g.hs}` : ""].filter(Boolean).join(" / ")}/>)}</Cell><Cell>{goods.map(g => <div key={g.line} className="mb-1 font-semibold">{g.lot || "–"}</div>)}</Cell>
             <Cell>{goods.map(g => <div key={g.line} className="mb-1"><b className="text-rose-700 dark:text-rose-400">{number(g.quantity)}</b><div>{g.unit || "–"}</div></div>)}</Cell><Cell>{goods.map(g => <div key={g.line} className="mb-1 whitespace-nowrap">G: {number(g.gross)}<br/>N: {number(g.net)}</div>)}</Cell>
             <Cell>{location(r?.details.loadingCountry || order.loadingCountry, r?.details.loadingPort || order.loadingPort)}</Cell><Cell>{location(r?.details.receivedCountry || order.receivedCountry, r?.details.receivedPort || order.receivedPort, true)}</Cell>
+            {!local && (() => {
+              const allRecords = orders.find(row => row.order.id === order.id)?.records ?? [];
+              const bt = billTotals(order.goods.reduce((n, g) => n + g.quantity, 0), allRecords);
+              const unit = order.goods[0]?.unit || "";
+              const tone = bt.status === "loaded" ? "bg-emerald-100 text-emerald-800" : bt.status === "partial" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700";
+              return <>
+                <Cell><div className="whitespace-nowrap"><b>{tt("sld.total", "Total")} {number(bt.contract)}</b> {unit}</div>
+                  <button type="button" className="whitespace-nowrap text-start text-[11px] font-semibold hover:underline" onClick={() => setEntriesFor(order.id)}>
+                    <span className="text-emerald-700">{tt("sld.loaded", "Loaded")} {number(bt.loaded)}</span> · <span className="text-rose-700">{tt("sld.balance", "Balance")} {number(bt.remaining)}</span> ↗</button></Cell>
+                <Cell><span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${tone}`}>{bt.status === "loaded" ? tt("sld.st_loaded", "Loaded") : bt.status === "partial" ? `${tt("sld.st_partial", "Partial")} ${bt.percent}%` : tt("sld.st_pending", "Pending")}</span></Cell>
+              </>;
+            })()}
             <Cell><div className="relative"><button aria-label={tt("sales_loading.actions", "Actions")} aria-expanded={menu === rowId} type="button" className={btn} onClick={event => {
                 const rect = event.currentTarget.getBoundingClientRect();
-                setMenuPosition({ left: Math.max(4, Math.min(window.innerWidth - 132, dir === "rtl" ? rect.left : rect.right - 128)), top: rect.bottom + 90 < window.innerHeight ? rect.bottom : Math.max(4, rect.top - 86) });
+                setMenuPosition({ left: Math.max(4, Math.min(window.innerWidth - 204, dir === "rtl" ? rect.left : rect.right - 200)), top: rect.bottom + 130 < window.innerHeight ? rect.bottom : Math.max(4, rect.top - 126) });
                 setMenu(id => id === rowId ? "" : rowId);
               }}><MoreVertical className="h-4 w-4"/></button>
-              {menu === rowId && <div style={menuPosition} className="fixed z-40 w-32 rounded-lg border bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-950"><button type="button" disabled={!loadAllowed} onClick={() => { setEntryOrderId(order.id); setMenu(""); }} className="w-full p-2 text-start font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:text-blue-300 dark:hover:bg-slate-800">{tt("sales_loading.loading", "Loading")}</button><button type="button" onClick={() => { setView({ order: order.id, record: r?.id }); setMenu(""); }} className="w-full p-2 text-start font-bold hover:bg-slate-100 dark:hover:bg-slate-800">{tt("sales_loading.view", "View")}</button></div>}
+              {menu === rowId && <div style={menuPosition} className="fixed z-40 w-48 rounded-lg border bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-950">{!local && <><button type="button" data-testid="sld-menu-new" disabled={!loadAllowed} title={status === "loaded" ? tt("sld.fully_loaded", "Bill is fully loaded") : undefined} onClick={() => { setLoadDetails({ orderId: order.id, startNew: true }); setMenu(""); }} className="w-full p-2 text-start font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-300 dark:hover:bg-slate-800">+ {tt("sld.new_entry", "New Loading Entry")}</button><div className="my-0.5 border-t dark:border-slate-800"/></>}<button type="button" disabled={local ? !loadAllowed : false} onClick={() => { if (local) setEntryOrderId(order.id); else setLoadDetails({ orderId: order.id, startNew: false }); setMenu(""); }} className="w-full p-2 text-start font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:text-blue-300 dark:hover:bg-slate-800">{tt("sales_loading.loading", "Loading")}</button><button type="button" onClick={() => { setView({ order: order.id, record: r?.id }); setMenu(""); }} className="w-full p-2 text-start font-bold hover:bg-slate-100 dark:hover:bg-slate-800">{tt("sales_loading.view", "View")}</button></div>}
               </div></Cell>
           </tr>;
         }))}
       </tbody></table></div>
     </section>
     <AdvancedRegisterSearch open={filterOpen} onClose={() => setFilterOpen(false)} onApply={setFilter} value={filter} fields={searchFields} lang={lang}/>
+    {entriesFor && (() => {
+      const row = orders.find(x => x.order.id === entriesFor);
+      if (!row) return null;
+      const contract = row.order.goods.reduce((n, g) => n + g.quantity, 0);
+      const ledger = billLedger(contract, row.records);
+      const bt = billTotals(contract, row.records);
+      return <Dialog title={`${tt("sld.entries_short", "All entries")} · ${row.order.bookingNo}`} onClose={() => setEntriesFor("")} tt={tt}>
+        <table className="w-full text-xs" data-testid="sales-loading-entries"><tbody>
+          <tr className="font-black"><td className="p-1.5" colSpan={2}>{tt("sld.contract", "Contract")}</td><td className="p-1.5 text-end">{number(contract)}</td><td className="p-1.5 text-end">{number(contract)}</td></tr>
+          {ledger.map(l => <tr key={l.id} className="border-t"><td className="p-1.5 font-bold text-blue-700">{l.entryNo}</td><td className="p-1.5">{l.date} · {l.container}</td><td className="p-1.5 text-end text-rose-700">− {number(l.quantity)}</td><td className="p-1.5 text-end font-bold">{number(l.balanceAfter)}</td></tr>)}
+          <tr className="border-t font-black"><td className="p-1.5" colSpan={3}>{tt("sld.remaining_to_load", "Remaining to load")}</td><td className="p-1.5 text-end">{number(bt.remaining)}</td></tr>
+        </tbody></table>
+      </Dialog>;
+    })()}
     {picker && <Dialog title={tt("sales_loading.new", "New Loading")} onClose={() => setPicker(false)} tt={tt}><form className="space-y-3" onSubmit={event => { event.preventDefault(); if (picked) { setEntryOrderId(picked); setPicker(false); } }}>
       <label className="grid gap-1 text-sm">{(local ? tt("", "Select transferred Local Sale") : tt("sales_loading.select_booking", "Select transferred Sales Booking"))}<select autoFocus required className={selectClass} value={picked} onChange={e => setPicked(e.target.value)}><option value="">–</option>{choices.map(({ order }) => <option key={order.id} value={order.id}>{bookingName(order)}</option>)}</select></label>
       {!choices.length && !isLoading && <p className="text-sm text-slate-500">{tt("sales_loading.none_ready", "No transferred booking is ready for loading.")}</p>}
       <button className={green} disabled={!picked}>{tt("sales_loading.loading", "Loading")}</button>
     </form></Dialog>}
-    {detail && <Dialog title={`${tt("sales_loading.view", "View")} · ${detail.order.bookingNo}`} onClose={() => setView(null)} tt={tt}>
-      <p className={`font-semibold ${tones[detail.status]}`}>{statusLabel(detail.status)}</p>
-      {detail.order.readiness !== "ready" && readinessKeys[detail.order.readiness] && <p className="my-2 rounded bg-amber-50 p-2 text-sm text-amber-800">{tt(...readinessKeys[detail.order.readiness])}</p>}
-      <p className="my-2 text-sm">{detail.order.customer}</p>
-      {(detailRecord ? [detailRecord] : detail.records).map(record => <ReceiveRecord key={record.id} source={source} record={record} tt={tt} canLoad={data.canLoad && detail.order.canLoad !== false} onSaved={() => { setView(null); setNotice(true); void refresh(); }}/>) }
-      {detail.records.length === 0 && <p className="text-sm text-slate-500">{tt("plrf.no_loading_yet", "No Loading Records Yet")}</p>}
-    </Dialog>}
+    {detailDialog}
+    {local && entryScreen}
   </div>;
 }
 

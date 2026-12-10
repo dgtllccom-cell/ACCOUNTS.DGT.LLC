@@ -40,6 +40,8 @@ import { bookingSearchFields, bookingSearchRow } from "@/lib/sales/booking-regis
 import { loadScopedRegister, registerPageParams, type RegisterCursor } from "@/lib/sales/register-pagination";
 import { matchesRegisterSearch } from "@/lib/sales/register-search";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
+import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
+import { downloadBlob, registerCsv, registerExportColumns, registerExportRows, registerXlsx, totalsByCurrency } from "@/lib/sales/sales-register-export";
 // @ts-expect-error JSX view module
 import { SalesBookingTransferReport } from "./sales-booking-transfer-report.jsx";
 // @ts-expect-error JSX view module
@@ -51,7 +53,14 @@ interface SalesBookingGlobalRegisterViewProps {
   initialOrderId?: string | null;
   initialLotId?: string | null;
   initialSource?: string | null;
+  /** Local Sales page path (e.g. /dashboard/sales/local-sales): + New opens `localSalesForm` there. */
+  localSalesPath?: string | null;
+  /** The dedicated Local Sales entry form shown for + New on `localSalesPath`. */
+  localSalesForm?: React.ReactNode;
 }
+
+// Column headings of the Sales Booking global register (also each cell's data-label for the phone card layout).
+const SALES_GLOBAL_COLUMNS = ["#", "Sales Booking No. / Date", "Location", "User Name (Posted By)", "Purchase DR (Acc. No. / Name)", "Sales CR (Acc. No. / Name)", "Goods Name (Brand / Size)", "Lot Name", "Qty (Unit)", "Weight (KG) Gross / Net", "Exchange Rate", "Amount (Sales / Final)", "Payment Type", "Loading Country / Port", "Received Country / Port", "Dates (Loading / Received)", "Actions"];
 
 export function SalesBookingGlobalRegisterView({
   session,
@@ -59,6 +68,8 @@ export function SalesBookingGlobalRegisterView({
   initialOrderId = null,
   initialLotId = null,
   initialSource = null,
+  localSalesPath = null,
+  localSalesForm = null,
 }: SalesBookingGlobalRegisterViewProps) {
   const activeLang = useActiveLanguage();
   const lang = propLang || activeLang || "en";
@@ -144,12 +155,18 @@ export function SalesBookingGlobalRegisterView({
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [reportsOpen, setReportsOpen] = useState<boolean>(false);
   const reportsRef = useRef<HTMLDivElement>(null);
+  const [exportOpen, setExportOpen] = useState<boolean>(false);
+  const [exporting, setExporting] = useState<boolean>(false);
+  const exportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       const target = e.target as HTMLElement | null;
       if (reportsRef.current && target && !reportsRef.current.contains(target)) {
         setReportsOpen(false);
+      }
+      if (exportRef.current && target && !exportRef.current.contains(target)) {
+        setExportOpen(false);
       }
       if (!target?.closest("[data-sales-account-popup]")) {
         setActiveAccountPopupId(null);
@@ -414,12 +431,18 @@ export function SalesBookingGlobalRegisterView({
     return s;
   };
 
-  const baseRegisterUrl = isLocalSalesPage
+  // On the dedicated Local Sales page the register and its + New form live at that page's own URL.
+  const useLocalSalesPage = isLocalSalesPage && Boolean(localSalesPath);
+  const baseRegisterUrl = useLocalSalesPage
+    ? String(localSalesPath)
+    : isLocalSalesPage
     ? "/dashboard/sales/new-sales-booking-order?source=local"
     : "/dashboard/sales/new-sales-booking-order";
 
   const openNewEntry = () => {
-    const nextUrl = isLocalSalesPage
+    const nextUrl = useLocalSalesPage
+      ? `${localSalesPath}?mode=new`
+      : isLocalSalesPage
       ? "/dashboard/sales/new-sales-booking-order?source=local&mode=new"
       : "/dashboard/sales/new-sales-booking-order?mode=new";
     setIsFormMode(true);
@@ -492,6 +515,60 @@ export function SalesBookingGlobalRegisterView({
     URL.revokeObjectURL(url);
   };
 
+  // ── Print / PDF / Excel / Download: every filtered record (not just the visible page) ──
+  const registerTitle = isLocalSalesPage ? tr("Local Sales (Global & Country Wise)") : tr("Sales Booking (Global & Country Wise)");
+  const exportFileBase = `${isLocalSalesPage ? "local-sales" : "sales-booking"}-${new Date().toISOString().slice(0, 10)}`;
+  const buildExport = () => {
+    const columns = registerExportColumns(tr);
+    const rows = registerExportRows(sortedRows, isRowTransferred, tr);
+    return { columns, rows };
+  };
+  const printRegisterReport = () => {
+    const { columns, rows } = buildExport();
+    const dates = rows.map((r) => String(r.date)).filter(Boolean).sort();
+    openUniversalPrintReport({
+      title: registerTitle,
+      subtitle: `${tr("Total Records")}: ${rows.length}`,
+      reportType: "register",
+      moduleType: "sales_invoice",
+      orientation: "landscape",
+      lang,
+      scope: {
+        scopeLevel: registerTitle,
+        userName: session?.fullName || "",
+        country: filterCountry !== "all" ? filterCountry : tr("All Countries"),
+        dateRange: dates.length ? `${dates[0]} → ${dates[dates.length - 1]}` : "",
+      },
+      kpis: [
+        { label: tr("Total Bills"), value: rows.length, color: "blue" },
+        ...totalsByCurrency(rows).map((t) => ({ label: `${tr("Total Sales")} (${t.currency})`, value: t.amount, color: "emerald" as const })),
+      ],
+      filters: [
+        ...(searchQuery.trim() ? [{ label: tr("Search Query"), value: searchQuery.trim() }] : []),
+        ...(filterStatus !== "all" ? [{ label: tr("Status"), value: filterStatus === "transferred" ? tr("Transferred") : tr("Awaiting Transfer") }] : []),
+      ],
+      columns,
+      rows,
+      autoPrint: false,
+    } as any);
+  };
+  const exportExcel = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const { columns, rows } = buildExport();
+      const blob = await registerXlsx({ title: registerTitle, sheetName: isLocalSalesPage ? "Local Sales" : "Sales Booking",
+        columns, rows, rtl: isRtl, totalsLabel: tr("Total") });
+      downloadBlob(blob, `${exportFileBase}.xlsx`);
+    } finally {
+      setExporting(false);
+    }
+  };
+  const downloadCsv = () => {
+    const { columns, rows } = buildExport();
+    downloadBlob(new Blob([registerCsv(columns, rows)], { type: "text/csv;charset=utf-8;" }), `${exportFileBase}.csv`);
+  };
+
   const selectedInvoiceRecord = useMemo(() => {
     if (!invoiceRow) return {};
     if (invoiceRow.order_date !== undefined) return invoiceRow;
@@ -551,15 +628,19 @@ export function SalesBookingGlobalRegisterView({
           </div>
         </div>
 
-        <EntryMethodSelector
-          targetModule="sales_orders"
-          domain="business"
-          lang={lang}
-          skipGate={Boolean(idParam) || Boolean(lotParam)}
-          onCancel={exitFormMode}
-        >
-          <SalesOrderWizard session={session} useSalesBookingTransferReport={!isLocalSalesPage} />
-        </EntryMethodSelector>
+        {useLocalSalesPage && localSalesForm && !idParam && !lotParam ? (
+          <div data-testid="local-sales-new-form">{localSalesForm}</div>
+        ) : (
+          <EntryMethodSelector
+            targetModule="sales_orders"
+            domain="business"
+            lang={lang}
+            skipGate={Boolean(idParam) || Boolean(lotParam)}
+            onCancel={exitFormMode}
+          >
+            <SalesOrderWizard session={session} useSalesBookingTransferReport={!isLocalSalesPage} />
+          </EntryMethodSelector>
+        )}
       </div>
     );
   }
@@ -742,6 +823,46 @@ export function SalesBookingGlobalRegisterView({
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           </button>
 
+          {/* Export: Print · PDF · Excel · Download (all filtered records) */}
+          <div className="relative" ref={exportRef}>
+            <button
+              type="button"
+              data-testid="register-export-btn"
+              onClick={() => setExportOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={exportOpen}
+              disabled={loading}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{tr("Export")}</span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+            </button>
+            {exportOpen && (
+              <div role="menu" className="absolute end-0 top-full mt-1.5 z-40 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                {[
+                  { id: "print", label: tr("Print (Full Page)"), icon: <Printer className="h-4 w-4 text-slate-500" />, run: printRegisterReport },
+                  { id: "pdf", label: tr("Export PDF"), icon: <FileText className="h-4 w-4 text-red-500" />, run: printRegisterReport },
+                  { id: "excel", label: tr("Export Excel"), icon: <FileSpreadsheet className="h-4 w-4 text-emerald-600" />, run: exportExcel },
+                  { id: "csv", label: tr("Download CSV"), icon: <Download className="h-4 w-4 text-slate-500" />, run: downloadCsv },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    data-testid={`register-export-${item.id}`}
+                    disabled={item.id === "excel" && exporting}
+                    onClick={() => { setExportOpen(false); void item.run(); }}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* + New Button (Triggers Entry Method Gateway) */}
           <button
             type="button"
@@ -883,7 +1004,7 @@ export function SalesBookingGlobalRegisterView({
         )}
 
         <div className="overflow-x-auto">
-          <table className="min-w-full text-xs">
+          <table className={cn("text-xs", isLocalSalesPage ? "min-w-full" : "w-full")} data-sales-global-table={isLocalSalesPage ? undefined : ""}>
             <thead className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-700 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
               {isLocalSalesPage ? (
               <tr>
@@ -900,7 +1021,7 @@ export function SalesBookingGlobalRegisterView({
               </tr>
               ) : (
                 <tr>
-                  {["#", "Sales Booking No. / Date", "Location", "User Name (Posted By)", "Purchase DR (Acc. No. / Name)", "Sales CR (Acc. No. / Name)", "Goods Name (Brand / Size)", "Lot Name", "Qty (Unit)", "Weight (KG) Gross / Net", "Exchange Rate", "Amount (Sales / Final)", "Payment Type", "Loading Country / Port", "Received Country / Port", "Dates (Loading / Received)", "Actions"].map((label, index) => (
+                  {SALES_GLOBAL_COLUMNS.map((label, index) => (
                     <th key={label} scope="col" className={cn("min-w-14 px-2 py-2 text-start leading-tight", index === 13 && "bg-sky-100 text-sky-950", index === 14 && "bg-emerald-100 text-emerald-950", index === 15 && "bg-violet-100 text-violet-950")}>{tr(label)}</th>
                   ))}
                 </tr>
@@ -966,25 +1087,25 @@ export function SalesBookingGlobalRegisterView({
                     </>;
                     return (
                       <tr key={rowKey} className="text-[11px] leading-tight hover:bg-blue-50/50 dark:hover:bg-slate-800/50">
-                        <td className={cn(cell, "text-center")}>{rowNum}</td>
-                        <td className={cn(cell, "whitespace-nowrap font-mono")}>
+                        <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[0])}>{rowNum}</td>
+                        <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[1])}>
                           {stacked(<button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => openEditOrder(r.id)}>{billNo}</button>, formatDashDate(r.salesDate || r.bookingDate || r.createdAt))}
                         </td>
-                        <td className={cell}>{stacked(form.mainBranchName || r.countryName, r.branchName || form.branchName)}</td>
-                        <td className={cell}>{form.transferAudit?.userName || r.postedByName || r.createdByName || form.createdByName || "—"}</td>
-                        <td className={cell}>{stacked(form.customerAccountNo, r.customerName || form.customerAccountName)}</td>
-                        <td className={cell}>{stacked(form.salesAccountNo || r.salesAccountNumber, r.salesAccountName || form.salesAccountName)}</td>
-                        <td className={cell}>{stacked(r.productName || goods0.goodsName, [brand, size, goods0.hsCode].filter(Boolean).join(" · "))}</td>
-                        <td className={cn(cell, "font-mono")}>{lots.join(", ") || goods0.stockLotNo || goods0.lotNo || "—"}</td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")}>{stacked(Number(r.quantity || 0).toLocaleString(lang), r.unit)}</td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")}>{stacked(`G ${fmt(Number(r.totalGrossWeight ?? r.totalWeight ?? 0))}`, `N ${fmt(Number(r.totalNetWeight ?? r.totalWeight ?? 0))}`)}</td>
-                        <td className={cn(cell, "whitespace-nowrap font-mono")}><bdi>{form.exchangeRate || r.exchange_rate ? `${form.operator === "/" ? "÷ " : ""}${form.exchangeRate || r.exchange_rate}` : "—"}</bdi></td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")}>{stacked(`${r.currency || form.salesCurrency || "—"} ${fmt(salesAmt)}`, `${r.finalCurrency || form.secondaryCurrency || r.currency || "—"} ${fmt(r.finalAmount == null ? finalAmt : Number(r.finalAmount))}`)}</td>
-                        <td className={cell}><span className={cn("inline-block rounded-md px-1.5 py-1 text-center font-bold", advance ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-900")}>{paymentLabel}</span></td>
-                        <td className={cn(cell, "bg-sky-50 dark:bg-sky-950/40")}>{stacked(form.loadingCountry, form.loadingPort)}</td>
-                        <td className={cn(cell, "bg-emerald-50 dark:bg-emerald-950/40")}>{stacked(form.receivedCountry || form.receivingCountry, form.receivedPort || form.receivingPort)}</td>
-                        <td className={cn(cell, "whitespace-nowrap bg-violet-50 dark:bg-violet-950/40")}>{stacked(formatDashDate(form.loadingDate), formatDashDate(form.receivedDate || form.receivingDate))}</td>
-                        <td className={cn(cell, "text-center")}>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[2])}>{stacked(form.mainBranchName || r.countryName, r.branchName || form.branchName)}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[3])}>{form.transferAudit?.userName || r.postedByName || r.createdByName || form.createdByName || "—"}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[4])}>{stacked(form.customerAccountNo, r.customerName || form.customerAccountName)}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[5])}>{stacked(form.salesAccountNo || r.salesAccountNumber, r.salesAccountName || form.salesAccountName)}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[6])}>{stacked(r.productName || goods0.goodsName, [brand, size, goods0.hsCode].filter(Boolean).join(" · "))}</td>
+                        <td className={cn(cell, "font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[7])}>{lots.join(", ") || goods0.stockLotNo || goods0.lotNo || "—"}</td>
+                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[8])}>{stacked(Number(r.quantity || 0).toLocaleString(lang), r.unit)}</td>
+                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[9])}>{stacked(`G ${fmt(Number(r.totalGrossWeight ?? r.totalWeight ?? 0))}`, `N ${fmt(Number(r.totalNetWeight ?? r.totalWeight ?? 0))}`)}</td>
+                        <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[10])}><bdi>{form.exchangeRate || r.exchange_rate ? `${form.operator === "/" ? "÷ " : ""}${form.exchangeRate || r.exchange_rate}` : "—"}</bdi></td>
+                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[11])}>{stacked(`${r.currency || form.salesCurrency || "—"} ${fmt(salesAmt)}`, `${r.finalCurrency || form.secondaryCurrency || r.currency || "—"} ${fmt(r.finalAmount == null ? finalAmt : Number(r.finalAmount))}`)}</td>
+                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[12])}><span className={cn("inline-block rounded-md px-1.5 py-1 text-center font-bold", advance ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-900")}>{paymentLabel}</span></td>
+                        <td className={cn(cell, "bg-sky-50 dark:bg-sky-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[13])}>{stacked(form.loadingCountry, form.loadingPort)}</td>
+                        <td className={cn(cell, "bg-emerald-50 dark:bg-emerald-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[14])}>{stacked(form.receivedCountry || form.receivingCountry, form.receivedPort || form.receivingPort)}</td>
+                        <td className={cn(cell, "whitespace-nowrap bg-violet-50 dark:bg-violet-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[15])}>{stacked(formatDashDate(form.loadingDate), formatDashDate(form.receivedDate || form.receivingDate))}</td>
+                        <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[16])}>
                           <ViewportActionMenu
                             ariaLabel={`${tr("Actions")} ${billNo}`}
                             align={isRtl ? "left" : "right"}

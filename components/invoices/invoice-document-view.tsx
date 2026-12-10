@@ -24,11 +24,13 @@ import {
   type MapOptions,
 } from "@/lib/reports/trade-documents/from-transaction";
 import type { BeneficiaryBank, TradeDocType, TradeDocumentInput } from "@/lib/reports/trade-documents/types";
+import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "@/lib/reports/invoice-templates/types";
 import { normalizeTemplateColor } from "@/lib/ui/template-colors";
+import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
 import { apiGet } from "@/lib/api/client";
 import { billAccounts, purchaseSupplierName, type BillAccounts } from "@/lib/purchases/bill-accounts";
 
@@ -55,6 +57,8 @@ export interface InvoiceDocumentViewProps {
   docType?: TradeDocType;
   /** extra toolbar buttons (e.g. "View Full Bill") */
   actions?: React.ReactNode;
+  /** print for ONE loading: the bill narrowed to what that loading carried (loading documents) */
+  loading?: LoadingDocOverride | null;
 }
 
 type Built = { input: TradeDocumentInput; html: string; templateId: string; flags: InvoiceTemplateFlags; accounts: BillAccounts };
@@ -76,7 +80,7 @@ async function withAccountNames(accounts: BillAccounts): Promise<BillAccounts> {
   return { debit, credit };
 }
 
-export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions }: InvoiceDocumentViewProps) {
+export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading }: InvoiceDocumentViewProps) {
   const lang = useActiveLanguage() as SupportedLanguage;
   const [built, setBuilt] = useState<Built | null>(null);
   const [error, setError] = useState(false);
@@ -91,7 +95,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     setError(false);
     (async () => {
       try {
-        const [branding, def] = await Promise.all([
+        const [branding, def, salesInvoiceBuyer] = await Promise.all([
           resolveDocumentBranding(scope || {}, lang),
           resolveInvoiceTemplateDefault({
             documentType: type,
@@ -100,6 +104,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
             countryBranchId: scope?.countryBranchId ?? null,
             cityBranchId: scope?.cityBranchId ?? null,
           }),
+          source === "sales_order" ? fetchSalesInvoiceBuyer(record.id).catch(() => null) : null,
         ]);
         // the country's default tax from Settings → Tax Rate Management (read only); its name labels the tax columns
         let configuredTaxName: string | null = null;
@@ -120,7 +125,14 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
           } catch { /* no bank block */ }
         }
         // the two accounts of the bill, shown separately above the document (Purchase Dr / Supplier Cr, or Customer Dr / Sales Cr)
-        const accounts = await withAccountNames(billAccounts(source, record));
+        const savedAccounts = billAccounts(source, record);
+        const accounts = await withAccountNames(salesInvoiceBuyer ? {
+          ...savedAccounts,
+          debit: {
+            code: savedAccounts.debit.code || salesInvoiceBuyer.accountCode || "",
+            name: savedAccounts.debit.name || salesInvoiceBuyer.accountName || "",
+          },
+        } : savedAccounts);
         // a purchase invoice's supplier is the Cr party — never our own purchase office (often saved in supplierName)
         const savedSupplier = source === "local_purchase" ? record?.supplier_name : (record?.form_data?.form?.supplierName ?? record?.supplier_name);
         const supplier = source === "sales_order" ? "" : purchaseSupplierName(accounts, savedSupplier);
@@ -138,7 +150,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
             accountName: source === "sales_order" ? accounts.debit.name : accounts.debit.name || accounts.credit.name,
           },
         };
-        const input = mapRecordToInvoice(source, record, { docType: type, lang, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, overrides });
+        const input = applyLoadingOverride(mapRecordToInvoice(source, record, { docType: type, lang, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, salesInvoiceBuyer, overrides }), loading);
         if (source === "purchase_order" && input.seller && !input.seller.name) {
           input.seller.name = accounts.credit.name || undefined;
         }
@@ -155,7 +167,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
       }
     })();
     return () => { alive = false; };
-  }, [isOpen, source, record, scope, companyId, type, lang]);
+  }, [isOpen, source, record, scope, companyId, type, lang, loading]);
 
   // the iframe grows to the document's own height, so the viewer scrolls the whole A4 page (no inner scrollbar)
   // (re-measured whenever the document resizes: web fonts and Urdu / Arabic text settle after the load event)

@@ -17,6 +17,7 @@ import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { brandLinesFor } from "@/lib/reports/resolve-document-branding";
 import type { TradeDocumentInput, TradeParty, TradeLineItem } from "./types";
+import { isShippingDocType } from "./loading-documents";
 
 export type { TradeDocumentInput } from "./types";
 
@@ -54,6 +55,10 @@ const DOC_TITLE_KEY: Record<Exclude<TradeDocumentInput["docType"], "contract">, 
   sales_invoice: ["tdoc.t_sales_invoice", "Sales Invoice"],
   tax_invoice: ["tdoc.t_tax_invoice", "Tax Invoice"],
   purchase_order: ["tdoc.t_purchase_order", "Purchase Order"],
+  bl_receipt: ["tdoc.t_bl_receipt", "BL Receipt"],
+  truck_receipt: ["tdoc.t_truck_receipt", "Truck Receipt"],
+  bilty: ["tdoc.t_bilty", "Bilty"],
+  loading_slip: ["tdoc.t_loading_slip", "Loading Slip"],
 };
 
 export function docTitleKeyFor(input: TradeDocumentInput): [string, string] {
@@ -80,7 +85,7 @@ export function buildTradeDocumentHtml(input: TradeDocumentInput): string {
     || tt("tdoc.brand_fallback", "Digital Dock ERP");
   const brandLines = brandLinesFor(b);
   const isContract = input.docType === "contract";
-  const isPacking = input.docType === "packing_list";
+  const isPacking = isShippingDocType(input.docType);
   // A contract shares the proforma layout (prices, payment/bank terms, validity,
   // dual signature) — only the heading differs.
   const isProforma = input.docType === "proforma_invoice" || isContract;
@@ -116,10 +121,10 @@ export function buildTradeDocumentHtml(input: TradeDocumentInput): string {
     </div>`;
   };
 
-  const sellerLabel = input.docType === "packing_list"
+  const sellerLabel = isShippingDocType(input.docType)
     ? ["tdoc.shipper", "Shipper / Exporter"]
     : ["tdoc.seller", "Seller / Shipper"];
-  const buyerLabel = input.docType === "packing_list"
+  const buyerLabel = isShippingDocType(input.docType)
     ? ["tdoc.consignee", "Consignee"]
     : ["tdoc.buyer", "Buyer / Consignee"];
 

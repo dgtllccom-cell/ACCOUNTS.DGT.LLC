@@ -1,7 +1,9 @@
 import { withLocalPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
-import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
+import { recordInSessionScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { ApiClientError } from "@/lib/api/response";
+import { assertFinancialAccess, authorize } from "@/lib/permissions/middleware";
+import { assertBillExpenseModuleAllowed } from "@/lib/permissions/bill-expense-domain";
 import {
   canChooseDisposition, canMoveStatus, destinationRoute, dispositionOutcome, dispositionProblems, isFinalDisposition,
   isModuleDestination, LANE_STATUSES, purchaseIsFinallyCompleted, remainingToLoad, transferNeedsAcceptance, transferProblems,
@@ -10,6 +12,7 @@ import {
 import { stockInToWarehouse } from "@/lib/services/purchase-warehouse-stock";
 import { resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
 import { verifiedPaid } from "@/lib/purchases/loaded-payable";
+import { listWarehouseTransferJournal } from "@/lib/services/warehouse-transfer-journal-read";
 
 /**
  * Purchase Transit & Lane service.
@@ -396,12 +399,57 @@ async function backfillScope(sql: Sql, session: ErpSession) {
 
 export type LaneFilters = { status?: string; q?: string; purchaseOrderId?: string; sourceType?: string; sourceId?: string; limit?: number };
 
+// Read the actual financial routing history, not the last physical lane destination.
+function expenseDestinationSql(sql: Sql, laneId: Sql, currentDestination: Sql) {
+  return sql`coalesce(
+    (select case when ev.event_type = 'bill_expenses_routed' then 'bill_expenses' else 'general_expenses' end
+      from public.purchase_lane_events ev
+      where ev.lane_load_id = ${laneId}
+        -- a load sent back to the P/S General Transfer Journal (nothing was posted) starts its routing afresh
+        and ev.created_at > coalesce((select max(rj.created_at) from public.purchase_lane_events rj
+          where rj.lane_load_id = ${laneId} and rj.event_type = 'returned_to_journal'), '-infinity'::timestamptz)
+        and (
+        ev.event_type = 'bill_expenses_routed' or
+        (ev.event_type = 'transferred_destination' and ev.detail->>'transferType' in ('general_purchase_expenses', 'general_sales_expenses'))
+      ) order by ev.created_at desc, ev.id desc limit 1),
+    case when ${currentDestination} in ('general_purchase_expenses', 'general_sales_expenses') then 'general_expenses' end,
+    case when exists (
+      select 1 from public.purchase_lane_expenses e where e.lane_load_id = ${laneId}
+        and e.deleted_at is null and e.status = 'confirmed' and e.bill_expense_line_id is not null
+    ) then 'bill_expenses' end
+  )`;
+}
+
+function reviewedLaneExpenseSql(sql: Sql, laneId: Sql) {
+  return sql`exists (select 1 from public.purchase_lane_expenses e where e.lane_load_id = ${laneId}
+    and e.deleted_at is null and e.status in ('confirmed', 'reviewed'))`;
+}
+
+type LaneBillReadScope = { country_id: string | null; country_branch_id: string | null; city_branch_id: string | null };
+
+function laneFinanceReader(session: ErpSession, resource: "purchases" | "sales") {
+  if (!session.isSuperAdmin && session.canViewFinancials !== true) return null;
+  const scoped = { ...session };
+  try {
+    authorize(scoped, { resource, action: "read" });
+    return scoped;
+  } catch {
+    return null;
+  }
+}
+
 export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
   return withLocalPg(async (sql: Sql) => {
     // No automatic lane creation: a lane record is created only by the explicit Transfer action (transferFromSources).
     const term = f.q?.trim();
+    const purchaseReader = laneFinanceReader(session, "purchases");
+    const salesReader = laneFinanceReader(session, "sales");
     const rows = await sql`
       select l.*,
+             case when po_scope.id is not null then to_jsonb(po_scope)
+                  when lp_scope.id is not null then to_jsonb(lp_scope)
+                  when so_scope.id is not null then to_jsonb(so_scope)
+                  else null end as _financial_source_scope,
              coalesce(c.name, '') as country_name,
              coalesce(c.iso2, '') as country_iso2,
              coalesce(oc.name, ob.name, cb.name, '') as branch_name,
@@ -409,27 +457,34 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
              (select count(*)::int from public.purchase_lane_events ev where ev.lane_load_id = l.id) as history_count,
              (select count(*)::int from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null) as expense_count,
              (select coalesce(sum(e.amount),0) from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null and e.status <> 'cancelled') as expense_total,
-             case
-               when exists (select 1 from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null and e.status in ('confirmed', 'reviewed'))
-                    or l.transfer_destination in ('general_purchase_expenses', 'general_sales_expenses') then 'transferred'
-               else 'pending'
-             end as expense_status,
+             expense_route.destination as expense_transfer_destination,
+             case when expense_route.destination is not null or ${reviewedLaneExpenseSql(sql, sql`l.id`)}
+               then 'transferred' else 'pending' end as expense_status,
              coalesce(
                case
-                 when l.source_type = 'purchase_booking' then (select coalesce(po.payment_status, po.form_data->'form'->>'paymentStatus') from public.purchase_orders po where po.id = l.purchase_order_id)
-                 when l.source_type = 'local_purchase' then (select case when lp.remaining_balance is not null and lp.remaining_balance <= 0.01 then 'completed' else 'pending' end from public.local_purchases lp where lp.id = l.source_id)
-                 when l.source_type in ('sales_booking', 'local_sales') then (select coalesce(so.payment_status, 'pending') from public.sales_orders so where so.id = coalesce(l.sales_order_id, l.source_id))
+                 when l.source_type = 'purchase_booking' then (select coalesce(po.payment_status, po.form_data->'form'->>'paymentStatus') from public.purchase_orders po where po.id = po_scope.id)
+                 when l.source_type = 'local_purchase' then (select case when lp.remaining_balance is not null and lp.remaining_balance <= 0.01 then 'completed' else 'pending' end from public.local_purchases lp where lp.id = lp_scope.id)
+                 when l.source_type in ('sales_booking', 'local_sales') then (select coalesce(so.payment_status, 'pending') from public.sales_orders so where so.id = so_scope.id)
                  else 'pending'
                end,
                'pending'
              ) as payment_status,
              coalesce(l.remaining_quantity, 0) as remaining_quantity
       from public.purchase_lane_loads l
+      left join lateral (select po.id, po.country_id, po.country_branch_id, po.city_branch_id
+        from public.purchase_orders po where l.source_type = 'purchase_booking' and po.id = l.purchase_order_id and po.deleted_at is null) po_scope on true
+      left join lateral (select lp.id, lp.country_id, lp.country_branch_id, lp.city_branch_id
+        from public.local_purchases lp where l.source_type = 'local_purchase' and lp.id = coalesce(l.local_purchase_id, l.source_id) and lp.deleted_at is null) lp_scope on true
+      left join lateral (select so.id, so.country_id, so.country_branch_id, so.city_branch_id
+        from public.sales_orders so where l.source_type in ('sales_booking', 'local_sales') and so.id = coalesce(l.sales_order_id, l.source_id) and so.deleted_at is null) so_scope on true
       left join public.countries c on c.id = coalesce(l.country_id, l.owner_country_id)
       left join public.country_branches ob on ob.id = coalesce(l.country_branch_id, l.owner_country_branch_id)
       left join public.city_branches oc on oc.id = coalesce(l.city_branch_id, l.owner_city_branch_id)
       left join public.country_branches cb on cb.id = l.owner_country_branch_id
       left join public.city_branches ci on ci.id = l.owner_city_branch_id
+      cross join lateral (
+        select ${expenseDestinationSql(sql, sql`l.id`, sql`l.transfer_destination`)} as destination
+      ) expense_route
       where l.deleted_at is null and ${laneScopeSql(sql, session, "l")}
         ${f.status && (LANE_STATUSES as readonly string[]).includes(f.status) ? sql`and l.lane_status = ${f.status}` : sql``}
         ${f.purchaseOrderId ? sql`and l.purchase_order_id = ${f.purchaseOrderId}::uuid` : sql``}
@@ -438,11 +493,30 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
         ${term ? sql`and (l.purchase_ref_no ilike ${"%" + term + "%"} or l.container_number ilike ${"%" + term + "%"} or l.bl_number ilike ${"%" + term + "%"} or l.supplier_name ilike ${"%" + term + "%"} or l.goods_name ilike ${"%" + term + "%"})` : sql``}
       order by l.updated_at desc
       limit ${Math.min(Math.max(f.limit ?? 300, 1), 1000)}`;
+    // A lane's destination/agent access is not permission to see the originating bill's money.
+    for (const r of rows as Record<string, any>[]) {
+      const source = r._financial_source_scope as LaneBillReadScope | null;
+      delete r._financial_source_scope;
+      const reader = r.source_type === "purchase_booking" || r.source_type === "local_purchase" ? purchaseReader : salesReader;
+      const allowed = !!(source && reader && recordInSessionScope(reader, source));
+      r.payment_details_visible = allowed;
+      if (allowed) continue;
+      for (const key of ["pay_currency", "pay_total", "pay_paid", "pay_outstanding", "payment_status", "payment_condition", "payment_advance_percent", "expense_total"]) {
+        delete r[key];
+      }
+    }
     const summary: Record<string, number> = {};
     for (const s of LANE_STATUSES) summary[s] = 0;
     for (const r of rows) summary[r.lane_status] = (summary[r.lane_status] ?? 0) + 1;
     const laneStock = rows.filter((r: any) => r.lane_status !== "completed").reduce((a: number, r: any) => a + num(r.lane_stock_qty), 0);
-    return { rows, summary, laneStockQty: laneStock };
+    // Project the existing Goods Transfer journal into this screen, without minting a lane,
+    // duplicating any stock mutation, or including historic amounts in the lane stock total.
+    const showWarehouse = !f.purchaseOrderId && (!f.sourceType || f.sourceType === "local_purchase") &&
+      (!f.status || f.status === "in_transit" || f.status === "arrived" || f.status === "completed");
+    const installed = showWarehouse &&
+      (await sql`select to_regclass('public.goods_transfers') is not null as ok`)[0]?.ok === true;
+    const warehouseTransfers = installed ? await listWarehouseTransferJournal(sql, session, f) : [];
+    return { rows, summary, laneStockQty: laneStock, warehouseTransfers };
   });
 }
 
@@ -663,6 +737,48 @@ export async function transferFromSources(
   );
 }
 
+async function expenseRouteEvidence(tx: Sql, l: Record<string, any>) {
+  const laneId = tx`${l.id}::uuid`;
+  const [proof] = await tx`select
+    ${expenseDestinationSql(tx, laneId, tx`${l.transfer_destination ?? null}::text`)} as destination,
+    ${reviewedLaneExpenseSql(tx, laneId)} as reviewed`;
+  return proof as { destination: "bill_expenses" | "general_expenses" | null; reviewed: boolean };
+}
+
+/** Route an existing lane to its existing Bill Expenses record. A lane event is the receipt.
+ * This never creates an expense, posts money, moves stock, or changes which branch owns the load. */
+export async function routeLaneToBillExpenses(session: ErpSession, id: string) {
+  assertFinancialAccess(session);
+  authorize(session, { resource: "reports", action: "read" });
+  return withLocalPg(async (sql: Sql) => sql.begin(async (tx: Sql) => {
+    const l = await loadForUpdate(tx, session, id);
+    const sourceId = l.source_type === "purchase_booking" ? l.purchase_order_id
+      : l.source_type === "local_purchase" ? l.local_purchase_id ?? l.source_id
+      : l.source_type === "sales_booking" || l.source_type === "local_sales" ? l.sales_order_id ?? l.source_id
+      : null;
+    if (!sourceId) throw fail("The original bill could not be verified.", "SOURCE_NOT_FOUND", 404);
+    assertBillExpenseModuleAllowed(session, l.source_type);
+    const [bill] = await tx`select be.id from public.bill_expenses be
+      where be.source_module = ${l.source_type} and be.source_id = ${sourceId}::uuid
+        and be.deleted_at is null and be.eligibility = 'active'
+        and ${sqlScopeCondition(tx, sessionSqlScope(session), "be")}
+      for share`;
+    if (!bill) throw fail("The source bill is not eligible for Bill Expenses or is outside your scope.", "BILL_EXPENSE_UNAVAILABLE", 404);
+    const prior = await expenseRouteEvidence(tx, l);
+    if (prior.destination === "bill_expenses") return { billExpenseId: String(bill.id) };
+    if (prior.destination || prior.reviewed) throw fail("This load already has an expense transfer or reviewed expense.", "DUPLICATE_TRANSFER", 409);
+    if (l.lane_status === "completed" || l.lane_status === "transfer_pending") {
+      throw fail("This load cannot be transferred in its current state.", "BAD_STATE", 409);
+    }
+    await assertTransferPaymentSettled(tx, l);
+    await addEvent(tx, l, {
+      type: "bill_expenses_routed", from: l.lane_status, to: l.lane_status,
+      detail: { transferType: "bill_expenses", billExpenseId: String(bill.id), sourceId },
+    }, session);
+    return { billExpenseId: String(bill.id) };
+  }));
+}
+
 async function applyTransfer(tx: Sql, session: ErpSession, ids: string[], req: TransferRequest) {
   const target = await resolveTarget(tx, session, req);
   const results: Array<{ id: string; from: string; to: string }> = [];
@@ -670,6 +786,10 @@ async function applyTransfer(tx: Sql, session: ErpSession, ids: string[], req: T
     const l = await loadForUpdate(tx, session, id);
     if (l.lane_status === "completed") throw fail(`Load ${l.container_number || l.purchase_ref_no} is completed and cannot be transferred.`, "LOAD_COMPLETED");
     assertNotDuplicateTransfer(l, req, target);
+    if (req.type === "general_purchase_expenses" || req.type === "general_sales_expenses") {
+      const prior = await expenseRouteEvidence(tx, l);
+      if (prior.destination || prior.reviewed) throw fail("This load already has an expense transfer or reviewed expense.", "DUPLICATE_TRANSFER", 409);
+    }
     await assertTransferPaymentSettled(tx, l);
     const isMod = isModuleDestination(req.type);
         const needsAccept = transferNeedsAcceptance(req.type);
@@ -768,8 +888,24 @@ export async function chooseDisposition(session: ErpSession, id: string, req: Di
       const qtyInLane = num(l.lane_stock_qty);
 
       if (out.stockEffect === "warehouse_in") {
+        if (l.source_type === "local_purchase") {
+          // Serialize legacy receiving with the Local Purchase Goods Transfer writer.
+          // A managed bill has one stock ledger; receiving it here would add a second inventory mirror.
+          const purchaseId = l.local_purchase_id ?? l.source_id;
+          await tx`select id from public.local_purchases where id = ${purchaseId}::uuid for update`;
+          const [schema] = await tx`select to_regclass('public.purchase_lots') is not null as managed`;
+          if (schema?.managed) {
+            const [managed] = await tx`select id from public.purchase_lots where local_purchase_id = ${purchaseId}::uuid limit 1`;
+            if (managed) throw fail("This bill has managed lots. Receive its stock in Local Purchase → Goods Transfer, not from the lane.", "MANAGED_WAREHOUSE_RECEIPT", 409);
+          }
+        }
         const wh = (await tx`select id, country_id from public.warehouses where id = ${req.warehouseId}::uuid and deleted_at is null`)[0];
         if (!wh) throw fail("The selected warehouse does not exist.", "WAREHOUSE_INVALID");
+        if (l.source_type === "local_purchase") {
+          const [got] = await tx`select 1 as x from public.goods_transfers where local_purchase_id = ${l.local_purchase_id ?? l.source_id}::uuid
+            and status not in ('cancelled', 'returned', 'draft') and transport->>'flow' in ('warehouse', 'stock', 'export') limit 1`;
+          if (got) throw fail("These goods were already received from the bill's Transfer & Verification page. Nothing was changed (stock is never added twice).", "ALREADY_RECEIVED", 409);
+        }
         const goodsId = await resolveGoodsId(tx, l, req.goodsId);
         if (!goodsId && qtyInLane > 0) throw fail("No goods item is linked to this load. Choose the goods item to book into the warehouse.", "GOODS_REQUIRED", 422);
         if (qtyInLane > 0 && goodsId) {
@@ -947,4 +1083,163 @@ export async function listPurchaseLaneTracking(session: ErpSession, filter: { id
         ${term ? sql`and (l.purchase_ref_no ilike ${"%"+term+"%"} or l.container_number ilike ${"%"+term+"%"} or l.bl_number ilike ${"%"+term+"%"})` : sql``}
       order by l.created_at desc,l.id limit 100`;
   });
+}
+
+// ───────────────────────────── Sales Booking loading → lane (owner 06-Dec-2026) ─────────────────────────────
+
+/**
+ * One lane record per SALES loading (sales_loading_records row), exactly like a purchase loading record: source_type
+ * 'sales_booking', source_id = the loading record, sales_order_id = its booking. So "10 containers, 2 loaded → transfer 2"
+ * moves only those 2: the lane settlement values each loading by its own quantity. Loading never posts to the ledger.
+ */
+export async function ensureLaneFromSalesLoadingRecord(sql: Sql, recordId: string, session: ErpSession): Promise<{ id: string; created: boolean } | null> {
+  const rows = await sql`
+    insert into public.purchase_lane_loads (
+      source_type, source_id, sales_order_id, purchase_ref_no, loading_record_no, supplier_name, goods_name,
+      bl_number, container_number, container_type, loading_date, loaded_quantity, unit, gross_weight, tare_weight, net_weight,
+      origin_text, destination_text, transport_mode, lane_status, current_location, owner_type,
+      owner_country_id, owner_country_branch_id, owner_city_branch_id, lane_stock_qty,
+      country_id, country_branch_id, city_branch_id, created_by)
+    select
+      'sales_booking', slr.id, so.id, so.sales_order_no, 'LE-' || lpad(slr.entry_no::text, 6, '0'),
+      coalesce(so.customer_name, so.form_data->'form'->>'salesAccountName'),
+      (select string_agg(distinct nullif(g->>'goods', ''), ', ') from jsonb_array_elements(slr.goods) g),
+      nullif(slr.details->>'bl', ''), slr.container_number, slr.container_type, slr.loading_date,
+      (select coalesce(sum((g->>'quantity')::numeric), 0) from jsonb_array_elements(slr.goods) g),
+      (select max(nullif(g->>'unit', '')) from jsonb_array_elements(slr.goods) g),
+      (select nullif(sum(coalesce((g->>'gross')::numeric, 0)), 0) from jsonb_array_elements(slr.goods) g),
+      nullif(slr.details->>'tare', '')::numeric,
+      (select nullif(sum(coalesce((g->>'net')::numeric, 0)), 0) from jsonb_array_elements(slr.goods) g),
+      concat_ws(', ', nullif(slr.details->>'loadingPort', ''), nullif(slr.details->>'loadingCountry', '')),
+      concat_ws(', ', nullif(slr.details->>'receivedPort', ''), nullif(slr.details->>'receivedCountry', '')),
+      nullif(slr.details->>'transportMode', ''),
+      case when slr.received_date is not null then 'arrived' else 'loaded' end,
+      nullif(slr.details->>'loadingPort', ''), 'branch',
+      so.country_id, so.country_branch_id, so.city_branch_id,
+      (select coalesce(sum((g->>'quantity')::numeric), 0) from jsonb_array_elements(slr.goods) g),
+      so.country_id, so.country_branch_id, so.city_branch_id, ${session.userId}::uuid
+    from public.sales_loading_records slr
+    join public.sales_orders so on so.id = slr.sales_order_id and so.deleted_at is null
+    where slr.id = ${recordId}::uuid
+    on conflict (source_type, source_id) where deleted_at is null
+    do update set
+      loaded_quantity = excluded.loaded_quantity, lane_stock_qty = case when purchase_lane_loads.transfer_destination is null then excluded.lane_stock_qty else purchase_lane_loads.lane_stock_qty end,
+      container_number = excluded.container_number, container_type = excluded.container_type, bl_number = excluded.bl_number,
+      gross_weight = excluded.gross_weight, tare_weight = excluded.tare_weight, net_weight = excluded.net_weight,
+      origin_text = excluded.origin_text, destination_text = excluded.destination_text, loading_date = excluded.loading_date, updated_at = now()
+    returning id, (xmax = 0) as created`;
+  if (!rows[0]) return null;
+  if (rows[0].created) await addEvent(sql, { id: rows[0].id }, { type: "loaded", to: "loaded", detail: { source: "sales_booking", salesLoadingRecordId: recordId } }, session);
+  return { id: rows[0].id, created: Boolean(rows[0].created) };
+}
+
+/**
+ * Why a module routing of a Sales loading can no longer be changed: something was already recorded against it (a lane
+ * expense, a Bill Expenses routing) or the load moved on. Null = it can go back to the P/S General Transfer Journal.
+ */
+export async function salesRerouteBlocker(tx: Sql, l: Record<string, any>): Promise<string | null> {
+  if (!l.transfer_destination || !isModuleDestination(l.transfer_destination)) return null;
+  if (l.lane_status !== "assigned") return "LOAD_MOVED_ON";
+  const [proof] = await tx`select
+    exists (select 1 from public.purchase_lane_expenses e where e.lane_load_id = ${l.id}::uuid and e.deleted_at is null and e.status <> 'cancelled') as has_expense,
+    exists (select 1 from public.purchase_lane_events ev where ev.lane_load_id = ${l.id}::uuid and ev.event_type = 'bill_expenses_routed'
+      and ev.created_at > coalesce((select max(rj.created_at) from public.purchase_lane_events rj
+        where rj.lane_load_id = ${l.id}::uuid and rj.event_type = 'returned_to_journal'), '-infinity'::timestamptz)) as bill_routed`;
+  if (proof?.has_expense) return "EXPENSE_RECORDED";
+  if (proof?.bill_routed) return "BILL_EXPENSES_ROUTED";
+  return null;
+}
+
+/**
+ * Send a Sales loading's lane record back to the P/S General Transfer Journal (status Loaded / Arrived, no destination,
+ * owned by the bill's own branch) — only while nothing was recorded in the module it had been routed to. Audit event only;
+ * it never posts to the ledger, moves stock or changes a payment.
+ */
+async function returnSalesLaneToJournal(tx: Sql, session: ErpSession, laneId: string, note?: string | null) {
+  const l = await loadForUpdate(tx, session, laneId);
+  if (!l.transfer_destination) return { id: laneId, from: l.lane_status, to: l.lane_status, unchanged: true };
+  const blocker = await salesRerouteBlocker(tx, l);
+  if (blocker) throw fail("Something was already recorded for this loading in its destination, so its transfer cannot be changed.", blocker, 409);
+  const [src] = await tx`select received_date from public.sales_loading_records where id = ${l.source_id}::uuid`;
+  const to: LaneStatus = src?.received_date ? "arrived" : "loaded";
+  await tx`
+    update public.purchase_lane_loads set
+      lane_status = ${to}, owner_type = 'branch',
+      owner_country_id = country_id, owner_country_branch_id = country_branch_id, owner_city_branch_id = city_branch_id,
+      owner_agent_id = null, owner_agent_name = null, owner_user_id = null, owner_user_name = null,
+      responsibility = null, expected_location = null, transfer_destination = null, updated_at = now()
+    where id = ${laneId}::uuid`;
+  // Stamped just before now(): a re-route writes its new transfer event in this same transaction (same now()), and that
+  // event must count as AFTER the return so the new routing is recognised.
+  await tx`
+    insert into public.purchase_lane_events (lane_load_id, purchase_order_id, event_type, from_status, to_status, detail, actor_id, actor_name, created_at)
+    values (${l.id}::uuid, ${l.purchase_order_id ?? null}, 'returned_to_journal', ${l.lane_status}, ${to},
+      ${tx.json({ previousDestination: l.transfer_destination, note: note ?? null } as never)}, ${session.userId}::uuid, ${session.fullName ?? null},
+      now() - interval '1 millisecond')`;
+  return { id: laneId, from: l.lane_status, to, unchanged: false };
+}
+
+/**
+ * Transfer ONE Sales loading (creates its lane record in the same transaction). Same rules / audit events as the lane screen.
+ * A loading already routed to a module (Expenses, Remaining Payment, JC, PC) with nothing recorded there yet can be
+ * re-routed: it first returns to the journal, then goes to the new destination — all in one transaction.
+ */
+export async function transferSalesLoading(session: ErpSession, recordId: string, req: TransferRequest) {
+  const problems = transferProblems(req);
+  if (problems.length) throw fail("The transfer is incomplete: " + problems.join(", "), "TRANSFER_INCOMPLETE", 422, { problems });
+  if (!uuidRe.test(recordId)) throw fail("Select a loading.", "NO_LOADS");
+  return withLocalPg(async (sql: Sql) =>
+    sql.begin(async (tx: Sql) => {
+      const ensured = await ensureLaneFromSalesLoadingRecord(tx, recordId, session);
+      if (!ensured) throw fail("That loading was not found, so it cannot be transferred.", "SOURCE_NOT_FOUND", 404);
+      const [current] = await tx`select transfer_destination from public.purchase_lane_loads where id = ${ensured.id}::uuid`;
+      if (current?.transfer_destination && isModuleDestination(current.transfer_destination) && current.transfer_destination !== req.type) {
+        await returnSalesLaneToJournal(tx, session, ensured.id, req.note ?? null);
+      }
+      const [result] = await applyTransfer(tx, session, [ensured.id], req);
+      return { ...result, laneId: ensured.id };
+    })
+  );
+}
+
+/**
+ * "Send to P/S General Transfer Journal" (owner 09-Dec-2026): the loading enters the journal WITHOUT a destination, so it
+ * is transferred onward (Sales Expenses, Remaining Payment, branch …) from the journal itself. A loading that was routed
+ * to a module with nothing recorded there yet comes back to the journal.
+ */
+export async function sendSalesLoadingToJournal(session: ErpSession, recordId: string, note?: string | null) {
+  if (!uuidRe.test(recordId)) throw fail("Select a loading.", "NO_LOADS");
+  return withLocalPg(async (sql: Sql) =>
+    sql.begin(async (tx: Sql) => {
+      const ensured = await ensureLaneFromSalesLoadingRecord(tx, recordId, session);
+      if (!ensured) throw fail("That loading was not found, so it cannot be transferred.", "SOURCE_NOT_FOUND", 404);
+      const [current] = await tx`select transfer_destination, lane_status from public.purchase_lane_loads where id = ${ensured.id}::uuid`;
+      if (current?.transfer_destination && !isModuleDestination(current.transfer_destination)) {
+        throw fail("This loading was handed to a branch, agent or user. Change it from the P/S General Transfer Journal.", "HANDED_OVER", 409);
+      }
+      const result = await returnSalesLaneToJournal(tx, session, ensured.id, note);
+      return { ...result, laneId: ensured.id, created: ensured.created };
+    })
+  );
+}
+
+type SalesLaneState = { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null; rerouteLocked: boolean };
+/** Lane state of Sales loadings (by loading record id) — the Loading History shows where each one went. */
+export async function laneStatesForSalesLoadingRecords(sql: Sql, recordIds: string[]) {
+  if (!recordIds.length) return {} as Record<string, SalesLaneState>;
+  const rows = await sql`
+    select l.id, l.source_id, l.lane_status, l.transfer_destination,
+      (l.lane_status = 'completed'
+        or exists (select 1 from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null and e.status <> 'cancelled')
+        or exists (select 1 from public.purchase_lane_events ev where ev.lane_load_id = l.id and ev.event_type = 'bill_expenses_routed'
+          and ev.created_at > coalesce((select max(rj.created_at) from public.purchase_lane_events rj
+            where rj.lane_load_id = l.id and rj.event_type = 'returned_to_journal'), '-infinity'::timestamptz))) as reroute_locked,
+      coalesce(l.owner_agent_name, l.owner_user_name,
+        (select cb.name from public.city_branches cb where cb.id = l.owner_city_branch_id),
+        (select b.name from public.country_branches b where b.id = l.owner_country_branch_id)) as assigned_to
+    from public.purchase_lane_loads l
+    where l.deleted_at is null and l.source_type = 'sales_booking' and l.source_id = any(${recordIds}::uuid[])`;
+  const out: Record<string, SalesLaneState> = {};
+  for (const r of rows) out[String(r.source_id)] = { laneId: String(r.id), laneStatus: String(r.lane_status), transferDestination: r.transfer_destination ?? null, assignedTo: r.assigned_to ?? null, rerouteLocked: Boolean(r.reroute_locked) };
+  return out;
 }

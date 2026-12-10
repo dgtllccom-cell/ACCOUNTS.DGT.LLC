@@ -96,6 +96,13 @@ export function buildUaeTaxInvoiceHtml(input: TradeDocumentInput): string {
   const cust = input.buyer || {};
   const customerKv = [
     kv(tt("uae.ms", "M/S"), isReal(cust.name) ? esc(cust.name) : "—"),
+    ...(isReal(cust.accountCode) || isReal(cust.accountName) ? [
+      kv(tt("acctprof.f_account_no", "Account No."), esc([cust.accountCode, cust.accountName !== cust.name ? cust.accountName : null].filter(Boolean).join(" — "))),
+    ] : []),
+    ...(isReal(cust.accountNumber) && cust.accountNumber !== cust.accountCode
+      ? [kv(tt("acctprof.f_account_no", "Account No."), esc(cust.accountNumber))] : []),
+    ...(isReal(cust.email) ? [kv(tt("tdoc.email", "Email"), esc(cust.email))] : []),
+    ...(isReal(cust.registrationNumber) ? [kv(tt("acctprof.f_trade_license", "Trade License"), esc(cust.registrationNumber))] : []),
     kv(tt("uae.address", "Address"), isReal(cust.address) ? esc(cust.address) : "—"),
     kv(tt("tdoc.phone", "Phone"), isReal(cust.phone) ? esc(cust.phone) : "—"),
     kv(tt("uae.trn", "TRN"), isReal(cust.taxId) ? esc(cust.taxId) : "—"),

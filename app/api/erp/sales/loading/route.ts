@@ -9,9 +9,14 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames, localizeRecordNames } from "@/lib/i18n/localize-records";
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
-import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
+import { documentScope, invoiceVerification, paymentEligibility } from "@/lib/sales/loading-sql";
+import { canManageSalesLoading } from "@/lib/sales/loading-permissions";
+import { canViewSalesFx } from "@/lib/sales/fx-visibility";
+import { orderLoadingFinance } from "@/lib/sales/loading-finance";
+import { readTransferReceiptSummaries } from "@/lib/sales/transfer-receipt-summary";
+import { laneStatesForSalesLoadingRecords } from "@/lib/services/purchase-lane-service";
 import { SALES_LOADING_MAX_RECORDS, SALES_LOADING_PAGE_SIZE, type LoadingRegisterLocation } from "@/lib/sales/loading-pagination";
-import { ACCOUNT_TRANSFER_LOADING_LABELS, IMMEDIATE_LOADING_LABELS, INVOICE_LOADING_LABELS, createSalesLoadingSchema, loadingPartiesSchema, loadingReadiness, LoadingValidationError, planSalesLoading, receivingSchema, salesLoadingSource, toLoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
+import { createSalesLoadingSchema, loadingDestinationIssues, loadingPartiesSchema, loadingReadiness, LoadingValidationError, planSalesLoading, receivingSchema, salesLoadingSource, toLoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
 
 export const dynamic = "force-dynamic";
 const uuid = z.string().uuid().optional();
@@ -28,39 +33,13 @@ const eligibleStatuses = ["posted", "transferred"];
 const noDb = () => new ApiClientError("Sales Loading storage is not configured.", { status: 503, code: "STORAGE_UNAVAILABLE" });
 const notFound = () => new ApiClientError("This transferred sales document is not available.", { status: 404, code: "ORDER_NOT_FOUND" });
 
-function documentScope(sql: any, source: SalesLoadingSource) {
-  const isLocal = sqlLocalSalesSource(sql, sql`o.form_data`);
-  return source === "local" ? isLocal : sql`not ${isLocal}`;
-}
-
-function paymentEligibility(sql: any) {
-  const recorded = sql`coalesce(nullif(lower(btrim(o.form_data->'transferTrace'->>'paymentKind')), ''),
-    nullif(lower(btrim(o.form_data->'workflow'->>'paymentKind')), ''))`;
-  const labelAtTransfer = sql`coalesce(nullif(lower(btrim(o.form_data->'transferTrace'->>'paymentType')), ''),
-    nullif(lower(btrim(o.form_data->'form'->'transferAudit'->>'paymentType')), ''),
-    nullif(lower(btrim(o.form_data->'form'->>'paymentType')), ''),
-    nullif(lower(btrim(o.form_data->>'paymentType')), ''),
-    nullif(lower(btrim(o.form_data->'form'->>'paymentCondition')), ''),
-    lower(btrim(o.form_data->>'paymentCondition')))`;
-  const label = sql`(case when ${recorded} = 'advance' and ${labelAtTransfer} = any(${[...ACCOUNT_TRANSFER_LOADING_LABELS]}::text[])
-    then ${labelAtTransfer} else coalesce(${recorded}, ${labelAtTransfer}) end)`;
-  return sql`(${label} = any(${[...IMMEDIATE_LOADING_LABELS]}::text[]) or
-    (${label} = any(${[...INVOICE_LOADING_LABELS]}::text[]) and ${invoiceVerification(sql)}))`;
-}
-
-function invoiceVerification(sql: any) {
-  return sql`exists (select 1 from public.business_edit_invoices i
-     where i.source_id = o.id and i.source_table = 'sales_orders' and i.txn_kind = 'sales'
-      and i.status = 'finalized' and i.deleted_at is null
-      and i.doc_type in ('commercial_invoice', 'export_invoice', 'tax_invoice'))`;
-}
-
 export async function GET(req: NextRequest) {
   try {
     const session = await requireErpSession();
     authorizeApiScope(session, { resource: "sales", action: "read" });
     const scope = sessionSqlScope(session);
     const viewFinancials = !!(session.isSuperAdmin || session.canViewFinancials);
+    const viewFx = viewFinancials && canViewSalesFx(session);
     // The session can have distinct assignments for read vs update. Dry-authorize the
     // update on a copy, then project row-level write capabilities without widening read scope.
     let writer = hasRolePermission(session, "sales", "update") ? structuredClone(session) : null;
@@ -89,6 +68,7 @@ export async function GET(req: NextRequest) {
         select o.id, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_created_at,
           o.sales_order_no, o.sales_contract_no, o.order_date::text as order_date, o.customer_name,
           o.form_data, o.order_total, o.total_goods_original, o.total_goods_usd, o.paid_amount, o.currency_code, o.ledger_posting_status, o.country_id, o.country_branch_id, o.city_branch_id,
+          o.exchange_rate, to_jsonb(o)->>'original_currency_code' as original_currency_code,
           c.name as country_name, m.name as main_branch_name, coalesce(b.name, b.city_name) as city_branch_name,
           ${invoiceVerification(sql)} as invoice_finalized
         from public.sales_orders o
@@ -128,13 +108,27 @@ export async function GET(req: NextRequest) {
         { idField: "country_branch_id", nameField: "main_branch_name", table: "country_branches" },
         { idField: "city_branch_id", nameField: "city_branch_name", table: "city_branches" },
       ]);
-      const orders = localized.map(row => ({ ...toLoadingOrder(row, viewFinancials), readiness: loadingReadiness(row), canLoad: Boolean(writer && recordInSessionScope(writer, row)) }));
+      // Read-only money picture (owner 09-Dec-2026): bill value, advance/received and remaining beside the quantities.
+      // Exchange rates and the original currency only for viewers allowed to see FX (Branch Admin: final currency only).
+      const receipts = viewFinancials
+        ? await readTransferReceiptSummaries(sql as never, rows.map(r => ({ id: String(r.id), form_data: r.form_data }))).catch(() => new Map<string, { advance: unknown; received: unknown }>())
+        : new Map<string, { advance: unknown; received: unknown }>();
+      const orders = localized.map(row => ({
+        ...toLoadingOrder(row, viewFinancials),
+        finance: orderLoadingFinance({ ...row, transferReceiptSummary: receipts.get(String(row.id)) }, { viewFinancials, viewFx }),
+        readiness: loadingReadiness(row), canLoad: Boolean(writer && recordInSessionScope(writer, row)),
+      }));
       const orderIds = orders.map(o => o.id);
       const records = orderIds.length ? await sql<LoadingRecord[]>`
         select id, entry_no, sales_order_id, sales_booking_no, container_number, container_type,
           loading_date::text as loading_date, received_date::text as received_date, details, goods, created_by_name
         from public.sales_loading_records where sales_order_id = any(${orderIds}::uuid[])
         order by loading_date desc, entry_no desc limit ${SALES_LOADING_MAX_RECORDS + 1}` : [];
+      // Where each Booking loading was transferred (P/S Transit Lane), shown in Load Details → Loading History.
+      if (documentSource === "booking" && records.length && records.length <= SALES_LOADING_MAX_RECORDS) {
+        const lanes = await laneStatesForSalesLoadingRecords(sql as never, records.map(r => r.id)).catch(() => null);
+        for (const r of records) { const lane = lanes?.[r.id]; if (lane) r.lane = lane; }
+      }
       // Distinct authorized locations are independent of the selected page or filters;
       // a quieter branch is always selectable, even if its booking isn't in the first chunk.
       let locations: LoadingRegisterLocation[] | null = null;
@@ -166,7 +160,7 @@ export async function GET(req: NextRequest) {
     });
     if (!result) throw noDb();
     if (orderId && !result.orders.length && !result.limitReached) throw notFound();
-    return apiOk({ ...result, canLoad: Boolean(writer), financials: viewFinancials }, { headers: { "Cache-Control": "private, no-store" } });
+    return apiOk({ ...result, canLoad: Boolean(writer), canManage: Boolean(writer && canManageSalesLoading(session)), financials: viewFinancials }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return handleApiError(error); }
 }
 
@@ -181,7 +175,7 @@ export async function POST(req: NextRequest) {
       // Serialize writes for this booking before checking line balances and existing container IDs.
       const [order] = await tx`
         select o.id, o.sales_order_no, o.ledger_posting_status, o.form_data, o.order_total, o.total_goods_original, o.total_goods_usd,
-          o.paid_amount, o.currency_code, ${invoiceVerification(tx)} as invoice_finalized
+          o.paid_amount, o.currency_code, o.city_branch_id, ${invoiceVerification(tx)} as invoice_finalized
         from public.sales_orders o where o.id = ${orderId}::uuid and o.deleted_at is null
           and o.ledger_posting_status = any(${eligibleStatuses}::text[])
           and (${sqlScopeCondition(tx, scope, "o")})
@@ -192,7 +186,14 @@ export async function POST(req: NextRequest) {
       if (readiness !== "ready") throw new ApiClientError("This booking has not met its loading requirements.", { status: 409, code: readiness.toUpperCase() });
       const existing = await tx<Pick<LoadingRecord, "goods" | "container_number">[]>`
         select goods, container_number from public.sales_loading_records where sales_order_id = ${orderId}::uuid`;
-      const planned = planSalesLoading(toLoadingOrder(order, false).goods, existing, containers);
+      const planned = planSalesLoading(toLoadingOrder(order, false).goods, existing, containers, documentSource);
+      // Brief §9: a container number is unique across ALL loadings (every bill), not only within this booking. Trucks repeat by design.
+      const containerNumbers = planned.filter(c => c.containerType !== "Truck").map(c => c.containerNumber);
+      if (documentSource === "booking" && containerNumbers.length) {
+        const [clash] = await tx`select container_number from public.sales_loading_records
+          where container_number = any(${containerNumbers}::text[]) and sales_order_id <> ${orderId}::uuid and container_type <> 'Truck' limit 1`;
+        if (clash) throw new LoadingValidationError("DUPLICATE_CONTAINER", "This container is already used in another loading");
+      }
       // A registered truck must be an active truck of the central Truck Registration; its number, driver and owner are
       // taken from the registry (never trusted from the form). A temporary truck keeps what the operator typed.
       const truckIds = [...new Set(planned.filter(c => c.truckRegistrationType === "registered").map(c => c.truckId))];
@@ -211,6 +212,9 @@ export async function POST(req: NextRequest) {
       }
       const saved = [];
       for (const { items, containerNumber, containerType, loadingDate, receivedDate, parties, ...details } of planned) {
+        // Re-check the destination's required fields on the final truck (after the registry re-read); a Local loading must have one.
+        const issues = loadingDestinationIssues(documentSource, details.destination, details.vehicle || containerNumber);
+        if (issues) throw new ApiClientError("The loading destination is incomplete.", { status: 400, code: "INVALID_DESTINATION", details: issues });
         const [row] = await tx`
           insert into public.sales_loading_records
             (sales_order_id, sales_booking_no, container_number, container_type, loading_date,
@@ -220,6 +224,9 @@ export async function POST(req: NextRequest) {
             ${session.userId}::uuid, ${session.fullName || session.email || null})
           returning id, entry_no, container_number`;
         saved.push(row);
+        await tx`insert into public.audit_logs (actor_id, action, entity_table, entity_id, before, after)
+          values (${session.userId}::uuid, 'sales_loading.create', 'sales_loading_records', ${row.id}::uuid, null,
+            ${tx.json({ salesOrderId: orderId, salesBookingNo: order.sales_order_no, containerNumber, quantity: items.reduce((t, it) => t + it.quantity, 0), cityBranchId: order.city_branch_id ?? null } as never)})`;
       }
       return saved;
     }));
@@ -227,6 +234,8 @@ export async function POST(req: NextRequest) {
     return apiCreated({ records: result });
   } catch (error) {
     if (error instanceof LoadingValidationError) return handleApiError(new ApiClientError(error.message, { status: 409, code: error.reason }));
+    // A residual UNIQUE(sales_order_id, container_number) violation is the same refusal as a duplicate container.
+    if ((error as { code?: string })?.code === "23505") return handleApiError(new ApiClientError("This container already belongs to the booking", { status: 409, code: "DUPLICATE_CONTAINER" }));
     return handleApiError(error);
   }
 }

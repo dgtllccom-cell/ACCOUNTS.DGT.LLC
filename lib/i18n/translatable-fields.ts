@@ -657,6 +657,10 @@ export const TRANSLATABLE_FIELDS: Record<string, TranslatableField[]> = {
   office_assets: [
     { field: "asset_name", mode: "transliterate" },
   ],
+  sale_invoice_types: [
+    { field: "description", mode: "translate" },
+    { field: "name", mode: "translate" },
+  ],
   sales_order_items: [
     { field: "brand", mode: "translate" },
     { field: "goods_name", mode: "translate" },

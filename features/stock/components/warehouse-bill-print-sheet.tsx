@@ -16,6 +16,30 @@ const fmt = (n: number | null | undefined, digits = 3) =>
 const money = (n: number | null | undefined) =>
   n === null || n === undefined || Number.isNaN(n) ? "—" : n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const DASH = "—";
+
+function completeTotal(values: Array<number | null | undefined>) {
+  return values.length && values.every((value) => typeof value === "number" && Number.isFinite(value))
+    ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+    : null;
+}
+
+function groupTotals<T>(rows: T[], key: (row: T) => string, amount: (row: T) => number | null,
+  format: (value: number | null) => string = fmt) {
+  const groups = new Map<string, Array<number | null>>();
+  for (const row of rows) {
+    const unit = key(row).trim();
+    if (!unit || unit === DASH) continue;
+    const values = groups.get(unit) ?? [];
+    values.push(amount(row));
+    groups.set(unit, values);
+  }
+  return Array.from(groups, ([unit, values]) => {
+    const sum = completeTotal(values);
+    return sum === null ? null : `${format(sum)} ${unit}`;
+  }).filter((value) => value !== null).join(" / ") || DASH;
+}
+
 function Card({ title, tone, rows }: { title: string; tone: string; rows: Array<[string, ReactNode]> }) {
   return (
     <section className="wbp-card" style={{ borderTopColor: tone }}>
@@ -92,6 +116,7 @@ export const WAREHOUSE_PRINT_CSS = `
 .wbp-block thead { display:table-header-group; }
 .wbp-block tfoot td { font-weight:900; background:#f8fafc; border-top:1.5px solid #134e4a; }
 .wbp-block .r { text-align:end; white-space:nowrap; }
+.wbp-block tfoot .r { white-space:normal; }
 .wbp-block .empty { text-align:center; color:#94a3b8; }
 .wbp-tag { white-space:nowrap; display:inline-block; border-radius:3px; padding:0 4px; font-size:8px; font-weight:800; }
 .wbp-tag.load { background:#fef3c7; color:#92400e; } .wbp-tag.recv { background:#dcfce7; color:#166534; }
@@ -110,14 +135,16 @@ export function WarehouseBillPrintSheet({
 }) {
   const sales = detail.sales ?? [];
   const liveSales = sales.filter((s) => !/cancel|void|reject/i.test(s.status));
-  const salesAmount = liveSales.reduce((a, s) => a + (s.amount ?? 0), 0);
-  const saleCurrencies = Array.from(new Set(liveSales.map((s) => s.currency).filter((c) => c && c !== "—")));
+  const salesAmounts = groupTotals(liveSales, (sale) => sale.currency, (sale) => sale.amount, money);
   const customers = Array.from(new Set(liveSales.map((s) => s.customer).filter((c) => c && c !== "—")));
   const lastLoad = [...detail.loads].map((l) => l.loadingDate).filter((d) => d && d !== "—").sort().pop() ?? "—";
   const lastSale = [...sales].map((s) => s.date).filter((d) => d && d !== "—").sort().pop() ?? "—";
   const firstLoad = detail.loads[0];
-  const unit = detail.goods[0]?.unit || "";
-  const q = (n: number) => `${fmt(n)}${unit ? ` ${unit}` : ""}`;
+  const q = (amount: "original" | "loaded" | "transferred" | "sold" | "remaining") =>
+    (detail.quantityGroups ?? []).filter((group) => group.unit && group.unit !== DASH && group[amount] !== null)
+      .map((group) => `${fmt(group[amount])} ${group.unit}`).join(" / ") || DASH;
+  const shortage = (detail.quantityGroups ?? []).filter((group) => (group.shortage ?? 0) > 0)
+    .map((group) => [fmt(group.shortage ?? null), group.unit].filter(Boolean).join(" ")).join(" / ");
   const printedAt = new Date().toLocaleString("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   const movementRows: ReactNode[][] = [
@@ -127,11 +154,10 @@ export function WarehouseBillPrintSheet({
       [l.loadingPort, l.receivingPort].filter((x) => x && x !== "—").join(" → ") || "—", l.status,
     ]),
     ...detail.transfers.map((x) => [
-      <span key="k" className="wbp-tag recv">{t("RECEIVED")}</span>, x.transferNo, <span key="d" className="nw">{x.date}</span>, x.goodsName, fmt(x.qty), <span key="u" className="nw">{x.unit || "—"}</span>, "—",
+      <span key="k" className="wbp-tag recv">{t(x.entryKind === "goods_transfer" ? "STOCK TRANSFER" : "RECEIVED")}</span>, x.transferNo, <span key="d" className="nw">{x.date}</span>, x.goodsName, fmt(x.qty), <span key="u" className="nw">{x.unit || "—"}</span>, "—",
       [x.truck, x.container].filter((v) => v && v !== "—").join(" / ") || x.reference, [x.destination, x.warehouse].filter((v) => v && v !== "—").join(" · ") || "—", x.status,
     ]),
   ];
-  const movementQty = detail.loads.reduce((a, l) => a + (l.qty ?? 0), 0) + detail.transfers.reduce((a, x) => a + (x.qty ?? 0), 0);
 
   return (
     <div className={`wbp-sheet ${orientation}`} data-testid="wbp-sheet" data-orientation={orientation}>
@@ -170,16 +196,17 @@ export function WarehouseBillPrintSheet({
         <Card title={t("SALES DETAILS")} tone="#7c3aed" rows={[
           [t("NUMBER OF SALES"), String(liveSales.length)],
           [t("CUSTOMERS"), customers.join(", ") || "—"],
-          [t("SOLD QUANTITY"), q(detail.quantities.sold ?? 0)],
-          [t("SALES AMOUNT"), liveSales.length ? `${money(salesAmount)} ${saleCurrencies.join("/")}`.trim() : "—"],
+          [t("SOLD QUANTITY"), q("sold")],
+          [t("SALES AMOUNT"), salesAmounts],
           [t("SALE DATE"), lastSale],
           [t("STATUS"), Array.from(new Set(liveSales.map((s) => s.status))).join(", ") || "—"],
         ]} />
         <Card title={t("LOADING & RECEIVING DETAILS")} tone="#b45309" rows={[
-          [t("ORIGINAL QUANTITY"), q(detail.quantities.original)],
-          [t("LOADED QUANTITY"), q(detail.quantities.loaded)],
-          [t("RECEIVED QUANTITY"), q(detail.quantities.transferred)],
-          [t("REMAINING BALANCE"), q(detail.quantities.remaining)],
+          [t("ORIGINAL QUANTITY"), q("original")],
+          [t("LOADED QUANTITY"), q("loaded")],
+          [t("TRANSFERRED QUANTITY"), q("transferred")],
+          [t("REMAINING BALANCE"), q("remaining")],
+          ...(shortage ? [[t("SHORTAGE / DAMAGE"), shortage] as [string, string]] : []),
           [t("LAST LOADING DATE"), lastLoad],
           [t("TRUCK / CONTAINER"), firstLoad ? [firstLoad.truck, firstLoad.container].filter((x) => x && x !== "—").join(" / ") || "—" : "—"],
         ]} />
@@ -190,7 +217,7 @@ export function WarehouseBillPrintSheet({
         head={["#", t("GOODS NAME"), t("QTY"), t("UNIT"), t("GROSS WT (KG)"), t("NET WT (KG)"), t("FINAL AMOUNT"), t("PURCHASE CURRENCY")]}
         right={[2, 4, 5, 6]}
         rows={detail.goods.map((g, i) => [String(i + 1), g.goodsName, fmt(g.qty), g.unit || "—", fmt(g.gross), fmt(g.net), money(g.totalAmount), g.currency])}
-        foot={["", t("TOTAL"), fmt(detail.goods.reduce((a, g) => a + (g.qty ?? 0), 0)), "", fmt(detail.goods.reduce((a, g) => a + (g.gross ?? 0), 0)), fmt(detail.goods.reduce((a, g) => a + (g.net ?? 0), 0)), money(detail.goods.reduce((a, g) => a + (g.totalAmount ?? 0), 0)), ""]}
+        foot={["", t("TOTAL"), groupTotals(detail.goods, (goods) => goods.unit, (goods) => goods.qty), "", fmt(completeTotal(detail.goods.map((goods) => goods.gross))), fmt(completeTotal(detail.goods.map((goods) => goods.net))), groupTotals(detail.goods, (goods) => goods.currency, (goods) => goods.totalAmount, money), ""]}
       />
 
       <Table
@@ -199,7 +226,7 @@ export function WarehouseBillPrintSheet({
         right={[4, 6]}
         landscapeOnly={[6]}
         rows={movementRows}
-        foot={["", "", "", t("TOTAL"), fmt(movementQty), "", "", "", "", ""]}
+        foot={["", "", "", t("TOTAL"), <span key="by-stage">{t("LOADING")}: {q("loaded")}<br />{t("STOCK TRANSFER")}: {q("transferred")}</span>, "", "", "", "", ""]}
       />
 
       <Table
@@ -208,7 +235,7 @@ export function WarehouseBillPrintSheet({
         right={[4, 6, 7]}
         rows={sales.map((s) => [<span key="n" className="nw">{s.saleNo}</span>, <span key="d" className="nw">{s.date}</span>, s.customer, s.goodsName, fmt(s.qty), <span key="u" className="nw">{s.unit || "—"}</span>, fmt(s.net), `${money(s.amount)}${s.currency && s.currency !== "—" ? ` ${s.currency}` : ""}`, s.currency, s.status, s.paymentStatus])}
         landscapeOnly={[8, 10]}
-        foot={["", "", "", t("TOTAL"), fmt(liveSales.reduce((a, s) => a + (s.qty ?? 0), 0)), "", fmt(liveSales.reduce((a, s) => a + (s.net ?? 0), 0)), money(salesAmount), saleCurrencies.join("/"), "", ""]}
+        foot={["", "", "", t("TOTAL"), q("sold"), "", fmt(completeTotal(liveSales.map((sale) => sale.net))), salesAmounts, "", "", ""]}
       />
 
       <div className="wbp-sign">

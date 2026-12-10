@@ -16,7 +16,6 @@ import {
   Clock,
   Send,
   Printer,
-  X,
   Truck,
   Warehouse,
   Flag,
@@ -39,6 +38,19 @@ import {
   resolveLocalPurchaseDestination,
   type LocalPurchaseDestinationStage,
 } from "@/lib/purchases/local-purchase-destination";
+import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
+import {
+  destinationReference,
+  parseDestination,
+  parseNumber,
+  shiftTargetOf,
+  storedEntryFields,
+  type LoadingEntryValues,
+  type PanelEntry,
+} from "@/lib/loading/entry-model";
+import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
+import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
+import { combineLoadingOverrides, localPurchaseEntryOverride } from "@/lib/reports/trade-documents/loading-documents";
 
 type Stage = "warehouse_transfer" | "loading" | "export";
 
@@ -250,6 +262,7 @@ export function LocalPurchaseDestinationQueueView({
   const isBranchUser = !isSuperAdmin && !isCountryAdmin;
 
   const [purchases, setPurchases] = useState<LocalPurchaseDestinationRecord[]>([]);
+  const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   // ?billId= deep link (from Transfer & Payment). If that bill belongs to another
   // queue, or is not posted yet, say so instead of showing a silently empty list.
   const searchParams = useSearchParams();
@@ -293,78 +306,46 @@ export function LocalPurchaseDestinationQueueView({
     return String(name || "AE").slice(0, 2).toUpperCase();
   };
 
-  // Partial / Multiple Loading Modal State
+  // Partial / Multiple Loading Panel State
   const [loadingModalBill, setLoadingModalBill] = useState<LocalPurchaseDestinationRecord | null>(null);
-  const [loadingForm, setLoadingForm] = useState({
-    loadingDate: new Date().toISOString().slice(0, 10),
-    truckNo: "",
-    driverName: "",
-    blOrContainerNo: "",
-    transportDetails: "",
-    route: "",
-    loadedQuantity: "",
-    grossWeight: "",
-    netWeight: "",
-    remarks: "",
-  });
   const [loadingSubmitting, setLoadingSubmitting] = useState(false);
-  const [loadingError, setLoadingError] = useState("");
 
   // The one onward step after loading: the Goods Transfer Journal (Export / Warehouse / Local Market Sale / Hold)
   const goodsTransferHref = (row: LocalPurchaseDestinationRecord) => `/dashboard/purchase/local-purchase/${row.id}/goods-transfer`;
 
+  // Booked / loaded / remaining exactly as the destination-stage API counts them (string-encoded loading_details, numbers ?? quantity_kgs).
   function getLoadingStats(row: LocalPurchaseDestinationRecord) {
-    const booked = Number(row.numbers || row.quantity_kgs || 0);
-    const entries = Array.isArray((row as any).loading_details?.entries)
-      ? (row as any).loading_details.entries
-      : [];
-    let loaded = entries.reduce((s: number, e: any) => s + Number(e.loadedQuantity || 0), 0);
-    if (entries.length === 0 && (row as any).loading_status === "completed") {
-      loaded = booked;
-    }
-    const remaining = Math.max(0, Math.round((booked - loaded) * 10000) / 10000);
-    return { booked, loaded, remaining, entries };
+    return localPurchaseLoadingStats(row);
   }
+
+  // Where one stored entry went (warehouse / shifted to another truck / export), in the shared lent.* labels.
+  const entryShifted = (e: any): boolean => {
+    const d = parseDestination(e?.destination);
+    return !!shiftTargetOf(d, e?.truckNo);
+  };
+  const entryDestinationText = (e: any): string => {
+    const d = parseDestination(e?.destination);
+    if (!d) return "—";
+    if (d.kind === "warehouse") return `${tt("lent.to_warehouse", "To warehouse")}: ${d.warehouse?.name || "—"}`;
+    if (d.kind === "shift") return `${tt("lent.shifted_to", "Shifted to")} ${d.shift?.toTruckNo || "—"}`;
+    const mode = d.export?.mode;
+    const ref = destinationReference(d);
+    return `${tt("lent.export_by", "Export — {mode}").replace("{mode}", mode ? tt(`lent.mode_${mode}`, mode) : "")}${ref ? ` · ${ref}` : ""}`;
+  };
 
   function openLoadingModal(bill: LocalPurchaseDestinationRecord) {
-    const { booked, loaded, remaining } = getLoadingStats(bill);
-    const totalGross = billGrossWeight(bill);
-    const totalNet = billNetWeight(bill);
-    const propGross = booked > 0 ? (remaining / booked) * totalGross : 0;
-    const propNet = booked > 0 ? (remaining / booked) * totalNet : 0;
-
     setLoadingModalBill(bill);
-    setLoadingForm({
-      loadingDate: new Date().toISOString().slice(0, 10),
-      truckNo: bill.truckNo || bill.truck_no || "",
-      driverName: bill.driverName || bill.driver_name || "",
-      blOrContainerNo: "",
-      transportDetails: bill.shippingMode || bill.shipping_mode || "Road Transport",
-      route: `${bill.originCountryName || bill.origin_country_name || "Local"} → ${bill.warehouseName || bill.warehouse_name || "Warehouse"}`,
-      loadedQuantity: String(remaining > 0 ? remaining : 0),
-      grossWeight: propGross > 0 ? propGross.toFixed(2) : "",
-      netWeight: propNet > 0 ? propNet.toFixed(2) : "",
-      remarks: "Partial loading entry",
-    });
-    setLoadingError("");
   }
 
-  async function submitLoadingEntry(e: React.FormEvent) {
-    e.preventDefault();
-    if (!loadingModalBill) return;
-    const numQty = Number(loadingForm.loadedQuantity);
-    if (!numQty || numQty <= 0) {
-      setLoadingError("Please enter a valid loading quantity greater than zero.");
-      return;
-    }
-    const { remaining } = getLoadingStats(loadingModalBill);
-    if (numQty > remaining + 1e-8) {
-      setLoadingError(`Cannot load ${numQty}. Only ${remaining} remaining to load.`);
-      return;
-    }
+  // The panel already validated the form (validateLoadingEntry); the API re-validates quantity, destination and payment on its own.
+  // A refusal comes back as { ok: false, error } and the panel shows it in its red box with the typed values kept.
+  async function submitLoadingPanelEntry(values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> {
+    const generic = tt("lent.err_generic", "The loading could not be recorded. Please try again.");
+    const numQty = parseNumber(values.quantity);
+    if (!loadingModalBill || !(numQty > 0)) return { ok: false, error: generic };
+    const stored = storedEntryFields(values);
 
     setLoadingSubmitting(true);
-    setLoadingError("");
     try {
       const res = await fetch("/api/erp/purchases/local-purchase/destination-stage", {
         method: "POST",
@@ -373,27 +354,26 @@ export function LocalPurchaseDestinationQueueView({
           purchaseId: loadingModalBill.id,
           stage: "loading",
           loadingEntry: {
-            loadingDate: loadingForm.loadingDate,
-            truckNo: loadingForm.truckNo,
-            driverName: loadingForm.driverName,
-            blOrContainerNo: loadingForm.blOrContainerNo,
-            transportDetails: loadingForm.transportDetails,
-            route: loadingForm.route,
-            remarks: loadingForm.remarks,
+            loadingDate: values.loadingDate,
+            truckId: stored.truckId,
+            truckNo: values.truckNo,
+            truckName: stored.truckName,
+            driverName: values.driverName,
+            driverMobile: stored.driverMobile,
+            destination: stored.destination,
+            remarks: values.remarks || undefined,
             loadedQuantity: numQty,
-            grossWeight: loadingForm.grossWeight ? Number(loadingForm.grossWeight) : undefined,
-            netWeight: loadingForm.netWeight ? Number(loadingForm.netWeight) : undefined,
+            grossWeight: values.grossWeight ? parseNumber(values.grossWeight) : undefined,
+            netWeight: values.netWeight ? parseNumber(values.netWeight) : undefined,
           },
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data?.error?.message || "Failed to record loading entry.");
-      }
-      setLoadingModalBill(null);
-      await loadPurchases();
-    } catch (err: any) {
-      setLoadingError(err?.message || "Failed to record loading entry.");
+      if (!res.ok || !data.ok) return { ok: false, error: data?.error?.message || generic };
+      void loadPurchases();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: generic };
     } finally {
       setLoadingSubmitting(false);
     }
@@ -1447,6 +1427,22 @@ export function LocalPurchaseDestinationQueueView({
                                         <Printer className="h-3.5 w-3.5 text-slate-500" />
                                         <span>{th("Print")}</span>
                                       </button>
+
+                                      {stats.entries.length > 0 && (
+                                        <LoadingDocumentsMenuItems
+                                          onPick={(docType) => {
+                                            setOpenRowMenuId(null);
+                                            const anyRow = row as any;
+                                            setDocReq({
+                                              source: "local_purchase",
+                                              docType,
+                                              record: anyRow,
+                                              billNo: String(anyRow.journal_serial_no || anyRow.manual_bill_no || ""),
+                                              loading: combineLoadingOverrides(stats.entries.map((e: any, i: number) => localPurchaseEntryOverride(e, i))),
+                                            });
+                                          }}
+                                        />
+                                      )}
                                     </div>
                                   )}
                                 </td>
@@ -1477,6 +1473,7 @@ export function LocalPurchaseDestinationQueueView({
                                                 <th className="py-2 px-3">{th("Date")}</th>
                                                 <th className="py-2 px-3 font-mono">{th("Truck No")}</th>
                                                 <th className="py-2 px-3">{th("Driver Name")}</th>
+                                                <th className="py-2 px-3">{th("Destination")}</th>
                                                 <th className="py-2 px-3 text-end font-mono">{th("Loaded Qty")}</th>
                                                 <th className="py-2 px-3 text-end font-mono">G.W. (KG)</th>
                                                 <th className="py-2 px-3 text-end font-mono">N.W. (KG)</th>
@@ -1485,11 +1482,12 @@ export function LocalPurchaseDestinationQueueView({
                                             </thead>
                                             <tbody className="divide-y divide-slate-100 dark:divide-slate-900 text-[11px]">
                                               {stats.entries.map((entry: any, eIdx: number) => (
-                                                <tr key={eIdx} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/50">
+                                                <tr key={eIdx} className={entryShifted(entry) ? "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300" : "hover:bg-slate-50/80 dark:hover:bg-slate-900/50"}>
                                                   <td className="py-1.5 px-3 text-center font-mono text-slate-400">{eIdx + 1}</td>
                                                   <td className="py-1.5 px-3 font-mono">{entry.loadingDate || "—"}</td>
                                                   <td className="py-1.5 px-3 font-mono font-bold text-slate-800 dark:text-slate-200">{entry.truckNo || "—"}</td>
                                                   <td className="py-1.5 px-3 font-medium">{entry.driverName || "—"}</td>
+                                                  <td className="py-1.5 px-3">{entryDestinationText(entry)}</td>
                                                   <td className="py-1.5 px-3 text-end font-mono font-bold text-emerald-600">{Number(entry.loadedQuantity || 0).toLocaleString()} {row.quantityName || "Bags"}</td>
                                                   <td className="py-1.5 px-3 text-end font-mono">{entry.grossWeight ? `${Number(entry.grossWeight).toLocaleString()} kg` : "—"}</td>
                                                   <td className="py-1.5 px-3 text-end font-mono">{entry.netWeight ? `${Number(entry.netWeight).toLocaleString()} kg` : "—"}</td>
@@ -1634,11 +1632,11 @@ export function LocalPurchaseDestinationQueueView({
                               {/* Actions */}
                               <td className="p-2 text-center">
                                 <div className="flex items-center justify-center gap-1.5">
-                                  {!isCompleted && (
+                                  {(!isCompleted || stage === "warehouse_transfer") && (
                                     <Button
                                       size="sm"
                                       disabled={actingId === row.id}
-                                      onClick={() => void markComplete(row.id)}
+                                      onClick={() => stage === "warehouse_transfer" ? router.push(goodsTransferHref(row)) : void markComplete(row.id)}
                                       className="h-6 px-2 text-[11px] font-bold bg-slate-800 hover:bg-slate-900 text-white rounded-md flex items-center gap-1 shadow-xs whitespace-nowrap"
                                     >
                                       {actingId === row.id ? (
@@ -1646,7 +1644,7 @@ export function LocalPurchaseDestinationQueueView({
                                       ) : (
                                         <Send className="h-3 w-3" />
                                       )}
-                                      {th(config.actionLabel.toUpperCase())}
+                                      {stage === "warehouse_transfer" ? th("TRANSFER GOODS") : th(config.actionLabel.toUpperCase())}
                                     </Button>
                                   )}
 
@@ -1733,238 +1731,62 @@ export function LocalPurchaseDestinationQueueView({
       </Card>
 
       {/* Printable A4 Voucher Modal (Identical to Local Purchase Journal Report) */}
-      {/* Loading Entry Modal Dialog */}
-      {loadingModalBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b border-slate-150 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
-                  <Truck className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 uppercase">
-                    Transfer to Loading — New Loading Entry
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Record partial or full vehicle loading against original purchase bill
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLoadingModalBill(null)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Bill Summary Banner */}
-            {(() => {
-              const lb = loadingModalBill as any;
-              const currency = String(lb.purchase_currency || lb.purchaseCurrency || lb.local_currency || lb.localCurrency || "AED");
-              const total = Number(lb.final_cost ?? lb.finalCost ?? lb.purchase_cost ?? lb.purchaseCost ?? 0);
-              const cells: Array<{ label: string; value: string; tone?: string }> = [
-                { label: tt("lp.lm_voucher", "Voucher No"), value: String(lb.serialNo || lb.journal_serial_no || `LP-${String(lb.id ?? "").slice(0, 5).toUpperCase()}`), tone: "text-indigo-700 dark:text-indigo-400" },
-                { label: tt("lp.lm_goods", "Goods"), value: String(lb.goodsName || lb.goods_name || "—") },
-                { label: tt("lp.lm_supplier", "Supplier"), value: String(lb.supplierName || lb.supplier_name || lb.sales_account_name || lb.salesAccountName || "—") },
-                { label: tt("lp.lm_branch", "Branch"), value: String(lb.branchName || lb.branch_name || lb.country_branch_name || "—") },
-                { label: tt("lp.lm_booked", "Booked Qty"), value: `${Number(lb.numbers || lb.quantity_kgs || 0).toLocaleString()} ${lb.quantityName || "Bags"}` },
-                { label: tt("lp.lm_remaining", "Remaining to Load"), value: `${getLoadingStats(loadingModalBill).remaining.toLocaleString()} ${lb.quantityName || "Bags"}`, tone: "text-emerald-600 dark:text-emerald-400 font-black" },
-                { label: tt("lp.lm_total", "Total"), value: `${currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
-                { label: tt("lp.lm_condition", "Payment Condition"), value: String(lb.payment_mode || lb.paymentMode || "—") },
-              ];
-              return (
-                <div className="rounded-xl border border-indigo-100 dark:border-indigo-950 bg-indigo-50/60 dark:bg-indigo-950/30 p-3 text-xs grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
-                  {cells.map((c) => (
-                    <div key={c.label}>
-                      <span className="text-[10px] font-sans text-slate-500 block">{c.label}</span>
-                      <span className={`font-bold text-slate-800 dark:text-slate-200 truncate block ${c.tone ?? ""}`}>{c.value}</span>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
-
-            {loadingError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 font-medium">
-                {loadingError}
-              </div>
-            )}
-
-            <form onSubmit={submitLoadingEntry} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Loading Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={loadingForm.loadingDate}
-                    onChange={(e) => setLoadingForm({ ...loadingForm, loadingDate: e.target.value })}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    New Loading Quantity * (Max: {getLoadingStats(loadingModalBill).remaining.toLocaleString()})
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    min="0.0001"
-                    max={getLoadingStats(loadingModalBill).remaining}
-                    value={loadingForm.loadedQuantity}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const num = Number(val);
-                      const booked = Number(loadingModalBill.numbers || loadingModalBill.quantity_kgs || 0);
-                      const totalGross = billGrossWeight(loadingModalBill);
-                      const totalNet = billNetWeight(loadingModalBill);
-                      const propGross = booked > 0 && num > 0 ? (num / booked) * totalGross : 0;
-                      const propNet = booked > 0 && num > 0 ? (num / booked) * totalNet : 0;
-                      setLoadingForm({
-                        ...loadingForm,
-                        loadedQuantity: val,
-                        grossWeight: propGross > 0 ? propGross.toFixed(2) : loadingForm.grossWeight,
-                        netWeight: propNet > 0 ? propNet.toFixed(2) : loadingForm.netWeight,
-                      });
-                    }}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Vehicle / Truck Number *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. TRK-8812"
-                    value={loadingForm.truckNo}
-                    onChange={(e) => setLoadingForm({ ...loadingForm, truckNo: e.target.value })}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Driver Name & Contact
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Tariq Khan (+971 50 123 4567)"
-                    value={loadingForm.driverName}
-                    onChange={(e) => setLoadingForm({ ...loadingForm, driverName: e.target.value })}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Gross Weight (Kg)
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={loadingForm.grossWeight}
-                    onChange={(e) => setLoadingForm({ ...loadingForm, grossWeight: e.target.value })}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Net Weight (Kg)
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={loadingForm.netWeight}
-                    onChange={(e) => setLoadingForm({ ...loadingForm, netWeight: e.target.value })}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    BL / Container / Gate Pass No
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. BL-99214 / CONT-112"
-                    value={loadingForm.blOrContainerNo}
-                    onChange={(e) => setLoadingForm({ ...loadingForm, blOrContainerNo: e.target.value })}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Route / Transport Details
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Dubai – Al Ras Warehouse"
-                    value={loadingForm.route}
-                    onChange={(e) => setLoadingForm({ ...loadingForm, route: e.target.value })}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Loading Remarks / Audit Notes
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Partial loading dispatched as agreed"
-                  value={loadingForm.remarks}
-                  onChange={(e) => setLoadingForm({ ...loadingForm, remarks: e.target.value })}
-                  className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-600"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-150 dark:border-slate-800">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setLoadingModalBill(null)}
-                  className="h-9 px-4 text-xs font-bold"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={loadingSubmitting}
-                  className="h-9 px-5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 shadow-sm"
-                >
-                  {loadingSubmitting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  )}
-                  Confirm & Record Loading
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Shared New Loading Entry Side Panel */}
+      {loadingModalBill && (() => {
+        const lb = loadingModalBill as any;
+        const { booked, loaded, entries } = getLoadingStats(loadingModalBill);
+        const unit = String(lb.quantity_name || lb.quantityName || "Bags");
+        const received = Boolean(lb.goods_received_at ?? lb.goodsReceivedAt);
+        const mappedEntries: PanelEntry[] = entries.map((e: any, idx: number) => {
+          const dest = parseDestination(e.destination);
+          return {
+            id: String(e.id || idx),
+            truckNo: String(e.truckNo || ""),
+            truckName: e.truckName ? String(e.truckName) : undefined,
+            driverName: e.driverName ? String(e.driverName) : undefined,
+            loadingDate: String(e.loadingDate || ""),
+            quantity: Number(e.loadedQuantity || 0),
+            unit: String(e.quantityName || unit),
+            gross: e.grossWeight != null ? Number(e.grossWeight) : undefined,
+            net: e.netWeight != null ? Number(e.netWeight) : undefined,
+            destination: dest,
+            // Stored status stays "loaded"; the panel maps it to In transit / At port / In warehouse (display only, stockStatusOf).
+            status: dest?.kind === "warehouse" && received ? "in_warehouse" : String(e.status || "loaded"),
+            createdAt: e.createdAt ? String(e.createdAt) : undefined,
+          };
+        });
+        return (
+          <LoadingEntryPanel
+            open={true}
+            onClose={() => setLoadingModalBill(null)}
+            lang={activeLang}
+            header={{
+              billNo: String(lb.serialNo || lb.journal_serial_no || `LP-${String(lb.id ?? "").slice(0, 5).toUpperCase()}`),
+              goodsName: String(lb.goodsName || lb.goods_name || ""),
+              unit,
+            }}
+            booked={booked}
+            loaded={loaded}
+            entries={mappedEntries}
+            billWeights={{ gross: billGrossWeight(loadingModalBill), net: billNetWeight(loadingModalBill) }}
+            defaults={{
+              // The truck / driver on the bill are the booked ones until the first entry; after that the header only repeats the last entry.
+              ...(entries.length === 0 ? { truckNo: String(lb.truckNo || lb.truck_no || ""), driverName: String(lb.driverName || lb.driver_name || "") } : {}),
+              warehouseId: String(lb.warehouse_id || lb.warehouseId || ""),
+              warehouseName: String(lb.warehouseName || lb.warehouse_name || ""),
+            }}
+            submitting={loadingSubmitting}
+            onSubmit={submitLoadingPanelEntry}
+          />
+        );
+      })()}
 
       {selectedRowForVoucher && (
         <A4DocumentViewer
           isOpen
           onClose={() => setSelectedRowForVoucher(null)}
           fit="page"
+          fullScreen
           testId="lp-voucher-fullscreen"
           icon={<FileText className="h-4 w-4 text-blue-600" />}
           title={<>{th("VOUCHER DETAILS FOR")}{" "}
@@ -2472,6 +2294,7 @@ export function LocalPurchaseDestinationQueueView({
             </div>
         </A4DocumentViewer>
       )}
+      <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
     </div>
   );
 }

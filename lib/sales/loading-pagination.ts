@@ -15,6 +15,8 @@ export type LoadingRegisterPage = {
   limitReached?: boolean;
   canLoad: boolean;
   financials: boolean;
+  /** Super / Country / Branch Admin with Sales update rights: may edit and delete a saved loading. */
+  canManage?: boolean;
 };
 export type LoadingRegisterData = Omit<LoadingRegisterPage, "nextCursor" | "scopeKey" | "locations" | "limitReached"> & {
   locations: LoadingRegisterLocation[];
@@ -71,9 +73,9 @@ export async function loadSalesLoadingPages(
     orders.push(...page.orders);
     records.push(...page.records);
     cursor = page.nextCursor;
-    if (!cursor) return { orders, records, locations: first.locations ?? [], canLoad: first.canLoad, financials: first.financials, complete: true };
+    if (!cursor) return { orders, records, locations: first.locations ?? [], canLoad: first.canLoad, financials: first.financials, canManage: Boolean(first.canManage), complete: true };
     seenCursors.add(cursor);
   }
   if (!first) throw new Error("Sales Loading did not return a page");
-  return { orders, records, locations: first.locations ?? [], canLoad: first.canLoad, financials: first.financials, complete: false };
+  return { orders, records, locations: first.locations ?? [], canLoad: first.canLoad, financials: first.financials, canManage: Boolean(first.canManage), complete: false };
 }

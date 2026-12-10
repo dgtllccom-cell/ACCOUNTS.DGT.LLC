@@ -133,7 +133,9 @@ export function openUniversalPrintReport(input: UniversalPrintInput) {
 
   // Prefer in-app PDF Preview Modal for seamless UX with zero popup blocker issues
   try {
-    printStore.openPrint(html, input.title || "Account Ledger Statement");
+    printStore.openPrint(html, input.title || "Account Ledger Statement", {
+      templateKey: `${input.moduleType ?? "general"}:${input.reportType ?? "register"}`,
+    });
     return;
   } catch (e) {
     console.warn("Could not open in printStore, falling back to window.open", e);
