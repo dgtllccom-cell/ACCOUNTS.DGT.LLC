@@ -8,7 +8,8 @@ import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 
 /**
  * Mounted ONCE in the dashboard frame. It
- *   1. remembers the chosen view PER REPORT (path + ?type / ?reportType) in localStorage,
+ *   1. remembers the chosen view PER REPORT (path + ?type / ?reportType) in localStorage; with no saved choice, phones (< 768px)
+ *      get cards and wider screens the table, so no report has to be scrolled sideways on a phone,
  *   2. puts data-view-mode on <main data-erp-content> (the CSS in globals.css turns tables into cards when it is "grid"),
  *   3. labels every cell with its column header (data-label) so a card row reads "Column: value", and
  *   4. tells the toggle whether the page has a table that can be shown as cards.
@@ -22,6 +23,8 @@ function eligibleTables(root: ParentNode): HTMLTableElement[] {
   root.querySelectorAll("table").forEach((t) => {
     if (t.hasAttribute("data-no-cards") || t.closest("[data-no-cards]")) return;
     if (t.closest("[data-pdf-flow], .pdf-preview, [role=dialog]")) return;
+    // a table the page itself hides at this width (e.g. inside "hidden md:block", with its own phone cards) is not offered as cards
+    if (t.getClientRects().length === 0) return;
     const head = t.tHead?.rows[0];
     if (!head || head.cells.length < MIN_COLUMNS) return;
     if (t.tBodies.length === 0 || t.tBodies[0].rows.length === 0) return;
@@ -63,11 +66,14 @@ export function TableCardViewController() {
   // Pages that draw their own header (no global page bar, no toggle of their own) still get the ONE shared toggle, as a small floating control.
   const [needFloating, setNeedFloating] = useState(false);
 
-  // per-report memory
+  // per-report memory; without a saved choice the screen size decides (cards on phones)
+  const narrow = useMediaQuery(NARROW_QUERY);
   useEffect(() => {
     const storageKey = `erp_view_mode:${pathname}${reportKey ? `:${reportKey}` : ""}`;
-    viewModeStore.set({ storageKey, mode: viewModeStore.readSaved(storageKey), eligible: false });
-  }, [pathname, reportKey]);
+    const mode = viewModeStore.readSaved(storageKey) ?? (narrow ? "grid" : "list");
+    if (viewModeStore.get().storageKey !== storageKey) viewModeStore.set({ storageKey, mode, eligible: false });
+    else viewModeStore.set({ mode });
+  }, [pathname, reportKey, narrow]);
 
   useEffect(() => {
     let raf = 0;
@@ -100,16 +106,18 @@ export function TableCardViewController() {
       schedule();
     });
     if (main) mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "colspan"] });
+    // a table the page shows only from some width on (md:block …) appears on resize / rotation without any DOM change
+    window.addEventListener("resize", schedule);
     // re-apply when the mode changes (the toggle writes to the store)
     let last = viewModeStore.get().mode;
     const unsub = viewModeStore.subscribe(() => { const m = viewModeStore.get().mode; if (m !== last) { last = m; schedule(); } });
-    return () => { mo.disconnect(); unsub(); if (timer) window.clearTimeout(timer); if (floatTimer) window.clearTimeout(floatTimer); if (raf) cancelAnimationFrame(raf); };
+    return () => { mo.disconnect(); unsub(); window.removeEventListener("resize", schedule); if (timer) window.clearTimeout(timer); if (floatTimer) window.clearTimeout(floatTimer); if (raf) cancelAnimationFrame(raf); };
   }, [pathname, reportKey]);
 
   // The fallback toggle used to float over the content's top-end corner — exactly where pages put their own action buttons
   // (it covered "Sync Ledgers", "New Account", …). It now takes real space: a slot in the top bar from md up, and its own
   // small row above the content on phones, where the top bar is already full.
-  const wide = useWideViewport();
+  const wide = useMediaQuery("(min-width: 768px)");
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setSlot(document.getElementById(TOPBAR_VIEW_SLOT_ID)); }, [pathname]);
 
@@ -125,14 +133,16 @@ export function TableCardViewController() {
 /** Mount point in the dashboard top bar for the fallback Grid / List toggle. */
 export const TOPBAR_VIEW_SLOT_ID = "erp-topbar-view-slot";
 
-function useWideViewport() {
-  const [wide, setWide] = useState(false);
+const NARROW_QUERY = "(max-width: 767px)";
+
+function useMediaQuery(query: string) {
+  const [match, setMatch] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px)");
-    const sync = () => setWide(mq.matches);
+    const mq = window.matchMedia(query);
+    const sync = () => setMatch(mq.matches);
     sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
-  }, []);
-  return wide;
+  }, [query]);
+  return match;
 }
