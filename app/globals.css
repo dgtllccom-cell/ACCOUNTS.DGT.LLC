@@ -444,6 +444,37 @@ html[dir="rtl"] div {
 @media screen and (min-width: 1441px) { html:lang(ur) { font-size: 16px; } }
 @media screen and (max-width: 1023px) { html:lang(ur) { font-size: 16px; } }
 
+/* ───────────────────────────────────────────────────────────────────────────
+   Big screens (≥ 1900px: 24–32" monitors, 4K, 50"+ TVs). Everything sized in rem grows with the root font size below,
+   so a 3840px TV shows the same page as a ~2600px monitor, just larger and readable from a distance. The fixed-pixel text
+   sizes used across the app (text-[11px] …) and the fixed-pixel page caps are re-expressed in rem here so they grow too;
+   phones, tablets and laptops (< 1900px) are not touched by anything in this block.
+   ─────────────────────────────────────────────────────────────────────────── */
+@media screen and (min-width: 1900px) { html { font-size: 16px; } html:lang(ur) { font-size: 17px; } }
+@media screen and (min-width: 2400px) { html { font-size: 18px; } html:lang(ur) { font-size: 19px; } }
+@media screen and (min-width: 3200px) { html { font-size: 22px; } html:lang(ur) { font-size: 23.5px; } }
+/* in the utilities layer, so a responsive class on the same element (text-[11px] lg:text-sm) still wins as it does today */
+@layer utilities {
+@media screen and (min-width: 1900px) {
+  .text-\[9px\] { font-size: 0.6rem; }
+  .text-\[9\.5px\] { font-size: 0.6334rem; }
+  .text-\[10px\] { font-size: 0.6667rem; }
+  .text-\[10\.5px\] { font-size: 0.7rem; }
+  .text-\[11px\] { font-size: 0.7334rem; }
+  .text-\[11\.5px\] { font-size: 0.7667rem; }
+  .text-\[12px\] { font-size: 0.8rem; }
+  .text-\[12\.5px\] { font-size: 0.8334rem; }
+  .text-\[13px\] { font-size: 0.8667rem; }
+  .text-\[14px\] { font-size: 0.9334rem; }
+}
+}
+@media screen and (min-width: 2400px) {
+  /* page-level width caps: on a 2560 / 4K / TV screen a report or register uses the whole content area instead of a centred strip */
+  main[data-erp-content] :is(.container, .max-w-screen-xl, .max-w-screen-2xl, .max-w-7xl, .max-w-\[1400px\], .max-w-\[1440px\], .max-w-\[1450px\], .max-w-\[1500px\], .max-w-\[1560px\], .max-w-\[1600px\], .max-w-\[1650px\], .max-w-\[1680px\], .max-w-\[1700px\], .max-w-\[1720px\], .max-w-\[1760px\], .max-w-\[1780px\], .max-w-\[1800px\], .max-w-\[1850px\], .max-w-\[1920px\]) {
+    max-width: none;
+  }
+}
+
 .erp-report-shell {
   background: white;
   color: #0f172a;
@@ -1112,6 +1143,20 @@ button, a {
   main[data-erp-content][data-view-mode="grid"] table[data-card-ready] tfoot th { display: block; border: 0 !important; padding: 0.1rem 0 !important; }
   /* the table's horizontal-scroll wrappers must not clip the cards */
   main[data-erp-content][data-view-mode="grid"] :has(> table[data-card-ready]) { overflow: visible !important; max-width: 100%; }
+}
+
+/* Fit-to-screen guard (components/layout/fit-to-screen-guard.tsx): set only on the elements that made a page wider than the
+   screen, and only while it did. Screen only — print keeps the page's own layout. */
+@media screen {
+  main[data-erp-content] [data-fit-wrap] { flex-wrap: wrap !important; }
+  main[data-erp-content] [data-fit-cap] { max-width: 100% !important; min-width: 0 !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+  main[data-erp-content] [data-fit-scroll] { min-width: 0 !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+  main[data-erp-content] table:is([data-fit-cap], [data-fit-scroll]) { display: block; }
+  main[data-erp-content] [data-fit-break] { min-width: 0; white-space: normal !important; overflow-wrap: anywhere; }
+  /* A screen-reader-only label (1px, clipped, absolutely positioned) sits where its text would be: inside a wide table's
+     header that is far outside the screen, and because its containing block is outside the table's scroll box it made the
+     whole page scroll sideways. Pinned to its containing block's corner it stays invisible and off nobody's layout. */
+  .sr-only { top: 0; inset-inline-start: 0; }
 }
 
 /* Local Purchase register printed straight from the browser (Share → Print on a phone): use the whole sheet, show every
