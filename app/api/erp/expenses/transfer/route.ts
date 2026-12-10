@@ -119,6 +119,15 @@ async function transferBill(session: ErpSession, parsed: z.infer<typeof transfer
     if (denied && SHIPPING_TITLES_FOR_GATE.has(String(bill.bill_title || ""))) return denied;
   }
 
+  // A bill linked to a Purchase / Sales bill ALWAYS posts the accounts saved with it: Dr = the source bill's own account
+  // (resolved on the server when the bill was saved), Cr = the cash / bank account chosen on the bill. The client cannot change them.
+  if (bill.bill_expense_id) {
+    if (!bill.debit_ledger_id || !bill.credit_ledger_id) {
+      throw new ApiClientError("This bill has no debit or credit account saved. Open it, choose the credit account and save it first.", { status: 422, code: "ACCOUNTS_MISSING" });
+    }
+    parsed = { ...parsed, debitLedgerId: String(bill.debit_ledger_id), creditLedgerId: String(bill.credit_ledger_id) };
+  }
+
   const { validateLedgerCountryScope } = await import("@/lib/api/country-scope-validator");
   await validateLedgerCountryScope(session, parsed.debitLedgerId, null, admin);
   await validateLedgerCountryScope(session, parsed.creditLedgerId, null, admin);

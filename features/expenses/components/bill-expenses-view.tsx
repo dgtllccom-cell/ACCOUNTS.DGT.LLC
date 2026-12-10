@@ -19,6 +19,12 @@ import { Th } from "@/components/ui/translated-th";
 import { formatCurrencyTotals, type CurrencyTotal } from "@/lib/finance/currency-totals";
 import { calculateExpenseLine, type TaxMode } from "@/lib/finance/expense-line-calculator";
 import { BillDrilldownView } from "@/features/expenses/components/bill-drilldown-view";
+import { DocumentAttachmentIcon } from "@/components/documents/document-attachment-icon";
+import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-bill-entry-form";
+import { EXPENSE_KINDS, type ExpenseKind } from "@/lib/expenses/linked-expense-kinds";
+import { openExpensesBillDocument } from "@/lib/reports/expenses-bill/open-expense-bill-document";
+import { t as uiT } from "@/lib/i18n/ui";
+import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { ExpensesInvoicePrint } from "@/components/reports/expenses-invoice-print";
 
 type SourceModule =
@@ -1085,6 +1091,55 @@ function BillExpenseDetailModal({
 
   const be = data?.billExpense;
   const lines: Line[] = data?.lines ?? [];
+  // "New Expense Bill": one Office-Expenses-Bill form per bill (Customs, Clearing Agent, Truck, …), all linked to this source bill.
+  const lt = (k: string, fb: string) => uiT(s.lang as SupportedLanguage, k as never, fb);
+  const linkedBills: Array<{ id: string; serialNo: string; billDate: string; billTitle: string; kind: ExpenseKind | null; currency: string; transferred: boolean; hasAccounts?: boolean; total: number }> = data?.linkedBills ?? [];
+  const linkedTotal = linkedBills.reduce((a, b) => a + (b.total || 0), 0);
+  const debitAccount: { ledgerId: string; name: string; code?: string | null; currency?: string | null } | null = data?.debitAccount ?? null;
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [pickKind, setPickKind] = useState<ExpenseKind>("customs");
+  const [linkedKind, setLinkedKind] = useState<ExpenseKind | null>(null);
+  const [showLegacyAdd, setShowLegacyAdd] = useState(false);
+  const [editBill, setEditBill] = useState<any | null>(null);
+  const [reopenFor, setReopenFor] = useState<{ id: string; serialNo: string } | null>(null);
+  const [reopenReason, setReopenReason] = useState("");
+  const [rowBusy, setRowBusy] = useState<string | null>(null);
+  async function postJson(url: string, body: unknown) {
+    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j?.error?.message || j?.error || j?.message || `HTTP ${res.status}`);
+    return j;
+  }
+  async function transferLinked(b: { id: string; hasAccounts?: boolean }) {
+    if (!b.hasAccounts) { setErr(lt("ebl.no_accounts", "Open the bill, choose the credit account and save it first.")); return; }
+    if (!window.confirm(lt("ebl.transfer_confirm", "Post this bill to the journal? Debit: the linked bill's account. Credit: the account chosen on the bill. It is locked afterwards."))) return;
+    setRowBusy(b.id); setErr(null);
+    try {
+      // the server posts the accounts saved with the bill; the ids below are only required by the endpoint's schema
+      await postJson("/api/erp/expenses/transfer", { billId: b.id, debitLedgerId: debitAccount?.ledgerId, creditLedgerId: debitAccount?.ledgerId });
+      await reload(); onChanged();
+    } catch (e: any) { setErr(String(e?.message || e)); } finally { setRowBusy(null); }
+  }
+  async function reopenLinked() {
+    if (!reopenFor) return;
+    setRowBusy(reopenFor.id); setErr(null);
+    try { await postJson("/api/erp/expenses/reopen", { billId: reopenFor.id, reason: reopenReason }); setReopenFor(null); setReopenReason(""); await reload(); onChanged(); }
+    catch (e: any) { setErr(String(e?.message || e)); } finally { setRowBusy(null); }
+  }
+  async function editLinked(id: string) {
+    if (!be) return;
+    const res = await fetch(`/api/erp/expenses?billExpenseId=${encodeURIComponent(be.id)}`);
+    const j = await res.json().catch(() => null);
+    const bill = (j?.bills ?? []).find((x: any) => x.id === id);
+    if (bill) { setEditBill(bill); setLinkedKind((bill.expense_kind as ExpenseKind) || "other"); }
+  }
+  async function openLinkedBill(id: string) {
+    if (!be) return;
+    const res = await fetch(`/api/erp/expenses?billExpenseId=${encodeURIComponent(be.id)}`);
+    const j = await res.json().catch(() => null);
+    const bill = (j?.bills ?? []).find((b: any) => b.id === id);
+    if (bill) await openExpensesBillDocument(bill, s.lang as SupportedLanguage, { cityBranchId: be.cityBranchId ?? null, countryId: be.countryId ?? null });
+  }
   const src = data?.sourceBill;
 
   // BASE currency of this bill's branch / country and the tax codes configured for that country (both read by the server)
@@ -1255,8 +1310,8 @@ function BillExpenseDetailModal({
                   ]],
                   ["border-t-orange-500", s.t("hdr_summary", "3. Summary"), [
                     [s.t("col_original_amount", "Original Bill Amount"), `${be.currency ?? ""} ${money(be.originalBillAmount)}`],
-                    [s.t("additional_expenses", "Additional Expenses"), `${baseCurrency ?? ""} ${money(be.expenseTotal)}`],
-                    [s.t("col_lines", "Entries"), String(lines.length)],
+                    [s.t("additional_expenses", "Additional Expenses"), `${baseCurrency ?? ""} ${money(be.expenseTotal + linkedTotal)}`],
+                    [s.t("col_lines", "Entries"), String(lines.length + linkedBills.length)],
                   ]],
                 ] as Array<[string, string, Array<[string, unknown]>]>).map(([tone, title, rows]) => (
                   <Card key={title} className={`border-t-4 ${tone} shadow-sm`}>
@@ -1275,8 +1330,125 @@ function BillExpenseDetailModal({
                 ))}
               </div>
 
-              {/* Add-expense card */}
+              {/* New Expense Bill: opens the Office Expenses Bill form for THIS bill (kind chosen first) */}
               {be.eligibility === "active" && (
+                <Card data-testid="new-expense-bill-panel" className="border-t-4 border-t-amber-400 shadow-sm">
+                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
+                    <div className="text-xs">
+                      <div className="font-black uppercase text-slate-700 dark:text-slate-200">{lt("ebl.linked_bills", "Expense bills")}</div>
+                      {!debitAccount && <p className="mt-1 text-[11px] font-semibold text-amber-700">{lt("ebl.no_account", "This bill has no account to debit yet — set the bill's account first.")}</p>}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button type="button" className="text-[11px] text-slate-500 underline" onClick={() => setShowLegacyAdd((v) => !v)}>{lt("ebl.legacy_add", "Add a single quick line instead")}</button>
+                      <Button data-testid="new-expense-bill-btn" onClick={() => setChooserOpen(true)} disabled={!debitAccount} className="font-bold shadow-md shadow-primary/20">
+                        <Plus className="mr-1 h-4 w-4" /> {lt("ebl.new_bill", "New Expense Bill")}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Linked expense bills: each Customs / Clearing / Truck … bill with its total; Open → its printable bill */}
+              <Card data-testid="linked-expense-bills" className="overflow-hidden shadow-sm">
+                <CardHeader className="flex-row items-center justify-between border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                  <CardTitle className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">{lt("ebl.linked_bills", "Expense bills")}</CardTitle>
+                  <span className="font-mono text-xs font-bold text-rose-600">{lt("ebl.total_expenses", "Total expenses")}: {baseCurrency ? `${baseCurrency} ` : ""}{money(be.expenseTotal + linkedTotal)}</span>
+                </CardHeader>
+                <table className="w-full text-xs">
+                  <thead className="border-b bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900/40">
+                    <tr>
+                      <th className={`px-3 py-2 font-semibold ${s.textStart}`}>{lt("ebl.col_bill_no", "Bill No.")}</th>
+                      <th className={`px-3 py-2 font-semibold ${s.textStart}`}>{lt("ebl.col_type", "Type")}</th>
+                      <th className="px-3 py-2 text-right font-semibold">{lt("ebl.col_amount", "Amount")}</th>
+                      <th className="px-3 py-2 text-center font-semibold">{lt("ebl.col_status", "Status")}</th>
+                      <th className="px-3 py-2" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {linkedBills.length === 0 ? (
+                      <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-400">{lt("ebl.no_bills", "No expense bills yet. Click “New Expense Bill”.")}</td></tr>
+                    ) : linkedBills.map((b) => (
+                      <tr key={b.id}>
+                        <td className="px-3 py-2 font-mono font-bold">{b.serialNo}</td>
+                        <td className="px-3 py-2 font-semibold">{b.kind ? lt(`ebl.kind_${b.kind}`, b.kind) : "—"}</td>
+                        <td className="px-3 py-2 text-right font-mono">{b.currency} {money(b.total)}</td>
+                        <td className="px-3 py-2 text-center">{b.transferred ? lt("ebl.status_transferred", "Transferred") : lt("ebl.status_open", "Not transferred")}</td>
+                        <td className="px-3 py-2 text-right">
+                          <div className="flex flex-wrap justify-end gap-1">
+                            <Button variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold" onClick={() => void openLinkedBill(b.id)}>{lt("ebl.open_print", "Open / Print")}</Button>
+                            {/* paper-bill photo / PDF: the existing document store (entity "expenses_bill") */}
+                            <span data-testid="linked-attach"><DocumentAttachmentIcon entityType="expenses_bill" entityId={b.id} className="h-6 px-2 py-0" /></span>
+                            {!b.transferred && <Button data-testid="linked-edit-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => void editLinked(b.id)}>{lt("ebl.edit", "Edit")}</Button>}
+                            {!b.transferred && <Button data-testid="linked-transfer-btn" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => void transferLinked(b)}>{lt("ebl.transfer", "Transfer to Journal")}</Button>}
+                            {b.transferred && canReopen && <Button data-testid="linked-reopen-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold text-amber-700" disabled={rowBusy === b.id} onClick={() => { setReopenReason(""); setReopenFor({ id: b.id, serialNo: b.serialNo }); }}>{lt("ebl.reopen", "Reopen")}</Button>}
+                            {b.transferred && !canReopen && <span data-testid="linked-locked" className="inline-flex h-6 items-center text-slate-400" title={s.t("posting_locked_super_admin", "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.")}><Lock className="h-3 w-3" /></span>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+
+              {err && <p className="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">{err}</p>}
+
+              {reopenFor && (
+                <SimpleModal onClose={() => setReopenFor(null)} title={`${lt("ebl.reopen_title", "Reopen transferred bill (Super Admin)")} — ${reopenFor.serialNo}`} className="max-w-[520px] w-[94vw]">
+                  <div dir={s.dir} className="space-y-3 p-4 text-xs">
+                    <p className="rounded border border-amber-200 bg-amber-50 p-2 text-amber-900">{lt("ebl.reopen_note", "The original journal entry is not deleted. A reversal entry is posted, and the reason, user, date and time are saved. Afterwards the bill can be corrected and transferred again.")}</p>
+                    <label className="block"><span className="mb-1 block font-semibold text-slate-600">{lt("ebl.reopen_reason", "Reason for reopening (required)")}</span>
+                      <textarea data-testid="reopen-reason" value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} rows={3} className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-950" /></label>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={() => setReopenFor(null)}>{lt("common.cancel", "Cancel")}</Button>
+                      <Button data-testid="reopen-confirm" disabled={reopenReason.trim().length < 5 || rowBusy === reopenFor.id} onClick={() => void reopenLinked()} className="bg-amber-600 font-bold text-white hover:bg-amber-700">{lt("ebl.reopen_confirm", "Reverse and reopen")}</Button>
+                    </div>
+                  </div>
+                </SimpleModal>
+              )}
+
+              {chooserOpen && (
+                <SimpleModal onClose={() => setChooserOpen(false)} title={lt("ebl.choose_kind", "What is this expense for?")} className="max-w-[420px] w-[92vw]">
+                  <div dir={s.dir} className="space-y-3 p-4">
+                    <select data-testid="expense-kind-select" value={pickKind} onChange={(e) => setPickKind(e.target.value as ExpenseKind)} className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
+                      {EXPENSE_KINDS.map((k) => <option key={k} value={k}>{lt(`ebl.kind_${k}`, k)}</option>)}
+                    </select>
+                    <div className="flex justify-end">
+                      <Button data-testid="expense-kind-continue" onClick={() => { setChooserOpen(false); setLinkedKind(pickKind); }} className="font-bold">{lt("ebl.continue", "Continue")}</Button>
+                    </div>
+                  </div>
+                </SimpleModal>
+              )}
+
+              {linkedKind && debitAccount && (
+                <div data-testid="linked-bill-overlay" className="fixed inset-0 z-[300] overflow-y-auto bg-white dark:bg-slate-950">
+                  <ExpensesBillEntryForm
+                    lang={s.lang as SupportedLanguage}
+                    linkedBill={{
+                      billExpenseId: be.id, billNo: be.billNo ?? "", kind: linkedKind, sourceModule: be.sourceModule,
+                      countryId: be.countryId ?? null, countryBranchId: be.countryBranchId ?? null, cityBranchId: be.cityBranchId ?? null,
+                      debitLedgerId: debitAccount.ledgerId, debitLedgerName: debitAccount.name,
+                      debitLedgerCode: debitAccount.code ?? null, debitLedgerCurrency: debitAccount.currency ?? null,
+                      editBill,
+                      sourceKind: be.sourceModule === "purchase_booking" || be.sourceModule === "local_purchase" ? "purchase" : be.sourceModule === "sales_booking" || be.sourceModule === "local_sales" ? "sales" : "other",
+                      sourceRows: [
+                        { key: "ebl.src_bill_no", value: String(be.billNo ?? "") },
+                        { key: "ebl.src_manual", value: String(be.manualBillNo ?? "") },
+                        { key: "ebl.src_date", value: be.transactionDate ? new Date(be.transactionDate).toLocaleDateString("en-GB") : "" },
+                        { key: "ebl.src_party", value: String(be.partyName || be.partyAccountNo || "") },
+                        { key: "ebl.src_goods", value: String(src?.goods_name || src?.product_summary || "") },
+                        { key: "ebl.src_amount", value: `${be.currency ?? ""} ${money(be.originalBillAmount)}` },
+                        { key: "ebl.src_branch", value: String(be.branchLabel ?? "") },
+                        { key: "ebl.src_country", value: String(be.countryName ?? "") }
+                      ]
+                    }}
+                    onLinkedClose={() => { setLinkedKind(null); setEditBill(null); void reload(); onChanged(); }}
+                    onLinkedSaved={() => { setLinkedKind(null); setEditBill(null); void reload(); onChanged(); }}
+                  />
+                </div>
+              )}
+
+              {/* Quick single-line entry (the earlier inline form) stays available behind a link */}
+              {be.eligibility === "active" && showLegacyAdd && (
                 <div ref={formRef}>
                 <Card className="border-t-4 border-t-amber-400 shadow-sm">
                   <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
