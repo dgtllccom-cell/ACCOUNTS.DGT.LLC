@@ -39,6 +39,7 @@ import { SavedText } from "@/components/i18n/saved-text";
 import { LoadingSlipViewer, type LoadingSlipData } from "@/components/reports/loading-slip-viewer";
 import { StockSummaryCard, UnitQtyChips } from "@/components/reports/stock-summary-card";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { translateValue } from "@/lib/i18n/table-values";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 import type { BrandingScope } from "@/lib/reports/resolve-document-branding";
@@ -60,6 +61,7 @@ import {
 } from "@/features/stock/components/stock-advanced-search-modal";
 import type { PsFilterOptionSet } from "@/lib/services/ps-stock-journal-service";
 import {
+  addUnitQty,
   formatUnitQty,
   hasNegativeUnit,
   type PsAdvancedFilters,
@@ -69,6 +71,7 @@ import {
   type PsPlaceSummaryRow,
   type PsPurchasedDetailItem,
   type PsSaleItem,
+  type UnitQty,
   type StockRoleTier,
 } from "@/lib/stock/ps-journal-model";
 
@@ -561,6 +564,21 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
     );
     const warehouseBalanceQty = Math.max(0, receivedQty - (soldDeliveredQty + soldOnWayQty));
     const ourStockQty = warehouseBalanceQty + inTransitQty;
+    const currentPositions = lot?.managedPositions;
+    const atWarehouse = new Map<string, { name: string; quantities: UnitQty }>();
+    const transitUnits: UnitQty = {};
+    const ourStockUnits: UnitQty = {};
+    for (const position of currentPositions ?? []) {
+      if (position.state === "in_transit" || position.state === "loading") {
+        addUnitQty(transitUnits, position.unit, position.qty);
+        addUnitQty(ourStockUnits, position.unit, position.qty);
+      } else if (position.warehouseId) {
+        const group = atWarehouse.get(position.warehouseId) ?? { name: position.warehouseName, quantities: {} };
+        addUnitQty(group.quantities, position.unit, position.qty);
+        addUnitQty(ourStockUnits, position.unit, position.qty);
+        atWarehouse.set(position.warehouseId, group);
+      }
+    }
 
     const exportLotCsv = () => {
       if (!lot) return;
@@ -609,7 +627,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
         dir={s.dir}
         data-page-chrome="true"
         data-testid="psj-lot-detail"
-        className="mx-auto max-w-[1920px] space-y-4 overflow-x-hidden p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
+        className="w-full max-w-none space-y-4 overflow-x-hidden p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
       >
         {/* Header: Back + Lot Name + ONE Date Range Picker + 3-dot Menu */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -783,7 +801,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                 <dl className="space-y-1.5 text-xs">
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500">{s.t("f_country", "Country")}</dt>
-                    <dd className="font-bold">{lot.countryName}</dd>
+                    <dd className="font-bold">{translateValue(s.lang, lot.countryName)}</dd>
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500">{s.t("f_branch", "Branch")}</dt>
@@ -807,14 +825,14 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500">{s.t("col_origin", "Origin")}</dt>
-                    <dd className="font-bold">{lot.origin}</dd>
+                    <dd className="font-bold">{translateValue(s.lang, lot.origin)}</dd>
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-500">
                       {s.t("col_brand", "Brand")} / {s.t("col_size", "Size")}
                     </dt>
                     <dd className="font-bold">
-                      {[lot.brand !== "—" ? lot.brand : "", lot.size !== "—" ? lot.size : ""]
+                      {[lot.brand !== "—" ? lot.brand : "", lot.size !== "—" ? translateValue(s.lang, lot.size) : ""]
                         .filter(Boolean)
                         .join(" · ") || "—"}
                     </dd>
@@ -925,6 +943,27 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   {s.t("psj_where_is_goods", "WHERE IS THE GOODS NOW")}
                 </div>
                 <dl className="space-y-1.5">
+                  {currentPositions ? (
+                    atWarehouse.size ? [...atWarehouse].map(([warehouseId, position]) => (
+                      <div key={warehouseId} className="flex items-center justify-between gap-2" data-testid="psj-managed-warehouse-position">
+                        <dt>
+                          <button
+                            type="button"
+                            onClick={() => setWarehouseModal({ warehouseId })}
+                            className="font-bold text-blue-700 underline decoration-dotted dark:text-blue-300"
+                          >
+                            {position.name || s.t("lbl_in_warehouse", "In warehouse")}
+                          </button>
+                        </dt>
+                        <dd className="font-mono font-bold" dir="ltr">{formatUnitQty(position.quantities)}</dd>
+                      </div>
+                    )) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt>{s.t("lbl_in_warehouse", "In warehouse")}</dt>
+                        <dd className="font-mono font-bold" dir="ltr">0</dd>
+                      </div>
+                    )
+                  ) : (
                   <div className="flex items-center justify-between gap-2">
                     <dt className="flex items-center gap-1.5">
                       <Warehouse className="h-3.5 w-3.5 text-emerald-700" aria-hidden />
@@ -944,12 +983,13 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                       {warehouseBalanceQty <= 0 ? "NIL" : fmtQtyPlain(warehouseBalanceQty, mainUnit)}
                     </dd>
                   </div>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-slate-600 dark:text-slate-400">
                       {s.t("psj_coming_to_us", "Coming to us (on the way)")}
                     </dt>
                     <dd className="font-mono font-bold text-amber-700" dir="ltr">
-                      {inTransitQty <= 0 ? "0" : fmtQtyPlain(inTransitQty, mainUnit)}
+                      {currentPositions ? formatUnitQty(transitUnits) : inTransitQty <= 0 ? "0" : fmtQtyPlain(inTransitQty, mainUnit)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
@@ -971,7 +1011,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                   <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-1.5 font-black dark:border-slate-700">
                     <dt>{s.t("psj_our_stock", "Our stock (warehouse + coming)")}</dt>
                     <dd className="font-mono text-slate-950 dark:text-white" dir="ltr">
-                      {ourStockQty <= 0 ? "NIL" : fmtQtyPlain(ourStockQty, mainUnit)}
+                      {currentPositions ? formatUnitQty(ourStockUnits) : ourStockQty <= 0 ? "NIL" : fmtQtyPlain(ourStockQty, mainUnit)}
                     </dd>
                   </div>
                 </dl>
@@ -1861,7 +1901,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
       dir={s.dir}
       data-page-chrome="true"
       data-testid="psj-dashboard"
-      className="mx-auto max-w-[1920px] space-y-3.5 p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
+      className="w-full max-w-none space-y-3.5 p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
     >
       {/* Header — Single Search & Filter Dropdown Button */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -2214,17 +2254,17 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                         {l.branchCode}
                       </div>
                       <div className="text-[9px] text-slate-400">
-                        {l.countryName} · {l.branchName}
+                        {translateValue(s.lang, l.countryName)} · {l.branchName}
                       </div>
                     </td>
                     <td className="px-2 py-1.5 font-bold text-slate-900 dark:text-slate-100">
                       {l.goodsName}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
-                      {[l.brand, l.size].filter(Boolean).join(" · ") || "—"}
+                      {[l.brand, l.size ? translateValue(s.lang, l.size) : ""].filter(Boolean).join(" · ") || "—"}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-[10.5px] text-slate-600 dark:text-slate-300">
-                      {l.origin}
+                      {translateValue(s.lang, l.origin)}
                     </td>
                     <td className="whitespace-nowrap bg-emerald-50/35 px-2 py-1.5 text-end font-mono font-black text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-300" dir="ltr">
                       {formatUnitQty(l.pQtyByUnit)}

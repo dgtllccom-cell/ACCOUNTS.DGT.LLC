@@ -29,6 +29,12 @@ export function a4FitZoom(viewportWidth: number, gutter = 16): number {
   return Math.min(1, Math.max(0.3, (viewportWidth - gutter) / A4_PAGE_WIDTH_PX));
 }
 
+/** Full-screen viewer (owner 09-Dec-2026): the page may grow past 100% to use a wide screen, up to 145%. */
+export function a4FullScreenZoom(viewportWidth: number, gutter = 96): number {
+  if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return 1;
+  return Math.min(1.45, Math.max(0.3, (viewportWidth - gutter) / A4_PAGE_WIDTH_PX));
+}
+
 export interface A4DocumentViewerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -44,6 +50,8 @@ export interface A4DocumentViewerProps {
   /** extra classes for the content area inside the page */
   bodyClassName?: string;
   testId?: string;
+  /** open on the whole screen (no box); with fit="page" the A4 page is enlarged to the screen width */
+  fullScreen?: boolean;
 }
 
 export function A4DocumentViewer({
@@ -59,6 +67,7 @@ export function A4DocumentViewer({
   pageClassName,
   bodyClassName,
   testId = "a4-document-viewer",
+  fullScreen = false,
 }: A4DocumentViewerProps) {
   const lang = useActiveLanguage();
   const [zoom, setZoom] = useState(1);
@@ -70,7 +79,7 @@ export function A4DocumentViewer({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    const fitPage = () => setZoom(a4FitZoom(window.innerWidth));
+    const fitPage = () => setZoom(fullScreen ? a4FullScreenZoom(window.innerWidth) : a4FitZoom(window.innerWidth));
     fitPage();
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", fitPage);
@@ -79,11 +88,11 @@ export function A4DocumentViewer({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", fitPage);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, fullScreen]);
 
   if (!isOpen) return null;
 
-  const pageWidth = wide ? "max-w-[1280px]" : "max-w-[calc(794px+3rem)]";
+  const pageWidth = fullScreen ? "max-w-none min-h-screen sm:my-0 sm:min-h-screen sm:rounded-none" : wide ? "max-w-[1280px]" : "max-w-[calc(794px+3rem)]";
 
   return (
     <div
@@ -128,7 +137,7 @@ export function A4DocumentViewer({
 
         {fit === "page" ? (
           <div className="overflow-x-hidden">
-            <div className={cn("mx-auto py-2 sm:p-6", bodyClassName)} style={{ width: A4_PAGE_WIDTH_PX, zoom }}>
+            <div className={cn("mx-auto py-2 sm:p-6 print:![zoom:1]", bodyClassName)} style={{ width: A4_PAGE_WIDTH_PX, zoom }}>
               {children}
             </div>
           </div>

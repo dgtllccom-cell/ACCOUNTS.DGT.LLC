@@ -103,6 +103,11 @@ const sampleSummary = calculateMonthlyWarehouseCharges({
 
 const alloc = computeReceiptAllocations(chargeMovements);
 
+const lotTotalsByUnit = [
+  { unit: "Carton", received: 2500, dispatched: 1000, remaining: 1500, available: 1500, reserved: 0, transit: 1000 },
+  { unit: "Bag", received: 500, dispatched: 0, remaining: 500, available: 500, reserved: 0, transit: 0 },
+];
+
 const warehouseDetailPayload = {
   role: "admin",
   warehouse: {
@@ -131,6 +136,7 @@ const warehouseDetailPayload = {
     available: 1500,
     productCount: 1,
     lastMovement: "2026-12-01",
+    lotTotalsByUnit,
     grossWeightKg: 15375,
     netWeightKg: 15000,
   },
@@ -377,6 +383,7 @@ beforeEach(() => {
             role: "admin",
             summary: {
               totalWarehouses: 1,
+              lotTotalsByUnit,
               activeWarehouses: 1,
               inactiveWarehouses: 0,
               totalIn: 2250,
@@ -403,6 +410,7 @@ beforeEach(() => {
                 city_branch_name: "Dubai",
                 goods_names: ["Walnut Kernel"],
                 lot_nos: ["LOT-2026-01"],
+                lot_totals_by_unit: lotTotalsByUnit,
                 total_in: 2250,
                 total_out: 750,
                 remaining_qty: 1500,
@@ -520,6 +528,9 @@ describe("Part A-D: P/S Lot Stock Report & Warehouse Register + Charges + Invoic
     const table = within(page).getByTestId("war-table");
     expect(within(table).getByText("DAMAAN Warehouse")).toBeTruthy();
     expect(within(table).getByText("Walnut Kernel")).toBeTruthy();
+    expect(within(table).getAllByText("1,500 Carton / 500 Bag")).toHaveLength(2);
+    expect(within(table).getAllByText("1,000 Carton / 0 Bag")).toHaveLength(2);
+    expect(within(table).queryByText("2,000")).toBeNull();
 
     // Open Warehouse Detail Window Modal by clicking warehouse name
     fireEvent.click(within(table).getByText("DAMAAN Warehouse"));
@@ -529,7 +540,7 @@ describe("Part A-D: P/S Lot Stock Report & Warehouse Register + Charges + Invoic
     // Click movement row to open second modal on top (WarehouseMovementDetailModal)
     fireEvent.click(within(whModal).getByText("CONT-100"));
     const mvModal = await screen.findByTestId("wh-movement-detail-modal");
-    expect(within(mvModal).getByText(/Receipt detail/i)).toBeTruthy();
+    expect(within(mvModal).getByRole("heading", { level: 3, name: /Receipt detail/i })).toBeTruthy();
     expect(within(mvModal).getByText(/BALANCE OF THIS RECEIPT/i)).toBeTruthy();
 
     // Close both detail modals

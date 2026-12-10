@@ -17,7 +17,7 @@ import { checkLocalPurchaseDestination, localPurchaseEntryDestinationFields } fr
  *
  * Handles Local Purchase destination movements:
  * 1. Loading (with single or multiple partial loading entries, stock protection, and payment eligibility validation).
- * 2. Warehouse Transfer.
+ * 2. Warehouse Transfer requests are directed to the journal (no status-only stock confirmation).
  * 3. Export Shipment.
  *
  * Never posts or duplicates financial transactions; all financial postings are handled
@@ -177,26 +177,12 @@ export async function POST(request: NextRequest) {
         const nowIso = new Date().toISOString();
         let updatedRows;
         if (stage === "warehouse_transfer") {
-          if (String(purchase.warehouse_transfer_status || "") === "completed") {
-            throw new ApiClientError("This warehouse transfer stage has already been marked complete.", { status: 409, code: "ALREADY_COMPLETED" });
-          }
-          // A warehouse transfer needs a warehouse on the bill. Without one, completing the stage moved nothing and hid the bill
-          // from both the Warehouse and Loading queues.
-          if (!localPurchaseHasWarehouse(purchase)) {
-            throw new ApiClientError(
-              "This bill has no warehouse recorded, so the warehouse transfer cannot be marked complete. Change its destination first, or record the warehouse.",
-              { status: 422, code: "WAREHOUSE_REQUIRED" }
-            );
-          }
-          updatedRows = await tx`
-            update public.local_purchases
-            set warehouse_transfer_status = 'completed',
-                warehouse_transferred_at = ${nowIso},
-                warehouse_transferred_by = ${session.userId}::uuid,
-                updated_at = ${nowIso}
-            where id = ${purchaseId}::uuid
-            returning *;
-          `;
+          // A selected warehouse or old completion flag is not a receipt and must
+          // not advance this stage. Only the scoped lot workflow may move the goods.
+          throw new ApiClientError(
+            "Open the Goods Transfer Journal to allocate warehouse stock or confirm receipt.",
+            { status: 409, code: "USE_GOODS_TRANSFER_JOURNAL" }
+          );
         } else if (stage === "loading") {
           // Rows written by older code hold loading_details as a JSON string: parse it, or the earlier entries are lost
           // and the whole quantity looks loadable again.

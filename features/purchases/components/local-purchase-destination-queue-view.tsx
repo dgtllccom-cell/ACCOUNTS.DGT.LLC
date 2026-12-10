@@ -1668,11 +1668,11 @@ export function LocalPurchaseDestinationQueueView({
                               {/* Actions */}
                               <td className="p-2 text-center">
                                 <div className="flex items-center justify-center gap-1.5">
-                                  {!isCompleted && (
+                                  {(!isCompleted || stage === "warehouse_transfer") && (
                                     <Button
                                       size="sm"
                                       disabled={actingId === row.id}
-                                      onClick={() => void markComplete(row.id)}
+                                      onClick={() => stage === "warehouse_transfer" ? router.push(goodsTransferHref(row)) : void markComplete(row.id)}
                                       className="h-6 px-2 text-[11px] font-bold bg-slate-800 hover:bg-slate-900 text-white rounded-md flex items-center gap-1 shadow-xs whitespace-nowrap"
                                     >
                                       {actingId === row.id ? (
@@ -1680,7 +1680,7 @@ export function LocalPurchaseDestinationQueueView({
                                       ) : (
                                         <Send className="h-3 w-3" />
                                       )}
-                                      {th(config.actionLabel.toUpperCase())}
+                                      {stage === "warehouse_transfer" ? th("TRANSFER GOODS") : th(config.actionLabel.toUpperCase())}
                                     </Button>
                                   )}
 
@@ -1822,6 +1822,7 @@ export function LocalPurchaseDestinationQueueView({
           isOpen
           onClose={() => setSelectedRowForVoucher(null)}
           fit="page"
+          fullScreen
           testId="lp-voucher-fullscreen"
           icon={<FileText className="h-4 w-4 text-blue-600" />}
           title={<>{th("VOUCHER DETAILS FOR")}{" "}

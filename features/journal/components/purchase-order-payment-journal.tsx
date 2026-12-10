@@ -1,5 +1,6 @@
 "use client";
 
+import { TableCellLabeler } from "@/components/layout/table-cell-labeler";
 import { purchaseSourceFilter, withPaymentSource, type PaymentSource } from "@/lib/journal/payment-options";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
 import { EntryPortal } from "./payment-entry-portal";
@@ -3936,7 +3937,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     }));
 
     branchRows.push({
-      branch: "Total",
+      branch: translateHeader(currentLanguage, "Total"),
       bills: totalBills,
       advReq: fmt("USD", advReqPC),
       advPaid: fmt("USD", advPaidPC),
@@ -3968,7 +3969,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         rows: branchRows,
       },
     };
-  }, [activeMode, filtered, dailyUsdRates]);
+  }, [activeMode, filtered, dailyUsdRates, currentLanguage]);
 
   const selected = selectedId ? (orders.find((row) => row.id === selectedId) ?? filtered.find((row) => row.id === selectedId) ?? null) : null;
 
@@ -5473,7 +5474,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   // a webpack chunk-splitting bug where the in-component const became undefined.
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className={cn("flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950", isRtl ? "text-right" : "text-left")}>
+    <div data-responsive-tables dir={isRtl ? "rtl" : "ltr"} className={cn("flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950", isRtl ? "text-right" : "text-left")}>
+      <TableCellLabeler />
       {docMode ? null : (activeMode === "remaining" && !paymentPage) ? (
         // Owner-approved 1:1 screenshot restyle — mode="remaining" only (the route
         // this ships on: /dashboard/purchase/purchase-payments). Every other mode
@@ -6482,7 +6484,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                       </div>
                       <div className="space-y-2 mt-2 text-[11px]">
                         <div>
-                          <span className="text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400 block">Advance Payment Summary ({advancePercent}%)</span>
+                          <span className="text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400 block">{translateHeader(currentLanguage, "Advance Payment Summary")} ({advancePercent}%)</span>
                           <div className="space-y-0.5 text-slate-700 dark:text-slate-300 text-[11px]">
                             <div><span className="text-slate-500 dark:text-slate-400">{translateHeader(currentLanguage, "Required:")} </span><span className="font-mono font-bold">USD {requiredAdvanceBC.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {(requiredAdvanceBC * exRate).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
                             <div><span className="text-slate-500 dark:text-slate-400">{translateHeader(currentLanguage, "Paid:")} </span><span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">USD {statTotalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {statTotalPaidLC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>

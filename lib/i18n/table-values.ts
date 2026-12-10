@@ -129,6 +129,9 @@ export const VALUE_TRANSLATIONS: Record<string, Row> = {
   "BAHRAIN": { ur: "بحرین", ar: "البحرين", fa: "بحرین", ps: "بحرین" },
   "GERMANY": { ur: "جرمنی", ar: "ألمانيا", fa: "آلمان", ps: "جرمني" },
   "JAPAN": { ur: "جاپان", ar: "اليابان", fa: "ژاپن", ps: "جاپان" },
+  "NOT SPECIFIED": { ur: "متعین نہیں", ar: "غير محدد", fa: "مشخص نشده", ps: "نه دی ټاکل شوی" },
+  "TRUCK": { ur: "ٹرک", ar: "شاحنة", fa: "کامیون", ps: "لارۍ" },
+  "VIETNAM": { ur: "ویتنام", ar: "فيتنام", fa: "ویتنام", ps: "ویتنام" },
   "LOCAL": { ur: "مقامی", ar: "محلي", fa: "محلی", ps: "سیمه ییز" },
 
   // ── Inventory / stock movement types & statuses ──────────────────────────

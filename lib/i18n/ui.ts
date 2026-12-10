@@ -4363,6 +4363,7 @@ export type UiKey =
   | "setmenu.filter_settings_ph"
   | "iab.title"
   | "iab.auto_dl_ready"
+  | "iab.install_title"
   | "iab.subtitle"
   | "iab.download_now"
   | "iab.ios_title"
@@ -9157,6 +9158,7 @@ export type UiKey =
   | "tdoc.t_purchase_invoice" | "tdoc.t_sales_invoice" | "tdoc.t_tax_invoice" | "tdoc.t_purchase_order"
   | "tdoc.t_bl_receipt" | "tdoc.t_truck_receipt" | "tdoc.t_bilty" | "tdoc.t_loading_slip"
   | "ldoc.invoice" | "ldoc.menu" | "ldoc.help"
+  | "plr.row_actions"
   | "tdoc.sec_contract_goods" | "tdoc.sign_seller" | "tdoc.sign_buyer" | "tdoc.contract_terms"
   | "rvp.company_copy" | "rvp.customer_copy" | "rvp.title_receipt" | "rvp.title_payment" | "rvp.title_expense" | "rvp.title_exchange" | "rvp.receipt_no" | "rvp.date" | "rvp.party_details" | "rvp.paid_to" | "rvp.received_from" | "rvp.account_code" | "rvp.account_title" | "rvp.contact" | "rvp.emirates_id" | "rvp.trade_license" | "rvp.reference" | "rvp.payment_method" | "rvp.cash" | "rvp.cheque" | "rvp.bank_transfer" | "rvp.cheque_no" | "rvp.bank_branch" | "rvp.amount" | "rvp.amount_words" | "rvp.remarks" | "rvp.account_details" | "rvp.side" | "rvp.dr" | "rvp.cr" | "rvp.narration" | "rvp.prepared_by" | "rvp.checked_by" | "rvp.authorized_by" | "rvp.website" | "rvp.print_voucher" | "rvp.save_pdf" | "rvp.close" | "rvp.cut_here"
   | "uae.trn" | "uae.ms" | "uae.address" | "uae.place_of_supply" | "uae.reference_no" | "uae.ship_mode" | "uae.transport" | "uae.import_export" | "uae.import" | "uae.export" | "uae.awb" | "uae.loading_country" | "uae.receiving_country" | "uae.sr" | "uae.product_service" | "uae.hs_code" | "uae.qty" | "uae.rate" | "uae.taxable_value" | "uae.vat_pct" | "uae.vat_amount" | "uae.total_col" | "uae.total_qty" | "uae.terms" | "uae.due_date" | "uae.authorised_signatory" | "uae.summary_taxable" | "uae.add_vat" | "uae.total_tax" | "uae.total_after_tax" | "uae.tagline" | "uae.only" | "uae.local_sale" | "expbill.title" | "expbill.pricing_basis" | "expbill.item_vat_note" | "expbill.other_details" | "expbill.bank_details" | "expbill.beneficiary_name" | "expbill.terms_1" | "expbill.terms_2"
@@ -14971,6 +14973,28 @@ export type UiKey =
   | "sld.transfer_done"
   | "sld.transfer_title"
   | "sld.transfer_help"
+  | "sld.fin_title"
+  | "sld.fin_purchase_value"
+  | "sld.fin_rate"
+  | "sld.fin_final_value"
+  | "sld.fin_advance"
+  | "sld.fin_received"
+  | "sld.fin_remaining"
+  | "sld.fin_remaining_purchase"
+  | "sld.fin_loading_money"
+  | "sld.fin_adv_short"
+  | "sld.fin_rec_short"
+  | "sld.fin_rem_short"
+  | "sld.change_transfer"
+  | "sld.reroute_locked"
+  | "sld.change_in_journal"
+  | "sld.transfer_current"
+  | "sld.journal_note"
+  | "plane.dest_ps_journal"
+  | "sales_loading.received_at_destination"
+  | "sales_loading.in_transit_value"
+  | "sales_loading.payments_received"
+  | "sales_loading.payment_remaining"
   | "sld.own_branch_note"
   | "sld.e_transfer"
   | "sld.e_transfer_fields"
@@ -28689,6 +28713,7 @@ const en: Dict = {
   "ldoc.invoice": "Invoice",
   "ldoc.menu": "Loading Documents",
   "ldoc.help": "Printed for this loading only, with the template chosen in Invoice Templates.",
+  "plr.row_actions": "Loading actions",
   "tdoc.t_proforma_invoice": "Proforma Invoice",
   "tdoc.brand_fallback": "Digital Dock ERP",
   "tdoc.scope_local": "Local",
@@ -34944,6 +34969,7 @@ const en: Dict = {
   "iab.title": "Install Digital Dock ERP Mobile & Desktop App",
 
   "iab.auto_dl_ready": "Automatic Download Ready",
+  "iab.install_title": "Install Damaan Business Group App (DGT ERP)",
 
   "iab.subtitle": "Click below to automatically download the app installer directly into your computer for 1-click desktop access.",
 
@@ -42089,6 +42115,22 @@ const en: Dict = {
   "sj.panel_country_wise_stock": "Country-wise Stock",
   "sj.panel_click_to_filter": "Click to filter",
   "sj.unit_bags": "Bags",
+  "sj.customs_cleared_short": "Cleared",
+  "sj.chip_search": "Search",
+  "sj.chip_from": "From",
+  "sj.chip_to": "To",
+  "sj.active_filters": "Active filters",
+  "sj.clear_all": "Clear all",
+  "sj.src_all_import": "All Purchases (Local & Import)",
+  "sj.src_booking_import": "Purchase Booking (Import)",
+  "sj.all_units": "All Units",
+  "sj.col_invoice_no": "Invoice No.",
+  "sj.col_gross_net": "Gross / Net (Kg)",
+  "sj.progress_title": "Physical Progression & Receipt",
+  "sj.print_source": "Source",
+  "sj.print_printed": "Printed",
+  "sj.unit_box": "Box",
+  "sj.unit_cartons": "Cartons",
   "sj.unit_boxes": "Boxes",
   "sj.no_country_records": "No country records",
   "sj.modal_filter_title": "Filter Stock",
@@ -44652,6 +44694,28 @@ const en: Dict = {
   "sld.transfer_done": "Loading {no} transferred to {dest}",
   "sld.transfer_title": "Transfer loading {no}",
   "sld.transfer_help": "Only this loading's quantity moves on. In Remaining Payment the payment and invoice are made for this quantity only.",
+  "sld.fin_title": "Bill payment position",
+  "sld.fin_purchase_value": "Bill value (purchase currency)",
+  "sld.fin_rate": "Exchange rate",
+  "sld.fin_final_value": "Final bill value",
+  "sld.fin_advance": "Advance paid",
+  "sld.fin_received": "Total received",
+  "sld.fin_remaining": "Remaining to receive",
+  "sld.fin_remaining_purchase": "Remaining (purchase currency)",
+  "sld.fin_loading_money": "Value / Received / Remaining",
+  "sld.fin_adv_short": "Adv.",
+  "sld.fin_rec_short": "Rec.",
+  "sld.fin_rem_short": "Rem.",
+  "sld.change_transfer": "Change transfer",
+  "sld.reroute_locked": "Already recorded in its destination — the transfer can no longer change",
+  "sld.change_in_journal": "Handed over — change it in the P/S General Transfer Journal",
+  "sld.transfer_current": "Now at: {dest}. Nothing has been recorded there yet, so it can be changed.",
+  "sld.journal_note": "The loading goes to the P/S General Transfer Journal with no destination yet. From the journal you then transfer it to Sales Expenses, Remaining Payment or a branch.",
+  "plane.dest_ps_journal": "P/S General Transfer Journal",
+  "sales_loading.received_at_destination": "Received at Destination (goods value)",
+  "sales_loading.in_transit_value": "In Transit (loaded, not received)",
+  "sales_loading.payments_received": "Payments Received (advance + receipts)",
+  "sales_loading.payment_remaining": "Payment Remaining (receivable)",
   "sld.own_branch_note": "The bill's own branch keeps it: {branch}",
   "sld.e_transfer": "Could not transfer the loading.",
   "sld.e_transfer_fields": "Complete the highlighted fields",
@@ -58200,6 +58264,7 @@ const ur: Dict = {
   "ldoc.invoice": "انوائس",
   "ldoc.menu": "لوڈنگ کے کاغذات",
   "ldoc.help": "صرف اسی لوڈنگ کے لیے، Invoice Templates میں چنے گئے ٹیمپلیٹ سے پرنٹ ہوتا ہے۔",
+  "plr.row_actions": "لوڈنگ کے اختیارات",
   "tdoc.t_proforma_invoice": "پروفارما انوائس",
   "tdoc.brand_fallback": "ڈیجیٹل ڈاک ERP",
   "tdoc.scope_local": "مقامی",
@@ -64135,6 +64200,7 @@ const ur: Dict = {
   "iab.title": "ڈیجیٹل ڈاک ERP موبائل اور ڈیسک ٹاپ ایپ انسٹال کریں",
 
   "iab.auto_dl_ready": "خودکار ڈاؤن لوڈ تیار",
+  "iab.install_title": "دامان بزنس گروپ ایپ انسٹال کریں (DGT ERP)",
 
   "iab.subtitle": "1-کلک ڈیسک ٹاپ رسائی کے لیے ایپ انسٹالر براہ راست اپنے کمپیوٹر میں خودکار طور پر ڈاؤن لوڈ کرنے کے لیے نیچے کلک کریں۔",
 
@@ -71498,6 +71564,22 @@ const ur: Dict = {
   "sj.panel_country_wise_stock": "ملک کے لحاظ سے اسٹاک",
   "sj.panel_click_to_filter": "فلٹر کے لیے کلک کریں",
   "sj.unit_bags": "بیگز",
+  "sj.customs_cleared_short": "کلیئر",
+  "sj.chip_search": "تلاش",
+  "sj.chip_from": "سے",
+  "sj.chip_to": "تک",
+  "sj.active_filters": "فعال فلٹرز",
+  "sj.clear_all": "سب صاف کریں",
+  "sj.src_all_import": "تمام خریداری (مقامی و درآمد)",
+  "sj.src_booking_import": "پرچیز بکنگ (درآمد)",
+  "sj.all_units": "تمام یونٹس",
+  "sj.col_invoice_no": "انوائس نمبر",
+  "sj.col_gross_net": "کل / خالص (کلو)",
+  "sj.progress_title": "مال کی پیش رفت اور وصولی",
+  "sj.print_source": "ماخذ",
+  "sj.print_printed": "پرنٹ شدہ",
+  "sj.unit_box": "ڈبہ",
+  "sj.unit_cartons": "کارٹن",
   "sj.unit_boxes": "ڈبے",
   "sj.no_country_records": "ملک کا کوئی ریکارڈ نہیں",
   "sj.modal_filter_title": "اسٹاک فلٹر کریں",
@@ -74276,6 +74358,28 @@ const ur: Dict = {
   "sld.transfer_done": "لوڈنگ {no} کو {dest} میں ٹرانسفر کر دیا گیا",
   "sld.transfer_title": "لوڈنگ {no} ٹرانسفر کریں",
   "sld.transfer_help": "صرف اسی لوڈنگ کی مقدار آگے جاتی ہے۔ ریمیننگ پیمنٹ میں ادائیگی اور انوائس صرف اسی مقدار کی بنتی ہے۔",
+  "sld.fin_title": "بل کی ادائیگی کی صورتحال",
+  "sld.fin_purchase_value": "بل کی مالیت (پرچیز کرنسی)",
+  "sld.fin_rate": "شرحِ تبادلہ",
+  "sld.fin_final_value": "فائنل بل کی مالیت",
+  "sld.fin_advance": "ایڈوانس ادا شدہ",
+  "sld.fin_received": "کل وصول شدہ",
+  "sld.fin_remaining": "وصولی باقی",
+  "sld.fin_remaining_purchase": "باقی (پرچیز کرنسی)",
+  "sld.fin_loading_money": "مالیت / وصول / باقی",
+  "sld.fin_adv_short": "ایڈوانس",
+  "sld.fin_rec_short": "وصول",
+  "sld.fin_rem_short": "باقی",
+  "sld.change_transfer": "ٹرانسفر تبدیل کریں",
+  "sld.reroute_locked": "اس کی منزل میں اندراج ہو چکا ہے — اب ٹرانسفر تبدیل نہیں ہو سکتا",
+  "sld.change_in_journal": "حوالے ہو چکا — اسے P/S جنرل ٹرانسفر جرنل میں تبدیل کریں",
+  "sld.transfer_current": "ابھی یہاں ہے: {dest}۔ وہاں ابھی کوئی اندراج نہیں ہوا، اس لیے تبدیل ہو سکتا ہے۔",
+  "sld.journal_note": "لوڈنگ بغیر منزل کے P/S جنرل ٹرانسفر جرنل میں جائے گی۔ پھر جرنل سے آپ اسے سیلز ایکسپینس، ریمیننگ پیمنٹ یا کسی برانچ میں ٹرانسفر کریں گے۔",
+  "plane.dest_ps_journal": "P/S جنرل ٹرانسفر جرنل",
+  "sales_loading.received_at_destination": "منزل پر وصول (مال کی مالیت)",
+  "sales_loading.in_transit_value": "راستے میں (لوڈ شدہ، وصول نہیں)",
+  "sales_loading.payments_received": "وصول شدہ ادائیگیاں (ایڈوانس + رسیدیں)",
+  "sales_loading.payment_remaining": "باقی ادائیگی (قابلِ وصول)",
   "sld.own_branch_note": "بل کی اپنی برانچ اسے رکھے گی: {branch}",
   "sld.e_transfer": "لوڈنگ ٹرانسفر نہیں ہو سکی۔",
   "sld.e_transfer_fields": "نشان زدہ خانے مکمل کریں",
@@ -87774,6 +87878,7 @@ const ar: Dict = {
   "ldoc.invoice": "فاتورة",
   "ldoc.menu": "مستندات التحميل",
   "ldoc.help": "يُطبع لهذا التحميل فقط، بالقالب المختار في قوالب الفواتير.",
+  "plr.row_actions": "إجراءات التحميل",
   "tdoc.t_proforma_invoice": "فاتورة مبدئية",
   "tdoc.brand_fallback": "ديجيتال دوك ERP",
   "tdoc.scope_local": "محلي",
@@ -93709,6 +93814,7 @@ const ar: Dict = {
   "iab.title": "ثبّت تطبيق ديجيتال دوك ERP للجوال وسطح المكتب",
 
   "iab.auto_dl_ready": "التنزيل التلقائي جاهز",
+  "iab.install_title": "تثبيت تطبيق مجموعة دامان للأعمال (DGT ERP)",
 
   "iab.subtitle": "انقر أدناه لتنزيل مثبّت التطبيق تلقائيًا مباشرةً إلى حاسوبك للوصول بنقرة واحدة من سطح المكتب.",
 
@@ -101123,6 +101229,22 @@ const ar: Dict = {
   "sj.panel_country_wise_stock": "المخزون حسب الدولة",
   "sj.panel_click_to_filter": "انقر للتصفية",
   "sj.unit_bags": "أكياس",
+  "sj.customs_cleared_short": "مُخلَّص",
+  "sj.chip_search": "بحث",
+  "sj.chip_from": "من",
+  "sj.chip_to": "إلى",
+  "sj.active_filters": "المرشحات النشطة",
+  "sj.clear_all": "مسح الكل",
+  "sj.src_all_import": "جميع المشتريات (محلي واستيراد)",
+  "sj.src_booking_import": "حجز الشراء (استيراد)",
+  "sj.all_units": "جميع الوحدات",
+  "sj.col_invoice_no": "رقم الفاتورة",
+  "sj.col_gross_net": "الإجمالي / الصافي (كغ)",
+  "sj.progress_title": "التقدم الفعلي والاستلام",
+  "sj.print_source": "المصدر",
+  "sj.print_printed": "تاريخ الطباعة",
+  "sj.unit_box": "صندوق",
+  "sj.unit_cartons": "كراتين",
   "sj.unit_boxes": "صناديق",
   "sj.no_country_records": "لا توجد سجلات للدول",
   "sj.modal_filter_title": "تصفية المخزون",
@@ -103901,6 +104023,28 @@ const ar: Dict = {
   "sld.transfer_done": "تم تحويل التحميل {no} إلى {dest}",
   "sld.transfer_title": "تحويل التحميل {no}",
   "sld.transfer_help": "تنتقل كمية هذا التحميل فقط. في الدفعة المتبقية يُنشأ الدفع والفاتورة لهذه الكمية فقط.",
+  "sld.fin_title": "وضع دفع الفاتورة",
+  "sld.fin_purchase_value": "قيمة الفاتورة (عملة الشراء)",
+  "sld.fin_rate": "سعر الصرف",
+  "sld.fin_final_value": "القيمة النهائية للفاتورة",
+  "sld.fin_advance": "الدفعة المقدمة المدفوعة",
+  "sld.fin_received": "إجمالي المستلم",
+  "sld.fin_remaining": "المتبقي للتحصيل",
+  "sld.fin_remaining_purchase": "المتبقي (عملة الشراء)",
+  "sld.fin_loading_money": "القيمة / المستلم / المتبقي",
+  "sld.fin_adv_short": "مقدم",
+  "sld.fin_rec_short": "مستلم",
+  "sld.fin_rem_short": "متبقٍ",
+  "sld.change_transfer": "تغيير التحويل",
+  "sld.reroute_locked": "تم التسجيل في وجهته بالفعل — لم يعد بالإمكان تغيير التحويل",
+  "sld.change_in_journal": "تم التسليم — غيّره من دفتر التحويل العام P/S",
+  "sld.transfer_current": "موجود حالياً في: {dest}. لم يُسجَّل شيء هناك بعد، لذا يمكن تغييره.",
+  "sld.journal_note": "ينتقل التحميل إلى دفتر التحويل العام P/S بدون وجهة بعد. ومن الدفتر تحوّله إلى مصروفات المبيعات أو الدفعة المتبقية أو فرع.",
+  "plane.dest_ps_journal": "دفتر التحويل العام P/S",
+  "sales_loading.received_at_destination": "المستلم في الوجهة (قيمة البضاعة)",
+  "sales_loading.in_transit_value": "قيد النقل (محمّل، غير مستلم)",
+  "sales_loading.payments_received": "المدفوعات المستلمة (مقدم + إيصالات)",
+  "sales_loading.payment_remaining": "المدفوعات المتبقية (مستحقة القبض)",
   "sld.own_branch_note": "يحتفظ به فرع الفاتورة نفسه: {branch}",
   "sld.e_transfer": "تعذّر تحويل التحميل.",
   "sld.e_transfer_fields": "أكمل الحقول المحدّدة",
@@ -117398,6 +117542,7 @@ const fa: Dict = {
   "ldoc.invoice": "فاکتور",
   "ldoc.menu": "اسناد بارگیری",
   "ldoc.help": "فقط برای همین بارگیری، با قالبی که در قالب‌های فاکتور انتخاب شده چاپ می‌شود.",
+  "plr.row_actions": "عملیات بارگیری",
   "tdoc.t_proforma_invoice": "پیش‌فاکتور",
   "tdoc.brand_fallback": "دیجیتال داک ERP",
   "tdoc.scope_local": "محلی",
@@ -123333,6 +123478,7 @@ const fa: Dict = {
   "iab.title": "برنامه موبایل و دسکتاپ دیجیتال داک ERP را نصب کنید",
 
   "iab.auto_dl_ready": "دانلود خودکار آماده",
+  "iab.install_title": "نصب برنامه گروه تجاری دامان (DGT ERP)",
 
   "iab.subtitle": "برای دانلود خودکار نصب‌کننده برنامه مستقیماً در رایانه خود جهت دسترسی یک‌کلیکی از دسکتاپ، پایین را کلیک کنید.",
 
@@ -130747,6 +130893,22 @@ const fa: Dict = {
   "sj.panel_country_wise_stock": "موجودی به تفکیک کشور",
   "sj.panel_click_to_filter": "برای فیلتر کلیک کنید",
   "sj.unit_bags": "کیسه‌ها",
+  "sj.customs_cleared_short": "ترخیص شد",
+  "sj.chip_search": "جستجو",
+  "sj.chip_from": "از",
+  "sj.chip_to": "تا",
+  "sj.active_filters": "فیلترهای فعال",
+  "sj.clear_all": "پاک کردن همه",
+  "sj.src_all_import": "همه خریدها (محلی و وارداتی)",
+  "sj.src_booking_import": "رزرو خرید (واردات)",
+  "sj.all_units": "همه واحدها",
+  "sj.col_invoice_no": "شماره فاکتور",
+  "sj.col_gross_net": "ناخالص / خالص (کیلو)",
+  "sj.progress_title": "پیشرفت فیزیکی و دریافت",
+  "sj.print_source": "منبع",
+  "sj.print_printed": "چاپ‌شده",
+  "sj.unit_box": "جعبه",
+  "sj.unit_cartons": "کارتن‌ها",
   "sj.unit_boxes": "جعبه‌ها",
   "sj.no_country_records": "رکوردی برای کشورها وجود ندارد",
   "sj.modal_filter_title": "فیلتر موجودی",
@@ -133525,6 +133687,28 @@ const fa: Dict = {
   "sld.transfer_done": "بارگیری {no} به {dest} منتقل شد",
   "sld.transfer_title": "انتقال بارگیری {no}",
   "sld.transfer_help": "فقط مقدار همین بارگیری منتقل می‌شود. در پرداخت باقی‌مانده، پرداخت و فاکتور فقط برای همین مقدار صادر می‌شود.",
+  "sld.fin_title": "وضعیت پرداخت بل",
+  "sld.fin_purchase_value": "ارزش بل (ارز خرید)",
+  "sld.fin_rate": "نرخ تبادله",
+  "sld.fin_final_value": "ارزش نهایی بل",
+  "sld.fin_advance": "پیش‌پرداخت پرداخت‌شده",
+  "sld.fin_received": "مجموع دریافتی",
+  "sld.fin_remaining": "باقی‌مانده برای دریافت",
+  "sld.fin_remaining_purchase": "باقی‌مانده (ارز خرید)",
+  "sld.fin_loading_money": "ارزش / دریافتی / باقی‌مانده",
+  "sld.fin_adv_short": "پیش",
+  "sld.fin_rec_short": "دریافت",
+  "sld.fin_rem_short": "باقی",
+  "sld.change_transfer": "تغییر انتقال",
+  "sld.reroute_locked": "در مقصد آن ثبت شده است — انتقال دیگر قابل تغییر نیست",
+  "sld.change_in_journal": "تحویل داده شد — آن را در دفتر انتقال عمومی P/S تغییر دهید",
+  "sld.transfer_current": "اکنون در: {dest}. هنوز چیزی آنجا ثبت نشده، پس قابل تغییر است.",
+  "sld.journal_note": "بارگیری بدون مقصد به دفتر انتقال عمومی P/S می‌رود. سپس از دفتر آن را به هزینه‌های فروش، پرداخت باقی‌مانده یا یک شعبه منتقل می‌کنید.",
+  "plane.dest_ps_journal": "دفتر انتقال عمومی P/S",
+  "sales_loading.received_at_destination": "دریافت‌شده در مقصد (ارزش کالا)",
+  "sales_loading.in_transit_value": "در راه (بارگیری‌شده، دریافت‌نشده)",
+  "sales_loading.payments_received": "پرداخت‌های دریافتی (پیش‌پرداخت + رسیدها)",
+  "sales_loading.payment_remaining": "پرداخت باقی‌مانده (دریافتنی)",
   "sld.own_branch_note": "شعبه خود صورتحساب آن را نگه می‌دارد: {branch}",
   "sld.e_transfer": "انتقال بارگیری انجام نشد.",
   "sld.e_transfer_fields": "فیلدهای مشخص‌شده را کامل کنید",
@@ -147020,6 +147204,7 @@ const ps: Dict = {
   "ldoc.invoice": "بل",
   "ldoc.menu": "د بارولو اسناد",
   "ldoc.help": "یوازې د همدې بارولو لپاره، په Invoice Templates کې د ټاکل شوي ټیمپلیټ سره چاپیږي.",
+  "plr.row_actions": "د بارولو کړنې",
   "tdoc.t_proforma_invoice": "پروفارما انوائس",
   "tdoc.brand_fallback": "ډیجیټل ډاک ERP",
   "tdoc.scope_local": "محلي",
@@ -152953,6 +153138,7 @@ const ps: Dict = {
   "iab.title": "د ډیجیټل ډاک ERP موبایل او ډیسک ټاپ اپلیکیشن نصب کړئ",
 
   "iab.auto_dl_ready": "اتومات ډاونلوډ چمتو",
+  "iab.install_title": "د دامان سوداګریز ګروپ اپ نصب کړئ (DGT ERP)",
 
   "iab.subtitle": "د 1-کلیک ډیسک ټاپ لاسرسي لپاره د اپ انسټالر مستقیم ستاسو کمپیوټر ته د اتومات ډاونلوډ لپاره لاندې کلیک وکړئ.",
 
@@ -160376,6 +160562,22 @@ const ps: Dict = {
   "sj.panel_country_wise_stock": "د هېواد له مخې ذخیره",
   "sj.panel_click_to_filter": "د فلټر لپاره کلیک وکړئ",
   "sj.unit_bags": "کڅوړې",
+  "sj.customs_cleared_short": "تصفیه شوی",
+  "sj.chip_search": "لټون",
+  "sj.chip_from": "له",
+  "sj.chip_to": "تر",
+  "sj.active_filters": "فعال فلټرونه",
+  "sj.clear_all": "ټول پاک کړئ",
+  "sj.src_all_import": "ټول پېرودونه (سیمه ییز او وارداتي)",
+  "sj.src_booking_import": "د پېر بکنګ (واردات)",
+  "sj.all_units": "ټول واحدونه",
+  "sj.col_invoice_no": "د بل شمېره",
+  "sj.col_gross_net": "ناخالص / خالص (کیلو)",
+  "sj.progress_title": "فزیکي پرمختګ او ترلاسه",
+  "sj.print_source": "سرچینه",
+  "sj.print_printed": "چاپ شوی",
+  "sj.unit_box": "بکس",
+  "sj.unit_cartons": "کارتنونه",
   "sj.unit_boxes": "بکسونه",
   "sj.no_country_records": "د هېوادونو هیڅ ریکارډ نشته",
   "sj.modal_filter_title": "ذخیره فلټر کړئ",
@@ -163156,6 +163358,28 @@ const ps: Dict = {
   "sld.transfer_done": "بار {no} {dest} ته ولېږدول شو",
   "sld.transfer_title": "د بار {no} لېږد",
   "sld.transfer_help": "یوازې د همدې بار مقدار مخکې ځي. په پاتې تادیه کې تادیه او بل یوازې د همدې مقدار لپاره جوړېږي.",
+  "sld.fin_title": "د بل د تادیې حالت",
+  "sld.fin_purchase_value": "د بل ارزښت (د پېر اسعار)",
+  "sld.fin_rate": "د تبادلې نرخ",
+  "sld.fin_final_value": "د بل وروستی ارزښت",
+  "sld.fin_advance": "ورکړل شوې مخکینۍ تادیه",
+  "sld.fin_received": "ټول ترلاسه شوي",
+  "sld.fin_remaining": "د ترلاسه کولو پاتې",
+  "sld.fin_remaining_purchase": "پاتې (د پېر اسعار)",
+  "sld.fin_loading_money": "ارزښت / ترلاسه / پاتې",
+  "sld.fin_adv_short": "مخکینۍ",
+  "sld.fin_rec_short": "ترلاسه",
+  "sld.fin_rem_short": "پاتې",
+  "sld.change_transfer": "لېږد بدل کړئ",
+  "sld.reroute_locked": "په خپل منزل کې ثبت شوی — لېږد نور نه بدلېږي",
+  "sld.change_in_journal": "سپارل شوی — د P/S عمومي لېږد ژورنال کې یې بدل کړئ",
+  "sld.transfer_current": "اوس په: {dest} کې دی. تر اوسه هلته څه نه دي ثبت شوي، نو بدلېدای شي.",
+  "sld.journal_note": "بار پرته له منزل څخه د P/S عمومي لېږد ژورنال ته ځي. بیا یې له ژورنال څخه د پلور لګښتونو، پاتې تادیې یا یوې څانګې ته لېږدئ.",
+  "plane.dest_ps_journal": "د P/S عمومي لېږد ژورنال",
+  "sales_loading.received_at_destination": "په منزل کې ترلاسه (د مال ارزښت)",
+  "sales_loading.in_transit_value": "په لار کې (بار شوی، نه دی ترلاسه)",
+  "sales_loading.payments_received": "ترلاسه شوې تادیې (مخکینۍ + رسیدونه)",
+  "sales_loading.payment_remaining": "پاتې تادیه (د ترلاسه وړ)",
   "sld.own_branch_note": "د بل خپله څانګه یې ساتي: {branch}",
   "sld.e_transfer": "بار ونه لېږدول شو.",
   "sld.e_transfer_fields": "نښه شوې خانې بشپړې کړئ",

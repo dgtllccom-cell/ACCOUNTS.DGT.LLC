@@ -11,6 +11,9 @@ import { localizeJoinedNames, localizeRecordNames } from "@/lib/i18n/localize-re
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { documentScope, invoiceVerification, paymentEligibility } from "@/lib/sales/loading-sql";
 import { canManageSalesLoading } from "@/lib/sales/loading-permissions";
+import { canViewSalesFx } from "@/lib/sales/fx-visibility";
+import { orderLoadingFinance } from "@/lib/sales/loading-finance";
+import { readTransferReceiptSummaries } from "@/lib/sales/transfer-receipt-summary";
 import { laneStatesForSalesLoadingRecords } from "@/lib/services/purchase-lane-service";
 import { SALES_LOADING_MAX_RECORDS, SALES_LOADING_PAGE_SIZE, type LoadingRegisterLocation } from "@/lib/sales/loading-pagination";
 import { createSalesLoadingSchema, loadingDestinationIssues, loadingPartiesSchema, loadingReadiness, LoadingValidationError, planSalesLoading, receivingSchema, salesLoadingSource, toLoadingOrder, type LoadingRecord, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
@@ -36,6 +39,7 @@ export async function GET(req: NextRequest) {
     authorizeApiScope(session, { resource: "sales", action: "read" });
     const scope = sessionSqlScope(session);
     const viewFinancials = !!(session.isSuperAdmin || session.canViewFinancials);
+    const viewFx = viewFinancials && canViewSalesFx(session);
     // The session can have distinct assignments for read vs update. Dry-authorize the
     // update on a copy, then project row-level write capabilities without widening read scope.
     let writer = hasRolePermission(session, "sales", "update") ? structuredClone(session) : null;
@@ -64,6 +68,7 @@ export async function GET(req: NextRequest) {
         select o.id, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_created_at,
           o.sales_order_no, o.sales_contract_no, o.order_date::text as order_date, o.customer_name,
           o.form_data, o.order_total, o.total_goods_original, o.total_goods_usd, o.paid_amount, o.currency_code, o.ledger_posting_status, o.country_id, o.country_branch_id, o.city_branch_id,
+          o.exchange_rate, to_jsonb(o)->>'original_currency_code' as original_currency_code,
           c.name as country_name, m.name as main_branch_name, coalesce(b.name, b.city_name) as city_branch_name,
           ${invoiceVerification(sql)} as invoice_finalized
         from public.sales_orders o
@@ -103,7 +108,16 @@ export async function GET(req: NextRequest) {
         { idField: "country_branch_id", nameField: "main_branch_name", table: "country_branches" },
         { idField: "city_branch_id", nameField: "city_branch_name", table: "city_branches" },
       ]);
-      const orders = localized.map(row => ({ ...toLoadingOrder(row, viewFinancials), readiness: loadingReadiness(row), canLoad: Boolean(writer && recordInSessionScope(writer, row)) }));
+      // Read-only money picture (owner 09-Dec-2026): bill value, advance/received and remaining beside the quantities.
+      // Exchange rates and the original currency only for viewers allowed to see FX (Branch Admin: final currency only).
+      const receipts = viewFinancials
+        ? await readTransferReceiptSummaries(sql as never, rows.map(r => ({ id: String(r.id), form_data: r.form_data }))).catch(() => new Map<string, { advance: unknown; received: unknown }>())
+        : new Map<string, { advance: unknown; received: unknown }>();
+      const orders = localized.map(row => ({
+        ...toLoadingOrder(row, viewFinancials),
+        finance: orderLoadingFinance({ ...row, transferReceiptSummary: receipts.get(String(row.id)) }, { viewFinancials, viewFx }),
+        readiness: loadingReadiness(row), canLoad: Boolean(writer && recordInSessionScope(writer, row)),
+      }));
       const orderIds = orders.map(o => o.id);
       const records = orderIds.length ? await sql<LoadingRecord[]>`
         select id, entry_no, sales_order_id, sales_booking_no, container_number, container_type,

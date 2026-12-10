@@ -24,6 +24,8 @@ type Props = {
   onLoadMore: () => void;
   onToggleContact: () => void;
   showContact: boolean;
+  /** Phones show one panel at a time: this returns from the chat to the conversation list. */
+  onBack?: () => void;
 };
 
 function getContactLabel(detail: ConversationDetail, unknown: string, unknownContact: string): string {
@@ -52,6 +54,7 @@ export function ChatPanel({
   onSend,
   onLoadMore,
   onToggleContact,
+  onBack,
   showContact
 }: Props) {
   const lang = useActiveLanguage();
@@ -67,9 +70,20 @@ export function ChatPanel({
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Chat header */}
-      <div className="flex items-center justify-between border-b border-border/50 bg-card/80 px-4 py-3 backdrop-blur-sm">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#25D366]/15 text-[#25D366] font-bold text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-card/80 px-3 py-3 sm:px-4 backdrop-blur-sm">
+        <div className="flex min-w-0 items-center gap-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
+              title={tt("wa.back_inbox", "Back to Inbox")}
+              aria-label={tt("wa.back_inbox", "Back to Inbox")}
+            >
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+            </button>
+          )}
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366]/15 text-[#25D366] font-bold text-sm">
             {contactLabel[0]?.toUpperCase() ?? "?"}
           </div>
           <div>

@@ -7,6 +7,7 @@ import { authorizeApiScope, recordInSessionScope } from "@/lib/api/scope-middlew
 import { assertBusinessCityBranch } from "@/lib/api/branch-scope-guard";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { readLocalPurchaseWarehouseStages } from "@/lib/purchases/local-purchase-warehouse-status";
 import { deriveLocalPurchasePostingState } from "@/lib/services/local-purchase-posting-state";
 import { z } from "zod";
 import { t } from "@/lib/i18n/ui";
@@ -236,10 +237,10 @@ export async function GET(request: NextRequest) {
           order by lp.created_at desc;
         `;
       }
-      return rows
-        .filter(matchesScope)
-        .filter((row: any) => !params.status || String(row.status || "").toLowerCase() === params.status)
-        .map((row: any) => {
+      const scopedRows = rows.filter(matchesScope)
+        .filter((row: any) => !params.status || String(row.status || "").toLowerCase() === params.status);
+      const warehouseStages = await readLocalPurchaseWarehouseStages(sql, scopedRows.map((row) => row.id));
+      return scopedRows.map((row: any) => {
           const postingState = deriveLocalPurchasePostingState(row);
           const finalCost = Math.max(0, Number(row.final_cost ?? row.purchase_cost ?? 0) || 0);
           const postedPaid = Math.max(0, Number(row.posted_paid_amount ?? 0) || 0);
@@ -288,8 +289,11 @@ export async function GET(request: NextRequest) {
             (!isUuidStr(rawCrRef) && rawCrRef ? String(rawCrRef).trim() : null) ||
             "CR-101";
 
+          const wh = warehouseStages.get(row.id);
           return {
             ...row,
+            warehouse_transfer_status: wh ? wh.state : row.warehouse_transfer_status,
+            warehouse_transferred_at: wh ? wh.completed_at : row.warehouse_transferred_at,
             purchase_account_name: purchaseAccountName,
             purchase_account_code: purchaseAccountCode,
             sales_account_name: salesAccountName,

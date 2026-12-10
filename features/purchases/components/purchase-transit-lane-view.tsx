@@ -29,6 +29,9 @@ import {
   ClipboardList,
   Clock,
   ExternalLink,
+  Eye,
+  MoreVertical,
+  Printer,
   FileBarChart,
   FileSpreadsheet,
   Globe,
@@ -72,11 +75,37 @@ import {
 import { Th } from "@/components/ui/translated-th";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SimpleModal } from "@/components/ui/simple-modal";
+import { printStore } from "@/lib/store/print-store";
+import { escapeHtml } from "@/lib/reports/erp-report-template-builder";
 import { LanePaymentPreview } from "./lane-payment-preview";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
+import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
 type Row = Record<string, any>;
 type Detail = { load: Row; events: Row[]; expenses: Row[]; canAct: boolean };
+type WarehouseTransferRow = {
+  id: string; purchase_id: string | null; transfer_no: string; bill_no: string | null; lot_ref: string;
+  goods_name: string; unit_name: string; quantity: string | number; source_warehouse: string | null;
+  destination_warehouse: string | null; status: string; vehicle_no: string | null;
+  created_at: string; completed_at: string | null; in_transit_qty: string | number;
+  inbound_pending?: boolean; can_receive?: boolean; receiving_warehouse_id?: string | null; dispatch_date?: string | null;
+};
+const WAREHOUSE_LOG_LABEL: Record<string, string> = {
+  en: "Warehouse Transfer History", ur: "گودام ٹرانسفر ہسٹری", ar: "سجل تحويلات المستودع",
+  fa: "سابقه انتقال انبار", ps: "د ګودام د لېږد تاریخچه",
+};
+
+const writeWarehouseReceipt: WarehouseWrite = async (method, url, body) => {
+  if (method !== "POST") return { ok: false, data: {}, error: "" };
+  try {
+    await apiPost(url, body);
+    return { ok: true, data: {}, error: "" };
+  } catch (error) {
+    return { ok: false, data: {}, error: error instanceof Error ? error.message : String(error) };
+  }
+};
 /** The bill's payment option and amounts as the existing payment calculations give them (read-only). */
 type PayInfo = { condition: string; advancePercent: number; currency: string; billTotal: number; totalPaid: number | null; outstanding: number | null; loadingValues: Record<string, number> };
 /** One payment lookup per bill: Purchase Booking by order no., the other types by their own bill no. */
@@ -84,6 +113,7 @@ const payKey = (r: Row): string => (r.purchase_ref_no ? `${r.source_type === "pu
 const money2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Purchase rows: total / paid / balance come with the row from the server (the Transfer payment rule); the payment option too. */
 function rowPay(r: Row, fetched?: PayInfo): PayInfo | undefined {
+  if (r.payment_details_visible === false) return undefined;
   const condition = String(r.payment_condition ?? fetched?.condition ?? "");
   const advancePercent = Number(r.payment_advance_percent) || fetched?.advancePercent || 0;
   if (r.pay_total != null) {
@@ -106,6 +136,8 @@ function PayLines({ p, sourceId, T, lang }: { p?: PayInfo; sourceId?: string; T:
     </div>
   );
 }
+
+const journalAction = "flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60";
 
 const STATUS_TONE: Record<string, string> = {
   loaded: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
@@ -153,6 +185,8 @@ export function PurchaseTransitLaneView({
   const isBranchUser = !isSuperAdmin && !isCountryAdmin;
 
   const [rows, setRows] = useState<Row[]>([]);
+  const [warehouseTransfers, setWarehouseTransfers] = useState<WarehouseTransferRow[]>([]);
+  const [receipt, setReceipt] = useState<{ action: WarehouseHistoryAction; bill: string } | null>(null);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [laneStock, setLaneStock] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -178,6 +212,7 @@ export function PurchaseTransitLaneView({
     for (const r of rows) {
       // purchase rows already carry total / paid / balance from the server (the Transfer payment rule)
       if (r.source_type !== "sales_booking" && r.source_type !== "local_sales") continue;
+      if (r.payment_details_visible === false) continue;
       const k = payKey(r);
       if (!k || urls.has(k)) continue;
       urls.set(k, `/api/erp/purchases/lane/${encodeURIComponent(r.id)}/payment-preview?lang=${s.lang}`);
@@ -220,6 +255,16 @@ export function PurchaseTransitLaneView({
     };
   }, [rows]);
 
+  const [openActionId, setOpenActionId] = useState<string | null>(null);
+  const [billExpenseTarget, setBillExpenseTarget] = useState<Row | null>(null);
+  const [billExpenseBusy, setBillExpenseBusy] = useState(false);
+  const [billExpenseError, setBillExpenseError] = useState<string | null>(null);
+  const generalExpensesLabel = s.tGlobal("bexp.tab_general_expenses", "General Expenses");
+  const billExpensesLabel = s.tGlobal("nav.bill_expenses", "Bill Expenses");
+  const transferBillExpensesLabel = `${T("transfer_to", "Transfer to")} ${billExpensesLabel}`;
+  const unknownExpenseDestinationLabel = `${T("transfer_to", "Transfer to")}: ${s.tGlobal("common.unknown", "Unknown")}`;
+
+
   // Deep links from other modules: ?po=<id>&laneIds=a,b&action=transfer&focus=<id>
   const [deep] = useState(() => {
     if (typeof window === "undefined")
@@ -246,14 +291,16 @@ export function PurchaseTransitLaneView({
       if (sourceType) qs.set("sourceType", sourceType);
       if (deep.po) qs.set("purchaseOrderId", deep.po);
       if (deep.sourceId) qs.set("sourceId", deep.sourceId);
-      const d = await apiGet<{ rows: Row[]; summary: Record<string, number>; laneStockQty: number }>(
+      const d = await apiGet<{ rows: Row[]; summary: Record<string, number>; laneStockQty: number; warehouseTransfers?: WarehouseTransferRow[] }>(
         `/api/erp/purchases/lane?${qs.toString()}`
       );
       setRows(d.rows ?? []);
+      setWarehouseTransfers(d.warehouseTransfers ?? []);
       setSummary(d.summary ?? {});
       setLaneStock(d.laneStockQty ?? 0);
       setSelected(new Set());
     } catch (e) {
+      setWarehouseTransfers([]);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
@@ -355,6 +402,44 @@ export function PurchaseTransitLaneView({
       {na && <option value="next">{na.label}</option>}
       <option value="details">{T("act_details", "Details")}</option>
     </select>;
+
+  function printLaneRow(r: Row, destinationLabel?: string) {
+    const title = `${T("col_bill_no", "Bill No. / Ref")} · ${r.purchase_ref_no || r.loading_record_no || "—"}`;
+    const day = r.loading_date || r.created_at;
+    const lines = [
+      [T("col_truck_no", "Truck No."), r.truck_number || r.container_number],
+      [T("col_loading_date", "Loading Date"), day ? String(day).slice(0, 10) : ""],
+      [T("col_qty", "Loaded Qty"), [r.loaded_quantity, r.unit].filter(v => v != null).join(" ")],
+      [T("col_weights", "Gross / Net (KG)"), [r.gross_weight ?? "—", r.net_weight ?? "—"].join(" / ")],
+      [T("col_route", "Route"), [r.origin_text, r.destination_text].filter(Boolean).join(" → ")],
+      [T("col_location", "Location / Assigned"), r.current_location || ownerLabel(r, T)],
+      [T("col_expense_status", "Expense Status"), destinationLabel || T("st_pending", "Pending")],
+    ];
+    printStore.openPrint(`<!doctype html><html lang="${s.lang}" dir="${s.dir}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+      body{font:14px system-ui;color:#0f172a;padding:24px} h1{font-size:20px} table{width:100%;border-collapse:collapse} th,td{border:1px solid #cbd5e1;padding:10px;text-align:start;overflow-wrap:anywhere} th{background:#f1f5f9;width:36%}
+      </style></head><body><h1>${escapeHtml(title)}</h1><table><tbody>${lines.map(([label,value]) =>
+      `<tr><th scope="row">${escapeHtml(label)}</th><td><bdi>${escapeHtml(value ?? "—")}</bdi></td></tr>`).join("")}</tbody></table></body></html>`, title, { lang: s.lang });
+  }
+
+  async function confirmBillExpenseRouting() {
+    if (!billExpenseTarget || billExpenseBusy) return;
+    setBillExpenseBusy(true);
+    setBillExpenseError(null);
+    try {
+      const result = await apiPost<{ billExpenseId: string }>("/api/erp/purchases/lane", {
+        action: "route_bill_expenses", laneId: billExpenseTarget.id,
+      });
+      if (!result.billExpenseId) throw new Error(unknownExpenseDestinationLabel);
+      setBillExpenseTarget(null);
+      setRoutedUrl(`/dashboard/bill-cost-profit/bill/${encodeURIComponent(result.billExpenseId)}`);
+      setNotice(`${T("done_transferred", "Transferred")} · ${billExpensesLabel}`);
+      await load();
+    } catch (e) {
+      setBillExpenseError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBillExpenseBusy(false);
+    }
+  }
 
   const billTypeLabel = (st: string) => {
     switch (st) {
@@ -576,6 +661,48 @@ export function PurchaseTransitLaneView({
           </div>; })}
         </div>}
 
+        {!loading && warehouseTransfers.length > 0 && (
+          <details open className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900" data-testid="lane-linked-warehouse-transfers">
+            <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold">{WAREHOUSE_LOG_LABEL[lang ?? "en"] ?? WAREHOUSE_LOG_LABEL.en} ({warehouseTransfers.length})</summary>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+              {warehouseTransfers.map((r) => (
+                <li key={r.id} className="grid grid-cols-1 gap-1 p-2 text-xs sm:grid-cols-4">
+                  {r.purchase_id ? (
+                    <Link className="inline-flex min-h-11 flex-wrap items-center gap-1 font-mono font-bold text-blue-700 dark:text-blue-300" href={`/dashboard/purchase/local-purchase/${r.purchase_id}/goods-transfer`}>
+                      <bdi>{r.bill_no ?? "—"}</bdi> · <bdi>{r.transfer_no}</bdi>
+                    </Link>
+                  ) : (
+                    <div className="inline-flex min-h-11 flex-wrap items-center gap-1 font-mono font-bold">
+                      <bdi>{r.bill_no ?? "—"}</bdi> · <bdi>{r.transfer_no}</bdi>
+                    </div>
+                  )}
+                  <div className="self-center"><bdi>{r.lot_ref}</bdi> · <bdi>{r.goods_name}</bdi><br /><bdi>{Number(r.quantity).toLocaleString(lang)} {r.unit_name}</bdi></div>
+                  <div className="self-center"><bdi>{r.source_warehouse ?? "—"}</bdi> → <bdi>{r.destination_warehouse ?? "—"}</bdi><br /><bdi>{r.vehicle_no ?? "—"}</bdi></div>
+                  <div className="self-center">
+                    <bdi>{r.inbound_pending ? s.tGlobal("pjb.cnf_not_received", "Not received yet")
+                      : r.status === "received" ? stLabel("arrived") : stLabel(r.status)}</bdi>
+                    {Number(r.in_transit_qty) > 0 && <bdi> · {Number(r.in_transit_qty).toLocaleString(lang)} {r.unit_name} · {stLabel("in_transit")}</bdi>}
+                    <br /><bdi>{(r.completed_at ?? r.created_at).slice(0, 10)}</bdi>
+                    {r.can_receive === true && r.receiving_warehouse_id && <div>
+                      <WarehouseHistoryMenu s={s} canReceive={true} canReverse={false} transfer={{
+                        id: r.id, transfer_no: r.transfer_no, qty: r.quantity, purpose: "dgt_warehouse", status: r.status,
+                        dest_warehouse_id: r.receiving_warehouse_id, dest_warehouse_name: r.destination_warehouse,
+                        transport: { dispatchDate: r.dispatch_date },
+                      }} onOpen={(action) => setReceipt({ action, bill: r.bill_no ?? "" })} />
+                    </div>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {receipt && <WarehouseHistoryDialog
+          s={s} action={receipt.action} voucherNo={receipt.bill} write={writeWarehouseReceipt}
+          close={() => setReceipt(null)} onDone={async (message) => {
+            setReceipt(null);
+            setNotice(message);
+            await load();
+          }} />}
         {/* Content Body */}
         {loading ? (
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -631,7 +758,7 @@ export function PurchaseTransitLaneView({
                       : isRemaining
                       ? "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300"
                       : "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300";
-                    const payLabel = isPaid
+                    const payLabel = r.payment_details_visible === false ? "—" : isPaid
                       ? T("st_paid", "Paid")
                       : isCredit
                       ? T("st_credit", "Credit")
@@ -639,7 +766,12 @@ export function PurchaseTransitLaneView({
                       ? T("st_remaining", "Remaining")
                       : T("st_pending", "Pending");
 
-                    const isTransferredExp = r.expense_status === "transferred" || r.transfer_destination === "general_purchase_expenses" || r.transfer_destination === "general_sales_expenses";
+                    const expenseDestination = r.expense_transfer_destination === "bill_expenses" ? "bill_expenses"
+                      : r.expense_transfer_destination === "general_expenses" || ["general_purchase_expenses", "general_sales_expenses"].includes(r.transfer_destination)
+                        ? "general_expenses" : null;
+                    const isTransferredExp = r.expense_status === "transferred" || expenseDestination !== null;
+                    const expenseDestinationLabel = expenseDestination === "bill_expenses" ? billExpensesLabel
+                      : expenseDestination === "general_expenses" ? generalExpensesLabel : isTransferredExp ? unknownExpenseDestinationLabel : undefined;
                     return (
                       <tr
                         key={r.id}
@@ -766,23 +898,38 @@ export function PurchaseTransitLaneView({
 
                         {/* Actions */}
                         <td data-label={HL("col_action", "Action")} className="p-2.5 text-end">
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setTransferTargetLoads([r])}
-                              className={`${btnCls} bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm`}
-                              data-testid="transfer-general-expenses"
-                            >
-                              <ArrowRightLeft className="h-3 w-3" />
-                              {T("act_transfer_to_general_expenses", "Transfer to General Expenses")}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openDetail(r.id)}
-                              className={`${btnCls} border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300`}
-                            >
-                              {T("act_view", "View")}
-                            </button>
+                          <div className="flex flex-col items-end gap-1">
+                            <Popover open={openActionId === r.id} onOpenChange={(open) => setOpenActionId(open ? r.id : null)}>
+                              <PopoverTrigger asChild>
+                                <button type="button" aria-label={`${s.tGlobal("common.actions", "Actions")}: ${r.purchase_ref_no || r.loading_record_no || r.id}`}
+                                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                                  <MoreVertical aria-hidden="true" className="h-4 w-4" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent align="end" collisionPadding={8} dir={s.dir} aria-label={s.tGlobal("common.actions", "Actions")}
+                                className="w-64 max-w-[calc(100vw-1rem)] p-1.5">
+                                <p className="px-3 py-1 text-[11px] text-slate-500"><bdi>{r.purchase_ref_no || r.loading_record_no || "—"}</bdi></p>
+                                <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); void openDetail(r.id); }}>
+                                  <Eye aria-hidden="true" className="h-4 w-4 shrink-0" /> {T("act_view", "View")}
+                                </button>
+                                <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); printLaneRow(r, expenseDestinationLabel); }}>
+                                  <Printer aria-hidden="true" className="h-4 w-4 shrink-0" /> {s.tGlobal("common.print", "Print")}
+                                </button>
+                                <div className="my-1 border-t dark:border-slate-800" />
+                                <button type="button" className={journalAction} disabled={isTransferredExp || busy}
+                                  onClick={() => { setOpenActionId(null); setTransferTargetLoads([r]); }}
+                                  data-testid="transfer-general-expenses">
+                                  {expenseDestination === "general_expenses" ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600" /> : <ArrowRightLeft aria-hidden="true" className="h-4 w-4 shrink-0" />}
+                                  {T("act_transfer_to_general_expenses", "Transfer to General Expenses")}
+                                </button>
+                                <button type="button" className={journalAction} disabled={isTransferredExp || busy || billExpenseBusy || (!isSuperAdmin && !session?.canViewFinancials)}
+                                  onClick={() => { setOpenActionId(null); setBillExpenseError(null); setBillExpenseTarget(r); }}>
+                                  {expenseDestination === "bill_expenses" ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600" /> : <Receipt aria-hidden="true" className="h-4 w-4 shrink-0" />}
+                                  {transferBillExpensesLabel}
+                                </button>
+                              </PopoverContent>
+                            </Popover>
+                            {expenseDestinationLabel && <span className="max-w-32 text-[10px] text-slate-600 dark:text-slate-300">{expenseDestinationLabel}</span>}
                           </div>
                         </td>
                       </tr>
@@ -865,6 +1012,16 @@ export function PurchaseTransitLaneView({
           </>
         )}
       </div>
+
+      {billExpenseTarget && <SimpleModal title={transferBillExpensesLabel}
+        onClose={() => { if (!billExpenseBusy) setBillExpenseTarget(null); }}>
+        <div dir={s.dir} className="space-y-3">
+          <p><bdi>{billExpenseTarget.purchase_ref_no || billExpenseTarget.loading_record_no || "—"}</bdi></p>
+          {billExpenseError && <p role="alert" className="text-sm text-rose-700">{billExpenseError}</p>}
+          <button type="button" disabled={billExpenseBusy} className={`${btnCls} min-h-11 bg-indigo-600 text-white`}
+            onClick={() => void confirmBillExpenseRouting()}>{s.tGlobal("common.confirm", "Confirm")}</button>
+        </div>
+      </SimpleModal>}
 
       {/* Center-Screen Responsive Transfer Confirmation Popup */}
       {transferTargetLoads && (
