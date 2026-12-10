@@ -160,13 +160,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         resource: "purchases", action: "update",
         countryId: p.country_id, countryBranchId: p.country_branch_id, cityBranchId: p.city_branch_id ?? null,
       });
-      if ("warehouseIntent" in body && body.warehouseIntent === "correction") {
+      // Moving goods that were already transferred (dispatch or correction) needs approval permission and a reason.
+      if ("warehouseIntent" in body && body.warehouseIntent) {
         authorizeApiScope(session, {
           resource: "approvals", action: "approve",
           countryId: p.country_id, countryBranchId: p.country_branch_id, cityBranchId: p.city_branch_id ?? null,
         });
         if (!body.notes || body.notes.length < 3) {
-          throw new ApiClientError("Enter a correction reason.", { status: 400, code: "REASON_REQUIRED" });
+          throw new ApiClientError("Enter the reason for transferring these goods again.", { status: 400, code: "REASON_REQUIRED" });
         }
       }
       return sql.begin(async (tx) => {

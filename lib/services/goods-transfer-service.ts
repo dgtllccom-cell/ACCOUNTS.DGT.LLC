@@ -605,6 +605,25 @@ export async function createTransfer(tx: Tx, input: TransferInput) {
   } else if (purpose === "hold" && input.flow === "shortage") {
     movementType = "shortage";
   } else if (purpose === "hold") {
+    // "Hold" moves nothing, so without this check the same goods could be recorded again and again.
+    if (src.warehouseId) {
+      throw conflict("This stock has already been transferred to a warehouse. It cannot be recorded as a transfer again.", "ALREADY_TRANSFERRED");
+    }
+    const [bill] = await tx`
+      select jsonb_array_length(coalesce(to_jsonb(p) -> 'loading_details' -> 'entries', '[]'::jsonb)) as loadings
+      from public.local_purchases p where p.id = ${lot.local_purchase_id}::uuid`;
+    if (Number(bill?.loadings ?? 0) > 0) {
+      throw conflict("These goods have already been transferred to Loading. The same entry cannot be transferred again.", "ALREADY_TRANSFERRED");
+    }
+    const [held] = await tx`
+      select coalesce(sum(qty), 0)::float8 as qty from public.goods_transfers
+      where lot_id = ${lot.id}::uuid and purpose = 'hold' and transport->>'flow' is null
+        and status not in ('cancelled', 'returned') and source_warehouse_id is null
+        and coalesce(source_location_label, '') = ${src.label ?? ""} and coalesce(source_rack_bin, '') = ${src.rack ?? ""}`;
+    const here = await findRow(tx, lot.id, src);
+    if (q4(Number(held?.qty ?? 0) + qty) > q4(Number(here?.qty ?? 0))) {
+      throw conflict("These goods are already recorded as held at this location. The same entry cannot be transferred again.", "ALREADY_TRANSFERRED");
+    }
     movementType = "hold";
     destPlace = { ...src };
   } else if (purpose === "own_warehouse") {
