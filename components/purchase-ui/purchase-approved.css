@@ -88,6 +88,8 @@ button.dgt-pa-country:hover{background:#fff;border-color:#8ae0b0;box-shadow:0 1p
 /* ── responsive ────────────────────────────────────────────────────────── */
 @media(max-width:1250px){.dgt-pa-toolbar{gap:6px}.dgt-pa-search{width:190px}.dgt-pa-kp-name{font-size:11px}}
 @media(max-width:950px){.dgt-pa-cards{grid-template-columns:1fr}.dgt-pa-toolbar{width:100%}.dgt-pa-search{flex:1 1 180px;width:auto}}
+/* Tablet / small laptop: the three summary cards were squeezed into one row and clipped their tables; let them wrap instead. */
+@media(min-width:951px) and (max-width:1399.98px){.dgt-pa-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}}
 @media(max-width:520px){.dgt-pa-titles{flex:1 1 150px}.dgt-pa-kps{grid-template-columns:1fr;padding:10px 14px}.dgt-pa-kp{border-inline-end:0;border-bottom:1px solid #f4deb4;padding:10px 4px}.dgt-pa-kp:last-child{border-bottom:0}.dgt-pa-kp-name,.dgt-pa-kp-value{margin-bottom:6px}.dgt-pa-titles h1{font-size:19px}.dgt-pa-title-icon{width:46px;height:46px}.dgt-pa-title-icon svg{width:24px;height:24px}.dgt-pa-ctrl{height:40px}.dgt-pa-pop-panel{inset-inline-end:auto;inset-inline-start:0}}
 
 /* ── dark mode (app uses the `.dark` class) ─────────────────────────────── */

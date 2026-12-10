@@ -55,6 +55,7 @@ import { isUserManager } from "@/lib/permissions/user-management-scope";
 import { PreferencesControls } from "@/components/layout/preferences-controls";
 import { ErpPageActions } from "@/components/layout/erp-page-actions";
 import { TableCardViewController, TOPBAR_VIEW_SLOT_ID } from "@/components/layout/table-card-view-controller";
+import { FitToScreenGuard } from "@/components/layout/fit-to-screen-guard";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { fetchBranding, brandingName } from "@/lib/branding/client";
 import { ActiveRecordProvider } from "@/lib/support/active-record-context";
@@ -499,7 +500,7 @@ export function DashboardFrame({
     <div className="min-h-screen bg-background text-foreground flex">
       {/* Desktop Persistent Sidebar (Collapsible via << Collapse Menu or Menu button) */}
       {!sidebarCollapsed && (
-        <aside className="hidden lg:flex h-screen w-[275px] shrink-0 border-e border-slate-200/80 bg-white sticky top-0 z-30 flex-col shadow-xs">
+        <aside className="hidden lg:flex h-screen w-[max(275px,18.34rem)] shrink-0 border-e border-slate-200/80 bg-white sticky top-0 z-30 flex-col shadow-xs">
           <DigitalDockPremiumSidebar
             roles={roles ?? null}
             permissions={permissions ?? null}
@@ -747,6 +748,7 @@ export function DashboardFrame({
         <main data-erp-content className="w-full min-w-0 flex-1 overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-6 bg-background">
           <ErpPageActions />
           <Suspense fallback={null}><TableCardViewController /></Suspense>
+          <FitToScreenGuard />
           <DashboardContentGate
             pathname={pathname}
             permissions={permissions}
@@ -771,13 +773,13 @@ export function DashboardFrame({
                   type="button"
                   onClick={() => setMobileOpen((prev) => !prev)}
                   className={cn(
-                    "flex min-h-11 min-w-12 flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors",
+                    "flex min-h-11 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors",
                     item.active ? "text-blue-600 dark:text-blue-400" : "text-muted-foreground hover:text-foreground"
                   )}
                   aria-label={item.label}
                 >
-                  <Icon className="h-5 w-5" />
-                  <span>{item.label}</span>
+                  <Icon className="h-5 w-5 shrink-0" />
+                  <span className="max-w-full truncate px-0.5">{item.label}</span>
                 </button>
               );
             }
@@ -786,12 +788,13 @@ export function DashboardFrame({
                 key={item.key}
                 href={item.href as never}
                 className={cn(
-                  "flex min-h-11 min-w-12 flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors",
+                  "flex min-h-11 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors",
                   item.active ? "text-blue-600 dark:text-blue-400" : "text-muted-foreground hover:text-foreground"
                 )}
+                title={item.label}
               >
-                <Icon className="h-5 w-5" />
-                <span>{item.label}</span>
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="max-w-full truncate px-0.5">{item.label}</span>
               </Link>
             );
           })}

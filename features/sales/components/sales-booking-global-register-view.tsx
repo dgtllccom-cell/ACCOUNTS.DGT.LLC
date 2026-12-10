@@ -338,11 +338,12 @@ export function SalesBookingGlobalRegisterView({
       const paid = Number(r.paid_amount || 0);
       const rem = r.remaining_amount != null ? Number(r.remaining_amount) : Math.max(0, amt - paid);
 
+      const balCur = String(r.balanceCurrency || cur).toUpperCase();
       salesByCur[cur] = (salesByCur[cur] || 0) + amt;
-      paidByCur[cur] = (paidByCur[cur] || 0) + paid;
-      remainingByCur[cur] = (remainingByCur[cur] || 0) + rem;
+      paidByCur[balCur] = (paidByCur[balCur] || 0) + paid;
+      remainingByCur[balCur] = (remainingByCur[balCur] || 0) + rem;
 
-      if (isRowTransferred(r) || (amt > 0 && paid >= amt - 0.05)) {
+      if (isRowTransferred(r) || (paid > 0.05 && rem <= 0.05)) {
         completed++;
       } else if (paid > 0.05) {
         partial++;
@@ -541,7 +542,7 @@ export function SalesBookingGlobalRegisterView({
       },
       kpis: [
         { label: tr("Total Bills"), value: rows.length, color: "blue" },
-        ...totalsByCurrency(rows).map((t) => ({ label: `${tr("Total Sales")} (${t.currency})`, value: t.amount, color: "emerald" as const })),
+        ...totalsByCurrency(rows).filter((t) => t.bills > 0).map((t) => ({ label: `${tr("Total Sales")} (${t.currency})`, value: t.amount, color: "emerald" as const })),
       ],
       filters: [
         ...(searchQuery.trim() ? [{ label: tr("Search Query"), value: searchQuery.trim() }] : []),

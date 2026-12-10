@@ -255,7 +255,8 @@
 
 @media screen and (max-width: 639.98px) {
   /* ================= phones: one field per row, like the template's phone frame ================= */
-  [data-erp-content] { padding: 0.625rem 0.625rem calc(6rem + env(safe-area-inset-bottom)) !important; }
+  /* 0.75rem = the frame's own p-3: full-bleed page wrappers (-m-3 / -mx-3) end exactly at the screen edge instead of 2px past it */
+  [data-erp-content] { padding: 0.75rem 0.75rem calc(6rem + env(safe-area-inset-bottom)) !important; }
   [data-erp-content] .grid:is(.grid-cols-2, .grid-cols-3, .grid-cols-4, .grid-cols-5, .grid-cols-6, .grid-cols-8, .grid-cols-12):has(input, select, textarea) { grid-template-columns: minmax(0, 1fr) !important; }
   [data-erp-content] .grid:is(.grid-cols-2, .grid-cols-3, .grid-cols-4, .grid-cols-5, .grid-cols-6, .grid-cols-8, .grid-cols-12):has(input, select, textarea) > * { grid-column: 1 / -1 !important; }
   /* rows of fields wrap instead of overflowing */

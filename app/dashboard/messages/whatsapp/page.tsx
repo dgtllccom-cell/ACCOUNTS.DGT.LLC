@@ -23,7 +23,7 @@ export default async function WhatsAppInboxPage() {
     // Cancel the horizontal + bottom page padding so the inbox fills the width,
     // but keep the top gap so the 3-panel layout never collides with the page
     // actions / breadcrumb bar rendered above it.
-    <div className="-mx-4 -mb-4 md:-mx-6 md:-mb-6">
+    <div className="-mx-3 -mb-3 sm:-mx-4 sm:-mb-4 lg:-mx-6 lg:-mb-6">
       <WhatsAppInbox session={session} />
     </div>
   );

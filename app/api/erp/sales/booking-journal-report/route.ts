@@ -127,6 +127,8 @@ function normalizeOrder(row: any, useCountryMaster = false) {
     totalSalesAmount: salesAmount,
     currency: salesCur,
     finalCurrency: finalCur,
+    // paid_amount / remaining_amount are stored in the order's accounting currency, not the sales currency.
+    balanceCurrency: String(row.currency_code || finalCur).toUpperCase(),
     exchange_rate: Number(row.exchange_rate ?? form.exchangeRate ?? 1),
     status: row.sales_status ?? "Draft",
     ...(row.ledger_posting_status !== undefined ? { ledger_posting_status: row.ledger_posting_status } : {}),
