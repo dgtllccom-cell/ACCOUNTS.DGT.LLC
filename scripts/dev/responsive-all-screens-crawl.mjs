@@ -107,6 +107,8 @@ async function crawl(ctx, lang, route) {
     await p.setViewportSize({ width: WIDTHS[0], height: 900 });
     await p.goto(`${BASE}/${route}`, { waitUntil: "domcontentloaded", timeout: 120000 });
     await p.waitForFunction(() => !document.querySelector(".animate-spin") && document.body.innerText.length > 150, null, { timeout: 45000 }).catch(() => {});
+    // the shared frame scripts (card view, fit-to-screen guard) must have hydrated before anything is measured
+    await p.waitForFunction(() => document.querySelector("main[data-erp-content][data-view-mode]"), null, { timeout: 30000 }).catch(() => {});
     await p.waitForTimeout(1200);
     const finalPath = new URL(p.url()).pathname;
     const boundary = await p.evaluate(() => /Something went wrong|Application error|This page could not be found/i.test(document.body.innerText));
