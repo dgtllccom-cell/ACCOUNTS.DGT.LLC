@@ -37,7 +37,7 @@ const labels = {
   correct: ["Wrong Warehouse Correction", "غلط گودام کی تصحیح", "تصحيح المستودع الخطأ", "اصلاح انبار اشتباه", "د ناسم ګودام سمون"],
   allocation: ["Initial Warehouse Allocation", "گودام میں پہلی بار اندراج", "التخصيص الأولي للمستودع", "تخصیص اولیه انبار", "ګودام ته لومړنی تخصیص"],
   cancel: ["Cancel", "منسوخ کریں", "إلغاء", "لغو", "لغوه"],
-  approval: ["An authorized approver must make this correction.", "یہ تصحیح مجاز منظوری دینے والا ہی کر سکتا ہے۔", "لا يمكن تنفيذ هذا التصحيح إلا من جهة مخوّلة.", "این اصلاح فقط توسط تأییدکننده مجاز انجام می‌شود.", "دا سمون یوازې واکمن تأییدوونکی کولای شي."],
+  approval: ["These goods were already transferred. Only an authorized approver can transfer them again.", "یہ مال پہلے ہی ٹرانسفر ہو چکا ہے۔ دوبارہ ٹرانسفر صرف مجاز منظوری دینے والا کر سکتا ہے۔", "سبق نقل هذه البضاعة. لا يمكن نقلها مرة أخرى إلا من جهة مخوّلة بالموافقة.", "این کالا قبلاً منتقل شده است. انتقال دوباره فقط توسط تأییدکننده مجاز ممکن است.", "دا مال مخکې لېږدول شوی دی. بیا لېږد یوازې واکمن تأییدوونکی کولای شي."],
   correctionUnavailable: ["No single confirmed incoming transfer matches this entire available placement. Reconcile this lot before correcting it.", "اس پوری دستیاب مقدار سے ایک بھی تصدیق شدہ وصولی مطابقت نہیں رکھتی۔ تصحیح سے پہلے لاٹ کی پڑتال کریں۔", "لا يطابق أي نقل وارد مؤكّد إجمالي الكمية المتاحة هنا. سوِّ الدفعة قبل التصحيح.", "هیچ دریافت تأییدشده‌ای با کل موجودی این محل مطابقت ندارد. پیش از اصلاح، بچ را تطبیق دهید.", "له دې ټول موجود مقدار سره هېڅ یو تایید شوی راتلونکی لېږد برابر نه دی. له سمون مخکې دا لاټ پرتله کړئ."],
   qty: ["Quantity to transfer", "منتقل کرنے کی مقدار", "الكمية المطلوب نقلها", "مقدار انتقال", "د لېږد مقدار"],
   vehicle: ["Truck or container number", "ٹرک یا کنٹینر نمبر", "رقم الشاحنة أو الحاوية", "شماره کامیون یا کانتینر", "د لارۍ یا کانتینر شمېره"],
@@ -251,7 +251,7 @@ export function WarehouseTransferPanel({ s, data, purchaseId, voucherNo, openAdv
         <button type="button" className={secondary} onClick={() => setOperation(null)}>{t(s, "cancel")}</button>
         <button type="button" className={secondary} disabled={!canCorrect || !correctionEligible(source, previous)}
           onClick={() => setOperation("correct")}>{t(s, "correct")}</button>
-        <button type="button" className={primary} disabled={!canOperate} onClick={() => setOperation("dispatch")}>{t(s, "dispatch")}</button>
+        <button type="button" className={primary} disabled={!canOperate || !canCorrect} onClick={() => setOperation("dispatch")}>{t(s, "dispatch")}</button>
       </div>
     </Dialog>}
     {source && operation && operation !== "warning" && <WarehouseTransferForm
@@ -293,7 +293,8 @@ function WarehouseTransferForm({ s, source, warehouse, previous, canCorrect, war
   const q = correction ? Number(previous?.qty) : Number(qty);
   const valid = !stale && allowed.some(w => w.id === dest) && Number.isFinite(q) && q > 0 && q <= Number(source.row.qty)
     && (!dispatch || (!!vehicle.trim() && !!driver.trim() && !!phone.trim() && !!date && !!details.trim()))
-    && (!correction || (canCorrect && notes.trim().length >= 3 && correctionEligible(source, previous)));
+    && (!(dispatch || correction) || (canCorrect && notes.trim().length >= 3))
+    && (!correction || correctionEligible(source, previous));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!valid || lock.current) return;
@@ -358,8 +359,8 @@ function WarehouseTransferForm({ s, source, warehouse, previous, canCorrect, war
           <label className={field}><span>{t(s, "dispatchDate")}</span><input required type="date" className={control} value={date} onChange={e => setDate(e.target.value)} /></label>
           <label className={`${field} sm:col-span-2`}><span>{t(s, "details")}</span><textarea required maxLength={500} className={control} value={details} onChange={e => setDetails(e.target.value)} /></label>
         </>}
-        <label className={`${field} sm:col-span-2`}><span>{t(s, correction ? "reason" : "notes")}</span>
-          <textarea required={correction} minLength={correction ? 3 : undefined} maxLength={500} className={control}
+        <label className={`${field} sm:col-span-2`}><span>{t(s, dispatch || correction ? "reason" : "notes")}</span>
+          <textarea required={dispatch || correction} minLength={dispatch || correction ? 3 : undefined} maxLength={500} className={control}
             value={notes} onChange={e => setNotes(e.target.value)} />
         </label>
       </fieldset>

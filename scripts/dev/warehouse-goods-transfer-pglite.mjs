@@ -106,11 +106,19 @@ const state = async (mirrors, transit, expectedAvailable = 2500 - transit) => {
 };
 const input={lotId:lot,userId:actor,authorizeWarehouse};
 const initial={...input,purpose:'own_warehouse',qty:2500,idempotencyKey:'initialize-one',source:{label:'Purchase location'},dest:{warehouseId:whA}};
+// One entry is recorded once: a second "hold" of the same goods is refused.
+const hold={...input,purpose:'hold',qty:2500,idempotencyKey:'hold-first',source:{label:'Purchase location'}};
+await db.exec(`ALTER TABLE local_purchases ADD COLUMN loading_details jsonb; UPDATE local_purchases SET loading_details='{"entries":[{"id":"L1"}]}'`);
+await assert.rejects(tx(t=>s.createTransfer(t,{...hold,idempotencyKey:'hold-after-loading'})),e=>e.code==='ALREADY_TRANSFERRED');
+await db.exec('UPDATE local_purchases SET loading_details=null');
+await tx(t=>s.createTransfer(t,hold));
+await assert.rejects(tx(t=>s.createTransfer(t,{...hold,idempotencyKey:'hold-second'})),e=>e.code==='ALREADY_TRANSFERRED');
 const alloc=await tx(t=>s.createTransfer(t,initial));
 await state([2500,0,0],0);
 assert.equal((await tx(t=>s.createTransfer(t,initial))).replayed,true);
 await assert.rejects(tx(t=>s.createTransfer(t,{...initial,dest:{warehouseId:whB}})),e=>e.code==='TRANSFER_KEY_CONFLICT');
 await assert.rejects(tx(t=>s.createTransfer(t,{...initial,idempotencyKey:'legacy-second',source:{warehouseId:whA},dest:{warehouseId:whB}})),e=>e.code==='ALREADY_TRANSFERRED');
+await assert.rejects(tx(t=>s.createTransfer(t,{...hold,idempotencyKey:'hold-in-warehouse',source:{warehouseId:whA}})),e=>e.code==='ALREADY_TRANSFERRED');
 const sourceSnapshot = async (wh) => {
   const [position] = (await db.query("SELECT id,qty FROM lot_stock WHERE warehouse_id=$1 AND state='available'",[wh])).rows;
   return { warehouseId: wh, stockRowId: position.id, expectedQty: Number(position.qty) };
