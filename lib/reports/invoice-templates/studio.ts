@@ -42,6 +42,18 @@ export function renderStudioInvoice(input: TradeDocumentInput, flags: InvoiceTem
   const topBox = `<div class="topbox"><div class="tl">${party(d.seller)}${party(d.buyer)}${party(d.notify)}</div><div class="tr">${kv(refs)}</div></div>`;
   const loadBox = d.transportRows.length ? `<div class="loadbox"><div class="lt">${esc(tt("tdoc.sec_transport", "Shipment Details"))}</div><div class="lg">${kv(d.transportRows)}</div></div>` : "";
 
+  // Exchange rate and final amount (in the local currency) per line — only from the bill's own frozen rate, never invented.
+  const rate = Number(input.exchangeRate);
+  const local = input.functionalCurrency && String(input.functionalCurrency).toUpperCase() !== String(input.currency || "").toUpperCase() ? String(input.functionalCurrency).toUpperCase() : "";
+  const ai = d.goodsColumns.findIndex((c) => c.key === "amount");
+  if (d.showPrices && local && rate > 0 && ai >= 0 && input.goods.length === d.goodsRows.length) {
+    const fmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    d.goodsColumns = [...d.goodsColumns, { key: "fx", label: tt("tdoc.col_exchange_rate", "Exchange Rate"), align: "r" }, { key: "final", label: `${tt("tdoc.col_final_amount", "Final Amount")} (${local})`, align: "r" }];
+    let sum = 0;
+    d.goodsRows = d.goodsRows.map((row, i) => { const f = Number(input.goods[i].amount || 0) * rate; sum += f; return [...row, rate.toFixed(4), fmt(f)]; });
+    d.totalsRowCells = [...d.totalsRowCells, "", fmt(sum)];
+  }
+
   const goodsHead = d.goodsColumns.map((c) => `<th class="a-${c.align}">${esc(c.label)}</th>`).join("");
   const goodsBody = d.goodsRows.length
     ? d.goodsRows.map((row, ri) => `<tr><td class="a-c">${ri + 1}</td>${row.map((v, i) => `<td class="a-${d.goodsColumns[i].align}">${i === 0 ? `<b>${esc(v)}</b>` : esc(v)}</td>`).join("")}</tr>`).join("")
