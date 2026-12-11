@@ -15509,6 +15509,8 @@ export type UiKey =
   | "tdoc.sec_transport"
   | "tdoc.declaration"
   | "tdoc.declaration_text"
+  | "tdoc.col_exchange_rate"
+  | "tdoc.col_final_amount"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -45353,6 +45355,8 @@ const en: Dict = {
   "tdoc.sec_transport": "Shipment Details",
   "tdoc.declaration": "Declaration",
   "tdoc.declaration_text": "We declare that this document shows the actual particulars of the goods described and that all particulars are true and correct.",
+  "tdoc.col_exchange_rate": "Exchange Rate",
+  "tdoc.col_final_amount": "Final Amount",
 };
 
 const ur: Dict = {
@@ -75163,6 +75167,8 @@ const ur: Dict = {
   "tdoc.sec_transport": "شپمنٹ کی تفصیلات",
   "tdoc.declaration": "اقرار نامہ",
   "tdoc.declaration_text": "ہم اقرار کرتے ہیں کہ اس دستاویز میں درج مال کی تفصیلات اصل ہیں اور تمام تفصیلات سچی اور درست ہیں۔",
+  "tdoc.col_exchange_rate": "شرحِ تبادلہ",
+  "tdoc.col_final_amount": "حتمی رقم",
 };
 
 const ar: Dict = {
@@ -104974,6 +104980,8 @@ const ar: Dict = {
   "tdoc.sec_transport": "تفاصيل الشحنة",
   "tdoc.declaration": "إقرار",
   "tdoc.declaration_text": "نقر بأن هذه الوثيقة تبين التفاصيل الفعلية للبضائع الموصوفة وأن جميع التفاصيل صحيحة ودقيقة.",
+  "tdoc.col_exchange_rate": "سعر الصرف",
+  "tdoc.col_final_amount": "المبلغ النهائي",
 };
 
 const fa: Dict = {
@@ -134784,6 +134792,8 @@ const fa: Dict = {
   "tdoc.sec_transport": "جزئیات محموله",
   "tdoc.declaration": "اظهارنامه",
   "tdoc.declaration_text": "اظهار می‌داریم که این سند مشخصات واقعی کالاهای شرح‌داده‌شده را نشان می‌دهد و تمام مشخصات صحیح و دقیق است.",
+  "tdoc.col_exchange_rate": "نرخ تبدیل",
+  "tdoc.col_final_amount": "مبلغ نهایی",
 };
 
 const ps: Dict = {
@@ -164601,6 +164611,8 @@ const ps: Dict = {
   "tdoc.sec_transport": "د بار توضیحات",
   "tdoc.declaration": "اعلان",
   "tdoc.declaration_text": "موږ اعلانوو چې دا سند د بیان شویو توکو اصلي توضیحات ښیي او ټول توضیحات رښتیني او سم دي.",
+  "tdoc.col_exchange_rate": "د تبادلې نرخ",
+  "tdoc.col_final_amount": "وروستی مبلغ",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
