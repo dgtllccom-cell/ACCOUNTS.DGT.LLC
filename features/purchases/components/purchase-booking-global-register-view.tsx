@@ -101,6 +101,7 @@ export function PurchaseBookingGlobalRegisterView({
   const [usdRates, setUsdRates] = useState<Record<string, number>>({});
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [fullBillRow, setFullBillRow] = useState<any | null>(null);
+  const [invoiceTpl, setInvoiceTpl] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
 
   // UI Menus & Popups
@@ -1348,6 +1349,20 @@ export function PurchaseBookingGlobalRegisterView({
                                 <span>{tr("View Details")}</span>
                               </button>
 
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setInvoiceTpl(true);
+                                  setSelectedRow(r);
+                                  setDrawerOpen(true);
+                                  close();
+                                }}
+                                className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer"
+                              >
+                                <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>{t(lang as any, "invtpl.menu_item" as any, "Invoice Template")}</span>
+                              </button>
+
                               {/* 2. View Full Bill */}
                               <button
                                 type="button"
@@ -1592,7 +1607,8 @@ export function PurchaseBookingGlobalRegisterView({
       {selectedRow && drawerOpen && (
         <InvoiceDocumentView
           isOpen={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
+          onClose={() => { setDrawerOpen(false); setInvoiceTpl(false); }}
+          initialTemplateId={invoiceTpl ? "studio" : null}
           title={`${tr("Purchase Booking Order")} — ${selectedRow.purchaseBookingOrderNumber || selectedRow.purchase_order_no || ""}`}
           source="purchase_order"
           record={selectedInvoiceRecord}

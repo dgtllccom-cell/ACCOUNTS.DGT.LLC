@@ -14,6 +14,7 @@ import { renderCompactInvoice } from "./compact";
 import { renderPremiumInvoice } from "./premium";
 import { renderTaxInvoice } from "./tax-invoice";
 import { renderDamaanA4Invoice } from "./damaan-a4";
+import { renderStudioInvoice } from "./studio";
 import { renderProformaGridInvoice, renderRuledTaxInvoice, renderDamaanClassicInvoice } from "./classic-forms";
 import type { TradeDocType } from "@/lib/reports/trade-documents/types";
 
@@ -220,6 +221,23 @@ export const INVOICE_TEMPLATES: InvoiceTemplateDefinition[] = [
       "#9a3412",
     ),
     render: renderDamaanClassicInvoice,
+  },
+  {
+    id: "studio",
+    nameKey: "invtpl.template_studio",
+    nameFallback: "DGT Studio",
+    descKey: "invtpl.desc_studio",
+    descFallback: "Swoosh header, brand title bar, parties and references in one box, shipment strip, totals with amount in words, declaration with QR and stamp",
+    supports: "all",
+    thumbnail: mini(
+      `<path d="M70 0h50v22q-30-2-50-22z" fill="$A"/><circle cx="18" cy="14" r="7" fill="$A"/>
+       <rect x="8" y="26" width="104" height="12" rx="2" fill="$A"/>
+       <rect x="8" y="42" width="104" height="28" fill="#e8f0fb" stroke="#cbd5e1"/><line x1="64" y1="42" x2="64" y2="70" stroke="#cbd5e1"/>
+       <rect x="8" y="74" width="104" height="9" fill="$A"/><rect x="8" y="85" width="104" height="7" fill="none" stroke="#cbd5e1"/>
+       <rect x="62" y="98" width="50" height="14" fill="none" stroke="$A"/>`,
+      "#0b3fa8",
+    ),
+    render: renderStudioInvoice,
   },
 ];
 

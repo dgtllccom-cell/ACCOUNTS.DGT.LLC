@@ -15502,6 +15502,10 @@ export type UiKey =
   | "cdp.contact_mobile"
   | "cdp.contact_whatsapp"
   | "cdp.contact_email"
+  | "invtpl.template_studio"
+  | "invtpl.desc_studio"
+  | "invtpl.menu_item"
+  | "invtpl.picker_label"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -45339,6 +45343,10 @@ const en: Dict = {
   "cdp.contact_mobile": "Mobile",
   "cdp.contact_whatsapp": "WhatsApp",
   "cdp.contact_email": "Email",
+  "invtpl.template_studio": "DGT Studio",
+  "invtpl.desc_studio": "Swoosh header, brand title bar, parties and references in one box, shipment strip, totals with amount in words, declaration with QR and stamp",
+  "invtpl.menu_item": "Invoice Template",
+  "invtpl.picker_label": "Invoice Template",
 };
 
 const ur: Dict = {
@@ -75142,6 +75150,10 @@ const ur: Dict = {
   "cdp.contact_mobile": "موبائل",
   "cdp.contact_whatsapp": "واٹس ایپ",
   "cdp.contact_email": "ای میل",
+  "invtpl.template_studio": "ڈی جی ٹی اسٹوڈیو",
+  "invtpl.desc_studio": "لہراتا ہیڈر، برانڈ ٹائٹل بار، پارٹیاں اور حوالے ایک خانے میں، شپمنٹ پٹی، رقم الفاظ کے ساتھ ٹوٹل، QR اور مہر کے ساتھ اعلان",
+  "invtpl.menu_item": "انوائس ٹیمپلیٹ",
+  "invtpl.picker_label": "انوائس ٹیمپلیٹ",
 };
 
 const ar: Dict = {
@@ -104946,6 +104958,10 @@ const ar: Dict = {
   "cdp.contact_mobile": "الجوال",
   "cdp.contact_whatsapp": "واتساب",
   "cdp.contact_email": "البريد الإلكتروني",
+  "invtpl.template_studio": "دي جي تي ستوديو",
+  "invtpl.desc_studio": "رأس منحني، شريط عنوان بلون الشركة، الأطراف والمراجع في إطار واحد، شريط الشحن، الإجمالي مع المبلغ كتابةً، إقرار مع رمز QR وختم",
+  "invtpl.menu_item": "قالب الفاتورة",
+  "invtpl.picker_label": "قالب الفاتورة",
 };
 
 const fa: Dict = {
@@ -134749,6 +134765,10 @@ const fa: Dict = {
   "cdp.contact_mobile": "موبایل",
   "cdp.contact_whatsapp": "واتس‌اپ",
   "cdp.contact_email": "ایمیل",
+  "invtpl.template_studio": "دی جی تی استودیو",
+  "invtpl.desc_studio": "سربرگ خمیده، نوار عنوان برند، طرف‌ها و مراجع در یک کادر، نوار حمل، جمع کل با مبلغ به حروف، اظهارنامه با QR و مهر",
+  "invtpl.menu_item": "الگوی فاکتور",
+  "invtpl.picker_label": "الگوی فاکتور",
 };
 
 const ps: Dict = {
@@ -164559,6 +164579,10 @@ const ps: Dict = {
   "cdp.contact_mobile": "موبایل",
   "cdp.contact_whatsapp": "واټس اپ",
   "cdp.contact_email": "بریښنالیک",
+  "invtpl.template_studio": "ډي جي ټي سټوډیو",
+  "invtpl.desc_studio": "منحني سرلیک، د برانډ سرلیک پټه، ګوندونه او حوالې په یو چوکاټ کې، د بار پټه، مجموعه د مبلغ په الفاظو سره، اعلان د QR او مهر سره",
+  "invtpl.menu_item": "د بل ټیمپلیټ",
+  "invtpl.picker_label": "د بل ټیمپلیټ",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
