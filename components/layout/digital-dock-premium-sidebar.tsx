@@ -255,8 +255,8 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Final Payment"), href: "/dashboard/journal/purchase-order-payment/final?source=local", icon: CheckCircle2 },
         ],
       },
-      { label: nt("Office Expenses Bill"), href: "/dashboard/roznamcha/expenses-bill", icon: FileSpreadsheet, tone: "red" },
-      { label: nt("Other Expenses Bill"), href: "/dashboard/clearing-agent/other-expenses", icon: Receipt, tone: "red" },
+      { label: nt("Office Expenses Bill"), href: "/dashboard/roznamcha/expenses-bill", icon: FileSpreadsheet },
+      { label: nt("Other Expenses Bill"), href: "/dashboard/clearing-agent/other-expenses", icon: Receipt },
       { label: nt("Daily Exchange Rate"), href: "/dashboard/reports/exchange-rate", icon: RefreshCw, upgraded: true },
       { label: nt("Money Changer (Currency Exchange)"), href: "/dashboard/roznamcha/money-exchange", icon: ArrowRightLeft },
     ],
@@ -296,7 +296,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Transport Payment Booking"), href: "/dashboard/purchase/transport-payment", icon: Receipt },
           { label: nt("Loading Booking"), href: "/dashboard/purchase/purchase-loading-records", icon: Truck, upgraded: true },
           { label: nt("Confirmed Booking"), href: "/dashboard/purchase/purchase-confirm", icon: CheckCircle2, upgraded: true },
-          { label: nt("Confirm Purchase"), href: "/dashboard/purchase/confirm-purchase", icon: CheckCircle2, isNew: true },
+          { label: nt("Confirm Purchase"), href: "/dashboard/purchase/confirm-purchase", icon: CheckCircle2 },
           { label: nt("Invoice Templates"), href: "/dashboard/purchase/purchase-order?templates=1", icon: FileSpreadsheet },
         ],
       },
@@ -304,7 +304,6 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         key: "sub-local-purchase",
         label: nt("Local Purchase"),
         icon: ShoppingCart,
-        tone: "red", // In-progress review: restore default when the Local Purchase checks are cleared.
         children: [
           { label: nt("Local Purchase Bills"), href: "/dashboard/purchase/local-purchase", icon: ShoppingCart },
           { label: nt("Local Purchase Payment Transfer"), href: "/dashboard/purchase/local-purchase-transfer-payment", icon: ArrowRightLeft, upgraded: true },
@@ -382,11 +381,11 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     label: nt("Stock"),
     icon: Boxes,
     children: [
-      { label: nt("P/S Journal (Purchase & Sales)"), href: "/dashboard/stock/ps-journal", icon: ArrowRightLeft, redNew: true },
+      { label: nt("P/S Journal (Purchase & Sales)"), href: "/dashboard/stock/ps-journal", icon: ArrowRightLeft },
       { label: nt("Journal Booking Stock"), href: "/dashboard/purchase/journal-booking-stock", icon: Boxes },
       { label: nt("Purchase General Stock"), href: "/dashboard/purchase/stock/journal", icon: Package },
-      { label: nt("Warehouse Stock Register"), href: "/dashboard/stock/warehouse-register", icon: Warehouse, redNew: true },
-      { label: nt("Warehouse Account Register"), href: "/dashboard/stock/warehouse-account-register", icon: Warehouse, redNew: true },
+      { label: nt("Warehouse Stock Register"), href: "/dashboard/stock/warehouse-register", icon: Warehouse },
+      { label: nt("Warehouse Account Register"), href: "/dashboard/stock/warehouse-account-register", icon: Warehouse },
     ],
   },
   {
@@ -757,21 +756,9 @@ function hasUpgraded(item: SidebarMenuItem | SidebarSubItem | SidebarDeepChild):
   return false;
 }
 
-function UpgradedMark({ lang, dotOnly = false }: { lang?: string; dotOnly?: boolean }) {
-  // Group-level green dots are removed on purpose (owner request): no dot for "contains upgraded pages".
-  if (dotOnly) {
-    return null;
-  }
-
-  return (
-    <span
-      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/60 shadow-xs ms-auto shrink-0"
-      title={nt("New ERP Page")}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-      <span>{nt("NEW")}</span>
-    </span>
-  );
+function UpgradedMark({ lang: _lang, dotOnly: _dotOnly = false }: { lang?: string; dotOnly?: boolean }) {
+  // Simple clean menu (owner request): no green/red badges or pulsing dots in navigation.
+  return null;
 }
 
 /* ---------------- Helper to check path matches ---------------- */
@@ -1345,7 +1332,7 @@ function DigitalDockPremiumSidebarContent({
   const displayBrand = (brandTitle || companyName || "Damaan Business Group").replace(/Daman Business Group/gi, "Damaan Business Group");
 
   return (
-    <div className="flex h-full w-full flex-col bg-white text-[#0f172a] select-none font-sans overflow-hidden">
+    <div className="flex h-full w-full flex-col bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 select-none font-sans overflow-hidden">
       {/* 1. Header: DGT LLC ERP SYSTEM */}
       <div className="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800/80">
         <Link
@@ -1359,10 +1346,10 @@ function DigitalDockPremiumSidebarContent({
             className="h-10 w-10 rounded-xl object-contain shadow-md shrink-0 group-hover:scale-105 transition-transform"
           />
           <div className="min-w-0">
-            <h1 className="text-[15px] font-black tracking-tight text-[#0a192f] group-hover:text-[#2563eb] transition-colors leading-tight truncate">
+            <h1 className="text-[15px] font-black tracking-tight text-slate-900 dark:text-white group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors leading-tight truncate">
               DGT LLC
             </h1>
-            <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400 tracking-wider uppercase truncate mt-0.5">
+            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 tracking-wider uppercase truncate mt-0.5">
               ERP SYSTEM
             </p>
           </div>
@@ -1370,7 +1357,7 @@ function DigitalDockPremiumSidebarContent({
       </div>
 
       {/* 2. Navigation Items */}
-      <nav className="flex-1 overflow-y-auto px-3 py-1 space-y-1 [scrollbar-width:thin]">
+      <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-800 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
         {menuItems.map((item) => {
           const Icon = item.icon;
           const hasChildren = Boolean(item.children?.length);
@@ -1378,7 +1365,6 @@ function DigitalDockPremiumSidebarContent({
           const isDirectActive = isPathActive(item.href, menuPath);
           const isDescActive = hasChildren && hasActiveDescendant(item, menuPath);
           const isHighlighted = isOpen || isDirectActive || isDescActive;
-          const isRed = item.tone === "red";
 
           return (
             <div key={item.key} className="relative">
@@ -1388,60 +1374,37 @@ function DigitalDockPremiumSidebarContent({
                   <button
                     type="button"
                     onClick={() => toggleKey(item.key, 1)}
-                    className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all duration-150 cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13.5px] transition-colors duration-150 cursor-pointer ${
                       isHighlighted
-                        ? isRed
-                          ? "bg-red-50/90 text-red-600 font-bold border border-red-200/80 shadow-xs"
-                          : "bg-[#edf5ff] text-[#2563eb] font-bold"
-                        : isRed
-                          ? "text-red-600 font-bold hover:bg-red-100/70 hover:text-red-700 bg-red-50/40 border border-red-200/60"
-                          : "text-[#0f172a] hover:bg-slate-50 font-medium hover:text-[#2563eb]"
+                        ? "bg-slate-100/90 text-slate-950 font-semibold dark:bg-slate-800/90 dark:text-white"
+                        : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
                     }`}
                   >
-                    {/* Left vertical accent indicator bar when highlighted/open */}
-                    {isHighlighted && (
-                      <span className={`absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-r-md ${
-                        isRed ? "bg-red-600" : "bg-[#2563eb]"
-                      }`} />
-                    )}
-
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <Icon className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                        isRed
-                          ? "text-red-600"
-                          : isHighlighted
-                            ? "text-[#2563eb]"
-                            : "text-[#0f172a]"
+                      <Icon className={`h-[17px] w-[17px] shrink-0 transition-colors ${
+                        isHighlighted ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400"
                       }`} />
-                      <span className={`truncate text-start tracking-tight ${isRed ? "text-red-600 font-bold" : ""}`}>
+                      <span className="truncate text-start tracking-tight">
                         {tr(item.label)}
                       </span>
                       {hasUpgraded(item) && <UpgradedMark lang={lang} dotOnly />}
                     </div>
 
-                    
-
                     {isOpen ? (
                       <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
-                        isRed
-                          ? "text-red-600"
-                          : isHighlighted
-                            ? "text-[#2563eb]"
-                            : "text-[#0f172a]"
+                        isHighlighted ? "text-slate-700 dark:text-slate-200" : "text-slate-400 dark:text-slate-500"
                       }`} />
                     ) : (
                       <ChevronRight className={`h-4 w-4 shrink-0 transition-transform duration-200 rtl:rotate-180 ${
-                        isRed ? "text-red-500" : "text-[#0f172a]"
+                        isHighlighted ? "text-slate-700 dark:text-slate-200" : "text-slate-400 dark:text-slate-500"
                       }`} />
                     )}
                   </button>
 
                   {/* Level 2 Sub-items list */}
                   {isOpen && item.children && (
-                    <div className="mt-1 ps-2 pe-1 space-y-0.5 animate-in fade-in-50 duration-150">
+                    <div className="mt-0.5 ms-3.5 ps-2.5 pe-0.5 py-0.5 space-y-0.5 border-s border-slate-200/80 dark:border-slate-800 animate-in fade-in-50 duration-150">
                       {item.children.map((sub) => {
-                        const isSubRed = isRed || sub.tone === "red";
-                        const isSubNew = sub.isNew;
                         const SubIcon = sub.icon;
                         const subHasChildren = Boolean(sub.children?.length);
                         const subKey = sub.key || `${item.key}-${sub.label}`;
@@ -1457,43 +1420,34 @@ function DigitalDockPremiumSidebarContent({
                               <button
                                 type="button"
                                 onClick={() => toggleKey(subKey, 2, item.key)}
-                                className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[13px] transition-colors duration-150 cursor-pointer ${
-                                  subKey === "sub-local-purchase" && isSubRed
-                                    ? "bg-red-50 text-red-700 border border-red-200 font-semibold hover:bg-red-100"
-                                    : isSubActive || isSubOpen
-                                      ? "bg-slate-100 text-black font-semibold"
-                                      : "text-black hover:bg-slate-50 font-normal"
+                                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition-colors duration-150 cursor-pointer ${
+                                  isSubActive || isSubOpen
+                                    ? "bg-slate-100/90 text-slate-950 font-semibold dark:bg-slate-800/80 dark:text-white"
+                                    : "text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
                                 }`}
                               >
-                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                   <SubIcon className={`h-4 w-4 shrink-0 transition-colors ${
-                                    isSubNew
-                                      ? "text-white"
-                                      : isSubActive || isSubOpen
-                                        ? isSubRed ? "text-red-600" : "text-[#2563eb]"
-                                        : isSubRed ? "text-red-500" : "text-[#0f172a]"
+                                    isSubActive || isSubOpen
+                                      ? "text-slate-900 dark:text-white"
+                                      : "text-slate-400 dark:text-slate-500"
                                   }`} />
-                                  <span className={`truncate text-start tracking-tight ${isSubNew ? "text-white font-bold" : isSubRed ? "text-red-600 font-bold" : ""}`}>
+                                  <span className="truncate text-start tracking-tight">
                                     {tr(sub.label)}
                                   </span>
-                                  
-                                  {hasUpgraded(sub) && !isSubNew && <UpgradedMark lang={lang} dotOnly />}
+                                  {hasUpgraded(sub) && <UpgradedMark lang={lang} dotOnly />}
                                 </div>
                                 {isSubOpen ? (
-                                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-black" />
+                                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
                                 ) : (
-                                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-black rtl:rotate-180" />
+                                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500 rtl:rotate-180" />
                                 )}
                               </button>
 
                               {/* Level 3 Deep Children (e.g. Local Purchase, Completed Bills...) */}
                               {isSubOpen && sub.children && (
-                                <div className={`ms-3.5 ps-2.5 pe-0.5 py-1 space-y-0.5 border-s-2 my-0.5 animate-in fade-in-50 duration-150 ${
-                                  isSubRed ? "border-red-300" : "border-blue-200/60"
-                                }`}>
+                                <div className="mt-0.5 ms-3 ps-2.5 pe-0.5 py-0.5 space-y-0.5 border-s border-slate-200/70 dark:border-slate-800 animate-in fade-in-50 duration-150">
                                   {sub.children.map((leaf) => {
-                                    const isLeafRed = isSubRed || leaf.tone === "red";
-                                    const isLeafNew = leaf.isNew;
                                     const LeafIcon = leaf.icon;
                                     const isLeafActive = isPathActive(leaf.href, menuPath);
                                     return (
@@ -1502,33 +1456,28 @@ function DigitalDockPremiumSidebarContent({
                                         href={leaf.href}
                                         aria-current={isLeafActive ? "page" : undefined}
                                         onClick={onNavigate}
-                                        className={`flex items-center gap-2 px-2 py-1.5 rounded-md text-[12px] transition-colors duration-150 ${
-                                          subKey === "sub-local-purchase" && isLeafRed
-                                            ? isLeafActive
-                                              ? "bg-red-100 text-red-700 font-semibold"
-                                              : "bg-red-50 text-red-700 hover:bg-red-100 font-medium"
-                                            : isLeafActive
-                                              ? "bg-slate-100 text-black font-semibold"
-                                              : "text-black hover:bg-slate-50 font-normal"
+                                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[12.5px] transition-colors duration-150 ${
+                                          isLeafActive
+                                            ? "bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white"
+                                            : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white"
                                         }`}
                                       >
                                         {LeafIcon ? (
                                           <LeafIcon className={`h-3.5 w-3.5 shrink-0 ${
                                             isLeafActive
-                                                ? isLeafRed ? "text-red-600" : "text-[#2563eb]"
-                                                : isLeafRed ? "text-red-500" : "text-slate-400"
+                                              ? "text-slate-900 dark:text-white"
+                                              : "text-slate-400 dark:text-slate-500"
                                           }`} />
                                         ) : (
                                           <span className={`h-1.5 w-1.5 rounded-full ${
                                             isLeafActive
-                                                ? isLeafRed ? "bg-red-600" : "bg-[#2563eb]"
-                                                : isLeafRed ? "bg-red-400" : "bg-slate-300"
+                                              ? "bg-slate-900 dark:bg-white"
+                                              : "bg-slate-300 dark:bg-slate-600"
                                           }`} />
                                         )}
-                                        <span className={`tracking-tight ${isLeafNew ? "font-semibold truncate" : isLeafRed ? "text-red-600 font-bold break-words leading-snug" : "truncate"}`}>
+                                        <span className="truncate tracking-tight">
                                           {tr(leaf.label)}
                                         </span>
-                                        {leaf.upgraded && !isLeafNew && <UpgradedMark lang={lang} />}
                                       </Link>
                                     );
                                   })}
@@ -1539,35 +1488,26 @@ function DigitalDockPremiumSidebarContent({
                         }
 
                         /* Level 2 Direct Link */
-                        const isDirectNew = sub.isNew;
-                        const isDirectRedNew = !!sub.redNew;
                         return (
                           <Link
                             key={sub.label + (sub.href || "")}
                             href={sub.href || "/dashboard"}
                             aria-current={isSubDirectActive ? "page" : undefined}
                             onClick={onNavigate}
-                            className={`flex items-center gap-3 px-3 py-1.5 rounded-md text-[13px] transition-colors duration-150 ${
+                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors duration-150 ${
                               isSubDirectActive
-                                ? "bg-slate-100 text-black font-semibold"
-                                : "text-black hover:bg-slate-50 font-normal"
+                                ? "bg-slate-100/90 text-slate-950 font-semibold dark:bg-slate-800/80 dark:text-white"
+                                : "text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
                             }`}
                           >
                             <SubIcon className={`h-4 w-4 shrink-0 transition-colors ${
-                              isDirectNew
-                                ? "text-white"
-                                : isSubDirectActive
-                                  ? isSubRed ? "text-red-600" : "text-[#2563eb]"
-                                  : isSubRed ? "text-red-500" : "text-[#0f172a]"
+                              isSubDirectActive
+                                ? "text-slate-900 dark:text-white"
+                                : "text-slate-400 dark:text-slate-500"
                             }`} />
-                            <span className={`tracking-tight flex-1 ${isDirectNew ? "text-white font-bold truncate" : isSubRed ? "text-red-600 font-bold break-words leading-snug" : "truncate"}`}>
+                            <span className="tracking-tight flex-1 truncate">
                               {tr(sub.label)}
                             </span>
-                            {isDirectRedNew && (
-                              <span className="ms-auto shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider bg-red-600 text-white">{tr("NEW")}</span>
-                            )}
-                            
-                            {sub.upgraded && !isDirectNew && <UpgradedMark lang={lang} />}
                           </Link>
                         );
                       })}
@@ -1591,19 +1531,15 @@ function DigitalDockPremiumSidebarContent({
                         onNavigate?.();
                       }
                     }}
-                    className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all duration-150 cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13.5px] transition-colors duration-150 cursor-pointer ${
                       isDirectActive || crmPanelOpen
-                        ? "bg-[#edf5ff] text-[#2563eb] font-bold"
-                        : "text-[#0f172a] hover:bg-slate-50 font-medium hover:text-[#2563eb]"
+                        ? "bg-slate-100/90 text-slate-950 font-semibold dark:bg-slate-800/90 dark:text-white"
+                        : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
                     }`}
                   >
-                    {(isDirectActive || crmPanelOpen) && (
-                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-r-md bg-[#2563eb]" />
-                    )}
-
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <Icon className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                        isDirectActive || crmPanelOpen ? "text-[#2563eb]" : "text-[#0f172a]"
+                      <Icon className={`h-[17px] w-[17px] shrink-0 transition-colors ${
+                        isDirectActive || crmPanelOpen ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400"
                       }`} />
                       <span className="truncate text-start tracking-tight">
                         {tr(item.label)}
@@ -1612,7 +1548,7 @@ function DigitalDockPremiumSidebarContent({
                     </div>
 
                     <ChevronRight className={`h-4 w-4 shrink-0 transition-transform duration-200 rtl:rotate-180 ${
-                      isDirectActive || crmPanelOpen ? "text-[#2563eb] translate-x-0.5" : "text-[#0f172a]"
+                      isDirectActive || crmPanelOpen ? "text-slate-700 dark:text-slate-200" : "text-slate-400 dark:text-slate-500"
                     }`} />
                   </Link>
                 </div>
@@ -1620,28 +1556,20 @@ function DigitalDockPremiumSidebarContent({
                 /* Level 1: Standalone Direct Link Item */
                 <Link
                   href={item.href || "/dashboard"}
+                  aria-current={isDirectActive ? "page" : undefined}
                   onClick={onNavigate}
-                  className={`relative flex items-center gap-3 px-3.5 py-2 rounded-lg text-[13.5px] transition-colors duration-150 ${
+                  className={`flex items-center gap-3 px-3 py-2 rounded-lg text-[13.5px] transition-colors duration-150 ${
                     isDirectActive
-                      ? "bg-slate-100 text-black font-semibold"
-                      : "text-black hover:bg-slate-50 font-normal"
+                      ? "bg-slate-100/90 text-slate-950 font-semibold dark:bg-slate-800/90 dark:text-white"
+                      : "text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  <Icon className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                    item.isNew
-                      ? "text-white"
-                      : isRed
-                        ? "text-red-600"
-                        : isDirectActive
-                          ? "text-white"
-                          : "text-[#0f172a]"
+                  <Icon className={`h-[17px] w-[17px] shrink-0 transition-colors ${
+                    isDirectActive ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400"
                   }`} />
-                  <span className={`truncate tracking-tight flex-1 ${item.isNew ? "text-white font-bold" : isRed ? "text-red-600 font-bold" : ""}`}>
+                  <span className="truncate tracking-tight flex-1">
                     {tr(item.label)}
                   </span>
-                  
-                  {item.upgraded && !item.isNew && <UpgradedMark lang={lang} />}
-                  
                 </Link>
               )}
             </div>
@@ -1654,13 +1582,13 @@ function DigitalDockPremiumSidebarContent({
       <SafeSupportAssistant lang={lang} pathname={pathname} />
 
       {/* 4. Collapse Menu Footer */}
-      <div className="border-t border-slate-100 px-4 py-2.5">
+      <div className="border-t border-slate-100 dark:border-slate-800/80 px-3.5 py-2.5">
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="w-full flex items-center gap-2 py-1.5 text-xs font-bold text-[#0a192f] hover:text-[#2563eb] transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
         >
-          <ChevronsLeft className="h-4 w-4 text-[#0a192f]" />
+          <ChevronsLeft className="h-4 w-4 text-slate-500 dark:text-slate-400 rtl:rotate-180" />
           <span>{tr("Collapse Menu")}</span>
         </button>
       </div>
