@@ -4916,6 +4916,8 @@ export type UiKey =
   | "eaud.view"
   | "eaud.view_timeline"
   | "plr.total_records"
+  | "plr.single_container_entry"
+  | "plr.container_entry_number"
   | "plr.loaded"
   | "plr.received"
   | "plr.confirm_transfer_journal"
@@ -36060,6 +36062,8 @@ const en: Dict = {
   "eaud.view_timeline": "View Timeline",
   "plr.total_records": "Total Records",
 
+  "plr.single_container_entry": "Single Container Entry",
+  "plr.container_entry_number": "Container #{n} Entry",
   "plr.loaded": "Loaded",
 
   "plr.received": "Received",
@@ -65356,6 +65360,8 @@ const ur: Dict = {
   "eaud.view_timeline": "ٹائم لائن دیکھیں",
   "plr.total_records": "کل ریکارڈز",
 
+  "plr.single_container_entry": "ایک کنٹینر کا اندراج",
+  "plr.container_entry_number": "کنٹینر نمبر {n} کا اندراج",
   "plr.loaded": "لوڈ شدہ",
 
   "plr.received": "موصول شدہ",
@@ -95035,6 +95041,8 @@ const ar: Dict = {
   "eaud.view_timeline": "عرض الجدول الزمني",
   "plr.total_records": "إجمالي السجلات",
 
+  "plr.single_container_entry": "إدخال حاوية واحدة",
+  "plr.container_entry_number": "إدخال الحاوية رقم {n}",
   "plr.loaded": "محمّل",
 
   "plr.received": "مستلَم",
@@ -124764,6 +124772,8 @@ const fa: Dict = {
   "eaud.view_timeline": "مشاهده خط زمانی",
   "plr.total_records": "مجموع سوابق",
 
+  "plr.single_container_entry": "ثبت یک کانتینر",
+  "plr.container_entry_number": "ثبت کانتینر شمارهٔ {n}",
   "plr.loaded": "بارگیری‌شده",
 
   "plr.received": "دریافت‌شده",
@@ -154489,6 +154499,8 @@ const ps: Dict = {
   "eaud.view_timeline": "مهال ویش وګورئ",
   "plr.total_records": "ټول ریکارډونه",
 
+  "plr.single_container_entry": "د یوه کانتینر ثبت",
+  "plr.container_entry_number": "د {n} شمېرې کانتینر ثبت",
   "plr.loaded": "بار شوی",
 
   "plr.received": "ترلاسه شوی",

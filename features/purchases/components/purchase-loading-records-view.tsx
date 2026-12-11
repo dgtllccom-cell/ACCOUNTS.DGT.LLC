@@ -28,15 +28,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { CompanyPicker } from "@/features/companies/components/company-picker";
 import { ShippingLinePicker } from "@/features/shipping/components/shipping-line-picker";
 import { LANE_STATUS_LABEL, allowedNextStatuses, bulkTransferActions, canCreateNewLoading, isGenuineLoadingRow, loadingRowAction, remainingToLoad, type LaneStatus } from "@/lib/purchases/lane-rules";
-import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
-import {
-  parseDestination,
-  parseNumber,
-  remainingOf,
-  storedEntryFields,
-  type LoadingEntryValues,
-  type PanelEntry,
-} from "@/lib/loading/entry-model";
+import { parseDestination } from "@/lib/loading/entry-model";
 
 type TransportModeUi = "By Road" | "By Sea" | "By Air" | "By Rail";
 import { ensureLaneForLoading, fetchLaneStates, laneReportHref, type LaneState } from "@/lib/purchases/lane-client";
@@ -210,12 +202,6 @@ function normalizeAdvanceToPurchaseCurrency(rawAdvance: number, contractPurchase
 }
 
 
-/**
- * Purchase Booking "New Loading": the owner wants the original Step 1 / Step 2 form (By Sea / By Road / By Rail / By Air)
- * back. Local Purchase and Sales Local keep the shared LoadingEntryPanel. Set to true to switch Booking back to the panel.
- */
-const BOOKING_USES_SHARED_PANEL = false;
-
 export function LoadDetailsModal({ record, onClose, onSaved }: { record: LoadingRecord; onClose: () => void; onSaved?: () => void }) {
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   const activeLang = useActiveLanguage();
@@ -340,8 +326,6 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
   const [transportRemarksInput, setTransportRemarksInput] = useState("");
   const [savingNewLoading, setSavingNewLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("");
-  // Only two kinds of message reach the banner: a refusal / validation failure (red) and the "saved" notice of the New Loading panel (green).
-  // Every other loadingMessage write is a legacy untranslated note that was never displayed and stays that way.
   const [failedMessage, setFailedMessage] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
   const failLoading = (message: string) => { setLoadingMessage(message); setFailedMessage(message); };
@@ -589,21 +573,25 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
 
 
 
-  const [history, setHistory] = useState<LoadingRecord[]>([]);
+  const [billRows, setBillRows] = useState<LoadingRecord[] | null>(null);
+  const history = useMemo(() => (billRows ?? []).filter(row => row.loading_status === "loaded"), [billRows]);
   useEffect(() => {
+    let active = true;
     async function fetchHistory() {
       if (!record.purchase_order_id && !record.purchase_order_no && !record.id) return;
       try {
-        const res = await fetch(`/api/erp/purchases/loading-records?limit=150`);
+        const query = new URLSearchParams({ limit: "1000" });
+        if (record.purchase_order_no) query.set("q", record.purchase_order_no);
+        const res = await fetch(`/api/erp/purchases/loading-records?${query}`);
         const data = await res.json();
         if (data.ok && data.data?.records) {
            const matches = data.data.records.filter((r: LoadingRecord) => 
                ((record.purchase_order_id && r.purchase_order_id === record.purchase_order_id) ||
                 (record.purchase_order_no && r.purchase_order_no === record.purchase_order_no) ||
                 (record.id && (r.id === record.id || r.report_payload?.sourceRecordId === record.id))) && 
-               r.loading_status === "loaded"
+               isGenuineLoadingRow(r) && r.loading_status !== "cancelled"
            );
-           setHistory(matches);
+           if (active) setBillRows(matches);
         }
       } catch (e) {}
     }
@@ -611,36 +599,17 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
     const handleSaved = () => { void fetchHistory(); };
     window.addEventListener("erp:purchase-loading-saved", handleSaved);
     return () => {
+      active = false;
       window.removeEventListener("erp:purchase-loading-saved", handleSaved);
     };
   }, [record.purchase_order_id, record.purchase_order_no, record.id, savingNewLoading]);
 
-  // Every non-cancelled loading of THIS bill: what the New Loading panel counts (null until fetched -> the panel uses the history above).
-  const [billRows, setBillRows] = useState<LoadingRecord[] | null>(null);
-  useEffect(() => {
-    if (!BOOKING_USES_SHARED_PANEL || !showNewLoading || editingLoadingId || !record.purchase_order_no) return;
-    let alive = true;
-    setBillRows(null);
-    void (async () => {
-      try {
-        const res = await fetch(`/api/erp/purchases/loading-records?q=${encodeURIComponent(record.purchase_order_no || "")}&limit=1000`);
-        const data = await res.json();
-        const rows: LoadingRecord[] | null = data?.ok && Array.isArray(data.data?.records) ? data.data.records : null;
-        if (!alive || !rows) return;
-        setBillRows(rows.filter((r) =>
-          isGenuineLoadingRow(r) && r.loading_status !== "cancelled" &&
-          ((record.purchase_order_id && r.purchase_order_id === record.purchase_order_id) || (record.purchase_order_no && r.purchase_order_no === record.purchase_order_no))));
-      } catch { /* keep the history fallback */ }
-    })();
-    return () => { alive = false; };
-  }, [showNewLoading, editingLoadingId, record.purchase_order_id, record.purchase_order_no]);
-
   const itemLoadBalances = useMemo(() => {
     const balances: Record<string, { loaded: number }> = {};
-    if (Array.isArray(history)) {
-      history.forEach(h => {
+    if (billRows) {
+      billRows.forEach(h => {
         const gName = h.report_payload?.goodsName || h.report_payload?.item || "";
-        const qty = Number(h.report_payload?.quantityNo || h.loadedQuantity || 0);
+        const qty = Number(h.loaded_quantity ?? h.report_payload?.loadedQuantity ?? h.report_payload?.quantityNo ?? h.loadedQuantity ?? 0);
         if (gName) {
           if (!balances[gName]) balances[gName] = { loaded: 0 };
           balances[gName].loaded += qty;
@@ -648,7 +617,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
       });
     }
     return balances;
-  }, [history]);
+  }, [billRows]);
 
   // Lane state of every saved row: drives the Action column (Send to / Transfer / Track).
   const [laneStates, setLaneStates] = useState<Record<string, LaneState>>({});
@@ -713,16 +682,16 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
   }
 
   const newQuantity = Math.max(0, Number(newLoadingQuantity || 0));
-  const previewLoadedQuantity = Math.min(totalQuantity || savedLoadedQuantity + newQuantity, savedLoadedQuantity + newQuantity);
-  const previewBalanceQuantity = Math.max(0, totalQuantity - previewLoadedQuantity);
   const unitLabel = String(reportPayload.qtyName || form.qtyName || goods?.[0]?.qtyName || qtyName || "Bags");
-  const visibleLoadingRows = history.length ? history : (record.loading_status === "loaded" ? [record] : []);
+  const visibleLoadingRows = billRows ?? (record.loading_status === "loaded" ? [record] : []);
   const historyLoadedQuantity = visibleLoadingRows.reduce((sum, item) => {
     return sum + Number(item.report_payload?.loadedQuantity || item.report_payload?.loadingQuantity || item.loadedQuantity || item.loaded_quantity || 0);
   }, 0);
-  const previousLoadedQuantity = historyLoadedQuantity || savedLoadedQuantity;
+  const previousLoadedQuantity = billRows ? historyLoadedQuantity : (historyLoadedQuantity || savedLoadedQuantity);
+  const editedRow = editingLoadingId ? history.find(row => row.id === editingLoadingId) : undefined;
+  const replacedQty = Number(editedRow?.loaded_quantity ?? editedRow?.report_payload?.loadedQuantity ?? editedRow?.loadedQuantity ?? 0);
   const currentLoadingQuantity = newQuantity;
-  const totalLoadedQuantity = Math.min(totalQuantity || previousLoadedQuantity + currentLoadingQuantity, previousLoadedQuantity + currentLoadingQuantity);
+  const totalLoadedQuantity = Math.min(totalQuantity || previousLoadedQuantity - replacedQty + currentLoadingQuantity, previousLoadedQuantity - replacedQty + currentLoadingQuantity);
   const remainingToLoadQuantity = Math.max(0, totalQuantity - totalLoadedQuantity);
   /** Physical quantity still to load, ignoring whatever is being typed in the form. Payment balances never enter here. */
   const remainingBeforeEntry = totalQuantity > 0 ? remainingToLoad(totalQuantity, previousLoadedQuantity) : 1;
@@ -811,7 +780,6 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
       failLoading(tt("plr.enter_qty", "Enter loading quantity first."));
       return;
     }
-    const replacedQty = editingLoadingId ? Number(history.find((x) => x.id === editingLoadingId)?.report_payload?.loadedQuantity || history.find((x) => x.id === editingLoadingId)?.loadedQuantity || 0) : 0;
     if (totalQuantity > 0 && newQuantity > remainingBeforeEntry + replacedQty + 0.0001) {
       failLoading(tt("plr.err_exceeds_remaining", "Loading quantity is more than the quantity still to load.") + ` (${(remainingBeforeEntry + replacedQty).toLocaleString()} ${unitLabel})`);
       return;
@@ -820,7 +788,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
     setLoadingMessage("");
     try {
       const isSyntheticRecord = !record.id || String(record.id).startsWith("synthetic-");
-      const targetId = editingLoadingId || (!isSyntheticRecord && record.loading_status === "pending" && history.length === 0 ? record.id : null);
+      const targetId = editingLoadingId || (!isSyntheticRecord && record.loading_status === "pending" && !isGenuineLoadingRow(record) && currentContainerIndex === 1 && billRows?.length === 0 ? record.id : null);
       const isPatch = !!targetId;
       
       const response = await fetch(isPatch ? `/api/erp/purchases/loading-records/${targetId}` : "/api/erp/purchases/loading-records", {
@@ -838,7 +806,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
           loadedAt: new Date(newLoadingDate).toISOString(),
           loadingLocation: loadingPortState || record.loading_location || loadingPort,
           receivingLocation: receivingPortState || record.receiving_location || receivingPort,
-          shipmentStatus: previewBalanceQuantity > 0 ? "partial_loaded" : "fully_loaded",
+          shipmentStatus: remainingToLoadQuantity > 0 ? "partial_loaded" : "fully_loaded",
           carrierName: vesselName || record.carrier_name || null,
           remarks: newLoadingNote || record.remarks || null,
           loadedContainers: 1,
@@ -880,8 +848,8 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
             totalContainerCount: Number(containerCount) || 1,
             loadedQuantity: newQuantity,
             loadingQuantity: newQuantity,
-            runningLoadedQuantity: savedLoadedQuantity + newQuantity,
-            balanceQuantity: Math.max(0, totalQuantity - (savedLoadedQuantity + newQuantity)),
+            runningLoadedQuantity: previousLoadedQuantity - replacedQty + newQuantity,
+            balanceQuantity: Math.max(0, totalQuantity - (previousLoadedQuantity - replacedQty + newQuantity)),
             blNumber,
             containerCount: Number(containerCount),
             containerNumber: containerNumberInput,
@@ -925,9 +893,11 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
       
       const totalContainers = Math.max(1, Number(containerCount) || 1);
       setEditingLoadingId(null);
-      // Only Edit Entry saves through this form now: back to the list. (A still-open "new" state would pop the New Loading panel.)
-      setShowNewLoading(false);
-      if (currentContainerIndex < totalContainers) {
+      if (editingLoadingId) setShowNewLoading(false);
+      const savedNotice = [tt("plr.saved_loading", "Saved Loading"), blNumber || record.purchase_order_no].filter(Boolean).join(" ");
+      setSavedMessage(savedNotice);
+      setLoadingMessage(savedNotice);
+      if (!editingLoadingId && currentContainerIndex < totalContainers) {
         resetWeightOverrides();
         const nextIdx = currentContainerIndex + 1;
         setCurrentContainerIndex(nextIdx);
@@ -935,10 +905,8 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
         setSealNumberInput("");
         setQuantityNo("");
         setNewLoadingQuantity("");
-        setLoadingMessage(`Saved Container ${currentContainerIndex} of ${totalContainers} for B/L ${blNumber || record.purchase_order_no}. Please enter details for Container #${nextIdx}.`);
       } else {
         setCurrentContainerIndex(1);
-        setLoadingMessage(`All ${totalContainers} container(s) saved for B/L ${blNumber || "record"}.`);
         setFormStep(1);
         setNewLoadingQuantity("");
         setNewLoadingNote("");
@@ -982,170 +950,6 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
     } finally {
       setSavingNewLoading(false);
     }
-  }
-
-  // ── New Loading side panel (components/erp/loading-entry-panel.tsx) ──
-  // It counts what the server counts: every non-cancelled loading of THIS bill. The history table above only keeps "loaded" rows of the
-  // latest 150 across ALL bills, so it under-counts once rows are received.
-  const billLoadingRows = billRows ?? history;
-  const rowQuantity = (r: LoadingRecord) => Number(r.loaded_quantity || r.report_payload?.loadedQuantity || r.report_payload?.loadingQuantity || 0);
-  const panelLoaded = billRows ? billRows.reduce((sum, r) => sum + rowQuantity(r), 0) : previousLoadedQuantity;
-  const panelRemaining = remainingOf(totalQuantity, panelLoaded);
-  const goodsLineName = (g: any) => String(g?.itemName || g?.goodsName || g?.item || "").trim();
-  const panelEntries: PanelEntry[] = billLoadingRows.filter((r) => rowQuantity(r) > 0).map((r) => {
-    const status = String(r.loading_status || "");
-    return {
-      id: r.id,
-      truckNo: String(r.vehicle_no || r.report_payload?.truckNo || r.container_number || ""),
-      truckName: r.report_payload?.truckName ? String(r.report_payload.truckName) : undefined,
-      driverName: r.driver_name ? String(r.driver_name) : undefined,
-      loadingDate: String(r.report_payload?.loadingDate || r.loaded_at || "").slice(0, 10),
-      quantity: rowQuantity(r),
-      unit: String(r.report_payload?.qtyName || unitLabel),
-      gross: r.gross_weight != null ? Number(r.gross_weight) : undefined,
-      net: r.net_weight != null ? Number(r.net_weight) : undefined,
-      destination: parseDestination(r.report_payload?.destination),
-      // display-only stock status: the panel maps received / in transit onto the Journal Booking Stock statuses
-      status: status === "dispatched" || status === "partially_received" ? "in_transit" : status,
-      createdAt: r.created_at || undefined,
-    };
-  });
-  const goodsLoadedQuantity = (name: string) => billLoadingRows.reduce((sum, r) => {
-    const lines = asRecordArray<any>(r.report_payload?.goodsEntries).filter((line) => goodsLineName(line) === name);
-    if (lines.length) return sum + lines.reduce((acc, line) => acc + Number(line.quantityNo || line.loadedQuantity || line.loadingQuantity || line.quantity || 0), 0);
-    return String(r.report_payload?.goodsName || "").trim() === name ? sum + rowQuantity(r) : sum;
-  }, 0);
-  // Several goods lines: the quantity cap follows the chosen line, never above what is left on the whole bill.
-  const panelGoodsOptions = goods.length > 1
-    ? goods.map((g: any, index: number) => ({
-        key: String(index),
-        label: goodsLineName(g) || String(index + 1),
-        remaining: Math.min(panelRemaining, remainingOf(Number(g.qtyNo || g.quantity || 0), goodsLoadedQuantity(goodsLineName(g)))),
-      }))
-    : undefined;
-  // Gross/net pre-fill: this goods line's own per-unit weights (never the whole-contract weight). Several lines -> left blank, not estimated.
-  const billTotalWeights = goods.length > 1 || !(totalQuantity > 0)
-    ? null
-    : loadingWeights(totalQuantity, loadingWeightProfile(goods, form, goodsLineName(goods[0]) || String(form.goodsName || "")));
-  const panelBillWeights = billTotalWeights && (billTotalWeights.gross != null || billTotalWeights.net != null)
-    ? { gross: billTotalWeights.gross ?? 0, net: billTotalWeights.net ?? 0 }
-    : undefined;
-
-  // Pre-fill like Local Purchase does: the booked truck / driver / warehouse / route come from the bill, so the first entry is not blank.
-  // After the first entry the panel header repeats the latest entry instead (same rule as Local Purchase).
-  const firstText = (...vals: unknown[]) => vals.map((v) => String(v ?? "").trim()).find((v) => v && v !== "-") || "";
-  const lastRow = billLoadingRows[0];
-  const billShippingMode = firstText(form.shippingMode, form.shippingType, form.shipmentType, form.transportMode, record.transport_mode).toLowerCase();
-  const billExportMode = billShippingMode.includes("sea") ? "sea" : billShippingMode.includes("rail") || billShippingMode.includes("train") ? "train" : billShippingMode.includes("air") ? "air" : billShippingMode.includes("road") ? "road" : undefined;
-  const billWarehouseName = firstText(...goods.map((g: any) => g?.warehouse), form.warehouseName, form.warehouse);
-  const billWarehouseId = firstText(form.warehouseId, form.warehouse_id, ...goods.map((g: any) => g?.warehouseId));
-  const panelDefaults: Partial<LoadingEntryValues> = {
-    truckNo: firstText(lastRow?.vehicle_no, form.truckNo, form.vehicleNo, form.truck_no),
-    driverName: firstText(lastRow?.driver_name, form.driverName, form.driver_name),
-    driverMobile: firstText(form.driverMobile, form.driver_mobile),
-    warehouseId: billWarehouseId,
-    warehouseName: billWarehouseName,
-    // A booking is shipped (sea / road / train / air), so it opens on Export with the booked mode; no booked mode -> stays on Warehouse.
-    ...(billExportMode ? { destinationKind: "export" as const, exportMode: billExportMode } : {}),
-  };
-
-  /** New Loading panel -> the existing POST /api/erp/purchases/loading-records (its own approval/payment gates, remaining cap and row lock stay in force). */
-  async function submitPanelLoading(values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> {
-    const qty = parseNumber(values.quantity);
-    const gross = parseNumber(values.grossWeight);
-    const net = parseNumber(values.netWeight);
-    const extra = storedEntryFields(values);
-    const exp = extra.destination.kind === "export" ? extra.destination.export : undefined;
-    const f: Record<string, string> = exp?.fields ?? {};
-    const goodsLine = goods[Number(values.goodsKey ?? 0)] ?? goods[0] ?? {};
-    const goodsLabel = goodsLineName(goodsLine) || String(form.goodsName || "");
-    const lineUnit = String(goodsLine.qtyName || goodsLine.unit || unitLabel);
-    const transportModeOf: Record<string, TransportModeUi> = { sea: "By Sea", road: "By Road", train: "By Rail", air: "By Air" };
-    const fromPlace = f.portOfLoading || f.fromStation || f.fromAirport || "";
-    const toPlace = f.portOfUnloading || f.toStation || f.toAirport || "";
-    const billLoadingPort = loadingPort !== "-" ? loadingPort : "";
-    const billReceivingPort = receivingPort !== "-" ? receivingPort : "";
-    const containerNo = (exp?.mode === "sea" && f.containerNo) || values.truckNo;
-    try {
-      const response = await fetch("/api/erp/purchases/loading-records", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          countryId: record.country_id ?? null,
-          countryBranchId: record.country_branch_id ?? null,
-          cityBranchId: record.city_branch_id ?? null,
-          purchaseOrderId: record.purchase_order_id ?? null,
-          purchaseOrderNo: record.purchase_order_no ?? null,
-          containerNumber: containerNo,
-          containerType: exp?.mode === "sea" ? (record.container_type || null) : null,
-          loadingStatus: "loaded",
-          loadedAt: new Date(values.loadingDate).toISOString(),
-          loadingLocation: fromPlace || billLoadingPort || null,
-          receivingLocation: toPlace || billReceivingPort || null,
-          shipmentStatus: remainingOf(totalQuantity, panelLoaded + qty) > 0 ? "partial_loaded" : "fully_loaded",
-          carrierName: f.vesselVoyage || f.flightNo || record.carrier_name || null,
-          remarks: values.remarks || null,
-          loadedContainers: 1,
-          loadedQuantity: qty,
-          transportMode: exp ? transportModeOf[exp.mode] : "By Road",
-          vehicleNo: values.truckNo,
-          truckId: extra.truckId ?? null,
-          truckName: extra.truckName ?? null,
-          driverName: values.driverName || null,
-          driverMobile: extra.driverMobile ?? null,
-          transportReference: f.gatePassNo || null,
-          // Operational cargo data only — never a currency, rate or amount.
-          blNumber: f.blNo || null,
-          grossWeight: Number.isFinite(gross) ? gross : undefined,
-          netWeight: Number.isFinite(net) ? net : undefined,
-          tareWeight: Number.isFinite(gross) && Number.isFinite(net) && gross >= net ? Math.round((gross - net) * 100) / 100 : undefined,
-          sealNumber: f.sealNo || null,
-          vesselName: exp?.mode === "sea" ? (f.vesselVoyage || null) : null,
-          awbNumber: f.awbNo || null,
-          flightDetails: f.flightNo || null,
-          railReference: [f.wagonNo, f.trainNo].filter(Boolean).join(" / ") || null,
-          originText: [loadingCountryState, fromPlace || loadingPortState].filter(Boolean).join(" / ") || null,
-          destinationText: [f.destinationCountry || receivingCountryState, toPlace || receivingPortState].filter(Boolean).join(" / ") || null,
-          lotName: goodsLine.allotName || null,
-          // The server re-validates this with the shared model (validateDestination) and stores the sanitised copy in report_payload.
-          destination: extra.destination,
-          reportPayload: {
-            sourceRecordId: record.id,
-            sourceLoadingRecordNo: record.loading_record_no,
-            entryCount: 1,
-            action: "new_loading_entry",
-            truckNo: values.truckNo,
-            loadedQuantity: qty,
-            loadingQuantity: qty,
-            runningLoadedQuantity: panelLoaded + qty,
-            balanceQuantity: remainingOf(totalQuantity, panelLoaded + qty),
-            loadingDate: values.loadingDate,
-            goodsName: goodsLabel,
-            qtyName: lineUnit,
-            quantityNo: qty,
-            grossWeight: Number.isFinite(gross) ? gross : undefined,
-            netWeight: Number.isFinite(net) ? net : undefined,
-            blNumber: f.blNo || "",
-            containerNumber: containerNo,
-            sealNumber: f.sealNo || "",
-            goodsEntries: [{ goodsName: goodsLabel, quantityNo: qty, qtyName: lineUnit, allotName: goodsLine.allotName || undefined }],
-          },
-        }),
-      });
-      const json = await response.json().catch(() => ({}));
-      if (!response.ok || !json.ok) {
-        const refusal = typeof json.error === "string" ? json.error : json.error?.message;
-        return { ok: false, error: refusal || tt("lent.err_generic", "The loading could not be recorded. Please try again.") };
-      }
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : tt("lent.err_generic", "The loading could not be recorded. Please try again.") };
-    }
-    const savedNotice = `${tt("plr.saved_loading", "Saved Loading")} ${record.purchase_order_no || ""}`.trim();
-    setLoadingMessage(savedNotice);
-    setSavedMessage(savedNotice);
-    window.dispatchEvent(new CustomEvent("erp:purchase-loading-saved"));
-    onSaved?.();
-    return { ok: true };
   }
 
   return (
@@ -1264,28 +1068,8 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
           </p>
         ) : null}
         <div id="loading-record-detail-sheet" className="w-full space-y-6">
-          <div className={cn("grid gap-6 items-start w-full", (showNewLoading && (!BOOKING_USES_SHARED_PANEL || editingLoadingId)) ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
-            {BOOKING_USES_SHARED_PANEL && showNewLoading && !editingLoadingId && (
-              <LoadingEntryPanel
-                open
-                onClose={() => setShowNewLoading(false)}
-                lang={activeLang}
-                header={{
-                  billNo: poRow.purchase_order_no || record.purchase_order_no || record.loading_record_no || "",
-                  goodsName: goods.map(goodsLineName).filter(Boolean).join(", ") || String(form.goodsName || ""),
-                  unit: unitLabel,
-                }}
-                booked={totalQuantity}
-                loaded={panelLoaded}
-                entries={panelEntries}
-                billWeights={panelBillWeights}
-                goodsOptions={panelGoodsOptions}
-                defaults={panelDefaults}
-                submitting={savingNewLoading}
-                onSubmit={submitPanelLoading}
-              />
-            )}
-            {showNewLoading && (!BOOKING_USES_SHARED_PANEL || editingLoadingId) && (
+          <div className={cn("grid gap-6 items-start w-full", showNewLoading ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
+            {showNewLoading && (
               <div className="flex flex-col gap-4 animate-in slide-in-from-left-4 fade-in duration-300">
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
                   <div className="mb-4 flex flex-col gap-2">
@@ -1486,7 +1270,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                                   value={voyageNo}
                                   onChange={(e) => setVoyageNo(e.target.value)}
                                   data-testid="ld-voyage"
-                                  placeholder="e.g. 024E"
+                                  placeholder="024E"
                                   className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
                               </label>
@@ -1530,7 +1314,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                                 <input
                                   value={vehicleNo}
                                   onChange={(e) => setVehicleNo(e.target.value)}
-                                  placeholder="e.g. T-8492"
+                                  placeholder="T-8492"
                                   className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
                               </label>
@@ -1610,7 +1394,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                                     setTransportReference(e.target.value);
                                     setBlNumber(e.target.value);
                                   }}
-                                  placeholder="e.g. AWB-12345678"
+                                  placeholder="AWB-12345678"
                                   className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
                               </label>
@@ -1620,7 +1404,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                                 <input
                                   value={vesselName}
                                   onChange={(e) => setVesselName(e.target.value)}
-                                  placeholder="e.g. EK-601"
+                                  placeholder="EK-601"
                                   className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
                               </label>
@@ -1651,7 +1435,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                                 value={railReference}
                                 onChange={(e) => setRailReference(e.target.value)}
                                 data-testid="ld-rail"
-                                placeholder="e.g. RW-55021"
+                                placeholder="RW-55021"
                                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
                             </label>
@@ -1712,11 +1496,11 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                             B/L {blNumber || record.purchase_order_no || "ENTRY"}
                           </span>
                           <span className="text-xs font-black text-blue-900 dark:text-blue-100">
-                            Container {currentContainerIndex} of {Math.max(1, Number(containerCount) || 1)}
+                            {tt("sld.container_n_of", "Container {n} of {total}").replace("{n}", String(currentContainerIndex)).replace("{total}", String(Math.max(1, Number(containerCount) || 1)))}
                           </span>
                         </div>
                         <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300">
-                          {Number(containerCount) > 1 ? `Container #${currentContainerIndex} Entry` : "Single Container Entry"}
+                          {Number(containerCount) > 1 ? tt("plr.container_entry_number", "Container #{n} Entry").replace("{n}", String(currentContainerIndex)) : tt("plr.single_container_entry", "Single Container Entry")}
                         </span>
                       </div>
 
@@ -1724,10 +1508,10 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                         <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-1.5 font-bold">
                           <span className="text-slate-500 uppercase tracking-wider text-[11px] flex items-center gap-1">
                             <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                            PO SUMMARY ({history.length} {history.length === 1 ? 'Entry' : 'Entries'})
+                            {tt("pjt.card_po_summary", "Purchase Order Summary")} ({history.length} {history.length === 1 ? tt("sld.entry", "Entry") : tt("plr.entries", "Entries")})
                           </span>
                           <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                            Total: <strong className="font-black text-slate-900 dark:text-white">{totalQuantity.toLocaleString()}</strong> {unitLabel}
+                            {tt("plr.word_total", "Total")}: <strong className="font-black text-slate-900 dark:text-white">{totalQuantity.toLocaleString()}</strong> {unitLabel}
                           </span>
                         </div>
 
@@ -1744,7 +1528,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                           </div>
 
                           <div className="bg-emerald-50/70 p-1.5 rounded border border-emerald-200/60 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-                            <div className="text-[11px] font-extrabold uppercase text-emerald-700 dark:text-emerald-400">Loaded ({history.length})</div>
+                            <div className="text-[11px] font-extrabold uppercase text-emerald-700 dark:text-emerald-400">{tt("plr.loaded", "Loaded")} ({history.length})</div>
                             <div className="font-mono font-black text-emerald-700 dark:text-emerald-300 text-[11px] leading-tight">
                               {totalLoadedQuantity.toLocaleString()} <span className="text-[11px] font-medium text-emerald-600/70">{unitLabel}</span>
                             </div>
@@ -1770,7 +1554,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                           <div className="flex items-center justify-between bg-cyan-50 p-1 rounded border border-cyan-200 text-[11px] dark:bg-cyan-950/40 dark:border-cyan-800">
                             <span className="font-bold text-cyan-800 dark:text-cyan-300">{tt("plr.current_entry_weight", "Current Entry Weight")}:</span>
                             <span className="font-mono font-black text-cyan-900 dark:text-cyan-200">
-                              Net: {currentInputNetKgs.toLocaleString()} kg | Gross: {currentInputGrossKgs.toLocaleString()} kg
+                              {tt("plr.f_net", "Net:")} {currentInputNetKgs.toLocaleString()} kg | {tt("plr.f_gross", "Gross:")} {currentInputGrossKgs.toLocaleString()} kg
                             </span>
                           </div>
                         )}
