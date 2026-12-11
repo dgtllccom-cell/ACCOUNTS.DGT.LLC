@@ -1876,7 +1876,7 @@ export function LocalPurchaseGlobalRegisterView({
             setSelectedRow(null);
             setInvoiceTpl(false);
           }}
-          initialTemplateId={invoiceTpl ? "studio" : null}
+          studio={invoiceTpl}
           title={`${tr("Local Purchase Voucher")} ${getBillNumber(selectedRow)}`}
           source="local_purchase"
           record={selectedRow}

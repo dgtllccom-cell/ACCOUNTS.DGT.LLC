@@ -1608,7 +1608,7 @@ export function PurchaseBookingGlobalRegisterView({
         <InvoiceDocumentView
           isOpen={drawerOpen}
           onClose={() => { setDrawerOpen(false); setInvoiceTpl(false); }}
-          initialTemplateId={invoiceTpl ? "studio" : null}
+          studio={invoiceTpl}
           title={`${tr("Purchase Booking Order")} — ${selectedRow.purchaseBookingOrderNumber || selectedRow.purchase_order_no || ""}`}
           source="purchase_order"
           record={selectedInvoiceRecord}
