@@ -1478,7 +1478,7 @@ export function SalesBookingGlobalRegisterView({
         <InvoiceDocumentView
           isOpen={Boolean(invoiceRow)}
           onClose={() => { setInvoiceRow(null); setInvoiceTpl(false); }}
-          initialTemplateId={invoiceTpl ? "studio" : null}
+          studio={invoiceTpl}
           title={`${tr("Sales Booking Invoice")} — ${invoiceRow.salesBookingOrderNumber || invoiceRow.sales_order_no || ""}`}
           source="sales_order"
           record={selectedInvoiceRecord}

@@ -27,6 +27,7 @@ import type { BeneficiaryBank, TradeDocType, TradeDocumentInput } from "@/lib/re
 import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
+import { toStudioData } from "@/lib/reports/invoice-templates/studio-data";
 import { listTemplatesForDocType } from "@/lib/reports/invoice-templates/registry";
 import { resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "@/lib/reports/invoice-templates/types";
@@ -62,6 +63,8 @@ export interface InvoiceDocumentViewProps {
   loading?: LoadingDocOverride | null;
   /** open with this template instead of the saved default (the "Invoice Template" menu item opens with "studio") */
   initialTemplateId?: string | null;
+  /** open the full Invoice Template Studio (settings, design, print) on this bill instead of the plain document */
+  studio?: boolean;
 }
 
 type Built = { input: TradeDocumentInput; html: string; templateId: string; flags: InvoiceTemplateFlags; accounts: BillAccounts };
@@ -83,12 +86,22 @@ async function withAccountNames(accounts: BillAccounts): Promise<BillAccounts> {
   return { debit, credit };
 }
 
-export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading, initialTemplateId }: InvoiceDocumentViewProps) {
+export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading, initialTemplateId, studio }: InvoiceDocumentViewProps) {
   const lang = useActiveLanguage() as SupportedLanguage;
   const [built, setBuilt] = useState<Built | null>(null);
   const [error, setError] = useState(false);
   const [height, setHeight] = useState(1123);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const studioRef = useRef<HTMLIFrameElement>(null);
+  const studioInput = built?.input ?? null;
+  useEffect(() => {
+    if (!studio || !isOpen || !studioInput) return;
+    const send = () => studioRef.current?.contentWindow?.postMessage({ type: "dgt-studio-data", data: toStudioData(studioInput) }, window.location.origin);
+    const onMsg = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === "dgt-studio-ready") send(); };
+    window.addEventListener("message", onMsg);
+    send();
+    return () => window.removeEventListener("message", onMsg);
+  }, [studio, isOpen, studioInput]);
   const type = docType ?? defaultDocTypeFor(source);
   const [pick, setPick] = useState<string | null>(initialTemplateId ?? null);
   useEffect(() => { if (isOpen) setPick(initialTemplateId ?? null); }, [isOpen, initialTemplateId]);
@@ -192,6 +205,27 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     (doc as any).fonts?.ready?.then?.(measure).catch?.(() => {});
   };
   useEffect(() => () => observerRef.current?.disconnect(), []);
+
+  if (studio && isOpen) {
+    return (
+      <div className="fixed inset-0 z-[100] bg-white" data-testid="invoice-studio">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute end-3 top-2 z-10 inline-flex h-8 items-center rounded-lg bg-slate-800 px-3 text-xs font-bold text-white hover:bg-slate-900"
+        >
+          {t(lang, "common.close", "Close")}
+        </button>
+        {error ? (
+          <p className="p-8 text-center text-sm font-semibold text-rose-600">{t(lang, "tdoc.preview_failed", "Could not build this document. Please try again.")}</p>
+        ) : !built ? (
+          <div className="flex h-full items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "common.loading", "Loading...")}</div>
+        ) : (
+          <iframe ref={studioRef} title="Invoice Template Studio" src="/invoice-studio/index.html" className="h-full w-full border-0" onLoad={() => studioRef.current?.contentWindow?.postMessage({ type: "dgt-studio-data", data: toStudioData(built.input) }, window.location.origin)} />
+        )}
+      </div>
+    );
+  }
 
   return (
     <A4DocumentViewer
