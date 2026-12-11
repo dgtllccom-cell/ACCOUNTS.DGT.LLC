@@ -11,7 +11,7 @@ const rec = {
   form_data: { supplierName: "DAMAAN GENERAL TRADING LLC", goodsEntries: [{ goodsName: "BASIL SEEDS", netWeight: 135000, qtyNo: 2700, qtyName: "PP", coursePrice: 2.13, totalAmount: 287550, finalAmount: 287550 }] },
 };
 const input = (docType: TradeDocType, lang: "en" | "ar" | "ur" = "en") =>
-  purchaseOrderToTradeInput(rec, { docType, lang, branding: { entityName: "Damaan General Trading LLC" } as any });
+  purchaseOrderToTradeInput(rec, { docType, lang, branding: { entityName: "Damaan General Trading LLC" } as never });
 
 describe("DGT Studio template", () => {
   it("prints goods and value for an invoice and no prices on a packing list", () => {
