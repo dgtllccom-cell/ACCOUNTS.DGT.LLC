@@ -15506,6 +15506,9 @@ export type UiKey =
   | "invtpl.desc_studio"
   | "invtpl.menu_item"
   | "invtpl.picker_label"
+  | "tdoc.sec_transport"
+  | "tdoc.declaration"
+  | "tdoc.declaration_text"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -45347,6 +45350,9 @@ const en: Dict = {
   "invtpl.desc_studio": "Swoosh header, brand title bar, parties and references in one box, shipment strip, totals with amount in words, declaration with QR and stamp",
   "invtpl.menu_item": "Invoice Template",
   "invtpl.picker_label": "Invoice Template",
+  "tdoc.sec_transport": "Shipment Details",
+  "tdoc.declaration": "Declaration",
+  "tdoc.declaration_text": "We declare that this document shows the actual particulars of the goods described and that all particulars are true and correct.",
 };
 
 const ur: Dict = {
@@ -75154,6 +75160,9 @@ const ur: Dict = {
   "invtpl.desc_studio": "لہراتا ہیڈر، برانڈ ٹائٹل بار، پارٹیاں اور حوالے ایک خانے میں، شپمنٹ پٹی، رقم الفاظ کے ساتھ ٹوٹل، QR اور مہر کے ساتھ اعلان",
   "invtpl.menu_item": "انوائس ٹیمپلیٹ",
   "invtpl.picker_label": "انوائس ٹیمپلیٹ",
+  "tdoc.sec_transport": "شپمنٹ کی تفصیلات",
+  "tdoc.declaration": "اقرار نامہ",
+  "tdoc.declaration_text": "ہم اقرار کرتے ہیں کہ اس دستاویز میں درج مال کی تفصیلات اصل ہیں اور تمام تفصیلات سچی اور درست ہیں۔",
 };
 
 const ar: Dict = {
@@ -104962,6 +104971,9 @@ const ar: Dict = {
   "invtpl.desc_studio": "رأس منحني، شريط عنوان بلون الشركة، الأطراف والمراجع في إطار واحد، شريط الشحن، الإجمالي مع المبلغ كتابةً، إقرار مع رمز QR وختم",
   "invtpl.menu_item": "قالب الفاتورة",
   "invtpl.picker_label": "قالب الفاتورة",
+  "tdoc.sec_transport": "تفاصيل الشحنة",
+  "tdoc.declaration": "إقرار",
+  "tdoc.declaration_text": "نقر بأن هذه الوثيقة تبين التفاصيل الفعلية للبضائع الموصوفة وأن جميع التفاصيل صحيحة ودقيقة.",
 };
 
 const fa: Dict = {
@@ -134769,6 +134781,9 @@ const fa: Dict = {
   "invtpl.desc_studio": "سربرگ خمیده، نوار عنوان برند، طرف‌ها و مراجع در یک کادر، نوار حمل، جمع کل با مبلغ به حروف، اظهارنامه با QR و مهر",
   "invtpl.menu_item": "الگوی فاکتور",
   "invtpl.picker_label": "الگوی فاکتور",
+  "tdoc.sec_transport": "جزئیات محموله",
+  "tdoc.declaration": "اظهارنامه",
+  "tdoc.declaration_text": "اظهار می‌داریم که این سند مشخصات واقعی کالاهای شرح‌داده‌شده را نشان می‌دهد و تمام مشخصات صحیح و دقیق است.",
 };
 
 const ps: Dict = {
@@ -164583,6 +164598,9 @@ const ps: Dict = {
   "invtpl.desc_studio": "منحني سرلیک، د برانډ سرلیک پټه، ګوندونه او حوالې په یو چوکاټ کې، د بار پټه، مجموعه د مبلغ په الفاظو سره، اعلان د QR او مهر سره",
   "invtpl.menu_item": "د بل ټیمپلیټ",
   "invtpl.picker_label": "د بل ټیمپلیټ",
+  "tdoc.sec_transport": "د بار توضیحات",
+  "tdoc.declaration": "اعلان",
+  "tdoc.declaration_text": "موږ اعلانوو چې دا سند د بیان شویو توکو اصلي توضیحات ښیي او ټول توضیحات رښتیني او سم دي.",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
