@@ -89,6 +89,7 @@ export function LocalPurchaseGlobalRegisterView({
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [fullBillRow, setFullBillRow] = useState<any | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  const [invoiceTpl, setInvoiceTpl] = useState(false);
 
   // Transfer to ledger state (accept + post Roznamcha DR/CR)
   const [transferringId, setTransferringId] = useState<string | null>(null);
@@ -1455,6 +1456,10 @@ export function LocalPurchaseGlobalRegisterView({
                               <Eye className="h-3.5 w-3.5 text-blue-600" />
                               <span>{tr("View Full Bill")}</span>
                             </button>
+                            <button type="button" onClick={() => { setActiveRowMenuId(null); setInvoiceTpl(true); setSelectedRow(r); setDrawerOpen(true); }} className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                              <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>{t(lang as any, "invtpl.menu_item" as any, "Invoice Template")}</span>
+                            </button>
 
                             {/* 2. Transfer Payment — immediately after View Full Bill.
                                 RED when not yet transferred to ledger; GREEN ✓ when already transferred. */}
@@ -1869,7 +1874,9 @@ export function LocalPurchaseGlobalRegisterView({
           onClose={() => {
             setDrawerOpen(false);
             setSelectedRow(null);
+            setInvoiceTpl(false);
           }}
+          initialTemplateId={invoiceTpl ? "studio" : null}
           title={`${tr("Local Purchase Voucher")} ${getBillNumber(selectedRow)}`}
           source="local_purchase"
           record={selectedRow}

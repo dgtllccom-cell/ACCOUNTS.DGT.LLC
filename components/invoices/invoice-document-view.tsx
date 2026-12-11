@@ -27,6 +27,7 @@ import type { BeneficiaryBank, TradeDocType, TradeDocumentInput } from "@/lib/re
 import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
+import { listTemplatesForDocType } from "@/lib/reports/invoice-templates/registry";
 import { resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "@/lib/reports/invoice-templates/types";
 import { normalizeTemplateColor } from "@/lib/ui/template-colors";
@@ -59,6 +60,8 @@ export interface InvoiceDocumentViewProps {
   actions?: React.ReactNode;
   /** print for ONE loading: the bill narrowed to what that loading carried (loading documents) */
   loading?: LoadingDocOverride | null;
+  /** open with this template instead of the saved default (the "Invoice Template" menu item opens with "studio") */
+  initialTemplateId?: string | null;
 }
 
 type Built = { input: TradeDocumentInput; html: string; templateId: string; flags: InvoiceTemplateFlags; accounts: BillAccounts };
@@ -80,13 +83,15 @@ async function withAccountNames(accounts: BillAccounts): Promise<BillAccounts> {
   return { debit, credit };
 }
 
-export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading }: InvoiceDocumentViewProps) {
+export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading, initialTemplateId }: InvoiceDocumentViewProps) {
   const lang = useActiveLanguage() as SupportedLanguage;
   const [built, setBuilt] = useState<Built | null>(null);
   const [error, setError] = useState(false);
   const [height, setHeight] = useState(1123);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const type = docType ?? defaultDocTypeFor(source);
+  const [pick, setPick] = useState<string | null>(initialTemplateId ?? null);
+  useEffect(() => { if (isOpen) setPick(initialTemplateId ?? null); }, [isOpen, initialTemplateId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -159,15 +164,16 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
         try { colorId = normalizeTemplateColor(window.localStorage.getItem("erp_color")); } catch { /* default colour */ }
         // phones must not enlarge the invoice's text inside the frame (text autosizing breaks the A4 table layout)
         const noAutosize = "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style>";
-        const raw = renderInvoiceHtml(input, def.templateId, flags, colorId);
+        const templateId = pick || def.templateId;
+        const raw = renderInvoiceHtml(input, templateId, flags, colorId);
         const html = raw.includes("</head>") ? raw.replace("</head>", noAutosize + "</head>") : noAutosize + raw;
-        if (alive) setBuilt({ input, html, templateId: def.templateId, flags, accounts });
+        if (alive) setBuilt({ input, html, templateId, flags, accounts });
       } catch {
         if (alive) setError(true);
       }
     })();
     return () => { alive = false; };
-  }, [isOpen, source, record, scope, companyId, type, lang, loading]);
+  }, [isOpen, source, record, scope, companyId, type, lang, loading, pick]);
 
   // the iframe grows to the document's own height, so the viewer scrolls the whole A4 page (no inner scrollbar)
   // (re-measured whenever the document resizes: web fonts and Urdu / Arabic text settle after the load event)
@@ -198,6 +204,16 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
       actions={
         <>
           {actions}
+          <select
+            aria-label={t(lang, "invtpl.picker_label", "Invoice Template")}
+            value={built?.templateId ?? pick ?? ""}
+            onChange={(e) => setPick(e.target.value)}
+            className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700"
+          >
+            {listTemplatesForDocType(type).map((d) => (
+              <option key={d.id} value={d.id}>{t(lang, d.nameKey as never, d.nameFallback)}</option>
+            ))}
+          </select>
           <button
             type="button"
             disabled={!built}
