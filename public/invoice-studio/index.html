@@ -1,0 +1,1083 @@
+<title>Invoice Template Studio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout concept: dark navy studio chrome (header, left menu, right panel) around a light canvas that holds one or two A4 invoice sheets. Single look, as in the owner's design image. */
+:root {
+  --navy-950: #081a44;
+  --navy-900: #0b2150;
+  --navy-800: #112b66;
+  --navy-700: #1a3a80;
+  --navy-line: #2a4a94;
+  --blue-600: #1f56c9;
+  --blue-100: #dce8fb;
+  --blue-50: #eaf1fd;
+  --green-600: #18963b;
+  --ink: #0f1b33;
+  --muted: #5b6b88;
+  --canvas: #e9eff9;
+  --card: #ffffff;
+  --line: #d4ddee;
+  --toggle-off: #b9c3d6;
+  --font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--canvas); color: var(--ink); font-family: var(--font); font-size: 14px; margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.wrap { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ───── header ───── */
+.top { background: linear-gradient(90deg, var(--navy-950), var(--navy-900)); color: #fff; padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1 1 320px; }
+.brand b { font-size: 28px; font-weight: 800; letter-spacing: .2px; }
+.brand .bar { width: 1px; align-self: stretch; background: rgba(255,255,255,.35); }
+.brand h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.1; }
+.brand p { margin: 2px 0 0; font-size: 12.5px; color: #c6d4f2; }
+.top .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.seg { display: flex; background: var(--navy-800); border-radius: 12px; padding: 3px; border: 1px solid var(--navy-line); }
+.seg button { border: 0; background: transparent; color: #dbe6ff; padding: 8px 16px; border-radius: 9px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.seg button[aria-pressed="true"] { background: var(--blue-100); color: var(--blue-600); }
+.btn-ghost { background: transparent; border: 1.5px solid #fff; color: #fff; border-radius: 10px; padding: 9px 18px; font-weight: 700; }
+.btn-green { background: var(--green-600); border: 0; color: #fff; border-radius: 10px; padding: 10px 20px; font-weight: 700; }
+.kebab { background: transparent; border: 0; color: #fff; padding: 6px; display: grid; gap: 4px; }
+.kebab i { width: 5px; height: 5px; border-radius: 50%; background: #fff; display: block; }
+
+/* ───── three columns ───── */
+.studio { flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr) 260px; gap: 14px; padding-block: 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); align-items: start; }
+.panel-dark { background: linear-gradient(180deg, var(--navy-900), var(--navy-950)); border-radius: 18px; padding: 14px; color: #fff; }
+.panel-title { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; padding: 6px 6px 12px; border-bottom: 1px solid var(--navy-line); margin-bottom: 10px; }
+.menu { display: grid; gap: 7px; }
+.mrow { background: var(--navy-800); border: 1px solid transparent; border-radius: 12px; width: 100%; text-align: start; display: flex; align-items: center; gap: 11px; padding: 11px 12px; color: #fff; font-weight: 600; font-size: 15px; }
+.mrow:hover, .mrow[aria-expanded="true"] { border-color: var(--navy-line); background: var(--navy-700); }
+.mrow svg.i { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.mrow span { flex: 1; min-width: 0; }
+.mrow .chev { width: 16px; height: 16px; stroke: #cfdcff; fill: none; stroke-width: 2.2; transition: transform .15s; flex: none; }
+.mrow[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.sub { background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px 12px; margin: -2px 0 2px; font-size: 12.5px; color: #cfdcff; line-height: 1.6; }
+.sub[hidden] { display: none; }
+
+.canvas { background: var(--card); border-radius: 18px; padding: 14px; border: 1px solid var(--line); min-width: 0; }
+.canvas-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.canvas-bar .seg { background: var(--blue-50); border-color: var(--line); }
+.canvas-bar .seg button { color: var(--muted); padding: 7px 14px; }
+.canvas-bar .seg button[aria-pressed="true"] { background: var(--navy-900); color: #fff; }
+.canvas-bar small { color: var(--muted); font-weight: 600; }
+.stage { background: var(--blue-50); border-radius: 14px; padding: 14px; display: flex; justify-content: center; }
+.frame { width: 100%; transition: max-width .2s; }
+.frame[data-device="mobile"] { max-width: 390px; }
+.sheets { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; align-items: start; }
+.sheet { width: 100%; max-width: var(--sheet-max, none); }
+/* one page: exactly centred */
+.frame[data-pages="1"] .sheets { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.frame[data-pages="1"] .sheet { max-width: var(--sheet-one, 520px); margin-inline: auto; }
+.frame[data-pages="1"] .sheet[hidden] { display: none; }
+.frame[data-device="mobile"] .sheets { grid-template-columns: minmax(0, 1fr); }
+.frame[data-page="a4l"] .sheets { grid-template-columns: minmax(0, 1fr); }
+.frame[data-page="a4l"][data-pages="1"] .sheet { --sheet-one: 760px; }
+.frame[data-page="a5"] .sheet { --sheet-max: 84%; --sheet-one: 440px; }
+.frame[data-page="thermal"] .sheet { --sheet-max: 56%; --sheet-one: 300px; }
+
+/* ───── right panel ───── */
+.share { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.share .head { background: linear-gradient(180deg, var(--navy-900), var(--navy-950)); color: #fff; font-weight: 700; font-size: 20px; display: flex; gap: 10px; align-items: center; padding: 14px; }
+.share .head svg { width: 26px; height: 26px; stroke: #fff; fill: none; stroke-width: 1.7; }
+.share .body { padding: 12px; display: grid; gap: 7px; }
+.srow { display: flex; align-items: center; gap: 12px; background: var(--blue-50); border: 0; border-radius: 10px; padding: 9px 12px; font-weight: 600; font-size: 15px; text-align: start; width: 100%; }
+.srow.primary { background: var(--blue-600); color: #fff; font-size: 16px; padding: 12px; }
+.srow .ic { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; flex: none; }
+.srow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lbl { font-weight: 700; font-size: 14px; color: var(--ink); margin: 10px 2px 2px; border-top: 1px solid var(--line); padding-top: 10px; }
+.opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; border: 0; background: transparent; width: 100%; text-align: start; font-weight: 600; font-size: 15px; }
+.opt[aria-pressed="true"] { background: var(--blue-100); }
+.opt svg.i { width: 20px; height: 20px; fill: none; stroke: var(--navy-800); stroke-width: 1.7; }
+.opt .tick { margin-inline-start: auto; width: 22px; height: 22px; border-radius: 50%; background: var(--blue-600); display: none; place-items: center; }
+.opt[aria-pressed="true"] .tick { display: grid; }
+.opt .tick svg { width: 13px; height: 13px; stroke: #fff; fill: none; stroke-width: 3; }
+.swatches { display: flex; gap: 10px; padding: 4px 2px 6px; flex-wrap: wrap; }
+.sw { width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; outline-offset: 2px; }
+.sw[aria-pressed="true"] { outline: 2px solid var(--navy-900); }
+.sw svg { width: 15px; height: 15px; stroke: #fff; fill: none; stroke-width: 3; display: none; }
+.sw[aria-pressed="true"] svg { display: block; }
+.tg { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px; font-weight: 600; font-size: 15px; width: 100%; background: none; border: 0; text-align: start; }
+.tg .sl { width: 50px; height: 28px; border-radius: 14px; background: var(--toggle-off); position: relative; transition: background .15s; flex: none; }
+.tg .sl::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.tg[aria-pressed="true"] .sl { background: var(--blue-600); }
+.tg[aria-pressed="true"] .sl::after { transform: translateX(22px); }
+[dir="rtl"] .tg[aria-pressed="true"] .sl::after { transform: translateX(-22px); }
+
+.note { margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.toast { position: fixed; inset-inline: 0; bottom: max(16px, env(safe-area-inset-bottom, 0px)); margin-inline: auto; width: max-content; max-width: calc(100% - 32px); background: var(--navy-950); color: #fff; padding: 11px 18px; border-radius: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(8,26,68,.35); z-index: 20; }
+.toast[hidden] { display: none; }
+
+/* ───── the invoice sheet (all sizes scale with the sheet's own width) ───── */
+.paper { container-type: inline-size; background: #fff; border-radius: 1.2cqw; box-shadow: 0 2px 10px rgba(15,27,51,.18); position: relative; overflow: hidden; color: #0b1220; --brand: #0b3fa8; --swoosh: #3bb54a; --tint: #e8f0fb; }
+.paper.v-black { --brand: #0d0d0d; --swoosh: #aeb3b9; --tint: #f1f1f1; }
+.paper > * { position: relative; z-index: 1; }
+/* font-size in cqw must sit on a child of the container, or the container resolves it against the viewport */
+.pin { --u: calc(1cqw * var(--fs, 1)); font-size: calc(2.2 * var(--u)); line-height: 1.35; padding: 3cqw 3cqw 0; }
+.pin { padding-bottom: 8.4cqw; }
+.frame[data-pages="2"] .sheets { align-items: stretch; }
+.frame[data-pages="2"] .sheet { display: flex; }
+.frame[data-pages="2"] .sheet > .paper { flex: 1; }
+.paper .corner { position: absolute; z-index: 0; top: 0; inset-inline-end: 0; width: 40cqw; height: 18cqw; }
+.paper .foot-corner { position: absolute; z-index: 2; bottom: 0; inset-inline-start: 0; width: 22cqw; height: 7cqw; }
+.p-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2.6cqw; }
+.logo { width: 17cqw; flex: none; }
+.p-co { border-inline-start: .35cqw solid #222; padding-inline-start: 2.4cqw; }
+.p-co b { display: block; font-size: calc(2.6 * var(--u)); letter-spacing: -.1px; }
+.p-co span { display: block; font-size: calc(2.15 * var(--u)); }
+.p-contacts { display: flex; gap: 3.2cqw; margin: 1.4cqw 0 0 14cqw; font-size: calc(2.1 * var(--u)); flex-wrap: wrap; }
+.p-contacts span { display: flex; gap: 1cqw; align-items: center; }
+.p-contacts svg { width: 2.4cqw; height: 2.4cqw; stroke: var(--brand); fill: none; stroke-width: 2; }
+.p-title { background: var(--brand); color: #fff; text-align: center; font-weight: 800; font-size: calc(5.4 * var(--u)); border-radius: 1cqw; padding: 1cqw 0; margin: 3cqw 0 2.2cqw; letter-spacing: .1px; }
+.box { border: .25cqw solid #c9ced8; border-radius: 1cqw; background: #fff; }
+.two { display: grid; grid-template-columns: .9fr 1.1fr; }
+.parties { padding: 1.6cqw 1.8cqw; }
+.parties h4 { margin: 0 0 .3cqw; font-size: calc(2.5 * var(--u)); }
+.parties p { margin: 0 0 1.7cqw; }
+.kv { border-inline-start: .25cqw solid #c9ced8; padding: 1.2cqw 1.6cqw; display: grid; gap: .2cqw; }
+.kv div { display: grid; grid-template-columns: 20cqw 1.6cqw 1fr; }
+.kv div b { font-weight: 600; } .kv div i { font-style: normal; }
+.kv .book { color: #1331d6; font-weight: 800; }
+.load { margin-top: 2.2cqw; background: var(--tint); border: .25cqw solid #d0d6e2; border-radius: 1cqw; padding: 1.4cqw 1.8cqw; }
+.load-h { display: flex; align-items: center; gap: 1.6cqw; color: var(--brand); font-weight: 800; font-size: calc(2.5 * var(--u)); }
+.load-h svg { width: 5cqw; height: 4cqw; stroke: var(--brand); fill: none; stroke-width: 1.6; }
+.load-g { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2cqw; font-size: calc(2 * var(--u)); margin-top: .6cqw; }
+.load-g div { display: grid; grid-template-columns: 22cqw 1.4cqw 1fr; }
+table.items { width: 100%; border-collapse: collapse; margin-top: 2.2cqw; font-size: calc(2.1 * var(--u)); }
+table.items th { background: var(--brand); color: #fff; padding: .9cqw .6cqw; border: .2cqw solid #fff; font-weight: 700; line-height: 1.15; }
+table.items td { padding: .9cqw .8cqw; border: .25cqw solid #c9ced8; text-align: end; }
+table.items td:nth-child(1) { text-align: center; } table.items td:nth-child(2) { text-align: start; }
+table.items tr.total td { font-weight: 800; white-space: nowrap; }
+table.items tr.total td:first-child { border: 0; }
+.words { margin-top: 2.2cqw; padding: 1.5cqw 1.8cqw; font-size: calc(2.1 * var(--u)); }
+.words b { margin-inline-end: 1.4cqw; }
+.sign { display: flex; align-items: center; gap: 2cqw; margin-top: 3cqw; padding-bottom: 14cqw; }
+.qr { width: 11cqw; height: 11cqw; flex: none; }
+.decl { flex: 1; font-size: calc(1.85 * var(--u)); line-height: 1.3; min-width: 0; }
+.decl b { font-size: calc(2.3 * var(--u)); display: block; margin-bottom: .6cqw; }
+.seal { width: 14cqw; height: 14cqw; flex: none; }
+.sig { width: 20cqw; flex: none; text-align: center; font-size: calc(2 * var(--u)); }
+.sig svg { width: 100%; height: 8cqw; stroke: #0b1220; fill: none; stroke-width: 1; border-bottom: .25cqw solid #333; }
+.p-foot { position: absolute; z-index: 1; inset-inline: 0; bottom: 0; background: var(--brand); color: #fff; text-align: center; font-weight: 600; font-size: calc(2.2 * var(--u)); padding: 2.4cqw 0; }
+.frame[data-qr="off"] .qr, .frame[data-stamp="off"] .seal, .frame[data-sig="off"] .sig { display: none; }
+.frame[data-tax="off"] .tax-row { display: none; }
+
+
+.docs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.docs .tag { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-inline-end: 4px; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 13.5px; }
+.chip[aria-pressed="true"] { background: var(--navy-900); color: #fff; border-color: var(--navy-900); }
+.chip small { opacity: .75; font-weight: 600; margin-inline-start: 4px; }
+#sub1 button { display: block; width: 100%; text-align: start; background: none; border: 0; color: #fff; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+#sub1 button[aria-pressed="true"] { background: rgba(255,255,255,.18); font-weight: 700; }
+.cl { margin: 1.8cqw 0; }
+.cl h5 { margin: 0 0 .5cqw; font-size: calc(2.3 * var(--u)); color: var(--brand); }
+.cl p { margin: 0 0 .6cqw; font-size: calc(2 * var(--u)); line-height: 1.4; }
+.sample { font-size: calc(1.8 * var(--u)); color: #6b7280; font-style: italic; margin-top: 1.6cqw; }
+.csign { display: grid; grid-template-columns: 1fr 1fr; gap: 5cqw; margin-top: 4cqw; }
+.cs { border-top: .25cqw solid #333; padding-top: .8cqw; font-size: calc(2 * var(--u)); text-align: center; }
+.cs-top { display: flex; align-items: flex-end; justify-content: center; gap: 2cqw; min-height: 17cqw; margin-top: -1cqw; }
+.spacer { height: 14cqw; }
+
+
+table.items.dense { font-size: calc(1.75 * var(--u)); }
+table.items { table-layout: fixed; }
+table.items td { overflow-wrap: anywhere; }
+table.items th { overflow-wrap: normal; word-break: normal; }
+table.items.xdense { font-size: calc(1.5 * var(--u)); }
+table.items.xdense th { font-size: calc(1.22 * var(--u)); padding: .6cqw .15cqw; }
+table.items.xdense td { padding: .7cqw .2cqw; }
+table.items.dense th { font-size: calc(1.55 * var(--u)); padding: .7cqw .3cqw; }
+table.items.dense td { padding: .8cqw .4cqw; }
+.tbox { margin: 1.4cqw 0 0 auto; border-collapse: collapse; font-size: calc(2.1 * var(--u)); min-width: 46cqw; }
+.tbox td { border: .25cqw solid #c9ced8; padding: .8cqw 1.2cqw; }
+.tbox td:first-child { text-align: end; font-weight: 700; background: #f6f7f9; }
+.tbox td:last-child { text-align: end; min-width: 18cqw; }
+.tbox tr.b td { font-weight: 800; }
+.gs-h { font-weight: 700; color: #fff; margin-bottom: 2px; font-size: 13px; }
+.gs-s { display: block; color: #b9c9ee; font-size: 11.5px; line-height: 1.45; margin-bottom: 6px; }
+.gs-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 5px; align-items: center; margin: 4px 0; }
+.gs-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: #3b82f6; margin: 0; }
+.gs-row input[type="text"] { background: rgba(255,255,255,.1); border: 1px solid var(--navy-line); color: #fff; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; min-width: 0; width: 100%; }
+.gs-row input[type="text"]:disabled { opacity: .45; }
+.gs-b { width: 24px; height: 24px; border-radius: 6px; background: rgba(255,255,255,.14); border: 0; color: #fff; padding: 0; line-height: 1; font-size: 13px; }
+.gs-b:disabled { opacity: .3; cursor: default; }
+.gs-reset { margin-top: 6px; background: transparent; border: 1px solid var(--navy-line); color: #dbe6ff; border-radius: 8px; padding: 5px 10px; font-size: 12px; }
+
+
+.paper.form { --line: #222; font-family: Arial, Helvetica, sans-serif; }
+.paper.form.v-color { --line: var(--brand); }
+.paper.form .pin { padding: 3cqw; }
+.fm { border: .35cqw solid var(--line); }
+.ft { background: #e6e6e6; text-align: center; font-weight: 800; font-size: calc(4.4 * var(--u)); padding: .8cqw 0; border-bottom: .3cqw solid var(--line); }
+.paper.form.v-color .ft { background: var(--tint); color: var(--brand); }
+.fgrid { display: grid; grid-template-columns: 49fr 51fr; }
+.fl, .fr { display: grid; height: 76cqw; }
+.fl { grid-template-rows: 18fr 27fr 22fr 9fr; }
+.fr { grid-template-columns: 1fr 1fr; grid-template-rows: 9fr 9fr 9fr 9fr 9fr 22fr 9fr; }
+.fc { border: .2cqw solid var(--line); margin: -.1cqw; padding: .7cqw 1cqw; overflow: hidden; font-size: calc(1.8 * var(--u)); line-height: 1.25; }
+.fc small { display: block; font-size: calc(1.65 * var(--u)); color: #333; }
+.fc span { display: block; font-weight: 700; margin-top: .5cqw; font-size: calc(2 * var(--u)); }
+.fc.s2 { grid-column: 1 / span 2; }
+table.items.plain { margin-top: 0; border-top: .3cqw solid var(--line); }
+table.items.plain th { background: none; color: #000; border: 0; border-bottom: .3cqw solid var(--line); font-weight: 600; }
+table.items.plain td { border: 0; border-left: .3cqw solid var(--line); }
+table.items.plain th + th, table.items.plain th { border-left: .3cqw solid var(--line); }
+table.items.plain td:first-child, table.items.plain th:first-child { border-left: 0; }
+table.items.plain tr.fill td { height: 30cqw; }
+table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
+.fbot { display: grid; grid-template-columns: 1.35fr 1fr; border-top: .35cqw solid var(--line); }
+.fcert { padding: 1.2cqw 1.4cqw; font-size: calc(1.8 * var(--u)); line-height: 1.35; }
+.fcert p { margin: 0 0 1.4cqw; }
+.fsig { display: flex; align-items: flex-end; gap: 2cqw; padding: 0 1.4cqw 1cqw; min-height: 16cqw; }
+.fsig .seal { width: 10cqw; height: 10cqw; }
+.fsig .sig { width: 18cqw; }
+.fsigl { border-top: .25cqw solid var(--line); margin: 0 1.4cqw; padding-top: .5cqw; display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 2cqw; font-size: calc(1.7 * var(--u)); }
+.fpg { border-top: .3cqw solid var(--line); margin-top: 1.2cqw; padding: .8cqw 1.4cqw; text-align: center; font-size: calc(1.8 * var(--u)); }
+.fcost { border-inline-start: .3cqw solid var(--line); display: flex; flex-direction: column; }
+.cr { display: flex; justify-content: space-between; gap: 1cqw; border-bottom: .2cqw solid var(--line); padding: .8cqw 1.2cqw; font-size: calc(1.9 * var(--u)); flex: 1; align-items: center; }
+.cr:last-child { border-bottom: 0; font-weight: 800; }
+.frame[data-tax="off"] .vat-on, .frame[data-tax="on"] .vat-off { display: none; }
+
+
+.paper { --gold: #e8b84a; --u: calc(1cqw * var(--fs, 1)); }
+.paper.v-black { --gold: #b9bdc2; }
+.rp-head { display: grid; grid-template-columns: auto 1fr auto; gap: 2.4cqw; align-items: center; padding-bottom: 1.4cqw; }
+.rp-emb { width: 14cqw; height: 14cqw; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #1d3358, #091831); border: .6cqw solid var(--gold); display: grid; place-items: center; color: var(--gold); font-weight: 900; font-size: calc(4.6 * var(--u)); overflow: hidden; flex: none; }
+.rp-emb img { width: 100%; height: 100%; object-fit: contain; }
+.rp-name { text-align: center; min-width: 0; }
+.rp-name b { display: block; font-size: calc(3.9 * var(--u)); color: var(--brand); letter-spacing: .15cqw; line-height: 1.15; }
+.rp-sub { display: flex; align-items: center; gap: 1.4cqw; justify-content: center; font-weight: 800; font-size: calc(2.8 * var(--u)); color: var(--brand); margin: .5cqw 0; }
+.rp-sub::before, .rp-sub::after { content: ""; height: .3cqw; width: 10cqw; background: var(--gold); }
+.rp-ct { display: flex; gap: 2.4cqw; justify-content: center; flex-wrap: wrap; font-size: calc(1.85 * var(--u)); }
+.rp-ct span { display: flex; gap: .8cqw; align-items: center; }
+.rp-ct svg { width: 2.2cqw; height: 2.2cqw; stroke: var(--gold); fill: none; stroke-width: 2; }
+.rp-meta { border-inline-start: .4cqw solid var(--gold); padding-inline-start: 2cqw; font-size: calc(2.1 * var(--u)); display: grid; gap: .8cqw; }
+.rp-meta div { display: flex; gap: 1.6cqw; justify-content: space-between; } .rp-meta b { font-weight: 800; }
+.step { border: .3cqw solid var(--gold); border-radius: 1.4cqw; margin: 1.6cqw 0; padding: .5cqw .6cqw .8cqw; background: #fff; }
+.step-h { background: var(--brand); color: #fff; display: flex; align-items: center; gap: 2cqw; padding: .7cqw 1.2cqw; font-weight: 800; font-size: calc(2.4 * var(--u)); border-radius: 1.1cqw; }
+.step-h i { font-style: normal; background: var(--gold); color: var(--brand); padding: .3cqw 2.2cqw; border-radius: .8cqw; font-weight: 900; }
+.kvr { display: grid; grid-template-columns: 30cqw 2cqw 1fr; padding: .25cqw .6cqw; border-bottom: .15cqw solid #e2e6ee; font-size: calc(1.8 * var(--u)); }
+.kvr:last-of-type { border-bottom: 0; }
+.rem { display: grid; grid-template-columns: 18cqw 1fr; margin: .5cqw .6cqw 0; background: var(--tint); border-radius: .8cqw; padding: .7cqw 1cqw; font-size: calc(1.75 * var(--u)); line-height: 1.35; }
+.rsign { display: grid; grid-template-columns: 1fr 1fr; border: .3cqw solid var(--brand); border-radius: 1.6cqw; margin-top: 1.8cqw; }
+.rsign > div { padding: 1cqw 2cqw 1.2cqw; font-weight: 800; font-size: calc(2 * var(--u)); text-align: center; min-height: 26cqw; display: flex; flex-direction: column; align-items: center; gap: .6cqw; }
+.rsign > div + div { border-inline-start: .25cqw solid #c9ced8; }
+.rsign .seal { width: 12cqw; height: 12cqw; }
+.rsign .sigrow { display: flex; align-items: center; gap: 2cqw; justify-content: center; width: 100%; }
+.rsign .sigl { border-top: .25cqw solid #333; width: 70%; margin-top: 1cqw; padding-top: .4cqw; font-weight: 500; font-size: calc(1.8 * var(--u)); }
+.rsign .nm { align-self: flex-start; font-weight: 500; font-size: calc(1.8 * var(--u)); line-height: 1.5; text-align: start; margin-inline-start: 10cqw; }
+.rfoot { display: flex; align-items: center; gap: 2cqw; margin-top: 2cqw; font-weight: 700; font-size: calc(1.9 * var(--u)); }
+.rfoot::before, .rfoot::after { content: ""; flex: 1; height: .25cqw; background: var(--gold); }
+
+
+.docs.dd { display: block; position: relative; }
+.dd-btn { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 440px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; text-align: start; font-weight: 700; font-size: 15px; }
+.dd-btn:hover, .dd-btn[aria-expanded="true"] { border-color: var(--navy-700); background: var(--blue-50); }
+.dd-btn .tag { margin: 0; font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; flex: none; }
+.dd-btn .dd-cur { flex: 1; min-width: 0; }
+.dd-btn svg { width: 18px; height: 18px; stroke: var(--navy-800); fill: none; stroke-width: 2.4; flex: none; transition: transform .15s; }
+.dd-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dd-list { position: absolute; z-index: 15; top: calc(100% + 6px); inset-inline-start: 0; width: min(100%, 440px); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 32px rgba(8,26,68,.2); padding: 6px; display: grid; gap: 2px; transform-origin: top; animation: curtain .18s ease-out; }
+@keyframes curtain { from { opacity: 0; transform: scaleY(.88) translateY(-6px); } to { opacity: 1; transform: none; } }
+.dd-opt { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-radius: 8px; padding: 9px 12px; text-align: start; font-weight: 600; font-size: 14.5px; }
+.dd-opt:hover { background: var(--blue-50); }
+.dd-opt[aria-selected="true"] { background: var(--navy-900); color: #fff; }
+.dd-opt small { margin-inline-start: auto; opacity: .7; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .dd-list { animation: none; } }
+
+
+.sec { background: var(--tint); border-inline-start: 1cqw solid var(--brand); padding: .7cqw 1.2cqw; font-weight: 800; color: var(--brand); margin: 2cqw 0 .6cqw; font-size: calc(2.1 * var(--u)); }
+.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+.scope select { font: inherit; font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; max-width: 100%; }
+.scope .hint { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; }
+
+@media (max-width: 1100px) {
+  .studio { grid-template-columns: 250px minmax(0, 1fr); }
+  .share { grid-column: 1 / -1; }
+  .share .body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .share .body .lbl, .share .body .tg, .share .body .swatches, .share .body .opt { grid-column: auto; }
+}
+@media (max-width: 760px) {
+  .studio { grid-template-columns: minmax(0, 1fr); }
+  .share .body { grid-template-columns: minmax(0, 1fr); }
+  .brand h1 { font-size: 20px; } .brand b { font-size: 22px; }
+  .sheets { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.paper .wm { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15cqw; font-weight: 900; color: rgba(11,18,32,.07); transform: rotate(-30deg); pointer-events: none; z-index: 1; letter-spacing: 1cqw; text-align: center; }
+.paper .copymark { position: absolute; top: 1.4cqw; inset-inline-start: 3cqw; font-size: calc(1.9 * var(--u)); font-weight: 800; letter-spacing: .3cqw; border: .25cqw solid var(--brand); color: var(--brand); padding: .3cqw 1cqw; border-radius: .6cqw; z-index: 2; text-transform: uppercase; }
+.has-copy .pin { padding-top: 7cqw; }
+.paper .copymark { top: .9cqw; }
+.bc { display: flex; justify-content: flex-end; margin: -.4cqw 0 1.2cqw; }
+.bc svg { width: 34cqw; height: 6.5cqw; }
+.qrw { width: 11cqw; flex: none; text-align: center; font-size: calc(1.4 * var(--u)); line-height: 1.2; }
+.qrw .qr { width: 100%; height: auto; display: block; }
+.logo-img { width: 17cqw; height: auto; max-height: 11cqw; object-fit: contain; flex: none; }
+.frame[data-qr="off"] .qrw { display: none; }
+.frame[data-title="outline"] .p-title { background: #fff; color: var(--brand); border: .5cqw solid var(--brand); }
+.frame[data-title="line"] .p-title { background: none; color: var(--brand); border-radius: 0; border-bottom: .6cqw solid var(--brand); }
+.frame[data-contacts="off"] .p-contacts { display: none; }
+.frame[data-corner="off"] .corner, .frame[data-corner="off"] .foot-corner { display: none; }
+.frame[data-font="arial"] .paper { font-family: Arial, Helvetica, sans-serif; }
+.frame[data-font="serif"] .paper { font-family: Georgia, "Times New Roman", serif; }
+.frame[data-font="mono"] .paper { font-family: "Courier New", Courier, monospace; }
+.frame[data-radius="square"] .paper, .frame[data-radius="square"] .p-title, .frame[data-radius="square"] .box, .frame[data-radius="square"] .load { border-radius: 0; }
+.fld { display: grid; gap: 3px; margin: 7px 0; }
+.fld > span, .fld > label > span { font-size: 11.5px; color: #b9c9ee; }
+.fld input[type="text"], .fld select, .fld textarea { background: rgba(255,255,255,.1); border: 1px solid var(--navy-line); color: #fff; border-radius: 6px; padding: 5px 7px; font: inherit; font-size: 12.5px; width: 100%; min-width: 0; }
+.fld select option { color: #0f1b33; }
+.fld textarea { min-height: 54px; resize: vertical; }
+.fld .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #fff; }
+.fld .chk input { width: 16px; height: 16px; accent-color: #3b82f6; margin: 0; }
+.fld input[type="file"] { font-size: 11.5px; color: #dbe6ff; width: 100%; }
+.fld .hint { font-size: 11px; color: #9fb4e6; line-height: 1.4; }
+.resetall { margin-top: 12px; width: 100%; background: transparent; border: 1px solid var(--navy-line); color: #dbe6ff; border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
+
+.bk { display:flex; gap:8px; align-items:center; margin:0 0 10px; font-size:12px; font-weight:700; color:var(--muted); }
+.bk select { padding:6px 10px; border:1px solid #c9d6ea; border-radius:8px; font:inherit; font-weight:700; color:var(--navy-900); background:#fff; }
+.frame[data-device="mobile"] .sheet { max-width: 390px; margin-inline:auto; }
+.frame[data-device="mobile"] .pin { padding-inline: 3.5cqw; }
+.frame[data-device="mobile"] .p-title { font-size: calc(4.6*var(--u)); padding: 2cqw 0; }
+.mcards { display:grid; gap:2.2cqw; margin:2cqw 0; }
+.mcard { border:.3cqw solid var(--line,#cfd8e6); border-radius:2cqw; padding:2.4cqw 3cqw; background:#fff; }
+.mcard .mt { font-weight:800; color:var(--brand); margin-bottom:1.2cqw; font-size:calc(2.3*var(--u)); }
+.mcard { display:grid; grid-template-columns:1fr 1fr; column-gap:3cqw; }
+.mcard .mt { grid-column:1/-1; }
+.mcard .mr { display:block; padding:.8cqw 0; border-top:.2cqw dashed #d8e0ec; font-size:calc(2.3*var(--u)); }
+.mcard .mr:first-of-type { grid-column:1/-1; }
+.mcard .mr b { display:block; font-size:calc(1.9*var(--u)); }
+.mcard .mr b { font-weight:600; color:#4a5a73; text-align:start; }
+.mcard .mr span { font-weight:700; text-align:start; overflow-wrap:anywhere; }
+.mcard.mtot { background:var(--tint); border-color:var(--brand); }
+.frame[data-device="mobile"] .foot-corner, .frame[data-device="mobile"] .corner { display:none; }
+.frame[data-device="mobile"] .p-foot { font-size: calc(1.9*var(--u)); }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><b>DGT ERP</b><span class="bar"></span><div><h1>Invoice Template Studio</h1><p>Create, Customize &amp; Manage Invoice, Packing List, Commercial, Contract Templates</p></div></div>
+    <div class="actions">
+      <div class="seg" role="group" aria-label="Preview device">
+        <button id="dDesk" type="button" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Desktop</button>
+        <button id="dMob" type="button" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>Mobile</button>
+      </div>
+      <button class="btn-ghost" type="button" data-toast="Design preview only. Nothing is saved.">Save Draft</button>
+      <button class="btn-green" type="button" data-toast="Design preview only. Nothing is published.">Publish Template</button>
+      <button class="kebab" type="button" aria-label="More" data-toast="Design preview only."><i></i><i></i><i></i></button>
+    </div>
+  </header>
+
+  <main class="studio">
+    <nav class="panel-dark" aria-label="Template menu">
+      <div class="panel-title"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>Template Menu</div>
+      <div class="menu" id="menu"></div>
+    </nav>
+
+    <section class="canvas" aria-label="Preview">
+      <div class="docs" id="docChips" role="group" aria-label="Sales Booking documents"></div>
+      <div class="canvas-bar">
+        <div class="seg" role="group" aria-label="Pages shown">
+          <button id="pTwo" type="button" aria-pressed="true">2 Pages</button>
+          <button id="pOne" type="button" aria-pressed="false">1 Page (centre)</button>
+        </div>
+        <div class="seg" id="whichSeg" role="group" aria-label="Which page" hidden></div>
+        <div class="seg" id="varSeg" role="group" aria-label="Colour or black" hidden></div>
+        <small id="cap"></small>
+      </div>
+      <div class="stage">
+        <div class="frame" id="frame" data-device="desktop" data-pages="2" data-page="a4p" data-qr="on" data-stamp="on" data-sig="on" data-tax="off">
+          <div class="sheets" id="sheets"></div>
+        </div>
+      </div>
+      <p class="note">Design preview. The sample names, numbers and amounts are placeholders from the design image. Nothing here is connected to the ERP, the database or any printer.</p>
+    </section>
+
+    <aside class="share" aria-label="Print and share">
+      <div class="head"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>Print &amp; Share</div>
+      <div class="body">
+        <button class="srow primary" type="button" data-toast="Printing"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>Print Document</button>
+        <button class="srow" type="button" data-toast="Design preview. Nothing is downloaded."><span class="ic" style="background:#d93025">PDF</span>Download PDF</button>
+        <button class="srow" type="button" data-toast="Design preview. Nothing is sent."><span class="ic" style="background:#22c55e;border-radius:50%">WA</span>WhatsApp</button>
+        <button class="srow" type="button" data-toast="Design preview. Nothing is sent."><svg viewBox="0 0 24 24" style="color:#d93025;width:28px;height:28px"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Email Document</button>
+        <button class="srow" type="button" data-toast="Design preview. Nothing is shared."><span class="ic" style="background:#0a66c2">in</span>LinkedIn</button>
+        <button class="srow" type="button" data-toast="Design preview. No public link exists."><svg viewBox="0 0 24 24" style="width:28px;height:28px;color:var(--navy-800)"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></svg>Copy Public Link</button>
+
+        <div class="lbl">Page &amp; Theme</div>
+        <div id="pageOpts" style="display:grid;gap:2px"></div>
+        <div class="lbl">Theme Color</div>
+        <div class="swatches" id="swatches"></div>
+        <button class="tg" id="tTax" type="button" aria-pressed="false">Show Tax / VAT<span class="sl"></span></button>
+        <button class="tg" id="tQr" type="button" aria-pressed="true">Show QR Code<span class="sl"></span></button>
+        <button class="tg" id="tStamp" type="button" aria-pressed="true">Show Stamp<span class="sl"></span></button>
+        <button class="tg" id="tSig" type="button" aria-pressed="true">Show Signature<span class="sl"></span></button>
+      </div>
+    </aside>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var frame = $("frame");
+
+  /* ── left menu ── */
+  var I = {
+    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+    cog: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+    file: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+    building: '<path d="M5 21V8l7-4 7 4v13M9 21v-5h6v5M9 11h2M13 11h2"/>',
+    header: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M8 14h8"/>',
+    table: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14h16M10 5v14"/>',
+    coins: '<circle cx="9" cy="9" r="5"/><path d="M14 11a5 5 0 1 1-4 7"/>',
+    qr: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h3v3h3M14 20h6"/>',
+    stamp: '<path d="M9 14h6l1 4H8z"/><circle cx="12" cy="8" r="3.5"/><path d="M6 20h12"/>',
+    footer: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 15h16M8 18h8"/>',
+    more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>'
+  };
+  var MENU = [
+    ["sliders", "Design Settings", "Layout, fonts, spacing, corner style"],
+    ["layers", "Invoice Templates", "Commercial, Packing List, Contract, Proforma"],
+    ["cog", "Template Settings", "Template name, document type, default language"],
+    ["file", "General Settings", "Numbering, date format, currency format"],
+    ["building", "Company & Logo", "Legal name, TRN, address, logo upload"],
+    ["header", "Header Settings", "Contact row, title bar, colour band"],
+    ["table", "Goods Table Settings", ""],
+    ["coins", "Totals & Currency", "Currency, exchange rate, amount in words"],
+    ["qr", "Tax, QR & Barcode", "VAT rate, QR code, barcode"],
+    ["stamp", "Signature & Stamp", "Authorised signatory, company seal"],
+    ["footer", "Footer Settings", "Footer text, computer-generated note"],
+    ["more", "Other Options", "Watermark, page numbers, copies"]
+  ];
+  var menu = $("menu");
+  MENU.forEach(function (m, n) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "mrow"; b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "sub" + n);
+    b.innerHTML = '<svg class="i" viewBox="0 0 24 24">' + I[m[0]] + '</svg><span>' + m[1] + '</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+    var s = document.createElement("div"); s.className = "sub"; s.id = "sub" + n; s.hidden = true; s.textContent = m[2];
+    b.addEventListener("click", function () { var o = b.getAttribute("aria-expanded") === "true"; b.setAttribute("aria-expanded", String(!o)); s.hidden = o; });
+    menu.appendChild(b); menu.appendChild(s);
+  });
+
+  /* ── the invoice sheet ── */
+  function qrSvg(seed) {
+    var N = 25, r = seed, out = "", x, y;
+    function rnd() { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; }
+    function finder(fx, fy) { out += '<rect x="' + fx + '" y="' + fy + '" width="7" height="7" fill="#000"/><rect x="' + (fx + 1) + '" y="' + (fy + 1) + '" width="5" height="5" fill="#fff"/><rect x="' + (fx + 2) + '" y="' + (fy + 2) + '" width="3" height="3" fill="#000"/>'; }
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+      var inF = (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+      if (!inF && rnd() > 0.52) out += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="#000"/>';
+    }
+    finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
+    return '<svg class="qr" viewBox="0 0 ' + N + ' ' + N + '" shape-rendering="crispEdges" aria-label="QR code (sample)">' + out + '</svg>';
+  }
+  var logo = '<svg class="logo" viewBox="0 0 120 70" aria-label="DGT logo"><text x="4" y="46" font-family="Inter,Arial" font-weight="900" font-style="italic" font-size="46" letter-spacing="-3" fill="currentColor">DGT</text><path d="M4 52 C 30 70, 80 66, 112 36" fill="none" stroke="var(--swoosh)" stroke-width="5" stroke-linecap="round"/></svg>';
+  var ship = '<svg viewBox="0 0 40 32"><path d="M4 18h32l-4 8H8zM12 18v-6h14v6M18 12V7h6v5"/><path d="M2 29c4 0 4-2 8-2s4 2 8 2 4-2 8-2 4 2 8 2 4-2 6-2"/></svg>';
+  /* ── studio settings (Design, Company, Header, Totals, Tax, Stamp, Footer, Other) ── */
+  var DEF = {
+    font: "inter", size: "1", radius: "round",
+    tpl_name: "Sales Booking", terms: "",
+    datefmt: "dMy",
+    co_name: "DAMAAN GENERAL TRADING L.L.C", co_addr: "Dubai, United Arab Emirates", co_trn: "100123456700003", co_phone: "+971 4 1234567", co_mail: "info@dgt.llc", co_web: "www.dgt.llc", logo_text: "DGT", logo_img: "",
+    hdr_contacts: "on", hdr_title: "fill", hdr_corner: "on",
+    cur: "USD", local: "AED", fx: "3.6725", words: "on",
+    vat: "5", barcode: "off", qrnote: "Scan to verify",
+    signer: "Authorised Signatory", stamp1: "DGT", stamp2: "TRADING", stampcol: "theme",
+    foot: "This is a Computer Generated Document (DGT ERP)", pageno: "on",
+    wm: "none", wm_text: "", copy: "none"
+  };
+  var ST = {}, TITLES = {};
+  /* ERP mode: the ERP posts the real bill; every sample value is then replaced by real data or a dash. */
+  var X = null;
+  function E(k, sample) { if (!X) return sample; var v = X[k]; return v === undefined || v === null || v === "" ? "—" : esc(String(v)); }
+  function NUMX(k, sample) { if (!X) return sample; var v = X.costs && X.costs[k]; return v > 0 ? Number(v) : 0; }
+  function dtE(kind, iso) { if (!X) return dt(iso); var v = kind === "date" ? X.date : kind === "load" ? X.loadDate : ""; return v ? dt(String(v).slice(0, 10)) : "—"; }
+  Object.keys(DEF).forEach(function (k) { ST[k] = DEF[k]; });
+  function saveSt() { saveAll(); }
+  var CUR = { USD: ["US Dollars", "Cents"], AED: ["UAE Dirhams", "Fils"], EUR: ["Euros", "Cents"], GBP: ["Pounds Sterling", "Pence"], PKR: ["Pakistani Rupees", "Paisa"], AFN: ["Afghanis", "Puls"], CNY: ["Chinese Yuan", "Fen"], INR: ["Indian Rupees", "Paise"] };
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function dt(iso) { var a = iso.split("-"); if (ST.datefmt === "ymd") return iso; if (ST.datefmt === "dmy") return a[2] + "/" + a[1] + "/" + a[0]; return a[2] + "-" + MON[+a[1] - 1] + "-" + a[0]; }
+  function fmt(n, d) { return Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function toWords(n) {
+    var o = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+    var t = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+    function u(x) { var r = ""; if (x >= 100) { r += o[Math.floor(x / 100)] + " Hundred"; x %= 100; if (x) r += " "; } if (x >= 20) { r += t[Math.floor(x / 10)]; if (x % 10) r += " " + o[x % 10]; } else if (x) r += o[x]; return r; }
+    if (n === 0) return "Zero";
+    var parts = [], sc = [[1e9, "Billion"], [1e6, "Million"], [1e3, "Thousand"], [1, ""]];
+    sc.forEach(function (q) { var c = Math.floor(n / q[0]); if (c) { parts.push(u(c) + (q[1] ? " " + q[1] : "")); n -= c * q[0]; } });
+    return parts.join(" ");
+  }
+  function wordsAmt(v) {
+    var cu = CUR[ST.cur] || [ST.cur, "Cents"], whole = Math.floor(v + 1e-9), c = Math.round((v - whole) * 100);
+    return toWords(whole) + " " + cu[0] + (c ? " and " + toWords(c) + " " + cu[1] : "") + " Only.";
+  }
+  function fxn() { var x = parseFloat(ST.fx); return x > 0 ? x : 1; }
+  function vatPct() { var x = parseFloat(ST.vat); return x >= 0 ? x : 0; }
+
+  /* ── page parts ── */
+  function logoHtml() {
+    if (ST.logo_img) return '<img class="logo-img" alt="Company logo" src="' + ST.logo_img + '">';
+    return '<svg class="logo" viewBox="0 0 120 70" aria-label="Logo"><text x="4" y="46" font-family="Inter,Arial" font-weight="900" font-style="italic" font-size="' + (ST.logo_text.length > 3 ? 34 : 46) + '" letter-spacing="-3" fill="currentColor">' + esc(ST.logo_text) + '</text><path d="M4 52 C 30 70, 80 66, 112 36" fill="none" stroke="var(--swoosh)" stroke-width="5" stroke-linecap="round"/></svg>';
+  }
+  function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  var ico = {
+    phone: '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>',
+    mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.500"/></svg>',
+    globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>'
+  };
+  function head() {
+    return '<div class="p-head">' + logoHtml() + '<div class="p-co"><b>' + esc(ST.co_name) + '</b><span>' + esc(ST.co_addr) + '</span><span>TRN: ' + esc(ST.co_trn) + '</span></div></div>' +
+      '<div class="p-contacts"><span>' + ico.phone + esc(ST.co_phone) + '</span><span>' + ico.mail + esc(ST.co_mail) + '</span><span>' + ico.globe + esc(ST.co_web) + '</span></div>';
+  }
+  function chrome(variant) {
+    return variant === "black"
+      ? { corner: '<svg class="corner" viewBox="0 0 100 44" preserveAspectRatio="none"><path d="M18 0H100V44C70 22 44 8 18 0Z" fill="#101010"/><path d="M8 0H22C52 8 78 22 100 44V38C74 18 46 4 8 0Z" fill="#b9bdc2"/></svg>',
+          foot: '<svg class="foot-corner" viewBox="0 0 100 32" preserveAspectRatio="none"><path d="M0 0C30 4 56 14 78 32H0Z" fill="#b9bdc2"/></svg>' }
+      : { corner: '<svg class="corner" viewBox="0 0 100 44" preserveAspectRatio="none"><path d="M24 0H100V44C74 24 50 8 24 0Z" fill="var(--brand)"/><path d="M14 0H28C58 8 84 24 100 44V36C80 18 52 4 14 0Z" fill="var(--swoosh)"/></svg>',
+          foot: '<svg class="foot-corner" viewBox="0 0 100 32" preserveAspectRatio="none"><path d="M0 0C30 4 56 14 78 32H0Z" fill="var(--swoosh)"/></svg>' };
+  }
+  function barcode(text) {
+    var x = 4, out = "", h = 0, i, c;
+    for (i = 0; i < text.length; i++) { c = text.charCodeAt(i); [1 + (c % 3), 1 + ((c >> 2) % 2), 1 + ((c >> 3) % 3)].forEach(function (w, j) { if (j % 2 === 0) out += '<rect x="' + x + '" y="0" width="' + w + '" height="24" fill="#000"/>'; x += w + 1; }); x += 1; }
+    return '<div class="bc"><svg viewBox="0 0 ' + (x + 4) + ' 30" preserveAspectRatio="xMaxYMid meet" aria-label="Barcode (sample)">' + out + '<text x="' + ((x + 4) / 2) + '" y="29" text-anchor="middle" font-family="Inter,Arial" font-size="6">' + esc(text) + '</text></svg></div>';
+  }
+  function footer(i, n) { return esc(ST.foot) + (ST.pageno === "on" ? " · Page " + i + " of " + n : ""); }
+  function page(variant, key, title, inner, i, n, bcText) {
+    var c = chrome(variant), wmText = ST.wm === "custom" ? ST.wm_text : (ST.wm === "none" ? "" : ST.wm);
+    return '<article class="sheet" id="sheet-' + key + '" data-key="' + key + '"><div class="paper v-' + (variant === "black" ? "black" : "color") + (ST.copy !== "none" ? " has-copy" : "") + '">' + c.corner +
+      (ST.copy !== "none" ? '<div class="copymark">' + esc(ST.copy) + '</div>' : "") + (wmText ? '<div class="wm">' + esc(wmText) + '</div>' : "") +
+      '<div class="pin">' + head() + '<div class="p-title">' + esc(title) + '</div>' + (ST.barcode === "on" ? barcode(bcText) : "") + inner + '</div>' + c.foot + '<div class="p-foot">' + footer(i, n) + '</div></div></article>';
+  }
+  function pair(r) { return '<div><b>' + r[0] + '</b><i>:</i><span class="' + (r[2] || "") + '">' + r[1] + '</span></div>'; }
+  function topBox(blocks, rows) {
+    return '<div class="box two"><div class="parties">' + blocks.map(function (b) { return '<h4>' + b[0] + '</h4><p>' + b[1].join("<br>") + '</p>'; }).join("") + '</div><div class="kv">' + rows.map(pair).join("") + '</div></div>';
+  }
+  function loadBox(title, rows) { return '<div class="load"><div class="load-h">' + ship + title + '</div><div class="load-g">' + rows.map(pair).join("") + '</div></div>'; }
+  function words(on, off) { return ST.words === "on" ? '<div class="box words"><b>Amount in Words :</b><span class="w" data-off="' + esc(off) + '" data-on="' + esc(on) + '">' + esc(off) + '</span></div>' : ""; }
+  function note(txt) { return '<div class="box words"><b>Note :</b>' + txt + '</div>'; }
+  function terms() { return ST.terms.trim() ? '<div class="box words"><b>Terms :</b>' + esc(ST.terms).replace(/\n/g, "<br>") + '</div>' : ""; }
+  function sealColor() { return ST.stampcol === "blue" ? "#1f56c9" : ST.stampcol === "black" ? "#111" : ST.stampcol === "red" ? "#c1272d" : null; }
+  function seal(v) {
+    var c = sealColor(), st = c ? "stroke:" + c : "stroke:var(--brand)", fl = c ? "fill:" + c : "fill:var(--brand)";
+    if (!c && v === "black") { st = "stroke:#111"; fl = "fill:#111"; }
+    return '<svg class="seal" viewBox="0 0 100 100" aria-label="Company stamp (sample)"><circle cx="50" cy="50" r="46" fill="none" style="' + st + '" stroke-width="3"/><circle cx="50" cy="50" r="38" fill="none" style="' + st + '" stroke-width="1.2"/><text x="50" y="52" text-anchor="middle" font-family="Inter,Arial" font-weight="900" font-size="' + (ST.stamp1.length > 4 ? 15 : 24) + '" style="' + fl + '">' + esc(ST.stamp1) + '</text><text x="50" y="68" text-anchor="middle" font-family="Inter,Arial" font-weight="700" font-size="9" style="' + fl + '">' + esc(ST.stamp2) + '</text></svg>';
+  }
+  function sig(label) { return '<div class="sig"><svg viewBox="0 0 120 40"><path d="M6 28C14 6 22 4 24 14S18 34 30 24 40 8 48 18s-8 14 4 6 14-6 18-10-4 12 6 8 16-12 22-10" stroke-linecap="round" stroke-linejoin="round"/></svg>' + esc(label) + '</div>'; }
+  function sign(v, seed, decl) { return terms() + '<div class="sign"><div class="qrw">' + qrSvg(seed) + esc(ST.qrnote) + '</div><div class="decl"><b>Declaration :</b>' + decl + '</div>' + seal(v) + sig(ST.signer) + '</div>'; }
+  var DECL = "We declare that this document shows the actual particulars of the goods described and that all particulars are true and correct.";
+  function seller() { if (X && X.sellerLines) return X.sellerLines.map(esc); return [esc(ST.co_name), esc(ST.co_addr), "TRN: " + esc(ST.co_trn)]; }
+  var BUYER = ["ABC Food Trading Co.", "Kabul, Afghanistan"];
+  function buyerLines() { return X && X.buyerLines ? X.buyerLines.map(esc) : BUYER; }
+
+  /* ── goods table: columns come from the settings (show / hide / order / rename) ── */
+  var COLS = {
+    sl: { h: "Sl. No.", c: "mid" }, desc: { h: "Description of Goods", c: "l" }, packing: { h: "Packing", c: "l" }, hs: { h: "HS Code", c: "mid" }, origin: { h: "Origin", c: "mid" }, marks: { h: "Marks & Nos.", c: "l" },
+    qn: { h: "Quantity Name", c: "mid" }, qty: { h: "Quantity", sum: 1, f: 0 }, gross: { h: "Gross Weight (KG)", sum: 1, f: 2 }, empty: { h: "Empty (KG)", sum: 1, f: 2 }, net: { h: "Net Weight (KG)", sum: 1, f: 2 }, cbm: { h: "CBM", sum: 1, f: 2 },
+    on: { h: "Price On", c: "mid" }, rate: { h: "Price", f: 2 }, purchase: { h: "Sales Total Amount", sum: 1, f: 2 }, fx: { h: "Exchange Rate", f: 4 }, final: { h: "Final Amount", sum: 1, f: 2 }
+  };
+  var PRICED = { order: ["sl", "desc", "packing", "hs", "origin", "qn", "qty", "gross", "empty", "net", "on", "rate", "purchase", "fx", "final"], off: ["packing", "hs", "origin"] };
+  var PACKED = { order: ["sl", "desc", "marks", "qn", "qty", "gross", "empty", "net", "cbm"], off: [] };
+  var FORMED = { order: ["desc", "origin", "hs", "net", "qty", "qn", "rate", "purchase", "sl", "packing", "gross", "empty", "on", "fx", "final"], off: ["sl", "packing", "gross", "empty", "on", "fx", "final"],
+    labels: { desc: "Complete And Accurate Commodity Description", origin: "Country of Manufacture", hs: "HTS Code", qn: "Unit of Measure", rate: "Unit Price", purchase: "Amount" } };
+  function plainHead(d, k) { return k === "purchase" && (d.amt === "purchase" || PB) ? "Total Purchase Amount" : COLS[k].h; }
+  var PB = false;
+  function defHead(k, kind) {
+    if (k === "rate") return "Price (" + ST.cur + ")";
+    if (k === "purchase") return (kind === "purchase" || PB ? "Total Purchase Amount (" : "Sales Total Amount (") + ST.cur + ")";
+    if (k === "final") return "Final Amount (" + ST.local + ")";
+    return COLS[k].h;
+  }
+  function lab(doc, k, kind) { var o = CFG[doc].label[k]; return o ? o : esc(defHead(k, kind)); }
+  function goods(doc, rows, plain, kind) {
+    var cfg = CFG[doc], cols = cfg.order.filter(function (k) { return cfg.on[k]; }), FX = fxn();
+    var data = rows.map(function (r, i) {
+      var d = { sl: String(i + 1), desc: r.desc, packing: r.packing || "—", hs: r.hs || "—", origin: r.origin || "—", marks: r.marks || "—", qn: r.qn, qty: r.qty, gross: r.gross, net: r.net, empty: r.gross - r.net, on: r.on || "Per KG", rate: r.rate, cbm: r.cbm };
+      if (r.rate != null) { d.purchase = r.net * r.rate; d.fx = FX; d.final = d.purchase * FX; }
+      return d;
+    });
+    function cell(k, d) { var c = COLS[k], v = d[k]; if (v == null) return "—"; return typeof v === "number" ? fmt(v, c.f) : v; }
+    var cls = function (k) { var c = COLS[k].c; return c === "mid" ? ' style="text-align:center"' : c === "l" ? ' style="text-align:start"' : ""; };
+    var W = { sl: 2.6, desc: 12, packing: 8, hs: 7.5, origin: 6.5, marks: 9, qn: 6, qty: 6.3, gross: 8.6, empty: 7, net: 8.6, cbm: 5.5, on: 5.2, rate: 5, purchase: 9.5, fx: 6.8, final: 9.6 }, wsum = 0;
+    cols.forEach(function (k) { wsum += W[k]; });
+    var colgroup = "<colgroup>" + cols.map(function (k) { return '<col style="width:' + (W[k] / wsum * 100).toFixed(2) + '%">'; }).join("") + "</colgroup>";
+    var html = '<table class="items' + (cols.length > 12 ? " xdense" : cols.length > 9 ? " dense" : "") + (plain ? " plain" : "") + '">' + colgroup + '<thead><tr>' + cols.map(function (k) { return "<th>" + lab(doc, k, kind) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      data.map(function (d) { return "<tr>" + cols.map(function (k) { return "<td" + cls(k) + ">" + cell(k, d) + "</td>"; }).join("") + "</tr>"; }).join("");
+    var fi = -1; cols.forEach(function (k, i) { if (fi < 0 && COLS[k].sum) fi = i; });
+    if (fi >= 0) {
+      html += '<tr class="total">' + (fi > 0 ? '<td colspan="' + fi + '" style="text-align:end">Total</td>' : "") + cols.slice(fi).map(function (k) {
+        if (!COLS[k].sum) return "<td>—</td>";
+        var t = 0, any = false; data.forEach(function (d) { if (d[k] != null) { t += d[k]; any = true; } });
+        return "<td>" + (any ? fmt(t, COLS[k].f) : "—") + "</td>";
+      }).join("") + "</tr>";
+    }
+    if (plain) html += '<tr class="fill">' + cols.map(function () { return "<td></td>"; }).join("") + "</tr>";
+    return html + "</tbody></table>";
+  }
+  function tbox(rows) { return '<table class="tbox"><tbody>' + rows.map(function (r) { return '<tr class="' + (r[2] || "") + '"><td>' + r[0] + "</td><td>" + r[1] + "</td></tr>"; }).join("") + "</tbody></table>"; }
+  function purchaseTotal(rows) { var p = 0; rows.forEach(function (r) { p += r.net * r.rate; }); return p; }
+  function vatRows(base) { var v = base * vatPct() / 100; return [["VAT " + esc(ST.vat) + "%", fmt(v, 2), "tax-row"], ["Grand Total (" + esc(ST.cur) + ")", fmt(base + v, 2), "b tax-row"]]; }
+  function wordsFor(base) { return words(wordsAmt(base + base * vatPct() / 100), wordsAmt(base)); }
+  function title(key, dflt) { return TITLES[key] && TITLES[key].trim() ? TITLES[key] : dflt; }
+  function fxRow() { return ["Exchange Rate", fxn().toFixed(4)]; }
+
+  var ROWS_CI = [
+    { desc: "Dried Raisin (A Grade)", packing: "Carton 20 KG", hs: "0806.20", origin: "Afghanistan", qn: "Cartons", qty: 100, gross: 2000, net: 1920, on: "Per KG", rate: 1.85 },
+    { desc: "Almond Kernel", packing: "Carton 20 KG", hs: "0802.12", origin: "USA", qn: "Cartons", qty: 50, gross: 1000, net: 980, on: "Per KG", rate: 4.20 }
+  ];
+  var ROWS_II = [
+    { desc: "Basmati Rice 1121 (A Grade)", packing: "PP Bag 25 KG", hs: "1006.30", origin: "India", qn: "Bags", qty: 400, gross: 10100, net: 10000, on: "Per KG", rate: 1.40 },
+    { desc: "Black Tea (CTC)", packing: "Paper Sack 50 KG", hs: "0902.30", origin: "Kenya", qn: "Sacks", qty: 40, gross: 2060, net: 2000, on: "Per KG", rate: 2.10 }
+  ];
+  var ROWS_RE = [
+    { desc: "Basmati Rice 1121 (A Grade)", packing: "PP Bag 25 KG", hs: "1006.30", origin: "India", qn: "Bags", qty: 160, gross: 4040, net: 4000, on: "Per KG", rate: 1.55 },
+    { desc: "Black Tea (CTC)", packing: "Paper Sack 50 KG", hs: "0902.30", origin: "Kenya", qn: "Sacks", qty: 20, gross: 1020, net: 1000, on: "Per KG", rate: 2.35 }
+  ];
+  var ROWS_PL = [
+    { desc: "Dried Raisin (A Grade)", marks: "DGT/KBL 1-100", qn: "Cartons", qty: 100, gross: 2000, net: 1920, cbm: 12.5 },
+    { desc: "Almond Kernel", marks: "DGT/KBL 101-150", qn: "Cartons", qty: 50, gross: 1000, net: 980, cbm: 6.25 }
+  ];
+
+
+
+  function stepBox(tab, name, rows, remark) {
+    if (X) remark = "";
+    return '<div class="step"><div class="step-h"><i>' + tab + '</i>' + name + '</div>' + rows.map(function (r) { return '<div class="kvr"><span>' + r[0] + '</span><span>:</span><span>' + r[1] + '</span></div>'; }).join("") + '<div class="rem"><b>Remarks:</b><span>' + remark + '</span></div></div>';
+  }
+  function reportPage(v, key, inner, i, n, no, date) {
+    var wmText = ST.wm === "custom" ? ST.wm_text : (ST.wm === "none" ? "" : ST.wm);
+    var emb = ST.logo_img ? '<img alt="Company logo" src="' + ST.logo_img + '">' : esc(ST.logo_text);
+    return '<article class="sheet" id="sheet-' + key + '" data-key="' + key + '"><div class="paper v-' + (v === "black" ? "black" : "color") + (ST.copy !== "none" ? " has-copy" : "") + '">' +
+      (ST.copy !== "none" ? '<div class="copymark">' + esc(ST.copy) + '</div>' : "") + (wmText ? '<div class="wm">' + esc(wmText) + '</div>' : "") +
+      '<div class="pin"><div class="rp-head"><div class="rp-emb">' + emb + '</div><div class="rp-name"><b>' + esc(ST.co_name) + '</b><div class="rp-sub">' + esc(ST.logo_text) + ' LLC</div><div class="rp-ct"><span>' + ico.pin + esc(ST.co_addr) + '</span><span>' + ico.phone + esc(ST.co_phone) + '</span><span>' + ico.mail + esc(ST.co_mail) + '</span></div></div>' +
+      '<div class="rp-meta"><div><b>Contract No:</b><span>' + no + '</span></div><div><b>Date:</b><span>' + date + '</span></div></div></div>' + inner +
+      '<div class="rfoot">' + (ST.pageno === "on" ? "Page " + i + " of " + n : esc(ST.foot)) + '</div></div></div></article>';
+  }
+
+
+  function sec(t) { return '<div class="sec">' + t + '</div>'; }
+  function balanceTable() {
+    var rows = ROWS_II.map(function (i) { var e = ROWS_RE.filter(function (r) { return r.desc === i.desc; })[0] || { qty: 0, net: 0 }; return { d: i.desc, qn: i.qn, iq: i.qty, eq: e.qty, bq: i.qty - e.qty, in_: i.net, en: e.net, bn: i.net - e.net }; });
+    var t = { iq: 0, eq: 0, bq: 0, in_: 0, en: 0, bn: 0 }; rows.forEach(function (r) { Object.keys(t).forEach(function (k) { t[k] += r[k]; }); });
+    var h = ["Description of Goods", "Quantity Name", "Imported Qty", "Re-Exported Qty", "Balance Qty", "Imported Net (KG)", "Re-Exported Net (KG)", "Balance Net (KG)"];
+    return '<table class="items dense"><thead><tr>' + h.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return '<tr><td style="text-align:start">' + esc(r.d) + '</td><td style="text-align:center">' + r.qn + "</td><td>" + fmt(r.iq, 0) + "</td><td>" + fmt(r.eq, 0) + "</td><td><b>" + fmt(r.bq, 0) + "</b></td><td>" + fmt(r.in_, 2) + "</td><td>" + fmt(r.en, 2) + "</td><td><b>" + fmt(r.bn, 2) + "</b></td></tr>"; }).join("") +
+      '<tr class="total"><td colspan="2" style="text-align:end">Total</td><td>' + fmt(t.iq, 0) + "</td><td>" + fmt(t.eq, 0) + "</td><td>" + fmt(t.bq, 0) + "</td><td>" + fmt(t.in_, 2) + "</td><td>" + fmt(t.en, 2) + "</td><td>" + fmt(t.bn, 2) + "</td></tr></tbody></table>";
+  }
+
+  function fcell(label, value, style, cls) { return '<div class="fc ' + (cls || "") + '" style="' + (style || "") + '"><small>' + label + '</small><span>' + value + '</span></div>'; }
+  function formPage(v, key, inner) {
+    var wmText = ST.wm === "custom" ? ST.wm_text : (ST.wm === "none" ? "" : ST.wm);
+    return '<article class="sheet" id="sheet-' + key + '" data-key="' + key + '"><div class="paper form v-' + (v === "black" ? "black" : "color") + (ST.copy !== "none" ? " has-copy" : "") + '">' +
+      (ST.copy !== "none" ? '<div class="copymark">' + esc(ST.copy) + '</div>' : "") + (wmText ? '<div class="wm">' + esc(wmText) + '</div>' : "") + '<div class="pin">' + inner + '</div></div></article>';
+  }
+
+  var DOCS = [
+    { key: "ci", name: "Commercial Invoice", pages: 1, cfg: PRICED, build: function (v) {
+      var P = purchaseTotal(ROWS_CI);
+      return [page(v, v, title("ci", "COMMERCIAL INVOICE"),
+        topBox([["Seller (Exporter)", seller()], ["Buyer (Importer)", buyerLines()]], [["Invoice No.", E("docNo","CI-250001")], ["Booking No.", E("bookingNo","PB-00025"), "book"], ["Invoice Date", dtE("date","2025-01-21")], ["Payment Terms", E("payTerms","TT / LC")], ["Reference No.", E("poNo","PO-7890")], ["Currency", esc(ST.cur)], fxRow(), ["Terms of Delivery", E("incoterms","CIF Kabul")]]) +
+        loadBox("Loading &amp; Receiving Details", [["Loading From", E("loadFrom","Jebel Ali, UAE")], ["Destination", E("loadTo","Kabul, Afghanistan")], ["Loading Date", dtE("load","2025-01-20")], ["Container / Truck No.", E("container","MSKU1234567")]]) +
+        goods("ci", ROWS_CI) + tbox(vatRows(P)) + wordsFor(P) + sign(v, 7, DECL), 1, 1, E("docNo","CI-250001"))];
+    } },
+    { key: "pl", name: "Packing List", pages: 1, cfg: PACKED, build: function (v) {
+      return [page(v, v, title("pl", "PACKING LIST"),
+        topBox([["Shipper (Exporter)", seller()], ["Consignee (Importer)", buyerLines()]], [["Packing List No.", E("docNo","PL-250001")], ["Invoice No.", E("docNo","CI-250001")], ["Booking No.", E("bookingNo","PB-00025"), "book"], ["Date", dtE("date","2025-01-21")], ["Container No.", E("container","MSKU1234567")], ["Seal No.", E("seal","SL-558201")], ["Port of Loading", E("loadFrom","Jebel Ali, UAE")], ["Destination", E("loadTo","Kabul, Afghanistan")]]) +
+        loadBox("Loading &amp; Receiving Details", [["Loading From", E("loadFrom","Jebel Ali, UAE")], ["Destination", E("loadTo","Kabul, Afghanistan")], ["Loading Date", dtE("load","2025-01-20")], ["Container / Truck No.", E("container","MSKU1234567")]]) +
+        goods("pl", ROWS_PL) +
+        note(X ? "Quantities only, no prices on this document." : "Total packages: 150 cartons (One Hundred Fifty Cartons Only). Quantities only, no prices on this document.") + sign(v, 11, DECL), 1, 1, E("docNo","PL-250001"))];
+    } },
+    { key: "ii", name: "Import Invoice", pages: 1, cfg: PRICED, hsOn: true, amt: "purchase", build: function (v) {
+      var P = purchaseTotal(ROWS_II), cif = P + NUMX("freight",650) + NUMX("insurance",90);
+      return [page(v, v, title("ii", "IMPORT INVOICE"),
+        topBox([["Supplier (Exporter)", X && X.sellerLines ? seller() : ["Global Agro Exports Pvt. Ltd.", "Mumbai, India"]], ["Importer", X && X.buyerLines ? buyerLines() : seller()]], [["Invoice No.", E("docNo","II-250007")], ["Booking No.", E("bookingNo","PB-00031"), "book"], ["Invoice Date", dtE("date","2025-01-14")], ["Bill of Entry No.", E("boe","BOE-2025-0412")], ["BL / AWB No.", E("bl","MAEU123456789")], ["Currency", esc(ST.cur)], fxRow(), ["Terms of Delivery", E("incoterms","CIF Jebel Ali")]]) +
+        loadBox("Shipment Details", [["Loading From", E("loadFrom","Nhava Sheva, India")], ["Port of Entry", E("loadTo","Jebel Ali, UAE")], ["Arrival Date", dtE("none","2025-01-12")], ["Container No.", E("container","MSKU7654321")]]) +
+        goods("ii", ROWS_II, false, "purchase") + tbox([["Goods Value (" + esc(ST.cur) + ")", fmt(P, 2)], ["Freight", fmt(NUMX("freight",650), 2)], ["Insurance", fmt(NUMX("insurance",90), 2)], ["CIF Value (" + esc(ST.cur) + ")", fmt(cif, 2), "b"]].concat(vatRows(cif))) + wordsFor(cif) + sign(v, 23, DECL), 1, 1, E("docNo","II-250007"))];
+    } },
+    { key: "re", name: "Import Re-Export Invoice", pages: 2, cfg: PRICED, hsOn: true, build: function (v) {
+      var Pi = purchaseTotal(ROWS_II), Pe = purchaseTotal(ROWS_RE), FX = fxn(), cu = esc(ST.cur), lc = esc(ST.local);
+      var T = title("re", "IMPORT RE-EXPORT INVOICE");
+      var rp1 = page(v, "p1", T,
+        topBox([["Re-exporter (Seller)", seller()], ["Final Buyer", ["Kabul Food Imports", "Kabul, Afghanistan"]]], [["Re-Export Inv. No.", "RE-250003"], ["Import Inv. No.", E("docNo","II-250007")], ["Bill of Entry No.", E("boe","BOE-2025-0412")], ["Re-Export Decl.", "RXD-2025-0088"], ["Invoice Date", dtE("date","2025-01-25")], ["Currency", cu], fxRow(), ["Terms of Delivery", E("incoterms","CIF Kabul")]]) +
+        sec("A · IMPORT (purchase side) · Import Inv. II-250007") + goods("re", ROWS_II, false, "purchase") +
+        sec("B · RE-EXPORT (sales side)") + goods("re", ROWS_RE, false, "sale") + note("Goods imported under the Bill of Entry above are re-exported in the same condition; the balance stays in stock."), 1, 2, "RE-250003");
+      var rp2 = page(v, "p2", T,
+        loadBox("Re-Export Shipment Details", [["Loading From", E("loadFrom","Jebel Ali, UAE")], ["Destination", E("loadTo","Kabul, Afghanistan")], ["Loading Date", dtE("load","2025-01-24")], ["Container / Truck No.", E("container","MSKU7654321")]]) +
+        sec("C · Import and re-export balance") + balanceTable() +
+        tbox([["Import Total Purchase Amount (" + cu + ")", fmt(Pi, 2)], ["Re-Export Sales Total Amount (" + cu + ")", fmt(Pe, 2)], ["Exchange Rate", FX.toFixed(4)], ["Final Amount, Re-Export (" + lc + ")", fmt(Pe * FX, 2), "b"]].concat(vatRows(Pe))) + wordsFor(Pe) +
+        sign(v, 31, DECL), 2, 2, "RE-250003");
+      return [rp1, rp2];
+    } },
+    { key: "ct", name: "Contract", pages: 2, cfg: PRICED, build: function (v) {
+      var P = purchaseTotal(ROWS_CI), t = title("ct", "SALES CONTRACT"), no = E("docNo","SC-250012"), cd = dtE("date","2025-01-15"), cu = esc(ST.cur);
+      var adv = P * (X ? (Number(X.advancePct) || 0) / 100 : 0.10), bal = P - adv, g = 0, q = 0, nw = 0; ROWS_CI.forEach(function (r) { g += r.gross; q += r.qty; nw += r.net; });
+      var p1 = page(v, "p1", t,
+        topBox([["Seller", seller()], ["Buyer", buyerLines()]], [["Contract No.", no], ["Booking No.", E("bookingNo","PB-00025"), "book"], ["Contract Date", cd], ["Place of Signing", E("place","Dubai, UAE")], ["Currency", cu], ["Payment Terms", E("payTerms","TT / LC")], ["Terms of Delivery", E("incoterms","CIF Kabul")], ["Shipment", E("shipWithin","Within 30 days")]]) +
+        loadBox("Loading &amp; Receiving Details", [["Loading From", E("loadFrom","Jebel Ali, UAE")], ["Destination", E("loadTo","Kabul, Afghanistan")], ["Loading Date", dtE("load","2025-01-20")], ["Container / Truck No.", E("container","MSKU1234567")]]) +
+        goods("ct", ROWS_CI) + tbox([["Total Contract Value (" + cu + ")", fmt(P, 2), "b"]]) + words(wordsAmt(P), wordsAmt(P)) +
+        note("The terms and conditions of this contract are those agreed in the booking.") + sign(v, 17, DECL), 1, 2, no);
+      var p2 = reportPage(v, "p2",
+        stepBox("STEP 1", "LOADING REPORT (EXPORT)", [["Loading Country", E("loadCountry","United Arab Emirates")], ["Loading Port", E("loadFrom","Jebel Ali Port")], ["Loading Date", dtE("load","2025-01-20")], ["Shipping Line", E("shipLine","Sample Shipping Line")], ["Vessel Name", E("vessel","Sample Vessel")], ["Voyage No.", E("voyage","VY1234")]],
+          "Cargo loaded at Jebel Ali Port on " + dtE("load","2025-01-20") + ". All containers inspected and sealed with the shipping line. Documents (Packing List, Commercial Invoice and Certificate of Origin) handed over to the shipping line.") +
+        stepBox("STEP 2", "GOODS REPORT (INSPECTION)", [["Total Items", String(ROWS_CI.length)], ["Total Packages", fmt(q, 0) + " CARTONS"], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["HS Code", ROWS_CI.map(function (r) { return r.hs; }).join(", ")], ["Commodity", ROWS_CI.map(function (r) { return esc(r.desc); }).join(", ")], ["Origin", ROWS_CI.map(function (r) { return r.origin; }).join(", ")], ["Inspection", "All goods inspected and found in good condition as per contract."]],
+          "All HS codes verified and quantities matched with packing list.") +
+        stepBox("STEP 3", "PAYMENT &amp; SETTLEMENT REPORT", [["Payment Type", E("payTerms","Bank Transfer (TT)")], ["Advance Percentage", X ? (Number(X.advancePct) || 0) + " %" : "10 %"], ["Advance Amount", cu + " " + fmt(adv, 2)], ["Advance Received Date", dtE("none","2025-01-12")], ["Balance Amount", cu + " " + fmt(bal, 2)], ["Final Payment Date", dtE("none","2025-02-10") + " (After BL Copy)"], ["Payment Status", "Advance Received / Balance Pending"]],
+          "Advance payment of 10% (" + cu + " " + fmt(adv, 2) + ") received on " + dtE("none","2025-01-12") + " via bank transfer. Remaining amount " + cu + " " + fmt(bal, 2) + " to be paid after BL copy as per contract.") +
+        stepBox("FINAL", "REPORT (CONTRACT SUMMARY)", [["Contract No", no], ["Contract Date", cd], ["Invoice No", E("docNo","CI-250001")], ["Total Quantity", fmt(q, 0) + " CARTONS"], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["Total Amount", cu + " " + fmt(P, 2)], ["Shipment Status", "Loaded"], ["Payment Status", "10% Received / 90% Pending"], ["Documents", "CI, PL, BL, COO"]],
+          "Sales contract for export of " + ROWS_CI.map(function (r) { return esc(r.desc); }).join(" and ") + " completed as per terms and conditions. All documents verified and ready for transfer to ledger, stock and payment settlement.") +
+        '<div class="rsign"><div>FOR SELLER<br>' + esc(ST.co_name) + '<div class="sigrow">' + seal(v) + sig("Authorized Signature") + '</div><div class="nm">Name:<br>Designation:<br>Date:</div></div>' +
+        '<div>FOR BUYER<br>' + (X ? E("buyerName","") : "ABC FOOD TRADING CO.") + '<div class="sigl">Authorized Signature</div><div class="nm">Name:<br>Designation:<br>Date:</div></div></div>', 2, 2, no, cd);
+      return [p1, p2];
+    } },
+    { key: "pf", name: "Proforma Invoice", pages: 1, cfg: PRICED, build: function (v) {
+      var P = purchaseTotal(ROWS_CI), extras = NUMX("packing",120) + NUMX("freight",650) + NUMX("insurance",90), tv = P + extras;
+      return [page(v, v, title("pf", "PROFORMA INVOICE"),
+        topBox([["Seller (Exporter)", seller()], ["Buyer (Importer)", buyerLines()]], [["Proforma No.", E("docNo","PI-250008")], ["Booking No.", E("bookingNo","PB-00025"), "book"], ["Proforma Date", dtE("date","2025-01-10")], ["Valid Until", dtE("none","")], ["Payment Terms", E("payTerms","TT / LC")], ["Currency", esc(ST.cur)], fxRow(), ["Terms of Delivery", E("incoterms","CIF Kabul")]]) +
+        loadBox("Shipment Details", [["Loading From", E("loadFrom","Jebel Ali, UAE")], ["Destination", E("loadTo","Kabul, Afghanistan")], ["Est. Loading Date", dtE("none","2025-02-05")], ["Est. Transit Time", E("transit","12 days")]]) +
+        goods("pf", ROWS_CI) + tbox([["Goods Value (" + esc(ST.cur) + ")", fmt(P, 2)], ["Packing", fmt(NUMX("packing",120), 2)], ["Freight", fmt(NUMX("freight",650), 2)], ["Insurance", fmt(NUMX("insurance",90), 2)], ["Total Proforma Value (" + esc(ST.cur) + ")", fmt(tv, 2), "b"]].concat(vatRows(tv))) + wordsFor(tv) +
+        note("This proforma invoice is for quotation and clearance only. It is not a tax invoice and is not a request for payment.") + sign(v, 41, DECL), 1, 1, E("docNo","PI-250008"))];
+    } },
+    { key: "pg", name: "Proforma Invoice (Form)", pages: 1, cfg: FORMED, build: function (v) {
+      var P = purchaseTotal(ROWS_CI), g = 0, q = 0; ROWS_CI.forEach(function (r) { g += r.gross; q += r.qty; });
+      var costs = [["Packing Costs", NUMX("packing",120)], ["Freight Costs", NUMX("freight",650)], ["Other Transportation Costs", 0], ["Handling", NUMX("handling",45)], ["Insurance Costs", NUMX("insurance",90)], ["Assists", 0], ["Additional Fees", 0]], sub = P;
+      costs.forEach(function (c) { sub += c[1]; });
+      var vat = sub * vatPct() / 100;
+      var left = '<div class="fl">' + fcell("SELLER / SHIPPER (Name, Full Address, Country)", seller().join("<br>")) + fcell("CONSIGNEE (Name, Full Address, Country)", buyerLines().join("<br>")) + fcell("Notify Party (Intermediate Consignee)", buyerLines().join("<br>")) + fcell("Currency of Sale", esc(ST.cur)) + '</div>';
+      var right = '<div class="fr">' + fcell("Invoice Date and Number", dtE("date","2025-01-10") + " · PI-250008") + fcell("Customer Order Number", E("poNo","PO-7890")) + fcell("Bill of Lading / Air Waybill Number", E("bl","MAEU123456789"), "", "s2") +
+        fcell("Air/Ocean Port of Embarkation", E("loadFrom","Jebel Ali, UAE")) + fcell("Final Destination", E("loadTo","Kabul, Afghanistan")) + fcell("Marks and Numbers", E("marks","DGT/KBL 1-150")) + fcell("Exporting Carrier", E("carrier","Sample Carrier")) +
+        fcell("Date of Export", dtE("none","2025-02-05"), "", "s2") + fcell("Terms and Conditions of Delivery and Payment (Incoterms)", "CIF Kabul · Payment by TT / LC", "", "s2") + fcell("Total Number of Packages", fmt(q, 0)) + fcell("Total Gross Weight (kg)", fmt(g, 2)) + '</div>';
+      var cost = '<div class="fcost">' + costs.map(function (c) { return '<div class="cr"><span>' + c[0] + '</span><span>' + fmt(c[1], 2) + '</span></div>'; }).join("") +
+        '<div class="cr"><span>Duties and Taxes</span><span class="vat-off">0.00</span><span class="vat-on">' + fmt(vat, 2) + '</span></div>' +
+        '<div class="cr"><span>Total Invoice Value (' + esc(ST.cur) + ')</span><span class="vat-off">' + fmt(sub, 2) + '</span><span class="vat-on">' + fmt(sub + vat, 2) + '</span></div></div>';
+      var bot = '<div class="fbot"><div><div class="fcert"><p>These commodities were exported from the United Arab Emirates in accordance with the applicable export regulations.</p><p>It is hereby certified that this invoice shows the actual price of the goods described, that no other invoice has been or will be issued, and that all particulars are true and correct.</p></div>' +
+        '<div class="fsig">' + seal(v) + sig(ST.signer) + '</div><div class="fsigl"><span>Signature and Status of Authorized Person</span><span>Date</span><span>Place</span></div>' + (ST.pageno === "on" ? '<div class="fpg">Page 1 of 1</div>' : "") + '</div>' + cost + '</div>';
+      return [formPage(v, v, '<div class="fm"><div class="ft">' + esc(title("pg", "Proforma Invoice")) + '</div><div class="fgrid">' + left + right + '</div>' + goods("pg", ROWS_CI, true) + bot + '</div>')];
+    } }
+  ];
+
+  /* column settings per document: what is shown, in which order, under which heading */
+  var CFG = {};
+  function defaults(d) {
+    var off = d.cfg.off.filter(function (k) { return !(d.hsOn && (k === "hs" || k === "origin")); });
+    var on = {}; d.cfg.order.forEach(function (k) { on[k] = off.indexOf(k) < 0; });
+    return { order: d.cfg.order.slice(), on: on, label: JSON.parse(JSON.stringify(d.cfg.labels || {})) };
+  }
+  DOCS.forEach(function (d) { CFG[d.key] = defaults(d); });
+  /* ── one design per country and branch ── */
+  var SCOPES = [
+    { id: "all", country: "All countries", branch: "Head Office (default)", seed: {} },
+    { id: "ae-dxb", country: E("loadCountry","United Arab Emirates"), branch: "Dubai Main Branch", seed: { co_addr: "Dubai, United Arab Emirates", local: "AED", fx: "3.6725", vat: "5" } },
+    { id: "ae-shj", country: E("loadCountry","United Arab Emirates"), branch: "Sharjah Branch", seed: { co_addr: "Sharjah, United Arab Emirates", co_phone: "+971 6 555 2020", local: "AED", fx: "3.6725", vat: "5" } },
+    { id: "af-kbl", country: "Afghanistan", branch: "Kabul Branch", seed: { co_addr: "Kabul, Afghanistan", co_phone: "+93 20 123 4567", local: "AFN", fx: "70.00", vat: "0", datefmt: "dmy" } },
+    { id: "pk-khi", country: "Pakistan", branch: "Karachi Port Branch", seed: { co_addr: "Karachi, Pakistan", co_phone: "+92 21 123 4567", local: "PKR", fx: "278.00", vat: "0", datefmt: "dmy" } }
+  ];
+  var SCOPE_ID = "all", STORE = {};
+  try { STORE = JSON.parse(localStorage.getItem("dgt-studio-v2") || "{}") || {}; } catch (e) { STORE = {}; /* storage may be blocked; settings then last for this visit only */ }
+  function curScope() { return SCOPES.filter(function (x) { return x.id === SCOPE_ID; })[0]; }
+  function freshScope(sc) {
+    var st = {}; Object.keys(DEF).forEach(function (k) { st[k] = DEF[k]; }); Object.keys(sc.seed).forEach(function (k) { st[k] = sc.seed[k]; });
+    var cfg = {}; DOCS.forEach(function (d) { cfg[d.key] = defaults(d); });
+    return { st: st, titles: {}, cfg: cfg, theme: null };
+  }
+  function loadScope(id) {
+    var sc = SCOPES.filter(function (x) { return x.id === id; })[0], base = freshScope(sc), cur = STORE[id] ? JSON.parse(JSON.stringify(STORE[id])) : null;
+    Object.keys(DEF).forEach(function (k) { ST[k] = cur && cur.st && typeof cur.st[k] === "string" ? cur.st[k] : base.st[k]; });
+    TITLES = cur && cur.titles ? cur.titles : {};
+    CFG = {};
+    DOCS.forEach(function (d) {
+      var c = cur && cur.cfg && cur.cfg[d.key];
+      CFG[d.key] = c && c.order && c.order.length === d.cfg.order.length && c.order.every(function (k) { return d.cfg.order.indexOf(k) >= 0; }) ? { order: c.order, on: c.on || base.cfg[d.key].on, label: c.label || {} } : base.cfg[d.key];
+    });
+    theme = cur && cur.theme ? cur.theme : null;
+    SCOPE_ID = id;
+  }
+  function saveAll() { STORE[SCOPE_ID] = JSON.parse(JSON.stringify({ st: ST, titles: TITLES, cfg: CFG, theme: theme })); try { localStorage.setItem("dgt-studio-v2", JSON.stringify(STORE)); } catch (e) { /* ignore */ } }
+  function saveCfg() { saveAll(); }
+  var theme = null;
+  loadScope("all");
+
+  /* ── right panel ── */
+  var PAGES = [["a4p", "A4 Portrait", "M7 3h7l4 4v14H7zM14 3v4h4"], ["a4l", "A4 Landscape", "M3 7v10h18V7zM7 7v10"], ["a5", "A5 Invoice", "M7 3h7l4 4v14H7zM14 3v4h4"], ["thermal", "80mm Thermal", "M7 3h7l4 4v14H7zM14 3v4h4"]];
+  var pageOpts = $("pageOpts");
+  PAGES.forEach(function (p) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "opt"; b.dataset.p = p[0]; b.setAttribute("aria-pressed", String(p[0] === "a4p"));
+    b.innerHTML = '<svg class="i" viewBox="0 0 24 24" stroke-linejoin="round"><path d="' + p[2] + '"/></svg>' + p[1] + '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>';
+    b.addEventListener("click", function () {
+      pageOpts.querySelectorAll(".opt").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+      frame.dataset.page = p[0]; caption();
+    });
+    pageOpts.appendChild(b);
+  });
+  var THEMES = [["#1f56c9", "#0b3fa8", "#3bb54a", "Blue"], ["#1a9a43", "#0f7a3a", "#8bd16a", "Green"], ["#1b2433", "#17202e", "#9aa3b0", "Dark"], ["#c99a2e", "#9a7010", "#e0b84e", "Gold"], ["#a8233a", "#8c1d2f", "#e0657a", "Maroon"], ["#5b34c4", "#5a2db0", "#a98cf0", "Purple"], ["#12315f", "#12315f", "#e2b04a", "Navy &amp; Gold", "#e2b04a"]];
+  function applyTheme() {
+    if (!theme) return;
+    document.querySelectorAll(".paper.v-color").forEach(function (p) { p.style.setProperty("--brand", theme.brand); p.style.setProperty("--swoosh", theme.swoosh); p.style.setProperty("--tint", theme.tint); if (theme.gold) p.style.setProperty("--gold", theme.gold); else p.style.removeProperty("--gold"); });
+  }
+  var sw = $("swatches");
+  THEMES.forEach(function (t, n) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "sw"; b.style.background = t[0]; b.title = t[3]; b.setAttribute("aria-label", t[3] + " theme"); b.setAttribute("aria-pressed", String(n === 0));
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
+    b.addEventListener("click", function () {
+      sw.querySelectorAll(".sw").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+      theme = { brand: t[1], swoosh: t[2], gold: t[4] || "", tint: n === 0 ? "#e8f0fb" : "#f1f3f6" }; applyTheme(); saveAll();
+    });
+    sw.appendChild(b);
+  });
+  function applyWords() {
+    var on = frame.dataset.tax === "on";
+    document.querySelectorAll(".w").forEach(function (w) { w.textContent = w.getAttribute(on ? "data-on" : "data-off"); });
+  }
+  function toggle(id, attr, onVal) {
+    var b = $(id);
+    b.addEventListener("click", function () {
+      var on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); frame.dataset[attr] = on ? "on" : "off";
+      if (attr === "tax") applyWords();
+    });
+  }
+  toggle("tTax", "tax"); toggle("tQr", "qr"); toggle("tStamp", "stamp"); toggle("tSig", "sig");
+
+  /* ── documents and view controls ── */
+
+  /* ── two-page split for the single-page documents ── */
+  var SPLIT = false, MARK = "<!--split-->";
+  var _goods = goods; goods = function () { var h = _goods.apply(this, arguments); return SPLIT ? h + MARK : h; };
+  var _page = page; page = function (variant, key, title, inner, i, n, bc) {
+    if (!SPLIT || inner.indexOf(MARK) < 0) return _page(variant, key, title, inner, i, n, bc);
+    var a = inner.split(MARK);
+    return _page(variant, "p1", title, a[0], 1, 2, bc) + _page(variant, "p2", title, a.slice(1).join(""), 2, 2, bc);
+  };
+  DOCS.forEach(function (d) {
+    if (["__none__"].indexOf(d.key) < 0) return;
+    var b = d.build; d.pages = 2;
+    d.build = function (v) { SPLIT = true; try { return [b(v).join("")]; } finally { SPLIT = false; } };
+  });
+  var di = 0, sel = "color", variant = "color";
+  function cur() { return DOCS[di]; }
+  function pressed(a, b, on) { $(a).setAttribute("aria-pressed", String(on)); $(b).setAttribute("aria-pressed", String(!on)); }
+  function segButtons(box, opts, value, onPick) {
+    box.innerHTML = "";
+    opts.forEach(function (o) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = o[1]; b.setAttribute("aria-pressed", String(o[0] === value));
+      b.addEventListener("click", function () { onPick(o[0]); });
+      box.appendChild(b);
+    });
+  }
+  function caption() {
+    var name = PAGES.filter(function (p) { return p[0] === frame.dataset.page; })[0][1];
+    var d = cur(), one = frame.dataset.pages === "1";
+    $("cap").textContent = curScope().country + " · " + curScope().branch + " · " + ST.tpl_name + " · " + d.name + " · " + name + " · " + (one ? "1 page, centred" : "2 pages");
+  }
+  function showPages() {
+    var one = frame.dataset.pages === "1", d = cur();
+    $("whichSeg").hidden = !one;
+    $("varSeg").hidden = d.pages !== 2;
+    document.querySelectorAll("#sheets .sheet").forEach(function (el) { el.hidden = one && el.getAttribute("data-key") !== sel; });
+    caption();
+  }
+  function applyAttrs() {
+    frame.dataset.font = ST.font; frame.dataset.radius = ST.radius; frame.dataset.title = ST.hdr_title; frame.dataset.contacts = ST.hdr_contacts; frame.dataset.corner = ST.hdr_corner;
+    frame.style.setProperty("--fs", ST.size);
+  }
+  function render() {
+    var d = cur(); applyAttrs(); if (typeof tag !== "undefined" && tag) tag.textContent = ST.tpl_name;
+    $("sheets").innerHTML = d.pages === 2 ? d.build(variant).join("") : d.build("color")[0] + d.build("black")[0];
+    segButtons($("whichSeg"), d.pages === 2 ? [["p1", "Page 1"], ["p2", "Page 2"]] : [["color", "Colour"], ["black", "Black"]], sel, function (v) { sel = v; render(); });
+    segButtons($("varSeg"), [["color", "Colour"], ["black", "Black"]], variant, function (v) { variant = v; render(); });
+    applyTheme(); applyWords(); showPages();
+    if (typeof ddCur !== "undefined" && ddCur) { ddCur.textContent = d.name + (d.pages === 2 ? " · 2 pages" : ""); document.querySelectorAll("#docChips .dd-opt").forEach(function (c, n) { c.setAttribute("aria-selected", String(n === di)); }); }
+    document.querySelectorAll("#sub1 button").forEach(function (c, n) { c.setAttribute("aria-pressed", String(n === di)); });
+  }
+  function renderSettings() {
+    var d = cur(), cfg = CFG[d.key], box = $("sub6");
+    box.innerHTML = "";
+    var h = document.createElement("div"); h.className = "gs-h"; h.textContent = d.name + " · goods table"; box.appendChild(h);
+    var t = document.createElement("span"); t.className = "gs-s"; t.textContent = "Tick a column to show it, untick to remove it. Arrows change the order. Type in the box to rename the heading."; box.appendChild(t);
+    cfg.order.forEach(function (k, i) {
+      var row = document.createElement("div"); row.className = "gs-row";
+      var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!cfg.on[k]; cb.setAttribute("aria-label", "Show " + COLS[k].h);
+      var tx = document.createElement("input"); tx.type = "text"; tx.value = cfg.label[k] || plainHead(d, k); tx.disabled = !cfg.on[k]; tx.setAttribute("aria-label", "Heading for " + COLS[k].h);
+      var up = document.createElement("button"); up.type = "button"; up.className = "gs-b"; up.textContent = "↑"; up.disabled = i === 0; up.setAttribute("aria-label", "Move up");
+      var dn = document.createElement("button"); dn.type = "button"; dn.className = "gs-b"; dn.textContent = "↓"; dn.disabled = i === cfg.order.length - 1; dn.setAttribute("aria-label", "Move down");
+      cb.addEventListener("change", function () { cfg.on[k] = cb.checked; tx.disabled = !cb.checked; saveCfg(); render(); });
+      tx.addEventListener("input", function () { var v = tx.value.trim(); if (!v || v === plainHead(d, k)) delete cfg.label[k]; else cfg.label[k] = v.replace(/</g, "&lt;"); saveCfg(); render(); });
+      function move(j) { var o = cfg.order; var x = o[i]; o[i] = o[j]; o[j] = x; saveCfg(); renderSettings(); render(); }
+      up.addEventListener("click", function () { move(i - 1); }); dn.addEventListener("click", function () { move(i + 1); });
+      row.appendChild(cb); row.appendChild(tx); row.appendChild(up); row.appendChild(dn); box.appendChild(row);
+    });
+    var rs = document.createElement("button"); rs.type = "button"; rs.className = "gs-reset"; rs.textContent = "Reset to the standard columns";
+    rs.addEventListener("click", function () { CFG[d.key] = defaults(d); saveCfg(); renderSettings(); render(); });
+    box.appendChild(rs);
+  }
+
+  /* ── the other menu panels ── */
+  var CURS = Object.keys(CUR).map(function (k) { return [k, k + " · " + CUR[k][0]]; });
+  var PANELS = {
+    0: [{ id: "font", t: "select", l: "Font", o: [["inter", "Inter (modern)"], ["arial", "Arial"], ["serif", "Georgia (serif)"], ["mono", "Courier (typewriter)"]] }, { id: "size", t: "select", l: "Text size", o: [["0.92", "Small"], ["1", "Normal"], ["1.1", "Large"]] }, { id: "radius", t: "select", l: "Corners", o: [["round", "Rounded"], ["square", "Square"]] }],
+    2: [{ id: "tpl_name", t: "text", l: "Template group name" }, { t: "doctitle" }, { id: "terms", t: "area", l: "Terms or notes (printed above the declaration)" }],
+    3: [{ id: "datefmt", t: "select", l: "Date format", o: [["dMy", "21-Jan-2025"], ["dmy", "21/01/2025"], ["ymd", "2025-01-21"]] }],
+    4: [{ id: "co_name", t: "text", l: "Company name" }, { id: "co_addr", t: "text", l: "Address line" }, { id: "co_trn", t: "text", l: "TRN" }, { id: "co_phone", t: "text", l: "Phone" }, { id: "co_mail", t: "text", l: "Email" }, { id: "co_web", t: "text", l: "Website" }, { id: "logo_text", t: "text", l: "Logo text (when no image)" }, { id: "logo_img", t: "file", l: "Logo image" }],
+    5: [{ id: "hdr_contacts", t: "toggle", l: "Show phone, email and website row" }, { id: "hdr_title", t: "select", l: "Title bar style", o: [["fill", "Filled"], ["outline", "Outline"], ["line", "Underline"]] }, { id: "hdr_corner", t: "toggle", l: "Show corner colour band" }],
+    7: [{ id: "cur", t: "select", l: "Invoice currency", o: CURS }, { id: "local", t: "select", l: "Local currency (Final Amount)", o: CURS }, { id: "fx", t: "text", l: "Exchange rate (1 invoice currency = ? local)" }, { id: "words", t: "toggle", l: "Show amount in words" }],
+    8: [{ id: "vat", t: "text", l: "VAT rate (%)" }, { id: "barcode", t: "toggle", l: "Show barcode under the title" }, { id: "qrnote", t: "text", l: "Text under the QR code" }],
+    9: [{ id: "signer", t: "text", l: "Signatory label" }, { id: "stamp1", t: "text", l: "Stamp, first line" }, { id: "stamp2", t: "text", l: "Stamp, second line" }, { id: "stampcol", t: "select", l: "Stamp colour", o: [["theme", "Follows the page colour"], ["blue", "Blue"], ["black", "Black"], ["red", "Red"]] }],
+    10: [{ id: "foot", t: "text", l: "Footer text" }, { id: "pageno", t: "toggle", l: "Show page numbers in the footer" }],
+    11: [{ id: "wm", t: "select", l: "Watermark", o: [["none", "None"], ["DRAFT", "DRAFT"], ["COPY", "COPY"], ["ORIGINAL", "ORIGINAL"], ["PAID", "PAID"], ["custom", "My own text"]] }, { id: "wm_text", t: "text", l: "Watermark text (when My own text)" }, { id: "copy", t: "select", l: "Copy mark (top left)", o: [["none", "None"], ["Original", "Original"], ["Duplicate", "Duplicate"], ["Triplicate", "Triplicate"]] }]
+  };
+  function buildPanels() {
+    Object.keys(PANELS).forEach(function (n) {
+      var box = $("sub" + n); box.innerHTML = "";
+      PANELS[n].forEach(function (f) {
+        var w = document.createElement("div"); w.className = "fld";
+        if (f.t === "toggle") {
+          var lb = document.createElement("label"); lb.className = "chk"; var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = ST[f.id] === "on";
+          cb.addEventListener("change", function () { ST[f.id] = cb.checked ? "on" : "off"; saveSt(); render(); });
+          lb.appendChild(cb); lb.appendChild(document.createTextNode(f.l)); w.appendChild(lb);
+        } else if (f.t === "doctitle") {
+          var sp = document.createElement("span"); sp.id = "docTitleLbl"; w.appendChild(sp);
+          var inp = document.createElement("input"); inp.type = "text"; inp.id = "docTitleIn"; w.appendChild(inp);
+          inp.addEventListener("input", function () { TITLES[cur().key] = inp.value; saveSt(); render(); });
+        } else {
+          var sp2 = document.createElement("span"); sp2.textContent = f.l; w.appendChild(sp2);
+          var el;
+          if (f.t === "select") { el = document.createElement("select"); f.o.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); }); el.value = ST[f.id]; el.addEventListener("change", function () { ST[f.id] = el.value; saveSt(); render(); }); }
+          else if (f.t === "area") { el = document.createElement("textarea"); el.value = ST[f.id]; el.addEventListener("input", function () { ST[f.id] = el.value; saveSt(); render(); }); }
+          else if (f.t === "file") {
+            el = document.createElement("input"); el.type = "file"; el.accept = "image/png,image/jpeg,image/webp";
+            var hint = document.createElement("span"); hint.className = "hint"; hint.textContent = ST.logo_img ? "A logo image is in use." : "PNG, JPG or WebP, up to 500 KB.";
+            el.addEventListener("change", function () {
+              var fl = el.files && el.files[0]; if (!fl) return;
+              if (fl.size > 500 * 1024) { hint.textContent = "That image is over 500 KB. Choose a smaller one."; return; }
+              var rd = new FileReader(); rd.onload = function () { ST.logo_img = String(rd.result); saveSt(); hint.textContent = "A logo image is in use."; render(); }; rd.readAsDataURL(fl);
+            });
+            w.appendChild(el); w.appendChild(hint);
+            var rm = document.createElement("button"); rm.type = "button"; rm.className = "gs-reset"; rm.textContent = "Remove the logo image"; rm.addEventListener("click", function () { ST.logo_img = ""; saveSt(); hint.textContent = "PNG, JPG or WebP, up to 500 KB."; render(); }); w.appendChild(rm);
+            box.appendChild(w); return;
+          }
+          else { el = document.createElement("input"); el.type = "text"; el.value = ST[f.id]; el.addEventListener("input", function () { ST[f.id] = el.value; saveSt(); render(); }); }
+          w.appendChild(el);
+        }
+        box.appendChild(w);
+      });
+    });
+    syncDocTitle();
+    if (!$("resetAll")) {
+      var ra = document.createElement("button"); ra.type = "button"; ra.id = "resetAll"; ra.className = "resetall"; ra.textContent = "Reset all template settings";
+      ra.addEventListener("click", function () { var f = freshScope(curScope()); Object.keys(DEF).forEach(function (k) { ST[k] = f.st[k]; }); TITLES = {}; CFG = f.cfg; theme = null; saveAll(); syncSwatches(); buildPanels(); renderSettings(); render(); });
+      menu.appendChild(ra);
+    }
+  }
+  function syncDocTitle() {
+    var d = cur(), i = $("docTitleIn"), l = $("docTitleLbl"); if (!i) return;
+    l.textContent = "Document title (" + d.name + ")"; i.value = TITLES[d.key] || ""; i.placeholder = d.key === "ci" ? "COMMERCIAL INVOICE" : d.name.toUpperCase();
+  }
+  function pick(n) { di = n;  sel = DOCS[n].pages === 2 ? "p1" : "color"; renderSettings(); render(); syncDocTitle(); }
+  var chips = $("docChips"); chips.classList.add("dd");
+  var ddBtn = document.createElement("button"); ddBtn.type = "button"; ddBtn.className = "dd-btn"; ddBtn.setAttribute("aria-haspopup", "listbox"); ddBtn.setAttribute("aria-expanded", "false");
+  var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = ST.tpl_name;
+  var ddCur = document.createElement("b"); ddCur.className = "dd-cur";
+  ddBtn.appendChild(tag); ddBtn.appendChild(ddCur); ddBtn.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>');
+  var ddList = document.createElement("div"); ddList.className = "dd-list"; ddList.setAttribute("role", "listbox"); ddList.setAttribute("aria-label", "Documents"); ddList.hidden = true;
+  function ddOpen(o) { ddList.hidden = !o; ddBtn.setAttribute("aria-expanded", String(o)); }
+  DOCS.forEach(function (d, n) {
+    var o = document.createElement("button"); o.type = "button"; o.className = "dd-opt"; o.setAttribute("role", "option"); o.innerHTML = esc(d.name) + (d.pages === 2 ? "<small>2 pages</small>" : "");
+    o.addEventListener("click", function () { pick(n); ddOpen(false); ddBtn.focus(); }); ddList.appendChild(o);
+    var m = document.createElement("button"); m.type = "button"; m.textContent = d.name; m.addEventListener("click", function () { pick(n); });
+    if (n === 0) $("sub1").textContent = "";
+    $("sub1").appendChild(m);
+  });
+  ddBtn.addEventListener("click", function () { ddOpen(ddList.hidden); });
+  document.addEventListener("click", function (e) { if (!chips.contains(e.target)) ddOpen(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !ddList.hidden) { ddOpen(false); ddBtn.focus(); } });
+  chips.appendChild(ddBtn); chips.appendChild(ddList);
+
+  /* ── country and branch ── */
+  var scBar = document.createElement("div"); scBar.className = "scope";
+  scBar.innerHTML = '<span>Design for</span><select id="scCountry" aria-label="Country"></select><select id="scBranch" aria-label="Branch"></select><span class="hint">Each country and branch keeps its own design.</span>';
+  chips.parentNode.insertBefore(scBar, chips);
+  function fillCountries() { var seen = [], sel = $("scCountry"); sel.innerHTML = ""; SCOPES.forEach(function (x) { if (seen.indexOf(x.country) < 0) { seen.push(x.country); var o = document.createElement("option"); o.value = x.country; o.textContent = x.country; sel.appendChild(o); } }); sel.value = curScope().country; }
+  function fillBranches() { var sel = $("scBranch"); sel.innerHTML = ""; SCOPES.filter(function (x) { return x.country === $("scCountry").value; }).forEach(function (x) { var o = document.createElement("option"); o.value = x.id; o.textContent = x.branch; sel.appendChild(o); }); sel.value = SCOPE_ID; if (sel.value !== SCOPE_ID && sel.options.length) sel.value = sel.options[0].value; }
+  function syncSwatches() {
+    var idx = 0; if (theme) THEMES.forEach(function (t, n) { if (t[1] === theme.brand) idx = n; });
+    sw.querySelectorAll(".sw").forEach(function (o, n) { o.setAttribute("aria-pressed", String(n === idx)); }); applyTheme();
+  }
+  function switchScope(id) { saveAll(); loadScope(id); syncSwatches(); buildPanels(); renderSettings(); render(); syncDocTitle(); }
+  $("scCountry").addEventListener("change", function () { fillBranches(); switchScope($("scBranch").value); });
+  $("scBranch").addEventListener("change", function () { switchScope($("scBranch").value); });
+  fillCountries(); fillBranches();
+  $("pTwo").addEventListener("click", function () { frame.dataset.pages = "2"; pressed("pTwo", "pOne", true); showPages(); });
+  $("pOne").addEventListener("click", function () { frame.dataset.pages = "1"; pressed("pTwo", "pOne", false); showPages(); });
+  $("dDesk").addEventListener("click", function () { frame.dataset.device = "desktop"; pressed("dDesk", "dMob", true); });
+  $("dMob").addEventListener("click", function () { frame.dataset.device = "mobile"; pressed("dDesk", "dMob", false); });
+
+  /* ── mobile cards + booking type ── */
+  function mobilize() {
+    var isM = frame.dataset.device === "mobile";
+    if (!isM) { frame.style.setProperty("--fs", ST.size); return; }
+    frame.style.setProperty("--fs", String(1.0 * (parseFloat(ST.size) || 1)));
+    document.querySelectorAll("#sheets table.items").forEach(function (t) {
+      var n0 = t.querySelector("tbody tr").children.length, hr = [].filter.call(t.querySelectorAll("thead tr"), function (r) { return r.children.length === n0; })[0] || t.querySelector("thead tr");
+      var heads = [].map.call(hr.children, function (h) { return h.textContent.trim().replace(/\s+/g, " "); });
+      var wrap = document.createElement("div"); wrap.className = "mcards";
+      t.querySelectorAll("tbody tr").forEach(function (tr, n) {
+        var tds = [].slice.call(tr.children), tot = tr.classList.contains("total");
+        var c = document.createElement("div"); c.className = "mcard" + (tot ? " mtot" : "");
+        var html = '<div class="mt">' + (tot ? "Total" : "Item " + (n + 1)) + "</div>";
+        if (tot) { var ci = 0; tds.forEach(function (td) { var h = heads[ci] || ""; var span = td.colSpan || 1; ci += span; if (span > 1) return; if (td.textContent.trim() && td.textContent.trim() !== "—") html += '<div class="mr"><b>' + h + "</b><span>" + td.innerHTML + "</span></div>"; }); }
+        else tds.forEach(function (td, i) { if (td.textContent.trim() && heads[i] && i > 0) html += '<div class="mr"><b>' + heads[i] + "</b><span>" + td.innerHTML + "</span></div>"; });
+        c.innerHTML = html; wrap.appendChild(c);
+      });
+      t.parentNode.replaceChild(wrap, t);
+    });
+    document.querySelectorAll("#sheets .sheet").forEach(function (el) { if (el.getAttribute("data-key") === "black") el.hidden = true; });
+  }
+  var _render = render; render = function () { _render(); mobilize(); };
+  var bk = document.createElement("div"); bk.className = "bk";
+  bk.innerHTML = '<span>Booking</span><select id="bkType" aria-label="Booking type"><option>Sales Booking</option><option>Purchase Booking</option></select><span style="font-weight:500">The same designs are used with Purchase Booking.</span>';
+  scBar.parentNode.insertBefore(bk, scBar);
+  $("bkType").addEventListener("change", function () { PB = this.value === "Purchase Booking"; ST.tpl_name = this.value; saveAll(); render(); });
+  $("dDesk").addEventListener("click", function () { render(); });
+  $("dMob").addEventListener("click", function () { render(); });
+  buildPanels(); renderSettings(); render();
+
+  /* ── ERP bridge: receives the real bill from the ERP page and re-renders ── */
+  function eraseSamples() {
+    document.querySelectorAll("#docChips .dd-opt").forEach(function (o) { if (/^Import Re-Export/.test(o.textContent.trim())) o.hidden = true; });
+    if (DOCS[di] && DOCS[di].key === "re") { di = 0; }
+  }
+  function applyErpData(data) {
+    X = data;
+    var g = (data.goods || []).map(function (r) { return { desc: r.desc || "", packing: r.packing || "", hs: r.hs || "", origin: r.origin || "", qn: r.qn || "", qty: +r.qty || 0, gross: +r.gross || 0, empty: +r.empty || 0, net: +r.net || 0, on: r.on || "Per KG", rate: +r.rate || 0, marks: r.marks || "", cbm: +r.cbm || 0 }; });
+    ROWS_CI = g; ROWS_II = g; ROWS_PL = g; ROWS_RE = g;
+    if (data.company) { var c = data.company; ["co_name", "co_addr", "co_trn", "co_phone", "co_mail", "co_web"].forEach(function (k) { if (c[k] !== undefined) ST[k] = String(c[k] || ""); }); if (c.logo_img) ST.logo_img = c.logo_img; }
+    if (data.currency) ST.cur = data.currency;
+    if (data.local) ST.local = data.local;
+    if (data.fx) ST.fx = String(data.fx);
+    render();
+    if (data.docKey) { var i = DOCS.map(function (d) { return d.key; }).indexOf(data.docKey); if (i >= 0 && i !== di) { di = i; render(); } }
+  }
+  var capEl = [].filter.call(document.querySelectorAll("p,div,small"), function (n) { return n.children.length === 0 && /^Design preview\./.test((n.textContent || "").trim()); })[0];
+  if (capEl) capEl.textContent = "Real data from this bill. Your design and settings are saved in this browser.";
+  window.addEventListener("message", function (e) { if (e.data && e.data.type === "dgt-studio-data" && e.data.data) { eraseSamples(); SCOPES.length = 0; SCOPES.push({ id: "erp", country: e.data.data.country || "ERP", branch: e.data.data.branch || "Current branch", seed: {} }); STORE = STORE || {}; try { loadScope("erp"); fillCountries(); fillBranches(); } catch (er) { /* keep going */ } applyErpData(e.data.data); } });
+  try { if (window.parent !== window) window.parent.postMessage({ type: "dgt-studio-ready" }, "*"); } catch (er) { /* standalone */ }
+  var printBtn = document.querySelector(".srow.primary");
+  if (printBtn) printBtn.addEventListener("click", function (ev) {
+    ev.stopImmediatePropagation();
+    var css = [].map.call(document.querySelectorAll("style"), function (x) { return x.textContent; }).join("\n");
+    var w = window.open("", "_blank"); if (!w) return;
+    w.document.write("<!doctype html><html><head><meta charset='utf-8'><title>Invoice</title><style>" + css + "\n@page{size:A4;margin:0}body{background:#fff!important}.sheets{display:block!important}.sheet{max-width:none!important;page-break-after:always}</style></head><body><div class='frame' data-device='desktop' data-pages='1' data-page='a4p' data-qr='on' data-stamp='on' data-sig='on' data-tax='off' style='--fs:" + ST.size + "'><div class='sheets'>" + document.querySelector("#sheets .sheet:not([hidden])").outerHTML + "</div></div></body></html>");
+    w.document.close(); setTimeout(function () { w.print(); }, 500);
+  }, true);
+  menu.querySelectorAll(".mrow")[6].click();
+
+  /* ── honest placeholders for actions that need the real ERP ── */
+  var toast = $("toast"), tt;
+  document.querySelectorAll("[data-toast]").forEach(function (b) {
+    b.addEventListener("click", function () { toast.textContent = b.getAttribute("data-toast"); toast.hidden = false; clearTimeout(tt); tt = setTimeout(function () { toast.hidden = true; }, 2600); });
+  });
+})();
+</script>
