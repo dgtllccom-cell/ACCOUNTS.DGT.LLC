@@ -15429,6 +15429,8 @@ export type UiKey =
   | "tdoc.declaration_text"
   | "tdoc.col_exchange_rate"
   | "tdoc.col_final_amount"
+  | "invtpl.menu_item"
+  | "invtpl.picker_label"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -44246,7 +44248,9 @@ const en: Dict = {
   "psj.lbl_lots": "Lots",
   "psj.lbl_net_wt_kg": "Net Wt (Kg)",
   "psj.lbl_of": "of",
+  "psj.lbl_purchases": "purchases",
   "psj.lbl_qty": "Qty",
+  "psj.lbl_sales": "sales",
   "psj.lbl_records": "records",
   "psj.lbl_rows_per_page": "Rows per page:",
   "psj.lbl_showing": "Showing",
@@ -45193,6 +45197,8 @@ const en: Dict = {
   "tdoc.declaration_text": "We declare that this document shows the actual particulars of the goods described and that all particulars are true and correct.",
   "tdoc.col_exchange_rate": "Exchange Rate",
   "tdoc.col_final_amount": "Final Amount",
+  "invtpl.menu_item": "Invoice Template",
+  "invtpl.picker_label": "Invoice Template",
 };
 
 const ur: Dict = {
@@ -73730,7 +73736,9 @@ const ur: Dict = {
   "psj.lbl_lots": "لاٹس",
   "psj.lbl_net_wt_kg": "خالص وزن (کلو)",
   "psj.lbl_of": "از",
+  "psj.lbl_purchases": "خریداری",
   "psj.lbl_qty": "مقدار",
+  "psj.lbl_sales": "فروخت",
   "psj.lbl_records": "ریکارڈز",
   "psj.lbl_rows_per_page": "فی صفحہ قطاریں:",
   "psj.lbl_showing": "نمائش",
@@ -74923,6 +74931,8 @@ const ur: Dict = {
   "tdoc.declaration_text": "ہم اقرار کرتے ہیں کہ اس دستاویز میں درج مال کی تفصیلات اصل ہیں اور تمام تفصیلات سچی اور درست ہیں۔",
   "tdoc.col_exchange_rate": "شرحِ تبادلہ",
   "tdoc.col_final_amount": "حتمی رقم",
+  "invtpl.menu_item": "انوائس ٹیمپلیٹ",
+  "invtpl.picker_label": "انوائس ٹیمپلیٹ",
 };
 
 const ar: Dict = {
@@ -103461,7 +103471,9 @@ const ar: Dict = {
   "psj.lbl_lots": "اللوطات",
   "psj.lbl_net_wt_kg": "الوزن الصافي (كجم)",
   "psj.lbl_of": "من أصل",
+  "psj.lbl_purchases": "مشتريات",
   "psj.lbl_qty": "الكمية",
+  "psj.lbl_sales": "مبيعات",
   "psj.lbl_records": "سجلات",
   "psj.lbl_rows_per_page": "الصفوف لكل صفحة:",
   "psj.lbl_showing": "عرض",
@@ -104654,6 +104666,8 @@ const ar: Dict = {
   "tdoc.declaration_text": "نقر بأن هذه الوثيقة تبين التفاصيل الفعلية للبضائع الموصوفة وأن جميع التفاصيل صحيحة ودقيقة.",
   "tdoc.col_exchange_rate": "سعر الصرف",
   "tdoc.col_final_amount": "المبلغ النهائي",
+  "invtpl.menu_item": "قالب الفاتورة",
+  "invtpl.picker_label": "قالب الفاتورة",
 };
 
 const fa: Dict = {
@@ -133191,7 +133205,9 @@ const fa: Dict = {
   "psj.lbl_lots": "لات‌ها",
   "psj.lbl_net_wt_kg": "وزن خالص (کیلوگرم)",
   "psj.lbl_of": "از",
+  "psj.lbl_purchases": "خرید",
   "psj.lbl_qty": "تعداد / مقدار",
+  "psj.lbl_sales": "فروش",
   "psj.lbl_records": "رکوردها",
   "psj.lbl_rows_per_page": "تعداد ردیف در صفحه:",
   "psj.lbl_showing": "نمایش",
@@ -134384,6 +134400,8 @@ const fa: Dict = {
   "tdoc.declaration_text": "اظهار می‌داریم که این سند مشخصات واقعی کالاهای شرح‌داده‌شده را نشان می‌دهد و تمام مشخصات صحیح و دقیق است.",
   "tdoc.col_exchange_rate": "نرخ تبدیل",
   "tdoc.col_final_amount": "مبلغ نهایی",
+  "invtpl.menu_item": "الگوی فاکتور",
+  "invtpl.picker_label": "الگوی فاکتور",
 };
 
 const ps: Dict = {
@@ -162926,7 +162944,9 @@ const ps: Dict = {
   "psj.lbl_lots": "لاټونه",
   "psj.lbl_net_wt_kg": "خالص وزن (کیلو)",
   "psj.lbl_of": "له",
+  "psj.lbl_purchases": "پېرود",
   "psj.lbl_qty": "مقدار",
+  "psj.lbl_sales": "پلور",
   "psj.lbl_records": "ریکارډونه",
   "psj.lbl_rows_per_page": "په هره پاڼه کې کرښې:",
   "psj.lbl_showing": "ښودل",
@@ -164121,6 +164141,8 @@ const ps: Dict = {
   "tdoc.declaration_text": "موږ اعلانوو چې دا سند د بیان شویو توکو اصلي توضیحات ښیي او ټول توضیحات رښتیني او سم دي.",
   "tdoc.col_exchange_rate": "د تبادلې نرخ",
   "tdoc.col_final_amount": "وروستی مبلغ",
+  "invtpl.menu_item": "د بل ټیمپلیټ",
+  "invtpl.picker_label": "د بل ټیمپلیټ",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
