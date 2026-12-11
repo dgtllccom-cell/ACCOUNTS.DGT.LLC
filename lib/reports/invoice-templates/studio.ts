@@ -1,9 +1,11 @@
 /**
- * DGT Studio template (owner design, Dec 2026) — made in the Invoice Template Studio: logo and company block with a
- * green swoosh corner, a full-width brand title bar, one bordered box holding the parties on the left and the
- * reference list on the right, a tinted shipment strip, the goods table, the totals box with the amount in words,
- * then the declaration with QR, stamp and signature. Same prepared data as every template: every document type,
- * five languages, page direction of the selected language.
+ * DGT Studio template — the owner's full Invoice Template Studio design (Dec 2026), built to match it page for page:
+ * logo and company block with the blue and green swoosh in the corner, a full-width brand title bar, one bordered box
+ * with the parties on the left and the references on the right, a tinted loading strip, the goods table with a bold
+ * total row, the totals box, the amount in words, a note, the declaration with QR, stamp and signature, and the
+ * brand footer bar with the page number. It reads the same prepared data as every template, so it prints every
+ * document type in all five languages with the page direction of the selected language. A contract keeps its
+ * two-sheet split (parties and terms first, goods and signatures second).
  */
 
 import { t } from "@/lib/i18n/ui";
@@ -12,7 +14,8 @@ import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import type { InvoiceTemplateFlags } from "./types";
 import { esc, num, prepareInvoiceData, invoiceQrSvg, documentShell } from "./shared";
 
-const NAVY = "#0b3fa8";
+const BRAND = "#0b3fa8";
+const GREEN = "#3bb54a";
 
 export function renderStudioInvoice(input: TradeDocumentInput, flags: InvoiceTemplateFlags): string {
   const d = prepareInvoiceData(input, flags);
@@ -21,130 +24,112 @@ export function renderStudioInvoice(input: TradeDocumentInput, flags: InvoiceTem
   const orientation = input.orientation || "portrait";
   const totals = input.totals || {};
 
-  const partyCard = (p: typeof d.seller) => p ? `
-    <div class="pcard">
-      <div class="info-title">${esc(p.title)}</div>
-      <div class="pname">${esc(p.name)}</div>
-      ${p.rows.map((r) => `<div class="prow">${r.label ? `<span class="k">${esc(r.label)}:</span> ` : ""}${esc(r.value)}</div>`).join("")}
-    </div>` : "";
-
-  // Document No. and Date sit in the title block; the other references, then delivery and transport, fill the grid.
+  const initials = d.brandName.split(/\s+/).filter(Boolean).slice(0, 3).map((w) => w[0]).join("").toUpperCase();
   const [docNoRow, docDateRow, ...otherMeta] = d.metaRows;
-  const refCells = [...otherMeta, ...d.transportRows, ...d.deliveryRows];
-  const refGrid = refCells.length ? `<div class="refs">${refCells.map((r) => `
-      <div class="ref"><div class="k">${esc(r.label)}</div><div class="v">${esc(r.value)}</div></div>`).join("")}</div>` : "";
+
+  const kv = (rows: { label: string; value: string }[]) => rows.map((r) => `<div class="kv"><span class="k">${esc(r.label)}</span><span class="c">:</span><span class="v">${esc(r.value)}</span></div>`).join("");
+  const party = (p: typeof d.seller) => p ? `<div class="party"><div class="pt">${esc(p.title)}</div><div class="pn">${esc(p.name)}</div>${p.rows.map((r) => `<div class="pl">${r.label ? `${esc(r.label)}: ` : ""}${esc(r.value)}</div>`).join("")}</div>` : "";
+
+  const header = flags.showHeaderFooter ? `
+    <div class="swoosh" aria-hidden="true"></div>
+    <div class="head">
+      ${flags.showLogo ? `<div class="logo">${d.logoUrl ? `<img src="${esc(d.logoUrl)}" alt="" />` : `<span>${esc(initials)}</span>`}</div>` : ""}
+      <div class="co"><div class="co-name">${esc(d.brandName)}</div><div class="co-lines">${d.brandLines.map(esc).join("<br />")}</div></div>
+    </div>
+    <div class="title">${esc(d.docTitle)}</div>` : `<div class="title">${esc(d.docTitle)}</div>`;
+
+  const refs = [...(docNoRow ? [docNoRow] : []), ...(docDateRow && docDateRow.value ? [docDateRow] : []), ...otherMeta, ...d.deliveryRows];
+  const topBox = `<div class="topbox"><div class="tl">${party(d.seller)}${party(d.buyer)}${party(d.notify)}</div><div class="tr">${kv(refs)}</div></div>`;
+  const loadBox = d.transportRows.length ? `<div class="loadbox"><div class="lt">${esc(tt("tdoc.sec_transport", "Shipment Details"))}</div><div class="lg">${kv(d.transportRows)}</div></div>` : "";
+
+  // Exchange rate and final amount (in the local currency) per line — only from the bill's own frozen rate, never invented.
+  const rate = Number(input.exchangeRate);
+  const local = input.functionalCurrency && String(input.functionalCurrency).toUpperCase() !== String(input.currency || "").toUpperCase() ? String(input.functionalCurrency).toUpperCase() : "";
+  const ai = d.goodsColumns.findIndex((c) => c.key === "amount");
+  if (d.showPrices && local && rate > 0 && ai >= 0 && input.goods.length === d.goodsRows.length) {
+    const fmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    d.goodsColumns = [...d.goodsColumns, { key: "fx", label: tt("tdoc.col_exchange_rate", "Exchange Rate"), align: "r" }, { key: "final", label: `${tt("tdoc.col_final_amount", "Final Amount")} (${local})`, align: "r" }];
+    let sum = 0;
+    d.goodsRows = d.goodsRows.map((row, i) => { const f = Number(input.goods[i].amount || 0) * rate; sum += f; return [...row, rate.toFixed(4), fmt(f)]; });
+    d.totalsRowCells = [...d.totalsRowCells, "", fmt(sum)];
+  }
 
   const goodsHead = d.goodsColumns.map((c) => `<th class="a-${c.align}">${esc(c.label)}</th>`).join("");
   const goodsBody = d.goodsRows.length
-    ? d.goodsRows.map((row, ri) => `<tr><td class="a-c sr">${ri + 1}</td>${row.map((v, i) => `<td class="a-${d.goodsColumns[i].align}">${i === 0 ? `<strong>${esc(v)}</strong>` : esc(v)}</td>`).join("")}</tr>`).join("")
+    ? d.goodsRows.map((row, ri) => `<tr><td class="a-c">${ri + 1}</td>${row.map((v, i) => `<td class="a-${d.goodsColumns[i].align}">${i === 0 ? `<b>${esc(v)}</b>` : esc(v)}</td>`).join("")}</tr>`).join("")
     : `<tr><td colspan="${d.goodsColumns.length + 1}" class="a-c empty">${esc(tt("tdoc.no_goods", "No goods lines on this transaction."))}</td></tr>`;
-  const totalsRow = d.totalsRowCells.map((v, i) => `<td class="a-${d.goodsColumns[i].align}"><strong>${esc(v)}</strong></td>`).join("");
+  const goods = `<table class="goods"><thead><tr><th class="a-c">${esc(tt("tdoc.col_sr", "S/N"))}</th>${goodsHead}</tr></thead><tbody>${goodsBody}</tbody>
+    <tfoot><tr class="total"><td></td>${d.totalsRowCells.map((v, i) => `<td class="a-${d.goodsColumns[i].align}">${esc(v)}</td>`).join("")}</tr></tfoot></table>`;
 
-  const tile = (label: string, value: string) => value ? `<div class="tile"><div class="k">${esc(label)}</div><div class="v">${esc(value)}</div></div>` : "";
-  const packingTiles = d.isPacking ? `<div class="tiles">
-      ${tile(tt("tdoc.col_packages", "Packages"), num(totals.totalPackages))}
-      ${tile(tt("tdoc.col_qty", "Quantity"), num(totals.totalQuantity))}
-      ${tile(tt("tdoc.col_net_wt", "Net Wt (KG)"), num(totals.totalNetWeight))}
-      ${tile(tt("tdoc.col_gross_wt", "Gross Wt (KG)"), num(totals.totalGrossWeight))}
+  const tile = (label: string, value: string) => value ? `<div class="tile"><span>${esc(label)}</span><b>${esc(value)}</b></div>` : "";
+  const packing = d.isPacking ? `<div class="tiles">${tile(tt("tdoc.col_packages", "Packages"), num(totals.totalPackages))}${tile(tt("tdoc.col_qty", "Quantity"), num(totals.totalQuantity))}${tile(tt("tdoc.col_net_wt", "Net Wt (KG)"), num(totals.totalNetWeight))}${tile(tt("tdoc.col_gross_wt", "Gross Wt (KG)"), num(totals.totalGrossWeight))}</div>` : "";
+
+  const money = d.showPrices ? `<div class="totbox">${d.financialRows.map((r) => `<div class="tr2"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join("")}<div class="tr2 grand"><span>${esc(d.grandTotalLabel)}</span><b>${esc(d.grandTotalValue)}</b></div></div>
+    ${d.amountInWords ? `<div class="words">${esc(d.amountInWords)}</div>` : ""}` : "";
+  const note = d.notes ? `<div class="note"><b>${esc(tt("tdoc.notes", "Notes / Remarks"))} :</b> ${esc(d.notes)}</div>` : "";
+  const bank = d.showBank && d.bankRows.length ? `<div class="note"><b>${esc(tt("tdoc.sec_bank", "Payment / Bank Details"))} :</b> ${d.bankRows.map((r) => `${esc(r.label)}: ${esc(r.value)}`).join(" · ")}</div>` : "";
+
+  const sign = flags.showSignature ? `<div class="sign">
+      <div class="qrw">${flags.showQr && d.publicUrl ? `${invoiceQrSvg(d.publicUrl, 58)}<small>${esc(d.qrLabel)}</small>` : ""}</div>
+      <div class="decl"><b>${esc(tt("tdoc.declaration", "Declaration"))} :</b><br />${esc(tt("tdoc.declaration_text", "We declare that this document shows the actual particulars of the goods described and that all particulars are true and correct."))}</div>
+      <div class="seal"><span>${esc(initials)}</span><small>${esc(tt("invtpl.stamp_here", "Stamp & Seal"))}</small></div>
+      <div class="sig"><div class="line"></div>${esc(d.signRight)}</div>
     </div>` : "";
 
-  const moneyBlock = d.showPrices ? `<div class="money">
-      <div class="words-card">${d.amountInWords ? `<div class="info-title">${esc(tt("tdoc.amount_in_words", "Amount in Words"))}</div><div>${esc(d.amountInWords)}</div>` : ""}
-        ${d.notes ? `<div class="notes"><strong>${esc(tt("tdoc.notes", "Notes / Remarks"))}:</strong> ${esc(d.notes)}</div>` : ""}</div>
-      <div class="summary">
-        ${d.financialRows.map((r) => `<div class="row"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join("")}
-        <div class="grand"><span>${esc(d.grandTotalLabel)}</span><span>${esc(d.grandTotalValue)}</span></div>
-      </div>
-    </div>` : (d.notes ? `<div class="words-card" style="flex: none"><strong>${esc(tt("tdoc.notes", "Notes / Remarks"))}:</strong> ${esc(d.notes)}</div>` : "");
-
-  const bank = d.showBank && d.bankRows.length ? `<div class="bank">
-      <div class="info-title">${esc(tt("tdoc.sec_bank", "Payment / Bank Details"))}</div>
-      <div class="bank-rows">${d.bankRows.map((r) => `<span><span class="k">${esc(r.label)}:</span> ${esc(r.value)}</span>`).join("")}</div>
-    </div>` : "";
+  const footer = (n: number, total: number) => flags.showHeaderFooter ? `<div class="pfoot"><span>${esc(tt("tdoc.system_generated", "This is a Computer Generated Document"))} · ${esc(d.docNo)}</span><span>${esc(d.pageLabel)} ${n} ${esc(d.ofLabel)} ${total}</span></div>` : "";
 
   const style = `
-    body { background: #eef1f5; color: #1a2230; font-family: 'Inter', 'Noto Naskh Arabic', Arial, sans-serif; font-size: 8.6pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #eef1f5; color: #0b1220; font-family: 'Inter', 'Noto Naskh Arabic', Arial, sans-serif; font-size: 8.4pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .wrap { padding: 18px; display: flex; justify-content: center; }
-    .page { width: ${orientation === "landscape" ? "297mm" : "210mm"}; background: #fff; padding: 11mm 12mm; box-shadow: 0 10px 28px rgba(15,23,42,.12); display: flex; flex-direction: column; gap: 10px; }
-    .head { position: relative; display: flex; justify-content: flex-start; align-items: center; gap: 16px; padding-bottom: 4px; }
-    .head::after { content: ''; position: absolute; top: -11mm; inset-inline-end: -12mm; width: 62mm; height: 22mm; background: linear-gradient(200deg, var(--erp-invoice-accent, ${NAVY}) 0 55%, #3bb54a 55% 70%, transparent 70%); border-bottom-left-radius: 100% 80%; }
-    .brand { display: flex; gap: 10px; align-items: center; }
-    .logo { width: 44px; height: 44px; border-radius: 9px; background: ${NAVY}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13pt; overflow: hidden; }
-    .logo img { max-width: 44px; max-height: 44px; object-fit: contain; background: #fff; }
-    .brand-name { font-size: 12.5pt; font-weight: 800; }
-    .brand-lines { font-size: 7.2pt; color: #5a6575; line-height: 1.45; }
-    .doc-title { position: static; margin-top: 10px; background: var(--erp-invoice-accent, ${NAVY}); color: #fff; text-align: center; border-radius: 4px; padding: 6px 10px; }
-    .doc-title h1 { margin: 0; font-size: 17pt; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: #fff; }
-    .doc-title .meta { display: inline-block; margin: 3px 8px 0; font-size: 7.6pt; color: #e6edfb; }
-    .doc-title .meta b { color: #fff; }
-    .parties { display: grid; grid-template-columns: repeat(${d.notify ? 3 : 2}, minmax(0, 1fr)); gap: 10px; }
-    .pcard { border: 1px solid #d5dbe3; border-radius: 4px; padding: 9px 11px; line-height: 1.5; color: #3d4756; font-size: 7.8pt; }
-    .info-title { font-size: 6.8pt; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; color: ${NAVY}; margin-bottom: 3px; }
-    .pname { font-size: 9.6pt; font-weight: 700; color: #1a2230; }
-    .prow .k, .bank .k { color: #5a6575; font-weight: 600; }
-    .refs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid #d5dbe3; border-radius: 4px; overflow: hidden; background: #e8f0fb; }
-    .ref { padding: 6px 9px; border-inline-end: 1px solid #e3e8ee; border-bottom: 1px solid #e3e8ee; }
-    .ref .k { font-size: 6.4pt; font-weight: 600; color: #5a6575; text-transform: uppercase; }
-    .ref .v { font-size: 8.2pt; font-weight: 700; word-break: break-word; }
+    .page { position: relative; overflow: hidden; width: ${orientation === "landscape" ? "297mm" : "210mm"}; min-height: ${orientation === "landscape" ? "210mm" : "297mm"}; background: #fff; border-radius: 10px; box-shadow: 0 10px 28px rgba(15,23,42,.14); padding: 11mm 11mm 18mm; display: flex; flex-direction: column; gap: 9px; --b: var(--erp-invoice-accent, ${BRAND}); }
+    .swoosh { position: absolute; top: 0; inset-inline-end: 0; width: 68mm; height: 25mm; background: linear-gradient(205deg, var(--b) 0 56%, ${GREEN} 56% 68%, transparent 68%); border-bottom-left-radius: 100% 90%; }
+    [dir="rtl"] .swoosh { transform: scaleX(-1); }
+    .head { position: relative; display: flex; align-items: center; gap: 12px; z-index: 1; }
+    .logo { width: 17mm; height: 14mm; display: flex; align-items: center; justify-content: center; font-weight: 900; font-style: italic; font-size: 17pt; color: var(--b); letter-spacing: -1px; }
+    .logo img { max-width: 17mm; max-height: 14mm; object-fit: contain; }
+    .co { border-inline-start: 1.5px solid #0b1220; padding-inline-start: 9px; }
+    .co-name { font-weight: 800; font-size: 11.5pt; }
+    .co-lines { font-size: 7.2pt; color: #3d4756; line-height: 1.45; }
+    .title { margin-top: 6px; background: var(--b); color: #fff; text-align: center; font-weight: 800; font-size: 17pt; letter-spacing: .5px; text-transform: uppercase; padding: 6px 0; border-radius: 4px; }
+    .topbox { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #aeb8c7; }
+    .tl { padding: 8px 10px; border-inline-end: 1px solid #aeb8c7; display: flex; flex-direction: column; gap: 6px; }
+    .tr { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+    .pt { font-weight: 800; }
+    .pn { font-weight: 600; }
+    .pl { font-size: 7.8pt; color: #28324a; line-height: 1.45; }
+    .kv { display: grid; grid-template-columns: 38% 8px 1fr; gap: 3px; font-size: 7.8pt; }
+    .kv .k { font-weight: 700; } .kv .v { font-weight: 500; overflow-wrap: anywhere; }
+    .loadbox { background: #e8f0fb; border: 1px solid #c3d2ea; border-radius: 6px; padding: 7px 10px; }
+    .loadbox .lt { font-weight: 800; color: var(--b); margin-bottom: 4px; }
+    .loadbox .lg { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 1px; }
     table.goods { width: 100%; border-collapse: collapse; }
-    table.goods th { background: ${NAVY}; color: #fff; font-size: 7.2pt; font-weight: 600; padding: 7px 6px; }
-    table.goods td { padding: 7px 6px; font-size: 8pt; border-bottom: 1px solid #d5dbe3; vertical-align: top; }
-    table.goods .sr { width: 24px; color: #5a6575; }
+    table.goods th { background: var(--b); color: #fff; font-size: 7pt; font-weight: 700; padding: 6px 4px; border: 1px solid #fff2; }
+    table.goods td { padding: 6px 4px; font-size: 7.8pt; border: 1px solid #c9d2df; vertical-align: top; overflow-wrap: anywhere; }
+    table.goods tr.total td { font-weight: 800; background: #f1f4f9; border-top: 2px solid var(--b); }
     table.goods .empty { padding: 14px; color: #5a6575; }
-    table.goods tfoot td { background: #eef2f6; border-top: 2px solid ${NAVY}; }
     .a-l { text-align: start; } .a-r { text-align: end; } .a-c { text-align: center; }
-    .money { display: flex; gap: 12px; align-items: flex-start; }
-    .words-card { flex: 1; border: 1px solid #d5dbe3; border-radius: 7px; padding: 9px 11px; font-size: 7.8pt; color: #3d4756; line-height: 1.55; }
-    .notes { margin-top: 6px; }
-    .summary { width: 74mm; border: 1px solid #d5dbe3; border-radius: 7px; overflow: hidden; }
-    .summary .row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #e3e8ee; font-size: 8pt; }
-    .summary .row span { color: #5a6575; }
-    .summary .grand { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; background: ${NAVY}; color: #fff; font-weight: 800; font-size: 10pt; }
-    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-    .tile { background: #eef2f6; border-radius: 7px; padding: 8px 10px; }
-    .tile .k { font-size: 6.8pt; font-weight: 600; color: #5a6575; }
-    .tile .v { font-size: 12pt; font-weight: 800; }
-    .bank { border: 1px solid #d5dbe3; border-radius: 7px; padding: 9px 11px; font-size: 7.8pt; }
-    .bank-rows { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-    .signs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 14px; align-items: end; text-align: center; font-size: 7.6pt; color: #5a6575; }
-    .sign { border-top: 1px solid #8a94a3; padding-top: 4px; }
-    .qr { display: flex; flex-direction: column; align-items: center; font-size: 6.4pt; }
-    .foot { display: flex; justify-content: space-between; font-size: 6.8pt; color: #767676; border-top: 1px solid #e3e8ee; padding-top: 5px; }
-    tr, .pcard, .summary, .bank { page-break-inside: avoid; }
+    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .tile { background: #e8f0fb; border-radius: 6px; padding: 7px 9px; display: flex; flex-direction: column; font-size: 7pt; } .tile b { font-size: 12pt; }
+    .totbox { align-self: flex-end; width: 78mm; border: 1px solid #aeb8c7; }
+    .tr2 { display: flex; justify-content: space-between; gap: 8px; padding: 5px 9px; border-bottom: 1px solid #dde3ec; font-size: 8pt; }
+    .tr2.grand { background: var(--b); color: #fff; font-size: 9.5pt; border: 0; }
+    .words, .note { border: 1px solid #aeb8c7; border-radius: 4px; padding: 7px 10px; font-size: 7.9pt; line-height: 1.5; }
+    .sign { margin-top: 4px; display: grid; grid-template-columns: 62px 1fr 74px 120px; align-items: end; gap: 12px; font-size: 7pt; }
+    .qrw { display: flex; flex-direction: column; align-items: center; } .qrw small { font-size: 5.8pt; }
+    .seal { width: 68px; height: 68px; border: 2px solid var(--b); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--b); font-weight: 900; font-size: 11pt; } .seal small { font-size: 4.8pt; font-weight: 600; }
+    .sig { text-align: center; } .sig .line { border-top: 1px solid #0b1220; margin-bottom: 3px; }
+    .pfoot { position: absolute; inset-inline: 0; bottom: 0; background: var(--b); color: #fff; display: flex; justify-content: space-between; padding: 7px 11mm; font-size: 7.4pt; font-weight: 600; }
+    .pfoot::before { content: ''; position: absolute; inset-inline-start: 0; bottom: 0; width: 20mm; height: 7mm; background: ${GREEN}; border-top-right-radius: 100% 100%; opacity: .9; }
+    .pfoot span { position: relative; }
+    .page > * { flex: none; }
+    table.goods { height: auto; }
+    table.goods tbody tr { height: auto; }
+    tr { page-break-inside: avoid; }
   `;
 
-  const brandInitials = d.brandName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-  const header = flags.showHeaderFooter ? `<div class="head">
-      <div class="brand">
-        ${flags.showLogo ? `<div class="logo">${d.logoUrl ? `<img src="${esc(d.logoUrl)}" alt="" />` : esc(brandInitials)}</div>` : ""}
-        <div><div class="brand-name">${esc(d.brandName)}</div><div class="brand-lines">${d.brandLines.map(esc).join("<br />")}</div></div>
-      </div>
-    </div>
-    <div class="doc-title">
-        <h1>${esc(d.docTitle)}</h1>
-        ${docNoRow ? `<div class="meta">${esc(docNoRow.label)}: <b>${esc(docNoRow.value)}</b></div>` : ""}
-        ${docDateRow && docDateRow.value ? `<div class="meta">${esc(docDateRow.label)}: <b>${esc(docDateRow.value)}</b></div>` : ""}
-    </div>` : "";
-
-  const closing = `
-    ${flags.showSignature ? `<div class="signs">
-      <div class="sign">${esc(d.signLeft)}</div>
-      ${flags.showQr && d.publicUrl ? `<div class="qr">${invoiceQrSvg(d.publicUrl, 52)}<div>${esc(d.qrLabel)}</div></div>` : `<div class="sign">${esc(tt("invtpl.stamp_here", "Stamp & Seal"))}</div>`}
-      <div class="sign">${esc(d.signRight)}</div>
-    </div>` : ""}
-    ${flags.showHeaderFooter ? `<div class="foot"><span>${esc(d.brandName)} · ${esc(d.docTitle)} · ${esc(d.docNo)}</span><span>${esc(tt("tdoc.system_generated", "System-generated document"))} · ${esc(d.stamp)}</span></div>` : ""}
-  `;
-
-  const goods = `<table class="goods">
-      <thead><tr><th class="a-c">${esc(tt("tdoc.col_sr", "S/N"))}</th>${goodsHead}</tr></thead>
-      <tbody>${goodsBody}</tbody>
-      <tfoot><tr><td></td>${totalsRow}</tr></tfoot>
-    </table>`;
-
-  // A contract keeps the two-sheet split every template uses: parties and terms first, goods and signatures second.
-  const body = d.isContract
-    ? `<div class="wrap multi"><div class="page">${header}<div class="parties">${partyCard(d.seller)}${partyCard(d.buyer)}${partyCard(d.notify)}</div>${refGrid}${bank}</div><div class="page page-2">${goods}${moneyBlock}${closing}</div></div>`
-    : `<div class="wrap"><div class="page">${header}<div class="parties">${partyCard(d.seller)}${partyCard(d.buyer)}${partyCard(d.notify)}</div>${refGrid}${goods}${packingTiles}${moneyBlock}${bank}${closing}</div></div>`;
+  const p1 = `<div class="page">${header}${topBox}${loadBox}${d.isContract ? "" : goods + packing + money + note + bank + sign}${d.isContract ? bank : ""}${footer(1, d.isContract ? 2 : 1)}</div>`;
+  const p2 = d.isContract ? `<div class="page page-2">${header}${goods}${packing}${money}${note}${sign}${footer(2, 2)}</div>` : "";
+  const body = `<div class="wrap${d.isContract ? " multi" : ""}">${p1}${p2}</div>`;
 
   return documentShell({
     lang, dir: d.dir, title: d.docTitle, docNo: d.docNo, docTitle: d.docTitle, brandName: d.brandName, stamp: d.stamp,

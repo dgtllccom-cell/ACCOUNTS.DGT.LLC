@@ -1500,7 +1500,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                           </span>
                         </div>
                         <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300">
-                          {Number(containerCount) > 1 ? tt("plr.container_entry_number", "Container #{n} Entry").replace("{n}", String(currentContainerIndex)) : tt("plr.single_container_entry", "Single Container Entry")}
+                          {Number(containerCount) > 1 ? `${tt("plr.container_no", "Container No.")} ${currentContainerIndex}` : tt("plr.entry_counter", "Entry")}
                         </span>
                       </div>
 
