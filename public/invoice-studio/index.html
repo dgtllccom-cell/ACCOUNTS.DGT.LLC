@@ -294,6 +294,11 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
 .scope select { font: inherit; font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; max-width: 100%; }
 .scope .hint { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; }
 
+.top .tb-ctrl { flex:1 1 0; min-width:0; }
+.top .tb-ctrl .docs.dd { width:auto; flex:0 1 140px; min-width:110px; }
+.top .tb-ctrl .dd-btn { width:100%; }
+.top .tb-ctrl select { flex:0 1 auto; min-width:60px; }
+.top .tb-ctrl .bk, .top .tb-ctrl .scope { flex:0 1 auto; min-width:0; }
 @media (max-width: 1100px) {
   .studio { grid-template-columns: 250px minmax(0, 1fr); }
   .share { grid-column: 1 / -1; }
@@ -355,6 +360,30 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
 .mcard.mtot { background:var(--tint); border-color:var(--brand); }
 .frame[data-device="mobile"] .foot-corner, .frame[data-device="mobile"] .corner { display:none; }
 .frame[data-device="mobile"] .p-foot { font-size: calc(1.9*var(--u)); }
+
+.top .tb-ctrl { display:flex; flex-wrap:wrap; align-items:center; gap:8px; flex:1 1 auto; justify-content:center; min-width:0; margin:0 10px; }
+.top .tb-ctrl .bk, .top .tb-ctrl .scope { margin:0; gap:6px; color:#c9d6ea; font-size:10px; flex-wrap:nowrap; }
+.top .tb-ctrl .hint { display:none; }
+.top .tb-ctrl select { font-size:12px; padding:5px 8px; border-radius:8px; min-width:0; }
+.top .tb-ctrl .docs.dd { margin:0; z-index:60; }
+.top .tb-ctrl .dd-btn { padding:5px 10px; font-size:12px; border-radius:8px; max-width:230px; }
+.top .tb-ctrl .dd-btn .tag { display:none; }
+.top .tb-ctrl .dd-btn .dd-cur { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.top .tb-ctrl .bk > span:first-child, .top .tb-ctrl .bk > span:last-child, .top .tb-ctrl .scope > span:first-child { display:none; }
+.top .brand p { display:none; }
+.top .tb-ctrl .dd-btn, .top .tb-ctrl .dd-btn .dd-cur { color:#0b1220; }
+.top .tb-ctrl .dd-list, .top .tb-ctrl .dd-opt { color:#0b1220; }
+.top .brand b, .top .brand h1 { white-space:nowrap; }
+.top .brand h1 { font-size:18px; }
+.top .tb-ctrl { gap:6px; flex-wrap:nowrap; justify-content:flex-start; }
+.top .tb-ctrl select { max-width:104px; text-overflow:ellipsis; }
+.top .tb-ctrl .bk, .top .tb-ctrl .scope { flex-wrap:nowrap; flex:none; }
+.top .brand { flex:none; }
+.top .brand h1 { font-size:15px; }
+.top { flex-wrap:nowrap; }
+.top .actions { flex:none; }
+.top .tb-ctrl .dd-list { z-index:80; }
+@media (max-width: 1100px) { .top { flex-wrap:wrap; } .top .tb-ctrl { order:3; flex-basis:100%; margin:6px 0 0; flex-wrap:wrap; } }
 </style>
 
 <div class="wrap">
@@ -1064,6 +1093,27 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
   if (capEl) capEl.textContent = "Real data from this bill. Your design and settings are saved in this browser.";
   window.addEventListener("message", function (e) { if (e.data && e.data.type === "dgt-studio-data" && e.data.data) { eraseSamples(); SCOPES.length = 0; SCOPES.push({ id: "erp", country: e.data.data.country || "ERP", branch: e.data.data.branch || "Current branch", seed: {} }); STORE = STORE || {}; try { loadScope("erp"); fillCountries(); fillBranches(); } catch (er) { /* keep going */ } applyErpData(e.data.data); } });
   try { if (window.parent !== window) window.parent.postMessage({ type: "dgt-studio-ready" }, "*"); } catch (er) { /* standalone */ }
+
+  /* ── controls live in the black top bar; one sheet per document (a contract shows its two pages) ── */
+  (function () {
+    var top = document.querySelector("header.top"), actions = top && top.querySelector(".actions");
+    if (!top || !actions) return;
+    var box = document.createElement("div"); box.className = "tb-ctrl";
+    [document.querySelector(".bk"), document.querySelector(".scope"), document.getElementById("docChips")].forEach(function (el) { if (el) box.appendChild(el); });
+    top.insertBefore(box, actions);
+    var lastDi = -1, baseRender = render;
+    render = function () {
+      if (di !== lastDi) {
+        lastDi = di;
+        var two = DOCS[di] && DOCS[di].pages === 2;
+        frame.dataset.pages = two ? "2" : "1";
+        pressed("pTwo", "pOne", two);
+        sel = two ? "p1" : "color";
+      }
+      baseRender();
+    };
+    render();
+  })();
   var printBtn = document.querySelector(".srow.primary");
   if (printBtn) printBtn.addEventListener("click", function (ev) {
     ev.stopImmediatePropagation();
