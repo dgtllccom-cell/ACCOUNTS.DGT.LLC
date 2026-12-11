@@ -294,6 +294,11 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
 .scope select { font: inherit; font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; max-width: 100%; }
 .scope .hint { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; }
 
+.top .tb-ctrl { flex:1 1 0; min-width:0; }
+.top .tb-ctrl .docs.dd { width:auto; flex:0 1 140px; min-width:110px; }
+.top .tb-ctrl .dd-btn { width:100%; }
+.top .tb-ctrl select { flex:0 1 auto; min-width:60px; }
+.top .tb-ctrl .bk, .top .tb-ctrl .scope { flex:0 1 auto; min-width:0; }
 @media (max-width: 1100px) {
   .studio { grid-template-columns: 250px minmax(0, 1fr); }
   .share { grid-column: 1 / -1; }
@@ -355,6 +360,34 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
 .mcard.mtot { background:var(--tint); border-color:var(--brand); }
 .frame[data-device="mobile"] .foot-corner, .frame[data-device="mobile"] .corner { display:none; }
 .frame[data-device="mobile"] .p-foot { font-size: calc(1.9*var(--u)); }
+
+.top .tb-ctrl { display:flex; flex-wrap:wrap; align-items:center; gap:8px; flex:1 1 auto; justify-content:center; min-width:0; margin:0 10px; }
+.top .tb-ctrl .bk, .top .tb-ctrl .scope { margin:0; gap:6px; color:#c9d6ea; font-size:10px; flex-wrap:nowrap; }
+.top .tb-ctrl .hint { display:none; }
+.top .tb-ctrl select { font-size:12px; padding:5px 8px; border-radius:8px; min-width:0; }
+.top .tb-ctrl .docs.dd { margin:0; z-index:60; }
+.top .tb-ctrl .dd-btn { padding:5px 10px; font-size:12px; border-radius:8px; max-width:230px; }
+.top .tb-ctrl .dd-btn .tag { display:none; }
+.top .tb-ctrl .dd-btn .dd-cur { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.top .tb-ctrl .bk > span:first-child, .top .tb-ctrl .bk > span:last-child, .top .tb-ctrl .scope > span:first-child { display:none; }
+.top .brand p { display:none; }
+.top .tb-ctrl .dd-btn, .top .tb-ctrl .dd-btn .dd-cur { color:#0b1220; }
+.top .tb-ctrl .dd-list, .top .tb-ctrl .dd-opt { color:#0b1220; }
+.top .brand b, .top .brand h1 { white-space:nowrap; }
+.top .brand h1 { font-size:18px; }
+.top .tb-ctrl { gap:6px; flex-wrap:nowrap; justify-content:flex-start; }
+.top .tb-ctrl select { max-width:104px; text-overflow:ellipsis; }
+.top .tb-ctrl .bk, .top .tb-ctrl .scope { flex-wrap:nowrap; flex:none; }
+.top .brand { flex:none; }
+.top .brand h1 { font-size:15px; }
+.top { flex-wrap:nowrap; }
+.top .actions { flex:none; }
+.top .tb-ctrl .dd-list { z-index:80; }
+@media (max-width: 1100px) { .top { flex-wrap:wrap; } .top .tb-ctrl { order:3; flex-basis:100%; margin:6px 0 0; flex-wrap:wrap; } }
+
+table.items td { white-space: nowrap; overflow-wrap: normal; }
+table.items td[style*="text-align:start"] { white-space: normal; overflow-wrap: anywhere; }
+table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
 </style>
 
 <div class="wrap">
@@ -555,10 +588,14 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
       '<div class="pin">' + head() + '<div class="p-title">' + esc(title) + '</div>' + (ST.barcode === "on" ? barcode(bcText) : "") + inner + '</div>' + c.foot + '<div class="p-foot">' + footer(i, n) + '</div></div></article>';
   }
   function pair(r) { return '<div><b>' + r[0] + '</b><i>:</i><span class="' + (r[2] || "") + '">' + r[1] + '</span></div>'; }
+  function unitName() { var u = ROWS_CI[0] && ROWS_CI[0].qn; return X ? (u ? String(u).toUpperCase() : "UNITS") : "CARTONS"; }
+  var ERP_HIDE = /^(Shipment Status|Payment Status|Documents|Inspection|Final Payment Date|Advance Received Date)$/;
+  function hasV(r) { return !X || (r && r[1] !== "—" && r[1] !== "" && !ERP_HIDE.test(String(r[0]))); }
   function topBox(blocks, rows) {
+    rows = rows.filter(hasV);
     return '<div class="box two"><div class="parties">' + blocks.map(function (b) { return '<h4>' + b[0] + '</h4><p>' + b[1].join("<br>") + '</p>'; }).join("") + '</div><div class="kv">' + rows.map(pair).join("") + '</div></div>';
   }
-  function loadBox(title, rows) { return '<div class="load"><div class="load-h">' + ship + title + '</div><div class="load-g">' + rows.map(pair).join("") + '</div></div>'; }
+  function loadBox(title, rows) { rows = rows.filter(hasV); if (!rows.length) return ""; return '<div class="load"><div class="load-h">' + ship + title + '</div><div class="load-g">' + rows.map(pair).join("") + '</div></div>'; }
   function words(on, off) { return ST.words === "on" ? '<div class="box words"><b>Amount in Words :</b><span class="w" data-off="' + esc(off) + '" data-on="' + esc(on) + '">' + esc(off) + '</span></div>' : ""; }
   function note(txt) { return '<div class="box words"><b>Note :</b>' + txt + '</div>'; }
   function terms() { return ST.terms.trim() ? '<div class="box words"><b>Terms :</b>' + esc(ST.terms).replace(/\n/g, "<br>") + '</div>' : ""; }
@@ -581,7 +618,7 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
     qn: { h: "Quantity Name", c: "mid" }, qty: { h: "Quantity", sum: 1, f: 0 }, gross: { h: "Gross Weight (KG)", sum: 1, f: 2 }, empty: { h: "Empty (KG)", sum: 1, f: 2 }, net: { h: "Net Weight (KG)", sum: 1, f: 2 }, cbm: { h: "CBM", sum: 1, f: 2 },
     on: { h: "Price On", c: "mid" }, rate: { h: "Price", f: 2 }, purchase: { h: "Sales Total Amount", sum: 1, f: 2 }, fx: { h: "Exchange Rate", f: 4 }, final: { h: "Final Amount", sum: 1, f: 2 }
   };
-  var PRICED = { order: ["sl", "desc", "packing", "hs", "origin", "qn", "qty", "gross", "empty", "net", "on", "rate", "purchase", "fx", "final"], off: ["packing", "hs", "origin"] };
+  var PRICED = { order: ["sl", "desc", "packing", "hs", "origin", "qn", "qty", "gross", "empty", "net", "on", "rate", "purchase", "fx", "final"], off: ["packing", "hs", "origin", "empty", "on"] };
   var PACKED = { order: ["sl", "desc", "marks", "qn", "qty", "gross", "empty", "net", "cbm"], off: [] };
   var FORMED = { order: ["desc", "origin", "hs", "net", "qty", "qn", "rate", "purchase", "sl", "packing", "gross", "empty", "on", "fx", "final"], off: ["sl", "packing", "gross", "empty", "on", "fx", "final"],
     labels: { desc: "Complete And Accurate Commodity Description", origin: "Country of Manufacture", hs: "HTS Code", qn: "Unit of Measure", rate: "Unit Price", purchase: "Amount" } };
@@ -601,9 +638,9 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
       if (r.rate != null) { d.purchase = r.net * r.rate; d.fx = FX; d.final = d.purchase * FX; }
       return d;
     });
-    function cell(k, d) { var c = COLS[k], v = d[k]; if (v == null) return "—"; return typeof v === "number" ? fmt(v, c.f) : v; }
+    function cell(k, d) { var c = COLS[k], v = d[k]; if (v == null) return "—"; if (X && typeof v === "number" && (k === "gross" || k === "net" || k === "empty") && Math.floor(v) === v) return fmt(v, 0); return typeof v === "number" ? fmt(v, c.f) : v; }
     var cls = function (k) { var c = COLS[k].c; return c === "mid" ? ' style="text-align:center"' : c === "l" ? ' style="text-align:start"' : ""; };
-    var W = { sl: 2.6, desc: 12, packing: 8, hs: 7.5, origin: 6.5, marks: 9, qn: 6, qty: 6.3, gross: 8.6, empty: 7, net: 8.6, cbm: 5.5, on: 5.2, rate: 5, purchase: 9.5, fx: 6.8, final: 9.6 }, wsum = 0;
+    var W = { sl: 2.4, desc: 9, packing: 8, hs: 7, origin: 6.5, marks: 9, qn: 6, qty: 6, gross: 9, empty: 7.4, net: 9, cbm: 5.5, on: 5, rate: 5.4, purchase: 12.6, fx: 6.8, final: 14.2 }, wsum = 0;
     cols.forEach(function (k) { wsum += W[k]; });
     var colgroup = "<colgroup>" + cols.map(function (k) { return '<col style="width:' + (W[k] / wsum * 100).toFixed(2) + '%">'; }).join("") + "</colgroup>";
     var html = '<table class="items' + (cols.length > 12 ? " xdense" : cols.length > 9 ? " dense" : "") + (plain ? " plain" : "") + '">' + colgroup + '<thead><tr>' + cols.map(function (k) { return "<th>" + lab(doc, k, kind) + "</th>"; }).join("") + "</tr></thead><tbody>" +
@@ -646,7 +683,7 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
 
 
   function stepBox(tab, name, rows, remark) {
-    if (X) remark = "";
+    if (X) { remark = ""; rows = rows.filter(hasV); }
     return '<div class="step"><div class="step-h"><i>' + tab + '</i>' + name + '</div>' + rows.map(function (r) { return '<div class="kvr"><span>' + r[0] + '</span><span>:</span><span>' + r[1] + '</span></div>'; }).join("") + '<div class="rem"><b>Remarks:</b><span>' + remark + '</span></div></div>';
   }
   function reportPage(v, key, inner, i, n, no, date) {
@@ -719,16 +756,16 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
       var p1 = page(v, "p1", t,
         topBox([["Seller", seller()], ["Buyer", buyerLines()]], [["Contract No.", no], ["Booking No.", E("bookingNo","PB-00025"), "book"], ["Contract Date", cd], ["Place of Signing", E("place","Dubai, UAE")], ["Currency", cu], ["Payment Terms", E("payTerms","TT / LC")], ["Terms of Delivery", E("incoterms","CIF Kabul")], ["Shipment", E("shipWithin","Within 30 days")]]) +
         loadBox("Loading &amp; Receiving Details", [["Loading From", E("loadFrom","Jebel Ali, UAE")], ["Destination", E("loadTo","Kabul, Afghanistan")], ["Loading Date", dtE("load","2025-01-20")], ["Container / Truck No.", E("container","MSKU1234567")]]) +
-        goods("ct", ROWS_CI) + tbox([["Total Contract Value (" + cu + ")", fmt(P, 2), "b"]]) + words(wordsAmt(P), wordsAmt(P)) +
+        goods("ct", ROWS_CI) + (X ? "" : tbox([["Total Contract Value (" + cu + ")", fmt(P, 2), "b"]])) + words(wordsAmt(P), wordsAmt(P)) +
         note("The terms and conditions of this contract are those agreed in the booking.") + sign(v, 17, DECL), 1, 2, no);
       var p2 = reportPage(v, "p2",
         stepBox("STEP 1", "LOADING REPORT (EXPORT)", [["Loading Country", E("loadCountry","United Arab Emirates")], ["Loading Port", E("loadFrom","Jebel Ali Port")], ["Loading Date", dtE("load","2025-01-20")], ["Shipping Line", E("shipLine","Sample Shipping Line")], ["Vessel Name", E("vessel","Sample Vessel")], ["Voyage No.", E("voyage","VY1234")]],
           "Cargo loaded at Jebel Ali Port on " + dtE("load","2025-01-20") + ". All containers inspected and sealed with the shipping line. Documents (Packing List, Commercial Invoice and Certificate of Origin) handed over to the shipping line.") +
-        stepBox("STEP 2", "GOODS REPORT (INSPECTION)", [["Total Items", String(ROWS_CI.length)], ["Total Packages", fmt(q, 0) + " CARTONS"], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["HS Code", ROWS_CI.map(function (r) { return r.hs; }).join(", ")], ["Commodity", ROWS_CI.map(function (r) { return esc(r.desc); }).join(", ")], ["Origin", ROWS_CI.map(function (r) { return r.origin; }).join(", ")], ["Inspection", "All goods inspected and found in good condition as per contract."]],
+        stepBox("STEP 2", "GOODS REPORT (INSPECTION)", [["Total Items", String(ROWS_CI.length)], ["Total Packages", fmt(q, 0) + " " + unitName()], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["HS Code", ROWS_CI.map(function (r) { return r.hs; }).join(", ")], ["Commodity", ROWS_CI.map(function (r) { return esc(r.desc); }).join(", ")], ["Origin", ROWS_CI.map(function (r) { return r.origin; }).join(", ")], ["Inspection", "All goods inspected and found in good condition as per contract."]],
           "All HS codes verified and quantities matched with packing list.") +
         stepBox("STEP 3", "PAYMENT &amp; SETTLEMENT REPORT", [["Payment Type", E("payTerms","Bank Transfer (TT)")], ["Advance Percentage", X ? (Number(X.advancePct) || 0) + " %" : "10 %"], ["Advance Amount", cu + " " + fmt(adv, 2)], ["Advance Received Date", dtE("none","2025-01-12")], ["Balance Amount", cu + " " + fmt(bal, 2)], ["Final Payment Date", dtE("none","2025-02-10") + " (After BL Copy)"], ["Payment Status", "Advance Received / Balance Pending"]],
           "Advance payment of 10% (" + cu + " " + fmt(adv, 2) + ") received on " + dtE("none","2025-01-12") + " via bank transfer. Remaining amount " + cu + " " + fmt(bal, 2) + " to be paid after BL copy as per contract.") +
-        stepBox("FINAL", "REPORT (CONTRACT SUMMARY)", [["Contract No", no], ["Contract Date", cd], ["Invoice No", E("docNo","CI-250001")], ["Total Quantity", fmt(q, 0) + " CARTONS"], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["Total Amount", cu + " " + fmt(P, 2)], ["Shipment Status", "Loaded"], ["Payment Status", "10% Received / 90% Pending"], ["Documents", "CI, PL, BL, COO"]],
+        stepBox("FINAL", "REPORT (CONTRACT SUMMARY)", [["Contract No", no], ["Contract Date", cd], ["Invoice No", E("docNo","CI-250001")], ["Total Quantity", fmt(q, 0) + " " + unitName()], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["Total Amount", cu + " " + fmt(P, 2)], ["Shipment Status", "Loaded"], ["Payment Status", "10% Received / 90% Pending"], ["Documents", "CI, PL, BL, COO"]],
           "Sales contract for export of " + ROWS_CI.map(function (r) { return esc(r.desc); }).join(" and ") + " completed as per terms and conditions. All documents verified and ready for transfer to ledger, stock and payment settlement.") +
         '<div class="rsign"><div>FOR SELLER<br>' + esc(ST.co_name) + '<div class="sigrow">' + seal(v) + sig("Authorized Signature") + '</div><div class="nm">Name:<br>Designation:<br>Date:</div></div>' +
         '<div>FOR BUYER<br>' + (X ? E("buyerName","") : "ABC FOOD TRADING CO.") + '<div class="sigl">Authorized Signature</div><div class="nm">Name:<br>Designation:<br>Date:</div></div></div>', 2, 2, no, cd);
@@ -777,7 +814,7 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
     { id: "pk-khi", country: "Pakistan", branch: "Karachi Port Branch", seed: { co_addr: "Karachi, Pakistan", co_phone: "+92 21 123 4567", local: "PKR", fx: "278.00", vat: "0", datefmt: "dmy" } }
   ];
   var SCOPE_ID = "all", STORE = {};
-  try { STORE = JSON.parse(localStorage.getItem("dgt-studio-v2") || "{}") || {}; } catch (e) { STORE = {}; /* storage may be blocked; settings then last for this visit only */ }
+  try { STORE = JSON.parse(localStorage.getItem("dgt-studio-erp-v1") || "{}") || {}; } catch (e) { STORE = {}; /* storage may be blocked; settings then last for this visit only */ }
   function curScope() { return SCOPES.filter(function (x) { return x.id === SCOPE_ID; })[0]; }
   function freshScope(sc) {
     var st = {}; Object.keys(DEF).forEach(function (k) { st[k] = DEF[k]; }); Object.keys(sc.seed).forEach(function (k) { st[k] = sc.seed[k]; });
@@ -796,7 +833,7 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
     theme = cur && cur.theme ? cur.theme : null;
     SCOPE_ID = id;
   }
-  function saveAll() { STORE[SCOPE_ID] = JSON.parse(JSON.stringify({ st: ST, titles: TITLES, cfg: CFG, theme: theme })); try { localStorage.setItem("dgt-studio-v2", JSON.stringify(STORE)); } catch (e) { /* ignore */ } }
+  function saveAll() { STORE[SCOPE_ID] = JSON.parse(JSON.stringify({ st: ST, titles: TITLES, cfg: CFG, theme: theme })); try { localStorage.setItem("dgt-studio-erp-v1", JSON.stringify(STORE)); } catch (e) { /* ignore */ } }
   function saveCfg() { saveAll(); }
   var theme = null;
   loadScope("all");
@@ -1064,6 +1101,27 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
   if (capEl) capEl.textContent = "Real data from this bill. Your design and settings are saved in this browser.";
   window.addEventListener("message", function (e) { if (e.data && e.data.type === "dgt-studio-data" && e.data.data) { eraseSamples(); SCOPES.length = 0; SCOPES.push({ id: "erp", country: e.data.data.country || "ERP", branch: e.data.data.branch || "Current branch", seed: {} }); STORE = STORE || {}; try { loadScope("erp"); fillCountries(); fillBranches(); } catch (er) { /* keep going */ } applyErpData(e.data.data); } });
   try { if (window.parent !== window) window.parent.postMessage({ type: "dgt-studio-ready" }, "*"); } catch (er) { /* standalone */ }
+
+  /* ── controls live in the black top bar; one sheet per document (a contract shows its two pages) ── */
+  (function () {
+    var top = document.querySelector("header.top"), actions = top && top.querySelector(".actions");
+    if (!top || !actions) return;
+    var box = document.createElement("div"); box.className = "tb-ctrl";
+    [document.querySelector(".bk"), document.querySelector(".scope"), document.getElementById("docChips")].forEach(function (el) { if (el) box.appendChild(el); });
+    top.insertBefore(box, actions);
+    var lastDi = -1, baseRender = render;
+    render = function () {
+      if (di !== lastDi) {
+        lastDi = di;
+        var two = DOCS[di] && DOCS[di].pages === 2;
+        frame.dataset.pages = two ? "2" : "1";
+        pressed("pTwo", "pOne", two);
+        sel = two ? "p1" : "color";
+      }
+      baseRender();
+    };
+    render();
+  })();
   var printBtn = document.querySelector(".srow.primary");
   if (printBtn) printBtn.addEventListener("click", function (ev) {
     ev.stopImmediatePropagation();
