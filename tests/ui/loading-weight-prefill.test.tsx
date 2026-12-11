@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 async function openPanel(rec: any = singleRecord) {
-  await act(async () => { render(<LoadDetailsModal record={rec} onClose={vi.fn()} />); });
+  await act(async () => { render(<LoadDetailsModal record={rec} onClose={vi.fn()} useSharedPanel />); });
   await act(async () => { fireEvent.click(screen.getByTestId("new-loading-btn")); });
 }
 const value = (id: string) => (screen.getByTestId(id) as HTMLInputElement).value;
@@ -182,4 +182,11 @@ it("shows the refusal of an Edit Entry save in a red banner instead of failing s
   const banner = screen.getByTestId("ld-message");
   expect(banner.textContent).toBe("Loading blocked: the booking is not fully paid.");
   expect(banner.className).toContain("text-red-700");
+});
+
+it("opens the restored original New Loading Step 1 / Step 2 form by default for Purchase Booking", async () => {
+  await act(async () => { render(<LoadDetailsModal record={singleRecord} onClose={vi.fn()} />); });
+  await act(async () => { fireEvent.click(screen.getByTestId("new-loading-btn")); });
+  expect(screen.queryByTestId("lent-panel")).toBeNull();
+  expect(screen.getByRole("button", { name: "Next Step" })).toBeTruthy();
 });

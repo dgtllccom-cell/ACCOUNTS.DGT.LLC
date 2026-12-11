@@ -216,7 +216,17 @@ function normalizeAdvanceToPurchaseCurrency(rawAdvance: number, contractPurchase
  */
 const BOOKING_USES_SHARED_PANEL = false;
 
-export function LoadDetailsModal({ record, onClose, onSaved }: { record: LoadingRecord; onClose: () => void; onSaved?: () => void }) {
+export function LoadDetailsModal({
+  record,
+  onClose,
+  onSaved,
+  useSharedPanel = BOOKING_USES_SHARED_PANEL,
+}: {
+  record: LoadingRecord;
+  onClose: () => void;
+  onSaved?: () => void;
+  useSharedPanel?: boolean;
+}) {
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   const activeLang = useActiveLanguage();
   const tt = buildTt(activeLang);
@@ -618,7 +628,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
   // Every non-cancelled loading of THIS bill: what the New Loading panel counts (null until fetched -> the panel uses the history above).
   const [billRows, setBillRows] = useState<LoadingRecord[] | null>(null);
   useEffect(() => {
-    if (!BOOKING_USES_SHARED_PANEL || !showNewLoading || editingLoadingId || !record.purchase_order_no) return;
+    if (!useSharedPanel || !showNewLoading || editingLoadingId || !record.purchase_order_no) return;
     let alive = true;
     setBillRows(null);
     void (async () => {
@@ -633,7 +643,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
       } catch { /* keep the history fallback */ }
     })();
     return () => { alive = false; };
-  }, [showNewLoading, editingLoadingId, record.purchase_order_id, record.purchase_order_no]);
+  }, [useSharedPanel, showNewLoading, editingLoadingId, record.purchase_order_id, record.purchase_order_no]);
 
   const itemLoadBalances = useMemo(() => {
     const balances: Record<string, { loaded: number }> = {};
@@ -1264,8 +1274,8 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
           </p>
         ) : null}
         <div id="loading-record-detail-sheet" className="w-full space-y-6">
-          <div className={cn("grid gap-6 items-start w-full", (showNewLoading && (!BOOKING_USES_SHARED_PANEL || editingLoadingId)) ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
-            {BOOKING_USES_SHARED_PANEL && showNewLoading && !editingLoadingId && (
+          <div className={cn("grid gap-6 items-start w-full", (showNewLoading && (!useSharedPanel || editingLoadingId)) ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
+            {useSharedPanel && showNewLoading && !editingLoadingId && (
               <LoadingEntryPanel
                 open
                 onClose={() => setShowNewLoading(false)}
@@ -1285,7 +1295,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                 onSubmit={submitPanelLoading}
               />
             )}
-            {showNewLoading && (!BOOKING_USES_SHARED_PANEL || editingLoadingId) && (
+            {showNewLoading && (!useSharedPanel || editingLoadingId) && (
               <div className="flex flex-col gap-4 animate-in slide-in-from-left-4 fade-in duration-300">
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
                   <div className="mb-4 flex flex-col gap-2">

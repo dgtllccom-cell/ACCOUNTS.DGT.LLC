@@ -15422,10 +15422,95 @@ export type UiKey =
   | "sreg.transfer_failed"
   | "sreg.view_invoice"
   | "sreg.weight_kg"
+  | "cdp.active"
+  | "cdp.inactive"
+  | "cdp.back"
+  | "cdp.next"
+  | "cdp.branch"
+  | "cdp.branch_contact"
+  | "cdp.branch_users"
+  | "cdp.branches"
+  | "cdp.branches_where_used"
+  | "cdp.city"
+  | "cdp.city_branch"
+  | "cdp.city_label"
+  | "cdp.close"
+  | "cdp.companies"
+  | "cdp.companies_used"
+  | "cdp.company"
+  | "cdp.complete_profile"
+  | "cdp.contact_methods"
+  | "cdp.customer_client"
+  | "cdp.customer_code"
+  | "cdp.customer_companies"
+  | "cdp.customer_complete"
+  | "cdp.customer_type"
+  | "cdp.date"
+  | "cdp.district"
+  | "cdp.father"
+  | "cdp.first_name"
+  | "cdp.for_whom"
+  | "cdp.full_address"
+  | "cdp.identity_docs"
+  | "cdp.incomplete_profile"
+  | "cdp.last_name"
+  | "cdp.last_updated"
+  | "cdp.load_failed"
+  | "cdp.loading"
+  | "cdp.main"
+  | "cdp.main_branch"
+  | "cdp.no_branches"
+  | "cdp.no_company_yet"
+  | "cdp.no_identity_docs"
+  | "cdp.none"
+  | "cdp.open_customer_setup"
+  | "cdp.owner_companies"
+  | "cdp.owner_failed"
+  | "cdp.phone"
+  | "cdp.photo"
+  | "cdp.postal"
+  | "cdp.print_profile"
+  | "cdp.profile_strength"
+  | "cdp.remarks"
+  | "cdp.role"
+  | "cdp.server_generated"
+  | "cdp.state"
+  | "cdp.status"
+  | "cdp.step1"
+  | "cdp.step1_d"
+  | "cdp.step2"
+  | "cdp.step2_d"
+  | "cdp.step3"
+  | "cdp.step3_d"
+  | "cdp.step4"
+  | "cdp.step4_d"
+  | "cdp.step_label"
+  | "cdp.used_in"
+  | "cdp.user"
+  | "cdp.user_detail"
+  | "cdp.user_id"
+  | "cdp.user_since"
+  | "cdp.users"
+  | "cdp.warehouses"
+  | "cdp.form_purchase"
+  | "cdp.form_local_purchase"
+  | "cdp.form_accounts"
+  | "cdp.form_warehouse"
+  | "cdp.country"
+  | "cdp.added"
+  | "cdp.created"
+  | "cdp.contact_mobile"
+  | "cdp.contact_whatsapp"
+  | "cdp.contact_email"
   | "invtpl.template_studio"
   | "invtpl.desc_studio"
   | "invtpl.menu_item"
   | "invtpl.picker_label"
+  | "tdoc.sec_transport"
+  | "tdoc.declaration"
+  | "tdoc.declaration_text"
+  | "tdoc.col_exchange_rate"
+  | "tdoc.col_final_amount"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -45185,10 +45270,95 @@ const en: Dict = {
   "csd.party_transfer": "Transfer",
   "csd.party_warehouse": "Warehouse",
   "csd.party_customer": "Customer",
+  "cdp.active": "Active",
+  "cdp.inactive": "Inactive",
+  "cdp.back": "Back",
+  "cdp.next": "Next",
+  "cdp.branch": "Branch",
+  "cdp.branch_contact": "Branch & contact",
+  "cdp.branch_users": "Branch users",
+  "cdp.branches": "branches",
+  "cdp.branches_where_used": "branches where this company is used",
+  "cdp.city": "city",
+  "cdp.city_branch": "City Branch",
+  "cdp.city_label": "City",
+  "cdp.close": "Close",
+  "cdp.companies": "companies",
+  "cdp.companies_used": "Companies this user used",
+  "cdp.company": "Company",
+  "cdp.complete_profile": "Complete profile",
+  "cdp.contact_methods": "Contact methods",
+  "cdp.customer_client": "Customer / Client",
+  "cdp.customer_code": "Customer code",
+  "cdp.customer_companies": "customer companies",
+  "cdp.customer_complete": "Customer — complete form",
+  "cdp.customer_type": "Customer type",
+  "cdp.date": "Date",
+  "cdp.district": "District",
+  "cdp.father": "Father / representative",
+  "cdp.first_name": "First name",
+  "cdp.for_whom": "For whom",
+  "cdp.full_address": "Full address",
+  "cdp.identity_docs": "Identity documents",
+  "cdp.incomplete_profile": "Some details are missing",
+  "cdp.last_name": "Last name",
+  "cdp.last_updated": "Last updated",
+  "cdp.load_failed": "Could not be loaded.",
+  "cdp.loading": "Loading…",
+  "cdp.main": "main",
+  "cdp.main_branch": "Main Branch",
+  "cdp.no_branches": "No branch is linked to this company.",
+  "cdp.no_company_yet": "No company registered yet.",
+  "cdp.no_identity_docs": "No identity documents are recorded on this customer.",
+  "cdp.none": "None recorded",
+  "cdp.open_customer_setup": "Open in Customer Setup",
+  "cdp.owner_companies": "Companies of this owner",
+  "cdp.owner_failed": "The owner record could not be loaded.",
+  "cdp.phone": "Phone",
+  "cdp.photo": "Passport-size photo",
+  "cdp.postal": "Postal code",
+  "cdp.print_profile": "Print profile",
+  "cdp.profile_strength": "Profile strength",
+  "cdp.remarks": "Remarks",
+  "cdp.role": "Role",
+  "cdp.server_generated": "server generated",
+  "cdp.state": "State / province",
+  "cdp.status": "Status",
+  "cdp.step1": "Personal Info",
+  "cdp.step1_d": "Basic information & identity",
+  "cdp.step2": "Location",
+  "cdp.step2_d": "Address & business location",
+  "cdp.step3": "Contacts & Docs",
+  "cdp.step3_d": "Contact details & documents",
+  "cdp.step4": "Review & Save",
+  "cdp.step4_d": "Profile check & companies",
+  "cdp.step_label": "Step",
+  "cdp.used_in": "Used in (form)",
+  "cdp.user": "User",
+  "cdp.user_detail": "User detail",
+  "cdp.user_id": "User ID",
+  "cdp.user_since": "User since",
+  "cdp.users": "users",
+  "cdp.warehouses": "warehouses",
+  "cdp.form_purchase": "Purchase",
+  "cdp.form_local_purchase": "Local Purchase",
+  "cdp.form_accounts": "Account opening",
+  "cdp.form_warehouse": "Warehouse",
+  "cdp.country": "Country",
+  "cdp.added": "Added",
+  "cdp.created": "Created",
+  "cdp.contact_mobile": "Mobile",
+  "cdp.contact_whatsapp": "WhatsApp",
+  "cdp.contact_email": "Email",
   "invtpl.template_studio": "DGT Studio",
   "invtpl.desc_studio": "Swoosh header, brand title bar, parties and references in one box, shipment strip, totals with amount in words, declaration with QR and stamp",
   "invtpl.menu_item": "Invoice Template",
   "invtpl.picker_label": "Invoice Template",
+  "tdoc.sec_transport": "Shipment Details",
+  "tdoc.declaration": "Declaration",
+  "tdoc.declaration_text": "We declare that this document shows the actual particulars of the goods described and that all particulars are true and correct.",
+  "tdoc.col_exchange_rate": "Exchange Rate",
+  "tdoc.col_final_amount": "Final Amount",
 };
 
 const ur: Dict = {
@@ -74914,10 +75084,95 @@ const ur: Dict = {
   "csd.party_transfer": "ٹرانسفر",
   "csd.party_warehouse": "گودام",
   "csd.party_customer": "کسٹمر",
+  "cdp.active": "فعال",
+  "cdp.inactive": "غیر فعال",
+  "cdp.back": "واپس",
+  "cdp.next": "اگلا",
+  "cdp.branch": "برانچ",
+  "cdp.branch_contact": "برانچ اور رابطہ",
+  "cdp.branch_users": "برانچ کے صارفین",
+  "cdp.branches": "برانچیں",
+  "cdp.branches_where_used": "برانچیں جہاں یہ کمپنی استعمال ہوتی ہے",
+  "cdp.city": "شہر",
+  "cdp.city_branch": "سٹی برانچ",
+  "cdp.city_label": "شہر",
+  "cdp.close": "بند کریں",
+  "cdp.companies": "کمپنیاں",
+  "cdp.companies_used": "اس صارف نے جو کمپنیاں استعمال کیں",
+  "cdp.company": "کمپنی",
+  "cdp.complete_profile": "مکمل پروفائل",
+  "cdp.contact_methods": "رابطے کے طریقے",
+  "cdp.customer_client": "کسٹمر / کلائنٹ",
+  "cdp.customer_code": "کسٹمر کوڈ",
+  "cdp.customer_companies": "کسٹمر کمپنیاں",
+  "cdp.customer_complete": "کسٹمر — مکمل فارم",
+  "cdp.customer_type": "کسٹمر کی قسم",
+  "cdp.date": "تاریخ",
+  "cdp.district": "ضلع",
+  "cdp.father": "والد / نمائندہ",
+  "cdp.first_name": "پہلا نام",
+  "cdp.for_whom": "کس کے لیے",
+  "cdp.full_address": "مکمل پتہ",
+  "cdp.identity_docs": "شناختی دستاویزات",
+  "cdp.incomplete_profile": "کچھ تفصیلات موجود نہیں",
+  "cdp.last_name": "آخری نام",
+  "cdp.last_updated": "آخری تبدیلی",
+  "cdp.load_failed": "لوڈ نہیں ہو سکا۔",
+  "cdp.loading": "لوڈ ہو رہا ہے…",
+  "cdp.main": "مین",
+  "cdp.main_branch": "مین برانچ",
+  "cdp.no_branches": "اس کمپنی سے کوئی برانچ جڑی نہیں۔",
+  "cdp.no_company_yet": "ابھی کوئی کمپنی رجسٹر نہیں۔",
+  "cdp.no_identity_docs": "اس کسٹمر پر کوئی شناختی دستاویز درج نہیں۔",
+  "cdp.none": "کچھ درج نہیں",
+  "cdp.open_customer_setup": "کسٹمر سیٹ اپ میں کھولیں",
+  "cdp.owner_companies": "اس مالک کی کمپنیاں",
+  "cdp.owner_failed": "مالک کا ریکارڈ لوڈ نہیں ہو سکا۔",
+  "cdp.phone": "فون",
+  "cdp.photo": "پاسپورٹ سائز فوٹو",
+  "cdp.postal": "پوسٹل کوڈ",
+  "cdp.print_profile": "پروفائل پرنٹ کریں",
+  "cdp.profile_strength": "پروفائل کی مضبوطی",
+  "cdp.remarks": "ریمارکس",
+  "cdp.role": "کردار",
+  "cdp.server_generated": "سرور خود بناتا ہے",
+  "cdp.state": "صوبہ",
+  "cdp.status": "حیثیت",
+  "cdp.step1": "ذاتی معلومات",
+  "cdp.step1_d": "بنیادی معلومات اور شناخت",
+  "cdp.step2": "مقام",
+  "cdp.step2_d": "پتہ اور کاروبار کا مقام",
+  "cdp.step3": "رابطے اور دستاویزات",
+  "cdp.step3_d": "رابطے کی تفصیل اور دستاویزات",
+  "cdp.step4": "جائزہ اور محفوظ",
+  "cdp.step4_d": "پروفائل کی جانچ اور کمپنیاں",
+  "cdp.step_label": "مرحلہ",
+  "cdp.used_in": "کس فارم میں",
+  "cdp.user": "صارف",
+  "cdp.user_detail": "صارف کی تفصیل",
+  "cdp.user_id": "صارف آئی ڈی",
+  "cdp.user_since": "صارف کب سے",
+  "cdp.users": "صارفین",
+  "cdp.warehouses": "گودام",
+  "cdp.form_purchase": "خریداری",
+  "cdp.form_local_purchase": "مقامی خریداری",
+  "cdp.form_accounts": "اکاؤنٹ کھولنا",
+  "cdp.form_warehouse": "گودام",
+  "cdp.country": "ملک",
+  "cdp.added": "شامل",
+  "cdp.created": "بنایا گیا",
+  "cdp.contact_mobile": "موبائل",
+  "cdp.contact_whatsapp": "واٹس ایپ",
+  "cdp.contact_email": "ای میل",
   "invtpl.template_studio": "ڈی جی ٹی اسٹوڈیو",
   "invtpl.desc_studio": "لہراتا ہیڈر، برانڈ ٹائٹل بار، پارٹیاں اور حوالے ایک خانے میں، شپمنٹ پٹی، رقم الفاظ کے ساتھ ٹوٹل، QR اور مہر کے ساتھ اعلان",
   "invtpl.menu_item": "انوائس ٹیمپلیٹ",
   "invtpl.picker_label": "انوائس ٹیمپلیٹ",
+  "tdoc.sec_transport": "شپمنٹ کی تفصیلات",
+  "tdoc.declaration": "اقرار نامہ",
+  "tdoc.declaration_text": "ہم اقرار کرتے ہیں کہ اس دستاویز میں درج مال کی تفصیلات اصل ہیں اور تمام تفصیلات سچی اور درست ہیں۔",
+  "tdoc.col_exchange_rate": "شرحِ تبادلہ",
+  "tdoc.col_final_amount": "حتمی رقم",
 };
 
 const ar: Dict = {
@@ -104644,10 +104899,95 @@ const ar: Dict = {
   "csd.party_transfer": "تحويل",
   "csd.party_warehouse": "المستودع",
   "csd.party_customer": "العميل",
+  "cdp.active": "نشط",
+  "cdp.inactive": "غير نشط",
+  "cdp.back": "رجوع",
+  "cdp.next": "التالي",
+  "cdp.branch": "الفرع",
+  "cdp.branch_contact": "الفرع والاتصال",
+  "cdp.branch_users": "مستخدمو الفرع",
+  "cdp.branches": "فروع",
+  "cdp.branches_where_used": "فروع تُستخدم فيها هذه الشركة",
+  "cdp.city": "مدينة",
+  "cdp.city_branch": "فرع المدينة",
+  "cdp.city_label": "المدينة",
+  "cdp.close": "إغلاق",
+  "cdp.companies": "شركات",
+  "cdp.companies_used": "الشركات التي استخدمها هذا المستخدم",
+  "cdp.company": "الشركة",
+  "cdp.complete_profile": "ملف مكتمل",
+  "cdp.contact_methods": "وسائل الاتصال",
+  "cdp.customer_client": "عميل / زبون",
+  "cdp.customer_code": "رمز العميل",
+  "cdp.customer_companies": "شركات العملاء",
+  "cdp.customer_complete": "العميل — النموذج الكامل",
+  "cdp.customer_type": "نوع العميل",
+  "cdp.date": "التاريخ",
+  "cdp.district": "المنطقة",
+  "cdp.father": "الأب / الممثل",
+  "cdp.first_name": "الاسم الأول",
+  "cdp.for_whom": "لمن",
+  "cdp.full_address": "العنوان الكامل",
+  "cdp.identity_docs": "وثائق الهوية",
+  "cdp.incomplete_profile": "بعض التفاصيل ناقصة",
+  "cdp.last_name": "اسم العائلة",
+  "cdp.last_updated": "آخر تحديث",
+  "cdp.load_failed": "تعذّر التحميل.",
+  "cdp.loading": "جارٍ التحميل…",
+  "cdp.main": "رئيسي",
+  "cdp.main_branch": "الفرع الرئيسي",
+  "cdp.no_branches": "لا يوجد فرع مرتبط بهذه الشركة.",
+  "cdp.no_company_yet": "لا توجد شركة مسجلة بعد.",
+  "cdp.no_identity_docs": "لا توجد وثائق هوية مسجلة لهذا العميل.",
+  "cdp.none": "لا شيء مسجل",
+  "cdp.open_customer_setup": "فتح في إعداد العميل",
+  "cdp.owner_companies": "شركات هذا المالك",
+  "cdp.owner_failed": "تعذّر تحميل سجل المالك.",
+  "cdp.phone": "الهاتف",
+  "cdp.photo": "صورة بحجم جواز السفر",
+  "cdp.postal": "الرمز البريدي",
+  "cdp.print_profile": "طباعة الملف",
+  "cdp.profile_strength": "اكتمال الملف",
+  "cdp.remarks": "ملاحظات",
+  "cdp.role": "الدور",
+  "cdp.server_generated": "يولّده الخادم",
+  "cdp.state": "الولاية / المحافظة",
+  "cdp.status": "الحالة",
+  "cdp.step1": "المعلومات الشخصية",
+  "cdp.step1_d": "المعلومات الأساسية والهوية",
+  "cdp.step2": "الموقع",
+  "cdp.step2_d": "العنوان وموقع العمل",
+  "cdp.step3": "الاتصال والوثائق",
+  "cdp.step3_d": "بيانات الاتصال والوثائق",
+  "cdp.step4": "المراجعة والحفظ",
+  "cdp.step4_d": "فحص الملف والشركات",
+  "cdp.step_label": "الخطوة",
+  "cdp.used_in": "استُخدمت في (النموذج)",
+  "cdp.user": "المستخدم",
+  "cdp.user_detail": "تفاصيل المستخدم",
+  "cdp.user_id": "معرّف المستخدم",
+  "cdp.user_since": "مستخدم منذ",
+  "cdp.users": "مستخدمون",
+  "cdp.warehouses": "مستودعات",
+  "cdp.form_purchase": "المشتريات",
+  "cdp.form_local_purchase": "المشتريات المحلية",
+  "cdp.form_accounts": "فتح حساب",
+  "cdp.form_warehouse": "المستودع",
+  "cdp.country": "الدولة",
+  "cdp.added": "مضافة",
+  "cdp.created": "تاريخ الإنشاء",
+  "cdp.contact_mobile": "الجوال",
+  "cdp.contact_whatsapp": "واتساب",
+  "cdp.contact_email": "البريد الإلكتروني",
   "invtpl.template_studio": "دي جي تي ستوديو",
   "invtpl.desc_studio": "رأس منحني، شريط عنوان بلون الشركة، الأطراف والمراجع في إطار واحد، شريط الشحن، الإجمالي مع المبلغ كتابةً، إقرار مع رمز QR وختم",
   "invtpl.menu_item": "قالب الفاتورة",
   "invtpl.picker_label": "قالب الفاتورة",
+  "tdoc.sec_transport": "تفاصيل الشحنة",
+  "tdoc.declaration": "إقرار",
+  "tdoc.declaration_text": "نقر بأن هذه الوثيقة تبين التفاصيل الفعلية للبضائع الموصوفة وأن جميع التفاصيل صحيحة ودقيقة.",
+  "tdoc.col_exchange_rate": "سعر الصرف",
+  "tdoc.col_final_amount": "المبلغ النهائي",
 };
 
 const fa: Dict = {
@@ -134373,10 +134713,95 @@ const fa: Dict = {
   "csd.party_transfer": "انتقال",
   "csd.party_warehouse": "انبار",
   "csd.party_customer": "مشتری",
+  "cdp.active": "فعال",
+  "cdp.inactive": "غیرفعال",
+  "cdp.back": "بازگشت",
+  "cdp.next": "بعدی",
+  "cdp.branch": "شعبه",
+  "cdp.branch_contact": "شعبه و تماس",
+  "cdp.branch_users": "کاربران شعبه",
+  "cdp.branches": "شعبه‌ها",
+  "cdp.branches_where_used": "شعبه‌هایی که این شرکت در آن‌ها استفاده می‌شود",
+  "cdp.city": "شهر",
+  "cdp.city_branch": "شعبه شهر",
+  "cdp.city_label": "شهر",
+  "cdp.close": "بستن",
+  "cdp.companies": "شرکت‌ها",
+  "cdp.companies_used": "شرکت‌هایی که این کاربر استفاده کرده",
+  "cdp.company": "شرکت",
+  "cdp.complete_profile": "پروفایل کامل",
+  "cdp.contact_methods": "روش‌های تماس",
+  "cdp.customer_client": "مشتری / کلاینت",
+  "cdp.customer_code": "کد مشتری",
+  "cdp.customer_companies": "شرکت‌های مشتری",
+  "cdp.customer_complete": "مشتری — فرم کامل",
+  "cdp.customer_type": "نوع مشتری",
+  "cdp.date": "تاریخ",
+  "cdp.district": "ولسوالی",
+  "cdp.father": "پدر / نماینده",
+  "cdp.first_name": "نام",
+  "cdp.for_whom": "برای چه کسی",
+  "cdp.full_address": "نشانی کامل",
+  "cdp.identity_docs": "مدارک هویتی",
+  "cdp.incomplete_profile": "برخی جزئیات موجود نیست",
+  "cdp.last_name": "نام خانوادگی",
+  "cdp.last_updated": "آخرین به‌روزرسانی",
+  "cdp.load_failed": "بارگذاری نشد.",
+  "cdp.loading": "در حال بارگذاری…",
+  "cdp.main": "اصلی",
+  "cdp.main_branch": "شعبه اصلی",
+  "cdp.no_branches": "هیچ شعبه‌ای به این شرکت متصل نیست.",
+  "cdp.no_company_yet": "هنوز شرکتی ثبت نشده.",
+  "cdp.no_identity_docs": "هیچ مدرک هویتی برای این مشتری ثبت نشده.",
+  "cdp.none": "موردی ثبت نشده",
+  "cdp.open_customer_setup": "باز کردن در تنظیم مشتری",
+  "cdp.owner_companies": "شرکت‌های این مالک",
+  "cdp.owner_failed": "رکورد مالک بارگذاری نشد.",
+  "cdp.phone": "تلفن",
+  "cdp.photo": "عکس پاسپورتی",
+  "cdp.postal": "کد پستی",
+  "cdp.print_profile": "چاپ پروفایل",
+  "cdp.profile_strength": "کامل بودن پروفایل",
+  "cdp.remarks": "توضیحات",
+  "cdp.role": "نقش",
+  "cdp.server_generated": "توسط سرور ساخته می‌شود",
+  "cdp.state": "استان",
+  "cdp.status": "وضعیت",
+  "cdp.step1": "اطلاعات شخصی",
+  "cdp.step1_d": "اطلاعات پایه و هویت",
+  "cdp.step2": "موقعیت",
+  "cdp.step2_d": "نشانی و محل کسب‌وکار",
+  "cdp.step3": "تماس و مدارک",
+  "cdp.step3_d": "جزئیات تماس و مدارک",
+  "cdp.step4": "بررسی و ذخیره",
+  "cdp.step4_d": "بررسی پروفایل و شرکت‌ها",
+  "cdp.step_label": "مرحله",
+  "cdp.used_in": "استفاده در (فرم)",
+  "cdp.user": "کاربر",
+  "cdp.user_detail": "جزئیات کاربر",
+  "cdp.user_id": "شناسه کاربر",
+  "cdp.user_since": "کاربر از",
+  "cdp.users": "کاربران",
+  "cdp.warehouses": "انبارها",
+  "cdp.form_purchase": "خرید",
+  "cdp.form_local_purchase": "خرید محلی",
+  "cdp.form_accounts": "افتتاح حساب",
+  "cdp.form_warehouse": "انبار",
+  "cdp.country": "کشور",
+  "cdp.added": "افزوده شد",
+  "cdp.created": "ایجاد شده",
+  "cdp.contact_mobile": "موبایل",
+  "cdp.contact_whatsapp": "واتس‌اپ",
+  "cdp.contact_email": "ایمیل",
   "invtpl.template_studio": "دی جی تی استودیو",
   "invtpl.desc_studio": "سربرگ خمیده، نوار عنوان برند، طرف‌ها و مراجع در یک کادر، نوار حمل، جمع کل با مبلغ به حروف، اظهارنامه با QR و مهر",
   "invtpl.menu_item": "الگوی فاکتور",
   "invtpl.picker_label": "الگوی فاکتور",
+  "tdoc.sec_transport": "جزئیات محموله",
+  "tdoc.declaration": "اظهارنامه",
+  "tdoc.declaration_text": "اظهار می‌داریم که این سند مشخصات واقعی کالاهای شرح‌داده‌شده را نشان می‌دهد و تمام مشخصات صحیح و دقیق است.",
+  "tdoc.col_exchange_rate": "نرخ تبدیل",
+  "tdoc.col_final_amount": "مبلغ نهایی",
 };
 
 const ps: Dict = {
@@ -164109,10 +164534,95 @@ const ps: Dict = {
   "csd.party_transfer": "لېږد",
   "csd.party_warehouse": "ګودام",
   "csd.party_customer": "پېرودونکی",
+  "cdp.active": "فعال",
+  "cdp.inactive": "غیر فعال",
+  "cdp.back": "شاته",
+  "cdp.next": "راتلونکی",
+  "cdp.branch": "څانګه",
+  "cdp.branch_contact": "څانګه او اړیکه",
+  "cdp.branch_users": "د څانګې کاروونکي",
+  "cdp.branches": "څانګې",
+  "cdp.branches_where_used": "هغه څانګې چې دا شرکت پکې کارول کېږي",
+  "cdp.city": "ښار",
+  "cdp.city_branch": "د ښار څانګه",
+  "cdp.city_label": "ښار",
+  "cdp.close": "بندول",
+  "cdp.companies": "شرکتونه",
+  "cdp.companies_used": "هغه شرکتونه چې دا کاروونکی کارولي",
+  "cdp.company": "شرکت",
+  "cdp.complete_profile": "بشپړ پروفایل",
+  "cdp.contact_methods": "د اړیکې لارې",
+  "cdp.customer_client": "پېرودونکی / مراجع",
+  "cdp.customer_code": "د پېرودونکي کوډ",
+  "cdp.customer_companies": "د پېرودونکو شرکتونه",
+  "cdp.customer_complete": "پېرودونکی — بشپړ فورم",
+  "cdp.customer_type": "د پېرودونکي ډول",
+  "cdp.date": "نېټه",
+  "cdp.district": "ولسوالي",
+  "cdp.father": "پلار / استازی",
+  "cdp.first_name": "لومړی نوم",
+  "cdp.for_whom": "د چا لپاره",
+  "cdp.full_address": "بشپړ پته",
+  "cdp.identity_docs": "د پیژندنې اسناد",
+  "cdp.incomplete_profile": "ځینې جزئیات نشته",
+  "cdp.last_name": "تخلص",
+  "cdp.last_updated": "وروستی بدلون",
+  "cdp.load_failed": "بار نه شو.",
+  "cdp.loading": "بارېږي…",
+  "cdp.main": "اصلي",
+  "cdp.main_branch": "اصلي څانګه",
+  "cdp.no_branches": "دې شرکت سره هېڅ څانګه نه ده تړل شوې.",
+  "cdp.no_company_yet": "تر اوسه هېڅ شرکت نه دی ثبت شوی.",
+  "cdp.no_identity_docs": "د دې پېرودونکي لپاره د پیژندنې هېڅ سند نه دی ثبت شوی.",
+  "cdp.none": "هېڅ نه دی ثبت",
+  "cdp.open_customer_setup": "د پېرودونکي تنظیم کې پرانیستل",
+  "cdp.owner_companies": "د دې مالک شرکتونه",
+  "cdp.owner_failed": "د مالک ریکارډ بار نه شو.",
+  "cdp.phone": "تلیفون",
+  "cdp.photo": "د پاسپورټ اندازې انځور",
+  "cdp.postal": "پوستي کوډ",
+  "cdp.print_profile": "پروفایل چاپ کړئ",
+  "cdp.profile_strength": "د پروفایل بشپړتیا",
+  "cdp.remarks": "یادښتونه",
+  "cdp.role": "رول",
+  "cdp.server_generated": "سرور یې جوړوي",
+  "cdp.state": "ایالت / ولایت",
+  "cdp.status": "حالت",
+  "cdp.step1": "شخصي معلومات",
+  "cdp.step1_d": "اساسي معلومات او پېژندنه",
+  "cdp.step2": "ځای",
+  "cdp.step2_d": "پته او د کاروبار ځای",
+  "cdp.step3": "اړیکې او اسناد",
+  "cdp.step3_d": "د اړیکې جزئیات او اسناد",
+  "cdp.step4": "کتنه او ساتنه",
+  "cdp.step4_d": "د پروفایل کتنه او شرکتونه",
+  "cdp.step_label": "مرحله",
+  "cdp.used_in": "په کوم فورم کې",
+  "cdp.user": "کاروونکی",
+  "cdp.user_detail": "د کاروونکي جزئیات",
+  "cdp.user_id": "د کاروونکي ID",
+  "cdp.user_since": "کاروونکی له",
+  "cdp.users": "کاروونکي",
+  "cdp.warehouses": "ګودامونه",
+  "cdp.form_purchase": "پېرود",
+  "cdp.form_local_purchase": "محلي پېرود",
+  "cdp.form_accounts": "د حساب پرانیستل",
+  "cdp.form_warehouse": "ګودام",
+  "cdp.country": "هېواد",
+  "cdp.added": "اضافه شو",
+  "cdp.created": "جوړ شوی",
+  "cdp.contact_mobile": "موبایل",
+  "cdp.contact_whatsapp": "واټس اپ",
+  "cdp.contact_email": "بریښنالیک",
   "invtpl.template_studio": "ډي جي ټي سټوډیو",
   "invtpl.desc_studio": "منحني سرلیک، د برانډ سرلیک پټه، ګوندونه او حوالې په یو چوکاټ کې، د بار پټه، مجموعه د مبلغ په الفاظو سره، اعلان د QR او مهر سره",
   "invtpl.menu_item": "د بل ټیمپلیټ",
   "invtpl.picker_label": "د بل ټیمپلیټ",
+  "tdoc.sec_transport": "د بار توضیحات",
+  "tdoc.declaration": "اعلان",
+  "tdoc.declaration_text": "موږ اعلانوو چې دا سند د بیان شویو توکو اصلي توضیحات ښیي او ټول توضیحات رښتیني او سم دي.",
+  "tdoc.col_exchange_rate": "د تبادلې نرخ",
+  "tdoc.col_final_amount": "وروستی مبلغ",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
