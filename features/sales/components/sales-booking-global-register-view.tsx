@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { apiFetch, apiGet } from "@/lib/api/client";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
+import { t } from "@/lib/i18n/ui";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { EntryMethodSelector } from "@/features/document-intelligence/components/entry-method-selector";
 import { SalesOrderWizard } from "@/features/sales/components/sales-order-wizard.jsx";
@@ -116,6 +117,7 @@ export function SalesBookingGlobalRegisterView({
   const [activeAccountPopupId, setActiveAccountPopupId] = useState<string | null>(null);
   const [activeRowMenuId, setActiveRowMenuId] = useState<string | null>(null);
   const [invoiceRow, setInvoiceRow] = useState<any | null>(null);
+  const [invoiceTpl, setInvoiceTpl] = useState(false);
 
   const [review, setReview] = useState<{ id: string; allowPost: boolean; local: boolean; requestKey: string } | null>(null);
   const [reviewOrder, setReviewOrder] = useState<any>(null);
@@ -1375,6 +1377,10 @@ export function SalesBookingGlobalRegisterView({
                                 <FileText className="h-3.5 w-3.5 text-blue-600" />
                                 <span>{tr("View Invoice")}</span>
                               </button>
+                              <button type="button" onClick={() => { setInvoiceTpl(true); setInvoiceRow(r); setActiveRowMenuId(null); }} className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer">
+                                <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>{t(lang as any, "invtpl.menu_item" as any, "Invoice Template")}</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1471,7 +1477,8 @@ export function SalesBookingGlobalRegisterView({
       {invoiceRow && (
         <InvoiceDocumentView
           isOpen={Boolean(invoiceRow)}
-          onClose={() => setInvoiceRow(null)}
+          onClose={() => { setInvoiceRow(null); setInvoiceTpl(false); }}
+          initialTemplateId={invoiceTpl ? "studio" : null}
           title={`${tr("Sales Booking Invoice")} — ${invoiceRow.salesBookingOrderNumber || invoiceRow.sales_order_no || ""}`}
           source="sales_order"
           record={selectedInvoiceRecord}
