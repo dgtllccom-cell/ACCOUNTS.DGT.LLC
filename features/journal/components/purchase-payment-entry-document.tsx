@@ -192,6 +192,10 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
   const [activeTab, setActiveTab] = useState<"overview" | "goods" | "payments" | "transport">("overview");
 
   const m = p.model;
+  // Advance Payment Report (owner request 2026-12-13): no tabs and no repeated cards — the four summary cards, then the goods
+  // table, then the payment history (SR# · Date · User · Roznamcha Type/No. · Details · Currency · Exchange · Credit · Debit · Balance),
+  // then the invoice summary. New entries open only in the "+ New Payment" dialog.
+  const flat = p.mode === "advance";
 
   // Report title by mode
   const reportTitle = p.mode === "advance"
@@ -392,6 +396,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
       )}
 
       {/* ── Tab Bar ── */}
+      {!flat && (
       <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/50" role="tablist">
         {tabs.map(tab => (
           <button
@@ -412,9 +417,10 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
           </button>
         ))}
       </div>
+      )}
 
       {/* ── Tab: Overview & Accounts ── */}
-      {activeTab === "overview" && (
+      {!flat && activeTab === "overview" && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <InfoCard tone="blue" icon={<FileText className="h-4 w-4" />} title={tt("card_payment_info", "Payment Info")}>
             <Row label={tt("f_register_no", "Register No.")}><span dir="ltr">{p.orderNo}</span></Row>
@@ -441,7 +447,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
       )}
 
       {/* ── Tab: Goods Manifest / Details ── */}
-      {activeTab === "goods" && (
+      {(flat || activeTab === "goods") && (
         <section className="overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-xs dark:border-emerald-900/60 dark:bg-slate-900">
           <header className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 px-4 py-3 dark:bg-emerald-950/40">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-emerald-900 dark:text-emerald-200">
@@ -515,7 +521,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
       )}
 
       {/* ── Tab: Payments & Ledger ── */}
-      {activeTab === "payments" && (
+      {(flat || activeTab === "payments") && (
         <section className="overflow-hidden rounded-xl border border-rose-200 bg-white shadow-xs dark:border-rose-900/60 dark:bg-slate-900">
           <header className="flex flex-wrap items-center justify-between gap-2 bg-rose-50 px-4 py-3 dark:bg-rose-950/30">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-rose-900 dark:text-rose-200">
@@ -527,6 +533,24 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
           </header>
           <div className="overflow-x-auto">
             <table data-no-cards className="w-full min-w-[1100px] border-collapse [&_td]:!px-1.5 [&_th]:!px-1.5">
+              {flat ? (
+              <thead>
+                <tr>
+                  <th scope="col" className={th}>{t(p.lang, "common.sr_no", "SR#")}</th>
+                  <th scope="col" className={th}>{tt("col_date", "Date")}</th>
+                  <th scope="col" className={th}>{tt("col_user", "User Name")}</th>
+                  <th scope="col" className={th}>{tt("col_roznamcha_type", "Roznamcha Type")}</th>
+                  <th scope="col" className={th}>{tt("col_roznamcha_no", "Roznamcha No.")}</th>
+                  <th scope="col" className={cn(th, "text-start")}>{tt("col_details", "Details")}</th>
+                  <th scope="col" className={th}>{tt("col_currency", "Currency")}</th>
+                  <th scope="col" className={th}>{tt("col_exchange_rate", "Exchange Rate")}</th>
+                  <th scope="col" className={th}>{t(p.lang, "lgr.credit", "Credit")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
+                  <th scope="col" className={th}>{t(p.lang, "lgr.debit", "Debit")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
+                  <th scope="col" className={th}>{tt("col_balance", "Balance")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
+                  <th scope="col" className={th}>{tt("col_action", "Action")}</th>
+                </tr>
+              </thead>
+              ) : (
               <thead>
                 <tr>
                   <th scope="col" className={th}>#</th>
@@ -543,6 +567,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                   <th scope="col" className={th}>{tt("col_action", "Action")}</th>
                 </tr>
               </thead>
+              )}
               <tbody>
                 {shown.length === 0 && (
                   <tr><td colSpan={12} className={cn(td, "py-6 text-slate-500")}>{tt("no_payments", "No payments recorded for this order yet.")}</td></tr>
@@ -552,6 +577,24 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                   const balAED = (remainingAfter.get(x.id) ?? m.balance) * p.rate;
                   return (
                     <tr key={x.id} data-testid="ppe-payment-row" className="odd:bg-white even:bg-slate-50/60 dark:odd:bg-slate-900 dark:even:bg-slate-900/60">
+                      {flat ? (<>
+                      <td className={td}>{i + 1}</td>
+                      <td className={td}><span dir="ltr">{day(x.entry_date || x.created_at)}</span></td>
+                      <td className={td}>{dash(x.roznamcha_entries?.profiles?.full_name)}</td>
+                      <td className={cn(td, "max-w-[140px] truncate")} title={p.ledgerLabel(x.credit_ledger_id) || ""}>
+                        <span className={cn("rounded-md border px-2 py-0.5 text-[10px] font-bold", kindBadgeCls(x))}>{kindOf(x)}</span>
+                        <span className="ms-1 text-[11px] text-slate-600 dark:text-slate-300">{p.ledgerLabel(x.credit_ledger_id) || ""}</span>
+                      </td>
+                      <td className={cn(td, "max-w-[120px] truncate")}><span dir="ltr" className="font-semibold">{dash(serialNo)}</span></td>
+                      <td className={cn(td, "max-w-[160px] truncate text-start")} title={x.narration || ""}>{dash(x.narration)}</td>
+                      <td className={cn(td, num)} dir="ltr">{dash(x.currency_code || p.purchaseCurrency)} {p.invoiceSummary ? invoiceFmt(invoicePayment.get(x.id)?.purchase) : fmt(billAmountOf(x))}</td>
+                      <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(invoicePayment.get(x.id)?.rate, 4) : fmt(x.exchange_rate, 4)}</td>
+                      <td className={cn(td, num, "font-bold text-emerald-700 dark:text-emerald-300")} dir="ltr">{p.invoiceSummary ? invoiceFmt(invoicePayment.get(x.id)?.final) : fmt(x.amtAED)}</td>
+                      <td className={cn(td, num, "text-slate-400")} dir="ltr">—</td>
+                      <td className={cn(td, num, "font-bold text-blue-700 dark:text-blue-300")} dir="ltr" data-testid="ppe-remaining-after">
+                        {p.invoiceSummary ? invoiceFmt(invoiceRemainingAfter.get(x.id)) : fmt(balAED)}
+                      </td>
+                      </>) : (<>
                       <td className={td}>{i + 1}</td>
                       <td className={td}><span dir="ltr">{day(x.entry_date || x.created_at)}</span></td>
                       <td className={cn(td, "max-w-[100px] truncate")}><span dir="ltr">{dash(serialNo)}</span></td>
@@ -567,6 +610,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                       <td className={cn(td, num, "font-bold text-emerald-700 dark:text-emerald-300")} dir="ltr" data-testid="ppe-remaining-after">
                         {p.invoiceSummary ? invoiceFmt(invoiceRemainingAfter.get(x.id)) : fmt(balAED)}
                       </td>
+                      </>)}
                       <td className={td}>
                         <div className="flex items-center justify-center gap-1">
                           <button type="button" data-testid="ppe-cr-details" onClick={() => setCrPayment(x)} className="inline-grid h-8 w-8 place-items-center rounded-md text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40" title={tt("view_cr", "View CR / DR details")} aria-label={tt("view_cr", "View CR / DR details")}>
@@ -588,6 +632,17 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
               </tbody>
               {shown.length > 0 && (
                 <tfoot>
+                  {flat ? (
+                  <tr className="bg-rose-50 font-extrabold text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                    <td className={td} colSpan={6}>{tt("col_total", "Total")}</td>
+                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.purchase) : fmt(shownTotals.po)} <span className="text-[10px] font-semibold">{p.purchaseCurrency}</span></td>
+                    <td className={td}>—</td>
+                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.final) : fmt(shownTotals.local)} <span className="text-[10px] font-semibold">{p.invoiceSummary?.finalCurrency || p.baseCurrency}</span></td>
+                    <td className={td}>—</td>
+                    <td className={cn(td, num)} dir="ltr">{fmt(remainingLocal)} <span className="text-[10px] font-semibold">{p.baseCurrency}</span></td>
+                    <td className={td} />
+                  </tr>
+                  ) : (
                   <tr className="bg-rose-50 font-extrabold text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
                     <td className={td} colSpan={7}>{tt("col_total", "Total")}</td>
                     <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.purchase) : fmt(shownTotals.po)} <span className="text-[10px] font-semibold">{p.purchaseCurrency}</span></td>
@@ -596,6 +651,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                     <td className={cn(td, num)} dir="ltr">{fmt(remainingLocal)} <span className="text-[10px] font-semibold">{p.baseCurrency}</span></td>
                     <td className={td} />
                   </tr>
+                  )}
                 </tfoot>
               )}
             </table>
@@ -604,7 +660,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
       )}
 
       {/* ── Tab: Transport & Batches ── */}
-      {activeTab === "transport" && (
+      {!flat && activeTab === "transport" && (
         <section className="overflow-hidden rounded-xl border border-indigo-200 bg-white shadow-xs dark:border-indigo-900/60 dark:bg-slate-900">
           <header className="flex flex-wrap items-center gap-2 bg-indigo-50 px-4 py-3 dark:bg-indigo-950/30">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-indigo-900 dark:text-indigo-200">
