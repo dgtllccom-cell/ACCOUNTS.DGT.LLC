@@ -272,4 +272,20 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
     }
   });
 
+  it("lists a receipt once when it is later confirmed in the same warehouse", async () => {
+    const same = id(400);
+    const references = async () => (await routeBody(await detail(query(), { params: Promise.resolve({ warehouseId: a }) })))
+      .movements.map((m: any) => m.reference_no);
+    await db.exec(`
+      INSERT INTO public.goods_transfers(id,transfer_no,source_warehouse_id,dest_warehouse_id,lot_id,local_purchase_id,
+        completed_at,created_at,qty,created_by,purpose,status,transport) VALUES
+        ('${same}','GT-SAME','${a}','${a}','${lot}','${buy}','2026-12-06','2026-12-06',1500,'${profile}','own_warehouse','completed','{"flow":"warehouse"}');`);
+    // Without a receipt booked under the lot reference the confirmation is the only record, so it stays.
+    expect(await references()).toContain("GT-SAME");
+    await db.exec(`INSERT INTO public.stock_movements(id,movement_type,movement_date,quantity,warehouse_id,country_id,country_branch_id,city_branch_id,reference_no,goods_id) VALUES
+      ('${id(401)}','STOCK_IN','2026-12-06',1500,'${a}','${c}','${main}','${city}','LOT-DEV','${g}');`);
+    const after = await references();
+    expect(after).toContain("LOT-DEV");
+    expect(after).not.toContain("GT-SAME");
+  });
 });

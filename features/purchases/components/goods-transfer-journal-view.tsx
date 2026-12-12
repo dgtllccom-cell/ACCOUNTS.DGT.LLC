@@ -551,14 +551,16 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
     return [s.t(`status_${e.status}`, e.status), e.status === "in_transit" ? "bg-[#fff7e6] text-[#a16207]" : "bg-[#e3f4ea] text-[#15803d]"];
   };
 
-  // The goods received in a warehouse are in Stock at once: shown as its own confirmed line, as in the approved design.
-  const history = flow.events.flatMap((e) => {
+  // One confirmation is one history line. Stock shows as the last step above, not as a second transfer.
+  const history = flow.events.map((e) => {
     const [status, tone] = eventStatus(e);
-    const row = { key: e.id, e, no: e.no, from: eventFrom(e), to: eventTo(e), status, tone, stock: false };
-    return e.kind === "warehouse" && live.includes(e)
-      ? [row, { ...row, key: `${e.id}:stock`, from: eventTo(e), to: v.t("t_stock", "Stock"), status: v.t("st_confirmed", "Confirmed"), stock: true }]
-      : [row];
+    return { key: e.id, e, no: e.no, from: eventFrom(e), to: eventTo(e), status, tone };
   });
+
+  // A fully transferred bill offers no second transfer here, and does not list its confirmation again.
+  // Moving stock onward starts from the Warehouse Register, which opens this page for one lot (warehouseEntry).
+  const transferClosed = flow.stage === "complete" && !warehouseEntry;
+  const listedTransfers = transferClosed ? warehouseTransfers.filter((t: Json) => !t.transport?.flow) : warehouseTransfers;
 
   const STATUS = flow.stage === "complete"
     ? { text: v.t("status_complete", "Completed"), tone: "border-[#bfe5cf] bg-[#e3f4ea] text-[#15803d]" }
@@ -987,12 +989,14 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
             </section>
 
             {/* PR #491: the server ties every dispatch / receipt / correction / reversal to the original lot, so available + in transit never changes. */}
-            <WarehouseTransferPanel
-              key={`${purchaseId}:${warehouseEntry?.lotId ?? ""}:${warehouseEntry?.warehouseId ?? ""}`}
-              s={s} data={data} purchaseId={purchaseId} voucherNo={voucherNo} write={api}
-              onDone={finishWarehouseAction} onReload={load} refreshing={loading} warehouseEntry={warehouseEntry}
-            />
-            {warehouseTransfers.length ? (
+            {transferClosed ? null : (
+              <WarehouseTransferPanel
+                key={`${purchaseId}:${warehouseEntry?.lotId ?? ""}:${warehouseEntry?.warehouseId ?? ""}`}
+                s={s} data={data} purchaseId={purchaseId} voucherNo={voucherNo} write={api}
+                onDone={finishWarehouseAction} onReload={load} refreshing={loading} warehouseEntry={warehouseEntry}
+              />
+            )}
+            {listedTransfers.length ? (
               <section className={CARD} data-testid="gtj-warehouse-transfers">
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-[11px] 2xl:text-xs">
@@ -1006,7 +1010,7 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
                       <th className={th}>{s.tGlobal("common.actions", "Actions")}</th>
                     </tr></thead>
                     <tbody>
-                      {warehouseTransfers.map((t: Json) => (
+                      {listedTransfers.map((t: Json) => (
                         <tr key={t.id} data-testid="gtj-warehouse-transfer-row">
                           <td className={`${td} font-mono`} dir="ltr">{t.transfer_no || "—"}</td>
                           <td className={`${td} font-mono`} dir="ltr">{lotById.get(t.lot_id)?.lot_ref || "—"}</td>
