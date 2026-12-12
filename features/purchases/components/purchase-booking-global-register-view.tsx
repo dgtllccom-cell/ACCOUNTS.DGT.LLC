@@ -617,26 +617,37 @@ export function PurchaseBookingGlobalRegisterView({
       router.push("/dashboard/purchase/new-purchase-booking-order");
     };
     return (
-      <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-3 p-2 sm:p-3">
-        {/* phones: the form header already has "← Register"; Step 4 & Step 5 include their own unified top strip */}
-        {!isStep4Or5 && (
-          <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center gap-3">
+      <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-2 p-2 sm:p-3">
+        {/* ONE unified top bar: Back to Register + title, the wizard's title/actions (portaled into #pbk-top-title-slot /
+            #pbk-top-actions-slot) and the 5-step navigation (#pbk-top-steps-slot). Always mounted so the portal targets stay
+            valid; hidden on Step 4 & Step 5, which draw their own unified top strip. */}
+        <div
+          data-testid="pbk-unified-top-bar"
+          className={cn(
+            "relative z-30 flex-col gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95",
+            isStep4Or5 ? "hidden" : "flex",
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleBackToRegister}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-black text-slate-800 shadow-sm transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 px-3 text-xs font-black text-slate-800 shadow-sm transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
               >
                 ← {tr("Back to Register")}
               </button>
-              <span className="hidden sm:inline-block h-4 w-px bg-slate-300 dark:bg-slate-700" />
-              <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              <span className="hidden sm:inline-block h-5 w-px bg-slate-200 dark:bg-slate-700" />
+              <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                 {idParam ? `${tr("Editing Booking Order")} (${displayOrderRef})` : tr("New Purchase Booking Order Entry")}
               </div>
+              <div id="pbk-top-title-slot" className="min-w-0 empty:hidden" />
             </div>
+            <div id="pbk-top-actions-slot" className="flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden" />
           </div>
-        )}
+          <div id="pbk-top-steps-slot" className="min-w-0 border-t border-slate-100 pt-2 empty:hidden dark:border-slate-800" />
+        </div>
 
         <PurchaseOrderWizard
           session={session}
