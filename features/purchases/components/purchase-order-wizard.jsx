@@ -59,7 +59,8 @@ import {
   FileClock,
   Mic,
   Sparkles,
-  ChevronDown
+  ChevronDown,
+  Maximize2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -672,12 +673,14 @@ export function PurchaseOrderWizard({
   // Purchase Booking page (register view) hosts ONE unified top bar with its own slots: title, actions and the
   // 5-step navigation all live there instead of a second header strip in the page body (owner request 2026-12-13).
   const [stepsPortal, setStepsPortal] = useState(null);
+  const [stepActionsPortal, setStepActionsPortal] = useState(null);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
       setTitlePortal(document.getElementById("pbk-top-title-slot") || document.getElementById("erp-page-title-slot"));
       setActionsPortal(document.getElementById("pbk-top-actions-slot") || document.getElementById("erp-page-actions-slot"));
       setStepsPortal(document.getElementById("pbk-top-steps-slot"));
+      setStepActionsPortal(document.getElementById("pbk-top-stepactions-slot"));
     }
   }, []);
 
@@ -4047,7 +4050,44 @@ export function PurchaseOrderWizard({
     }
   };
 
-  const headerTitle = (
+  // Unified top bar (design board "Main"): title + Draft badge + Order/Report tabs on the left.
+  const unifiedTop = Boolean(onBackToRegister && stepsPortal) && activeTab !== "reports_tab" && activeTab !== "report";
+  const statusPosted = Boolean(isTransferred || loadedBillSerials?.posted);
+  const statusBadge = (
+    <span
+      data-testid="pbk-status-badge"
+      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${statusPosted ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-amber-300 bg-amber-50 text-amber-700"}`}
+    >
+      {statusPosted ? t(lang, "pbk.status_posted", "Posted") : t(lang, "pbk.status_draft", "Draft")}
+    </span>
+  );
+  const openBookingReport = () => {
+    setReportSaved(!!form.orderReportRemarks);
+    setIsTransferred(Boolean(isTransferred || loadedBillSerials?.posted));
+    setActiveTab("report");
+  };
+  const headerTitle = unifiedTop ? (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <h1 data-testid="pbk-title" className="truncate text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-[17px]">
+          {savedOrderNo || form.purchaseOrderNo
+            ? t(lang, "pbk.title_editing", "Editing Purchase Booking Order ({no})").replace("{no}", savedOrderNo || form.purchaseOrderNo)
+            : urlLoadState === "loading" || urlLoadState === "failed"
+              ? t(lang, "pbk.opening_booking", "Opening Purchase Booking {no}…").replace("{no}", searchParams.get("purchaseOrderNo") || "")
+              : t(lang, "pbk.title_new", "New Purchase Booking Order")}
+        </h1>
+        {statusBadge}
+      </div>
+      <nav className="flex gap-0.5 rounded-[9px] bg-slate-100 p-[3px] dark:bg-slate-800">
+        <span className="rounded-[7px] bg-white px-2.5 py-1 text-[11px] font-bold uppercase text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100">
+          {t(lang, "purchase.header_order_title", "Purchase Booking Order")}
+        </span>
+        <button type="button" onClick={openBookingReport} className="rounded-[7px] px-2.5 py-1 text-[11px] font-semibold uppercase text-emerald-700 hover:bg-white/70 dark:text-emerald-400">
+          {t(lang, "purchase.header_report_title", "Purchase Booking Report")}
+        </button>
+      </nav>
+    </div>
+  ) : (
     <div className="flex items-center gap-3 shrink-0">
       <div className="flex items-center gap-2">
         <Building2 className="h-4 w-4 text-primary" />
@@ -4065,6 +4105,7 @@ export function PurchaseOrderWizard({
   const headerActions = (
     <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full relative" ref={dropdownRef}>
         {/* Booking steps live in the page (PurchaseBookingStepper). Header: status + Save / Next for the current step. */}
+        {!unifiedTop && (
         <div className="flex w-full sm:w-auto max-w-[calc(100vw-3rem)] sm:max-w-full !flex-nowrap items-center gap-1.5 sm:mr-2">
           <span
             data-testid="pbk-status-badge"
@@ -4095,9 +4136,10 @@ export function PurchaseOrderWizard({
             </Button>
           )}
         </div>
+        )}
         <div className="flex w-full sm:w-auto max-w-[calc(100vw-3rem)] sm:max-w-full !flex-nowrap sm:!flex-wrap items-center gap-1.5 overflow-x-auto sm:overflow-visible [&>*]:shrink-0">
-        <div className="hidden sm:flex items-center gap-1.5 bg-background border border-input rounded-lg px-2.5 py-1 shadow-xs">
-          <Search className="h-3.5 w-3.5 text-muted-foreground" />
+        <div className={unifiedTop ? "hidden sm:flex h-8 items-center overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900" : "hidden sm:flex items-center gap-1.5 bg-background border border-input rounded-lg px-2.5 py-1 shadow-xs"}>
+          <Search className={unifiedTop ? "ms-2.5 me-1.5 h-3.5 w-3.5 text-slate-400" : "h-3.5 w-3.5 text-muted-foreground"} />
           <input
             type="text"
             placeholder={t(lang, "purchase.search_booking_placeholder", "Load Booking / PO No...")}
@@ -4109,22 +4151,23 @@ export function PurchaseOrderWizard({
                 handleSearchBookingOrder(bookingSearchInput);
               }
             }}
-            className="w-36 sm:w-56 md:w-64 bg-transparent text-[11px] font-bold outline-none text-foreground placeholder:text-muted-foreground/70"
+            className={unifiedTop ? "w-36 bg-transparent text-xs font-medium outline-none text-slate-900 placeholder:text-slate-400 dark:text-slate-100 md:w-40" : "w-36 sm:w-56 md:w-64 bg-transparent text-[11px] font-bold outline-none text-foreground placeholder:text-muted-foreground/70"}
           />
           <button
             type="button"
             disabled={bookingSearchLoading || !bookingSearchInput.trim()}
             onClick={() => handleSearchBookingOrder(bookingSearchInput)}
-            className="text-[11px] font-black uppercase text-primary hover:text-primary/80 disabled:opacity-40 px-1"
+            className={unifiedTop ? "h-full border-s border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold uppercase text-slate-600 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300" : "text-[11px] font-black uppercase text-primary hover:text-primary/80 disabled:opacity-40 px-1"}
           >
             {bookingSearchLoading ? "..." : t(lang, "common.load", "Load")}
           </button>
         </div>
         {/* The unified top bar already has "← Back to Register" — no second back button here. */}
-        {!(onBackToRegister && stepsPortal) && (
+        {(unifiedTop || !(onBackToRegister && stepsPortal)) && (
         <Button
           type="button"
-          onClick={() => setIsFormOpen(false)}
+          data-testid="pbk-header-register"
+          onClick={() => (unifiedTop ? onBackToRegister() : setIsFormOpen(false))}
           className="flex items-center gap-1 h-8 px-3 bg-slate-700 hover:bg-slate-800 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"
         >
           {t(lang, "purchase.back_to_register", "← Register")}
@@ -4151,7 +4194,7 @@ export function PurchaseOrderWizard({
         <Button
           type="button"
           onClick={() => setHandoverModalOpen(true)}
-          className="flex items-center gap-1 h-8 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"
+          className="flex items-center gap-1 h-8 px-2.5 bg-violet-700 hover:bg-violet-800 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"
           title={t(lang, "tc.handover_task", "Handover / Delegate Task to User")}
         >
           <Send className="h-3.5 w-3.5" /> {t(lang, "tc.handover_btn", "Handover")}
@@ -4159,10 +4202,35 @@ export function PurchaseOrderWizard({
         <Button
           type="button"
           onClick={() => setViewDropdownOpen(!viewDropdownOpen)}
-          className="flex items-center gap-1 h-8 px-2.5 bg-primary text-primary-foreground hover:bg-primary/95 transition-all shadow-md font-bold text-[11px] rounded-lg"
+          className={unifiedTop ? "flex items-center gap-1 h-8 px-2.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-xs font-bold text-[11px] rounded-lg dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700" : "flex items-center gap-1 h-8 px-2.5 bg-primary text-primary-foreground hover:bg-primary/95 transition-all shadow-md font-bold text-[11px] rounded-lg"}
         >
-          <MoreVertical className="h-3.5 w-3.5" /> {t(lang, "purchase.actions_short", "Actions")}
+          {unifiedTop ? <>{t(lang, "purchase.actions_short", "Actions")} <ChevronDown className="h-3.5 w-3.5 text-slate-500" /></> : <><MoreVertical className="h-3.5 w-3.5" /> {t(lang, "purchase.actions_short", "Actions")}</>}
         </Button>
+        {unifiedTop && (
+          <>
+            <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-slate-200 dark:bg-slate-700" />
+            <button
+              type="button"
+              data-testid="pbk-header-fullscreen"
+              onClick={() => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch { /* not supported */ } }}
+              title={t(lang, "pbk.full_screen", "Full screen")}
+              aria-label={t(lang, "pbk.full_screen", "Full screen")}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              data-testid="pbk-header-close"
+              onClick={() => onBackToRegister()}
+              title={t(lang, "purchase.dd_close_form", "Close Form")}
+              aria-label={t(lang, "purchase.dd_close_form", "Close Form")}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
         </div>
 
         {viewDropdownOpen && (
@@ -4975,7 +5043,7 @@ export function PurchaseOrderWizard({
               portaled into the unified top bar when the page provides #pbk-top-steps-slot. */}
           {(() => { const stepsBlock = (
           <div className={stepsPortal && activeTab !== "reports_tab" && activeTab !== "report" ? "flex flex-wrap items-center gap-x-4 gap-y-2" : "mt-2 flex flex-col gap-2"}>
-            {activeTab !== "reports_tab" && activeTab !== "report" && (
+            {!unifiedTop && activeTab !== "reports_tab" && activeTab !== "report" && (
               <h1 data-testid="pbk-title" className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
                 {savedOrderNo || form.purchaseOrderNo
                   ? t(lang, "pbk.title_editing", "Editing Purchase Booking Order ({no})").replace("{no}", savedOrderNo || form.purchaseOrderNo)
@@ -4986,6 +5054,7 @@ export function PurchaseOrderWizard({
             )}
             <PurchaseBookingStepper
               lang={lang}
+              variant={unifiedTop ? "pill" : undefined}
               active={activeTab}
               completed={{
                 booking: Boolean(savedOrderId && form.paymentType && form.purchaseAccountNo),
@@ -5005,6 +5074,33 @@ export function PurchaseOrderWizard({
             )}
           </div>
           ); return stepsPortal && activeTab !== "reports_tab" && activeTab !== "report" ? createPortal(stepsBlock, stepsPortal) : stepsBlock; })()}
+
+          {/* Save / Next for the current step — right end of the steps row in the unified top bar. */}
+          {unifiedTop && stepActionsPortal && activeTab !== "reports_tab" && activeTab !== "report" && createPortal(
+            <div className="flex items-center gap-1.5">
+              {["booking", "goods", "shipping"].includes(activeTab) && (
+                <Button
+                  type="button"
+                  data-testid="pbk-header-save"
+                  disabled={stepSaving}
+                  onClick={() => handleStepSave(activeTab)}
+                  className="flex items-center gap-1.5 h-8 px-3 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-xs font-semibold text-xs rounded-lg dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700"
+                >
+                  <Save className="h-3.5 w-3.5 text-slate-500" /> {stepSaving ? t(lang, "pbk.saving", "Saving…") : t(lang, "pbk.save", "Save")}
+                </Button>
+              )}
+              <Button
+                type="button"
+                data-testid="pbk-header-next"
+                disabled={stepSaving}
+                onClick={handleStepNext}
+                className="flex items-center gap-1 h-8 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm font-semibold text-xs rounded-lg"
+              >
+                {t(lang, "pbk.next", "Next")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+              </Button>
+            </div>,
+            stepActionsPortal
+          )}
 
           {activeTab !== "report" && (
             activeTab === "reports_tab" ? (
