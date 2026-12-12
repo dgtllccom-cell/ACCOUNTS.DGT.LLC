@@ -389,9 +389,11 @@ export function PurchaseBookingStepPanels(props: BookingStepPanelsProps) {
 
 export type BookingStepKey = "booking" | "goods" | "shipping" | "reports_tab" | "report";
 
-export function PurchaseBookingStepper({ lang, active, completed, onSelect }: {
+export function PurchaseBookingStepper({ lang, active, completed, onSelect, variant }: {
   lang?: string | null; active: string; completed: Partial<Record<BookingStepKey, boolean>>;
   onSelect: (step: BookingStepKey) => void;
+  /** "pill": compact rounded pills for the unified top bar (design board "Main"). */
+  variant?: "pill";
 }) {
   const s = useErpScreen("pbk", lang);
   const steps: Array<{ key: BookingStepKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -402,8 +404,8 @@ export function PurchaseBookingStepper({ lang, active, completed, onSelect }: {
     { key: "report", label: s.t("step_verify", "Verify"), icon: CheckCircle2 },
   ];
   return (
-    <nav dir={s.dir} aria-label={s.t("steps_label", "Booking steps")} className="w-full overflow-x-auto">
-      <ol className="flex min-w-max items-center justify-center gap-1.5 py-1">
+    <nav dir={s.dir} aria-label={s.t("steps_label", "Booking steps")} className={variant === "pill" ? "overflow-x-auto" : "w-full overflow-x-auto"}>
+      <ol className={cn("flex min-w-max items-center gap-1.5", variant === "pill" ? "justify-start py-0.5" : "justify-center py-1")}>
         {steps.map((step, i) => {
           const isActive = active === step.key;
           const done = !isActive && completed[step.key];
@@ -411,15 +413,21 @@ export function PurchaseBookingStepper({ lang, active, completed, onSelect }: {
             <li key={step.key} className="flex items-center gap-1.5">
               <button type="button" data-testid={`pbk-step-${step.key}`} aria-current={isActive ? "step" : undefined}
                 onClick={() => onSelect(step.key)}
-                className={cn("flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition",
-                  isActive ? "border-blue-900 bg-blue-900 text-white shadow-md" : "border-slate-200 bg-white text-blue-900 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-200")}>
-                <span className={cn("grid h-6 w-6 place-items-center rounded-full border text-[11px]",
+                className={variant === "pill"
+                  ? cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition",
+                    isActive ? "border-blue-600 bg-blue-600 text-white shadow-sm" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100")
+                  : cn("flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition",
+                    isActive ? "border-blue-900 bg-blue-900 text-white shadow-md" : "border-slate-200 bg-white text-blue-900 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-200")}>
+                <span className={variant === "pill"
+                  ? cn("grid h-[18px] w-[18px] place-items-center rounded-full border text-[10px] font-bold",
+                    isActive ? "border-white bg-white text-blue-600" : done ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 text-slate-500")
+                  : cn("grid h-6 w-6 place-items-center rounded-full border text-[11px]",
                   isActive ? "border-white/60 bg-blue-600 text-white" : done ? "border-emerald-500 bg-emerald-500 text-white" : "border-blue-300 text-blue-700 dark:text-blue-200")}>
-                  {done ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+                  {done ? <CheckCircle2 className={variant === "pill" ? "h-3 w-3" : "h-4 w-4"} /> : i + 1}
                 </span>
                 <span className="whitespace-nowrap">{step.label}</span>
               </button>
-              {i < steps.length - 1 && <span aria-hidden="true" className="text-slate-400 rtl:rotate-180">›</span>}
+              {i < steps.length - 1 && <span aria-hidden="true" className={cn("rtl:rotate-180", variant === "pill" ? "text-xs text-slate-300" : "text-slate-400")}>›</span>}
             </li>
           );
         })}
