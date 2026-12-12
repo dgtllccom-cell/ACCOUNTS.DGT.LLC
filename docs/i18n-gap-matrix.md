@@ -1,20 +1,21 @@
 # i18n gap matrix — UI dictionary (`lib/i18n/ui.ts`)
 
-_Generated 2026-12-10T07:44:28.483Z by `scripts/i18n-autofill.mts`._
+_Generated 2026-12-12T21:51:49.536Z by `scripts/i18n-autofill.mts`._
 
-Keys per language block: **26755**
+Keys per language block: **26886**
 
 | Language | Gaps before | Auto-filled | Gaps remaining |
 |---|--:|--:|--:|
-| UR | 0 | 0 | 0 |
-| AR | 0 | 0 | 0 |
-| FA | 0 | 0 | 0 |
-| PS | 0 | 0 | 0 |
+| UR | 1 | 1 | 0 |
+| AR | 1 | 1 | 0 |
+| FA | 1 | 1 | 0 |
+| PS | 1 | 1 | 0 |
 
 ### Engine breakdown (this run)
 
 | Tier | Count |
 |---|--:|
+| local-phrase | 4 |
 
 ### Unresolved — left in English, a human owes a translation (0)
 

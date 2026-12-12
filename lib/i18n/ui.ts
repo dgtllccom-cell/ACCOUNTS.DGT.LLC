@@ -14850,6 +14850,7 @@ export type UiKey =
   | "pbk.remaining_payment_date"
   | "pbk.sales_account_cr"
   | "pbk.save"
+  | "pbk.full_screen"
   | "pbk.save_item"
   | "pbk.saved"
   | "pbk.saved_draft"
@@ -30537,6 +30538,7 @@ const en: Dict = {
   "pbk.remaining_amount": "Remaining Amount",
   "pbk.remaining_payment_date": "Remaining Payment Date",
   "pbk.sales_account_cr": "Sales Account (CR)",
+  "pbk.full_screen": "Full screen",
   "pbk.save": "Save",
   "pbk.save_item": "Save Item",
   "pbk.saved": "Saved",
@@ -75173,6 +75175,7 @@ const ur: Dict = {
   "tdoc.declaration_text": "ہم اقرار کرتے ہیں کہ اس دستاویز میں درج مال کی تفصیلات اصل ہیں اور تمام تفصیلات سچی اور درست ہیں۔",
   "tdoc.col_exchange_rate": "شرحِ تبادلہ",
   "tdoc.col_final_amount": "حتمی رقم",
+  "pbk.full_screen": "پوری اسکرین",
 };
 
 const ar: Dict = {
@@ -104988,6 +104991,7 @@ const ar: Dict = {
   "tdoc.declaration_text": "نقر بأن هذه الوثيقة تبين التفاصيل الفعلية للبضائع الموصوفة وأن جميع التفاصيل صحيحة ودقيقة.",
   "tdoc.col_exchange_rate": "سعر الصرف",
   "tdoc.col_final_amount": "المبلغ النهائي",
+  "pbk.full_screen": "ملء الشاشة",
 };
 
 const fa: Dict = {
@@ -134802,6 +134806,7 @@ const fa: Dict = {
   "tdoc.declaration_text": "اظهار می‌داریم که این سند مشخصات واقعی کالاهای شرح‌داده‌شده را نشان می‌دهد و تمام مشخصات صحیح و دقیق است.",
   "tdoc.col_exchange_rate": "نرخ تبدیل",
   "tdoc.col_final_amount": "مبلغ نهایی",
+  "pbk.full_screen": "تمام صفحه",
 };
 
 const ps: Dict = {
@@ -164623,6 +164628,7 @@ const ps: Dict = {
   "tdoc.declaration_text": "موږ اعلانوو چې دا سند د بیان شویو توکو اصلي توضیحات ښیي او ټول توضیحات رښتیني او سم دي.",
   "tdoc.col_exchange_rate": "د تبادلې نرخ",
   "tdoc.col_final_amount": "وروستی مبلغ",
+  "pbk.full_screen": "بشپړه پرده",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

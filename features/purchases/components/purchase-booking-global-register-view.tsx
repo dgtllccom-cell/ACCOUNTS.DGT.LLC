@@ -628,25 +628,24 @@ export function PurchaseBookingGlobalRegisterView({
             isStep4Or5 ? "hidden" : "flex",
           )}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleBackToRegister}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 px-3 text-xs font-black text-slate-800 shadow-sm transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
-              >
-                ← {tr("Back to Register")}
-              </button>
-              <span className="hidden sm:inline-block h-5 w-px bg-slate-200 dark:bg-slate-700" />
-              <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                {idParam ? `${tr("Editing Booking Order")} (${displayOrderRef})` : tr("New Purchase Booking Order Entry")}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-blue-50 dark:bg-blue-950/40">
+                <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden />
               </div>
-              <div id="pbk-top-title-slot" className="min-w-0 empty:hidden" />
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {idParam ? `${tr("Editing Booking Order")} (${displayOrderRef})` : tr("New Purchase Booking Order Entry")}
+                </div>
+                <div id="pbk-top-title-slot" className="min-w-0 empty:hidden" />
+              </div>
             </div>
             <div id="pbk-top-actions-slot" className="flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden" />
           </div>
-          <div id="pbk-top-steps-slot" className="min-w-0 border-t border-slate-100 pt-2 empty:hidden dark:border-slate-800" />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+            <div id="pbk-top-steps-slot" className="min-w-0 empty:hidden" />
+            <div id="pbk-top-stepactions-slot" className="flex items-center gap-1.5 empty:hidden" />
+          </div>
         </div>
 
         <PurchaseOrderWizard
