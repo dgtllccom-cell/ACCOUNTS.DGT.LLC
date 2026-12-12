@@ -669,11 +669,15 @@ export function PurchaseOrderWizard({
 
   const [titlePortal, setTitlePortal] = useState(null);
   const [actionsPortal, setActionsPortal] = useState(null);
+  // Purchase Booking page (register view) hosts ONE unified top bar with its own slots: title, actions and the
+  // 5-step navigation all live there instead of a second header strip in the page body (owner request 2026-12-13).
+  const [stepsPortal, setStepsPortal] = useState(null);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
-      setTitlePortal(document.getElementById("erp-page-title-slot"));
-      setActionsPortal(document.getElementById("erp-page-actions-slot"));
+      setTitlePortal(document.getElementById("pbk-top-title-slot") || document.getElementById("erp-page-title-slot"));
+      setActionsPortal(document.getElementById("pbk-top-actions-slot") || document.getElementById("erp-page-actions-slot"));
+      setStepsPortal(document.getElementById("pbk-top-steps-slot"));
     }
   }, []);
 
@@ -4116,6 +4120,8 @@ export function PurchaseOrderWizard({
             {bookingSearchLoading ? "..." : t(lang, "common.load", "Load")}
           </button>
         </div>
+        {/* The unified top bar already has "← Back to Register" — no second back button here. */}
+        {!(onBackToRegister && stepsPortal) && (
         <Button
           type="button"
           onClick={() => setIsFormOpen(false)}
@@ -4123,6 +4129,7 @@ export function PurchaseOrderWizard({
         >
           {t(lang, "purchase.back_to_register", "← Register")}
         </Button>
+        )}
         <Button
           type="button"
           onClick={() => setEntryMethodModalOpen(true)}
@@ -4921,7 +4928,7 @@ export function PurchaseOrderWizard({
         </div>
       ) : (
         <div className="w-full">
-          {titlePortal && actionsPortal ? (
+          {titlePortal && actionsPortal && !(stepsPortal && (activeTab === "reports_tab" || activeTab === "report")) ? (
             <>
               {createPortal(headerTitle, titlePortal)}
               {createPortal(headerActions, actionsPortal)}
@@ -4964,8 +4971,10 @@ export function PurchaseOrderWizard({
             );
           })()}
 
-          {/* Title + 5-step navigation (Booking → Goods → Shipping & Payment → Reports → Verify) */}
-          <div className="mt-2 flex flex-col gap-2">
+          {/* Title + 5-step navigation (Booking → Goods → Shipping & Payment → Reports → Verify) —
+              portaled into the unified top bar when the page provides #pbk-top-steps-slot. */}
+          {(() => { const stepsBlock = (
+          <div className={stepsPortal && activeTab !== "reports_tab" && activeTab !== "report" ? "flex flex-wrap items-center gap-x-4 gap-y-2" : "mt-2 flex flex-col gap-2"}>
             {activeTab !== "reports_tab" && activeTab !== "report" && (
               <h1 data-testid="pbk-title" className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
                 {savedOrderNo || form.purchaseOrderNo
@@ -4995,6 +5004,7 @@ export function PurchaseOrderWizard({
               <p role="status" data-testid="pbk-save-message" className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{stepNotice}</p>
             )}
           </div>
+          ); return stepsPortal && activeTab !== "reports_tab" && activeTab !== "report" ? createPortal(stepsBlock, stepsPortal) : stepsBlock; })()}
 
           {activeTab !== "report" && (
             activeTab === "reports_tab" ? (
