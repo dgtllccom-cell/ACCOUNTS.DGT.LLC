@@ -71,6 +71,19 @@ describe("Local Purchase register entry", () => {
     expect(await screen.findByText(bill.journal_serial_no)).toBeTruthy();
   });
 
+  it("opens a working Reports menu in the voucher top bar", async () => {
+    openPurchase();
+    await screen.findByText(bill.journal_serial_no);
+    fireEvent.click(screen.getByRole("button", { name: /new purchase/i }));
+    expect(screen.queryByTestId("lpw-reports-menu")).toBeNull();
+    fireEvent.click(screen.getByTestId("lpw-reports-button"));
+    const menu = within(screen.getByTestId("lpw-reports-menu"));
+    expect(menu.getByText("Local Purchase Journal")).toBeTruthy();
+    expect(menu.getByText("Loading Report")).toBeTruthy();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByTestId("lpw-reports-menu")).toBeNull();
+  });
+
   it("keeps the global branch-selection gate behind New, not on initial load", async () => {
     openPurchase(true);
     await screen.findByText(bill.journal_serial_no);
