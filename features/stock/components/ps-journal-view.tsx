@@ -1084,7 +1084,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                     {s.t("sec_purchased_items", "PURCHASED ITEMS")}
                   </h2>
                   <span className="text-[11px] font-bold">
-                    {purchasedList.length} purchase · {purchasedList.reduce((n, p) => n + (p.arrivals?.length || 1), 0)} entries
+                    {purchasedList.length} {s.t("lbl_purchases", "purchases")} · {purchasedList.reduce((n, p) => n + (p.arrivals?.length || 1), 0)} {s.t("lbl_entries", "entries")}
                   </span>
                 </div>
 
@@ -1486,7 +1486,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                     {s.t("sec_sold_items_minus", "SOLD ITEMS (GOODS OUT · MINUS)")}
                   </h2>
                   <span className="text-[11px] font-bold">
-                    {soldList.length} sales · {formatUnitQty(lot.sQtyByUnit)}
+                    {soldList.length} {s.t("lbl_sales", "sales")} · {formatUnitQty(lot.sQtyByUnit)}
                   </span>
                 </div>
                 <div className="overflow-x-auto">
