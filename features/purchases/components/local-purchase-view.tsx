@@ -503,7 +503,16 @@ export function LocalPurchaseView({
   const [activeStatusDropdownId, setActiveStatusDropdownId] = useState<string | null>(null);
   const [actionMenuAnchor, setActionMenuAnchor] = useState<{ id: string; top: number; bottom: number; right: number } | null>(null);
   const [statusMenuAnchor, setStatusMenuAnchor] = useState<{ id: string; top: number; bottom: number; left: number } | null>(null);
-  const [isTopActionsOpen, setIsTopActionsOpen] = useState(false);
+  const [isReportsOpen, setIsReportsOpen] = useState(false);
+  const reportsMenuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!isReportsOpen) return;
+    const close = (e: MouseEvent) => {
+      if (!reportsMenuRef.current?.contains(e.target as Node)) setIsReportsOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [isReportsOpen]);
 
   // Scope Selection Modal State
   const [isScopeModalOpen, setIsScopeModalOpen] = useState(false);
@@ -517,7 +526,6 @@ export function LocalPurchaseView({
       setActionMenuAnchor(null);
       setActiveStatusDropdownId(null);
       setStatusMenuAnchor(null);
-      setIsTopActionsOpen(false);
       setOpenActionRowId(null);
     };
     const handleScroll = () => {
@@ -2689,7 +2697,7 @@ export function LocalPurchaseView({
       {isFormOpen ? (
         /* Voucher / Form Top Action Bar */
         /* Unified Voucher Top Action Bar — Single Sleek Strip (No duplicates) */
-        <section data-erp-page-actions className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 shadow-xs backdrop-blur-md transition-all dark:border-slate-800 dark:bg-slate-900/95 sm:px-4">
+        <section data-erp-page-actions className="no-print relative z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 shadow-xs backdrop-blur-md transition-all dark:border-slate-800 dark:bg-slate-900/95 sm:px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -2806,16 +2814,41 @@ export function LocalPurchaseView({
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsTopActionsOpen((prev) => !prev)}
-              className="h-8 gap-1 rounded-xl border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <MoreVertical className="h-3.5 w-3.5 text-slate-500" />
-              <span>{t(lang, "pa.actions", "Actions")}</span>
-            </Button>
+            <div className="relative" ref={reportsMenuRef}>
+              <Button
+                type="button"
+                size="sm"
+                data-testid="lpw-reports-button"
+                aria-expanded={isReportsOpen}
+                onClick={() => setIsReportsOpen((prev) => !prev)}
+                className="h-8 gap-1.5 rounded-xl bg-blue-600 px-3 text-[11px] font-bold text-white shadow-2xs hover:bg-blue-700"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span>{t(lang, "nav.reports", "Reports")}</span>
+                <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+              </Button>
+              {isReportsOpen && (
+                <div data-testid="lpw-reports-menu" className="absolute end-0 top-full z-50 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                  {(currentStep === 4 || currentStep === 5) && (
+                    <button type="button" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800" onClick={() => { setIsReportsOpen(false); printDomFragmentViaModal("printable-lp-voucher", t(lang, "lp.print_voucher", "Print Voucher")); }}>
+                      <Printer className="h-4 w-4 text-slate-400" /> {t(lang, "lpw.print_pdf", "Print / PDF")}
+                    </button>
+                  )}
+                  <button type="button" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800" disabled={!savedRow} onClick={() => { setIsReportsOpen(false); if (savedRow) setSelectedRowForVoucher(savedRow); }}>
+                    <Eye className="h-4 w-4 text-slate-400" /> {t(lang, "lpw.view_voucher", "View Voucher")}
+                  </button>
+                  <button type="button" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800" disabled={!savedRow} onClick={() => { setIsReportsOpen(false); if (savedRow) setInvoiceGalleryRow(savedRow); }}>
+                    <FileText className="h-4 w-4 text-slate-400" /> {t(lang, "invtpl.invoice_templates", "Invoice Templates")}
+                  </button>
+                  <a href="/dashboard/purchase/local-purchase-journal-report" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800">
+                    <BookOpen className="h-4 w-4 text-slate-400" /> {th("Local Purchase Journal")}
+                  </a>
+                  <a href="/dashboard/purchase/local-purchase-loading" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800">
+                    <Truck className="h-4 w-4 text-slate-400" /> {t(lang, "lpw.report_loading_short", "Loading Report")}
+                  </a>
+                </div>
+              )}
+            </div>
             <Button
               type="button"
               variant="outline"
