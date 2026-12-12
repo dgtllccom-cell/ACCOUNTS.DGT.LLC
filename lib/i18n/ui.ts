@@ -22744,7 +22744,7 @@ const en: Dict = {
   "orgchart.staff": "staff",
 
   // Purchase Loading Records (plr.*)
-  "plr.title": "Load Details Form",
+  "plr.title": "Purchase Loading Booking",
   "plr.registered_truck": "Registered Truck",
   "plr.select_truck": "Select Truck (optional)",
   "plr.subtitle": "Manage loading quantity, checking, brand note, PDF and download actions.",
