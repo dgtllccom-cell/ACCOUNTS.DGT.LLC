@@ -6021,6 +6021,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                   onSave={() => {
                     setIsDoubleEntryExpanded(true);
                     if (canSave && !processingPayment) void handleProcessPayment();
+                    else if (activeMode === "advance") showEntryDialog();
                     else document.getElementById("ppe-entry-slot")?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
                   onNewPayment={showEntryDialog}
@@ -6862,7 +6863,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 )}
                 {/* ââ PAYMENT ENTRY ACTION / DOUBLE-ENTRY POSTING PANEL ââ */}
                 <EntryPortal slotId="ppe-entry-slot" active={docMode}>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm p-4 space-y-4">
+                {/* Advance Payment Report: no inline entry form — "+ New Payment" opens the entry dialog (portaled to <body>,
+                    so it still shows while this card is hidden). */}
+                <div className={cn("rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm p-4 space-y-4", docMode && activeMode === "advance" && !entryInDialog && "hidden")}>
                   <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                     <div className="flex items-center gap-2">
                       <span className="h-6 w-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-black text-xs">â</span>
