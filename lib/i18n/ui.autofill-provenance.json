@@ -20222,5 +20222,37 @@
     "engine": "local-phrase",
     "confidence": 0.6,
     "at": "2026-12-04T12:48:46.388Z"
+  },
+  {
+    "key": "pbk.full_screen",
+    "lang": "ur",
+    "value": "فولل سکرین",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-12T21:51:49.536Z"
+  },
+  {
+    "key": "pbk.full_screen",
+    "lang": "ar",
+    "value": "فولل سکرین",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-12T21:51:49.536Z"
+  },
+  {
+    "key": "pbk.full_screen",
+    "lang": "fa",
+    "value": "فولل سکرین",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-12T21:51:49.536Z"
+  },
+  {
+    "key": "pbk.full_screen",
+    "lang": "ps",
+    "value": "فولل سکرین",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-12T21:51:49.536Z"
   }
 ]
