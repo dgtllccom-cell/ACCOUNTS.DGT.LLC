@@ -93,3 +93,34 @@ describe("merged Goods Transfer Journal histories", () => {
     });
   });
 });
+
+describe("fully transferred bill", () => {
+  const closed = {
+    ...fixture,
+    purchase: { ...fixture.purchase, loadingDetails: {} },
+    lots: [{ ...fixture.lots[0], stock: [{ id: "position-1", warehouse_id: "source", warehouse_name: "Source Warehouse", qty: 2500, state: "available" }] }],
+    transfers: [{
+      id: "confirmed-1", transfer_no: "GT-QA-SAME", lot_id: "lot-1", purpose: "own_warehouse", status: "completed", qty: 2500,
+      source_warehouse_id: "source", source_warehouse_name: "Source Warehouse", dest_warehouse_id: "source",
+      dest_warehouse_name: "Source Warehouse", created_at: "2026-12-06T12:30:00Z", transport: { flow: "warehouse", group: "g-1" },
+    }],
+    movements: [{ lot_id: "lot-1", movement_type: "initial_receipt", to_warehouse_id: "source" }],
+  };
+
+  it("shows the confirmation once and offers no second transfer", async () => {
+    vi.stubGlobal("React", React);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, data: closed })));
+    render(<GoodsTransferJournalView purchaseId={purchaseId} lang="en" />);
+    const history = await screen.findByTestId("lptv-history");
+    expect(within(history).getAllByText("GT-QA-SAME")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /review or start transfer/i })).toBeNull();
+    expect(screen.queryByTestId("gtj-warehouse-transfers")).toBeNull();
+  });
+
+  it("still allows moving the lot when opened from the Warehouse Register", async () => {
+    vi.stubGlobal("React", React);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, data: closed })));
+    render(<GoodsTransferJournalView purchaseId={purchaseId} lang="en" warehouseEntry={{ lotId: "lot-1", warehouseId: "source" }} />);
+    expect(await screen.findByRole("button", { name: /review or start transfer/i })).toBeTruthy();
+  });
+});
