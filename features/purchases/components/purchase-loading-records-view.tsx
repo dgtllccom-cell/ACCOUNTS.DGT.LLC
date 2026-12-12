@@ -210,7 +210,23 @@ function normalizeAdvanceToPurchaseCurrency(rawAdvance: number, contractPurchase
 }
 
 
-export function LoadDetailsModal({ record, onClose, onSaved }: { record: LoadingRecord; onClose: () => void; onSaved?: () => void }) {
+/**
+ * Purchase Booking "New Loading": the owner wants the original Step 1 / Step 2 form (By Sea / By Road / By Rail / By Air)
+ * back. Local Purchase and Sales Local keep the shared LoadingEntryPanel. Set to true to switch Booking back to the panel.
+ */
+const BOOKING_USES_SHARED_PANEL = false;
+
+export function LoadDetailsModal({
+  record,
+  onClose,
+  onSaved,
+  useSharedPanel = BOOKING_USES_SHARED_PANEL,
+}: {
+  record: LoadingRecord;
+  onClose: () => void;
+  onSaved?: () => void;
+  useSharedPanel?: boolean;
+}) {
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   const activeLang = useActiveLanguage();
   const tt = buildTt(activeLang);
@@ -612,7 +628,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
   // Every non-cancelled loading of THIS bill: what the New Loading panel counts (null until fetched -> the panel uses the history above).
   const [billRows, setBillRows] = useState<LoadingRecord[] | null>(null);
   useEffect(() => {
-    if (!showNewLoading || editingLoadingId || !record.purchase_order_no) return;
+    if (!useSharedPanel || !showNewLoading || editingLoadingId || !record.purchase_order_no) return;
     let alive = true;
     setBillRows(null);
     void (async () => {
@@ -627,7 +643,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
       } catch { /* keep the history fallback */ }
     })();
     return () => { alive = false; };
-  }, [showNewLoading, editingLoadingId, record.purchase_order_id, record.purchase_order_no]);
+  }, [useSharedPanel, showNewLoading, editingLoadingId, record.purchase_order_id, record.purchase_order_no]);
 
   const itemLoadBalances = useMemo(() => {
     const balances: Record<string, { loaded: number }> = {};
@@ -1025,6 +1041,24 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
     ? { gross: billTotalWeights.gross ?? 0, net: billTotalWeights.net ?? 0 }
     : undefined;
 
+  // Pre-fill like Local Purchase does: the booked truck / driver / warehouse / route come from the bill, so the first entry is not blank.
+  // After the first entry the panel header repeats the latest entry instead (same rule as Local Purchase).
+  const firstText = (...vals: unknown[]) => vals.map((v) => String(v ?? "").trim()).find((v) => v && v !== "-") || "";
+  const lastRow = billLoadingRows[0];
+  const billShippingMode = firstText(form.shippingMode, form.shippingType, form.shipmentType, form.transportMode, record.transport_mode).toLowerCase();
+  const billExportMode = billShippingMode.includes("sea") ? "sea" : billShippingMode.includes("rail") || billShippingMode.includes("train") ? "train" : billShippingMode.includes("air") ? "air" : billShippingMode.includes("road") ? "road" : undefined;
+  const billWarehouseName = firstText(...goods.map((g: any) => g?.warehouse), form.warehouseName, form.warehouse);
+  const billWarehouseId = firstText(form.warehouseId, form.warehouse_id, ...goods.map((g: any) => g?.warehouseId));
+  const panelDefaults: Partial<LoadingEntryValues> = {
+    truckNo: firstText(lastRow?.vehicle_no, form.truckNo, form.vehicleNo, form.truck_no),
+    driverName: firstText(lastRow?.driver_name, form.driverName, form.driver_name),
+    driverMobile: firstText(form.driverMobile, form.driver_mobile),
+    warehouseId: billWarehouseId,
+    warehouseName: billWarehouseName,
+    // A booking is shipped (sea / road / train / air), so it opens on Export with the booked mode; no booked mode -> stays on Warehouse.
+    ...(billExportMode ? { destinationKind: "export" as const, exportMode: billExportMode } : {}),
+  };
+
   /** New Loading panel -> the existing POST /api/erp/purchases/loading-records (its own approval/payment gates, remaining cap and row lock stay in force). */
   async function submitPanelLoading(values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> {
     const qty = parseNumber(values.quantity);
@@ -1240,8 +1274,8 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
           </p>
         ) : null}
         <div id="loading-record-detail-sheet" className="w-full space-y-6">
-          <div className={cn("grid gap-6 items-start w-full", (showNewLoading && editingLoadingId) ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
-            {showNewLoading && !editingLoadingId && (
+          <div className={cn("grid gap-6 items-start w-full", (showNewLoading && (!useSharedPanel || editingLoadingId)) ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
+            {useSharedPanel && showNewLoading && !editingLoadingId && (
               <LoadingEntryPanel
                 open
                 onClose={() => setShowNewLoading(false)}
@@ -1256,10 +1290,12 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                 entries={panelEntries}
                 billWeights={panelBillWeights}
                 goodsOptions={panelGoodsOptions}
+                defaults={panelDefaults}
+                submitting={savingNewLoading}
                 onSubmit={submitPanelLoading}
               />
             )}
-            {showNewLoading && editingLoadingId && (
+            {showNewLoading && (!useSharedPanel || editingLoadingId) && (
               <div className="flex flex-col gap-4 animate-in slide-in-from-left-4 fade-in duration-300">
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
                   <div className="mb-4 flex flex-col gap-2">
