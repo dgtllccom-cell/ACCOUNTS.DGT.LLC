@@ -13,18 +13,21 @@ const fields = [
   ["shipper", "plrf.exporter", "Exporter / Shipper"],
 ] as const;
 
-export function LoadingPartiesFields({ value, tt, onChange }: {
+export function LoadingPartiesFields({ value, tt, onChange, defaultOpen = false, stacked = false }: {
   value: Partial<LoadingParties>;
   tt: (key: string, fallback: string) => string;
   onChange?: (value: LoadingParties) => void;
+  defaultOpen?: boolean;
+  /** One field per row, for narrow side panels. */
+  stacked?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultOpen);
   return <section className="space-y-2">
     {onChange && <Button type="button" variant="outline" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       <Plus aria-hidden="true" className="me-1 h-4 w-4"/>{tt("plrf.tab_parties", "Parties")}
     </Button>}
-    {expanded && onChange ? <div className="grid gap-2 sm:grid-cols-3">
-      <div className="sm:col-span-3">
+    {expanded && onChange ? <div className={stacked ? "grid gap-2" : "grid gap-2 sm:grid-cols-3"}>
+      <div className={stacked ? undefined : "sm:col-span-3"}>
         <CompanyPicker label={tt("plrf.notify_party", "Notify Party")} createButtonPlacement="inside" allowEdit={false}
           value={value.notifyPartyCompanyId ?? ""} onValueChange={(notifyPartyCompanyId, company) => {
             const name = company?.legal_name || company?.name || "";
