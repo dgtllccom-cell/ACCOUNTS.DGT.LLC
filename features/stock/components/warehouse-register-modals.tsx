@@ -1142,14 +1142,14 @@ export function WarehouseDetailWindowModal({
     <div
       dir={dir}
       data-testid="wh-detail-window-modal"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 sm:p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={w?.warehouse_name || tr("wh_register_crumb", "Warehouse Register")}
-        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-7xl sm:rounded-2xl sm:border sm:border-slate-200 dark:bg-slate-900 dark:sm:border-slate-700"
+        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

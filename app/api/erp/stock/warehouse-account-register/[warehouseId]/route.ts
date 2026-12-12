@@ -237,6 +237,17 @@ export async function GET(
               WHERE sm.warehouse_id = transfer.dest_warehouse_id AND sm.reference_no = transfer.transfer_no
                 AND sm.movement_type = 'STOCK_IN' AND sm.deleted_at IS NULL
             )
+            -- Confirming goods in the warehouse that already received them moves nothing:
+            -- the receipt row (booked under the lot reference) is the only row to show.
+            AND NOT (
+              coalesce(to_jsonb(transfer)->'transport'->>'flow', '') IN ('warehouse', 'stock')
+              AND transfer.source_warehouse_id = transfer.dest_warehouse_id
+              AND EXISTS (
+                SELECT 1 FROM public.stock_movements sm
+                WHERE sm.warehouse_id = transfer.dest_warehouse_id AND sm.reference_no = lot.lot_ref
+                  AND sm.movement_type = 'STOCK_IN' AND sm.deleted_at IS NULL
+              )
+            )
         ),
         balances AS (
           SELECT ledger.*, ${balanceSummary?.remaining ?? 0}::numeric - coalesce(sum(
