@@ -956,7 +956,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
     <div className="fixed inset-0 z-[100] flex flex-col bg-slate-50 dark:bg-slate-950 animate-in fade-in duration-200">
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-4 shadow-sm">
         <div>
-          <h2 className="text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">{tt("plr.title", "Load Details Form")}</h2>
+          <h2 className="text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">{tt("plr.title", "Purchase Loading Booking")}</h2>
           <p className="mt-0.5 text-xs font-semibold text-slate-500">{tt("plr.subtitle", "Manage loading quantity, checking, brand note, PDF and download actions.")}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -1068,7 +1068,7 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
           </p>
         ) : null}
         <div id="loading-record-detail-sheet" className="w-full space-y-6">
-          <div className={cn("grid gap-6 items-start w-full", showNewLoading ? "grid-cols-1 xl:grid-cols-[380px_1fr]" : "grid-cols-1")}>
+          <div className={cn("grid gap-6 items-start w-full", showNewLoading ? "grid-cols-1 xl:grid-cols-[minmax(480px,24%)_1fr]" : "grid-cols-1")}>
             {showNewLoading && (
               <div className="flex flex-col gap-4 animate-in slide-in-from-left-4 fade-in duration-300">
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
@@ -1474,6 +1474,10 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                         </div>
                       </div>
 
+                      <div className="mt-4">
+                        <LoadingPartiesFields value={parties} tt={tt} onChange={setParties} defaultOpen stacked/>
+                      </div>
+
                       <div className="mt-5">
                         <Button
                           type="button"
@@ -1743,7 +1747,6 @@ export function LoadDetailsModal({ record, onClose, onSaved }: { record: Loading
                         </div>
                       </div>
 
-                      <LoadingPartiesFields value={parties} tt={tt} onChange={setParties}/>
                       <div className="mt-auto pt-4 pb-20 sm:pb-0 flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800">
                         <Button type="button" variant="outline" onClick={() => setFormStep(1)} className="rounded-full h-9 px-4 text-xs font-bold">
                           {tt("plr.back", "Back")}

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
-vi.mock("@/features/companies/components/company-picker", () => ({ CompanyPicker: () => null }));
+vi.mock("@/features/companies/components/company-picker", () => ({ CompanyPicker: ({ label, value, onValueChange }: { label: string; value: string; onValueChange: (id: string, company: { legal_name: string }) => void }) =>
+  label === "Notify Party" ? <select data-testid="notify-company-picker" value={value} onChange={(e) => onValueChange(e.target.value, { legal_name: "Notify Company" })}><option value="">Select</option><option value="company-1">Notify Company</option></select> : null }));
 vi.mock("@/features/shipping/components/shipping-line-picker", () => ({ ShippingLinePicker: () => null }));
 vi.mock("@/lib/purchases/lane-client", () => ({ fetchLaneStates: async () => ({}), ensureLaneForLoading: vi.fn(), laneReportHref: () => "#" }));
 import { LoadDetailsModal } from "@/features/purchases/components/purchase-loading-records-view";
@@ -30,13 +31,14 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-async function openForm() {
+async function openForm(onStepOne?: () => void) {
   await act(async () => { render(<LoadDetailsModal record={record} onClose={vi.fn()} />); });
   fireEvent.click(screen.getByTestId("new-loading-btn"));
   expect(screen.queryByTestId("lent-panel")).toBeNull();
   expect(screen.getByText("New Loading (Step 1 of 2)")).toBeTruthy();
   const modes = screen.getByLabelText(/Transport Mode/) as HTMLSelectElement;
   expect(Array.from(modes.options, option => option.value)).toEqual(["By Sea", "By Road", "By Air", "By Rail"]);
+  onStepOne?.();
   fireEvent.click(screen.getByRole("button", { name: "Next Step" }));
   expect(screen.getByText("New Loading (Step 2 of 2)")).toBeTruthy();
 }
@@ -62,21 +64,30 @@ it("clears previous goods packing and weights, preserves zero tare and warns for
 
 it("sends shipment parties and automatic weights to the existing loading API", async () => {
   allowSave = true;
-  await openForm();
+  await openForm(() => {
+    expect(screen.getByRole("button", { name: "Parties" }).getAttribute("aria-expanded")).toBe("true");
+    fireEvent.change(screen.getByTestId("notify-company-picker"), { target: { value: "company-1" } });
+    fireEvent.change(screen.getByLabelText("Importer / Consignee"), { target: { value: "Consignee Company" } });
+    fireEvent.change(screen.getByLabelText("Exporter / Shipper"), { target: { value: "Shipper Company" } });
+  });
   fireEvent.change(screen.getByTestId("ld-qty"), { target: { value: "100" } });
   fireEvent.change(screen.getByTestId("ld-container-no"), { target: { value: "TEST-1" } });
-  fireEvent.click(screen.getByRole("button", { name: "Parties" }));
-  fireEvent.change(screen.getByLabelText("Notify Party"), { target: { value: "Notify Company" } });
-  fireEvent.change(screen.getByLabelText("Importer / Consignee"), { target: { value: "Consignee Company" } });
-  fireEvent.change(screen.getByLabelText("Exporter / Shipper"), { target: { value: "Shipper Company" } });
   await act(async () => { fireEvent.click(screen.getByTestId("ld-save")); });
   expect(sent?.method).toBe("PATCH");
   expect(sent?.url).toBe("/api/erp/purchases/loading-records/saved-pending");
   const savedPayload = sent?.body;
   expect(savedPayload).toMatchObject({ loadedQuantity: 100, grossWeight: 1010, netWeight: 1000, tareWeight: 10 });
-  expect(savedPayload.reportPayload.parties).toMatchObject({ notifyParty: "Notify Company", consignee: "Consignee Company", shipper: "Shipper Company" });
+  expect(savedPayload.reportPayload.parties).toMatchObject({ notifyParty: "Notify Company", notifyPartyCompanyId: "company-1", consignee: "Consignee Company", shipper: "Shipper Company" });
   expect(savedPayload.reportPayload.goodsEntries[0]).toMatchObject({ goodsName: "Walnuts", quantityNo: "100" });
   expect(savedPayload).not.toHaveProperty("exchangeRate");
+  cleanup();
+  historyRecords = [{ ...record, id: "party-saved", loading_status: "loaded", loaded_quantity: 100, report_payload: savedPayload.reportPayload }];
+  await act(async () => { render(<LoadDetailsModal record={record} onClose={vi.fn()} />); });
+  fireEvent.click((await screen.findAllByLabelText("Loading actions"))[0]);
+  fireEvent.click(await screen.findByTitle("Edit Entry"));
+  expect((screen.getByTestId("notify-company-picker") as HTMLSelectElement).value).toBe("company-1");
+  expect((screen.getByLabelText("Importer / Consignee") as HTMLInputElement).value).toBe("Consignee Company");
+  expect((screen.getByLabelText("Exporter / Shipper") as HTMLInputElement).value).toBe("Shipper Company");
 });
 it("saves the next container separately and counts received loads in the refreshed balance", async () => {
   allowSave = true;

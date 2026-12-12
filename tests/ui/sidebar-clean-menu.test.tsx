@@ -47,7 +47,7 @@ describe("Sidebar clean neutral menu (no green/red badges or vertical indicator 
 
     // Accordion opened automatically on Purchase, Sales & Trade -> Purchase Booking for active route
     expect(screen.getByRole("link", { name: "New Booking" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Loading Booking" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Purchase Loading Booking" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Confirmed Booking" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Confirm Purchase" }).getAttribute("aria-current")).toBe("page");
 

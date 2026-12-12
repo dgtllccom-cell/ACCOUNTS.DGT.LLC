@@ -45,8 +45,10 @@ describe("Purchase Booking register View Full Bill", () => {
     expect(lastTwo(table, "tfoot td")).toEqual(["77,200.00", "1,000.00"]);
     expect(textOf(screen.getByText(/Final Converted/).parentElement)).toContain("1,000.00 AED");
     expect(screen.getAllByText("÷ 77.2").length).toBeGreaterThan(0);
-    const debitTable = screen.getByText("Purchase Bill (PB-QA-FX)").closest("table")!;
-    expect(lastTwo(debitTable, "tbody td")).toEqual(["77,200.00", "1,000.00"]);
+    // The separate Debit Entries table was a duplicate of the bill amount; the Bill Summary card shows it once.
+    const billTotal = screen.getByText(/TOTAL PURCHASE \(BILL AMOUNT\)/i).parentElement;
+    expect(textOf(billTotal)).toContain("77,200.00 PKR");
+    expect(textOf(billTotal)).toContain("1,000.00 AED");
     expect(screen.getByRole("button", { name: "Print Full Bill Invoice (PDF)" })).toBeTruthy();
     expect(read.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
   });
