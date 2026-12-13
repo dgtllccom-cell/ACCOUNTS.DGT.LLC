@@ -1555,7 +1555,13 @@ function CityBranchSetupContent() {
             : t(lang, "lfix.account_created", "New Account {0} was created automatically.").split("{0}").join(String(account.accountCode ?? ""));
         }
         const savedLine = `${t(lang, "cbs.saved_status_word")}: ${finalBranchName} (${branchCode})`;
-        setBanner({ type: accountFailed ? "error" : "success", message: accountNote ? `${savedLine}\n${accountNote}` : savedLine });
+        const warehouse = (json as { warehouse?: { created?: boolean; accountCode?: string; reason?: string } | null })?.warehouse ?? null;
+        const warehouseNote = !warehouse
+          ? ""
+          : warehouse.created
+            ? t(lang, "lfix.warehouse_created", "Warehouse and warehouse account {0} were created automatically.").split("{0}").join(String(warehouse.accountCode ?? ""))
+            : t(lang, "lfix.warehouse_failed", "The branch is saved, but its warehouse was not created: {0}").split("{0}").join(String(warehouse.reason ?? ""));
+        setBanner({ type: accountFailed || warehouse?.created === false ? "error" : "success", message: [savedLine, accountNote, warehouseNote].filter(Boolean).join("\n") });
       }
       if (!savedId) {
         setBranchCode(suggestBranchCode(locationMeta, list, operationalDomain));

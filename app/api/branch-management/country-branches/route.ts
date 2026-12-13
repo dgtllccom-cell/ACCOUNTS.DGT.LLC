@@ -13,6 +13,7 @@ import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { parseJsonArray } from "@/lib/utils/parse-json-array";
 import { locationsRepository } from "@/lib/repositories/locations-repository";
+import { createBranchWarehouse } from "@/lib/branch-network/branch-warehouse";
 
 function formatError(message: string, _isSuperAdmin?: boolean) {
   return message;
@@ -327,7 +328,26 @@ export async function POST(request: Request) {
       after: payload
     });
 
-    return NextResponse.json({ id: insertedId }, { status: 201 });
+    // Every new Business main branch gets its own warehouse and warehouse account for the warehouse registers.
+    // A failure is reported in the response; the branch itself is already saved and is not rolled back.
+    const branchWarehouse = domain === "shipping"
+      ? null
+      : await createBranchWarehouse(request as Request, {
+          countryId: parsed.data.countryId,
+          countryBranchId: insertedId,
+          cityBranchId: null,
+          branchName: payload.name,
+          branchCode: payload.code,
+          currency: payload.local_currency,
+          stateProvinceId: payload.state_province_id,
+          districtId: payload.district_id,
+          cityId: payload.city_id,
+          address: payload.address,
+          phone: payload.phone,
+          actorId: payload.created_by
+        }).catch((err) => ({ created: false as const, reason: err instanceof Error ? err.message : "" }));
+
+    return NextResponse.json({ id: insertedId, warehouse: branchWarehouse }, { status: 201 });
   } catch (error) {
     rethrowIfNextControlFlow(error);
     if (error instanceof ErpAuthError) {
