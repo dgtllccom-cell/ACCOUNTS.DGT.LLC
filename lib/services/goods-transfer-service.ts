@@ -127,6 +127,112 @@ export async function assertNoLegacyWarehouseReceipt(tx: Tx, purchaseId: string)
   }
 }
 
+/** Cost of each lot: always adds up to exactly what was posted; landed charges are shared by net weight. */
+function lotCosts(p: any, lines: RawLine[]) {
+  const posted = q4(p.final_cost);
+  const lineCost = (l: RawLine) => q4(l.finalCost ?? l.amount ?? l.purchaseCost ?? 0);
+  const sumLines = lines.reduce((s, l) => s + lineCost(l), 0);
+  const factor = sumLines > 0 && posted > 0 ? posted / sumLines : 1;
+
+  const charges: any[] = Array.isArray(p.extra_charges) ? p.extra_charges : [];
+  const allocatable = q4(charges.filter((c) => c?.allocate).reduce((s, c) => s + Number(c.amount || 0), 0));
+
+  // Charges flagged "Add to landed cost" are shared by net weight — the SAME basis the Voucher's
+  // Charges & Landed Cost table uses (equal split when no weights), so the lot and the voucher agree.
+  const totalNet = lines.reduce((s, l) => s + Number(l.netWeight || 0), 0);
+  const weightShare = (l: RawLine) => (totalNet > 0 ? Number(l.netWeight || 0) / totalNet : 1 / lines.length);
+
+  let allocatedSoFar = 0;
+  let costSoFar = 0;
+  return lines.map((l, i) => {
+    const qty = q4(l.numbers ?? l.quantityCount ?? l.qty ?? 0);
+    const isLast = i === lines.length - 1;
+    const original = isLast ? q4(posted - costSoFar) : q4(lineCost(l) * factor);
+    costSoFar += original;
+    const share = allocatable > 0 ? (isLast ? q4(allocatable - allocatedSoFar) : q4(allocatable * weightShare(l))) : 0;
+    allocatedSoFar += share;
+    return { qty, original, landed: q4(original + share) };
+  });
+}
+
+/**
+ * Brings the lots of a posted purchase in line with its corrected bill, without creating new lots or a
+ * second posting. A quantity change is recorded as a correction movement on stock that has not moved yet.
+ */
+export async function correctLotsForPurchase(
+  tx: Tx, purchase: any, ledgers: { purchaseLedgerId: string; payableLedgerId: string }, userId: string | null,
+) {
+  const lots = await tx`select * from public.purchase_lots where local_purchase_id = ${purchase.id}::uuid order by lot_ref for update`;
+  if (!lots.length) return { quantityChanged: false };
+  const lines = parseLines(purchase).filter((l) => q4(l.numbers ?? l.quantityCount ?? l.qty ?? 0) > 0);
+  const byKey = new Map<string, number>(lines.map((l, i) => [String(l.id ?? `line-${i}`), i]));
+  const single = lots.length === 1 && lines.length === 1;
+  const match = lots.map((lot: any) => (single ? 0 : byKey.get(String(lot.line_key))));
+  if (lines.length !== lots.length || match.some((i: number | undefined) => i === undefined)) {
+    throw conflict("Goods lines cannot be added or removed after posting.", "LP_GOODS_CHANGE");
+  }
+
+  const costs = lotCosts(purchase, lines);
+  const currency = String(purchase.local_currency || purchase.purchase_currency || "USD").toUpperCase();
+  let quantityChanged = false;
+  for (let n = 0; n < lots.length; n++) {
+    const lot = lots[n];
+    const l = lines[match[n] as number];
+    const { qty, original, landed } = costs[match[n] as number];
+    if (lot.goods_id && l.goodsId && String(l.goodsId) !== String(lot.goods_id)) {
+      throw conflict("The goods of a posted bill cannot be replaced.", "LP_GOODS_CHANGE");
+    }
+    const stock = await tx`select id, state, warehouse_id, location_label, rack_bin, qty from public.lot_stock where lot_id = ${lot.id}::uuid for update`;
+    const costChanged = q4(lot.original_cost) !== original || q4(lot.landed_cost) !== landed;
+    if (costChanged && stock.some((s: any) => ["sold", "exported"].includes(s.state) && q4(s.qty) > 0)) {
+      throw conflict("Part of this stock is already sold or exported, so its cost cannot be changed.", "LP_SOLD");
+    }
+
+    const delta = q4(qty - q4(lot.qty_purchased));
+    await tx`select set_config('app.purchase_lot_correction', 'on', true)`;
+    await tx`
+      update public.purchase_lots set
+        qty_purchased = ${qty}, goods_name = ${String(l.goodsName || lot.goods_name)}, brand = ${l.brand ?? null}, size = ${l.size ?? null},
+        net_weight_kg = ${q4(l.netWeight ?? 0)}, gross_weight_kg = ${q4(l.totalGrossWeight ?? 0)},
+        currency_code = ${currency}, local_currency = ${currency}, exchange_rate = ${Number(purchase.exchange_rate || 1) || 1},
+        original_cost = ${original}, landed_cost = ${landed}, unit_cost = ${qty > 0 ? Math.round((landed / qty) * 1e6) / 1e6 : 0},
+        purchase_ledger_id = ${ledgers.purchaseLedgerId}::uuid, payable_ledger_id = ${ledgers.payableLedgerId}::uuid, updated_at = now()
+      where id = ${lot.id}::uuid`;
+    await tx`select set_config('app.purchase_lot_correction', 'off', true)`;
+    if (delta === 0) continue;
+
+    quantityChanged = true;
+    const available = stock.filter((s: any) => s.state === "available");
+    const movements: Array<{ row: any; change: number }> = [];
+    if (delta > 0) {
+      if (!available[0]) throw conflict("All of this stock has already moved. Reverse the movement before changing the quantity.", "LP_MOVED_QTY");
+      movements.push({ row: available[0], change: delta });
+    } else {
+      let left = q4(-delta);
+      for (const row of available) {
+        const take = q4(Math.min(left, q4(row.qty)));
+        if (take > 0) movements.push({ row, change: -take });
+        left = q4(left - take);
+      }
+      if (left > EPS) throw conflict("The new quantity is below what has already moved out of this purchase.", "LP_MOVED_QTY");
+    }
+    for (const { row, change } of movements) {
+      await tx`update public.lot_stock set qty = ${q4(q4(row.qty) + change)}, updated_at = now() where id = ${row.id}::uuid`;
+      await tx`
+        insert into public.lot_movements (lot_id, movement_type, to_state, qty, to_warehouse_id, reference_type, reference_id, reference_no, notes, created_by)
+        values (${lot.id}::uuid, ${change > 0 ? "correction_in" : "correction_out"}, 'available', ${Math.abs(change)}, ${row.warehouse_id ?? null}::uuid,
+                'local_purchase', ${purchase.id}::uuid, ${purchase.journal_serial_no ?? null}, 'Posted bill corrected', ${userId ?? null}::uuid)`;
+      if (row.warehouse_id) {
+        await mirrorWarehouse(tx, lot, {
+          warehouseId: row.warehouse_id, strict: change < 0, onHand: change, reserved: 0,
+          movementType: change > 0 ? "STOCK_IN" : "STOCK_OUT", note: `Lot ${lot.lot_ref} quantity corrected`, userId, referenceNo: lot.lot_ref,
+        });
+      }
+    }
+  }
+  return { quantityChanged };
+}
+
 /**
  * Creates (once) the permanent lot identity for every line of a POSTED local purchase and puts its
  * quantity at the purchase's current location. Idempotent: never recreates or changes existing lots.
@@ -163,32 +269,10 @@ export async function ensureLotsForPurchase(
   const payableLedgerId = rozLines.find((l: any) => Number(l.credit) > 0)?.ledger_id ?? null;
 
   const currency = String(p.local_currency || p.purchase_currency || "USD").toUpperCase();
-  const posted = q4(p.final_cost);
-  const lineCost = (l: RawLine) => q4(l.finalCost ?? l.amount ?? l.purchaseCost ?? 0);
-  const sumLines = lines.reduce((s, l) => s + lineCost(l), 0);
-  // Lot costs always add up to exactly what was posted.
-  const factor = sumLines > 0 && posted > 0 ? posted / sumLines : 1;
-
-  const charges: any[] = Array.isArray(p.extra_charges) ? p.extra_charges : [];
-  const allocatable = q4(charges.filter((c) => c?.allocate).reduce((s, c) => s + Number(c.amount || 0), 0));
-
-  // Charges flagged "Add to landed cost" are shared by net weight — the SAME basis the Voucher's
-  // Charges & Landed Cost table uses (equal split when no weights), so the lot and the voucher agree.
-  const totalNet = lines.reduce((s, l) => s + Number(l.netWeight || 0), 0);
-  const weightShare = (l: RawLine) => (totalNet > 0 ? Number(l.netWeight || 0) / totalNet : 1 / lines.length);
-
-  let allocatedSoFar = 0;
-  let costSoFar = 0;
+  const costs = lotCosts(p, lines);
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    const qty = q4(l.numbers ?? l.quantityCount ?? l.qty ?? 0);
-    if (qty <= 0) continue;
-    const isLast = i === lines.length - 1;
-    const original = isLast ? q4(posted - costSoFar) : q4(lineCost(l) * factor);
-    costSoFar += original;
-    const share = allocatable > 0 ? (isLast ? q4(allocatable - allocatedSoFar) : q4(allocatable * weightShare(l))) : 0;
-    allocatedSoFar += share;
-    const landed = q4(original + share);
+    const { qty, original, landed } = costs[i];
 
     const [lot] = await tx`
       insert into public.purchase_lots (
