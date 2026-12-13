@@ -38,6 +38,7 @@ import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
+import { isEditableStage } from "@/lib/purchases/local-purchase-wizard";
 import { classifyLocalPurchaseCondition, localPurchasePaymentRoute } from "@/lib/purchases/local-purchase-payment-routing";
 import { printLocalPurchasePaymentStatementById } from "@/lib/reports/local-purchase-payment-statement-sheet";
 
@@ -1517,8 +1518,12 @@ export function LocalPurchaseGlobalRegisterView({
                               }}
                               className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                             >
-                              <Edit3 className="h-3.5 w-3.5 text-amber-600" />
-                              <span>{tr("Edit Purchase")}</span>
+                              {isEditableStage(r) ? (
+                                <Edit3 className="h-3.5 w-3.5 text-amber-600" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5 text-indigo-600" />
+                              )}
+                              <span>{isEditableStage(r) ? tr("Edit Purchase") : tUi(lang, "common.view", "View")}</span>
                             </button>
 
                             <button
