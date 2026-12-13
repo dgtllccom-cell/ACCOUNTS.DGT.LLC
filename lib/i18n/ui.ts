@@ -2,6 +2,8 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ppe.opening_type"
+  | "ppe.opening_details"
   | "pbk.param_value_required"
   | "pbk.param_existing"
   | "pbk.param_none_yet"
@@ -15569,6 +15571,8 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ppe.opening_type": "Purchase Booking",
+  "ppe.opening_details": "Purchase invoice — total payable",
   "pbk.param_value_required": "Enter a value.",
   "pbk.param_existing": "Already in Goods Management",
   "pbk.param_none_yet": "None yet.",
@@ -45469,6 +45473,8 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ppe.opening_type": "پرچیز بکنگ",
+  "ppe.opening_details": "خریداری انوائس — کل قابلِ ادائیگی",
   "pbk.param_value_required": "قدر درج کریں۔",
   "pbk.param_existing": "گڈز مینجمنٹ میں پہلے سے موجود",
   "pbk.param_none_yet": "ابھی کوئی نہیں۔",
@@ -75336,6 +75342,8 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ppe.opening_type": "حجز شراء",
+  "ppe.opening_details": "فاتورة الشراء — إجمالي المستحق",
   "pbk.param_value_required": "أدخل قيمة.",
   "pbk.param_existing": "موجود مسبقاً في إدارة البضائع",
   "pbk.param_none_yet": "لا يوجد بعد.",
@@ -105204,6 +105212,8 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ppe.opening_type": "رزرو خرید",
+  "ppe.opening_details": "فاکتور خرید — کل قابل پرداخت",
   "pbk.param_value_required": "یک مقدار وارد کنید.",
   "pbk.param_existing": "از قبل در مدیریت کالا",
   "pbk.param_none_yet": "هنوز هیچ.",
@@ -135071,6 +135081,8 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ppe.opening_type": "د پیرود بکنګ",
+  "ppe.opening_details": "د پیرود بل — ټول د ورکړې وړ",
   "pbk.param_value_required": "یو ارزښت ولیکئ.",
   "pbk.param_existing": "مخکې په توکو مدیریت کې شته",
   "pbk.param_none_yet": "تر اوسه هیڅ نشته.",
