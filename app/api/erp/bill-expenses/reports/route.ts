@@ -7,6 +7,8 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields, localizeJoinedNames } from "@/lib/i18n/localize-records";
 import { assertBillExpenseModuleAllowed, canChooseExpenseSection, effectiveExpenseSection, modulesForSection } from "@/lib/permissions/bill-expense-domain";
 
+import { transferredToExpenses } from "@/lib/expenses/bill-register";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -100,10 +102,18 @@ export async function GET(request: NextRequest) {
             sum(case when l.posting_status = 'posted' then l.grand_amount else 0 end) as posted_total,
             sum(case when l.posting_status <> 'posted' then l.grand_amount else 0 end) as draft_total,
             count(*) as line_count
-          from public.bill_expense_lines l
-          where l.bill_expense_id = be.id and l.deleted_at is null
+          from (
+            select q.grand_amount, q.posting_status from public.bill_expense_lines q
+            where q.bill_expense_id = be.id and q.deleted_at is null
+            union all
+            select el.grand_amount, case when eb.transferred_to_roznamcha then 'posted' else 'unposted' end
+            from public.expenses_bills eb
+            join public.expenses_bill_lines el on el.bill_id = eb.id
+            where eb.bill_expense_id = be.id and eb.deleted_at is null
+          ) l
         ) pl on true
         where be.deleted_at is null
+          and ${transferredToExpenses(sql)}
           and be.source_module = any(${domainModules})
           ${effectiveCountryId ? sql`and be.country_id = ${effectiveCountryId}` : sql``}
           ${effectiveBranchId ? sql`and be.city_branch_id = ${effectiveBranchId}` : sql``}

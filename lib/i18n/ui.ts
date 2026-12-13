@@ -9306,6 +9306,9 @@ export type UiKey =
   | "bexp.col_currency"
   | "bexp.col_original_amount"
   | "bexp.col_expense_total"
+  | "bexp.col_final_total"
+  | "bexp.dd_unposted_total"
+  | "bexp.dd_final_total"
   | "bexp.col_status"
   | "bexp.col_actions"
   | "bexp.status_open"
@@ -29168,6 +29171,9 @@ const en: Dict = {
   "bexp.col_currency": "Currency",
   "bexp.col_original_amount": "Original Bill Amount",
   "bexp.col_expense_total": "Expense Total",
+  "bexp.col_final_total": "Final Total",
+  "bexp.dd_unposted_total": "Expenses not yet posted",
+  "bexp.dd_final_total": "Final Total (Bill + all expenses)",
   "bexp.col_status": "Status",
   "bexp.col_actions": "Actions",
   "bexp.status_open": "Open",
@@ -58890,6 +58896,9 @@ const ur: Dict = {
   "bexp.col_currency": "کرنسی",
   "bexp.col_original_amount": "اصل بل رقم",
   "bexp.col_expense_total": "اخراجات کل",
+  "bexp.col_final_total": "حتمی ٹوٹل",
+  "bexp.dd_unposted_total": "ابھی پوسٹ نہ ہوئے اخراجات",
+  "bexp.dd_final_total": "حتمی ٹوٹل (بل + تمام اخراجات)",
   "bexp.col_status": "حیثیت",
   "bexp.col_actions": "اعمال",
   "bexp.status_open": "کھلا",
@@ -88675,6 +88684,9 @@ const ar: Dict = {
   "bexp.col_currency": "العملة",
   "bexp.col_original_amount": "مبلغ الفاتورة الأصلي",
   "bexp.col_expense_total": "إجمالي المصروفات",
+  "bexp.col_final_total": "الإجمالي النهائي",
+  "bexp.dd_unposted_total": "مصروفات لم تُرحَّل بعد",
+  "bexp.dd_final_total": "الإجمالي النهائي (الفاتورة + كل المصروفات)",
   "bexp.col_status": "الحالة",
   "bexp.col_actions": "الإجراءات",
   "bexp.status_open": "مفتوح",
@@ -118510,6 +118522,9 @@ const fa: Dict = {
   "bexp.col_currency": "ارز",
   "bexp.col_original_amount": "مبلغ صورتحساب اصلی",
   "bexp.col_expense_total": "مجموع هزینه",
+  "bexp.col_final_total": "مجموع نهایی",
+  "bexp.dd_unposted_total": "هزینه‌های هنوز ثبت‌نشده",
+  "bexp.dd_final_total": "مجموع نهایی (صورتحساب + همه هزینه‌ها)",
   "bexp.col_status": "وضعیت",
   "bexp.col_actions": "اقدامات",
   "bexp.status_open": "باز",
@@ -148343,6 +148358,9 @@ const ps: Dict = {
   "bexp.col_currency": "اسعارو",
   "bexp.col_original_amount": "د اصلي بیل اندازه",
   "bexp.col_expense_total": "د لګښت ټول",
+  "bexp.col_final_total": "وروستی ټول",
+  "bexp.dd_unposted_total": "هغه لګښتونه چې لا نه دي ثبت شوي",
+  "bexp.dd_final_total": "وروستی ټول (بل + ټول لګښتونه)",
   "bexp.col_status": "حالت",
   "bexp.col_actions": "کړنې",
   "bexp.status_open": "خلاص",

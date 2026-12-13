@@ -56,6 +56,7 @@ export async function GET(request: NextRequest) {
         left join public.city_branches cb on cb.id = b.branch_id
         left join public.countries c on c.id = cb.country_id
         where b.deleted_at is null
+          and b.bill_expense_id is null -- a bill linked to a purchase / sales bill is listed under that bill only
           ${domainMode === "shipping" ? sql`and b.bill_title = any(${shippingTitles})` : domainMode === "business" ? sql`and not (b.bill_title = any(${shippingTitles}))` : sql``}
           ${effectiveCountryId ? sql`and cb.country_id = ${effectiveCountryId}` : sql``}
           ${effectiveBranchId ? sql`and cb.id = ${effectiveBranchId}` : sql``}

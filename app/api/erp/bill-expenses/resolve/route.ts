@@ -5,6 +5,8 @@ import { authorize, resolveReportScope } from "@/lib/permissions/middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { billExpenseModuleAllowed } from "@/lib/permissions/bill-expense-domain";
 
+import { transferredToExpenses } from "@/lib/expenses/bill-register";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -29,9 +31,9 @@ export async function GET(request: NextRequest) {
 
     const result = await withLocalPg(async (sql) => {
       const [be] = await sql`
-        select id, source_module, country_id, city_branch_id, eligibility
-        from public.bill_expenses
-        where source_id = ${sourceId}::uuid and deleted_at is null
+        select be.id, be.source_module, be.country_id, be.city_branch_id, be.eligibility
+        from public.bill_expenses be
+        where be.source_id = ${sourceId}::uuid and be.deleted_at is null and ${transferredToExpenses(sql)}
         limit 1`;
       if (!be) return { id: null as string | null, eligible: false };
       if (!billExpenseModuleAllowed(session, be.source_module)) return { forbidden: true } as const;
