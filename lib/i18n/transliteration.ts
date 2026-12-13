@@ -262,6 +262,22 @@ const AUTHENTIC_NAMES_DICT: Record<string, Record<string, string>> = {
   "global": { ur: "گلوبل", ar: "عالمي", fa: "جهانی", ps: "نړیوال" },
   "admin": { ur: "ایڈمن", ar: "مسؤول", fa: "مدیر", ps: "مدیر" },
   "super": { ur: "سپر", ar: "سوبر", fa: "سوپر", ps: "سوپر" },
+  "imran": { ur: "عمران", ar: "عمران", fa: "عمران", ps: "عمران" },
+  "yaaqoub": { ur: "یعقوب", ar: "يعقوب", fa: "یعقوب", ps: "يعقوب" },
+  "hamdan": { ur: "حمدان", ar: "حمدان", fa: "حمدان", ps: "حمدان" },
+  "hidayat": { ur: "ہدایت", ar: "هداية", fa: "هدایت", ps: "هدایت" },
+  "hikmat": { ur: "حکمت", ar: "حكمت", fa: "حکمت", ps: "حکمت" },
+  "bismillah": { ur: "بسم اللہ", ar: "بسم الله", fa: "بسم‌الله", ps: "بسم الله" },
+  "hai": { ur: "حی", ar: "حي", fa: "حی", ps: "حی" },
+  "asad": { ur: "اسد", ar: "أسد", fa: "اسد", ps: "اسد" },
+  "rohit": { ur: "روہت", ar: "روهت", fa: "روهیت", ps: "روهیت" },
+  "irani": { ur: "ایرانی", ar: "إيراني", fa: "ایرانی", ps: "ایراني" },
+  "pista": { ur: "پستہ", ar: "فستق", fa: "پسته", ps: "پسته" },
+  "mundi": { ur: "منڈی", ar: "مندي", fa: "مندی", ps: "منډۍ" },
+  "warehouse": { ur: "ویئر ہاؤس", ar: "مستودع", fa: "انبار", ps: "ګودام" },
+  "investment": { ur: "سرمایہ کاری", ar: "استثمار", fa: "سرمایه‌گذاری", ps: "پانګونه" },
+  "accounts": { ur: "اکاؤنٹس", ar: "حسابات", fa: "حساب‌ها", ps: "حسابونه" },
+  "mashreqbank": { ur: "مشرق بینک", ar: "بنك المشرق", fa: "بانک مشرق", ps: "مشرق بانک" },
 };
 
 function romanizeToArabicSkeleton(word: string): string {
@@ -645,7 +661,8 @@ const NAME_LEXICON: Record<string, string> = {
   "سٹی": "City", "شہر": "City", "بینک": "Bank", "کیش": "Cash", "نقد": "Cash",
   "سرمایہ": "Sarmaya", "کاری": "Kari", "دبی": "Dubai", "دبئی": "Dubai", "چمن": "Chaman", "کوئٹہ": "Quetta", "کندھار": "Kandahar",
   "قندھار": "Kandahar", "واھگہ": "Wahga", "واہگہ": "Wahga", "پاک": "Pak", "افغان": "Afghan", "شخص": "Shakhs", "درمان": "Darman",
-  "وفا": "Wafa", "تیری": "Teri", "پٹہ": "Patta", "ڈوڈی": "Dodi", "ٹریڈرز": "Traders", "ٹریڈنگ": "Trading", "جنرل": "General"
+  "وفا": "Wafa", "تیری": "Teri", "پٹہ": "Patta", "ڈوڈی": "Dodi", "ٹریڈرز": "Traders", "ٹریڈنگ": "Trading", "جنرل": "General",
+  "تجری": "Tijori", "ضیاء": "Zia", "الحق": "ul Haq", "کلیرینگ": "Clearing", "ڈودی": "Dodi", "بادر": "Badar", "نانی": "Nani", "وھاب": "Wahab", "وہاب": "Wahab", "شخصی": "Personal", "ھاشم": "Hashim", "ہاشم": "Hashim", "لعل": "Lal", "نمک": "Namak", "مرزا": "Mirza", "مال": "Maal", "خرید": "Purchase", "نزیر": "Nazir", "شوکت": "Shaukat", "برادرز": "Brothers", "ھدایت": "Hidayat", "ہدایت": "Hidayat", "کویٹہ": "Quetta", "گھر": "Home", "خرچہ": "Expense", "خراچہ": "Expense", "خرچ": "Expense", "عبید": "Obaid", "ڈاریی": "Dry", "فروت": "Fruit", "دوکان": "Shop", "دکان": "Shop", "مہک": "Mehak", "انسپکٹر": "Inspector", "رسول": "Rasool", "برمہ": "Burma", "عرفان": "Irfan", "پراچہ": "Paracha", "طفیل": "Tufail", "کاجو": "Cashew", "شمس": "Shams", "چمک": "Chamak", "کیلم": "Kaleem", "عمران": "Imran", "یعقوب": "Yaqoob", "حمدان": "Hamdan", "حکمت": "Hikmat", "وقاص": "Waqas", "قرض": "Loan", "نیا": "New", "وکیل": "Wakil"
 };
 const ULLAH_RE = /^(.+?)(اللہ|الله|آللہ)$/;
 const UDDIN_RE = /^(.+?)(الدین|الدّین)$/;
