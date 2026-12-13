@@ -272,6 +272,7 @@ table.items.plain tr.total td { border-top: .3cqw solid var(--line); }
 .step.cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2cqw; align-content: start; }
 .step.cols > .step-h, .step.cols > .rem { grid-column: 1 / -1; }
 .step.cols .kvr { grid-template-columns: 19cqw 1.6cqw 1fr; }
+.step.cols .rem { font-size: calc(2 * var(--u)); min-height: 5cqw; overflow-wrap: anywhere; }
 .rem { display: grid; grid-template-columns: 18cqw 1fr; margin: .5cqw .6cqw 0; background: var(--tint); border-radius: .8cqw; padding: .7cqw 1cqw; font-size: calc(1.75 * var(--u)); line-height: 1.35; }
 .rsign { display: grid; grid-template-columns: 1fr 1fr; border: .3cqw solid var(--brand); border-radius: 1.6cqw; margin-top: 1.8cqw; }
 .rsign > div { padding: 1cqw 2cqw 1.2cqw; font-weight: 800; font-size: calc(2 * var(--u)); text-align: center; min-height: 26cqw; display: flex; flex-direction: column; align-items: center; gap: .6cqw; }
@@ -711,9 +712,9 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
 
 
 
-  function stepBox(tab, name, rows, remark, key) {
-    if (X) { remark = reportText(key); rows = rows.filter(hasV); }
-    return '<div class="step' + (X ? " cols" : "") + '"><div class="step-h"><i>' + tab + '</i>' + name + '</div>' + rows.map(function (r) { return '<div class="kvr"><span>' + r[0] + '</span><span>:</span><span>' + r[1] + '</span></div>'; }).join("") + (X && !remark ? "" : '<div class="rem"><b>Remarks:</b><span>' + remark + '</span></div>') + '</div>';
+  function stepBox(tab, name, rows, remark, key, keepEmpty) {
+    if (X) { remark = reportText(key) || "—"; if (!keepEmpty) rows = rows.filter(hasV); }
+    return '<div class="step' + (X ? " cols" : "") + '"><div class="step-h"><i>' + tab + '</i>' + name + '</div>' + rows.map(function (r) { return '<div class="kvr"><span>' + r[0] + '</span><span>:</span><span>' + r[1] + '</span></div>'; }).join("") + '<div class="rem"><b>Report:</b><span>' + remark + '</span></div></div>';
   }
   function reportPage(v, key, inner, i, n, no, date) {
     var wmText = ST.wm === "custom" ? ST.wm_text : (ST.wm === "none" ? "" : ST.wm);
@@ -788,14 +789,14 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
         goods("ct", ROWS_CI) + (X ? "" : tbox([["Total Contract Value (" + cu + ")", fmt(P, 2), "b"]])) + words(wordsAmt(P), wordsAmt(P)) +
         note("The terms and conditions of this contract are those agreed in the booking.") + sign(v, 17, DECL), 1, 2, no);
       var p2 = reportPage(v, "p2",
-        stepBox("STEP 1", "LOADING REPORT (EXPORT)", [["Loading Country", E("loadCountry","United Arab Emirates")], ["Loading Port", E("loadFrom","Jebel Ali Port")], ["Loading Date", dtE("load","2025-01-20")], ["Shipping Line", E("shipLine","Sample Shipping Line")], ["Vessel Name", E("vessel","Sample Vessel")], ["Voyage No.", E("voyage","VY1234")]],
-          "Cargo loaded at Jebel Ali Port on " + dtE("load","2025-01-20") + ". All containers inspected and sealed with the shipping line. Documents (Packing List, Commercial Invoice and Certificate of Origin) handed over to the shipping line.", "loading") +
-        (X ? stepBox("STEP 2", "RECEIVING REPORT (IMPORT)", [["Receiving Country", E("recvCountry","")], ["Receiving Port", E("loadTo","")], ["Receiving Date", dtE("recv","")]], "") : "") +
-        stepBox(X ? "STEP 3" : "STEP 2", "GOODS REPORT (INSPECTION)", [["Total Items", String(ROWS_CI.length)], ["Total Packages", fmt(q, 0) + " " + unitName()], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["HS Code", ROWS_CI.map(function (r) { return r.hs; }).join(", ")], ["Commodity", ROWS_CI.map(function (r) { return esc(r.desc); }).join(", ")], ["Origin", ROWS_CI.map(function (r) { return r.origin; }).join(", ")], ["Inspection", "All goods inspected and found in good condition as per contract."]],
+        stepBox("STEP 1", "LOADING &amp; RECEIVING REPORT", [["Loading Country", E("loadCountry","United Arab Emirates")], ["Receiving Country", E("recvCountry","Afghanistan")], ["Loading Port", E("loadFrom","Jebel Ali Port")], ["Receiving Port", E("loadTo","Kabul")], ["Loading Date", dtE("load","2025-01-20")], ["Receiving Date", dtE("recv","2025-02-01")]].concat(
+          [["Shipping Line", E("shipLine","Sample Shipping Line")], ["Vessel Name", E("vessel","Sample Vessel")], ["Voyage No.", E("voyage","VY1234")]].filter(hasV)),
+          "Cargo loaded at Jebel Ali Port on " + dtE("load","2025-01-20") + ". All containers inspected and sealed with the shipping line. Documents (Packing List, Commercial Invoice and Certificate of Origin) handed over to the shipping line.", "loading", true) +
+        stepBox("STEP 2", "GOODS REPORT (INSPECTION)", [["Total Items", String(ROWS_CI.length)], ["Total Packages", fmt(q, 0) + " " + unitName()], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["HS Code", ROWS_CI.map(function (r) { return r.hs; }).join(", ")], ["Commodity", ROWS_CI.map(function (r) { return esc(r.desc); }).join(", ")], ["Origin", ROWS_CI.map(function (r) { return r.origin; }).join(", ")], ["Inspection", "All goods inspected and found in good condition as per contract."]],
           "All HS codes verified and quantities matched with packing list.", "quantity") +
-        stepBox(X ? "STEP 4" : "STEP 3", "PAYMENT &amp; SETTLEMENT REPORT", [["Payment Type", E("payTerms","Bank Transfer (TT)")], ["Advance Percentage", X ? (Number(X.advancePct) || 0) + " %" : "10 %"], ["Advance Amount", cu + " " + fmt(adv, 2)], ["Advance Received Date", dtE("none","2025-01-12")], ["Balance Amount", cu + " " + fmt(bal, 2)], ["Final Payment Date", dtE("none","2025-02-10") + " (After BL Copy)"], ["Payment Status", "Advance Received / Balance Pending"]],
+        stepBox("STEP 3", "PAYMENT &amp; SETTLEMENT REPORT", [["Payment Type", E("payTerms","Bank Transfer (TT)")], ["Advance Percentage", X ? (Number(X.advancePct) || 0) + " %" : "10 %"], ["Advance Amount", cu + " " + fmt(adv, 2)], ["Advance Received Date", dtE("none","2025-01-12")], ["Balance Amount", cu + " " + fmt(bal, 2)], ["Final Payment Date", dtE("none","2025-02-10") + " (After BL Copy)"], ["Payment Status", "Advance Received / Balance Pending"]],
           "Advance payment of 10% (" + cu + " " + fmt(adv, 2) + ") received on " + dtE("none","2025-01-12") + " via bank transfer. Remaining amount " + cu + " " + fmt(bal, 2) + " to be paid after BL copy as per contract.", "payment") +
-        stepBox("FINAL", "REPORT (CONTRACT SUMMARY)", [["Contract No", no], ["Contract Date", cd], ["Invoice No", E("docNo","CI-250001")], ["Total Quantity", fmt(q, 0) + " " + unitName()], ["Total Net Weight", fmt(nw, 3) + " KGS"], ["Total Gross Weight", fmt(g, 3) + " KGS"], ["Total Amount", cu + " " + fmt(P, 2)], ["Shipment Status", "Loaded"], ["Payment Status", "10% Received / 90% Pending"], ["Documents", "CI, PL, BL, COO"]],
+        stepBox("FINAL", "CONTRACT REPORT", [],
           "Sales contract for export of " + ROWS_CI.map(function (r) { return esc(r.desc); }).join(" and ") + " completed as per terms and conditions. All documents verified and ready for transfer to ledger, stock and payment settlement.", "final") +
         '<div class="rsign">' + [["FOR SELLER", X ? seller()[0] || "—" : esc(ST.co_name), !(X && X.txn === "purchase")], ["FOR BUYER", X ? E("buyerName","") : "ABC FOOD TRADING CO.", !!(X && X.txn === "purchase")]].map(function (p) {
           return '<div>' + p[0] + '<br>' + p[1] + (p[2] ? '<div class="sigrow">' + seal(v) + sig("Authorized Signature") + '</div>' : '<div class="sigl">Authorized Signature</div>') + '<div class="nm">Name:<br>Designation:<br>Date:</div></div>';
