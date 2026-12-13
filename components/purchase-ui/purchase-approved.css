@@ -497,3 +497,5 @@ button.dgt-pa-country:hover{background:#fff;border-color:#8ae0b0;box-shadow:0 1p
 @media(min-width:701px) and (max-width:1150px){.dgt-pa-cards.is-advance{grid-template-columns:repeat(2,minmax(0,1fr))}.dgt-pa-cards.is-advance>:last-child{grid-column:1/-1}}
 @media(max-width:700px){.dgt-pa-cards.is-advance{grid-template-columns:1fr}}
 .dgt-pa-cards.is-advance td:not(:first-child){white-space:nowrap;overflow-wrap:normal}
+/* must outrank the !important wrapping of [data-fit-table] in app/globals.css */
+[data-responsive-tables] .dgt-pa-cards.is-advance table[data-fit-table] > tbody > tr > td:not(:first-child){white-space:nowrap !important;overflow-wrap:normal !important}

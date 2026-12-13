@@ -215,6 +215,14 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   const grand = goods.length && subTotal > 0 ? subTotal : ((storedOriginal && storedOriginal > 0 ? storedOriginal : undefined) ?? fromLocal ?? n(pick(form, "orderTotal", "grandTotal")) ?? subTotal);
   const advance = n(pick(rec, "advance_paid")) ?? n(pick(form, "advanceAmount"));
 
+  const saved = (key: string) => String(pick(form, key) || "").trim();
+  const bookingReports = String(pick(form, "showRemarksOnA4") ?? "") === "false" ? null : {
+    loading: saved("loadingReport"),
+    quantity: saved("quantityReport"),
+    payment: saved("paymentReport"),
+    final: [saved("orderReportRemarks"), saved("remarks")].filter(Boolean).join("\n"),
+  };
+
   const transport = scope === "international" ? {
     mode: pick(form, "shippingMode", "transportMode"),
     vessel: pick(form, "vesselName", "vessel"),
@@ -268,6 +276,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
       ...(opts.overrides?.delivery || {}),
     },
     transport,
+    bookingReports,
     goods,
     currency,
     exchangeRate,

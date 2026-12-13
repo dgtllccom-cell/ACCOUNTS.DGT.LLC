@@ -372,7 +372,9 @@ export default function WarehouseStockRegisterPage() {
   const localRoleName = context?.roleName
     ? (isRegisterRole(context.roleName) ? t(ROLE_LABEL[context.roleName]) : t(context.roleName.replace(/_/g, " ").toUpperCase()))
     : (role ? t(ROLE_LABEL[role]) : null);
-  const safeStockText = (field: Exclude<keyof RegisterStock, "unit">) => loading || failed ? DASH : stockText(field);
+  const stockColumns: RegisterStock[] = stockByUnit.length
+    ? [...stockByUnit].sort((a, b) => a.unit.localeCompare(b.unit))
+    : [{ unit: "", onHand: null, reserved: null, loading: null, remaining: null, available: null }];
   const purchaseLabel = isSuperAdmin ? "COUNTRY" : isCountryAdmin ? "BRANCH (MAIN / CITY)" : "USER";
   const billQty = (p: PurchaseRow, field: "qty" | "loadedQty" | "remaining") => {
     if (field === "loadedQty" && p.billType === "booking") {
@@ -637,14 +639,6 @@ export default function WarehouseStockRegisterPage() {
         </fieldset>
       )}
 
-      {/* ══ TOP 4 KPI CARDS ══ */}
-      <section className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Kpi label={t("TOTAL PURCHASE")} value={loading || failed ? DASH : fmt(purchaseRows.length)} unit={t("BILLS")} tone="blue" />
-        <Kpi label={t("TOTAL LOADING")} value={safeStockText("loading")} unit="" tone="amber" />
-        <Kpi label={t("REMAINING")} value={safeStockText("remaining")} unit="" tone="rose" />
-        <Kpi label={t("WAREHOUSE STOCK (AVAILABLE)")} value={safeStockText("available")} unit="" tone="emerald" />
-      </section>
-
       {!loading && !failed && (
         <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <Panel title={t("BRANCH & USER DETAIL")}>
@@ -708,14 +702,18 @@ export default function WarehouseStockRegisterPage() {
               <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700">
                 <tr className="border-b border-slate-200">
                   <th scope="col" className="px-2.5 py-1.5 text-start">{t("STOCK TYPE")}</th>
-                  <th scope="col" className="px-2.5 py-1.5 text-end">{t("QUANTITY")}</th>
+                  {stockColumns.map((row) => (
+                    <th key={row.unit} scope="col" className="px-2.5 py-1.5 text-end">{row.unit ? uLabel(row.unit) : t("QUANTITY")}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {([["ON HAND", "onHand"], ["RESERVED", "reserved"], ["TOTAL LOADING", "loading"], ["REMAINING", "remaining"], ["AVAILABLE", "available"]] as const).map(([label, field]) => (
                   <tr key={field} className={field === "available" ? "border-t border-emerald-200 bg-emerald-100 font-black text-slate-900" : "text-slate-900"}>
                     <th scope="row" className="px-2.5 py-1.5 text-start">{t(label)}</th>
-                    <td className="px-2.5 py-1.5 text-end font-mono"><bdi>{stockText(field)}</bdi></td>
+                    {stockColumns.map((row) => (
+                      <td key={row.unit} className="px-2.5 py-1.5 text-end font-mono"><bdi>{row[field] == null ? DASH : fmt(row[field])}</bdi></td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -743,7 +741,7 @@ export default function WarehouseStockRegisterPage() {
       {/* ══ UNIFIED REGISTER CARD (FLUSH TITLE TABS + COMPACT FULL-GRID TABLE) ══ */}
       <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xs">
         <nav
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-slate-100 px-2.5 py-1.5"
+          className="flex flex-wrap items-center justify-between gap-2 bg-teal-800 px-2.5 py-2"
           role="tablist"
         >
           <div className="flex flex-wrap items-center gap-1">
@@ -754,15 +752,15 @@ export default function WarehouseStockRegisterPage() {
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => setView(v)}
-                className={`min-h-11 rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition ${
-                  view === v ? "bg-teal-800 text-white shadow-xs" : "text-slate-600 hover:bg-white"
+                className={`min-h-11 rounded-lg px-3 py-2 text-[11px] font-black uppercase tracking-wide transition ${
+                  view === v ? "bg-white text-teal-900 shadow-xs" : "text-teal-50 hover:bg-teal-700"
                 }`}
               >
                 {v === "purchase" ? t("PURCHASE STOCK DETAILS") : v === "in_transit" ? t("IN TRANSIT") : t("DESTINATION & RE-EXPORT STOCK")}
               </button>
             ))}
           </div>
-          <span className="pe-1 font-mono text-[10px] font-bold text-slate-600">
+          <span className="pe-1 font-mono text-[11px] font-bold text-white">
             {loading ? DASH : view === "purchase" ? `${shownPurchases.length} ${t("BILLS")}` : `${shownDestinations.length}`}
           </span>
         </nav>
@@ -770,32 +768,32 @@ export default function WarehouseStockRegisterPage() {
         {/* ══ PURCHASE STOCK DETAILS TABLE ══ */}
         {view === "purchase" && (
           <div className="max-h-[660px] overflow-auto">
-            <table className="w-full min-w-[1140px] border-collapse text-[10.5px]">
-              <thead className="sticky top-0 z-10 bg-teal-900 text-[9.5px] font-black uppercase tracking-tight text-white">
-                <tr className="divide-x divide-teal-700/80 border-b border-teal-950">
-                  <th className="w-8 px-1.5 py-1.5 text-center">#</th>
-                  <th className="w-[126px] px-2 py-1.5 text-start leading-tight">
+            <table className="w-full min-w-[1140px] border-collapse text-[11.5px]">
+              <thead className="sticky top-0 z-10 bg-slate-100 text-[10px] font-black uppercase tracking-tight text-slate-700">
+                <tr className="divide-x divide-slate-200 border-b-2 border-slate-300">
+                  <th className="w-8 px-1.5 py-2 text-center">#</th>
+                  <th className="w-[126px] px-2 py-2 text-start leading-tight">
                     <span className="block">{t("PURCHASE NO.")}</span>
-                    <span className="block text-[8.5px] font-bold text-teal-200">{t("PURCHASE DATE")}</span>
+                    <span className="block text-[9.5px] font-bold text-slate-500">{t("PURCHASE DATE")}</span>
                   </th>
-                  <th className="w-[190px] px-2 py-1.5 text-start">{t("BUYER / SUPPLIER")}</th>
+                  <th className="w-[190px] px-2 py-2 text-start">{t("BUYER / SUPPLIER")}</th>
                   {showBranch && (
-                    <th className="w-[104px] px-1.5 py-1.5 text-start">
+                    <th className="w-[104px] px-1.5 py-2 text-start">
                       {isSuperAdmin ? t("MAIN / CITY BRANCH") : t("CITY BRANCH")}
                     </th>
                   )}
-                  <th className="w-14 px-1.5 py-1.5 text-center leading-tight">
+                  <th className="w-14 px-1.5 py-2 text-center leading-tight">
                     <span className="block">NC</span>
-                    <span className="block text-[8.5px] font-bold text-teal-200">{t("ENTRY NO.")}</span>
+                    <span className="block text-[9.5px] font-bold text-slate-500">{t("ENTRY NO.")}</span>
                   </th>
-                  <th className="w-[112px] px-2 py-1.5 text-start">{t("LOT (NAME & NO.)")}</th>
-                  <th className="w-[138px] px-2 py-1.5 text-start">{t("GOODS (BRAND · SIZE)")}</th>
-                  <th className="w-[76px] px-1.5 py-1.5 text-end">{t("QTY")}</th>
-                  <th className="w-[116px] px-2 py-1.5 text-end">{t("GROSS / NET (KG)")}</th>
-                  <th className="w-[126px] px-2 py-1.5 text-end">{t("LOADING (DATE · QTY · WT)")}</th>
-                  <th className="w-[104px] px-2 py-1.5 text-start">{t("DESTINATION")}</th>
-                  <th className="w-[130px] px-2 py-1.5 text-end">{t("REMAINING BALANCE (QTY · WT)")}</th>
-                  <th className="sticky end-0 w-12 bg-teal-900 px-1.5 py-1.5 text-center">{t("VIEW")}</th>
+                  <th className="w-[112px] px-2 py-2 text-start">{t("LOT (NAME & NO.)")}</th>
+                  <th className="w-[138px] px-2 py-2 text-start">{t("GOODS (BRAND · SIZE)")}</th>
+                  <th className="w-[76px] px-1.5 py-2 text-end">{t("QTY")}</th>
+                  <th className="w-[116px] px-2 py-2 text-end">{t("GROSS / NET (KG)")}</th>
+                  <th className="w-[126px] px-2 py-2 text-end">{t("LOADING (DATE · QTY · WT)")}</th>
+                  <th className="w-[104px] px-2 py-2 text-start">{t("DESTINATION")}</th>
+                  <th className="w-[130px] px-2 py-2 text-end">{t("REMAINING BALANCE (QTY · WT)")}</th>
+                  <th className="sticky end-0 w-12 bg-slate-100 px-1.5 py-2 text-center">{t("VIEW")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -815,52 +813,52 @@ export default function WarehouseStockRegisterPage() {
                   const topLotNo = p.entries[0]?.lotNo || DASH;
                   return (
                     <Fragment key={p.key}>
-                      <tr className="divide-x divide-slate-200 bg-white font-semibold transition hover:bg-teal-50/50">
+                      <tr className="divide-x divide-slate-200 border-t-2 border-slate-300 bg-white font-semibold transition hover:bg-teal-50/50">
                         {/* 1. # with Serial hover popup */}
-                        <td className="whitespace-nowrap px-1.5 py-1.5 text-center text-slate-500">
+                        <td className="whitespace-nowrap px-1.5 py-2 text-center text-slate-500">
                           <SerialTooltip purchase={p} rowIdx={idx + 1} t={t} />
                         </td>
 
                         {/* 2. Purchase No. / Date (compact) */}
-                        <td className="whitespace-nowrap px-2 py-1.5 text-black">
+                        <td className="whitespace-nowrap px-2 py-2 text-black">
                           <button type="button" onClick={() => setSerialPurchase(p)} className="group text-start leading-tight" title={t("DETAILS")}>
                             <span className="flex items-center gap-1">
-                              <span className={`grid h-4 min-w-4 place-items-center rounded px-1 text-[9px] font-black ${p.billType === "booking" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>
+                              <span className={`grid h-4 min-w-4 place-items-center rounded px-1 text-[10px] font-black ${p.billType === "booking" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>
                                 {p.billType === "booking" ? "B" : "L"}
                               </span>
                               <span className="font-mono text-[10px] font-black text-teal-900 underline decoration-dotted underline-offset-2 group-hover:text-teal-600" dir="ltr">
                                 {p.purchaseNo}
                               </span>
                             </span>
-                            <span className="mt-0.5 block ps-5 font-mono text-[9px] font-medium text-slate-500" dir="ltr">
+                            <span className="mt-0.5 block ps-5 font-mono text-[10px] font-medium text-slate-500" dir="ltr">
                               {p.purchaseDate || DASH}
                             </span>
                           </button>
                         </td>
 
                         {/* 3. Account (Buyer / Supplier) */}
-                        <td className="max-w-[200px] px-2 py-1.5 text-[9.5px] leading-snug">
+                        <td className="max-w-[200px] px-2 py-2 text-[10.5px] leading-snug">
                           <div className="flex flex-col gap-0.5" title={`B: ${p.buyerAccount.name} (${p.buyerAccount.number})\nS: ${p.supplierAccount.name} (${p.supplierAccount.number})`}>
                             <div className="truncate">
                               <span className="font-bold text-slate-400">B: </span>
                               <SavedText value={p.buyerAccount.name} lang={lang} kind="name" fallback={DASH} className="font-semibold text-slate-900" />
-                              {p.buyerAccount.number && <span className="font-mono text-[8.5px] text-slate-500" dir="ltr"> ({p.buyerAccount.number})</span>}
+                              {p.buyerAccount.number && <span className="font-mono text-[9.5px] text-slate-500" dir="ltr"> ({p.buyerAccount.number})</span>}
                             </div>
                             <div className="truncate">
                               <span className="font-bold text-slate-400">S: </span>
                               <SavedText value={p.supplierAccount.name} lang={lang} kind="name" fallback={DASH} className="font-semibold text-slate-800" />
-                              {p.supplierAccount.number && <span className="font-mono text-[8.5px] text-slate-500" dir="ltr"> ({p.supplierAccount.number})</span>}
+                              {p.supplierAccount.number && <span className="font-mono text-[9.5px] text-slate-500" dir="ltr"> ({p.supplierAccount.number})</span>}
                             </div>
                           </div>
                         </td>
 
                         {/* 4. Branch (Role-based) */}
                         {showBranch && (
-                          <td className="whitespace-nowrap px-1.5 py-1.5 font-mono text-[9.5px] leading-tight" dir="ltr">
+                          <td className="whitespace-nowrap px-1.5 py-2 font-mono text-[10.5px] leading-tight" dir="ltr">
                             {isSuperAdmin ? (
                               <div className="flex flex-col">
                                 <span className="font-black text-slate-900">{p.mainBranchCode || DASH}</span>
-                                <span className="text-[8.5px] text-slate-500">{p.cityBranchCode || DASH}</span>
+                                <span className="text-[9.5px] text-slate-500">{p.cityBranchCode || DASH}</span>
                               </div>
                             ) : (
                               <span className="font-black text-slate-900">{p.cityBranchCode || DASH}</span>
@@ -869,68 +867,68 @@ export default function WarehouseStockRegisterPage() {
                         )}
 
                         {/* 5. NC / Entry No. */}
-                        <td className="px-1.5 py-1.5 text-center font-mono text-[9.5px] text-slate-700">
+                        <td className="px-1.5 py-2 text-center font-mono text-[10.5px] text-slate-700">
                           <span className="inline-block rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-bold">
                             {p.entries.length}
                           </span>
                         </td>
 
                         {/* 6. Lot (Name & No.) */}
-                        <td className="max-w-[125px] px-2 py-1.5 text-[9.5px] leading-tight">
+                        <td className="max-w-[125px] px-2 py-2 text-[10.5px] leading-tight">
                           <div className="flex flex-col">
                             <span className="truncate font-mono font-bold text-slate-900" dir="ltr">{topLotName}</span>
                             {topLotNo !== DASH && topLotNo !== topLotName && (
-                              <span className="truncate font-mono text-[8.5px] text-slate-500" dir="ltr">{topLotNo}</span>
+                              <span className="truncate font-mono text-[9.5px] text-slate-500" dir="ltr">{topLotNo}</span>
                             )}
                           </div>
                         </td>
 
                         {/* 7. Goods (Brand · Size) */}
-                        <td className="max-w-[155px] px-2 py-1.5 text-[9.5px] leading-tight">
+                        <td className="max-w-[155px] px-2 py-2 text-[10.5px] leading-tight">
                           <div className="flex flex-col">
                             <span className="truncate font-black text-slate-900">{p.goodsNames.join(", ") || DASH}</span>
-                            <span className="truncate text-[8.5px] text-slate-500">
+                            <span className="truncate text-[9.5px] text-slate-500">
                               {[p.entries[0]?.brand, p.entries[0]?.size].filter((v) => v && v !== DASH).join(" · ") || DASH}
                             </span>
                           </div>
                         </td>
 
                         {/* 8. Qty (Qty / Unit) */}
-                        <td className="whitespace-nowrap px-1.5 py-1.5 text-end font-mono tabular-nums leading-tight">
-                          <span className="block text-[10.5px] font-black text-slate-950" dir="ltr">{billQty(p, "qty")}</span>
+                        <td className="whitespace-nowrap px-1.5 py-2 text-end font-mono tabular-nums leading-tight">
+                          <span className="block text-[11.5px] font-black text-slate-950" dir="ltr">{billQty(p, "qty")}</span>
                         </td>
 
                         {/* 9. Gross / Net (KG) */}
-                        <td className="whitespace-nowrap px-2 py-1.5 text-end font-mono text-[9.5px] tabular-nums leading-tight" dir="ltr">
+                        <td className="whitespace-nowrap px-2 py-2 text-end font-mono text-[10.5px] tabular-nums leading-tight" dir="ltr">
                           <div className="flex items-center justify-end gap-1 font-bold text-slate-900">
-                            <span className="text-[8.5px] font-black text-slate-400">G:</span>
+                            <span className="text-[9.5px] font-black text-slate-400">G:</span>
                             <span>{fmt(p.gross)}</span>
                           </div>
-                          <div className="flex items-center justify-end gap-1 text-[9px] text-slate-600">
-                            <span className="text-[8.5px] font-bold text-slate-400">N:</span>
+                          <div className="flex items-center justify-end gap-1 text-[10px] text-slate-600">
+                            <span className="text-[9.5px] font-bold text-slate-400">N:</span>
                             <span>{fmt(p.net)}</span>
                           </div>
                         </td>
 
                         {/* 10. Loading (Date · Qty · Wt) */}
-                        <td className="whitespace-nowrap px-2 py-1.5 text-end font-mono text-[9.5px] tabular-nums leading-tight" dir="ltr">
+                        <td className="whitespace-nowrap px-2 py-2 text-end font-mono text-[10.5px] tabular-nums leading-tight" dir="ltr">
                           <div className="flex flex-col items-end">
                             <span className="font-bold text-slate-900">{p.loadingDate || DASH} · {billQty(p, "loadedQty")}</span>
-                            <span className="text-[8.5px] text-slate-500">G: {fmt(p.loadedGross)} | N: {fmt(p.loadedNet)}</span>
+                            <span className="text-[9.5px] text-slate-500">G: {fmt(p.loadedGross)} | N: {fmt(p.loadedNet)}</span>
                           </div>
                         </td>
 
                         {/* 11. Destination */}
-                        <td className="max-w-[112px] truncate px-2 py-1.5 text-[9.5px] text-slate-800">
+                        <td className="max-w-[112px] truncate px-2 py-2 text-[10.5px] text-slate-800">
                           {p.entries[0]?.destination || DASH}
                         </td>
 
                         {/* 12. Remaining Balance (Qty · Wt) */}
-                        <td className="whitespace-nowrap px-2 py-1.5 text-end font-mono text-[9.5px] tabular-nums leading-tight">
-                          <span className={`inline-block rounded px-1.5 py-0.5 text-[9.5px] font-black ${p.remaining > 0 ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`} dir="ltr">
+                        <td className="whitespace-nowrap px-2 py-2 text-end font-mono text-[10.5px] tabular-nums leading-tight">
+                          <span className={`inline-block rounded px-1.5 py-0.5 text-[10.5px] font-black ${p.remaining > 0 ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`} dir="ltr">
                             {billQty(p, "remaining")}
                           </span>
-                          <span className="mt-0.5 block text-[8.5px] text-slate-500" dir="ltr">
+                          <span className="mt-0.5 block text-[9.5px] text-slate-500" dir="ltr">
                             G: {fmt(p.remainingGross)} | N: {fmt(p.remainingNet)}
                           </span>
                         </td>
@@ -947,18 +945,18 @@ export default function WarehouseStockRegisterPage() {
                           const subLotName = e.lotName || e.lot || DASH;
                           const subLotNo = e.lotNo || DASH;
                           return (
-                            <tr key={e.id} className="divide-x divide-slate-200 bg-slate-50/70 text-[9.5px]">
+                            <tr key={e.id} className="divide-x divide-slate-200 bg-slate-50/70 text-[10.5px]">
                               <td className="px-1.5 py-1 text-center font-mono text-slate-500">{`${idx + 1}.${k + 1}`}</td>
                               <td className="whitespace-nowrap px-2 py-1 text-slate-500 leading-tight" dir="ltr">
                                 <span className="font-mono text-slate-700">{p.purchaseNo}</span>
-                                <span className="block font-mono text-[8.5px] text-slate-400">{p.purchaseDate || DASH}</span>
+                                <span className="block font-mono text-[9.5px] text-slate-400">{p.purchaseDate || DASH}</span>
                               </td>
-                              <td className="max-w-[200px] px-2 py-1 text-[9px] text-slate-500 leading-tight">
+                              <td className="max-w-[200px] px-2 py-1 text-[10px] text-slate-500 leading-tight">
                                 <div className="truncate"><SavedText value={p.buyerAccount.name} lang={lang} kind="name" fallback={DASH} /></div>
                                 <div className="truncate"><SavedText value={p.supplierAccount.name} lang={lang} kind="name" fallback={DASH} /></div>
                               </td>
                               {showBranch && (
-                                <td className="whitespace-nowrap px-1.5 py-1 font-mono text-[9px] text-slate-500" dir="ltr">
+                                <td className="whitespace-nowrap px-1.5 py-1 font-mono text-[10px] text-slate-500" dir="ltr">
                                   {isSuperAdmin ? (
                                     <div>{p.mainBranchCode} / {p.cityBranchCode}</div>
                                   ) : (
@@ -967,34 +965,34 @@ export default function WarehouseStockRegisterPage() {
                                 </td>
                               )}
                               <td className="whitespace-nowrap px-1.5 py-1 text-center font-mono font-bold text-slate-700">{e.entryNo}</td>
-                              <td className="px-2 py-1 text-[9.5px] leading-tight">
+                              <td className="px-2 py-1 text-[10.5px] leading-tight">
                                 <div className="font-mono font-bold text-slate-800" dir="ltr">{subLotName}</div>
                                 {subLotNo !== DASH && subLotNo !== subLotName && (
-                                  <div className="font-mono text-[8.5px] text-slate-400" dir="ltr">{subLotNo}</div>
+                                  <div className="font-mono text-[9.5px] text-slate-400" dir="ltr">{subLotNo}</div>
                                 )}
                               </td>
                               <td className="px-2 py-1 text-slate-900 leading-tight">
                                 <div className="font-semibold">{e.goodsName}</div>
-                                <div className="text-[8.5px] text-slate-500">{[e.brand, e.size].filter((v) => v && v !== DASH).join(" · ") || DASH}</div>
+                                <div className="text-[9.5px] text-slate-500">{[e.brand, e.size].filter((v) => v && v !== DASH).join(" · ") || DASH}</div>
                               </td>
                               <td className="whitespace-nowrap px-1.5 py-1 text-end font-mono tabular-nums text-black leading-tight">
                                 <span className="font-bold" dir="ltr">{fmt(e.qty)}</span>
-                                <span className="block text-[8.5px] uppercase text-slate-500">{uLabel(e.unit)}</span>
+                                <span className="block text-[9.5px] uppercase text-slate-500">{uLabel(e.unit)}</span>
                               </td>
-                              <td className="whitespace-nowrap px-2 py-1 text-end font-mono text-[9px] tabular-nums leading-tight" dir="ltr">
+                              <td className="whitespace-nowrap px-2 py-1 text-end font-mono text-[10px] tabular-nums leading-tight" dir="ltr">
                                 <div>G: {fmt(e.gross)}</div>
                                 <div className="text-slate-500">N: {fmt(e.net)}</div>
                               </td>
-                              <td className="whitespace-nowrap px-2 py-1 text-end font-mono text-[9px] tabular-nums leading-tight" dir="ltr">
+                              <td className="whitespace-nowrap px-2 py-1 text-end font-mono text-[10px] tabular-nums leading-tight" dir="ltr">
                                 <div>{e.loadingDate || DASH} · {fmt(e.loadedQty)}</div>
                                 <div className="text-slate-500">G: {fmt(e.loadedGross)} | N: {fmt(e.loadedNet)}</div>
                               </td>
                               <td className="max-w-[112px] truncate px-2 py-1 text-slate-700">{e.destination}</td>
                               <td className="whitespace-nowrap px-2 py-1 text-end font-mono tabular-nums leading-tight">
-                                <span className={`inline-block rounded px-1 py-0.5 text-[9px] font-bold ${e.remaining > 0 ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`} dir="ltr">
+                                <span className={`inline-block rounded px-1 py-0.5 text-[10px] font-bold ${e.remaining > 0 ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`} dir="ltr">
                                   {fmt(e.remaining)} {uLabel(e.unit)}
                                 </span>
-                                <span className="block text-[8.5px] text-slate-400" dir="ltr">G: {fmt(e.remainingGross)} | N: {fmt(e.remainingNet)}</span>
+                                <span className="block text-[9.5px] text-slate-400" dir="ltr">G: {fmt(e.remainingGross)} | N: {fmt(e.remainingNet)}</span>
                               </td>
                               <td className="sticky end-0 whitespace-nowrap bg-slate-50 px-1.5 py-0.5 text-center">
                                 <RowMenu t={t} rtl={isRtl} reference={`${p.purchaseNo} · ${e.entryNo}`} actions={entryActions(`${billHref(p)}#bill-details`)} />
@@ -1006,42 +1004,42 @@ export default function WarehouseStockRegisterPage() {
                       {/* MOVEMENTS ROWS */}
                       {p.movements.length > 0 && (
                         <tr className="bg-teal-50/70">
-                          <td colSpan={totalCols} className="px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider text-teal-900">
+                          <td colSpan={totalCols} className="px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wider text-teal-900">
                             {t("LOADING & STOCK TRANSFER ENTRIES")}
                           </td>
                         </tr>
                       )}
                       {p.movements.map((m) => {
                         const href = movementHref(m);
-                        return <tr key={m.id} className="divide-x divide-slate-200 bg-teal-50/25 text-[9.5px]">
+                        return <tr key={m.id} className="divide-x divide-slate-200 bg-teal-50/25 text-[10.5px]">
                           <td className="px-1.5 py-1 text-center">
-                            <span className={`rounded px-1 py-0.5 text-[8.5px] font-black uppercase whitespace-nowrap ${m.kind === "loading" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>
+                            <span className={`rounded px-1 py-0.5 text-[9.5px] font-black uppercase whitespace-nowrap ${m.kind === "loading" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>
                               {m.kind === "loading" ? t("LOADING") : t("TRANSFER")}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-2 py-1 text-slate-500 leading-tight" dir="ltr">
                             <span className="font-mono text-slate-700">{p.purchaseNo}</span>
-                            <span className="block font-mono text-[8.5px] text-slate-400">{p.purchaseDate || DASH}</span>
+                            <span className="block font-mono text-[9.5px] text-slate-400">{p.purchaseDate || DASH}</span>
                           </td>
-                          <td className="max-w-[200px] truncate px-2 py-1 text-[9px] text-slate-500">
+                          <td className="max-w-[200px] truncate px-2 py-1 text-[10px] text-slate-500">
                             <SavedText value={p.buyerAccount.name} lang={lang} kind="name" fallback={DASH} />
                           </td>
                           {showBranch && (
-                            <td className="whitespace-nowrap px-1.5 py-1 font-mono text-[9px] text-slate-500" dir="ltr">
+                            <td className="whitespace-nowrap px-1.5 py-1 font-mono text-[10px] text-slate-500" dir="ltr">
                               {p.mainBranchCode} / {p.cityBranchCode}
                             </td>
                           )}
                           <td className="whitespace-nowrap px-1.5 py-1 text-center font-mono font-semibold text-black">{m.refNo}</td>
-                          <td className="px-2 py-1 font-mono text-[9px] text-slate-700" dir="ltr">{m.lot || DASH}</td>
+                          <td className="px-2 py-1 font-mono text-[10px] text-slate-700" dir="ltr">{m.lot || DASH}</td>
                           <td className="px-2 py-1 font-medium text-slate-900">{m.goodsName}</td>
                           <td className="whitespace-nowrap px-1.5 py-1 text-end font-mono tabular-nums text-black" dir="ltr">{fmt(m.qty)} {uLabel(m.unit)}</td>
-                          <td className="px-2 py-1 text-end font-mono text-[9px] tabular-nums" dir="ltr">G: {fmt(m.gross)} | N: {fmt(m.net)}</td>
-                          <td className="px-2 py-1 text-end font-mono text-[9px]" dir="ltr">{m.date || DASH}</td>
+                          <td className="px-2 py-1 text-end font-mono text-[10px] tabular-nums" dir="ltr">G: {fmt(m.gross)} | N: {fmt(m.net)}</td>
+                          <td className="px-2 py-1 text-end font-mono text-[10px]" dir="ltr">{m.date || DASH}</td>
                           <td className="px-2 py-1 text-slate-800">
                             <span className="font-semibold">{t(CATEGORY_LABEL[m.category])}</span>
                             {m.destination !== DASH && <span className="text-slate-600"> · {m.destination}</span>}
                           </td>
-                          <td className="px-2 py-1 text-end text-[9.5px] font-bold uppercase text-slate-600">{statusLabel(m.status)}</td>
+                          <td className="px-2 py-1 text-end text-[10.5px] font-bold uppercase text-slate-600">{statusLabel(m.status)}</td>
                           <td className="sticky end-0 whitespace-nowrap bg-teal-50 px-1.5 py-0.5 text-center">
                             {href ? <RowMenu t={t} rtl={isRtl} reference={m.refNo} actions={entryActions(href)} /> : DASH}
                           </td>
@@ -1058,24 +1056,24 @@ export default function WarehouseStockRegisterPage() {
         {/* ══ DESTINATION & RE-EXPORT VIEW ══ */}
         {view !== "purchase" && (
           <div className="max-h-[660px] overflow-auto">
-            <table className="w-full min-w-[1220px] border-collapse text-[10.5px]">
-              <thead className="sticky top-0 z-10 bg-teal-900 text-[9.5px] font-black uppercase text-white">
-                <tr className="divide-x divide-teal-700/80 border-b border-teal-950">
-                  <th className="px-2 py-1.5 text-start">#</th>
-                  <th className="px-2 py-1.5 text-start">{t("DESTINATION")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("PURCHASE NO.")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("PURCHASE DATE")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("ENTRY NO.")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("DATE")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("GOODS NAME")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("BRAND")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("SIZE")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("LOT NAME")}</th>
-                  <th className="px-2 py-1.5 text-end">{t("QTY")}</th>
-                  <th className="px-2 py-1.5 text-end">{t("GROSS WT (KG)")}</th>
-                  <th className="px-2 py-1.5 text-end">{t("NET WT (KG)")}</th>
-                  <th className="px-2 py-1.5 text-start">{t("STATUS")}</th>
-                  <th className="sticky end-0 w-12 bg-teal-900 px-1.5 py-1.5 text-center">{t("VIEW")}</th>
+            <table className="w-full min-w-[1220px] border-collapse text-[11.5px]">
+              <thead className="sticky top-0 z-10 bg-slate-100 text-[10px] font-black uppercase text-slate-700">
+                <tr className="divide-x divide-slate-200 border-b-2 border-slate-300">
+                  <th className="px-2 py-2 text-start">#</th>
+                  <th className="px-2 py-2 text-start">{t("DESTINATION")}</th>
+                  <th className="px-2 py-2 text-start">{t("PURCHASE NO.")}</th>
+                  <th className="px-2 py-2 text-start">{t("PURCHASE DATE")}</th>
+                  <th className="px-2 py-2 text-start">{t("ENTRY NO.")}</th>
+                  <th className="px-2 py-2 text-start">{t("DATE")}</th>
+                  <th className="px-2 py-2 text-start">{t("GOODS NAME")}</th>
+                  <th className="px-2 py-2 text-start">{t("BRAND")}</th>
+                  <th className="px-2 py-2 text-start">{t("SIZE")}</th>
+                  <th className="px-2 py-2 text-start">{t("LOT NAME")}</th>
+                  <th className="px-2 py-2 text-end">{t("QTY")}</th>
+                  <th className="px-2 py-2 text-end">{t("GROSS WT (KG)")}</th>
+                  <th className="px-2 py-2 text-end">{t("NET WT (KG)")}</th>
+                  <th className="px-2 py-2 text-start">{t("STATUS")}</th>
+                  <th className="sticky end-0 w-12 bg-slate-100 px-1.5 py-2 text-center">{t("VIEW")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -1124,7 +1122,7 @@ export default function WarehouseStockRegisterPage() {
                           return <tr key={r.id} className="divide-x divide-slate-200">
                             <td className="px-2 py-1 text-slate-500">{`${idx + 1}.${k + 1}`}</td>
                             <td className="px-2 py-1">
-                              <span className={`rounded px-1 text-[9px] font-black uppercase whitespace-nowrap ${r.kind === "loading" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>
+                              <span className={`rounded px-1 text-[10px] font-black uppercase whitespace-nowrap ${r.kind === "loading" ? "bg-amber-100 text-amber-800" : "bg-violet-100 text-violet-800"}`}>
                                 {r.kind === "loading" ? t("LOADING") : t("TRANSFER")}
                               </span>
                             </td>
