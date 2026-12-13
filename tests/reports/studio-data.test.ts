@@ -33,3 +33,25 @@ describe("Invoice Template Studio data", () => {
     expect(html).not.toContain("Printing connects to the ERP later");
   });
 });
+
+describe("Booking receiving details and saved reports", () => {
+  const form = {
+    loadingCountry: "Vietnam", loadingPort: "Cat Lai Port", loadingDate: "2026-11-01",
+    receivedCountry: "Pakistan", receivedPort: "Karachi Port", receivedDate: "2026-11-20",
+    quantityReport: "Checked", loadingReport: "Loaded and sealed", remarks: "Final note",
+  };
+  const build = (extra: Record<string, unknown>) => toStudioData(purchaseOrderToTradeInput(
+    { ...rec, form_data: { ...rec.form_data, form: { ...form, ...extra } } },
+    { docType: "contract", lang: "en", branding: {} as never }
+  ));
+
+  it("carries the receiving side and each saved report to the contract", () => {
+    const d = build({});
+    expect(d).toMatchObject({ txn: "purchase", recvCountry: "Pakistan", receiveDate: "2026-11-20", loadTo: "Karachi Port" });
+    expect(d.reports).toEqual({ loading: "Loaded and sealed", quantity: "Checked", payment: "", final: "Final note" });
+  });
+
+  it("prints no remarks when the booking turned them off", () => {
+    expect(build({ showRemarksOnA4: false }).reports).toBeNull();
+  });
+});
