@@ -32,7 +32,8 @@ export async function GET(request: NextRequest) {
           p.full_name,
           p.default_company_id,
           ura.role,
-          ura.country_id,
+          -- a branch login often carries only its branch: take the country from the branch
+          coalesce(ura.country_id, cib.country_id, cb.country_id) as country_id,
           ura.country_branch_id,
           ura.city_branch_id,
           coalesce(ura.operational_domain, 'business') as operational_domain,
@@ -45,9 +46,9 @@ export async function GET(request: NextRequest) {
           on ura.user_id = p.id 
          and ura.is_active = true 
          and ura.deleted_at is null
-        left join public.countries co on co.id = ura.country_id and co.deleted_at is null
         left join public.country_branches cb on cb.id = ura.country_branch_id and cb.deleted_at is null
         left join public.city_branches cib on cib.id = ura.city_branch_id and cib.deleted_at is null
+        left join public.countries co on co.id = coalesce(ura.country_id, cib.country_id, cb.country_id) and co.deleted_at is null
         where p.deleted_at is null
           -- an assignment pointing at a deleted branch is not a live assignee
           and (ura.country_branch_id is null or cb.id is not null)

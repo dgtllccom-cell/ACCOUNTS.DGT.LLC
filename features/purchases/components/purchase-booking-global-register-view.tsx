@@ -80,7 +80,7 @@ export function PurchaseBookingGlobalRegisterView({
 
   // Form mode vs Register mode
   const [isFormMode, setIsFormMode] = useState<boolean>(() => modeParam === "new" || Boolean(idParam));
-  const [wizardActiveTab, setWizardActiveTab] = useState<string>("booking");
+  const [, setWizardActiveTab] = useState<string>("booking");
   const [loadedOrderNo, setLoadedOrderNo] = useState<string>(purchaseOrderNoParam || "");
 
   useEffect(() => {
@@ -610,7 +610,6 @@ export function PurchaseBookingGlobalRegisterView({
 
   // If in Form Mode (e.g. creating/editing an order)
   if (isFormMode) {
-    const isStep4Or5 = wizardActiveTab === "reports_tab" || wizardActiveTab === "report";
     const displayOrderRef = loadedOrderNo || purchaseOrderNoParam || idParam;
     const handleBackToRegister = () => {
       setIsFormMode(false);
@@ -624,10 +623,10 @@ export function PurchaseBookingGlobalRegisterView({
         <div
           data-testid="pbk-unified-top-bar"
           // The page draws its own complete top bar, so the generic "← Back" page-actions strip above it is not shown.
-          data-page-chrome={isStep4Or5 ? undefined : "true"}
+          data-page-chrome="true"
           className={cn(
             "relative z-30 flex-col gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95",
-            isStep4Or5 ? "hidden" : "flex",
+            "flex",
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

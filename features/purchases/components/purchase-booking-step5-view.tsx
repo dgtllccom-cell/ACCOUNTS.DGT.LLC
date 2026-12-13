@@ -37,6 +37,7 @@ import {
   StepGoodsDetailsTable,
   StepSummaryCardsGrid,
   StepTopStrip,
+  useStepTopBarSlot,
   type StepExtendedMeta,
 } from "@/features/purchases/components/purchase-booking-step-shared";
 
@@ -108,6 +109,7 @@ export function PurchaseBookingStep5View({
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const [viewOpen, setViewOpen] = useState(false);
   const [branding, setBranding] = useState<ContractBranding | null>(null);
+  const topBarSlot = useStepTopBarSlot();
 
   useEffect(() => {
     let alive = true;
@@ -169,13 +171,28 @@ export function PurchaseBookingStep5View({
         onPrint={handlePrintContract}
         onPdf={() => setViewOpen(true)}
         onSwitchStep={onSwitchStep}
+        actions={
+          <>
+            <button type="button" onClick={onBackToEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              <ArrowLeft className={cn("h-3.5 w-3.5", isRtl && "rotate-180")} /> {t(lang, "pbrep.back_to_edit", "Back to Edit")}
+            </button>
+            <button type="button" data-testid="step5-top-verify" onClick={() => onConfirmVerify()} disabled={saving} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0d3b66] px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0a2f52] disabled:opacity-50">
+              <CheckCircle2 className="h-3.5 w-3.5" /> {t(lang, "pbrep.confirm_and_verify", "Confirm & Verify")}
+            </button>
+            <button type="button" data-testid="step5-top-transfer" onClick={() => onTransfer()} disabled={saving || isTransferred}
+              className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white shadow-sm transition disabled:cursor-not-allowed", isTransferred ? "bg-emerald-700/80 opacity-80" : "bg-emerald-600 hover:bg-emerald-700")}>
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+              {isTransferred ? t(lang, "pbrep.transferred_and_posted", "Transferred & Posted") : t(lang, "pbrep.transfer_and_post", "Transfer & Post")}
+            </button>
+          </>
+        }
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
         {/* Left Sidebar */}
         <aside className="w-full shrink-0 space-y-3 lg:w-[255px]">
-          {/* ACTIONS */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          {/* ACTIONS — only when the page has no unified top bar (the buttons live up there otherwise) */}
+          <section className={cn(topBarSlot && "hidden", "rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900")}>
             <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
               <Star className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
               <span>{t(lang, "purchase.actions_short", "ACTIONS")}</span>
