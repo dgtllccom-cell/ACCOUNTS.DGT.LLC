@@ -279,7 +279,7 @@ export function NewAccountWithEntryMethods({
             targetModule="account_master"
             domain="business"
             lang={activeLang}
-            title="New Account Setup"
+            title={s.t("new_account", "New Account")}
             skipGate={!!currentAccountId || initialMode === "form"}
             onScanClick={() => setView("bulk")}
           >

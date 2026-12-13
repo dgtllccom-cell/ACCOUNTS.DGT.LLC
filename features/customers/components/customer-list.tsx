@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useTopBarSlots } from "@/components/layout/use-top-bar-slots";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Route } from "next";
 import {
@@ -52,6 +54,11 @@ import { UniversalReportModal } from "@/components/ui/universal-report-modal";
 import { cn } from "@/lib/utils";
 import { Th } from "@/components/ui/translated-th";
 import { formatErpDate, toIso } from "@/lib/datetime/erp-date";
+
+/** Render into the ERP top bar when its slot exists; otherwise in place (tests, pages without the bar). */
+function InTopBar({ slot, children }: { slot: HTMLElement | null; children: ReactNode }) {
+  return slot ? createPortal(children, slot) : <>{children}</>;
+}
 
 type CustomerRow = {
   id: string;
@@ -207,6 +214,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
   const [loading, setLoading] = useState(true);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const topBar = useTopBarSlots();
 
   type SessionInfo = {
     user?: { fullName?: string | null };
@@ -587,23 +595,25 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
 
   return (
     <div className="-m-3 sm:-m-4 lg:-m-6 p-3 sm:p-4 lg:p-6 bg-[#f4f7fb] dark:bg-slate-950 min-h-[calc(100vh-64px)] space-y-4" dir={isRtl ? "rtl" : "ltr"}>
-      {/* ================= BREADCRUMB & TOP HEADER ACTION BUTTONS (Matching Image 2) ================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative">
-        {/* Left: Breadcrumbs */}
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-          <span className="hover:text-blue-600 cursor-pointer" onClick={() => router.push("/dashboard" as Route)}>
-            {t(lang, "common.home", "Home")}
-          </span>
-          <span className="text-slate-400">›</span>
-          <span className="hover:text-blue-600 cursor-pointer">
-            {t(lang, "cl.breadcrumb_sales_crm", "Sales & CRM")}
-          </span>
-          <span className="text-slate-400">›</span>
-          <span className="font-bold text-slate-800 dark:text-slate-200">
-            {getLabel("customersTitle", lang) || "Customer Management"}
-          </span>
-        </div>
+      {/* ================= ONE TOP BAR: Back · title · page buttons (portaled into the ERP top bar) ================= */}
+      <div className={topBar.actions ? "contents" : "flex flex-wrap items-center justify-between gap-3 relative"}>
+        <InTopBar slot={topBar.title}>
+          <div className="flex min-w-0 items-center gap-2" data-testid="customers-top-title">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#8b5cf6] text-white">
+              <Users className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 leading-tight">
+              <h1 className="truncate text-sm font-black tracking-tight text-slate-900 dark:text-white">
+                {getLabel("customersTitle", lang) || "Customer Management"}
+              </h1>
+              <p className="hidden truncate text-[11px] font-medium text-slate-400 xl:block">
+                {t(lang, "cl.subtitle", "Manage and track your customers, from inquiry to close.")}
+              </p>
+            </div>
+          </div>
+        </InTopBar>
 
+        <InTopBar slot={topBar.actions}>
         {/* Right: 4 Header Action Dropdown Menus */}
         <div className="flex flex-wrap items-center gap-2 relative">
           {/* Button 1: Search & Filters */}
@@ -618,7 +628,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                 setShowAddCustomerMenu(false);
               }}
               className={cn(
-                "h-9 px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-2 transition-all shadow-2xs cursor-pointer",
+                "h-8 px-3.5 rounded-lg border text-xs font-bold inline-flex items-center gap-2 transition-all shadow-2xs cursor-pointer",
                 showSearchFiltersPopover
                   ? "border-blue-600 bg-blue-50/70 text-blue-700 ring-2 ring-blue-500/20"
                   : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -835,7 +845,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                 setShowDraftsMenu(false);
                 setShowAddCustomerMenu(false);
               }}
-              className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-2xs cursor-pointer"
+              className="h-8 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-2xs cursor-pointer"
             >
               <FileText className="h-3.5 w-3.5 text-blue-600" />
               <span>{getLabel("allReports", lang)}</span>
@@ -942,7 +952,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                 setShowReportsMenu(false);
                 setShowAddCustomerMenu(false);
               }}
-              className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-2xs cursor-pointer"
+              className="h-8 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-2xs cursor-pointer"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-blue-600" />
               <span>{getLabel("drafts", lang)}</span>
@@ -1049,7 +1059,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                 setShowReportsMenu(false);
                 setShowDraftsMenu(false);
               }}
-              className="h-9 px-4 rounded-xl bg-[#1d63ed] hover:bg-[#1a55cd] text-white text-xs font-bold inline-flex items-center gap-2 transition-all shadow-xs cursor-pointer"
+              className="h-8 px-4 rounded-lg bg-[#1d63ed] hover:bg-[#1a55cd] text-white text-xs font-bold inline-flex items-center gap-2 transition-all shadow-xs cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>{getLabel("addCustomerBtn", lang)}</span>
@@ -1164,21 +1174,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
             )}
           </div>
         </div>
-      </div>
-
-      {/* ================= TITLE AREA ================= */}
-      <div className="flex items-center gap-3.5 pt-1">
-        <div className="h-12 w-12 rounded-2xl bg-[#8b5cf6] flex items-center justify-center text-white shadow-md shadow-purple-500/20 shrink-0">
-          <Users className="h-6 w-6" />
-        </div>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-            {getLabel("customersTitle", lang) || "Customer Management"}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
-            {t(lang, "cl.subtitle", "Manage and track your customers, from inquiry to close.")}
-          </p>
-        </div>
+        </InTopBar>
       </div>
 
       {/* ================= 3 KPI SUMMARY CARDS (Matching Image 2) ================= */}
@@ -1714,7 +1710,16 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
               ) : (
                 <tr>
                   <td colSpan={12} className="px-6 py-12 text-center text-slate-400 font-medium italic">
-                    {t(lang, "cl.no_matching_leads", "No matching customer leads found.")}
+                    {error ? (
+                      <span className="flex flex-col items-center gap-2 not-italic text-rose-700">
+                        {t(lang, "cusm.cm_failed_load_customers", "Failed to load customers")}
+                        <button type="button" onClick={() => void loadCustomers()} className="h-8 rounded-lg border border-rose-300 bg-white px-3 text-xs font-bold text-rose-700 hover:bg-rose-50">
+                          {t(lang, "go.go_retry_loading", "Retry Loading")}
+                        </button>
+                      </span>
+                    ) : (
+                      t(lang, "cl.no_matching_leads", "No matching customer leads found.")
+                    )}
                   </td>
                 </tr>
               )}
