@@ -1,5 +1,6 @@
 "use client";
 
+import { autoLocalizeName } from "@/lib/i18n/transliteration";
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Package, X, Layers, Info } from "lucide-react";
@@ -58,7 +59,7 @@ export function GoodsPopoverCell({
   const gt = (key: string, fallback: string) => t(lang, ("gpc." + key) as never, fallback);
 
   // Normalize goods list into individual item entries
-  const goodsList: GoodItemSummary[] = useMemo(() => {
+  const savedGoods: GoodItemSummary[] = useMemo(() => {
     if (Array.isArray(goods) && goods.length > 0) {
       return goods;
     }
@@ -75,6 +76,12 @@ export function GoodsPopoverCell({
     }
     return [];
   }, [goods, fallbackName]);
+
+  // Goods names follow the viewer's language; the saved values are not changed.
+  const goodsList: GoodItemSummary[] = useMemo(() => {
+    const show = (value: any) => (value ? autoLocalizeName(String(value), lang).text : value);
+    return savedGoods.map((g: any) => ({ ...g, goodsName: show(g.goodsName), productName: show(g.productName), name: show(g.name) }));
+  }, [savedGoods, lang]);
 
   const updatePosition = useCallback(() => {
     if (!triggerRef.current) return;
