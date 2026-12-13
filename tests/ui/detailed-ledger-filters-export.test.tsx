@@ -60,3 +60,37 @@ describe("Detailed Ledger: Debit only / Credit only filter + Excel export", () =
     expect(document.body.textContent).not.toMatch(/lgdet\./);
   });
 });
+
+describe("Detailed Ledger: compact posting metadata", () => {
+  it("shows only the linked bill number, real goods data and codes; opens disclosure details on click", async () => {
+    const { getLedgerStatement } = await import("@/features/reports/ledger-report/ledger-report-api");
+    const defaultStatement = await getLedgerStatement({ ledgerId: "L1", fromDate: "2026-01-01", toDate: "2026-12-12" });
+    vi.mocked(getLedgerStatement).mockResolvedValue({
+      ...defaultStatement,
+      lines: [{
+        ...defaultStatement.lines[1]!,
+        referenceNo: "LP-ROZ-LP-JRN-1234", createdByCode: "OP-43", createdByName: "Test Finance User",
+        branchCode: "BR-12", branchName: "Test Branch", entrySerialNo: "ROZ-22",
+        branchSerialNo: "BR-52", countrySerialNo: "CO-53", superAdminSerialNo: "GL-54",
+        bill: { kind: "local_purchase", number: "LP-JRN-1234", goods: "Synthetic Goods", quantity: 2100,
+          unit: "Cartons", grossKg: 21525, netKg: 21000, purchaseCurrency: "AED", purchaseAmount: 357000 },
+      }],
+    });
+    render(<UnifiedDetailedLedgerView />);
+    expect(await screen.findByText("LP-JRN-1234", {}, WAIT)).toBeTruthy();
+    expect(getLedgerStatement).toHaveBeenLastCalledWith(expect.objectContaining({ includeBillDetails: true }));
+    expect(screen.queryByText("LP-ROZ-LP-JRN-1234")).toBeNull();
+    expect(screen.getByText("B / LP")).toBeTruthy();
+    expect(screen.getByText("2,100 Cartons")).toBeTruthy();
+    expect(screen.getByText("21,525 kg")).toBeTruthy();
+    expect(screen.getByText("21,000 kg")).toBeTruthy();
+    expect(screen.getByText("357,000.00 AED")).toBeTruthy();
+    expect(screen.queryByText("Test Finance User")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "OP-43" }));
+    expect(await screen.findByText("Test Finance User")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "ROZ-22" }));
+    expect(await screen.findByText("GL-54")).toBeTruthy();
+    expect(screen.getByText("CO-53")).toBeTruthy();
+    expect(screen.getByText("BR-52")).toBeTruthy();
+  });
+});

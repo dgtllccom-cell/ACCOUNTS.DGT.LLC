@@ -5,6 +5,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { HoverCellsArea } from "@/components/ui/hover-cells-area";
 import { buildLedgerStatementPrintHtml, type LedgerPrintData, type LedgerPrintOrientation } from "@/lib/reports/ledger-statement-print";
@@ -43,6 +44,7 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { translateValue } from "@/lib/i18n/table-values";
 import { rtlLanguages } from "@/lib/i18n/languages";
+import type { LedgerBillKind } from "@/lib/reports/detailed-ledger-source";
 
 type SessionInfo = {
   user: { id: string; email: string | null; fullName: string | null };
@@ -55,12 +57,66 @@ function fmt(n: number) {
     : "0.00";
 }
 
+const BILL_TYPES: Record<LedgerBillKind, [string, string]> = {
+  local_purchase: ["B / LP", "Local Purchase"],
+  purchase_booking: ["B / PB", "Purchase Booking"],
+  local_sales: ["B / LS", "Local Sales"],
+  sales_booking: ["B / SB", "Sales Booking"],
+};
+
+const statementSerial = (line: LedgerStatementLine) => line.entrySerialNo || line.branchSerialNo;
+const statementReference = (line: LedgerStatementLine) => line.bill?.number || line.referenceNo;
+
+function LedgerCodeDetails({ code, details }: { code: string | null | undefined; details: [string, string | null | undefined][] }) {
+  const present = details.filter(([, value]) => value);
+  if (!present.length) return <bdi dir="ltr">{code || "—"}</bdi>;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="rounded px-1 font-mono underline decoration-dotted underline-offset-2 focus-visible:ring-2 focus-visible:ring-blue-500"
+          aria-label={code || present[0][0]}>
+          <bdi dir="ltr">{code || "—"}</bdi>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-max max-w-[90vw] p-3 text-xs">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+          {present.map(([label, value]) => (
+            <React.Fragment key={label}>
+              <dt className="text-slate-500">{label}</dt>
+              <dd className="m-0 font-semibold"><bdi>{value}</bdi></dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function UnifiedDetailedLedgerView() {
   const router = useRouter();
   const lang = useActiveLanguage();
   const tr = (label: string) => translateHeader(lang, label);
   const tv = (value: string | null | undefined) => translateValue(lang, value);
   const isRtl = rtlLanguages.includes(lang);
+
+  const entryType = (line: LedgerStatementLine) => line.bill ? BILL_TYPES[line.bill.kind][0]
+    : line.sourceTable === "ledger_posting_batches" ? tr("Opening Balance")
+    : line.sourceTable === "roznamcha_entries" ? tr("Roznamcha")
+    : tv(line.sourceTable) || "—";
+  const formatQuantity = (n: number) => n.toLocaleString(lang, { maximumFractionDigits: 3 });
+  const billDetails = (line: LedgerStatementLine): [string, string][] => {
+    const bill = line.bill;
+    if (!bill) return [];
+    return [
+      ...(bill.quantity !== null ? [[tr("Quantity"), `${formatQuantity(bill.quantity)}${bill.unit ? ` ${tv(bill.unit)}` : ""}`] as [string, string]] : []),
+      ...(bill.grossKg !== null ? [[tr("Gross Weight"), `${formatQuantity(bill.grossKg)} kg`] as [string, string]] : []),
+      ...(bill.netKg !== null ? [[tr("Net Weight"), `${formatQuantity(bill.netKg)} kg`] as [string, string]] : []),
+      ...(bill.purchaseAmount !== null && bill.purchaseCurrency
+        ? [[tr("Purchase Amount"), `${fmt(bill.purchaseAmount)} ${bill.purchaseCurrency}`] as [string, string]] : []),
+    ];
+  };
+  const statementDescription = (line: LedgerStatementLine) =>
+    [line.bill?.goods, line.description, ...billDetails(line).map(([label, value]) => `${label}: ${value}`)].filter(Boolean).join(" · ");
 
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -127,6 +183,7 @@ export function UnifiedDetailedLedgerView() {
         fromDate: fDate || fromDate,
         toDate: tDate || toDate,
         limit: 2000,
+        includeBillDetails: true,
         language: lang
       });
       if (res.found) {
@@ -256,13 +313,13 @@ export function UnifiedDetailedLedgerView() {
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Ledger");
-    const head = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])];
+    const head = ["Date", "Serial", "User Code", "Branch Code", "Entry Type", "Ref No", "Details", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])].map(tr);
     ws.addRow(head).font = { bold: true };
     for (const line of calculatedTotals.lines) {
       ws.addRow([
         line.entryDate?.split("T")[0] || "",
-        line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "",
-        line.createdByName || "", line.branchName || "", line.sourceTable || "", line.referenceNo || "", line.description || "",
+        statementSerial(line) || "",
+        line.createdByCode || "", line.branchCode || "", entryType(line), statementReference(line) || "", statementDescription(line),
         line.debit || 0, line.credit || 0, line.runningBalance || 0,
         ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
       ]);
@@ -276,21 +333,22 @@ export function UnifiedDetailedLedgerView() {
 
   const exportCsv = () => {
     if (!calculatedTotals.lines.length) return;
-    const headers = ["Date", "Serial", "User", "Branch", "Entry Type", "Ref No", "Description", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])];
+    const headers = ["Date", "Serial", "User Code", "Branch Code", "Entry Type", "Ref No", "Details", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])].map(tr);
     const rows = calculatedTotals.lines.map((line) => [
       line.entryDate?.split("T")[0] || "",
-      line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "",
-      line.createdByName || "",
-      line.branchName || "",
-      line.sourceTable || "",
-      line.referenceNo || "",
-      `"${(line.description || "").replace(/"/g, '""')}"`,
+      statementSerial(line) || "",
+      line.createdByCode || "",
+      line.branchCode || "",
+      entryType(line),
+      statementReference(line) || "",
+      statementDescription(line),
       line.debit || 0,
       line.credit || 0,
       line.runningBalance || 0,
       ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
     ]);
-    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvField = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers, ...rows].map((r) => r.map(csvField).join(",")).join("\n");
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
@@ -459,11 +517,11 @@ export function UnifiedDetailedLedgerView() {
         totalCredit: calculatedTotals.sumCr,
         closingBalance: calculatedTotals.running,
         lines: calculatedTotals.lines.map((l) => {
-          const serial = l.branchSerialNo || l.countrySerialNo || l.superAdminSerialNo || null;
+          const serial = statementSerial(l);
           const rznNo = l.referenceNo || serial;
-          const rznName = l.sourceTable === "roznamcha_entries" ? "Roznamcha" : l.sourceTable === "ledger_posting_batches" ? "Batch Posting" : "Journal";
-          const userCode = l.createdByName ? l.createdByName.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 5) : null;
-          const lineBranchCode = (l as any).branchCode || (l.branchName ? l.branchName.slice(0, 4).toUpperCase() : null);
+          const rznName = entryType(l);
+          const userCode = l.createdByCode ?? null;
+          const lineBranchCode = l.branchCode ?? null;
 
           return {
             date: l.entryDate,
@@ -471,13 +529,13 @@ export function UnifiedDetailedLedgerView() {
             entryNo: serial || l.referenceNo || null,
             rznNo: rznNo || null,
             rznName,
-            manualRef: l.referenceNo,
+            manualRef: statementReference(l),
             source: l.sourceTable,
             branch: l.branchName ?? null,
             branchCode: lineBranchCode,
             user: l.createdByName,
             userCode,
-            description: l.description,
+            description: statementDescription(l),
             currency: l.currency,
             usdRate: l.usdRate,
             usdAmount: l.usdAmount,
@@ -875,8 +933,8 @@ export function UnifiedDetailedLedgerView() {
               <tr className="bg-[#fef3c7] text-[#78350f] dark:bg-amber-950/80 dark:text-amber-200 border-b-2 border-amber-300 dark:border-amber-700 font-bold">
                 <Th className="p-2.5 whitespace-nowrap text-center font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Date")}</Th>
                 <Th className="p-2.5 whitespace-nowrap text-center font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Serial No")}</Th>
-                <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("User / Operator")}</Th>
-                <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Branch Name")}</Th>
+                <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("User Code")}</Th>
+                <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Branch Code")}</Th>
                 <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Entry Type")}</Th>
                 <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Ref No")}</Th>
                 <Th className="p-2.5 min-w-[200px] font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Description / Particulars")}</Th>
@@ -902,35 +960,38 @@ export function UnifiedDetailedLedgerView() {
                     <bdi dir="ltr">{line.entryDate?.split("T")[0] || "—"}</bdi>
                   </td>
                   <td className="p-2.5 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                    <bdi dir="ltr">{line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "—"}</bdi>
+                    <LedgerCodeDetails code={statementSerial(line)} details={[
+                      [tr("Global Serial"), line.superAdminSerialNo],
+                      [tr("Country Serial"), line.countrySerialNo],
+                      [tr("Branch Serial"), line.branchSerialNo],
+                      [tr("Entry Serial"), line.entrySerialNo],
+                    ]} />
                   </td>
                   <td className="p-2.5 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                    {line.createdByName || tr("User")}
+                    <LedgerCodeDetails code={line.createdByCode} details={[
+                      [tr("User Code"), line.createdByCode], [tr("Full Name"), line.createdByName],
+                    ]} />
                   </td>
                   <td className="p-2.5 text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                    {line.branchName || tr("Main Office")}
+                    <LedgerCodeDetails code={line.branchCode} details={[
+                      [tr("Branch Code"), line.branchCode], [tr("Branch Name"), line.branchName],
+                    ]} />
                   </td>
                   <td className="p-2.5 whitespace-nowrap">
-                    <span className="inline-block rounded px-2 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 whitespace-nowrap">
-                      {line.sourceTable === "ledger_posting_batches"
-                        ? tr("Opening Balance")
-                        : line.sourceTable === "roznamcha_entries"
-                        ? tr("Roznamcha")
-                        : tv(line.sourceTable) || "—"}
+                    <span title={line.bill ? tr(BILL_TYPES[line.bill.kind][1]) : undefined}
+                      className="inline-block rounded px-2 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 whitespace-nowrap">
+                      <bdi>{entryType(line)}</bdi>
                     </span>
                   </td>
                   <td className="p-2.5 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                    <bdi dir="ltr">{line.referenceNo || "—"}</bdi>
+                    <bdi dir="ltr">{statementReference(line) || "—"}</bdi>
                   </td>
                   <td className="p-2.5 text-slate-700 dark:text-slate-300 max-w-sm">
-                    <div>{line.description || "—"}</div>
-                    {((line as any).perKgRate || (line as any).purchaseCurrency || (line as any).totalPurchaseAmount) ? (
-                      <div className="text-[11px] text-slate-400 mt-1 pt-1 border-t border-slate-100 dark:border-slate-800 flex gap-2">
-                        {(line as any).perKgRate && <span>{tr("Per KG Rate")}: {fmt((line as any).perKgRate)}</span>}
-                        {(line as any).purchaseCurrency && <span>{tr("Currency")}: {(line as any).purchaseCurrency}</span>}
-                        {(line as any).totalPurchaseAmount && <span>{tr("Total")}: {fmt((line as any).totalPurchaseAmount)}</span>}
-                      </div>
-                    ) : null}
+                    {line.bill?.goods && <div className="font-semibold">{line.bill.goods}</div>}
+                    {billDetails(line).map(([label, value]) => (
+                      <div key={label} className="text-[11px] whitespace-nowrap"><span>{label}: </span><bdi>{value}</bdi></div>
+                    ))}
+                    <div>{line.description || (!line.bill ? "—" : null)}</div>
                   </td>
                   <td className="p-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
                     {line.debit ? <bdi dir="ltr">{fmt(line.debit)}</bdi> : "—"}

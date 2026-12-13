@@ -44,7 +44,8 @@ export async function GET(request: NextRequest) {
       fromDate: query.fromDate,
       toDate: query.toDate,
       limit: query.limit,
-      language
+      language,
+      includeBillDetails: request.nextUrl.searchParams.get("includeBillDetails") === "1"
     });
 
     if (!header) {
