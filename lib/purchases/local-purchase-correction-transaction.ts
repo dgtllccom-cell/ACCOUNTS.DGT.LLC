@@ -197,7 +197,7 @@ async function postTestingCanonicalVoucher(tx: TransactionSql, billId: string, p
     exchangeRate: line.rate,
   }));
   const billToken = billId.replace(/-/g, "");
-  const prefix = kind === "contra" ? "LP-FIX-CONTRA-" : "LP-FIX-POST-";
+  const prefix = kind === "contra" ? "REV-LP-FIX-" : "LP-FIX-POST-";
   const voucherNo = prefix + billToken;
   const [posted] = await tx`
     select public.post_roznamcha_entry(
