@@ -80,7 +80,8 @@ describe("Detailed Ledger: compact posting metadata", () => {
     expect(await screen.findByText("LP-JRN-1234", {}, WAIT)).toBeTruthy();
     expect(getLedgerStatement).toHaveBeenLastCalledWith(expect.objectContaining({ includeBillDetails: true }));
     expect(screen.queryByText("LP-ROZ-LP-JRN-1234")).toBeNull();
-    expect(screen.getByText("B / LP")).toBeTruthy();
+    expect(screen.getByText("Business Roznamcha")).toBeTruthy();
+    expect(screen.getByText("Local Purchase")).toBeTruthy();
     expect(screen.getByText("2,100 Cartons")).toBeTruthy();
     expect(screen.getByText("21,525 kg")).toBeTruthy();
     expect(screen.getByText("21,000 kg")).toBeTruthy();

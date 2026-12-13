@@ -6623,6 +6623,17 @@ export type UiKey =
   | "common.currency"
   | "common.company"
   | "common.view_details"
+  | "ldg.usd_balance"
+  | "ldg.bill_no"
+  | "ldg.voucher_no"
+  | "ldg.business_roznamcha"
+  | "ldg.cat_purchase_booking"
+  | "ldg.cat_local_purchase"
+  | "ldg.cat_sales_booking"
+  | "ldg.cat_local_sales"
+  | "ldg.cat_sales"
+  | "ldg.cat_cash"
+  | "ldg.cat_bank"
   | "pjm.journal"
   | "pjm.invoice"
   | "pjm.edit"
@@ -18807,6 +18818,17 @@ const en: Dict = {
   "common.currency": "Currency",
   "common.company": "Company",
   "common.view_details": "View Details",
+  "ldg.usd_balance": "Balance (USD)",
+  "ldg.bill_no": "Bill No",
+  "ldg.voucher_no": "Voucher No",
+  "ldg.business_roznamcha": "Business Roznamcha",
+  "ldg.cat_purchase_booking": "Purchase Booking",
+  "ldg.cat_local_purchase": "Local Purchase",
+  "ldg.cat_sales_booking": "Sales Booking",
+  "ldg.cat_local_sales": "Local Sales",
+  "ldg.cat_sales": "Sales",
+  "ldg.cat_cash": "Cash",
+  "ldg.cat_bank": "Bank",
   "pjm.journal": "Journal / Payment",
   "pjm.invoice": "Print / Invoice Template",
   "pjm.edit": "Edit Bill",
@@ -50199,6 +50221,17 @@ const ur: Dict = {
   "common.currency": "کرنسی",
   "common.company": "کمپنی",
   "common.view_details": "تفصیلات دیکھیں",
+  "ldg.usd_balance": "بیلنس (USD)",
+  "ldg.bill_no": "بل نمبر",
+  "ldg.voucher_no": "واؤچر نمبر",
+  "ldg.business_roznamcha": "بزنس روزنامچہ",
+  "ldg.cat_purchase_booking": "پرچیز بکنگ",
+  "ldg.cat_local_purchase": "لوکل خریداری",
+  "ldg.cat_sales_booking": "سیلز بکنگ",
+  "ldg.cat_local_sales": "لوکل فروخت",
+  "ldg.cat_sales": "فروخت",
+  "ldg.cat_cash": "نقد",
+  "ldg.cat_bank": "بینک",
   "pjm.journal": "جرنل / ادائیگی",
   "pjm.invoice": "پرنٹ / انوائس ٹیمپلیٹ",
   "pjm.edit": "بل میں ترمیم",
@@ -80170,6 +80203,17 @@ const ar: Dict = {
   "common.currency": "العملة",
   "common.company": "الشركة",
   "common.view_details": "عرض التفاصيل",
+  "ldg.usd_balance": "الرصيد (USD)",
+  "ldg.bill_no": "رقم الفاتورة",
+  "ldg.voucher_no": "رقم السند",
+  "ldg.business_roznamcha": "اليومية التجارية",
+  "ldg.cat_purchase_booking": "حجز الشراء",
+  "ldg.cat_local_purchase": "شراء محلي",
+  "ldg.cat_sales_booking": "حجز البيع",
+  "ldg.cat_local_sales": "بيع محلي",
+  "ldg.cat_sales": "المبيعات",
+  "ldg.cat_cash": "نقدي",
+  "ldg.cat_bank": "بنك",
   "pjm.journal": "اليومية / الدفع",
   "pjm.invoice": "طباعة / قالب الفاتورة",
   "pjm.edit": "تعديل الفاتورة",
@@ -110198,6 +110242,17 @@ const fa: Dict = {
   "common.currency": "ارز",
   "common.company": "شرکت",
   "common.view_details": "مشاهده جزئیات",
+  "ldg.usd_balance": "مانده (USD)",
+  "ldg.bill_no": "شماره بل",
+  "ldg.voucher_no": "شماره سند",
+  "ldg.business_roznamcha": "روزنامه تجاری",
+  "ldg.cat_purchase_booking": "رزرو خرید",
+  "ldg.cat_local_purchase": "خرید محلی",
+  "ldg.cat_sales_booking": "رزرو فروش",
+  "ldg.cat_local_sales": "فروش محلی",
+  "ldg.cat_sales": "فروش",
+  "ldg.cat_cash": "نقد",
+  "ldg.cat_bank": "بانک",
   "pjm.journal": "روزنامچه / پرداخت",
   "pjm.invoice": "چاپ / قالب فاکتور",
   "pjm.edit": "ویرایش بل",
@@ -140215,6 +140270,17 @@ const ps: Dict = {
   "common.currency": "اسعارو",
   "common.company": "شرکت",
   "common.view_details": "جزئیات وګورئ",
+  "ldg.usd_balance": "پاتې (USD)",
+  "ldg.bill_no": "د بل شمېره",
+  "ldg.voucher_no": "د واؤچر شمېره",
+  "ldg.business_roznamcha": "سوداګریز روزنامچه",
+  "ldg.cat_purchase_booking": "د پېرلو بکنګ",
+  "ldg.cat_local_purchase": "سیمه ییز پېرود",
+  "ldg.cat_sales_booking": "د پلور بکنګ",
+  "ldg.cat_local_sales": "سیمه ییز پلور",
+  "ldg.cat_sales": "پلور",
+  "ldg.cat_cash": "نغدې",
+  "ldg.cat_bank": "بانک",
   "pjm.journal": "ژورنال / تادیه",
   "pjm.invoice": "چاپ / د انوایس ټیمپلیټ",
   "pjm.edit": "بل سمول",
