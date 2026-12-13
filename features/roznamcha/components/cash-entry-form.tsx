@@ -2984,12 +2984,11 @@ export function CashEntryForm({
         "Roznamcha",
         "Details",
         "Currency",
-        "Exchange Rate",
         "Credit (Local)",
-        "Credit (USD)",
         "Debit (Local)",
-        "Debit (USD)",
-        "Balance (USD)"
+        "Exchange Rate",
+        "Credit (USD)",
+        "Debit (USD)"
       ];
       const csvRows = [headers.join(",")];
       filteredRecentEntries.forEach((row) => {
@@ -3012,7 +3011,6 @@ export function CashEntryForm({
             : 0;
           const creditUsdVal = isCredit ? lineUsdVal : 0;
           const debitUsdVal = isDebit ? lineUsdVal : 0;
-          const balanceUsdVal = creditUsdVal - debitUsdVal;
 
           const matchedLedger = line.ledger_id ? ledgers.find((l) => l.ledgerId === line.ledger_id || (l as any).id === line.ledger_id) : null;
           const accName = (line.accounts?.name || matchedLedger?.accountName || matchedLedger?.ledgerName || line.ledgers?.name || line.description || "").replace(/"/g, '""');
@@ -3037,12 +3035,11 @@ export function CashEntryForm({
             `"${getRoznamchaCategoryLabel(row)} ${row.reference_no || row.journal_no || row.voucher_no || ""}"`,
             `"${narration}"`,
             `"${lineCurr}"`,
-            `"${rateNum ? rateNum.toFixed(4) : "—"}"`,
             `"${creditLocal}"`,
-            `"${creditUsdVal}"`,
             `"${debitLocal}"`,
-            `"${debitUsdVal}"`,
-            `"${balanceUsdVal}"`
+            `"${rateNum ? rateNum.toFixed(4) : "—"}"`,
+            `"${creditUsdVal}"`,
+            `"${debitUsdVal}"`
           ];
           csvRows.push(rowVals.join(","));
         });
@@ -3064,6 +3061,16 @@ export function CashEntryForm({
   const handleEditEntry = (row: any) => {
     const h = row.header || row;
     const lines = row.roznamcha_lines || row.lines || [];
+    // A posting made by another module is corrected in that module, which updates this same entry.
+    const sourceId = h.source_transaction_id ? encodeURIComponent(h.source_transaction_id) : "";
+    if (sourceId && h.source_module === "local_purchase") {
+      router.push(`/dashboard/purchase/local-purchase?edit=${sourceId}` as any);
+      return;
+    }
+    if (sourceId && h.source_transaction_type === "purchase_booking_transfer") {
+      router.push(`/dashboard/purchase/new-purchase-booking-order?id=${sourceId}&purchaseOrderNo=${encodeURIComponent(h.source_reference_no || "")}` as any);
+      return;
+    }
     setEditEntryId(h.id || row.id);
     setShowPaymentWorkReport(true);
     suppressScopeResetRef.current = true;
@@ -6841,18 +6848,15 @@ export function CashEntryForm({
                 <Th className="py-2.5 px-3 font-bold min-w-[180px]">Details</Th>
                 <Th className="py-2.5 px-2.5 font-bold text-center whitespace-nowrap">Currency</Th>
                 <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Credit (Local)</Th>
+                <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Debit (Local)</Th>
                 {canViewUsd && (
                   <Th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">Exchange Rate</Th>
                 )}
                 {canViewUsd && (
                   <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Credit (USD)</Th>
                 )}
-                <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Debit (Local)</Th>
                 {canViewUsd && (
-                  <>
-                    <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Debit (USD)</Th>
-                    <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Balance (USD)</Th>
-                  </>
+                  <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Debit (USD)</Th>
                 )}
                 <Th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">Actions</Th>
               </tr>
@@ -6860,13 +6864,13 @@ export function CashEntryForm({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {loadingEntries ? (
                 <tr>
-                  <td colSpan={canViewUsd ? 15 : 11} className="p-8 text-center text-slate-400 font-medium italic">
+                  <td colSpan={canViewUsd ? 14 : 11} className="p-8 text-center text-slate-400 font-medium italic">
                     {t(lang, "roz.loading_entries", "Loading entries...")}
                   </td>
                 </tr>
               ) : filteredRecentEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={canViewUsd ? 15 : 11} className="p-12 text-center text-slate-400 font-medium">
+                  <td colSpan={canViewUsd ? 14 : 11} className="p-12 text-center text-slate-400 font-medium">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <FileText className="h-8 w-8 text-slate-300 dark:text-slate-600" />
                       <span>{t(lang, "roz.no_entries_found", "No Roznamcha journal entries found for the selected filter / date.")}</span>
@@ -6907,7 +6911,6 @@ export function CashEntryForm({
 
                       const creditUsdVal = isCredit ? lineUsdVal : 0;
                       const debitUsdVal = isDebit ? lineUsdVal : 0;
-                      const balanceUsdVal = creditUsdVal - debitUsdVal;
 
                       const categoryLabel = getRoznamchaCategoryLabel(row);
                       const isBankType = categoryLabel.toLowerCase().includes("bank");
@@ -7024,10 +7027,18 @@ export function CashEntryForm({
                             {fmtAmount(creditLocal)}
                           </td>
 
+                          {/* Remaining: Debit (Local) */}
+                          <td className={cn(
+                            "py-2.5 px-3 text-right font-mono whitespace-nowrap",
+                            debitLocal > 0 ? "font-bold text-rose-600 dark:text-rose-400" : "font-medium text-slate-400 dark:text-slate-600"
+                          )} dir="ltr">
+                            {fmtAmount(debitLocal)}
+                          </td>
+
                           {/* 9. Exchange Rate, shown with the operation that links the CR amount and the USD amount */}
                           {canViewUsd && (
                             <td className="py-2.5 px-2.5 text-right font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap" dir="ltr">
-                              {rateNum ? `${(parseAuditTrail(row.narration)?.op ?? "mul") === "div" ? "÷" : "×"} ${rateNum.toFixed(4)}` : "—"}
+                              {rateNum ? `${(line as any).daily_rate_applied || (parseAuditTrail(row.narration)?.op ?? "mul") === "div" ? "÷" : "×"} ${rateNum.toFixed(4)}` : "—"}
                             </td>
                           )}
 
@@ -7041,35 +7052,14 @@ export function CashEntryForm({
                             </td>
                           )}
 
-                          {/* Remaining: Debit (Local) */}
-                          <td className={cn(
-                            "py-2.5 px-3 text-right font-mono whitespace-nowrap",
-                            debitLocal > 0 ? "font-bold text-rose-600 dark:text-rose-400" : "font-medium text-slate-400 dark:text-slate-600"
-                          )} dir="ltr">
-                            {fmtAmount(debitLocal)}
-                          </td>
-
-                          {/* Remaining: Debit (USD) & Balance (USD) */}
+                          {/* Debit (USD) */}
                           {canViewUsd && (
-                            <>
                               <td className={cn(
                                 "py-2.5 px-3 text-right font-mono whitespace-nowrap",
                                 debitUsdVal > 0 ? "font-semibold text-slate-800 dark:text-slate-200" : "font-medium text-slate-400 dark:text-slate-600"
                               )} dir="ltr">
                                 {fmtAmount(debitUsdVal)}
                               </td>
-
-                              <td className={cn(
-                                "py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap",
-                                balanceUsdVal < 0
-                                  ? "text-rose-600 dark:text-rose-400"
-                                  : balanceUsdVal > 0
-                                  ? "text-slate-800 dark:text-slate-200"
-                                  : "text-slate-400"
-                              )} dir="ltr">
-                                {balanceUsdVal < 0 ? `-${fmtAmount(Math.abs(balanceUsdVal))}` : fmtAmount(balanceUsdVal)}
-                              </td>
-                            </>
                           )}
 
                           {/* Remaining: Actions */}
