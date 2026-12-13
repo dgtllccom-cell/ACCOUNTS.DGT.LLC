@@ -188,6 +188,23 @@ export type UiKey =
   | "lpw.s5_open_loading"
   | "lpw.s5_back_register"
   | "lpw.transfer_post"
+  | "lpw.edit_posted"
+  | "lpw.correcting_note"
+  | "lpw.correction_reason"
+  | "lpw.correction_reason_required"
+  | "lpw.corrected_ok"
+  | "lpw.err_lp_changed"
+  | "lpw.err_lp_moved_qty"
+  | "lpw.err_lp_goods_change"
+  | "lpw.err_lp_sold"
+  | "lpw.err_lp_paid"
+  | "lpw.err_lp_currency"
+  | "lpw.err_lp_scope"
+  | "lpw.err_lp_linked"
+  | "lpw.err_lp_unreconciled"
+  | "lpw.err_lp_ledger"
+  | "lpw.err_lp_amount"
+  | "lpw.err_lp_not_posted"
   | "lpw.open_transfer_payment"
   | "lpw.report_loading"
   | "lpw.report_payment"
@@ -16098,6 +16115,23 @@ const en: Dict = {
   "lpw.s5_open_loading": "Open loading",
   "lpw.s5_back_register": "Back to register",
   "lpw.transfer_post": "Transfer & Post",
+  "lpw.edit_posted": "Edit Bill",
+  "lpw.correcting_note": "Changes are saved only when you press Transfer & Post. The same Roznamcha entry is updated; no second entry is made.",
+  "lpw.correction_reason": "Reason for the change *",
+  "lpw.correction_reason_required": "Write the reason for the change.",
+  "lpw.corrected_ok": "Posted bill updated. The same Roznamcha entry and ledgers now show the new values.",
+  "lpw.err_lp_changed": "This bill changed after it was opened. Reload it and try again.",
+  "lpw.err_lp_moved_qty": "The quantity cannot go below what has already moved out of this purchase.",
+  "lpw.err_lp_goods_change": "Goods cannot be added, removed or replaced after posting.",
+  "lpw.err_lp_sold": "Part of this stock is already sold or exported, so its cost cannot change.",
+  "lpw.err_lp_paid": "Payments are recorded: the accounts cannot change and the amount cannot go below what was paid.",
+  "lpw.err_lp_currency": "The currency of a posted bill cannot be changed.",
+  "lpw.err_lp_scope": "The branch of a posted bill cannot be changed.",
+  "lpw.err_lp_linked": "This bill is linked to another posting and needs a reversal instead.",
+  "lpw.err_lp_unreconciled": "The Roznamcha entry does not match the saved bill. Reconcile it first.",
+  "lpw.err_lp_ledger": "Choose two different accounts that each have a ledger.",
+  "lpw.err_lp_amount": "The bill amount must be above zero.",
+  "lpw.err_lp_not_posted": "This bill is not posted.",
   "lpw.open_transfer_payment": "Open in Transfer Payment",
   "lpw.report_loading": "Loading Details & Report",
   "lpw.report_payment": "Payment Details & Report",
@@ -46039,6 +46073,23 @@ const ur: Dict = {
   "lpw.s5_open_loading": "لوڈنگ کھولیں",
   "lpw.s5_back_register": "رجسٹر پر واپس",
   "lpw.transfer_post": "منتقل اور پوسٹ کریں",
+  "lpw.edit_posted": "بل میں ترمیم",
+  "lpw.correcting_note": "تبدیلی صرف «منتقل اور پوسٹ کریں» دبانے پر محفوظ ہوگی۔ وہی روزنامچہ اندراج اپڈیٹ ہوگا، دوسرا اندراج نہیں بنے گا۔",
+  "lpw.correction_reason": "تبدیلی کی وجہ *",
+  "lpw.correction_reason_required": "تبدیلی کی وجہ لکھیں۔",
+  "lpw.corrected_ok": "پوسٹ شدہ بل اپڈیٹ ہو گیا۔ وہی روزنامچہ اندراج اور کھاتے اب نئی قیمتیں دکھاتے ہیں۔",
+  "lpw.err_lp_changed": "یہ بل کھولنے کے بعد بدل گیا ہے۔ دوبارہ کھول کر کوشش کریں۔",
+  "lpw.err_lp_moved_qty": "مقدار اس سے کم نہیں ہو سکتی جو مال اس خریداری سے آگے جا چکا ہے۔",
+  "lpw.err_lp_goods_change": "پوسٹ ہونے کے بعد سامان کی لائن شامل، حذف یا تبدیل نہیں ہو سکتی۔",
+  "lpw.err_lp_sold": "اس مال کا کچھ حصہ فروخت یا برآمد ہو چکا ہے، اس لیے لاگت نہیں بدل سکتی۔",
+  "lpw.err_lp_paid": "اس بل پر ادائیگی درج ہے: اکاؤنٹ نہیں بدل سکتے اور رقم ادا شدہ رقم سے کم نہیں ہو سکتی۔",
+  "lpw.err_lp_currency": "پوسٹ شدہ بل کی کرنسی نہیں بدل سکتی۔",
+  "lpw.err_lp_scope": "پوسٹ شدہ بل کی برانچ نہیں بدل سکتی۔",
+  "lpw.err_lp_linked": "یہ بل کسی اور اندراج سے جڑا ہے، اس کے لیے ریورسل ضروری ہے۔",
+  "lpw.err_lp_unreconciled": "روزنامچہ اندراج محفوظ بل سے نہیں ملتا۔ پہلے اسے درست کریں۔",
+  "lpw.err_lp_ledger": "دو الگ اکاؤنٹ چنیں جن دونوں کا کھاتہ موجود ہو۔",
+  "lpw.err_lp_amount": "بل کی رقم صفر سے زیادہ ہونی چاہیے۔",
+  "lpw.err_lp_not_posted": "یہ بل پوسٹ شدہ نہیں ہے۔",
   "lpw.open_transfer_payment": "ٹرانسفر پیمنٹ میں کھولیں",
   "lpw.report_loading": "لوڈنگ کی تفصیلات اور رپورٹ",
   "lpw.report_payment": "ادائیگی کی تفصیلات اور رپورٹ",
@@ -75947,6 +75998,23 @@ const ar: Dict = {
   "lpw.s5_open_loading": "فتح التحميل",
   "lpw.s5_back_register": "العودة إلى السجل",
   "lpw.transfer_post": "نقل وترحيل",
+  "lpw.edit_posted": "تعديل الفاتورة",
+  "lpw.correcting_note": "تُحفظ التغييرات فقط عند الضغط على «نقل وترحيل». يتم تحديث قيد الروزنامجة نفسه دون إنشاء قيد ثانٍ.",
+  "lpw.correction_reason": "سبب التغيير *",
+  "lpw.correction_reason_required": "اكتب سبب التغيير.",
+  "lpw.corrected_ok": "تم تحديث الفاتورة المرحّلة. يعرض قيد الروزنامجة نفسه والحسابات القيم الجديدة.",
+  "lpw.err_lp_changed": "تغيّرت هذه الفاتورة بعد فتحها. أعد تحميلها وحاول مجدداً.",
+  "lpw.err_lp_moved_qty": "لا يمكن أن تقل الكمية عما خرج بالفعل من هذا الشراء.",
+  "lpw.err_lp_goods_change": "لا يمكن إضافة البضائع أو حذفها أو استبدالها بعد الترحيل.",
+  "lpw.err_lp_sold": "بيع أو صُدّر جزء من هذا المخزون، لذا لا يمكن تغيير تكلفته.",
+  "lpw.err_lp_paid": "توجد دفعات مسجلة: لا يمكن تغيير الحسابات ولا خفض المبلغ عن المدفوع.",
+  "lpw.err_lp_currency": "لا يمكن تغيير عملة فاتورة مرحّلة.",
+  "lpw.err_lp_scope": "لا يمكن تغيير فرع فاتورة مرحّلة.",
+  "lpw.err_lp_linked": "هذه الفاتورة مرتبطة بقيد آخر وتحتاج إلى عكس.",
+  "lpw.err_lp_unreconciled": "قيد الروزنامجة لا يطابق الفاتورة المحفوظة. سوّه أولاً.",
+  "lpw.err_lp_ledger": "اختر حسابين مختلفين لكل منهما دفتر أستاذ.",
+  "lpw.err_lp_amount": "يجب أن يكون مبلغ الفاتورة أكبر من صفر.",
+  "lpw.err_lp_not_posted": "هذه الفاتورة غير مرحّلة.",
   "lpw.open_transfer_payment": "فتح في دفعات النقل",
   "lpw.report_loading": "تفاصيل التحميل والتقرير",
   "lpw.report_payment": "تفاصيل الدفع والتقرير",
@@ -105856,6 +105924,23 @@ const fa: Dict = {
   "lpw.s5_open_loading": "باز کردن بارگیری",
   "lpw.s5_back_register": "بازگشت به دفتر ثبت",
   "lpw.transfer_post": "انتقال و ثبت",
+  "lpw.edit_posted": "ویرایش صورتحساب",
+  "lpw.correcting_note": "تغییرات فقط با زدن «انتقال و ثبت» ذخیره می‌شوند. همان ثبت روزنامچه به‌روزرسانی می‌شود و ثبت دومی ساخته نمی‌شود.",
+  "lpw.correction_reason": "دلیل تغییر *",
+  "lpw.correction_reason_required": "دلیل تغییر را بنویسید.",
+  "lpw.corrected_ok": "صورتحساب ثبت‌شده به‌روز شد. همان ثبت روزنامچه و حساب‌ها اکنون مقادیر جدید را نشان می‌دهند.",
+  "lpw.err_lp_changed": "این صورتحساب پس از باز شدن تغییر کرده است. دوباره بارگیری کنید.",
+  "lpw.err_lp_moved_qty": "مقدار نمی‌تواند کمتر از کالای خارج‌شده از این خرید باشد.",
+  "lpw.err_lp_goods_change": "پس از ثبت، کالا را نمی‌توان افزود، حذف یا جایگزین کرد.",
+  "lpw.err_lp_sold": "بخشی از این موجودی فروخته یا صادر شده است؛ بهای آن تغییر نمی‌کند.",
+  "lpw.err_lp_paid": "پرداخت ثبت شده است: حساب‌ها تغییر نمی‌کنند و مبلغ کمتر از پرداخت‌شده نمی‌شود.",
+  "lpw.err_lp_currency": "ارز صورتحساب ثبت‌شده تغییر نمی‌کند.",
+  "lpw.err_lp_scope": "شعبه صورتحساب ثبت‌شده تغییر نمی‌کند.",
+  "lpw.err_lp_linked": "این صورتحساب به ثبت دیگری وابسته است و نیاز به برگشت دارد.",
+  "lpw.err_lp_unreconciled": "ثبت روزنامچه با صورتحساب ذخیره‌شده نمی‌خواند. ابتدا تطبیق دهید.",
+  "lpw.err_lp_ledger": "دو حساب متفاوت دارای دفتر کل انتخاب کنید.",
+  "lpw.err_lp_amount": "مبلغ صورتحساب باید بیشتر از صفر باشد.",
+  "lpw.err_lp_not_posted": "این صورتحساب ثبت نشده است.",
   "lpw.open_transfer_payment": "باز کردن در پرداخت انتقال",
   "lpw.report_loading": "جزئیات و گزارش بارگیری",
   "lpw.report_payment": "جزئیات و گزارش پرداخت",
@@ -135764,6 +135849,23 @@ const ps: Dict = {
   "lpw.s5_open_loading": "بار پرانیزئ",
   "lpw.s5_back_register": "راجستر ته بېرته",
   "lpw.transfer_post": "لېږد او پوسټ",
+  "lpw.edit_posted": "بل سمول",
+  "lpw.correcting_note": "بدلونونه یوازې د «لېږد او پوسټ» په وهلو خوندي کېږي. همغه د روزنامچې ثبت تازه کېږي، دوهم ثبت نه جوړېږي.",
+  "lpw.correction_reason": "د بدلون لامل *",
+  "lpw.correction_reason_required": "د بدلون لامل ولیکئ.",
+  "lpw.corrected_ok": "پوسټ شوی بل تازه شو. همغه د روزنامچې ثبت او حسابونه اوس نوي ارزښتونه ښيي.",
+  "lpw.err_lp_changed": "دا بل له خلاصېدو وروسته بدل شوی. بیا یې خلاص کړئ او هڅه وکړئ.",
+  "lpw.err_lp_moved_qty": "مقدار له هغه مال څخه کم کېدای نه شي چې له دې پېرود څخه تللی دی.",
+  "lpw.err_lp_goods_change": "له پوسټ وروسته توکي زیاتېدای، لرې کېدای یا بدلېدای نه شي.",
+  "lpw.err_lp_sold": "د دې مال یوه برخه پلورل یا صادر شوې، نو لګښت یې نه بدلېږي.",
+  "lpw.err_lp_paid": "تادیه ثبت شوې: حسابونه نه بدلېږي او رقم له ورکړل شوي څخه کمېدای نه شي.",
+  "lpw.err_lp_currency": "د پوسټ شوي بل اسعار نه بدلېږي.",
+  "lpw.err_lp_scope": "د پوسټ شوي بل څانګه نه بدلېږي.",
+  "lpw.err_lp_linked": "دا بل له بل ثبت سره تړلی او بېرته اړولو ته اړتیا لري.",
+  "lpw.err_lp_unreconciled": "د روزنامچې ثبت له خوندي بل سره سمون نه خوري. لومړی یې سم کړئ.",
+  "lpw.err_lp_ledger": "دوه بېل حسابونه وټاکئ چې دواړه کھاته ولري.",
+  "lpw.err_lp_amount": "د بل رقم باید له صفر څخه زیات وي.",
+  "lpw.err_lp_not_posted": "دا بل پوسټ شوی نه دی.",
   "lpw.open_transfer_payment": "د لېږد تادیه کې پرانیزئ",
   "lpw.report_loading": "د بارولو جزئیات او راپور",
   "lpw.report_payment": "د تادیې جزئیات او راپور",
