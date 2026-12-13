@@ -144,7 +144,7 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
         </div>
       )}
 
-      <div className="dgt-pa-cards">
+      <div className={cn("dgt-pa-cards", advanceCards && "is-advance")}>
         {advanceCards ? (
           <>
             {/* Card 1 (Gold): Advance Payment Summary */}

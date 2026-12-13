@@ -483,3 +483,16 @@ button.dgt-pa-country:hover{background:#fff;border-color:#8ae0b0;box-shadow:0 1p
   .dgt-pay-register table tbody td{font-size:12.5px;padding-top:.75rem!important;padding-bottom:.75rem!important}
   .dgt-pay-register table thead th{font-size:11px!important}
 }
+
+/* Advance Payment summary: three equal-height readable cards in one row; two + one full-width on narrower screens. */
+.dgt-pa-cards.is-advance{grid-template-columns:minmax(0,1.1fr) minmax(0,.85fr) minmax(0,1.3fr);gap:10px;align-items:stretch;margin-bottom:10px}
+.dgt-pa-cards.is-advance .dgt-pa-card-head{min-height:34px;padding:5px 10px}
+.dgt-pa-cards.is-advance .dgt-pa-headname{font-size:13px}
+.dgt-pa-cards.is-advance .dgt-pa-symbol{height:22px;width:22px}
+.dgt-pa-cards.is-advance .dgt-pa-symbol svg{width:13px;height:13px}
+.dgt-pa-cards.is-advance table{font-size:12px;line-height:1.35}
+.dgt-pa-cards.is-advance thead tr{font-size:10.5px}
+.dgt-pa-cards.is-advance th,.dgt-pa-cards.is-advance td{padding:5px 4px}
+.dgt-pa-cards.is-advance td{white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
+@media(min-width:701px) and (max-width:1150px){.dgt-pa-cards.is-advance{grid-template-columns:repeat(2,minmax(0,1fr))}.dgt-pa-cards.is-advance>:last-child{grid-column:1/-1}}
+@media(max-width:700px){.dgt-pa-cards.is-advance{grid-template-columns:1fr}}
