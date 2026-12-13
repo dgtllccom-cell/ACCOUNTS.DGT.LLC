@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { tData } from "@/features/i18n/purchase-journal-translations";
 import { autoLocalizeName } from "@/lib/i18n/transliteration";
 
 const show = (name: string, lang: string) => autoLocalizeName(name, lang).text;
@@ -16,5 +17,14 @@ describe("account names in the viewer's language", () => {
       for (const name of ["SUN FOODS STAR", "Chaman Shipping Line", "Yaaqoub Hamdan"]) expect(show(name, lang)).toMatch(ARABIC_SCRIPT);
     }
     expect(show("SUN FOODS STAR", "ur")).toBe("سن فوڈز سٹار");
+  });
+});
+
+describe("saved values in tables follow the chosen language", () => {
+  it("translates saved names on the payment pages and keeps codes", () => {
+    expect(tData("Al Ras Purchase & Sales", "ur")).toMatch(ARABIC_SCRIPT);
+    expect(tData("Karachi Port (KPT)", "ps")).toContain("(KPT)");
+    expect(tData("AED", "ur")).toBe("AED");
+    expect(tData("حاجی کھاتہ", "en")).toBe("Haji Khata");
   });
 });

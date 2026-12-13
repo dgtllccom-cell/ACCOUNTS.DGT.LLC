@@ -4,6 +4,7 @@
 // there; call sites are unchanged: t(key, lang). DATA_TRANSLATIONS / tData()
 // (local DB-value translation) are unchanged.
 import { t as centralT } from "@/lib/i18n/ui";
+import { autoLocalizeName } from "@/lib/i18n/transliteration";
 
 export type LanguageCode = "en" | "ur" | "ar" | "fa" | "ps";
 
@@ -118,7 +119,9 @@ export const t = (key: string, lang: LanguageCode): string =>
 export const tData = (text: string | null | undefined, lang: LanguageCode): string => {
   if (!text) return "";
   const clean = text.trim();
-  if (lang === "en") return clean;
+  // Codes and currencies ("AED", "KPT") read the same in every language.
+  if (/^[A-Z0-9 .\/-]{1,6}$/.test(clean)) return clean;
+  if (lang === "en") return autoLocalizeName(clean, lang).text;
   
   const langTranslations = DATA_TRANSLATIONS[lang];
   if (langTranslations && langTranslations[clean]) {
@@ -134,5 +137,6 @@ export const tData = (text: string | null | undefined, lang: LanguageCode): stri
     }
   }
   
-  return clean;
+  // Not in the list above: a saved name (branch, port, account) still follows the viewer's language.
+  return autoLocalizeName(clean, lang).text;
 };
