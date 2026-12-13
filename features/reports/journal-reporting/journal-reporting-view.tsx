@@ -16,7 +16,7 @@ import {
   type JournalReportConfig,
   type JournalColumnKey
 } from "./default-config";
-import { JournalReportingCharts, type JournalChartsData } from "./journal-reporting-charts";
+import type { JournalChartsData } from "./journal-reporting-charts";
 import { JournalReportingCustomize, columnLabel } from "./journal-reporting-customize";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { cn } from "@/lib/utils";
@@ -441,15 +441,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
         branch: context.branchName,
         userName: context.userName
       },
-      kpis: data
-        ? [
-            { label: s.t("kpi_opening_balance", "Opening Balance"), value: numberFmt(data.kpis.openingBalance), color: "slate" },
-            { label: s.t("kpi_total_debit", "Total Debit"), value: numberFmt(data.kpis.totalDebit), color: "amber" },
-            { label: s.t("kpi_total_credit", "Total Credit"), value: numberFmt(data.kpis.totalCredit), color: "emerald" },
-            { label: s.t("kpi_closing_balance", "Closing Balance"), value: numberFmt(data.kpis.closingBalance), color: "blue" },
-            { label: s.t("kpi_total_entries", "Total Journal Entries"), value: data.kpis.totalJournalEntries, color: "purple" }
-          ]
-        : [],
+      kpis: [],
       filters: [
         { label: s.t("from_date", "From Date"), value: appliedFilters.fromDate },
         { label: s.t("to_date", "To Date"), value: appliedFilters.toDate }
@@ -559,34 +551,10 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
     return () => clearTimeout(t);
   }, [statusMsg]);
 
-  const kpis = data?.kpis;
-  const cardMeta: Array<{ key: keyof NonNullable<typeof kpis>; labelKey: string; fallback: string; tone: string }> = [
-    { key: "openingBalance", labelKey: "kpi_opening_balance", fallback: "Opening Balance", tone: "text-slate-700" },
-    { key: "totalDebit", labelKey: "kpi_total_debit", fallback: "Total Debit", tone: "text-amber-600" },
-    { key: "totalCredit", labelKey: "kpi_total_credit", fallback: "Total Credit", tone: "text-emerald-600" },
-    { key: "closingBalance", labelKey: "kpi_closing_balance", fallback: "Closing Balance", tone: "text-blue-600" },
-    { key: "totalJournalEntries", labelKey: "kpi_total_entries", fallback: "Total Journal Entries", tone: "text-purple-600" },
-    { key: "approvedEntries", labelKey: "kpi_approved_entries", fallback: "Approved Entries", tone: "text-emerald-600" },
-    { key: "pendingEntries", labelKey: "kpi_pending_entries", fallback: "Pending Entries", tone: "text-orange-600" }
-  ];
-
   const totalPages = data ? Math.max(1, Math.ceil(data.table.totalCount / PAGE_SIZE)) : 1;
 
   return (
-    <div dir={s.dir} className="w-full max-w-none px-4 sm:px-6 space-y-5 pb-12">
-      {/* Header / context banner */}
-      <div className="rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 p-5 text-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold">{s.t("title", "Journal Reporting")}</h1>
-            <p className="text-sm text-slate-300">{s.t("subtitle", "One dynamic report — every card, chart and row follows the active filters")}</p>
-          </div>
-          <div className="rounded-full bg-white/10 px-3 py-1 text-xs">
-            {context.scopeLabel || context.accessScope} · {[context.branchName, context.city, context.country].filter(Boolean).join(", ")}
-          </div>
-        </div>
-      </div>
-
+    <div dir={s.dir} className="w-full max-w-none px-4 sm:px-6 space-y-3 pb-12">
       {statusMsg && (
         <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200">
           {statusMsg}
@@ -837,21 +805,6 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           )}
         </div>
       )}
-
-      {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-        {cardMeta
-          .filter((c) => config.visibleCards.includes(c.key as any))
-          .map((c) => (
-            <div key={c.key} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-              <p className="text-xs text-slate-500 dark:text-slate-400">{s.t(c.labelKey, c.fallback)}</p>
-              <p className={`mt-1 text-lg font-semibold ${c.tone}`}>{kpis ? numberFmt(kpis[c.key] as number) : "—"}{kpis && data?.currency && ["openingBalance", "totalDebit", "totalCredit", "closingBalance"].includes(c.key) ? <span className="ms-1 text-[11px] font-bold text-slate-400">{data.currency}</span> : null}</p>
-            </div>
-          ))}
-      </div>
-
-      {/* Charts */}
-      {data && <JournalReportingCharts data={data.charts} visibleCharts={config.visibleCharts} s={s} />}
 
       {/* Register table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
