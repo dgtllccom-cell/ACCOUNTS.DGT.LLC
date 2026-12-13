@@ -2,6 +2,15 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ppe.opening_type"
+  | "ppe.opening_details"
+  | "pbk.transit_details"
+  | "pbk.yes"
+  | "pbk.no"
+  | "pbk.transit_country"
+  | "pbk.transit_port"
+  | "pbk.transit_date"
+  | "brl.auto_text"
   | "pbk.param_value_required"
   | "pbk.param_existing"
   | "pbk.param_none_yet"
@@ -15569,6 +15578,15 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ppe.opening_type": "Purchase Booking",
+  "ppe.opening_details": "Purchase invoice — total payable",
+  "pbk.transit_details": "Transit (via another country)",
+  "pbk.yes": "Yes",
+  "pbk.no": "No",
+  "pbk.transit_country": "Transit Country",
+  "pbk.transit_port": "Transit Port / Border",
+  "pbk.transit_date": "Transit Date",
+  "brl.auto_text": "Auto text from this bill",
   "pbk.param_value_required": "Enter a value.",
   "pbk.param_existing": "Already in Goods Management",
   "pbk.param_none_yet": "None yet.",
@@ -45471,6 +45489,15 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ppe.opening_type": "پرچیز بکنگ",
+  "ppe.opening_details": "خریداری انوائس — کل قابلِ ادائیگی",
+  "pbk.transit_details": "ٹرانزٹ (دوسرے ملک سے ہو کر)",
+  "pbk.yes": "ہاں",
+  "pbk.no": "نہیں",
+  "pbk.transit_country": "ٹرانزٹ ملک",
+  "pbk.transit_port": "ٹرانزٹ پورٹ / بارڈر",
+  "pbk.transit_date": "ٹرانزٹ کی تاریخ",
+  "brl.auto_text": "اس بل کی خودکار تحریر",
   "pbk.param_value_required": "قدر درج کریں۔",
   "pbk.param_existing": "گڈز مینجمنٹ میں پہلے سے موجود",
   "pbk.param_none_yet": "ابھی کوئی نہیں۔",
@@ -75340,6 +75367,15 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ppe.opening_type": "حجز شراء",
+  "ppe.opening_details": "فاتورة الشراء — إجمالي المستحق",
+  "pbk.transit_details": "عبور (عبر بلد آخر)",
+  "pbk.yes": "نعم",
+  "pbk.no": "لا",
+  "pbk.transit_country": "بلد العبور",
+  "pbk.transit_port": "ميناء / حدود العبور",
+  "pbk.transit_date": "تاريخ العبور",
+  "brl.auto_text": "نص تلقائي من هذه الفاتورة",
   "pbk.param_value_required": "أدخل قيمة.",
   "pbk.param_existing": "موجود مسبقاً في إدارة البضائع",
   "pbk.param_none_yet": "لا يوجد بعد.",
@@ -105210,6 +105246,15 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ppe.opening_type": "رزرو خرید",
+  "ppe.opening_details": "فاکتور خرید — کل قابل پرداخت",
+  "pbk.transit_details": "ترانزیت (از طریق کشور دیگر)",
+  "pbk.yes": "بله",
+  "pbk.no": "خیر",
+  "pbk.transit_country": "کشور ترانزیت",
+  "pbk.transit_port": "بندر / مرز ترانزیت",
+  "pbk.transit_date": "تاریخ ترانزیت",
+  "brl.auto_text": "متن خودکار از این صورت‌حساب",
   "pbk.param_value_required": "یک مقدار وارد کنید.",
   "pbk.param_existing": "از قبل در مدیریت کالا",
   "pbk.param_none_yet": "هنوز هیچ.",
@@ -135079,6 +135124,15 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ppe.opening_type": "د پیرود بکنګ",
+  "ppe.opening_details": "د پیرود بل — ټول د ورکړې وړ",
+  "pbk.transit_details": "ټرانزیټ (د بل هېواد له لارې)",
+  "pbk.yes": "هو",
+  "pbk.no": "نه",
+  "pbk.transit_country": "د ټرانزیټ هېواد",
+  "pbk.transit_port": "د ټرانزیټ بندر / پوله",
+  "pbk.transit_date": "د ټرانزیټ نېټه",
+  "brl.auto_text": "د دې بل اتومات متن",
   "pbk.param_value_required": "یو ارزښت ولیکئ.",
   "pbk.param_existing": "مخکې په توکو مدیریت کې شته",
   "pbk.param_none_yet": "تر اوسه هیڅ نشته.",

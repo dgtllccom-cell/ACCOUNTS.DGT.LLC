@@ -2094,6 +2094,10 @@ export function PurchaseOrderWizard({
       if (!draft.loadingCountry) return need(pbkT("loading_country", "Loading Country"));
       if (!(draft.loadingPort || draft.loadingBorder || draft.airportName)) return need(pbkT("loading_port", "Loading Port / Border"));
       if (!draft.loadingDate) return need(pbkT("loading_date", "Loading Date"));
+      if (draft.hasTransit === "yes") {
+        if (!draft.transitCountry) return need(pbkT("transit_country", "Transit Country"));
+        if (!draft.transitPort) return need(pbkT("transit_port", "Transit Port / Border"));
+      }
       if (!(draft.receivingCountry || draft.receivedCountry)) return need(pbkT("receiving_country", "Receiving Country"));
       if (!(draft.receivingPort || draft.receivedPort)) return need(pbkT("receiving_port", "Receiving Port / Border"));
       if (!draft.receivedDate) return need(pbkT("receiving_date", "Receiving Date"));
@@ -5174,6 +5178,13 @@ export function PurchaseOrderWizard({
                 }}
                 brandingScope={stepBrandingScope}
                 roznamchaDetails={loadedOrderRecord?.roznamchaDetails || null}
+                savedRemarks={(() => {
+                  // What the SERVER holds for each report card — a card is "Saved" only when its text matches this.
+                  let fd = loadedOrderRecord?.form_data;
+                  if (typeof fd === "string") { try { fd = JSON.parse(fd); } catch { fd = null; } }
+                  const f = (fd && typeof fd === "object" && fd.form && typeof fd.form === "object") ? fd.form : {};
+                  return { loading: String(f.loadingReport || ""), payment: String(f.paymentReport || ""), quantity: String(f.quantityReport || ""), journal: String(f.remarks || "") };
+                })()}
                 isTransferred={Boolean(isTransferred || loadedBillSerials?.posted)}
                 onUpdateFormFields={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
                 onSaveRemark={(kind, value) => patchStepRemarks({ [kind]: value })}
@@ -6259,6 +6270,55 @@ export function PurchaseOrderWizard({
                                 <label htmlFor="pbk-loadingDate" className={pbkLabelCls}>{pbkT("loading_date", "Loading Date")} *</label>
                                 <input id="pbk-loadingDate" type="date" data-testid="pbk-loading-date" value={form.loadingDate || ""} onChange={(e) => setValue("loadingDate", e.target.value)} className={pbkFieldCls} />
                               </div>
+                            </section>
+
+                            {/* B2. TRANSIT (optional) — a road shipment often crosses another country before it arrives:
+                                Yes → that country, its border / port and the date; No → nothing. */}
+                            <section data-testid="pbk-transit-details" className="rounded-xl border border-violet-200 bg-violet-50/40 p-3 space-y-2 dark:border-violet-900/50 dark:bg-violet-950/10">
+                              <div className="flex items-center justify-between gap-2">
+                                <h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-violet-800 dark:text-violet-200">
+                                  <Truck className="h-4 w-4" /> {pbkT("transit_details", "Transit (via another country)")}
+                                </h4>
+                                <div role="radiogroup" aria-label={pbkT("transit_details", "Transit (via another country)")} className="flex gap-1">
+                                  {[["yes", pbkT("yes", "Yes")], ["no", pbkT("no", "No")]].map(([v, label]) => (
+                                    <button key={v} type="button" role="radio" data-testid={`pbk-transit-${v}`}
+                                      aria-checked={(form.hasTransit === "yes" ? "yes" : "no") === v}
+                                      onClick={() => setForm((prev) => (v === "yes" ? { ...prev, hasTransit: "yes" } : { ...prev, hasTransit: "no", transitCountryId: "", transitCountry: "", transitLocationId: "", transitPort: "", transitDate: "" }))}
+                                      className={`h-7 rounded-lg border px-3 text-[11px] font-bold ${(form.hasTransit === "yes" ? "yes" : "no") === v ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                              {form.hasTransit === "yes" && (
+                                <>
+                                  <BookingRouteFields
+                                    side="loading"
+                                    testId="purchase-booking-transit-route"
+                                    className="space-y-2"
+                                    shippingMode={form.shippingMode || "By Sea"}
+                                    countryLabel={`${pbkT("transit_country", "Transit Country")} *`}
+                                    locationLabel={pbkT("transit_port", "Transit Port / Border")}
+                                    value={{
+                                      countryId: form.transitCountryId || "",
+                                      countryName: form.transitCountry || "",
+                                      locationId: form.transitLocationId || "",
+                                      locationName: form.transitPort || ""
+                                    }}
+                                    onChange={(leg) => setForm((prev) => ({
+                                      ...prev,
+                                      transitCountryId: leg.countryId,
+                                      transitCountry: leg.countryName,
+                                      transitLocationId: leg.locationId,
+                                      transitPort: leg.locationName
+                                    }))}
+                                  />
+                                  <div>
+                                    <label htmlFor="pbk-transitDate" className={pbkLabelCls}>{pbkT("transit_date", "Transit Date")}</label>
+                                    <input id="pbk-transitDate" type="date" data-testid="pbk-transit-date" value={form.transitDate || ""} onChange={(e) => setValue("transitDate", e.target.value)} className={pbkFieldCls} />
+                                  </div>
+                                </>
+                              )}
                             </section>
 
                             {/* C. RECEIVING DETAILS */}

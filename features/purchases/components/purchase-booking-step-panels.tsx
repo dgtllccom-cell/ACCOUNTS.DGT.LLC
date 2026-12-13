@@ -282,6 +282,13 @@ function LoadingReceivingCard({ t, form }: { t: T; form: Record<string, unknown>
     [t("loading_country", "Loading Country"), dash(form.loadingCountry)],
     [t("loading_port", "Loading Port / Border"), dash(form.loadingPort || form.loadingBorder || form.airportName)],
     [t("loading_date", "Loading Date"), formatBookingDate(form.loadingDate)],
+    ...(form.hasTransit === "yes" || form.transitCountry
+      ? ([
+          [t("transit_country", "Transit Country"), dash(form.transitCountry)],
+          [t("transit_port", "Transit Port / Border"), dash(form.transitPort)],
+          [t("transit_date", "Transit Date"), formatBookingDate(form.transitDate)],
+        ] as Array<[string, React.ReactNode]>)
+      : []),
     [t("receiving_country", "Receiving Country"), dash(form.receivingCountry || form.receivedCountry)],
     [t("receiving_port", "Receiving Port / Border"), dash(form.receivingPort || form.receivedPort || form.receivingBorder)],
     [t("receiving_date", "Receiving Date"), formatBookingDate(form.receivedDate)],
