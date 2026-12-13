@@ -2,6 +2,35 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "pbk.param_value_required"
+  | "pbk.param_existing"
+  | "pbk.param_none_yet"
+  | "pbk.param_new_value"
+  | "pbk.param_save_to_goods"
+  | "brl.title"
+  | "brl.subtitle"
+  | "brl.saved_texts"
+  | "brl.saved_texts_hint"
+  | "brl.search"
+  | "brl.loading"
+  | "brl.empty"
+  | "brl.kind_loading"
+  | "brl.kind_payment"
+  | "brl.kind_goods"
+  | "brl.kind_final"
+  | "brl.save_failed"
+  | "brl.added"
+  | "brl.already"
+  | "brl.confirm_remove"
+  | "brl.remove_failed"
+  | "brl.remove"
+  | "brl.new_text"
+  | "brl.add"
+  | "brl.col_text"
+  | "brl.col_saved_by"
+  | "setmenu.t_bill_report_details"
+  | "setmenu.d_bill_report_details"
+  | "setmenu.badge_reports"
   | "acctimp.new_account_btn"
   | "acctimp.new_account"
   | "acctimp.bulk_import_btn"
@@ -15537,6 +15566,35 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "pbk.param_value_required": "Enter a value.",
+  "pbk.param_existing": "Already in Goods Management",
+  "pbk.param_none_yet": "None yet.",
+  "pbk.param_new_value": "New value",
+  "pbk.param_save_to_goods": "Save to Goods Management",
+  "brl.title": "Bill Report Details",
+  "brl.subtitle": "Loading, Payment, Goods and Final report texts — reused on Purchase Booking, Sales Booking, Local Purchase and Local Sales bills.",
+  "brl.saved_texts": "Saved texts",
+  "brl.saved_texts_hint": "Pick a text saved earlier on any bill",
+  "brl.search": "Search saved texts",
+  "brl.loading": "Loading…",
+  "brl.empty": "No saved texts yet. A text is kept here when you save a report.",
+  "brl.kind_loading": "Loading Report",
+  "brl.kind_payment": "Payment Report",
+  "brl.kind_goods": "Goods Report",
+  "brl.kind_final": "Final Report",
+  "brl.save_failed": "Could not save. Please try again.",
+  "brl.added": "Saved.",
+  "brl.already": "This text is already saved.",
+  "brl.confirm_remove": "Remove this saved text?",
+  "brl.remove_failed": "Could not remove.",
+  "brl.remove": "Remove",
+  "brl.new_text": "New text",
+  "brl.add": "Add",
+  "brl.col_text": "Text",
+  "brl.col_saved_by": "Saved by",
+  "setmenu.t_bill_report_details": "Bill Report Details",
+  "setmenu.d_bill_report_details": "Saved Loading, Payment, Goods and Final report texts reused on every purchase and sales bill.",
+  "setmenu.badge_reports": "Reports",
   "acctimp.new_account_btn": "Create New Account Entry",
   "acctimp.new_account": "New Account",
   "acctimp.bulk_import_btn": "Bulk Document Scan / Upload",
@@ -45405,6 +45463,35 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "pbk.param_value_required": "قدر درج کریں۔",
+  "pbk.param_existing": "گڈز مینجمنٹ میں پہلے سے موجود",
+  "pbk.param_none_yet": "ابھی کوئی نہیں۔",
+  "pbk.param_new_value": "نئی قدر",
+  "pbk.param_save_to_goods": "گڈز مینجمنٹ میں محفوظ کریں",
+  "brl.title": "بل رپورٹ تفصیلات",
+  "brl.subtitle": "لوڈنگ، ادائیگی، گڈز اور فائنل رپورٹ کی تحریریں — پرچیز بکنگ، سیلز بکنگ، لوکل پرچیز اور لوکل سیلز کے بلوں میں دوبارہ استعمال کے لیے۔",
+  "brl.saved_texts": "محفوظ تحریریں",
+  "brl.saved_texts_hint": "کسی بھی بل میں پہلے محفوظ کی گئی تحریر چنیں",
+  "brl.search": "محفوظ تحریریں تلاش کریں",
+  "brl.loading": "لوڈ ہو رہا ہے…",
+  "brl.empty": "ابھی کوئی محفوظ تحریر نہیں۔ رپورٹ محفوظ کرنے پر تحریر یہاں رکھی جاتی ہے۔",
+  "brl.kind_loading": "لوڈنگ رپورٹ",
+  "brl.kind_payment": "ادائیگی رپورٹ",
+  "brl.kind_goods": "گڈز رپورٹ",
+  "brl.kind_final": "فائنل رپورٹ",
+  "brl.save_failed": "محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "brl.added": "محفوظ ہو گیا۔",
+  "brl.already": "یہ تحریر پہلے سے محفوظ ہے۔",
+  "brl.confirm_remove": "یہ محفوظ تحریر ہٹا دیں؟",
+  "brl.remove_failed": "ہٹایا نہیں جا سکا۔",
+  "brl.remove": "ہٹائیں",
+  "brl.new_text": "نئی تحریر",
+  "brl.add": "شامل کریں",
+  "brl.col_text": "تحریر",
+  "brl.col_saved_by": "محفوظ کرنے والا",
+  "setmenu.t_bill_report_details": "بل رپورٹ تفصیلات",
+  "setmenu.d_bill_report_details": "لوڈنگ، ادائیگی، گڈز اور فائنل رپورٹ کی محفوظ تحریریں جو ہر خرید و فروخت کے بل میں دوبارہ استعمال ہوتی ہیں۔",
+  "setmenu.badge_reports": "رپورٹس",
   "acctimp.new_account_btn": "نیا اکاؤنٹ درج کریں",
   "acctimp.new_account": "نیا اکاؤنٹ",
   "acctimp.bulk_import_btn": "دستاویزات سے ایک ساتھ اسکین / اپ لوڈ",
@@ -75240,6 +75327,35 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "pbk.param_value_required": "أدخل قيمة.",
+  "pbk.param_existing": "موجود مسبقاً في إدارة البضائع",
+  "pbk.param_none_yet": "لا يوجد بعد.",
+  "pbk.param_new_value": "قيمة جديدة",
+  "pbk.param_save_to_goods": "حفظ في إدارة البضائع",
+  "brl.title": "تفاصيل تقارير الفاتورة",
+  "brl.subtitle": "نصوص تقارير التحميل والدفع والبضائع والتقرير النهائي — يُعاد استخدامها في فواتير حجز الشراء وحجز البيع والشراء المحلي والبيع المحلي.",
+  "brl.saved_texts": "نصوص محفوظة",
+  "brl.saved_texts_hint": "اختر نصاً محفوظاً سابقاً من أي فاتورة",
+  "brl.search": "ابحث في النصوص المحفوظة",
+  "brl.loading": "جارٍ التحميل…",
+  "brl.empty": "لا توجد نصوص محفوظة بعد. يُحفظ النص هنا عند حفظ التقرير.",
+  "brl.kind_loading": "تقرير التحميل",
+  "brl.kind_payment": "تقرير الدفع",
+  "brl.kind_goods": "تقرير البضائع",
+  "brl.kind_final": "التقرير النهائي",
+  "brl.save_failed": "تعذر الحفظ. حاول مرة أخرى.",
+  "brl.added": "تم الحفظ.",
+  "brl.already": "هذا النص محفوظ مسبقاً.",
+  "brl.confirm_remove": "حذف هذا النص المحفوظ؟",
+  "brl.remove_failed": "تعذر الحذف.",
+  "brl.remove": "حذف",
+  "brl.new_text": "نص جديد",
+  "brl.add": "إضافة",
+  "brl.col_text": "النص",
+  "brl.col_saved_by": "حفظه",
+  "setmenu.t_bill_report_details": "تفاصيل تقارير الفاتورة",
+  "setmenu.d_bill_report_details": "نصوص تقارير التحميل والدفع والبضائع والنهائية المحفوظة لإعادة استخدامها في كل فاتورة شراء وبيع.",
+  "setmenu.badge_reports": "التقارير",
   "acctimp.new_account_btn": "إنشاء قيد حساب جديد",
   "acctimp.new_account": "حساب جديد",
   "acctimp.bulk_import_btn": "مسح / رفع المستندات بالجملة",
@@ -105076,6 +105192,35 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "pbk.param_value_required": "یک مقدار وارد کنید.",
+  "pbk.param_existing": "از قبل در مدیریت کالا",
+  "pbk.param_none_yet": "هنوز هیچ.",
+  "pbk.param_new_value": "مقدار جدید",
+  "pbk.param_save_to_goods": "ذخیره در مدیریت کالا",
+  "brl.title": "جزئیات گزارش صورت‌حساب",
+  "brl.subtitle": "متن گزارش‌های بارگیری، پرداخت، کالا و نهایی — برای استفادهٔ مجدد در صورت‌حساب‌های رزرو خرید، رزرو فروش، خرید محلی و فروش محلی.",
+  "brl.saved_texts": "متن‌های ذخیره‌شده",
+  "brl.saved_texts_hint": "متنی را که قبلاً در هر صورت‌حسابی ذخیره شده انتخاب کنید",
+  "brl.search": "جستجوی متن‌های ذخیره‌شده",
+  "brl.loading": "در حال بارگذاری…",
+  "brl.empty": "هنوز متنی ذخیره نشده است. با ذخیرهٔ گزارش، متن اینجا نگه داشته می‌شود.",
+  "brl.kind_loading": "گزارش بارگیری",
+  "brl.kind_payment": "گزارش پرداخت",
+  "brl.kind_goods": "گزارش کالا",
+  "brl.kind_final": "گزارش نهایی",
+  "brl.save_failed": "ذخیره نشد. دوباره تلاش کنید.",
+  "brl.added": "ذخیره شد.",
+  "brl.already": "این متن قبلاً ذخیره شده است.",
+  "brl.confirm_remove": "این متن ذخیره‌شده حذف شود؟",
+  "brl.remove_failed": "حذف نشد.",
+  "brl.remove": "حذف",
+  "brl.new_text": "متن جدید",
+  "brl.add": "افزودن",
+  "brl.col_text": "متن",
+  "brl.col_saved_by": "ذخیره‌کننده",
+  "setmenu.t_bill_report_details": "جزئیات گزارش صورت‌حساب",
+  "setmenu.d_bill_report_details": "متن‌های ذخیره‌شدهٔ گزارش بارگیری، پرداخت، کالا و نهایی برای استفاده در هر صورت‌حساب خرید و فروش.",
+  "setmenu.badge_reports": "گزارش‌ها",
   "acctimp.new_account_btn": "ثبت حساب جدید",
   "acctimp.new_account": "حساب جدید",
   "acctimp.bulk_import_btn": "اسکن / بارگذاری گروهی اسناد",
@@ -134911,6 +135056,35 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "pbk.param_value_required": "یو ارزښت ولیکئ.",
+  "pbk.param_existing": "مخکې په توکو مدیریت کې شته",
+  "pbk.param_none_yet": "تر اوسه هیڅ نشته.",
+  "pbk.param_new_value": "نوی ارزښت",
+  "pbk.param_save_to_goods": "په توکو مدیریت کې خوندي کړئ",
+  "brl.title": "د بل راپور جزئیات",
+  "brl.subtitle": "د بار، تادیې، توکو او وروستي راپور متنونه — د پیرود بکنګ، پلور بکنګ، محلي پیرود او محلي پلور بلونو کې بیا کارولو لپاره.",
+  "brl.saved_texts": "خوندي متنونه",
+  "brl.saved_texts_hint": "هغه متن وټاکئ چې مخکې په هر بل کې خوندي شوی",
+  "brl.search": "خوندي متنونه ولټوئ",
+  "brl.loading": "بارېږي…",
+  "brl.empty": "تر اوسه خوندي متن نشته. کله چې راپور خوندي کړئ متن دلته ساتل کېږي.",
+  "brl.kind_loading": "د بار راپور",
+  "brl.kind_payment": "د تادیې راپور",
+  "brl.kind_goods": "د توکو راپور",
+  "brl.kind_final": "وروستی راپور",
+  "brl.save_failed": "خوندي نه شو. بیا هڅه وکړئ.",
+  "brl.added": "خوندي شو.",
+  "brl.already": "دا متن مخکې خوندي شوی.",
+  "brl.confirm_remove": "دا خوندي متن لرې کړئ؟",
+  "brl.remove_failed": "لرې نه شو.",
+  "brl.remove": "لرې کړئ",
+  "brl.new_text": "نوی متن",
+  "brl.add": "اضافه کړئ",
+  "brl.col_text": "متن",
+  "brl.col_saved_by": "خوندي کوونکی",
+  "setmenu.t_bill_report_details": "د بل راپور جزئیات",
+  "setmenu.d_bill_report_details": "د بار، تادیې، توکو او وروستي راپور خوندي متنونه چې په هر پیرود او پلور بل کې بیا کارېږي.",
+  "setmenu.badge_reports": "راپورونه",
   "acctimp.new_account_btn": "نوی حساب داخل کړئ",
   "acctimp.new_account": "نوی حساب",
   "acctimp.bulk_import_btn": "د اسنادو ډله‌ییز سکین / پورته کول",

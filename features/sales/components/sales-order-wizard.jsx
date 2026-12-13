@@ -1,4 +1,5 @@
 "use client";
+import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -1912,6 +1913,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
       const returnedOrderNo = payload.data?.salesOrderNo || payload.data?.order?.sales_order_no || savedOrderNo || form.salesOrderNo;
       setSavedOrderId(returnedOrderId || "");
       setSavedOrderNo(returnedOrderNo);
+      void keepBillReportText("final", form.remarks || "");
       setSavedBookingSteps(bookingSteps);
       if (returnedOrderNo) {
         setForm((previous) => ({
@@ -2025,6 +2027,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
       if (!returnedOrderId) throw new Error("The saved booking ID is missing.");
       setSavedOrderId(returnedOrderId);
       setSavedOrderNo(returnedOrderNo);
+      void keepBillReportText("final", form.remarks || "");
       setSavedBookingSteps(bookingSteps);
       const destination = salesWorkflowDestination(form.paymentType, { orderId: returnedOrderId, billNo: returnedOrderNo, local: isLocalSale });
       if (destination && !reviewedTransferKeys.current.has(returnedOrderId)) {
@@ -3826,6 +3829,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       <div className="flex items-center gap-2 border-b border-slate-100 pb-2 dark:border-slate-800">
                         <MessageSquare className="h-4 w-4 text-blue-600" />
                         <label className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">{t(lang, "purchase.remarks_narration_title", "Remarks & Narration")}</label>
+                        <BillReportLibraryPicker className="ms-auto" variant="light" kind="final" lang={lang} onPick={(text) => setValue("remarks", text)} />
                       </div>
                       <textarea
                         rows={3}
@@ -4399,7 +4403,10 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </div>
                     </div>
                     <div className="mt-3">
-                      <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "purchase.booking_remarks_terms_label", "Booking Remarks / Terms")}</label>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <label className="block text-[11px] text-muted-foreground">{t(lang, "purchase.booking_remarks_terms_label", "Booking Remarks / Terms")}</label>
+                        <BillReportLibraryPicker variant="light" kind="final" lang={lang} onPick={(text) => setValue("remarks", text)} />
+                      </div>
                       <textarea
                         rows={2}
                         value={form.remarks}
