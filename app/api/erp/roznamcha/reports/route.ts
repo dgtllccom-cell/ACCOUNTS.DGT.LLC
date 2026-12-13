@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { matchedReversalPairEntryIds } from "@/lib/roznamcha/reversal-pairs";
 import { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope, getScopeFromSearchParams } from "@/lib/api/scope-middleware";
@@ -162,6 +164,23 @@ export async function GET(request: NextRequest) {
         left join public.city_branches cib on cib.id = e.city_branch_id
         left join public.profiles cp on cp.id = e.created_by
         where e.deleted_at is null
+          -- matched reversal pair (cancelled original + its REV- entry, zero net per account): not a live transaction;
+          -- both stay in the database and in Activity Audit. Same rule as lib/roznamcha/reversal-pairs.ts.
+          and not exists (
+            select 1
+            from public.roznamcha_reversals rv
+            join public.roznamcha_entries o on o.id = rv.original_roznamcha_entry_id and o.deleted_at is null
+            join public.roznamcha_entries r on r.id = rv.reversal_roznamcha_entry_id and r.deleted_at is null
+            where (rv.original_roznamcha_entry_id = e.id or rv.reversal_roznamcha_entry_id = e.id)
+              and not exists (
+                select 1 from (
+                  select l.ledger_id, sum(coalesce(l.debit, 0) - coalesce(l.credit, 0)) as net
+                  from public.roznamcha_lines l
+                  where l.roznamcha_entry_id in (o.id, r.id)
+                  group by l.ledger_id
+                ) z where abs(z.net) > 0.005
+              )
+          )
           and (${categoryCondPg})
           and (${scope.countryId ? sql`e.country_id = ${scope.countryId}` : sql`true`})
           and (${scope.countryBranchId ? sql`e.country_branch_id = ${scope.countryBranchId}` : sql`true`})
@@ -279,7 +298,9 @@ export async function GET(request: NextRequest) {
 
       const { data, error } = await query.order(sortBy, { ascending: sortDir === "asc" });
       if (error) throw new Error(error.message);
-      rows = (data ?? []) as any[];
+      // Same matched-reversal-pair rule as the direct-Postgres path (lib/roznamcha/reversal-pairs.ts).
+      const pairIds = await matchedReversalPairEntryIds(createSupabaseAdminClient());
+      rows = ((data ?? []) as any[]).filter((r: any) => !pairIds.has(String(r.id)));
     }
 
     const lang = await getRequestLanguage(params.get("lang"));

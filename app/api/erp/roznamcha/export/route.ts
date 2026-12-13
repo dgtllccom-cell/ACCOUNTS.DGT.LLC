@@ -79,6 +79,22 @@ export async function GET(request: NextRequest) {
         from public.roznamcha_entries e
         left join public.roznamcha_lines l on l.roznamcha_entry_id = e.id
         where e.deleted_at is null
+          -- matched reversal pair (cancelled original + REV- entry, zero net per account) — see lib/roznamcha/reversal-pairs.ts
+          and not exists (
+            select 1
+            from public.roznamcha_reversals rv
+            join public.roznamcha_entries o on o.id = rv.original_roznamcha_entry_id and o.deleted_at is null
+            join public.roznamcha_entries r on r.id = rv.reversal_roznamcha_entry_id and r.deleted_at is null
+            where (rv.original_roznamcha_entry_id = e.id or rv.reversal_roznamcha_entry_id = e.id)
+              and not exists (
+                select 1 from (
+                  select x.ledger_id, sum(coalesce(x.debit, 0) - coalesce(x.credit, 0)) as net
+                  from public.roznamcha_lines x
+                  where x.roznamcha_entry_id in (o.id, r.id)
+                  group by x.ledger_id
+                ) z where abs(z.net) > 0.005
+              )
+          )
           and (${scope.countryId ? sql`e.country_id = ${scope.countryId}` : sql`true`})
           and (${scope.countryBranchId ? sql`e.country_branch_id = ${scope.countryBranchId}` : sql`true`})
           and (${scope.cityBranchId ? sql`e.city_branch_id = ${scope.cityBranchId}` : sql`true`})
