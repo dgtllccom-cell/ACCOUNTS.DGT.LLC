@@ -9,6 +9,8 @@ export type UiKey =
   | "pbk.transit_port"
   | "pbk.transit_date"
   | "brl.auto_text"
+  | "ppe.opening_type"
+  | "ppe.opening_details"
   | "pbk.param_value_required"
   | "pbk.param_existing"
   | "pbk.param_none_yet"
@@ -15583,6 +15585,8 @@ const en: Dict = {
   "pbk.transit_port": "Transit Port / Border",
   "pbk.transit_date": "Transit Date",
   "brl.auto_text": "Auto text from this bill",
+  "ppe.opening_type": "Purchase Booking",
+  "ppe.opening_details": "Purchase invoice — total payable",
   "pbk.param_value_required": "Enter a value.",
   "pbk.param_existing": "Already in Goods Management",
   "pbk.param_none_yet": "None yet.",
@@ -45490,6 +45494,8 @@ const ur: Dict = {
   "pbk.transit_port": "ٹرانزٹ پورٹ / بارڈر",
   "pbk.transit_date": "ٹرانزٹ کی تاریخ",
   "brl.auto_text": "اس بل کی خودکار تحریر",
+  "ppe.opening_type": "پرچیز بکنگ",
+  "ppe.opening_details": "خریداری انوائس — کل قابلِ ادائیگی",
   "pbk.param_value_required": "قدر درج کریں۔",
   "pbk.param_existing": "گڈز مینجمنٹ میں پہلے سے موجود",
   "pbk.param_none_yet": "ابھی کوئی نہیں۔",
@@ -75364,6 +75370,8 @@ const ar: Dict = {
   "pbk.transit_port": "ميناء / حدود العبور",
   "pbk.transit_date": "تاريخ العبور",
   "brl.auto_text": "نص تلقائي من هذه الفاتورة",
+  "ppe.opening_type": "حجز شراء",
+  "ppe.opening_details": "فاتورة الشراء — إجمالي المستحق",
   "pbk.param_value_required": "أدخل قيمة.",
   "pbk.param_existing": "موجود مسبقاً في إدارة البضائع",
   "pbk.param_none_yet": "لا يوجد بعد.",
@@ -105239,6 +105247,8 @@ const fa: Dict = {
   "pbk.transit_port": "بندر / مرز ترانزیت",
   "pbk.transit_date": "تاریخ ترانزیت",
   "brl.auto_text": "متن خودکار از این صورت‌حساب",
+  "ppe.opening_type": "رزرو خرید",
+  "ppe.opening_details": "فاکتور خرید — کل قابل پرداخت",
   "pbk.param_value_required": "یک مقدار وارد کنید.",
   "pbk.param_existing": "از قبل در مدیریت کالا",
   "pbk.param_none_yet": "هنوز هیچ.",
@@ -135113,6 +135123,8 @@ const ps: Dict = {
   "pbk.transit_port": "د ټرانزیټ بندر / پوله",
   "pbk.transit_date": "د ټرانزیټ نېټه",
   "brl.auto_text": "د دې بل اتومات متن",
+  "ppe.opening_type": "د پیرود بکنګ",
+  "ppe.opening_details": "د پیرود بل — ټول د ورکړې وړ",
   "pbk.param_value_required": "یو ارزښت ولیکئ.",
   "pbk.param_existing": "مخکې په توکو مدیریت کې شته",
   "pbk.param_none_yet": "تر اوسه هیڅ نشته.",
