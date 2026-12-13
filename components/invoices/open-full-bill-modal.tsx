@@ -81,6 +81,12 @@ export function OpenFullBillModal({
   // Fetch live payments for this order
   useEffect(() => {
     if (!order?.id || !isOpen) return;
+    // A Local Purchase row is not a purchase order: its payments come with the row (payment_entries); the
+    // purchase-order payments endpoint would answer "none" and wipe them.
+    if (isLocalPurchaseRow(order)) {
+      setPayments(Array.isArray(initialPayments) ? initialPayments : []);
+      return;
+    }
     let cancelled = false;
     async function loadPayments() {
       setLoadingPayments(true);
@@ -109,7 +115,11 @@ export function OpenFullBillModal({
 
   // Extract form and data
   const form = order.form_data?.form || {};
-  const goodsEntries = (Array.isArray(order.form_data?.goodsEntries) && order.form_data.goodsEntries.length > 0)
+  const lpRow = isLocalPurchaseRow(order);
+  const lpGoods = lpRow ? localPurchaseGoods(order) : [];
+  const goodsEntries = lpGoods.length > 0
+    ? lpGoods
+    : (Array.isArray(order.form_data?.goodsEntries) && order.form_data.goodsEntries.length > 0)
     ? order.form_data.goodsEntries
     : [
         {
@@ -123,21 +133,23 @@ export function OpenFullBillModal({
         }
       ];
 
-  const poNumber = order.purchase_order_no || order.purchaseBookingOrderNumber || `PO-${order.id?.slice(0, 8) || "001"}`;
-  const billNumber = form.manualBillNumber || form.billNo || order.purchase_contract_no || "BILL-2026-0001";
-  const purchaseDate = form.purchaseDate || order.purchaseDate || order.bookingDate || order.created_at || new Date().toISOString();
+  const poNumber = order.purchase_order_no || order.purchaseBookingOrderNumber
+    || (lpRow ? (order.contract_no || order.journal_serial_no || "—") : `PO-${order.id?.slice(0, 8) || "001"}`);
+  const billNumber = form.manualBillNumber || form.billNo || order.purchase_contract_no
+    || (lpRow ? (order.manual_bill_no || order.journal_serial_no || "—") : "BILL-2026-0001");
+  const purchaseDate = form.purchaseDate || order.purchaseDate || order.bookingDate || order.loading_date || order.created_at || new Date().toISOString();
   const dateFormatted = new Date(purchaseDate).toLocaleDateString("en-GB");
 
   const countryName = String(order.countryName || order.countries?.name || form.countryName || form.originCountry || "United Arab Emirates");
   const branchName = String(order.branchName || order.country_branches?.name || form.branchName || "Main Branch");
   const branchCode = String(order.country_branches?.code || form.branchCode || "AEG-ALMIN-001");
   
-  const currency = String(order.currency_code || order.currency || form.currencyType || "USD").toUpperCase();
-  const localCurrency = String(form.secondaryCurrency?.split(" ")[0] || "AED").toUpperCase();
-  const exchangeRate = Number(order.exchange_rate || form.exchangeRate || 3.6725) || 1;
+  const currency = String(order.currency_code || order.currency || (lpRow ? order.purchase_currency : "") || form.currencyType || "USD").toUpperCase();
+  const localCurrency = String((lpRow ? order.local_currency : "") || form.secondaryCurrency?.split(" ")[0] || "AED").toUpperCase();
+  const exchangeRate = Number(order.exchange_rate || form.exchangeRate || (lpRow ? 1 : 3.6725)) || 1;
 
   // Detect Local Purchase (LP) vs Purchase Booking (PO)
-  const isLocalPurchase = !!(order.goods_name || order.quantity_kgs || order.purchase_account_no || order.journal_entry_id || order.transferred_at) && !order.form_data?.form?.purchaseContractNo;
+  const isLocalPurchase = lpRow;
   const lpTransferred = !!(order.transferred_at || order.journal_entry_id || order.roznamcha_entry_id || String(order.status || "").toLowerCase() === "posted");
   const lpJournalRef = String(order.journal_entry_id || "");
   const lpRoznamchaRef = String(order.roznamcha_entry_id || "");
@@ -156,7 +168,9 @@ export function OpenFullBillModal({
 
   // Totals
   const totalPurchaseFC = goodsEntries.reduce((sum: number, g: any) => sum + Number(g.totalAmount || g.finalAmount || (Number(g.qtyNo || 0) * Number(g.coursePrice || 0)) || 0), 0) || Number(order.totalPurchaseAmount || order.order_total || 0);
-  const totalPurchaseLC = totalPurchaseFC * exchangeRate;
+  // Local Purchase: the final amount is saved per line (tax included) — use it instead of re-deriving.
+  const lpFinalTotal = lpRow ? goodsEntries.reduce((sum: number, g: any) => sum + Number(g.finalAmount || 0), 0) : 0;
+  const totalPurchaseLC = lpFinalTotal > 0 ? lpFinalTotal : totalPurchaseFC * exchangeRate;
 
   // Contract amounts only; payments, remaining balances and other callers keep their existing paths.
   const bookingAmounts = purchaseBooking ? buildPurchaseBookingBillAmounts(order) : null;
@@ -555,7 +569,7 @@ export function OpenFullBillModal({
                   const total = Number(g.totalAmount || (qty * price) || 0);
                   const line = bookingAmounts?.lines[index];
                   const lineAmount = bookingAmounts ? (line ? line.amount : billAmount) : total;
-                  const lineFinalAmount = bookingAmounts ? (line ? line.finalAmount : finalBillAmount) : total;
+                  const lineFinalAmount = bookingAmounts ? (line ? line.finalAmount : finalBillAmount) : (lpRow ? (Number(g.finalAmount) || total * exchangeRate) : total);
                   return (
                     <tr key={index} className="border-b border-slate-100 last:border-b-0 dark:border-slate-800">
                       <td data-label={goodsHeaders[0]} className="px-3 py-2.5 text-center font-bold text-slate-400">{index + 1}</td>
@@ -744,4 +758,44 @@ export function OpenFullBillModal({
       </div>
     </SimpleModal>
   );
+}
+
+/** A Local Purchase register row (local_purchases), as opposed to a Purchase Booking order. */
+function isLocalPurchaseRow(order: any): boolean {
+  if (!order) return false;
+  return !!(order.goods_name || order.quantity_kgs || order.purchase_account_no || order.journal_entry_id || order.transferred_at || Array.isArray(order.line_items))
+    && !order.form_data?.form?.purchaseContractNo;
+}
+
+/** Goods lines of a Local Purchase row: its saved line_items, else the single-line columns of the row. */
+function localPurchaseGoods(order: any): any[] {
+  const lines = Array.isArray(order.line_items) ? order.line_items : Array.isArray(order.lineItems) ? order.lineItems : [];
+  const fromLine = (l: any) => {
+    const qty = Number(l.quantityCount ?? l.numbers ?? l.quantityKgs ?? 0) || 0;
+    const purchase = Number(l.purchaseCost ?? l.amount ?? 0) || 0;
+    const spec = [l.brand, l.size, l.qualityDetails].filter((v: any) => v && String(v).trim() && String(v).trim() !== "-").join(" · ");
+    return {
+      goodsName: l.goodsName || order.goods_name || "—",
+      spec: spec || undefined,
+      qtyNo: qty,
+      grossWeight: Number(l.totalGrossWeight ?? 0) || 0,
+      netWeight: Number(l.netWeight ?? 0) || 0,
+      coursePrice: Number(l.purchaseRate ?? 0) || 0,
+      totalAmount: purchase || (Number(l.finalCost ?? l.finalAed ?? 0) || 0),
+      finalAmount: Number(l.finalCost ?? l.finalAed ?? 0) || 0,
+    };
+  };
+  if (lines.length > 0) return lines.map(fromLine);
+  if (!order.goods_name) return [];
+  return [fromLine({
+    goodsName: order.goods_name,
+    brand: order.brand,
+    size: order.size,
+    numbers: order.numbers,
+    totalGrossWeight: order.total_gross_weight,
+    netWeight: order.net_weight,
+    purchaseRate: order.purchase_rate,
+    purchaseCost: order.purchase_cost,
+    finalCost: order.final_cost,
+  })];
 }
