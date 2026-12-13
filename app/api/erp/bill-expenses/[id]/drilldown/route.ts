@@ -89,6 +89,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         };
       };
 
+      // `order_total` of a purchase / sales order is already in the branch currency — never apply the rate to it again
+      const orderMoney = (currency: string, originalTotal: unknown, localTotal: unknown, rate: number): Money => {
+        const local = num(localTotal);
+        const m = money(currency, num(originalTotal) || (currency.toUpperCase() === fc ? local : rate > 0 ? local / rate : local), rate);
+        return { ...m, convertedAmount: +local.toFixed(2) };
+      };
+
       // ---- expense lines (+ journal/voucher for posted lines) --------------------
       const lines = await sql`
         select l.id, l.row_serial, l.expense_type, l.details, l.currency, l.amount, l.exchange_rate,
@@ -128,6 +135,37 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           ? { id: l.roznamcha_entry_id, journalNo: l.journal_no, voucherNo: l.voucher_no, entryDate: l.rz_date, status: l.rz_status }
           : null
       }));
+
+      // the bill's linked expense bills (Customs / Clearing / Truck …) are expenses of this bill too
+      const linked = await sql`
+        select el.id, el.row_serial, el.details, el.currency, el.amount, el.exchange_rate, el.tax_pct, el.tax_amt,
+               el.grand_amount, el.created_at, eb.serial_no, eb.expense_kind, eb.transferred_to_roznamcha,
+               re.id as rz_id, re.journal_no, re.voucher_no, re.entry_date as rz_date, re.status as rz_status
+        from public.expenses_bills eb
+        join public.expenses_bill_lines el on el.bill_id = eb.id
+        left join public.roznamcha_entries re on re.id = eb.roznamcha_entry_id
+        where eb.bill_expense_id = ${id}::uuid and eb.deleted_at is null
+        order by eb.created_at asc, el.row_serial asc`;
+      const KIND_TYPE: Record<string, string> = { customs: "customs", clearing_agent: "clearing", truck: "transport", shipping_line: "shipping", other: "other" };
+      for (const l of linked ?? []) {
+        const posted = !!l.transferred_to_roznamcha;
+        expenseLines.push({
+          id: l.id,
+          rowSerial: expenseLines.length + 1,
+          expenseType: KIND_TYPE[String(l.expense_kind)] ?? "other",
+          details: [l.serial_no, l.details].filter(Boolean).join(" · "),
+          postingStatus: posted ? "posted" : "unposted",
+          postedAt: null,
+          createdAt: l.created_at,
+          amount: money(l.currency, num(l.amount), num(l.exchange_rate)),
+          taxPct: num(l.tax_pct),
+          taxAmount: num(l.tax_amt),
+          grandAmount: num(l.grand_amount),
+          expenseAccount: null,
+          counterAccount: null,
+          roznamcha: l.rz_id ? { id: l.rz_id, journalNo: l.journal_no, voucherNo: l.voucher_no, entryDate: l.rz_date, status: l.rz_status } : null
+        });
+      }
 
       const postedExpenseTotal = +expenseLines
         .filter((l) => l.postingStatus === "posted")
@@ -185,7 +223,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           const rate = num(po.exchange_rate) || 1;
           original = {
             label: "purchase_order",
-            amount: money(oc, num(po.order_total), rate),
+            amount: orderMoney(oc, po.total_goods_original, po.order_total, rate),
             landedCost: po.landed_cost_original != null ? money(oc, num(po.landed_cost_original), rate) : null
           };
           sourceBill = {
@@ -238,7 +276,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         const [so] = await sql`
           select id, sales_order_no, sales_contract_no, customer_name, account_number, product_summary,
                  currency_code, original_currency_code, exchange_rate, order_total, base_currency_amount,
-                 quantity, purchase_order_id, sales_status, ledger_posting_status, payment_status, form_data
+                 quantity, purchase_order_id, sales_status, ledger_posting_status, payment_status, form_data, total_goods_original
           from public.sales_orders where id = ${be.source_id}::uuid limit 1`;
         if (so) {
           linkedPurchaseOrderId = so.purchase_order_id ?? null;
@@ -248,7 +286,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           const rate = num(so.exchange_rate) || 1;
           original = {
             label: "sales_order",
-            amount: money(oc, num(so.order_total), rate),
+            amount: orderMoney(oc, so.total_goods_original, so.order_total, rate),
             landedCost: null
           };
           sourceBill = {

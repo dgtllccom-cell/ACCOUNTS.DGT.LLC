@@ -99,6 +99,8 @@ export function BillDrilldownView({ id, lang: langProp }: { id: string; lang?: s
       summary: {
         [s.t("dd_original_cost", "Original Bill (Functional)")]: `${fc} ${fmt(data.cost.originalBillFunctional)}`,
         [s.t("dd_expense_total", "Posted Expense Total")]: `${fc} ${fmt(data.cost.postedExpenseTotal)}`,
+        ...(data.expenseTotals.draft > 0 ? { [s.t("dd_unposted_total", "Expenses not yet posted")]: `${fc} ${fmt(data.expenseTotals.draft)}` } : {}),
+        [s.t("dd_final_total", "Final Total (Bill + all expenses)")]: `${fc} ${fmt(data.cost.originalBillFunctional + data.expenseTotals.all)}`,
         [s.t("dd_landed_cost", "Landed / Final Cost")]: `${fc} ${fmt(data.cost.landedCost)}`,
         [s.t("dd_qty_purchased", "Qty Purchased")]: qtyFmt(data.quantity.purchased),
         [s.t("dd_qty_sold", "Qty Sold")]: qtyFmt(data.quantity.sold),
