@@ -20,6 +20,7 @@ import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue, translateCountry } from "@/lib/i18n/table-values";
+import { autoLocalizeName } from "@/lib/i18n/transliteration";
 import { t } from "@/lib/i18n/ui";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { openGenericErpReport, type GenericReportColumn } from "@/lib/reports/open-generic-erp-report";
@@ -308,7 +309,7 @@ export function AccountSetupReport({
     setLoading(true);
     setErrorMsg("");
     try {
-      const params = new URLSearchParams({ limit: "2000", language: lang });
+      const params = new URLSearchParams({ limit: "2000", language: lang, register: "own" });
       const res = await fetch(`/api/erp/accounting/reports/accounts/general?${params.toString()}`, { cache: "no-store", credentials: "same-origin" });
       const json = await res.json();
       if (json?.ok && json?.data) {
@@ -370,20 +371,20 @@ export function AccountSetupReport({
   const uniqueSubs      = useMemo(() => [...new Set(rows.map(r => r.subType).filter(Boolean))].sort(), [rows]);
   const uniqueCurrencies = useMemo(() => [...new Set(rows.map(r => r.currency).filter(Boolean))].sort(), [rows]);
 
-  // Sync external filters when provided
+  // Follow an outside filter only when IT changes, so a choice made here is not undone
   useEffect(() => {
-    if (selectedCountry !== undefined && selectedCountry !== country) {
+    if (selectedCountry !== undefined) {
       setCountry(selectedCountry);
       setDraftCountry(selectedCountry);
     }
-  }, [selectedCountry, country]);
+  }, [selectedCountry]);
 
   useEffect(() => {
-    if (selectedBranch !== undefined && selectedBranch !== branch) {
+    if (selectedBranch !== undefined) {
       setBranch(selectedBranch);
       setDraftBranch(selectedBranch);
     }
-  }, [selectedBranch, branch]);
+  }, [selectedBranch]);
 
   // Sync draft states when active states change
   useEffect(() => {
@@ -416,22 +417,29 @@ export function AccountSetupReport({
     }
   }, [sessionInfo, uniqueCountries, selectedCountry, country]);
 
+  // Search what is stored AND what the screen shows: a name saved in Urdu is listed in English letters for an English viewer
+  const searchNames = useMemo(() => new Map(rows.map(r => {
+    const saved = [r.accountName, r.customerName].filter(v => v && v !== "-");
+    const shown = saved.flatMap(v => [autoLocalizeName(v, lang).text, autoLocalizeName(v, "en").text]);
+    return [r.accountId, [...saved, ...shown].join(" | ").toLowerCase()];
+  })), [rows, lang]);
+  const nameMatches = (r: AccountRow, q: string) => (searchNames.get(r.accountId) ?? "").includes(q);
+
   /* Filtered rows */
   const filtered = useMemo(() => rows.filter(r => {
     if (accNo) {
       const q = accNo.toLowerCase();
       if (searchField === "all") {
         const matchCode = r.accountCode.toLowerCase().includes(q) || (r.manualReferenceNumber ?? "").toLowerCase().includes(q);
-        const matchName = r.accountName.toLowerCase().includes(q) || r.customerName.toLowerCase().includes(q);
-        const matchCountry = r.countryName.toLowerCase().includes(q);
+        const matchName = nameMatches(r, q);
+        const matchCountry = r.countryName.toLowerCase().includes(q) || translateCountry(r.countryName, lang).toLowerCase().includes(q);
         const matchBranch = branchMatches(r, q);
         if (!matchCode && !matchName && !matchCountry && !matchBranch) return false;
       } else if (searchField === "code") {
         const matchCode = r.accountCode.toLowerCase().includes(q) || (r.manualReferenceNumber ?? "").toLowerCase().includes(q);
         if (!matchCode) return false;
       } else if (searchField === "name") {
-        const matchName = r.accountName.toLowerCase().includes(q) || r.customerName.toLowerCase().includes(q);
-        if (!matchName) return false;
+        if (!nameMatches(r, q)) return false;
       } else if (searchField === "country") {
         if (!r.countryName.toLowerCase().includes(q)) return false;
       } else if (searchField === "branch") {
@@ -439,7 +447,7 @@ export function AccountSetupReport({
       }
     }
 
-    if (accName && !r.accountName.toLowerCase().includes(accName.toLowerCase()) && !r.customerName.toLowerCase().includes(accName.toLowerCase())) return false;
+    if (accName && !nameMatches(r, accName.toLowerCase())) return false;
     if (country !== "all" && r.countryName.toLowerCase() !== country.toLowerCase()) return false;
     if (branch !== "all" && !branchMatches(r, branch)) return false;
     if (accType !== "all" && r.accountCategory.toLowerCase() !== accType.toLowerCase()) return false;
@@ -450,7 +458,7 @@ export function AccountSetupReport({
     if (dateTo && r.createdAt && new Date(r.createdAt) > new Date(`${dateTo}T23:59:59`)) return false;
 
     return true;
-  }), [rows, accNo, searchField, accName, country, branch, accType, subType, statusFilter, currencyFilter, dateFrom, dateTo]);
+  }), [rows, searchNames, lang, accNo, searchField, accName, country, branch, accType, subType, statusFilter, currencyFilter, dateFrom, dateTo]);
 
   /* Counts */
   const customers = useMemo(() => filtered.filter(r => r.accountCategory.toLowerCase().includes("customer") || r.customerNumber?.startsWith("CUST")).length, [filtered]);
