@@ -36,6 +36,8 @@ export function toStudioData(input: TradeDocumentInput) {
   const adv = Number(tot.advanceAmount) || 0;
   return {
     docKey: studioDocKey(input.docType),
+    txn: input.txnKind,
+    reports: input.bookingReports || null,
     company: {
       co_name: b.entityName || b.legalName || "", co_addr: b.address || "", co_trn: b.taxNumber || "",
       co_phone: b.phone || "", co_mail: b.email || "", co_web: b.website || "", logo_img: b.logoUrl || "",
@@ -48,7 +50,7 @@ export function toStudioData(input: TradeDocumentInput) {
     payTerms: input.delivery?.paymentTerms || "", incoterms: input.delivery?.incoterms || "",
     sellerLines: lines(input.seller), buyerLines: lines(input.buyer), buyerName: input.buyer?.name || "",
     loadFrom: tr.portOfLoading || "", loadTo: tr.portOfDischarge || tr.placeOfDelivery || "", loadCountry: tr.loadingCountry || "",
-    loadDate: tr.etd || "", container: (tr.containers || []).filter(Boolean).join(", "), vessel: tr.vessel || "", voyage: tr.voyage || "",
+    loadDate: tr.etd || "", recvCountry: tr.dischargeCountry || "", receiveDate: tr.eta || "", container: (tr.containers || []).filter(Boolean).join(", "), vessel: tr.vessel || "", voyage: tr.voyage || "",
     shipLine: tr.shippingLine || "", bl: tr.blNumber || "", marks: tr.marks || "",
     costs: { freight: Number(tot.freight) || 0, insurance: Number(tot.insurance) || 0 },
     advancePct: grand > 0 && adv > 0 ? Math.round((adv / grand) * 10000) / 100 : 0,

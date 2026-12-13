@@ -115,6 +115,8 @@ export type TradeDocumentInput = {
   };
 
   transport?: TradeTransport | null;
+  /** the report remarks saved on the booking, printed with the contract */
+  bookingReports?: { loading?: string; quantity?: string; payment?: string; final?: string } | null;
 
   goods: TradeLineItem[];
 
