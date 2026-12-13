@@ -19,6 +19,7 @@ import { Th } from "@/components/ui/translated-th";
 import { formatCurrencyTotals, type CurrencyTotal } from "@/lib/finance/currency-totals";
 import { calculateExpenseLine, type TaxMode } from "@/lib/finance/expense-line-calculator";
 import { BillDrilldownView } from "@/features/expenses/components/bill-drilldown-view";
+import { LinkedExpensePeek } from "@/features/expenses/components/linked-expense-peek";
 import { DocumentAttachmentIcon } from "@/components/documents/document-attachment-icon";
 import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-bill-entry-form";
 import { EXPENSE_KINDS, type ExpenseKind } from "@/lib/expenses/linked-expense-kinds";
@@ -107,6 +108,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
   type TabKey = "all" | SourceModule | "general_expenses";
   const [moduleTab, setModuleTab] = useState<TabKey>("all");
   const [reportBillId, setReportBillId] = useState<string | null>(null);
+  const [reportExpenseId, setReportExpenseId] = useState<string | null>(null);
   const [viewGeneralBill, setViewGeneralBill] = useState<any | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "open" | "in_progress" | "closed">("all");
   const [search, setSearch] = useState("");
@@ -784,7 +786,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                         s={s}
                         moduleLabel={moduleLabel}
                         statusLabel={statusLabel}
-                        onViewReport={() => setReportBillId(r.id)}
+                        onViewReport={(expenseBillId) => { setReportExpenseId(typeof expenseBillId === "string" ? expenseBillId : null); setReportBillId(r.id); }}
                         onView={() => { setOpenId(r.id); setOpenFocusForm(false); }}
                         onAdd={() => { setOpenId(r.id); setOpenFocusForm(true); }}
                       />
@@ -826,7 +828,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           maxWidth="max-w-[1600px]"
         >
           <div className="max-h-[85vh] overflow-y-auto">
-            <BillDrilldownView id={reportBillId} lang={lang} />
+            <BillDrilldownView id={reportBillId} lang={lang} focusExpenseBillId={reportExpenseId} />
           </div>
         </SimpleModal>
       )}
@@ -871,7 +873,7 @@ function BillExpenseRow({
   s: ReturnType<typeof useErpScreen>;
   moduleLabel: (m: SourceModule) => string;
   statusLabel: (st: BillRow["status"] | "all") => string;
-  onViewReport: () => void;
+  onViewReport: (expenseBillId?: unknown) => void;
   onView: () => void;
   onAdd: () => void;
 }) {
@@ -909,7 +911,7 @@ function BillExpenseRow({
       </td>
       <td className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
         {money(r.expenseTotal)}
-        {r.expenseCount > 0 && <span className="ml-1 text-[11px] font-normal text-slate-400">({r.expenseCount})</span>}
+        {r.expenseCount > 0 && <LinkedExpensePeek billId={r.id} count={r.expenseCount} s={s} onOpen={onViewReport} />}
       </td>
       <td className="px-4 py-3 text-right font-mono font-black">
         <span className="mr-1 text-xs font-normal text-slate-400">{r.functionalCurrency}</span>

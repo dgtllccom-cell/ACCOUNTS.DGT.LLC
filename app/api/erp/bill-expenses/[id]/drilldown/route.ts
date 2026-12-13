@@ -132,6 +132,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         counterAccount: l.counter_account_id
           ? { id: l.counter_account_id, code: l.counter_account_code, name: l.counter_account_name }
           : null,
+        expenseBill: null as { id: string; serialNo: string; title: string | null } | null,
+        userName: null as string | null,
+        branchName: (be.city_branch_name || be.city_branch_alt_name || be.country_branch_name || null) as string | null,
         roznamcha: l.roznamcha_entry_id
           ? { id: l.roznamcha_entry_id, journalNo: l.journal_no, voucherNo: l.voucher_no, entryDate: l.rz_date, status: l.rz_status }
           : null
@@ -141,10 +144,17 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       const linked = await sql`
         select el.id, el.row_serial, el.details, el.currency, el.amount, el.exchange_rate, el.tax_pct, el.tax_amt,
                el.grand_amount, el.created_at, eb.serial_no, eb.expense_kind, eb.transferred_to_roznamcha,
-               re.id as rz_id, re.journal_no, re.voucher_no, re.entry_date as rz_date, re.status as rz_status
+               re.id as rz_id, re.journal_no, re.voucher_no, re.entry_date as rz_date, re.status as rz_status,
+               eb.id as bill_id, eb.bill_title, p.full_name as user_name, coalesce(ecb.name, ecb.city_name) as branch_name,
+               dl.id as debit_id, dl.code as debit_code, dl.name as debit_name,
+               cl.id as credit_id, cl.code as credit_code, cl.name as credit_name
         from public.expenses_bills eb
         join public.expenses_bill_lines el on el.bill_id = eb.id
         left join public.roznamcha_entries re on re.id = eb.roznamcha_entry_id
+        left join public.profiles p on p.id = eb.created_by
+        left join public.city_branches ecb on ecb.id = eb.branch_id
+        left join public.ledgers dl on dl.id = eb.debit_ledger_id
+        left join public.ledgers cl on cl.id = eb.credit_ledger_id
         where eb.bill_expense_id = ${id}::uuid and eb.deleted_at is null
         order by eb.created_at asc, el.row_serial asc`;
       const KIND_TYPE: Record<string, string> = { customs: "customs", clearing_agent: "clearing", truck: "transport", shipping_line: "shipping", other: "other" };
@@ -154,7 +164,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           id: l.id,
           rowSerial: expenseLines.length + 1,
           expenseType: KIND_TYPE[String(l.expense_kind)] ?? "other",
-          details: [l.serial_no, l.details].filter(Boolean).join(" · "),
+          details: l.details,
           postingStatus: posted ? "posted" : "unposted",
           postedAt: null,
           createdAt: l.created_at,
@@ -162,8 +172,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           taxPct: num(l.tax_pct),
           taxAmount: num(l.tax_amt),
           grandAmount: num(l.grand_amount),
-          expenseAccount: null,
-          counterAccount: null,
+          // the accounts chosen on the expense bill: booked only when the bill is transferred to Roznamcha
+          expenseAccount: l.debit_id ? { id: l.debit_id, code: l.debit_code, name: l.debit_name } : null,
+          counterAccount: l.credit_id ? { id: l.credit_id, code: l.credit_code, name: l.credit_name } : null,
+          expenseBill: { id: l.bill_id, serialNo: l.serial_no, title: l.bill_title },
+          userName: l.user_name,
+          branchName: l.branch_name,
           roznamcha: l.rz_id ? { id: l.rz_id, journalNo: l.journal_no, voucherNo: l.voucher_no, entryDate: l.rz_date, status: l.rz_status } : null
         });
       }
