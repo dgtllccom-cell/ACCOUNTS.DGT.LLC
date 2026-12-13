@@ -1094,7 +1094,16 @@ function CountryBranchSetupContent() {
           message: `${t(lang, "cbs.updated_status_word")}: ${reloaded?.name ?? branchName} (${reloaded?.code ?? branchCode})\n${reloaded ? t(lang, "cnbs.saved_values_reloaded") : t(lang, "cnbs.saved_values_not_reloaded")}`
         });
       } else {
-        setBanner({ type: "success", message: `${t(lang, "cbs.saved_status_word")}: ${branchName} (${branchCode})` });
+        const warehouse = (json as { warehouse?: { created?: boolean; accountCode?: string; reason?: string } | null })?.warehouse ?? null;
+        const warehouseNote = !warehouse
+          ? ""
+          : warehouse.created
+            ? t(lang, "lfix.warehouse_created", "Warehouse and warehouse account {0} were created automatically.").split("{0}").join(String(warehouse.accountCode ?? ""))
+            : t(lang, "lfix.warehouse_failed", "The branch is saved, but its warehouse was not created: {0}").split("{0}").join(String(warehouse.reason ?? ""));
+        setBanner({
+          type: warehouse?.created === false ? "error" : "success",
+          message: [`${t(lang, "cbs.saved_status_word")}: ${branchName} (${branchCode})`, warehouseNote].filter(Boolean).join("\n")
+        });
         setEditingCountryBranchId("");
       }
       await loadExistingMainBranch(location.countryId, operationalDomain);
