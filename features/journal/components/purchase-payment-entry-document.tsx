@@ -218,6 +218,20 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
     invoiceRemainingAfter.set(payment.id, invoiceRunning);
   }
   const invoiceFmt = (value: number | null | undefined, digits = 2) => value == null ? "—" : fmt(value, digits);
+  // Advance Payment Report: the history opens with the purchase invoice (purchase currency × rate = final amount,
+  // debit) and every payment (credit) reduces the running balance in the final currency.
+  const openingPurchase = p.invoiceSummary?.invoice.purchase ?? m.contractTotal;
+  const openingFinal = p.invoiceSummary?.invoice.final ?? m.contractTotalLocal;
+  const openingRate = p.invoiceSummary?.invoiceRate ?? p.rate;
+  const flatBalanceAfter = new Map<string, number>();
+  {
+    let running = Number(openingFinal) || 0;
+    for (const x of shown) {
+      const paidFinal = p.invoiceSummary ? (invoicePayment.get(x.id)?.final ?? x.amtAED) : x.amtAED;
+      running = Math.max(0, running - (Number(paidFinal) || 0));
+      flatBalanceAfter.set(x.id, running);
+    }
+  }
   const figures = paymentSummaryFigures(m, p.percent, p.rate);
   const shownTotals = shown.reduce((a, x) => ({ po: a.po + x.amtUSD, local: a.local + x.amtAED }), { po: 0, local: 0 });
 
@@ -569,6 +583,22 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
               </thead>
               )}
               <tbody>
+                {flat && (
+                  <tr data-testid="ppe-opening-row" className="bg-blue-50/60 font-semibold dark:bg-blue-950/20">
+                    <td className={td}>—</td>
+                    <td className={td}><span dir="ltr">{day(p.paymentDate)}</span></td>
+                    <td className={td}>—</td>
+                    <td className={td}>{tt("opening_type", "Purchase Booking")}</td>
+                    <td className={td}><span dir="ltr" className="font-bold">{dash(p.orderNo)}</span></td>
+                    <td className={cn(td, "text-start")}>{tt("opening_details", "Purchase invoice — total payable")}</td>
+                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary?.purchaseCurrency || p.purchaseCurrency} {fmt(openingPurchase)}</td>
+                    <td className={cn(td, num)} dir="ltr">{fmt(openingRate, 4)}</td>
+                    <td className={cn(td, num, "text-slate-400")} dir="ltr">—</td>
+                    <td className={cn(td, num, "font-bold text-rose-700 dark:text-rose-300")} dir="ltr">{fmt(openingFinal)}</td>
+                    <td className={cn(td, num, "font-bold text-blue-700 dark:text-blue-300")} dir="ltr">{fmt(openingFinal)}</td>
+                    <td className={td} />
+                  </tr>
+                )}
                 {shown.length === 0 && (
                   <tr><td colSpan={12} className={cn(td, "py-6 text-slate-500")}>{tt("no_payments", "No payments recorded for this order yet.")}</td></tr>
                 )}
@@ -592,7 +622,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                       <td className={cn(td, num, "font-bold text-emerald-700 dark:text-emerald-300")} dir="ltr">{p.invoiceSummary ? invoiceFmt(invoicePayment.get(x.id)?.final) : fmt(x.amtAED)}</td>
                       <td className={cn(td, num, "text-slate-400")} dir="ltr">—</td>
                       <td className={cn(td, num, "font-bold text-blue-700 dark:text-blue-300")} dir="ltr" data-testid="ppe-remaining-after">
-                        {p.invoiceSummary ? invoiceFmt(invoiceRemainingAfter.get(x.id)) : fmt(balAED)}
+                        {fmt(flatBalanceAfter.get(x.id) ?? balAED)}
                       </td>
                       </>) : (<>
                       <td className={td}>{i + 1}</td>
