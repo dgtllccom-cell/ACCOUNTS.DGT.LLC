@@ -20,7 +20,6 @@ import {
   Maximize2,
   Minimize2,
   Package,
-  Pencil,
   Save,
   Star,
   Table2,
@@ -70,6 +69,7 @@ export function PurchaseBookingStep4View({
   formValues,
   brandingScope,
   roznamchaDetails,
+  savedRemarks,
   isTransferred = false,
   onUpdateFormFields,
   onSaveRemark,
@@ -94,6 +94,8 @@ export function PurchaseBookingStep4View({
   };
   brandingScope: BrandingScope;
   roznamchaDetails?: RoznamchaTransferDetails | null;
+  /** The remarks as saved on the server. A card shows "Saved" only when its text equals this. */
+  savedRemarks?: RemarkDrafts;
   isTransferred?: boolean;
   onUpdateFormFields: (patch: Record<string, string>) => void;
   onSaveRemark: (kind: BookingReportRemarkKind, value: string) => Promise<boolean>;
@@ -120,26 +122,25 @@ export function PurchaseBookingStep4View({
   });
 
   // Track which remarks match the persisted server/saved record
-  const [savedSnapshots, setSavedSnapshots] = useState<RemarkDrafts>({
+  // `data.remarks` follows the text being typed (it is built from the live form), so it cannot tell what is saved:
+  // typing in one card marked it — and every other card — "Saved". The server copy (`savedRemarks`) decides.
+  const serverRemarks: RemarkDrafts = savedRemarks ?? {
     loading: data.remarks.loading ?? "",
     payment: data.remarks.payment ?? "",
     quantity: data.remarks.quantity ?? "",
     journal: data.remarks.journal ?? "",
-  });
+  };
+  const [savedSnapshots, setSavedSnapshots] = useState<RemarkDrafts>(serverRemarks);
 
   const lastOrderKeyRef = useRef<string>("");
   useEffect(() => {
-    const key = `${orderId || "unsaved"}:${data.remarks.loading}:${data.remarks.payment}:${data.remarks.quantity}:${data.remarks.journal}`;
+    if (!savedRemarks) return;
+    const key = `${orderId || "unsaved"}:${savedRemarks.loading}:${savedRemarks.payment}:${savedRemarks.quantity}:${savedRemarks.journal}`;
     if (lastOrderKeyRef.current !== key) {
       lastOrderKeyRef.current = key;
-      setSavedSnapshots({
-        loading: data.remarks.loading ?? "",
-        payment: data.remarks.payment ?? "",
-        quantity: data.remarks.quantity ?? "",
-        journal: data.remarks.journal ?? "",
-      });
+      setSavedSnapshots({ ...savedRemarks });
     }
-  }, [orderId, data.remarks.loading, data.remarks.payment, data.remarks.quantity, data.remarks.journal]);
+  }, [orderId, savedRemarks?.loading, savedRemarks?.payment, savedRemarks?.quantity, savedRemarks?.journal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setDrafts({
@@ -190,12 +191,6 @@ export function PurchaseBookingStep4View({
     onUpdateFormFields({ [BOOKING_REPORT_REMARK_FIELDS[kind]]: clipped });
   };
 
-  const handlePencilFillOrFocus = (kind: BookingReportRemarkKind, ref: React.RefObject<HTMLTextAreaElement | null>) => {
-    if (!data.locked && !drafts[kind].trim()) {
-      updateField(kind, autoDrafts[kind]);
-    }
-    ref.current?.focus();
-  };
 
   const handleSaveOne = async (kind: BookingReportRemarkKind) => {
     if (data.locked && orderId) return;
@@ -558,14 +553,16 @@ export function PurchaseBookingStep4View({
                         className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 pe-8 text-[11px] font-medium leading-relaxed text-slate-800 outline-none focus:border-blue-500 focus:bg-white disabled:cursor-not-allowed disabled:opacity-75 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:focus:bg-slate-900"
                       />
                       {!isReadOnly && (
-                        <button
-                          type="button"
-                          onClick={() => handlePencilFillOrFocus(card.kind, card.ref)}
-                          title={t(lang, "common.edit", "Edit")}
-                          className="absolute end-2 top-2 rounded p-1 text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/60"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
+                        // Pencil = the drop-down of this report type's saved texts (Settings → Bill Report Details),
+                        // with the bill's automatic text first; pick one or just type a new one.
+                        <BillReportLibraryPicker
+                          className="absolute end-2 top-2"
+                          variant="icon"
+                          kind={libraryKindForRemark(card.kind)}
+                          lang={lang}
+                          suggestion={autoDrafts[card.kind]}
+                          onPick={(text) => { updateField(card.kind, text); card.ref.current?.focus(); }}
+                        />
                       )}
                     </div>
                     <div className="text-end text-[10px] font-semibold text-slate-500 dark:text-slate-400">
