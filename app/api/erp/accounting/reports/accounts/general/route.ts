@@ -1,4 +1,5 @@
 import { isShippingDomainOnly } from "@/lib/permissions/shipping-explicit-gate";
+import { ownBranchOnly } from "@/lib/accounts/register-scope";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { ApiClientError, apiError, apiOk, handleApiError } from "@/lib/api/response";
@@ -844,7 +845,7 @@ async function buildAccountsReportViaLocalPg(session: Awaited<ReturnType<typeof 
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireErpSession();
+    let session = await requireErpSession();
     const reqLang = await getRequestLanguage(
       request.nextUrl.searchParams.get("language") || request.nextUrl.searchParams.get("lang")
     );
@@ -911,6 +912,8 @@ export async function GET(request: NextRequest) {
       countryBranchId: effectiveQuery.countryBranchId ?? null,
       cityBranchId: effectiveQuery.cityBranchId ?? null
     });
+
+    if (request.nextUrl.searchParams.get("register") === "own") session = ownBranchOnly(session);
 
     await withLocalPg((sql) => ensureCoreMasterAccounts(sql)).catch(() => null);
 
