@@ -71,6 +71,17 @@ const LANG_OVERRIDES: Partial<Record<SupportedLanguage, Record<string, string>>>
 
 const AUTHENTIC_NAMES_DICT: Record<string, Record<string, string>> = {
   // Islamic & Regional Names (Compounds, Singles, and Variants)
+  "sun": { ur: "سن", ar: "صن", fa: "سان", ps: "سن" },
+  "foods": { ur: "فوڈز", ar: "فودز", fa: "فودز", ps: "فوډز" },
+  "food": { ur: "فوڈ", ar: "فود", fa: "فود", ps: "فوډ" },
+  "star": { ur: "سٹار", ar: "ستار", fa: "استار", ps: "سټار" },
+  "golden": { ur: "گولڈن", ar: "جولدن", fa: "گلدن", ps: "ګولډن" },
+  "rise": { ur: "رائز", ar: "رايز", fa: "رایز", ps: "رایز" },
+  "shipping": { ur: "شپنگ", ar: "شيبينغ", fa: "شیپینگ", ps: "شیپینګ" },
+  "line": { ur: "لائن", ar: "لاين", fa: "لاین", ps: "لاین" },
+  "agricultural": { ur: "ایگریکلچرل", ar: "الزراعية", fa: "کشاورزی", ps: "کرنیز" },
+  "products": { ur: "پروڈکٹس", ar: "منتجات", fa: "محصولات", ps: "محصولات" },
+  "broker": { ur: "بروکر", ar: "وسيط", fa: "دلال", ps: "بروکر" },
   "asmatullah": { ur: "عصمت اللہ", ar: "عصمت الله", fa: "عصمت‌الله", ps: "عصمت الله" },
   "asmatollah": { ur: "عصمت اللہ", ar: "عصمت الله", fa: "عصمت‌الله", ps: "عصمت الله" },
   "asmatolla": { ur: "عصمت اللہ", ar: "عصمت الله", fa: "عصمت‌الله", ps: "عصمت الله" },
@@ -662,7 +673,8 @@ const NAME_LEXICON: Record<string, string> = {
   "سرمایہ": "Sarmaya", "کاری": "Kari", "دبی": "Dubai", "دبئی": "Dubai", "چمن": "Chaman", "کوئٹہ": "Quetta", "کندھار": "Kandahar",
   "قندھار": "Kandahar", "واھگہ": "Wahga", "واہگہ": "Wahga", "پاک": "Pak", "افغان": "Afghan", "شخص": "Shakhs", "درمان": "Darman",
   "وفا": "Wafa", "تیری": "Teri", "پٹہ": "Patta", "ڈوڈی": "Dodi", "ٹریڈرز": "Traders", "ٹریڈنگ": "Trading", "جنرل": "General",
-  "تجری": "Tijori", "ضیاء": "Zia", "الحق": "ul Haq", "کلیرینگ": "Clearing", "ڈودی": "Dodi", "بادر": "Badar", "نانی": "Nani", "وھاب": "Wahab", "وہاب": "Wahab", "شخصی": "Personal", "ھاشم": "Hashim", "ہاشم": "Hashim", "لعل": "Lal", "نمک": "Namak", "مرزا": "Mirza", "مال": "Maal", "خرید": "Purchase", "نزیر": "Nazir", "شوکت": "Shaukat", "برادرز": "Brothers", "ھدایت": "Hidayat", "ہدایت": "Hidayat", "کویٹہ": "Quetta", "گھر": "Home", "خرچہ": "Expense", "خراچہ": "Expense", "خرچ": "Expense", "عبید": "Obaid", "ڈاریی": "Dry", "فروت": "Fruit", "دوکان": "Shop", "دکان": "Shop", "مہک": "Mehak", "انسپکٹر": "Inspector", "رسول": "Rasool", "برمہ": "Burma", "عرفان": "Irfan", "پراچہ": "Paracha", "طفیل": "Tufail", "کاجو": "Cashew", "شمس": "Shams", "چمک": "Chamak", "کیلم": "Kaleem", "عمران": "Imran", "یعقوب": "Yaqoob", "حمدان": "Hamdan", "حکمت": "Hikmat", "وقاص": "Waqas", "قرض": "Loan", "نیا": "New", "وکیل": "Wakil"
+  "تجری": "Tijori", "ضیاء": "Zia", "الحق": "ul Haq", "کلیرینگ": "Clearing", "ڈودی": "Dodi", "بادر": "Badar", "نانی": "Nani", "وھاب": "Wahab", "وہاب": "Wahab", "شخصی": "Personal", "ھاشم": "Hashim", "ہاشم": "Hashim", "لعل": "Lal", "نمک": "Namak", "مرزا": "Mirza", "مال": "Maal", "خرید": "Purchase", "نزیر": "Nazir", "شوکت": "Shaukat", "برادرز": "Brothers", "ھدایت": "Hidayat", "ہدایت": "Hidayat", "کویٹہ": "Quetta", "گھر": "Home", "خرچہ": "Expense", "خراچہ": "Expense", "خرچ": "Expense", "عبید": "Obaid", "ڈاریی": "Dry", "فروت": "Fruit", "دوکان": "Shop", "دکان": "Shop", "مہک": "Mehak", "انسپکٹر": "Inspector", "رسول": "Rasool", "برمہ": "Burma", "عرفان": "Irfan", "پراچہ": "Paracha", "طفیل": "Tufail", "کاجو": "Cashew", "شمس": "Shams", "چمک": "Chamak", "کیلم": "Kaleem", "عمران": "Imran", "یعقوب": "Yaqoob", "حمدان": "Hamdan", "حکمت": "Hikmat", "وقاص": "Waqas", "قرض": "Loan", "نیا": "New", "وکیل": "Wakil",
+  "فیصل": "Faisal", "رضوان": "Rizwan", "فقیر": "Faqir", "روڈ": "Road", "پارکنگ": "Parking", "کرایہ": "Kiraya", "سعد": "Saad", "المخدوم": "Al Makhdoom", "ایم": "M", "ایچ": "H", "رفیع": "Rafi", "لنگری": "Langri", "الرحمان": "ur Rahman", "جانان": "Janan", "بندر": "Bandar", "عباس": "Abbas", "ادوزی": "Adozai", "پلی": "Pali", "کا": "Ka"
 };
 const ULLAH_RE = /^(.+?)(اللہ|الله|آللہ)$/;
 const UDDIN_RE = /^(.+?)(الدین|الدّین)$/;
