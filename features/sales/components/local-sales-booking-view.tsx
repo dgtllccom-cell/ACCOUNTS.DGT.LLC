@@ -15,6 +15,7 @@
  * server-side posting / voucher / serial generation lands in a follow-up PR.
  */
 
+import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -658,6 +659,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
               )}
 
               <Field label={tt("ls.booking_remarks", "Booking remarks / terms")}>
+                <div className="mb-1 flex justify-end"><BillReportLibraryPicker variant="light" kind="final" lang={lang} onPick={(text) => setRemarks(text)} /></div>
                 <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
                   placeholder={tt("ls.remarks_ph", "Payment terms, invoice note, delivery instruction…")} />
@@ -707,7 +709,10 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           {step === 3 && (
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-black text-blue-700 dark:text-blue-400"><FileText className="h-4 w-4" />{tt("ls.bill_report", "Bill report")} *</div>
-              <p className="text-[11px] text-slate-400">{tt("ls.bill_report_hint", "A one-line bill report is mandatory before posting.")}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-slate-400">{tt("ls.bill_report_hint", "A one-line bill report is mandatory before posting.")}</p>
+                <BillReportLibraryPicker variant="light" kind="final" lang={lang} onPick={(text) => setBillReport(text)} />
+              </div>
               <textarea value={billReport} onChange={(e) => setBillReport(e.target.value)} rows={2}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
                 placeholder={tt("ls.bill_report_ph", "Write the bill report…")} />
