@@ -75,7 +75,8 @@ export type LocalPurchaseDestinationCheck = {
 export function checkLocalPurchaseDestination(raw: unknown, ctx: { truckNo?: string } = {}): LocalPurchaseDestinationCheck {
   if (raw === undefined) return { provided: false, destination: null, ok: true, errors: {}, message: "" };
   const destination = parseDestination(raw);
-  const { ok, errors } = validateDestination(destination, { truckNo: ctx.truckNo });
+  // Purchase loading: export details are optional here — they are completed when the Sale is made.
+  const { ok, errors } = validateDestination(destination, { truckNo: ctx.truckNo, exportOptional: true });
   const message = ok
     ? ""
     : `Loading destination is incomplete or invalid: ${Object.entries(errors)

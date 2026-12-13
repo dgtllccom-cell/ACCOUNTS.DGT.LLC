@@ -41,7 +41,8 @@ describe("POST /api/erp/purchases/loading-records — destination of a New Loadi
   it.each([
     ["a warehouse with no name and no mobile", { kind: "warehouse", warehouse: {} }, ["warehouse.name", "warehouse.mobile"]],
     ["a shift back onto the same truck", { kind: "shift", shift: { toTruckNo: "dxb  11111", toDriverMobile: "+971500000003" } }, ["shift.toTruckNo"]],
-    ["a sea export without container / B/L / discharge port", { kind: "export", export: { mode: "sea", fields: {} } }, ["export.containerNo", "export.blNo", "export.portOfUnloading"]],
+    // Purchase loading: export details are optional (completed at the Sale) — only the export mode is required.
+    ["an export with no mode", { kind: "export", export: { fields: {} } }, ["export.mode"]],
     ["a destination of an unknown kind", { kind: "teleport" }, ["destination.kind"]],
     ["a null destination", null, ["destination.kind"]],
   ])("refuses %s with a 400 and writes nothing", async (_name, destination, keys) => {
