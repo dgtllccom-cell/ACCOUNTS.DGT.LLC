@@ -9,6 +9,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { lookupApprovedDictionary, trustedStoredTranslation } from "@/lib/i18n/localize-records";
 import { isUuid } from "@/lib/utils";
 import { resolveLedgerIds } from "@/lib/db/account-refs";
+import { matchedReversalPairEntryIds } from "@/lib/roznamcha/reversal-pairs";
 
 export type LedgerReportScope = "super_admin" | "country" | "branch";
 
@@ -1056,7 +1057,7 @@ export class LedgerReportService {
 
     let priorRozQuery = supabase
       .from("roznamcha_lines")
-      .select("debit, credit, roznamcha_entries!inner(entry_date, deleted_at, city_branch_id, country_branch_id, country_id)")
+      .select("roznamcha_entry_id, debit, credit, roznamcha_entries!inner(entry_date, deleted_at, city_branch_id, country_branch_id, country_id)")
       .in("ledger_id", targetLedgerIds)
       .lt("roznamcha_entries.entry_date", input.fromDate)
       .is("roznamcha_entries.deleted_at", null);
@@ -1086,19 +1087,23 @@ export class LedgerReportService {
       priorRozQuery = priorRozQuery.or(notShipping, { foreignTable: "roznamcha_entries" });
     }
 
-    const [batchRes, rozRes, jlRes, priorBatchRes, priorRozRes] = await Promise.all([
+    const [batchRes, rozRes, jlRes, priorBatchRes, priorRozRes, reversedPairIds] = await Promise.all([
       batchQuery,
       rozQuery,
       jlQuery,
       priorBatchQuery,
-      priorRozQuery
+      priorRozQuery,
+      matchedReversalPairEntryIds(supabase)
     ]);
+    // A cancelled entry and its reversal (matched pair, zero net per account) are left out of the rows AND the
+    // opening balance together — the balance is unchanged; Activity Audit still lists both. See lib/roznamcha/reversal-pairs.
+    const notReversedPair = (row: any) => !reversedPairIds.has(String(row?.roznamcha_entry_id ?? ""));
 
     if (batchRes.error) console.warn("batchRes query notice:", batchRes.error.message);
     if (rozRes.error) console.warn("rozRes query notice:", rozRes.error.message);
 
     const batchLines = (batchRes.data ?? []) as any[];
-    const rozLines = (rozRes.data ?? []) as any[];
+    const rozLines = ((rozRes.data ?? []) as any[]).filter(notReversedPair);
     const jlLines = (jlRes.data ?? []) as any[];
 
     // Enrichment uses explicit source IDs of already scoped Roznamcha rows. Never join by document
@@ -1263,7 +1268,7 @@ export class LedgerReportService {
       priorDebit += toNumber(r.debit);
       priorCredit += toNumber(r.credit);
     }
-    for (const r of ((priorRozRes.data ?? []) as any[])) {
+    for (const r of ((priorRozRes.data ?? []) as any[]).filter(notReversedPair)) {
       priorDebit += toNumber(r.debit);
       priorCredit += toNumber(r.credit);
     }
