@@ -9,6 +9,8 @@ import { localizeRecordFields, localizeJoinedNames } from "@/lib/i18n/localize-r
 import { assertBillExpenseModuleAllowed, canChooseExpenseSection, effectiveExpenseSection, modulesForSection } from "@/lib/permissions/bill-expense-domain";
 import { sumByCurrency, singleCurrency } from "@/lib/finance/currency-totals";
 
+import { billTotalInBranchCurrency, transferredToExpenses } from "@/lib/expenses/bill-register";
+
 export const dynamic = "force-dynamic";
 
 const MODULES = ["purchase_booking", "local_purchase", "sales_booking", "local_sales", "shipping_bl", "clearing_bill"] as const;
@@ -65,7 +67,9 @@ export async function GET(request: NextRequest) {
           case when be.source_table = 'purchase_orders' then (select count(distinct coalesce(lr.loading_batch_id::text,nullif(lr.loading_batch_no::text,''),lr.id::text))::int from public.purchase_loading_records lr where lr.purchase_order_id=be.source_id and lr.deleted_at is null and lr.loading_status <> 'cancelled' and lr.country_id is not distinct from be.country_id and (be.city_branch_id is null or lr.city_branch_id=be.city_branch_id)) else 0 end as loading_count,
           be.country_id, be.country_branch_id, be.city_branch_id,
           be.party_account_no, be.party_name, be.party_company_id,
-          be.currency, be.original_bill_amount, be.expense_total, be.expense_count,
+          be.currency, be.original_bill_amount,
+          be.expense_total + lb.total as expense_total, be.expense_count + lb.bills as expense_count,
+          src.local_total as source_local_total, src.original_total as source_original_total, src.rate as source_rate,
           be.eligibility, be.source_status, be.status, be.created_at, be.updated_at,
           c.name  as country_name, c.iso2 as country_code,
           upper(coalesce(cib.local_currency, c.currency_code, be.currency)) as functional_currency,
@@ -75,7 +79,24 @@ export async function GET(request: NextRequest) {
         left join public.countries        c   on c.id   = be.country_id
         left join public.country_branches cb  on cb.id  = be.country_branch_id
         left join public.city_branches    cib on cib.id = be.city_branch_id
+        left join lateral (
+          select coalesce(sum(el.grand_amount), 0) as total, count(distinct eb.id)::int as bills
+          from public.expenses_bills eb
+          join public.expenses_bill_lines el on el.bill_id = eb.id
+          where eb.bill_expense_id = be.id and eb.deleted_at is null
+        ) lb on true
+        left join lateral (
+          select po.order_total as local_total, po.total_goods_original as original_total, po.exchange_rate as rate
+          from public.purchase_orders po where be.source_table = 'purchase_orders' and po.id = be.source_id
+          union all
+          select so.order_total, so.total_goods_original, so.exchange_rate
+          from public.sales_orders so where be.source_table = 'sales_orders' and so.id = be.source_id
+          union all
+          select null, null, lp.exchange_rate
+          from public.local_purchases lp where be.source_table = 'local_purchases' and lp.id = be.source_id
+        ) src on true
         where be.deleted_at is null
+          and ${transferredToExpenses(sql)}
           and be.source_module = any(${domainModules})
           ${eligibility === "all" ? sql`` : sql`and be.eligibility = ${eligibility}`}
           ${sourceId ? sql`and be.source_id=${sourceId}::uuid` : sql``}
@@ -105,7 +126,15 @@ export async function GET(request: NextRequest) {
       // keep original names on failure
     }
 
-    const list = localizedRows.map((r: any) => ({
+    const list = localizedRows.map((r: any) => {
+      const billTotal = billTotalInBranchCurrency({
+        sourceLocalTotal: r.source_local_total,
+        amount: r.original_bill_amount,
+        currency: r.currency,
+        functionalCurrency: r.functional_currency,
+        rate: r.source_rate
+      });
+      return {
       id: r.id,
       sourceModule: r.source_module,
       sourceId: r.source_id,
@@ -129,6 +158,9 @@ export async function GET(request: NextRequest) {
       currency: r.currency,
       functionalCurrency: r.functional_currency,
       originalBillAmount: Number(r.original_bill_amount || 0),
+      billTotal,
+      originalCurrencyTotal: Number(r.source_original_total || 0),
+      finalTotal: billTotal == null ? null : +(billTotal + Number(r.expense_total || 0)).toFixed(2),
       expenseTotal: Number(r.expense_total || 0),
       expenseCount: Number(r.expense_count || 0),
       eligibility: r.eligibility,
@@ -136,9 +168,13 @@ export async function GET(request: NextRequest) {
       status: r.status,
       createdAt: r.created_at,
       updatedAt: r.updated_at
-    }));
+      };
+    });
 
-    const originalByCurrency = sumByCurrency(list, (x) => x.functionalCurrency, (x) => x.originalBillAmount);
+    const originalByCurrency = sumByCurrency(list, (x) => x.functionalCurrency, (x) => x.billTotal ?? 0);
+    const finalByCurrency = sumByCurrency(list, (x) => x.functionalCurrency, (x) => x.finalTotal ?? 0);
+    // a total is shown only when every row is in one currency and every bill could be converted
+    const finalComplete = finalByCurrency.length <= 1 && list.every((x) => x.finalTotal != null);
     const expenseByCurrency = sumByCurrency(list, (x) => x.functionalCurrency, (x) => x.expenseTotal);
     const summary = {
       totalBills: list.length,
@@ -154,6 +190,7 @@ export async function GET(request: NextRequest) {
       originalTotal: singleCurrency(originalByCurrency) ? originalByCurrency[0].total : null,
       expenseTotal: originalByCurrency.length <= 1 && expenseByCurrency.length <= 1 ? (expenseByCurrency[0]?.total ?? 0) : null,
       mixedCurrency: originalByCurrency.length > 1,
+      finalTotal: finalComplete ? (finalByCurrency[0]?.total ?? 0) : null,
       withExpenses: list.filter((x) => x.expenseCount > 0).length
     };
 

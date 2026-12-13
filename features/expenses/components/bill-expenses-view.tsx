@@ -36,6 +36,10 @@ type SourceModule =
   | "clearing_bill";
 
 type BillRow = {
+  functionalCurrency: string;
+  billTotal: number | null;
+  originalCurrencyTotal: number;
+  finalTotal: number | null;
   id: string;
   sourceModule: SourceModule;
   billNo: string | null;
@@ -108,7 +112,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
   const [search, setSearch] = useState("");
   const [linkedSourceId] = useState(() => typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("purchaseOrderId") || new URLSearchParams(window.location.search).get("sourceId")) || "");
   const [linkedOpened, setLinkedOpened] = useState(false);
-  const [summary, setSummary] = useState<{ originalTotal: number | null; expenseTotal: number | null; originalByCurrency?: CurrencyTotal[]; expenseByCurrency?: CurrencyTotal[]; mixedCurrency?: boolean; currency?: string | null; withExpenses: number; byModule: Record<string, number> } | null>(null);
+  const [summary, setSummary] = useState<{ originalTotal: number | null; finalTotal: number | null; expenseTotal: number | null; originalByCurrency?: CurrencyTotal[]; expenseByCurrency?: CurrencyTotal[]; mixedCurrency?: boolean; currency?: string | null; withExpenses: number; byModule: Record<string, number> } | null>(null);
   // Section filter (All Sections | Business | Shipping Line) — offered only to logins explicitly authorized for both sections
   const [sectionFilter, setSectionFilter] = useState<"all" | "business" | "shipping">("all");
   const [canChooseSection, setCanChooseSection] = useState(false);
@@ -750,6 +754,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_party", "Party / Account")}</Th>
                     <Th className="px-4 py-3 text-right font-semibold">{s.t("col_original_amount", "Original Bill Amount")}</Th>
                     <Th className="px-4 py-3 text-right font-black bg-slate-100 text-slate-800 dark:bg-slate-800">{s.t("col_expense_total", "Expense Total")}</Th>
+                    <Th className="px-4 py-3 text-right font-black">{s.t("col_final_total", "Final Total")}</Th>
                     <Th className="px-4 py-3 text-center font-semibold">{s.t("col_status", "Status")}</Th>
                     <Th className="px-4 py-3 text-center font-semibold w-24">{s.t("col_actions", "Actions")}</Th>
                   </tr>
@@ -757,14 +762,14 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {loading ? (
                     <tr>
-                      <td colSpan={10} className="px-4 py-10 text-center text-slate-400">
+                      <td colSpan={11} className="px-4 py-10 text-center text-slate-400">
                         <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin text-slate-300" />
                         {s.tGlobal("common.loading", "Loading…")}
                       </td>
                     </tr>
                   ) : rows.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="px-4 py-12 text-center text-slate-500">
+                      <td colSpan={11} className="px-4 py-12 text-center text-slate-500">
                         <FileText className="mx-auto mb-3 h-8 w-8 opacity-20" />
                         {filtersActive
                           ? s.t("empty_filtered", "No bills match the selected filters.")
@@ -793,6 +798,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-slate-500">{money(summary?.originalTotal)}</td>
                     <td className="px-4 py-3 text-right font-mono text-lg font-black text-primary">{money(summary?.expenseTotal)}</td>
+                    <td className="px-4 py-3 text-right font-mono text-lg font-black">{summary?.finalTotal == null ? "—" : money(summary.finalTotal)}</td>
                     <td colSpan={2} />
                   </tr>
                 </tfoot>
@@ -895,12 +901,19 @@ function BillExpenseRow({
         {r.partyAccountNo && <div className="text-[11px] text-slate-400">{r.partyAccountNo}</div>}
       </td>
       <td className="px-4 py-3 text-right font-mono">
-        <span className="mr-1 text-xs font-normal text-slate-400">{r.currency}</span>
-        {money(r.originalBillAmount)}
+        <span className="mr-1 text-xs font-normal text-slate-400">{r.functionalCurrency}</span>
+        {r.billTotal == null ? "—" : money(r.billTotal)}
+        {r.currency && r.currency !== r.functionalCurrency && (
+          <div className="text-[11px] text-slate-400">{r.currency} {money(r.originalCurrencyTotal || r.originalBillAmount)}</div>
+        )}
       </td>
       <td className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
         {money(r.expenseTotal)}
         {r.expenseCount > 0 && <span className="ml-1 text-[11px] font-normal text-slate-400">({r.expenseCount})</span>}
+      </td>
+      <td className="px-4 py-3 text-right font-mono font-black">
+        <span className="mr-1 text-xs font-normal text-slate-400">{r.functionalCurrency}</span>
+        {r.finalTotal == null ? "—" : money(r.finalTotal)}
       </td>
       <td className="px-4 py-3 text-center">
         {r.eligibility === "withdrawn" ? (
@@ -1568,7 +1581,7 @@ function BillExpenseDetailModal({
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {lines.length === 0 ? (
                         <tr>
-                          <td colSpan={10} className="px-3 py-10 text-center text-slate-400">
+                          <td colSpan={11} className="px-3 py-10 text-center text-slate-400">
                             <Calculator className="mx-auto mb-2 h-6 w-6 opacity-20" />
                             {s.t("no_lines", "No additional expenses recorded against this bill yet.")}
                           </td>
