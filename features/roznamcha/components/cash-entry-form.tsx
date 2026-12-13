@@ -101,7 +101,7 @@ import {
 import { TransferDetailsSection } from "@/features/roznamcha/components/transfer-details-section";
 
 import {
-  EMPTY_JOURNAL_FILTERS, entriesWithLines, filterJournalEntries, journalFilterOptions, pageSlice, summarizeJournalUsd,
+  EMPTY_JOURNAL_FILTERS, entriesWithLines, localPurchaseDetails, filterJournalEntries, journalFilterOptions, pageSlice, summarizeJournalUsd,
   type JournalFilters
 } from "@/features/roznamcha/lib/journal-view";
 import { Th } from "@/components/ui/translated-th";
@@ -109,7 +109,7 @@ import { resolveVerifiedTranslation } from "@/lib/i18n/verified-record-translati
 import { translateNarrationBlock, translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 import { localizeCountryName } from "@/lib/i18n/country-names";
-import { localizeTerm } from "@/lib/i18n/transliteration";
+import { autoLocalizeName, localizeTerm } from "@/lib/i18n/transliteration";
 
 function getRoznamchaCategoryLabel(row: any) {
   const sm = (row.source_module || "").toLowerCase();
@@ -333,12 +333,14 @@ function writeLocalBankList(key: string, values: SavedBankItem[]) {
 }
 
 function RoznamchaSerialCell({
+  rowNo,
   entrySerial,
   superAdminSerial,
   countrySerial,
   branchSerial,
   tr,
 }: {
+  rowNo: number;
   entrySerial: string;
   superAdminSerial: string;
   countrySerial: string;
@@ -360,7 +362,7 @@ function RoznamchaSerialCell({
         dir="ltr"
         title={tr("cj.viewSerials", "View Serials")}
       >
-        <span>{entrySerial}</span>
+        <span>{rowNo}</span>
       </button>
 
       {open && (
@@ -6830,7 +6832,7 @@ export function CashEntryForm({
           <table className="w-full min-w-[1240px] border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-200/80 bg-slate-50/90 text-left text-[11px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[110px]">Entry Serial Number</Th>
+                <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[70px]">Serial No.</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap">Entry Date &amp; Time</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap">Branch</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap">Country</Th>
@@ -6873,6 +6875,15 @@ export function CashEntryForm({
                 </tr>
               ) : (
                 (() => {
+                  // Plain running number down the list (continues across pages); the saved serials show on hover.
+                  let serialNo = journalRowEntries
+                    .slice(0, (journalPageSafe - 1) * journalPageSize)
+                    .reduce((count, entry) => count + getDisplayLinesForEntry(entry).length, 0);
+                  const lpLabels = {
+                    bill: t(lang, "cj.lpBill", "Local Purchase Bill"), goods: t(lang, "cj.lpGoods", "Goods"), supplier: t(lang, "cj.lpSupplier", "Supplier"),
+                    qty: t(lang, "cj.lpQty", "Qty"), gross: t(lang, "cj.lpGross", "Gross WT"), net: t(lang, "cj.lpNet", "Net WT"),
+                    price: t(lang, "cj.lpPrice", "Price"), total: t(lang, "cj.lpTotal", "Total with tax"),
+                  };
                   return pagedRecentEntries.flatMap((row) => {
                     const displayLines = getDisplayLinesForEntry(row);
                     return displayLines.map((line: any, idx: number) => {
@@ -6911,7 +6922,7 @@ export function CashEntryForm({
                       const countryDisplay = countryNameRaw.toLowerCase().includes("emirates") ? "UAE" : localizeCountryName(countryNameRaw, lang);
 
                       const rawNarration = resolveVerifiedTranslation(row.translations?.[`lines.${idx}.description`] || row.translations?.narration, lang) || translateNarrationBlock(line.description || row.narration, lang) || line.ledgers?.name || "-";
-                      const cleanNarration = String(rawNarration).split("\n").filter((l) => !l.trim().startsWith("[Audit Trail")).join(" · ").trim() || line.ledgers?.name || "-";
+                      const cleanNarration = localPurchaseDetails(row, lpLabels, (name) => autoLocalizeName(name, lang).text) || String(rawNarration).split("\n").filter((l) => !l.trim().startsWith("[Audit Trail")).join(" · ").trim() || line.ledgers?.name || "-";
 
                       // Sourced from actual saved transaction / ledger lookup
                       const matchedLedger = line.ledger_id ? ledgers.find((l) => l.ledgerId === line.ledger_id || (l as any).id === line.ledger_id) : null;
@@ -6933,6 +6944,7 @@ export function CashEntryForm({
                           {/* Column 1 – Entry Serial Number */}
                           <td className="py-2.5 px-3 whitespace-nowrap">
                             <RoznamchaSerialCell
+                              rowNo={++serialNo}
                               entrySerial={entrySerial}
                               superAdminSerial={superAdminSerial}
                               countrySerial={countrySerial}
@@ -6950,7 +6962,7 @@ export function CashEntryForm({
 
                           {/* Column 3 – Branch */}
                           <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                            {branchDisplay}
+                            {autoLocalizeName(branchDisplay, lang).text}
                           </td>
 
                           {/* Column 4 – Country */}
@@ -6964,9 +6976,9 @@ export function CashEntryForm({
                           {/* Column 5 – Account */}
                           <td className="py-2.5 px-3 whitespace-nowrap">
                             <RoznamchaAccountCell
-                              name={accountName}
+                              name={autoLocalizeName(accountName, lang).text}
                               code={accountCode}
-                              branch={accountBranch}
+                              branch={autoLocalizeName(accountBranch, lang).text}
                               country={accountCountry}
                               currency={accountCurrency}
                               accountKind={accountKind}
@@ -6985,7 +6997,7 @@ export function CashEntryForm({
                                   <Banknote className="h-3 w-3" />
                                 </span>
                               )}
-                              <span className="font-bold">{roznamchaName}</span>
+                              <span className="font-bold">{row.local_purchase ? t(lang, "cj.lpBill", "Local Purchase Bill") : translateHeader(lang, roznamchaName)}</span>
                               {roznamchaRef && (
                                 <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700" dir="ltr">
                                   {roznamchaRef}
@@ -6995,8 +7007,8 @@ export function CashEntryForm({
                           </td>
 
                           {/* Remaining: Details */}
-                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-medium max-w-[260px] truncate" title={cleanNarration}>
-                            {cleanNarration}
+                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-medium max-w-[260px]" title={cleanNarration}>
+                            <span className="line-clamp-3">{cleanNarration}</span>
                           </td>
 
                           {/* Remaining: Currency */}

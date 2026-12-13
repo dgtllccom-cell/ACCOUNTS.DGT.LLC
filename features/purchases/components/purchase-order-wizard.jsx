@@ -740,6 +740,8 @@ export function PurchaseOrderWizard({
   const [localSession, setLocalSession] = useState(session || null);
   const activeSession = session || localSession;
   const isSuperAdmin = activeSession?.isSuperAdmin || activeSession?.scopes?.isSuperAdmin || false;
+  // Same roles the server allows to correct a posted booking (canEditTransferredPurchaseBooking). The page has no session prop, so use the loaded login.
+  const canEditPosted = isSuperAdmin || ["super_admin", "admin", "country_admin"].some((role) => activeSession?.roles?.includes(role));
   const isCountryAdmin = activeSession?.roles?.includes("country_admin") || activeSession?.scopes?.isCountryAdmin || (activeSession?.countryIds?.length > 0) || (activeSession?.scopes?.countryIds?.length > 0) || false;
   const [countries, setCountries] = useState([]);
   const [allCountries, setAllCountries] = useState([]); // unscoped — for transit pickers
@@ -5220,7 +5222,7 @@ export function PurchaseOrderWizard({
                     {/* LEFT COLUMN: Form (Step 1 Booking or Step 2 Goods) */}
                     <div className="min-w-0 w-full space-y-2">
                       {activeTab === "booking" && (
-                        <fieldset disabled={isTransferred && !session?.scopes?.isSuperAdmin} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 w-full">
+                        <fieldset disabled={isTransferred && !canEditPosted} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 w-full">
                           <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
                             <FileText className="h-4 w-4 text-blue-600" />
                             <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
@@ -5702,7 +5704,7 @@ export function PurchaseOrderWizard({
                       )}
 
                       {activeTab === "goods" && (
-                        <fieldset disabled={isTransferred && !session?.scopes?.isSuperAdmin} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 w-full animate-in fade-in duration-200">
+                        <fieldset disabled={isTransferred && !canEditPosted} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 w-full animate-in fade-in duration-200">
                           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
                             <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
                               <Package className="h-4 w-4 text-blue-600" />
@@ -6156,7 +6158,7 @@ export function PurchaseOrderWizard({
 
                       {/* STEP 3: SHIPPING, LOCATION & PAYMENT TERMS */}
                       {activeTab === "shipping" && (
-                        <fieldset disabled={isTransferred && !session?.scopes?.isSuperAdmin} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 w-full animate-in fade-in duration-200">
+                        <fieldset disabled={isTransferred && !canEditPosted} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 w-full animate-in fade-in duration-200">
                           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
                             <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
                               <Ship className="h-4 w-4 text-blue-600" />
@@ -6452,7 +6454,7 @@ export function PurchaseOrderWizard({
                             lines={pricedGoods}
                             totals={stepTotals}
                             editingIndex={editingGoodsIndex}
-                            readOnly={isTransferred && !session?.scopes?.isSuperAdmin}
+                            readOnly={isTransferred && !canEditPosted}
                             onViewLine={handleViewGoodsEntry}
                             onEditLine={handleEditGoodsEntry}
                             onDeleteLine={(index) => {

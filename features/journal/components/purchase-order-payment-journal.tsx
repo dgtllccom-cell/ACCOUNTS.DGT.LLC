@@ -5369,19 +5369,19 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{route}</td>
 
           {/* 22. LOADING COUNTRY */}
-          <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{loadingCountry}</td>
+          <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{tData(loadingCountry, currentLanguage)}</td>
 
           {/* 23. LOADING PORT */}
-          <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{loadingPort}</td>
+          <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{tData(loadingPort, currentLanguage)}</td>
 
           {/* 24. LOADING DATE */}
           <td className="py-3 px-2 whitespace-nowrap font-mono border-r border-slate-200/80 dark:border-slate-800">{loadingDate}</td>
 
           {/* 25. RECEIVING COUNTRY */}
-          <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{receivingCountry}</td>
+          <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{tData(receivingCountry, currentLanguage)}</td>
 
           {/* 26. RECEIVING PORT */}
-          <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{receivingPort}</td>
+          <td className="py-3 px-2 whitespace-nowrap font-medium border-r border-slate-200/80 dark:border-slate-800">{tData(receivingPort, currentLanguage)}</td>
 
           {/* 27. RECEIVING DATE */}
           <td className="py-3 px-2 whitespace-nowrap font-mono border-r border-slate-200/80 dark:border-slate-800">{receivingDate}</td>

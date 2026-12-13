@@ -91,3 +91,26 @@ export function pageSlice<T>(items: T[], page: number, pageSize: number): { rows
   const safe = Math.min(Math.max(1, page), pages);
   return { rows: items.slice((safe - 1) * pageSize, safe * pageSize), page: safe, pages };
 }
+
+export type LocalPurchaseLabels = { bill: string; goods: string; supplier: string; qty: string; gross: string; net: string; price: string; total: string };
+
+/** "Local Purchase Bill: … | Goods: … | Qty: …" for a journal entry posted by a local purchase; "" for any other entry. */
+export function localPurchaseDetails(row: AnyRow, labels: LocalPurchaseLabels, localName?: (name: string) => string): string {
+  const p = row?.local_purchase;
+  if (!p) return "";
+  const num = (value: unknown) => Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const has = (value: unknown) => Number(value || 0) > 0;
+  const goods = String(p.goods_name || "");
+  const price = has(p.purchase_cost) ? `${num(p.purchase_cost)} ${p.purchase_currency || ""}`.trim() : "";
+  const total = has(p.final_cost) ? `${num(p.final_cost)} ${p.local_currency || ""}`.trim() : "";
+  return [
+    `${labels.bill}: ${row.source_reference_no || row.reference_no || "-"}`,
+    goods && `${labels.goods}: ${localName ? localName(goods) : goods}`,
+    has(p.numbers) && `${labels.qty}: ${num(p.numbers)} ${p.quantity_name || ""}`.trim(),
+    has(p.total_gross_weight) && `${labels.gross}: ${num(p.total_gross_weight)} KG`,
+    has(p.net_weight) && `${labels.net}: ${num(p.net_weight)} KG`,
+    price && `${labels.price}: ${price}`,
+    total && total !== price && `${labels.total}: ${total}`,
+    p.supplier_name && `${labels.supplier}: ${localName ? localName(String(p.supplier_name)) : p.supplier_name}`,
+  ].filter(Boolean).join(" | ");
+}
