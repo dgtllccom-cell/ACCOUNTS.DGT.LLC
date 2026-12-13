@@ -2,11 +2,7 @@
 
 import { useState } from "react";
 import {
-  ALL_CARD_KEYS,
-  ALL_CHART_KEYS,
   defaultJournalReportConfig,
-  type JournalCardKey,
-  type JournalChartKey,
   type JournalColumnKey,
   type JournalReportConfig
 } from "./default-config";
@@ -43,32 +39,6 @@ export function columnLabel(s: ErpScreen, key: JournalColumnKey): string {
   return s.t(key2, fallback);
 }
 
-function cardLabel(s: ErpScreen, key: JournalCardKey): string {
-  const map: Record<JournalCardKey, [string, string]> = {
-    openingBalance: ["kpi_opening_balance", "Opening Balance"],
-    totalDebit: ["kpi_total_debit", "Total Debit"],
-    totalCredit: ["kpi_total_credit", "Total Credit"],
-    closingBalance: ["kpi_closing_balance", "Closing Balance"],
-    totalJournalEntries: ["kpi_total_entries", "Total Journal Entries"],
-    approvedEntries: ["kpi_approved_entries", "Approved Entries"],
-    pendingEntries: ["kpi_pending_entries", "Pending Entries"]
-  };
-  const [key2, fallback] = map[key];
-  return s.t(key2, fallback);
-}
-
-function chartLabel(s: ErpScreen, key: JournalChartKey): string {
-  const map: Record<JournalChartKey, [string, string]> = {
-    debitVsCredit: ["chart_debit_vs_credit", "Debit vs Credit"],
-    movementByDate: ["chart_movement_by_date", "Movement by Date"],
-    accountWise: ["chart_account_wise", "Account-wise Breakdown"],
-    branchWise: ["chart_branch_wise", "Branch-wise Breakdown"],
-    currencyWise: ["chart_currency_wise", "Currency-wise Breakdown"]
-  };
-  const [key2, fallback] = map[key];
-  return s.t(key2, fallback);
-}
-
 export function JournalReportingCustomize({
   s,
   config,
@@ -96,18 +66,6 @@ export function JournalReportingCustomize({
       [next[index], next[target]] = [next[target], next[index]];
       return { ...d, columns: next };
     });
-  }
-  function toggleCard(key: JournalCardKey) {
-    setDraft((d) => ({
-      ...d,
-      visibleCards: d.visibleCards.includes(key) ? d.visibleCards.filter((k) => k !== key) : [...d.visibleCards, key]
-    }));
-  }
-  function toggleChart(key: JournalChartKey) {
-    setDraft((d) => ({
-      ...d,
-      visibleCharts: d.visibleCharts.includes(key) ? d.visibleCharts.filter((k) => k !== key) : [...d.visibleCharts, key]
-    }));
   }
 
   return (
@@ -142,30 +100,6 @@ export function JournalReportingCustomize({
                   ▼
                 </button>
               </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mb-5">
-          <h3 className="mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">{s.t("customize_cards", "Summary Cards")}</h3>
-          <div className="flex flex-wrap gap-3">
-            {ALL_CARD_KEYS.map((key) => (
-              <label key={key} className="flex items-center gap-1 text-sm">
-                <input type="checkbox" checked={draft.visibleCards.includes(key)} onChange={() => toggleCard(key)} />
-                {cardLabel(s, key)}
-              </label>
-            ))}
-          </div>
-        </section>
-
-        <section className="mb-5">
-          <h3 className="mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">{s.t("customize_charts", "Charts")}</h3>
-          <div className="flex flex-wrap gap-3">
-            {ALL_CHART_KEYS.map((key) => (
-              <label key={key} className="flex items-center gap-1 text-sm">
-                <input type="checkbox" checked={draft.visibleCharts.includes(key)} onChange={() => toggleChart(key)} />
-                {chartLabel(s, key)}
-              </label>
             ))}
           </div>
         </section>
