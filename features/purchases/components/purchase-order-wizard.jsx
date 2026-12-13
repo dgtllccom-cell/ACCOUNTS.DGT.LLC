@@ -840,7 +840,9 @@ export function PurchaseOrderWizard({
         if (cancelled) return;
         const list = res?.countries || res?.data?.countries || [];
         setCountries(list);
-        setAllCountries(list);
+        // Only seed the master list when it is still empty — never shrink the full Location Management list
+        // (all countries) to the branch countries; that race left Origin Country with 2 entries.
+        setAllCountries((prev) => (prev && prev.length > 0 ? prev : list));
         if (list.length > 0 && !form.countryId) {
           const openingSavedBooking = ["id", "purchaseOrderId", "purchaseId", "orderId", "purchaseOrderNo"].some((key) =>
             Boolean(searchParams.get(key)) || (typeof window !== "undefined" && Boolean(new URLSearchParams(window.location.search).get(key)))
@@ -2005,6 +2007,20 @@ export function PurchaseOrderWizard({
   }, [goodsEntries]);
 
   const setValue = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  // Exchange rate is typed as text (inputMode="decimal"), not <input type="number">: in UR/AR/FA/PS the browser parses a
+  // number input with the page's RTL locale, so "3." read as empty and the field cleared (owner report 2026-12-13).
+  // The raw text is kept while typing; Arabic-Indic / Persian digits and "٫" / "," become Latin digits and ".".
+  const [fxRateText, setFxRateText] = useState(null);
+  const onFxRateType = (rawValue) => {
+    const raw = String(rawValue ?? "")
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+      .replace(/[\u066B,]/g, ".")
+      .replace(/[\u066C\s]/g, "");
+    if (!/^\d*\.?\d*$/.test(raw)) return;
+    setFxRateText(raw);
+    setValue("exchangeRate", raw === "" || raw === "." ? "" : Number(raw));
+  };
 
   // ===== 3-step entry (Booking → Goods → Shipping & Payment) — see lib/purchases/booking-steps.ts =====
   const pbkT = useCallback((key, fallback) => t(lang, `pbk.${key}`, fallback), [lang]);
@@ -2969,7 +2985,15 @@ export function PurchaseOrderWizard({
     if (updated) {
       setLoadedOrderRecord(updated);
       setSavedOrderVersion(updated.updated_at || "");
-      setForm((prev) => ({ ...prev, ...(updated.form_data?.form || {}) }));
+      // Saving ONE report card must not touch the others: keep the text still being typed in the cards that were
+      // not part of this save (the server copy of those fields is older than what is on screen).
+      setForm((prev) => {
+        const merged = { ...prev, ...(updated.form_data?.form || {}) };
+        for (const [kind, field] of Object.entries(BOOKING_REPORT_REMARK_FIELDS)) {
+          if (!(kind in updates)) merged[field] = prev[field];
+        }
+        return merged;
+      });
     }
     return true;
   };
@@ -3857,6 +3881,39 @@ export function PurchaseOrderWizard({
     }
   };
 
+  // "+ Add New Brand / Size / Variety" opens a dialog that shows the selected goods (name, HS code) and the values it
+  // already has, then saves the new value to Goods Management under THAT goods (owner request 2026-12-13).
+  const [paramDialog, setParamDialog] = useState(null); // { type: "brand" | "size" | "variety", value: string, error: string }
+  const goodsParamValues = (good, type) => {
+    if (!good) return [];
+    const masterKey = type === "brand" ? "master_brands" : type === "size" ? "master_sizes" : "master_varieties";
+    return Array.from(new Set([...(good[masterKey] || []), ...(good.variations || []).map((v) => v?.[type]).filter(Boolean)].filter(Boolean)));
+  };
+  const openParamDialog = (type) => {
+    const selGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
+    if (!selGood) {
+      alert(type === "size"
+        ? t(lang, "purchase.select_good_first_size", "Please select a Good first before adding a new Size.")
+        : t(lang, "purchase.select_good_first_brand", "Please select a Good first before adding a new Brand."));
+      return;
+    }
+    setParamDialog({ type, value: "", error: "" });
+  };
+  const submitParamDialog = async () => {
+    if (!paramDialog) return;
+    const value = (paramDialog.value || "").trim();
+    if (!value) { setParamDialog((d) => d && { ...d, error: t(lang, "pbk.param_value_required", "Enter a value.") }); return; }
+    const selGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
+    if (goodsParamValues(selGood, paramDialog.type).some((v) => String(v).trim().toUpperCase() === value.toUpperCase())) {
+      setValue(paramDialog.type, goodsParamValues(selGood, paramDialog.type).find((v) => String(v).trim().toUpperCase() === value.toUpperCase()));
+      setParamDialog(null);
+      return;
+    }
+    setValue(paramDialog.type, value);
+    setParamDialog(null);
+    await handleSaveParamToMaster(paramDialog.type, value);
+  };
+
   const handleSaveParamToMaster = async (paramType, paramValue) => {
     const selectedGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
     if (!selectedGood || !paramValue || !paramValue.trim()) return;
@@ -4051,7 +4108,7 @@ export function PurchaseOrderWizard({
   };
 
   // Unified top bar (design board "Main"): title + Draft badge + Order/Report tabs on the left.
-  const unifiedTop = Boolean(onBackToRegister && stepsPortal) && activeTab !== "reports_tab" && activeTab !== "report";
+  const unifiedTop = Boolean(onBackToRegister && stepsPortal);
   const statusPosted = Boolean(isTransferred || loadedBillSerials?.posted);
   const statusBadge = (
     <span
@@ -4996,7 +5053,7 @@ export function PurchaseOrderWizard({
         </div>
       ) : (
         <div className="w-full">
-          {titlePortal && actionsPortal && !(stepsPortal && (activeTab === "reports_tab" || activeTab === "report")) ? (
+          {titlePortal && actionsPortal ? (
             <>
               {createPortal(headerTitle, titlePortal)}
               {createPortal(headerActions, actionsPortal)}
@@ -5042,7 +5099,7 @@ export function PurchaseOrderWizard({
           {/* Title + 5-step navigation (Booking → Goods → Shipping & Payment → Reports → Verify) —
               portaled into the unified top bar when the page provides #pbk-top-steps-slot. */}
           {(() => { const stepsBlock = (
-          <div className={stepsPortal && activeTab !== "reports_tab" && activeTab !== "report" ? "flex flex-wrap items-center gap-x-4 gap-y-2" : "mt-2 flex flex-col gap-2"}>
+          <div className={stepsPortal ? "flex flex-wrap items-center gap-x-4 gap-y-2" : "mt-2 flex flex-col gap-2"}>
             {!unifiedTop && activeTab !== "reports_tab" && activeTab !== "report" && (
               <h1 data-testid="pbk-title" className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
                 {savedOrderNo || form.purchaseOrderNo
@@ -5073,7 +5130,7 @@ export function PurchaseOrderWizard({
               <p role="status" data-testid="pbk-save-message" className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{stepNotice}</p>
             )}
           </div>
-          ); return stepsPortal && activeTab !== "reports_tab" && activeTab !== "report" ? createPortal(stepsBlock, stepsPortal) : stepsBlock; })()}
+          ); return stepsPortal ? createPortal(stepsBlock, stepsPortal) : stepsBlock; })()}
 
           {/* Save / Next for the current step — right end of the steps row in the unified top bar. */}
           {unifiedTop && stepActionsPortal && activeTab !== "reports_tab" && activeTab !== "report" && createPortal(
@@ -5600,9 +5657,10 @@ export function PurchaseOrderWizard({
                                 </label>
                                 <div className="flex gap-1.5">
                                   <input
-                                    type="number" step="any" min="0" data-testid="pbk-exchange-rate"
-                                    value={form.exchangeRate ?? ""}
-                                    onChange={(e) => setValue("exchangeRate", e.target.value === "" ? "" : Number(e.target.value))}
+                                    type="text" inputMode="decimal" autoComplete="off" lang="en" dir="ltr" data-testid="pbk-exchange-rate"
+                                    value={fxRateText ?? (form.exchangeRate ?? "")}
+                                    onChange={(e) => onFxRateType(e.target.value)}
+                                    onBlur={() => setFxRateText(null)}
                                     className={`${pbkFieldCls} font-mono`}
                                   />
                                   <div role="radiogroup" aria-label={pbkT("fx_method", "Multiply / Divide")} className="flex shrink-0 gap-1">
@@ -5655,13 +5713,17 @@ export function PurchaseOrderWizard({
                               <select
                                 data-testid="pbk-origin"
                                 value={form.origin || ""}
-                                onChange={(e) => setValue("origin", e.target.value)}
+                                onChange={(e) => {
+                                  if (e.target.value === "__ADD_NEW_COUNTRY__") { setNewCountryError(""); setNewCountryForm({ name: "" }); setNewCountryModal(true); return; }
+                                  setValue("origin", e.target.value);
+                                }}
                                 className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 text-xs h-9 font-semibold"
                               >
                                 <option value="">{t(lang, "purchase.select_origin", "Select Origin")}</option>
                                 {distinctOptions(masterCountryOptions.map((c) => c.name), [form.origin]).map((c) => (
                                   <option key={c} value={c}>{c}</option>
                                 ))}
+                                <option value="__ADD_NEW_COUNTRY__">+ {t(lang, "purchase.add_new_country_label", "Add New Country")}</option>
                               </select>
                             </div>
 
@@ -5769,26 +5831,17 @@ export function PurchaseOrderWizard({
                                   value={form.brand || ""}
                                   onChange={(val) => {
                                     if (val === "__ADD_NEW__") {
-                                      const selGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
-                                      if (!selGood) {
-                                        alert(t(lang, "purchase.select_good_first_brand", "Please select a Good first before adding a new Brand."));
-                                        return;
-                                      }
-                                      const newB = window.prompt("Enter New Brand:");
-                                      if (newB && newB.trim()) {
-                                        setValue("brand", newB.trim());
-                                        handleSaveParamToMaster("brand", newB.trim());
-                                      }
+                                      openParamDialog("brand");
                                     } else {
                                       setValue("brand", val);
                                     }
                                   }}
                                   options={(() => {
                                     const selGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
+                                    // The selected goods' own brands (Goods Management); every goods' brands only when none is selected.
+                                    const own = goodsParamValues(selGood, "brand");
                                     const brands = Array.from(new Set([
-                                      ...(selGood?.master_brands || []),
-                                      ...(selGood?.variations || []).map(v => v.brand).filter(Boolean),
-                                      ...dbGoods.flatMap(g => [...(g.master_brands || []), ...(g.variations || []).map(v => v.brand)]).filter(Boolean),
+                                      ...(selGood ? own : dbGoods.flatMap(g => goodsParamValues(g, "brand"))),
                                       form.brand
                                     ].filter(Boolean))).sort();
                                     return brands.map(b => ({ label: b, value: b }));
@@ -5821,16 +5874,7 @@ export function PurchaseOrderWizard({
                                   value={form.size || ""}
                                   onChange={(val) => {
                                     if (val === "__ADD_NEW__") {
-                                      const selGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
-                                      if (!selGood) {
-                                        alert(t(lang, "purchase.select_good_first_size", "Please select a Good first before adding a new Size."));
-                                        return;
-                                      }
-                                      const newS = window.prompt("Enter New Size:");
-                                      if (newS && newS.trim()) {
-                                        setValue("size", newS.trim());
-                                        handleSaveParamToMaster("size", newS.trim());
-                                      }
+                                      openParamDialog("size");
                                     } else {
                                       setValue("size", val);
                                     }
@@ -5838,9 +5882,7 @@ export function PurchaseOrderWizard({
                                   options={(() => {
                                     const selGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
                                     const sizes = Array.from(new Set([
-                                      ...(selGood?.master_sizes || []),
-                                      ...(selGood?.variations || []).map(v => v.size).filter(Boolean),
-                                      ...dbGoods.flatMap(g => [...(g.master_sizes || []), ...(g.variations || []).map(v => v.size)]).filter(Boolean),
+                                      ...(selGood ? goodsParamValues(selGood, "size") : dbGoods.flatMap(g => goodsParamValues(g, "size"))),
                                       form.size
                                     ].filter(Boolean))).sort();
                                     return sizes.map(s => ({ label: s, value: s }));
@@ -5877,11 +5919,7 @@ export function PurchaseOrderWizard({
                                   value={form.variety || ""}
                                   onChange={(val) => {
                                     if (val === "__ADD_NEW__") {
-                                      const newV = window.prompt("Enter New Variety:");
-                                      if (newV && newV.trim()) {
-                                        setValue("variety", newV.trim());
-                                        handleSaveParamToMaster("variety", newV.trim());
-                                      }
+                                      openParamDialog("variety");
                                     } else {
                                       setValue("variety", val);
                                     }
@@ -5889,9 +5927,7 @@ export function PurchaseOrderWizard({
                                   options={(() => {
                                     const selGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
                                     const varieties = Array.from(new Set([
-                                      ...(selGood?.master_varieties || []),
-                                      ...(selGood?.variations || []).map(v => v.variety).filter(Boolean),
-                                      ...dbGoods.flatMap(g => (g.variations || []).map(v => v.variety)).filter(Boolean),
+                                      ...(selGood ? goodsParamValues(selGood, "variety") : dbGoods.flatMap(g => goodsParamValues(g, "variety"))),
                                       form.variety
                                     ].filter(Boolean))).sort();
                                     return varieties.map(v => ({ label: v, value: v }));
@@ -6865,6 +6901,65 @@ export function PurchaseOrderWizard({
       )}
 
       {/* --- NEW GOOD VARIATION MODAL --- */}
+      {paramDialog && (() => {
+        const selGood = dbGoods.find(g => (g.goods_name || g.goodsName || "").trim().toUpperCase() === (form.goodsName || "").trim().toUpperCase());
+        const existing = goodsParamValues(selGood, paramDialog.type);
+        const typeLabel = paramDialog.type === "brand" ? t(lang, "purchase.brand_label", "Brand") : paramDialog.type === "size" ? t(lang, "purchase.size_label", "Size") : t(lang, "purchase.variety_label", "Variety");
+        const title = paramDialog.type === "brand" ? t(lang, "purchase.add_new_brand", "Add New Brand") : paramDialog.type === "size" ? t(lang, "purchase.add_new_size", "Add New Size") : t(lang, "purchase.add_new_variety", "Add New Variety");
+        return (
+          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" data-testid="pbk-param-dialog">
+            <div dir={isRtl ? "rtl" : "ltr"} className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+                <button type="button" onClick={() => setParamDialog(null)} aria-label={t(lang, "common.close", "Close")} className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
+              </div>
+              <div className="space-y-3 p-5">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
+                  <dt className="text-slate-500">{t(lang, "pbk.goods_name", "Goods Name")}</dt>
+                  <dd className="font-bold text-slate-900 dark:text-slate-100">{selGood?.goods_name || selGood?.goodsName || form.goodsName}</dd>
+                  <dt className="text-slate-500">{t(lang, "purchase.th_hs_code", "HS Code")}</dt>
+                  <dd className="font-mono font-semibold text-slate-800 dark:text-slate-200" dir="ltr">{selGood?.chs_code || selGood?.chsCode || form.hsCode || "—"}</dd>
+                </dl>
+                <div>
+                  <p className="mb-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    {t(lang, "pbk.param_existing", "Already in Goods Management")} — {typeLabel} ({existing.length})
+                  </p>
+                  {existing.length === 0 ? (
+                    <p className="text-[11px] text-slate-400">{t(lang, "pbk.param_none_yet", "None yet.")}</p>
+                  ) : (
+                    <ol className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+                      {existing.map((v, i) => (
+                        <li key={v} className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                          <span className="me-1 text-slate-400" dir="ltr">{i + 1}.</span>{v}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="pbk-param-new" className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    {t(lang, "pbk.param_new_value", "New value")} ({typeLabel} #{existing.length + 1})
+                  </label>
+                  <input
+                    id="pbk-param-new"
+                    autoFocus
+                    value={paramDialog.value}
+                    onChange={(e) => setParamDialog((d) => d && { ...d, value: e.target.value, error: "" })}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitParamDialog(); } }}
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                  {paramDialog.error && <p className="mt-1 text-[11px] font-semibold text-rose-600">{paramDialog.error}</p>}
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
+                <button type="button" onClick={() => setParamDialog(null)} className="h-9 rounded-lg border border-slate-300 px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200">{t(lang, "common.cancel", "Cancel")}</button>
+                <button type="button" data-testid="pbk-param-save" onClick={submitParamDialog} className="h-9 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700">{t(lang, "pbk.param_save_to_goods", "Save to Goods Management")}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {customVariationModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">

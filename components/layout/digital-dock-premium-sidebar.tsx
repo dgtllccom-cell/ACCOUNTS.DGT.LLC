@@ -494,6 +494,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("Goods Master"), href: "/dashboard/settings/management/goods", icon: Package },
       { label: nt("CHS Product Management"), href: "/dashboard/settings/management/chs-products", icon: Boxes },
       { label: nt("Dynamic Location & Route Management"), href: "/dashboard/settings/location-master", icon: MapPin, },
+      { label: nt("Bill Report Details"), href: "/dashboard/settings/bill-report-details", icon: FileText },
       { label: nt("Reusable Route Templates"), href: "/dashboard/settings/route-templates", icon: Route, },
     ],
   },
@@ -1148,6 +1149,7 @@ function DigitalDockPremiumSidebarContent({
     ? tUi(lang, "nav.sales_transfer_payment")
     : s === "Invoice Templates" ? tUi(lang, "invtpl.invoice_templates", "Invoice Templates")
     : s === "Print Templates" ? tUi(lang, "invtpl.print_templates", "Print Templates")
+    : s === "Bill Report Details" ? tUi(lang, "brl.title", "Bill Report Details")
     : s === "Sales Loading" ? tUi(lang, "nav.sales_loading") : translateHeader(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);

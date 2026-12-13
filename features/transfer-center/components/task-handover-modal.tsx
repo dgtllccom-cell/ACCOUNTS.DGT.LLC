@@ -96,9 +96,12 @@ export function TaskHandoverModal({
         const q = new URLSearchParams();
         if (domain) q.set("domain", domain);
         const res = await apiGet<{ users: AssigneeUser[] }>(`/api/erp/users/eligible-assignees?${q.toString()}`);
-        setAssignees(res.users || []);
-        if (res.users?.length && !selectedUserId) {
-          setSelectedUserId(res.users[0].id);
+        // A record is handed over only inside its own country: users of another country (e.g. a Pakistan branch
+        // admin on a UAE bill) are not offered. Global users (no country, e.g. Super Admin) stay available.
+        const users = (res.users || []).filter((u) => !sourceCountryId || !u.countryId || u.countryId === sourceCountryId);
+        setAssignees(users);
+        if (users.length && !users.some((u) => u.id === selectedUserId)) {
+          setSelectedUserId(users[0].id);
         }
       } catch (err: any) {
         setError(err?.message || "Failed to load eligible users.");
@@ -108,7 +111,7 @@ export function TaskHandoverModal({
     }
 
     void loadEligibleUsers();
-  }, [open, domain, defaultTask]);
+  }, [open, domain, defaultTask, sourceCountryId]);
 
   const selectedAssignee = assignees.find((u) => u.id === selectedUserId);
 

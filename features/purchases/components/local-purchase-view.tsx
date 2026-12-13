@@ -1,5 +1,6 @@
 "use client";
 
+import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { IntakeDraftPicker } from "@/features/document-intelligence/components/intake-draft-picker";
@@ -3191,7 +3192,10 @@ export function LocalPurchaseView({
 
                     {/* Remarks / Terms Notes */}
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.remarks_label", "Remarks / Terms Notes")}</label>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <label className="block text-[11px] font-bold text-slate-500 uppercase">{t(lang, "lp.remarks_label", "Remarks / Terms Notes")}</label>
+                        <BillReportLibraryPicker variant="light" kind="final" lang={lang} onPick={(text) => setRemarks(text)} />
+                      </div>
                       <textarea
                         rows={2}
                         value={remarks}
