@@ -137,23 +137,6 @@ export function NewAccountWithEntryMethods({
     return countries.filter((c) => erpScope.countryIds.includes(c.id));
   }, [countries, erpScope.isSuperAdmin, erpScope.countryIds]);
 
-  const selectedCountryName = useMemo(() => {
-    if (countryId) {
-      const found = countries.find((c) => c.id === countryId);
-      if (found) return found.name;
-    }
-    if (!erpScope.isSuperAdmin && erpScope.countryName) {
-      return erpScope.countryName;
-    }
-    return "all";
-  }, [countries, countryId, erpScope.isSuperAdmin, erpScope.countryName]);
-
-  const selectedBranchName = useMemo(() => {
-    if (!branchId) return "all";
-    const list = cityBranches.length > 0 ? cityBranches : mainBranches;
-    return list.find((b) => b.id === branchId)?.name || "all";
-  }, [cityBranches, mainBranches, branchId]);
-
   const handleScopeLevelChange = (lvl: ScopeLevel) => {
     setScopeLevel(lvl);
   };
@@ -211,8 +194,6 @@ export function NewAccountWithEntryMethods({
               setCurrentAccountId(id);
               setView("form");
             }}
-            selectedCountry={selectedCountryName}
-            selectedBranch={selectedBranchName}
           />
         </div>
       )}
