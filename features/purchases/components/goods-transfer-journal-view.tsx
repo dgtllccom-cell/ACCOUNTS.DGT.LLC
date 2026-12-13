@@ -1084,6 +1084,7 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
 
       {loadingPanelOpen ? (
           <LoadingEntryPanel
+            exportDetailsOptional
             open={true}
             onClose={() => { setLoadingPanelOpen(false); setEditingEntry(null); }}
             lang={s.lang}

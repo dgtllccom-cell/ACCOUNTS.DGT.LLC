@@ -294,6 +294,30 @@ export function buildDestination(v: LoadingEntryValues): LoadingDestination {
   };
 }
 
+/** Inverse of buildDestination: the panel values that re-create a saved destination (Edit of an entry). */
+export function valuesFromDestination(dest: LoadingDestination | null | undefined): Partial<LoadingEntryValues> {
+  if (!dest) return {};
+  if (dest.kind === "shift") {
+    return {
+      destinationKind: "shift",
+      shiftToTruckNo: dest.shift?.toTruckNo ?? "",
+      shiftToTruckName: dest.shift?.toTruckName ?? "",
+      shiftToDriverMobile: dest.shift?.toDriverMobile ?? "",
+      shiftDate: dest.shift?.date ?? "",
+    };
+  }
+  if (dest.kind === "export") {
+    return { destinationKind: "export", exportMode: dest.export?.mode ?? "sea", exportFields: { ...(dest.export?.fields ?? {}) } };
+  }
+  return {
+    destinationKind: "warehouse",
+    warehouseId: dest.warehouse?.other ? "" : (dest.warehouse?.id ?? ""),
+    warehouseName: dest.warehouse?.name ?? "",
+    warehouseMobile: dest.warehouse?.mobile ?? "",
+    warehouseOther: Boolean(dest.warehouse?.other),
+  };
+}
+
 /**
  * Tolerant reader for whatever a record holds: an object, a JSON string (even double-encoded), or junk.
  * Unknown keys are DROPPED (export fields are whitelisted per mode), so it doubles as the server-side sanitiser:
@@ -358,7 +382,7 @@ function isFormValues(x: unknown): x is LoadingEntryValues {
  */
 export function validateDestination(
   input: LoadingDestination | LoadingEntryValues | null | undefined,
-  ctx: { truckNo?: string } = {},
+  ctx: { truckNo?: string; exportOptional?: boolean } = {},
 ): ValidationResult {
   const errors: Record<string, string> = {};
   const dest: LoadingDestination | null = isFormValues(input) ? buildDestination(input) : (input ?? null);
@@ -387,7 +411,8 @@ export function validateDestination(
     } else {
       for (const spec of EXPORT_MODE_FIELDS[mode]) {
         const val = clean(dest.export?.fields?.[spec.key]);
-        if (!val) { if (spec.required) errors[`export.${spec.key}`] = LENT_ERR.required; }
+        // Purchase loading (exportOptional): the export details are entered here only if known — the Sale completes them.
+        if (!val) { if (spec.required && !ctx.exportOptional) errors[`export.${spec.key}`] = LENT_ERR.required; }
         else if (spec.kind === "mobile" && !isLooseMobile(val)) errors[`export.${spec.key}`] = LENT_ERR.mobile;
       }
     }
@@ -396,7 +421,7 @@ export function validateDestination(
 }
 
 /** Whole-form validation (client). `remaining` is the most this entry may carry (booked − already loaded). */
-export function validateLoadingEntry(values: LoadingEntryValues, opts: { remaining: number }): ValidationResult {
+export function validateLoadingEntry(values: LoadingEntryValues, opts: { remaining: number; exportOptional?: boolean }): ValidationResult {
   const errors: Record<string, string> = {};
   if (!normalizeTruckNo(values.truckNo)) errors.truckNo = LENT_ERR.required;
   if (!clean(values.loadingDate)) errors.loadingDate = LENT_ERR.required;
@@ -413,7 +438,7 @@ export function validateLoadingEntry(values: LoadingEntryValues, opts: { remaini
   }
   if (clean(values.driverMobile) && !isLooseMobile(values.driverMobile)) errors.driverMobile = LENT_ERR.mobile;
 
-  Object.assign(errors, validateDestination(values).errors);
+  Object.assign(errors, validateDestination(values, { exportOptional: opts.exportOptional }).errors);
   return { ok: Object.keys(errors).length === 0, errors };
 }
 

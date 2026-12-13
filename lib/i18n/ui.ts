@@ -2,6 +2,20 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "lent.f_remarks"
+  | "lent.menu_driver_slip"
+  | "lent.menu_edit"
+  | "lent.menu_print"
+  | "lent.menu_view"
+  | "lent.title_edit"
+  | "lent.v_bill"
+  | "lent.v_destination"
+  | "lent.v_entry"
+  | "lent.v_goods"
+  | "lent.v_quantity"
+  | "lent.v_recorded_by"
+  | "lent.v_title"
+  | "lent.export_optional_note"
   | "pbk.transit_details"
   | "pbk.yes"
   | "pbk.no"
@@ -15586,6 +15600,20 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "lent.f_remarks": "Remarks",
+  "lent.menu_driver_slip": "Print driver slip",
+  "lent.menu_edit": "Edit entry",
+  "lent.menu_print": "Print loading slip",
+  "lent.menu_view": "View entry",
+  "lent.title_edit": "Edit Loading Entry",
+  "lent.v_bill": "Bill",
+  "lent.v_destination": "Destination",
+  "lent.v_entry": "Entry",
+  "lent.v_goods": "Goods",
+  "lent.v_quantity": "Quantity",
+  "lent.v_recorded_by": "Recorded by",
+  "lent.v_title": "Loading entry",
+  "lent.export_optional_note": "Optional — fill in only what you know now. The goods wait in the export list and these details are completed when the Sale is made.",
   "pbk.transit_details": "Transit (via another country)",
   "pbk.yes": "Yes",
   "pbk.no": "No",
@@ -45505,6 +45533,20 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "lent.f_remarks": "ریمارکس",
+  "lent.menu_driver_slip": "ڈرائیور سلپ پرنٹ کریں",
+  "lent.menu_edit": "انٹری میں ترمیم",
+  "lent.menu_print": "لوڈنگ سلپ پرنٹ کریں",
+  "lent.menu_view": "انٹری دیکھیں",
+  "lent.title_edit": "لوڈنگ انٹری میں ترمیم",
+  "lent.v_bill": "بل",
+  "lent.v_destination": "منزل",
+  "lent.v_entry": "انٹری",
+  "lent.v_goods": "سامان",
+  "lent.v_quantity": "مقدار",
+  "lent.v_recorded_by": "درج کرنے والا",
+  "lent.v_title": "لوڈنگ انٹری",
+  "lent.export_optional_note": "اختیاری — ابھی جو معلوم ہو وہی لکھیں۔ مال ایکسپورٹ لسٹ میں رہے گا اور یہ تفصیلات سیل کرتے وقت مکمل ہوں گی۔",
   "pbk.transit_details": "ٹرانزٹ (دوسرے ملک سے ہو کر)",
   "pbk.yes": "ہاں",
   "pbk.no": "نہیں",
@@ -75391,6 +75433,20 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "lent.f_remarks": "ملاحظات",
+  "lent.menu_driver_slip": "طباعة إيصال السائق",
+  "lent.menu_edit": "تعديل القيد",
+  "lent.menu_print": "طباعة إيصال التحميل",
+  "lent.menu_view": "عرض القيد",
+  "lent.title_edit": "تعديل قيد التحميل",
+  "lent.v_bill": "الفاتورة",
+  "lent.v_destination": "الوجهة",
+  "lent.v_entry": "القيد",
+  "lent.v_goods": "البضائع",
+  "lent.v_quantity": "الكمية",
+  "lent.v_recorded_by": "سجّله",
+  "lent.v_title": "قيد التحميل",
+  "lent.export_optional_note": "اختياري — املأ ما تعرفه الآن فقط. تبقى البضاعة في قائمة التصدير وتُستكمل هذه التفاصيل عند إجراء البيع.",
   "pbk.transit_details": "عبور (عبر بلد آخر)",
   "pbk.yes": "نعم",
   "pbk.no": "لا",
@@ -105278,6 +105334,20 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "lent.f_remarks": "توضیحات",
+  "lent.menu_driver_slip": "چاپ رسید راننده",
+  "lent.menu_edit": "ویرایش ورودی",
+  "lent.menu_print": "چاپ برگهٔ بارگیری",
+  "lent.menu_view": "مشاهدهٔ ورودی",
+  "lent.title_edit": "ویرایش ورودی بارگیری",
+  "lent.v_bill": "صورت‌حساب",
+  "lent.v_destination": "مقصد",
+  "lent.v_entry": "ورودی",
+  "lent.v_goods": "کالا",
+  "lent.v_quantity": "مقدار",
+  "lent.v_recorded_by": "ثبت‌کننده",
+  "lent.v_title": "ورودی بارگیری",
+  "lent.export_optional_note": "اختیاری — فقط آنچه اکنون می‌دانید را وارد کنید. کالا در فهرست صادرات می‌ماند و این جزئیات هنگام فروش تکمیل می‌شود.",
   "pbk.transit_details": "ترانزیت (از طریق کشور دیگر)",
   "pbk.yes": "بله",
   "pbk.no": "خیر",
@@ -135164,6 +135234,20 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "lent.f_remarks": "تبصرې",
+  "lent.menu_driver_slip": "د چلوونکي رسید چاپ کړئ",
+  "lent.menu_edit": "ننوتنه سمه کړئ",
+  "lent.menu_print": "د بار رسید چاپ کړئ",
+  "lent.menu_view": "ننوتنه وګورئ",
+  "lent.title_edit": "د بار ننوتنه سمه کړئ",
+  "lent.v_bill": "بل",
+  "lent.v_destination": "منزل",
+  "lent.v_entry": "ننوتنه",
+  "lent.v_goods": "توکي",
+  "lent.v_quantity": "مقدار",
+  "lent.v_recorded_by": "ثبت کوونکی",
+  "lent.v_title": "د بار ننوتنه",
+  "lent.export_optional_note": "اختیاري — یوازې هغه څه ولیکئ چې اوس یې پوهېږئ. توکي د صادراتو په لېست کې پاتې کېږي او دا جزئیات د پلور پر مهال بشپړېږي.",
   "pbk.transit_details": "ټرانزیټ (د بل هېواد له لارې)",
   "pbk.yes": "هو",
   "pbk.no": "نه",

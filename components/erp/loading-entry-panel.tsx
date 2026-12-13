@@ -60,6 +60,10 @@ export type LoadingEntryPanelProps = {
   /** server refusal text from the parent (shown in the red box, data-testid="lent-error") */
   error?: string | null;
   closeOnSuccess?: boolean;
+  /** Purchase loading: the export details (container, B/L, ports…) are optional — the Sale completes them later. */
+  exportDetailsOptional?: boolean;
+  /** Edit of a saved entry: replaces the "New Loading Entry" title. */
+  titleText?: string;
   onSubmit: (values: LoadingEntryValues) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
@@ -195,7 +199,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
     };
   }, []);
 
-  const validation = useMemo(() => validateLoadingEntry(values, { remaining: maxQty }), [values, maxQty]);
+  const validation = useMemo(() => validateLoadingEntry(values, { remaining: maxQty, exportOptional: props.exportDetailsOptional }), [values, maxQty, props.exportDetailsOptional]);
   const errorOf = (key: string, live = false): string | undefined => {
     const k = validation.errors[key];
     if (!k || !(showErrors || live)) return undefined;
@@ -259,7 +263,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
   const shownError = serverError || props.error || null;
   const whSelectValue = values.warehouseOther ? OTHER : warehouses.some((w) => w.id === values.warehouseId) ? values.warehouseId : "";
   const exportSpecs = EXPORT_MODE_FIELDS[values.exportMode];
-  const title = s.t("title", "New Loading Entry");
+  const title = props.titleText || s.t("title", "New Loading Entry");
   const saving = busy || !!props.submitting;
 
   const renderDestinationLine = (e: PanelEntry) => {
@@ -505,9 +509,14 @@ function PanelBody(props: LoadingEntryPanelProps) {
                       );
                     })}
                   </div>
+                  {props.exportDetailsOptional && (
+                    <p data-testid="lent-export-optional-note" className="rounded-lg bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                      {s.t("export_optional_note", "Optional — fill in only what you know now. The goods wait in the export list and these details are completed when the Sale is made.")}
+                    </p>
+                  )}
                   <div className="grid gap-3 sm:grid-cols-2">
                     {exportSpecs.map((spec) => (
-                      <Field key={`${values.exportMode}-${spec.key}`} htmlFor={id(`exp-${spec.key}`)} label={s.tGlobal(spec.labelKey, spec.labelKey)} required={spec.required}
+                      <Field key={`${values.exportMode}-${spec.key}`} htmlFor={id(`exp-${spec.key}`)} label={s.tGlobal(spec.labelKey, spec.labelKey)} required={spec.required && !props.exportDetailsOptional}
                         error={errorOf(`export.${spec.key}`)} errorId={`lent-err-export-${spec.key}`}>
                         <Input id={id(`exp-${spec.key}`)} data-testid={`lent-exp-${spec.key}`} className={fieldCls} aria-invalid={invalid(`export.${spec.key}`)}
                           dir={spec.kind === "mobile" ? "ltr" : undefined} inputMode={spec.kind === "mobile" ? "tel" : undefined}
