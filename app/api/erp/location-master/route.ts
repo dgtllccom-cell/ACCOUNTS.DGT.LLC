@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
-import { authorizeApiScope, enforceScopeFilter, getScopeFromSearchParams } from "@/lib/api/scope-middleware";
+import { isGlobalSession } from "@/lib/permissions/middleware";
+import { authorizeApiScope, getScopeFromSearchParams } from "@/lib/api/scope-middleware";
 import { hasRolePermission } from "@/lib/permissions/middleware";
 import { apiOk, apiCreated, ApiClientError, handleApiError } from "@/lib/api/response";
 import { auditApiAction } from "@/lib/api/audit";
@@ -50,7 +51,16 @@ export async function GET(request: NextRequest) {
     if (status) qb = qb.eq("status", status);
     if (search) qb = qb.ilike("name", `%${search}%`);
 
-    qb = enforceScopeFilter(qb, session, explicitScope);
+    // Ports, borders and airports are shared master data: a branch user booking goods from Afghanistan must see
+    // Afghanistan's borders. Only the explicit country filter applies to master rows (no branch on them); a row that
+    // belongs to a branch stays inside that branch's scope.
+    if (explicitScope?.countryId) qb = qb.eq("country_id", explicitScope.countryId);
+    if (!isGlobalSession(session)) {
+      const ors = ["and(country_branch_id.is.null,city_branch_id.is.null)"];
+      if (session.cityBranchIds?.length) ors.push(`city_branch_id.in.(${session.cityBranchIds.join(",")})`);
+      if (session.countryBranchIds?.length) ors.push(`and(country_branch_id.in.(${session.countryBranchIds.join(",")}),city_branch_id.is.null)`);
+      qb = qb.or(ors.join(","));
+    }
 
     const { data, error } = await qb.order("name", { ascending: true }).limit(500);
     if (error) throw error;
