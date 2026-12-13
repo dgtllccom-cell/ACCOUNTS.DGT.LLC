@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { BookMarked, Loader2, Search } from "lucide-react";
+import { BookMarked, Loader2, Pencil, Search, Sparkles } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { BillReportEntry, BillReportKind } from "@/lib/reports/bill-report-library";
 import { cn } from "@/lib/utils";
@@ -34,14 +34,16 @@ export async function keepBillReportText(kind: BillReportKind, text: string): Pr
   }
 }
 
-export function BillReportLibraryPicker({ kind, lang, disabled, onPick, className, variant = "onColor" }: {
+export function BillReportLibraryPicker({ kind, lang, disabled, onPick, className, variant = "onColor", suggestion }: {
   kind: BillReportKind;
   lang?: string | null;
   disabled?: boolean;
   onPick: (text: string) => void;
   className?: string;
-  /** "onColor" for a coloured card header, "light" on a white background. */
-  variant?: "onColor" | "light";
+  /** "onColor" for a coloured card header, "light" on a white background, "icon" = the card's pencil button. */
+  variant?: "onColor" | "light" | "icon";
+  /** The automatic text built from the bill, offered first in the list. */
+  suggestion?: string;
 }) {
   const s = useErpScreen("brl", lang);
   const [open, setOpen] = useState(false);
@@ -67,6 +69,18 @@ export function BillReportLibraryPicker({ kind, lang, disabled, onPick, classNam
 
   return (
     <div ref={boxRef} className={cn("relative", className)}>
+      {variant === "icon" ? (
+        <button
+          type="button"
+          disabled={disabled}
+          data-testid={`brl-pencil-${kind}`}
+          onClick={() => setOpen((v) => !v)}
+          title={s.t("saved_texts_hint", "Pick a text saved earlier on any bill")}
+          className="rounded p-1 text-indigo-600 transition hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-400 dark:hover:bg-indigo-950/60"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      ) : (
       <button
         type="button"
         disabled={disabled}
@@ -78,6 +92,7 @@ export function BillReportLibraryPicker({ kind, lang, disabled, onPick, classNam
       >
         <BookMarked className="h-3 w-3" /> {s.t("saved_texts", "Saved texts")}
       </button>
+      )}
       {open && (
         <div dir={s.dir} className="absolute end-0 top-full z-40 mt-1 w-80 max-w-[85vw] overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
           <div className="flex items-center gap-1.5 border-b border-slate-100 px-2.5 py-2 dark:border-slate-800">
@@ -91,6 +106,16 @@ export function BillReportLibraryPicker({ kind, lang, disabled, onPick, classNam
             />
           </div>
           <div className="max-h-64 overflow-y-auto p-1.5">
+            {suggestion && suggestion.trim() && !query.trim() && (
+              <button
+                type="button"
+                onClick={() => { onPick(suggestion); setOpen(false); }}
+                className="mb-1 block w-full rounded-lg border border-dashed border-indigo-200 px-2.5 py-2 text-start text-[11px] leading-relaxed hover:bg-indigo-50 dark:border-indigo-900 dark:hover:bg-slate-800"
+              >
+                <span className="mb-0.5 flex items-center gap-1 text-[10px] font-bold text-indigo-600"><Sparkles className="h-3 w-3" /> {s.t("auto_text", "Auto text from this bill")}</span>
+                <span className="line-clamp-2 whitespace-pre-line text-slate-600 dark:text-slate-300">{suggestion}</span>
+              </button>
+            )}
             {loading ? (
               <p className="flex items-center justify-center gap-1.5 p-4 text-[11px] text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {s.t("loading", "Loading…")}</p>
             ) : shown.length === 0 ? (
