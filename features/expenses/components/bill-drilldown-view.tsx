@@ -294,8 +294,8 @@ export function BillDrilldownView({ id, lang: langProp }: { id: string; lang?: s
                     <td className={s.textEnd + " tabular-nums"}>{qtyFmt(g.qty)}</td>
                     <td className={s.textEnd + " tabular-nums"}>{g.grossWeightKgs == null ? "—" : qtyFmt(g.grossWeightKgs)}</td>
                     <td className={s.textEnd + " tabular-nums"}>{qtyFmt(g.weightKgs)}</td>
-                    <td className={s.textEnd + " tabular-nums"}>{fmt(g.rate)}</td>
-                    <td className={s.textEnd + " tabular-nums"}>{fmt(g.amount)}</td>
+                    <td className={s.textEnd + " tabular-nums"}><bdi>{g.rate ? `${g.currency ? `${g.currency} ` : ""}${fmt(g.rate)}${g.rateBasis ? ` / ${g.rateBasis}` : ""}` : "—"}</bdi></td>
+                    <td className={s.textEnd + " tabular-nums"}><bdi>{g.amount ? `${g.currency ? `${g.currency} ` : ""}${fmt(g.amount)}` : "—"}</bdi></td>
                   </tr>
                 ))}
               </tbody>
