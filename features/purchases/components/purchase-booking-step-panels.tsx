@@ -405,7 +405,7 @@ export function PurchaseBookingStepper({ lang, active, completed, onSelect, vari
   ];
   return (
     <nav dir={s.dir} aria-label={s.t("steps_label", "Booking steps")} className={variant === "pill" ? "overflow-x-auto" : "w-full overflow-x-auto"}>
-      <ol className={cn("flex min-w-max items-center gap-1.5", variant === "pill" ? "justify-start py-0.5" : "justify-center py-1")}>
+      <ol className={cn("flex min-w-max items-center", variant === "pill" ? "justify-start gap-1" : "justify-center gap-1.5 py-1")}>
         {steps.map((step, i) => {
           const isActive = active === step.key;
           const done = !isActive && completed[step.key];
@@ -414,12 +414,12 @@ export function PurchaseBookingStepper({ lang, active, completed, onSelect, vari
               <button type="button" data-testid={`pbk-step-${step.key}`} aria-current={isActive ? "step" : undefined}
                 onClick={() => onSelect(step.key)}
                 className={variant === "pill"
-                  ? cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition",
+                  ? cn("flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition",
                     isActive ? "border-blue-600 bg-blue-600 text-white shadow-sm" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100")
                   : cn("flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-black transition",
                     isActive ? "border-blue-900 bg-blue-900 text-white shadow-md" : "border-slate-200 bg-white text-blue-900 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-200")}>
                 <span className={variant === "pill"
-                  ? cn("grid h-[18px] w-[18px] place-items-center rounded-full border text-[10px] font-bold",
+                  ? cn("grid h-4 w-4 place-items-center rounded-full border text-[9px] font-bold",
                     isActive ? "border-white bg-white text-blue-600" : done ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 text-slate-500")
                   : cn("grid h-6 w-6 place-items-center rounded-full border text-[11px]",
                   isActive ? "border-white/60 bg-blue-600 text-white" : done ? "border-emerald-500 bg-emerald-500 text-white" : "border-blue-300 text-blue-700 dark:text-blue-200")}>
