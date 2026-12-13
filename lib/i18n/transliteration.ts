@@ -544,7 +544,7 @@ function adaptScript(text: string, lang: SupportedLanguage): string {
   return out;
 }
 
-const KEEP_ACRONYMS = new Set(["LLC", "FZE", "FZC", "FZCO", "FZ", "LTD", "PVT", "PLC", "INC", "CO", "DMCC", "JAFZA", "UAE", "USA", "UK", "KSA", "AE", "PK", "AF", "IR", "CN", "IN", "SA", "ACC", "GEN", "BC", "PS", "DR", "CR", "VAT", "TRN", "NTN", "ID", "PO", "CC"]);
+const KEEP_ACRONYMS = new Set(["KPT", "LLC", "FZE", "FZC", "FZCO", "FZ", "LTD", "PVT", "PLC", "INC", "CO", "DMCC", "JAFZA", "UAE", "USA", "UK", "KSA", "AE", "PK", "AF", "IR", "CN", "IN", "SA", "ACC", "GEN", "BC", "PS", "DR", "CR", "VAT", "TRN", "NTN", "ID", "PO", "CC"]);
 
 /** A token that is a code / reference ("AE-006", "ACC-000174", "LLC", "PK") — never converted. */
 function isCodeToken(token: string): boolean {

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
 import { NextRequest } from "next/server";
 import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
 import { roznamchaPostingSchema } from "@/lib/api/erp-validation";
@@ -199,7 +200,7 @@ export async function GET(request: NextRequest) {
           }
         }
       }
-      return apiOk({ entries: resolvedEntries, limit });
+      return apiOk({ entries: await attachLocalPurchaseSource(resolvedEntries as any[]), limit });
     }
 
     const supabase = (await createApiSupabaseClient()) as any;
