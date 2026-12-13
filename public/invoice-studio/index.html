@@ -185,6 +185,10 @@ table.items tr.total td:first-child { border: 0; }
 /* A4: every portrait sheet keeps the page ratio; content longer than the page is scaled to fit (see fitA4) */
 .frame:not([data-page="a4l"]):not([data-page="thermal"]) .paper { aspect-ratio: 210 / 297; }
 .frame:not([data-page="a4l"]):not([data-page="thermal"]) .paper > .pin { position: absolute; top: 0; left: 0; right: 0; transform-origin: top left; }
+table.items td .under { display: block; font-size: .84em; font-weight: 500; color: #5b6475; line-height: 1.3; white-space: normal; }
+table.items.merged td { white-space: nowrap; vertical-align: top; }
+table.items.merged td.txt { white-space: normal; }
+table.items.plain th { font-size: calc(1.6 * var(--u)); }
 table.items.dense { font-size: calc(1.75 * var(--u)); }
 table.items { table-layout: fixed; }
 table.items td { overflow-wrap: anywhere; }
@@ -650,19 +654,32 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
       if (r.rate != null) { d.purchase = r.net * r.rate; d.fx = FX; d.final = d.purchase * FX; }
       return d;
     });
+    /* more columns than a page can hold: the details move under their main column instead of squeezing every heading */
+    var under = {}, merged = cols.length > 8;
+    if (merged) [["packing", "desc"], ["hs", "desc"], ["origin", "desc"], ["marks", "desc"], ["qn", "qty"], ["empty", "gross"], ["on", "rate"], ["fx", "final"]].forEach(function (m) {
+      if (cols.indexOf(m[0]) >= 0 && cols.indexOf(m[1]) >= 0) { (under[m[1]] = under[m[1]] || []).push(m[0]); cols = cols.filter(function (k) { return k !== m[0]; }); }
+    });
+    function subLine(k, d) {
+      var v = d[k]; if (v == null || v === "" || v === "—") return "";
+      var t = k === "qn" || k === "on" ? v : k === "fx" ? "@ " + fmt(v, 4) : lab(doc, k, kind) + ": " + (typeof v === "number" ? fmt(v, Math.floor(v) === v ? 0 : 2) : v);
+      return '<span class="under">' + t + "</span>";
+    }
+    function num(k, v) { return fmt(v, X && (k === "gross" || k === "net" || k === "empty") && Math.floor(v) === v ? 0 : COLS[k].f); }
     function cell(k, d) { var c = COLS[k], v = d[k]; if (v == null) return "—"; if (X && typeof v === "number" && (k === "gross" || k === "net" || k === "empty") && Math.floor(v) === v) return fmt(v, 0); return typeof v === "number" ? fmt(v, c.f) : v; }
     var cls = function (k) { var c = COLS[k].c; return c === "mid" ? ' style="text-align:center"' : c === "l" ? ' style="text-align:start"' : ""; };
     var W = { sl: 2.8, desc: 11, packing: 8, hs: 7, origin: 6.5, marks: 9, qn: 9, qty: 6.5, gross: 9, empty: 7.4, net: 9, cbm: 5.5, on: 5, rate: 5.4, purchase: 12.6, fx: 6.8, final: 14.2 }, wsum = 0;
+    if (merged) W = { sl: 4, desc: 19, qty: 10, gross: 11, net: 11, rate: 9, purchase: 15.5, final: 16, cbm: 7, packing: 10, hs: 8, origin: 9, marks: 10, qn: 9, empty: 9, on: 7, fx: 8 };
+    if (plain && !merged) { W.origin = 9; W.hs = 7.5; W.desc = 13; }
     cols.forEach(function (k) { wsum += W[k]; });
     var colgroup = "<colgroup>" + cols.map(function (k) { return '<col style="width:' + (W[k] / wsum * 100).toFixed(2) + '%">'; }).join("") + "</colgroup>";
-    var html = '<table class="items' + (cols.length > 12 ? " xdense" : cols.length > 9 ? " dense" : "") + (plain ? " plain" : "") + '">' + colgroup + '<thead><tr>' + cols.map(function (k) { return "<th>" + lab(doc, k, kind) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-      data.map(function (d) { return "<tr>" + cols.map(function (k) { return "<td" + cls(k) + ">" + cell(k, d) + "</td>"; }).join("") + "</tr>"; }).join("");
+    var html = '<table class="items' + (merged ? " dense merged" : cols.length > 12 ? " xdense" : cols.length > 9 ? " dense" : "") + (plain ? " plain" : "") + '">' + colgroup + '<thead><tr>' + cols.map(function (k) { return "<th>" + lab(doc, k, kind) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      data.map(function (d) { return "<tr>" + cols.map(function (k) { return "<td" + (k === "desc" || k === "marks" || k === "packing" ? ' class="txt"' : "") + cls(k) + ">" + cell(k, d) + (under[k] || []).map(function (u) { return subLine(u, d); }).join("") + "</td>"; }).join("") + "</tr>"; }).join("");
     var fi = -1; cols.forEach(function (k, i) { if (fi < 0 && COLS[k].sum) fi = i; });
     if (fi >= 0) {
       html += '<tr class="total">' + (fi > 0 ? '<td colspan="' + fi + '" style="text-align:end">Total</td>' : "") + cols.slice(fi).map(function (k) {
         if (!COLS[k].sum) return "<td>—</td>";
         var t = 0, any = false; data.forEach(function (d) { if (d[k] != null) { t += d[k]; any = true; } });
-        return "<td>" + (any ? fmt(t, COLS[k].f) : "—") + "</td>";
+        return "<td>" + (any ? num(k, t) : "—") + "</td>";
       }).join("") + "</tr>";
     }
     if (plain) html += '<tr class="fill">' + cols.map(function () { return "<td></td>"; }).join("") + "</tr>";
@@ -1124,6 +1141,7 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
     if (data.fx) ST.fx = String(data.fx);
     render();
     if (data.docKey) { var i = DOCS.map(function (d) { return d.key; }).indexOf(data.docKey); if (i >= 0 && i !== di) { di = i; render(); } }
+    renderSettings();
   }
   var capEl = [].filter.call(document.querySelectorAll("p,div,small"), function (n) { return n.children.length === 0 && /^Design preview\./.test((n.textContent || "").trim()); })[0];
   if (capEl) capEl.textContent = "Real data from this bill. Your design and settings are saved in this browser.";
