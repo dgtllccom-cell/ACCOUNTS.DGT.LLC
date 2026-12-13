@@ -33,6 +33,7 @@ import { ProfessionalReportViewer, type ReportColumn } from "@/components/report
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { useActiveLanguage as useHeaderLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { translateValue } from "@/lib/i18n/table-values";
 
 type GeneralReportRow = LedgerLookupRow & {
   branch: string;
@@ -1585,11 +1586,11 @@ export function LedgerReportView({
               { key: "accountName", header: t(effectiveLang, "lgr.account_name", "Account Name"), render: (r) => <SavedText value={r.accountName || r.ledgerName} lang={effectiveLang} kind="name" /> },
               { key: "category", header: t(effectiveLang, "lgen.col_category", "Category"), render: (r) => {
                 const c = (r as any).accountCategory;
-                return c ? <bdi dir="auto">{c}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>;
+                return c ? <bdi dir="auto">{translateValue(effectiveLang, c)}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>;
               } },
               { key: "accountType", header: t(effectiveLang, "lgen.col_account_type", "Account type"), render: (r) => {
                 const k = (r as any).accountKind;
-                return k ? <bdi dir="auto" className="capitalize">{k}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>;
+                return k ? <bdi dir="auto" className="capitalize">{translateValue(effectiveLang, k)}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>;
               } },
               { key: "location", header: t(effectiveLang, "lgen.col_location", "Location"), render: (r) => {
                 const loc = [(r as any).cityName, (r as any).stateName].filter(Boolean).join(", ");
