@@ -94,11 +94,11 @@ describe("POST local-purchase destination-stage (loading) with the New Loading E
     expect(savedDetails()).toBeNull();
   });
 
-  it("refuses a shift onto the same truck and an export missing its required fields", async () => {
+  it("refuses a shift onto the same truck and an export without a mode (export details themselves are optional)", async () => {
     const same = await send({ ...entry, destination: { kind: "shift", shift: { toTruckNo: "trk-a", toDriverMobile: "0509998888" } } });
     expect(same.error).toMatchObject({ status: 422, code: "INVALID_DESTINATION" });
-    const exp = await send({ ...entry, destination: { kind: "export", export: { mode: "air", fields: { flightNo: "EK1" } } } });
-    expect(exp.error.details).toMatchObject({ "export.awbNo": "lent.err_required", "export.fromAirport": "lent.err_required", "export.toAirport": "lent.err_required" });
+    const exp = await send({ ...entry, destination: { kind: "export", export: { fields: { flightNo: "EK1" } } } });
+    expect(exp.error.details).toMatchObject({ "export.mode": "lent.err_required" });
     expect(savedDetails()).toBeNull();
   });
 

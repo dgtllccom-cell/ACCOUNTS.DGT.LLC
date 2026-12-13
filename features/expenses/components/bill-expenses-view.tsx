@@ -1244,51 +1244,87 @@ function BillExpenseDetailModal({
 
   function printBill() {
     if (!be) return;
-    const rowsHtml = lines
-      .map(
-        (l, i) => `<tr>
-          <td style="text-align:center">${i + 1}</td>
-          <td>${escapeHtml(s.t(`et_${l.expenseType}`, l.expenseType))}</td>
-          <td>${escapeHtml(l.details || "-")}</td>
-          <td style="text-align:right">${escapeHtml(l.currency)} ${money(l.amount)}</td>
-          <td style="text-align:right">${baseCurrency && l.currency.toUpperCase() === baseCurrency ? "-" : l.exchangeRate}</td>
-          <td style="text-align:right">${money(l.localAmount)}</td>
-          <td style="text-align:right">${l.taxPct > 0 ? `${money(l.taxAmount)} (${l.taxPct}%)` : "-"}</td>
-          <td style="text-align:right;font-weight:bold">${money(l.grandAmount)}</td>
-        </tr>`
-      )
-      .join("");
+    // Invoice-style A4 (owner request 2026-12-13): a dark title band with the bill reference, two info cards
+    // (bill / party), a clean lines table and a totals box — the way a statement is handed to a customer.
+    const start = s.isRtl ? "right" : "left";
+    const end = s.isRtl ? "left" : "right";
+    const date = be.transactionDate ? new Date(be.transactionDate).toLocaleDateString("en-GB") : "-";
+    const taxTotal = lines.reduce((sum, l) => sum + (Number(l.taxAmount) || 0), 0);
+    const convertedTotal = lines.reduce((sum, l) => sum + (Number(l.localAmount) || 0), 0);
+    const cur = baseCurrency ? ` ${escapeHtml(baseCurrency)}` : "";
     const html = `<!doctype html><html dir="${s.dir}"><head><meta charset="utf-8"><style>
-      @page{size:A4;margin:14mm}
-      body{font-family:'Segoe UI',Tahoma,sans-serif;color:#0f172a;font-size:12px}
-      h1{font-size:16px;margin:0 0 2px}
-      .muted{color:#64748b;font-size:11px}
-      table{width:100%;border-collapse:collapse;margin-top:10px}
-      th,td{border:1px solid #cbd5e1;padding:6px 8px}
-      th{background:#f1f5f9;text-transform:uppercase;font-size:10px;text-align:${s.isRtl ? "right" : "left"}}
-      .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;margin-top:8px}
-      .grid div span{color:#64748b}
-      tfoot td{background:#f8fafc;font-weight:bold}
+      @page{size:A4;margin:12mm}
+      *{box-sizing:border-box}
+      body{font-family:'Segoe UI',Tahoma,sans-serif;color:#0f172a;font-size:11.5px;margin:0}
+      .band{background:#0f172a;color:#fff;border-radius:12px;padding:16px 18px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+      .band h1{margin:0;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+      .band .sub{color:#cbd5e1;font-size:11px;margin-top:3px}
+      .band .ref{text-align:${end};font-size:11px;line-height:1.6}
+      .band .ref b{font-size:13px}
+      .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+      .card{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px}
+      .card h3{margin:0 0 6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+      .row{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+      .row span{color:#64748b}
+      table{width:100%;border-collapse:collapse;margin-top:14px}
+      thead th{background:#f1f5f9;color:#334155;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;padding:7px 8px;text-align:${start};border-bottom:2px solid #cbd5e1}
+      tbody td{padding:7px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+      tbody tr:nth-child(even) td{background:#f8fafc}
+      .num{text-align:${end};font-variant-numeric:tabular-nums;white-space:nowrap}
+      .totals{margin-top:12px;margin-${start}:auto;width:300px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden}
+      .totals .row{padding:7px 12px;border-bottom:1px solid #f1f5f9}
+      .totals .grand{background:#0f172a;color:#fff;font-weight:700;font-size:13px}
+      .totals .grand span{color:#cbd5e1}
+      .empty{text-align:center;color:#94a3b8;padding:18px}
+      .foot{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:40px;font-size:10px;color:#64748b}
+      .foot div{border-top:1px solid #94a3b8;padding-top:5px;text-align:center}
     </style></head><body>
-      <h1>${escapeHtml(s.t("report_title", "Bill Expenses Register"))}</h1>
-      <div class="muted">${escapeHtml(be.branchLabel || "")}</div>
-      <div class="grid">
-        <div><span>${escapeHtml(s.t("col_bill_no", "Bill No."))}:</span> <b>${escapeHtml(be.billNo || "-")}</b></div>
-        <div><span>${escapeHtml(s.t("col_manual_bill", "Manual Bill / Contract"))}:</span> <b>${escapeHtml(be.manualBillNo || "-")}</b></div>
-        <div><span>${escapeHtml(s.t("col_date", "Date"))}:</span> ${be.transactionDate ? new Date(be.transactionDate).toLocaleDateString("en-GB") : "-"}</div>
-        <div><span>${escapeHtml(s.t("col_country", "Country"))}:</span> ${escapeHtml(be.countryName || "-")}</div>
-        <div><span>${escapeHtml(s.t("col_party", "Party / Account"))}:</span> ${escapeHtml(be.partyName || be.partyAccountNo || "-")}</div>
-        <div><span>${escapeHtml(s.t("col_original_amount", "Original Bill Amount"))}:</span> <b>${escapeHtml(be.currency || "")} ${money(be.originalBillAmount)}</b></div>
+      <div class="band">
+        <div>
+          <h1>${escapeHtml(s.t("report_title", "Bill Expenses Register"))}</h1>
+          <div class="sub">${escapeHtml(be.branchLabel || "")}</div>
+        </div>
+        <div class="ref">
+          <div>${escapeHtml(s.t("col_bill_no", "Bill No."))}: <b>${escapeHtml(be.billNo || "-")}</b></div>
+          <div>${escapeHtml(s.t("col_date", "Date"))}: ${escapeHtml(date)}</div>
+        </div>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <h3>${escapeHtml(s.t("col_bill_no", "Bill No."))}</h3>
+          <div class="row"><span>${escapeHtml(s.t("col_manual_bill", "Manual Bill / Contract"))}</span><b>${escapeHtml(be.manualBillNo || "-")}</b></div>
+          <div class="row"><span>${escapeHtml(s.t("col_country", "Country"))}</span><b>${escapeHtml(be.countryName || "-")}</b></div>
+          <div class="row"><span>${escapeHtml(s.t("col_original_amount", "Original Bill Amount"))}</span><b>${escapeHtml(be.currency || "")} ${money(be.originalBillAmount)}</b></div>
+        </div>
+        <div class="card">
+          <h3>${escapeHtml(s.t("col_party", "Party / Account"))}</h3>
+          <div class="row"><span>${escapeHtml(s.t("col_party", "Party / Account"))}</span><b>${escapeHtml(be.partyName || "-")}</b></div>
+          <div class="row"><span>#</span><b>${escapeHtml(be.partyAccountNo || "-")}</b></div>
+        </div>
       </div>
       <table>
         <thead><tr>
-          <th>#</th><th>${escapeHtml(s.t("expense_type", "Expense Type"))}</th><th>${escapeHtml(s.t("f_details", "Details / Narration"))}</th>
-          <th>${escapeHtml(s.t("f_amount", "Amount"))}</th><th>${escapeHtml(s.t("f_exchange_rate", "Exchange Rate"))}</th>
-          <th>${escapeHtml(s.t("f_converted", "Converted amount"))}${baseCurrency ? ` (${escapeHtml(baseCurrency)})` : ""}</th><th>${escapeHtml(s.t("f_tax_amount", "Tax amount"))}</th><th>${escapeHtml(s.t("f_grand_amount", "Grand Amount"))}${baseCurrency ? ` (${escapeHtml(baseCurrency)})` : ""}</th>
+          <th style="width:28px">#</th><th>${escapeHtml(s.t("expense_type", "Expense Type"))}</th><th>${escapeHtml(s.t("f_details", "Details / Narration"))}</th>
+          <th class="num">${escapeHtml(s.t("f_amount", "Amount"))}</th><th class="num">${escapeHtml(s.t("f_exchange_rate", "Exchange Rate"))}</th>
+          <th class="num">${escapeHtml(s.t("f_converted", "Converted amount"))}${cur}</th><th class="num">${escapeHtml(s.t("f_tax_amount", "Tax amount"))}</th><th class="num">${escapeHtml(s.t("f_grand_amount", "Grand Amount"))}${cur}</th>
         </tr></thead>
-        <tbody>${rowsHtml || `<tr><td colspan="8" style="text-align:center;color:#94a3b8">${escapeHtml(s.t("no_lines", "No additional expenses recorded against this bill yet."))}</td></tr>`}</tbody>
-        <tfoot><tr><td colspan="7" style="text-align:${s.isRtl ? "left" : "right"}">${escapeHtml(s.t("f_grand_amount", "Grand Amount"))}</td><td style="text-align:right">${money(be.expenseTotal)}</td></tr></tfoot>
+        <tbody>${lines.map((l, i) => `<tr>
+          <td>${i + 1}</td>
+          <td><b>${escapeHtml(s.t(`et_${l.expenseType}`, l.expenseType))}</b></td>
+          <td>${escapeHtml(l.details || "-")}</td>
+          <td class="num">${escapeHtml(l.currency)} ${money(l.amount)}</td>
+          <td class="num">${baseCurrency && l.currency.toUpperCase() === baseCurrency ? "-" : l.exchangeRate}</td>
+          <td class="num">${money(l.localAmount)}</td>
+          <td class="num">${l.taxPct > 0 ? `${money(l.taxAmount)} (${l.taxPct}%)` : "-"}</td>
+          <td class="num"><b>${money(l.grandAmount)}</b></td>
+        </tr>`).join("") || `<tr><td colspan="8" class="empty">${escapeHtml(s.t("no_lines", "No additional expenses recorded against this bill yet."))}</td></tr>`}</tbody>
       </table>
+      <div class="totals">
+        <div class="row"><span>${escapeHtml(s.t("f_converted", "Converted amount"))}</span><b class="num">${money(convertedTotal)}${cur}</b></div>
+        <div class="row"><span>${escapeHtml(s.t("f_tax_amount", "Tax amount"))}</span><b class="num">${money(taxTotal)}${cur}</b></div>
+        <div class="row grand"><span>${escapeHtml(s.t("f_grand_amount", "Grand Amount"))}</span><span class="num" style="color:#fff">${money(be.expenseTotal)}${cur}</span></div>
+      </div>
+      <div class="foot"><div>${escapeHtml(s.tGlobal("vch.prepared_by", "Prepared By"))}</div><div>${escapeHtml(s.tGlobal("vch.approved_by", "Approved By"))}</div></div>
     </body></html>`;
     printStore.openPrint(html, `${s.t("report_title", "Bill Expenses Register")} — ${be.billNo ?? ""}`.trim(), { lang: s.lang });
   }

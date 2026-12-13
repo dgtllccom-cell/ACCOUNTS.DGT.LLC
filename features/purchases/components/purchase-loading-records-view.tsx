@@ -1277,6 +1277,7 @@ export function LoadDetailsModal({
           <div className={cn("grid gap-6 items-start w-full", (showNewLoading && (!useSharedPanel || editingLoadingId)) ? "grid-cols-1 xl:grid-cols-[minmax(480px,24%)_1fr]" : "grid-cols-1")}>
             {useSharedPanel && showNewLoading && !editingLoadingId && (
               <LoadingEntryPanel
+            exportDetailsOptional
                 open
                 onClose={() => setShowNewLoading(false)}
                 lang={activeLang}
