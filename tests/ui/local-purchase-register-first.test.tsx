@@ -57,11 +57,12 @@ function openPurchase(isSuperAdmin = false) {
 }
 
 describe("Local Purchase register entry", () => {
-  it("shows saved bills in the first table, opens New on demand, and returns to the same register", async () => {
+  it("shows saved bills in the bill register, opens New on demand, and returns to the same register", async () => {
     openPurchase();
     const serial = await screen.findByText(bill.journal_serial_no);
-    const register = screen.getAllByRole("table")[0];
-    expect(register.hasAttribute("data-lp-bill-table")).toBe(true);
+    // owner 2026-12-15: the summary cards (one holds a small table) now sit above the bill register
+    const register = document.querySelector("[data-lp-bill-table]")!;
+    expect(register).toBeTruthy();
     expect(register.contains(serial)).toBe(true);
     expect(screen.queryByTitle("Back to Registry")).toBeNull();
 
