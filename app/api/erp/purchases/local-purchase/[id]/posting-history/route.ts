@@ -44,9 +44,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           : Promise.resolve([] as any[]),
         p.roznamcha_entry_id
           ? sql`select rl.payment_entry_type, rl.entry_serial_number, rl.debit::float8 as debit, rl.credit::float8 as credit, rl.currency,
-                       rl.description, coalesce(ea.code, rl.account_number) as account_code, ea.id as account_id, ea.name as account_name
+                       rl.description,
+                       coalesce(nullif(trim(ea.code), ''), nullif(trim(rl.account_number), ''), l.code) as account_code,
+                       ea.id as account_id, coalesce(ea.name, l.name) as account_name
                 from public.roznamcha_lines rl
-                left join public.enterprise_accounts ea on ea.id = rl.enterprise_account_id
+                left join public.ledgers l on l.id = rl.ledger_id
+                left join public.enterprise_accounts ea on ea.id = coalesce(l.enterprise_account_id, rl.enterprise_account_id)
                 where rl.roznamcha_entry_id = ${p.roznamcha_entry_id}::uuid order by rl.id`
           : Promise.resolve([] as any[]),
         p.journal_entry_id
