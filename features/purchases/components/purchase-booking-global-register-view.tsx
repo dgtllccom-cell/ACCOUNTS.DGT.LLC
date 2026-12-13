@@ -617,12 +617,14 @@ export function PurchaseBookingGlobalRegisterView({
       router.push("/dashboard/purchase/new-purchase-booking-order");
     };
     return (
-      <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-2 p-2 sm:p-3">
+      <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-2 px-2 pb-2 pt-0 sm:px-3 sm:pb-3">
         {/* ONE unified top bar: Back to Register + title, the wizard's title/actions (portaled into #pbk-top-title-slot /
             #pbk-top-actions-slot) and the 5-step navigation (#pbk-top-steps-slot). Always mounted so the portal targets stay
             valid; hidden on Step 4 & Step 5, which draw their own unified top strip. */}
         <div
           data-testid="pbk-unified-top-bar"
+          // The page draws its own complete top bar, so the generic "← Back" page-actions strip above it is not shown.
+          data-page-chrome={isStep4Or5 ? undefined : "true"}
           className={cn(
             "relative z-30 flex-col gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95",
             isStep4Or5 ? "hidden" : "flex",
