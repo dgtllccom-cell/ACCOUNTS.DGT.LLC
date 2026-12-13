@@ -17,6 +17,7 @@ import { t } from "@/lib/i18n/ui";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { createCityBranchAccount } from "@/lib/branch-network/city-branch-account";
+import { createBranchWarehouse } from "@/lib/branch-network/branch-warehouse";
 import { parseJsonArray } from "@/lib/utils/parse-json-array";
 import { hasRolePermission } from "@/lib/permissions/middleware";
 import { domainSuperAdminDomain, isCountryLevelRole } from "@/lib/permissions/enterprise-roles";
@@ -509,7 +510,25 @@ export async function POST(request: Request) {
         }).catch((err) => ({ created: false as const, reason: err instanceof Error ? err.message : accountFailedText }))
       : null;
 
-    return NextResponse.json({ id: insertedId, account: branchAccount }, { status: 201 });
+    // Every new Business branch also gets its own warehouse and warehouse account for the warehouse registers.
+    const branchWarehouse = domain === "shipping"
+      ? null
+      : await createBranchWarehouse(request, {
+          countryId: parsed.data.countryId,
+          countryBranchId: parsed.data.countryBranchId,
+          cityBranchId: insertedId,
+          branchName: normName,
+          branchCode: normCode,
+          currency: payload.local_currency,
+          stateProvinceId: payload.state_province_id,
+          districtId: payload.district_id,
+          cityId: payload.city_id,
+          address: payload.address,
+          phone: payload.phone,
+          actorId: validCreatedBy
+        }).catch((err) => ({ created: false as const, reason: err instanceof Error ? err.message : accountFailedText }));
+
+    return NextResponse.json({ id: insertedId, account: branchAccount, warehouse: branchWarehouse }, { status: 201 });
   } catch (error) {
     rethrowIfNextControlFlow(error);
     if (error instanceof ErpAuthError) {
