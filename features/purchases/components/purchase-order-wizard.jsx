@@ -2005,6 +2005,20 @@ export function PurchaseOrderWizard({
   }, [goodsEntries]);
 
   const setValue = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  // Exchange rate is typed as text (inputMode="decimal"), not <input type="number">: in UR/AR/FA/PS the browser parses a
+  // number input with the page's RTL locale, so "3." read as empty and the field cleared (owner report 2026-12-13).
+  // The raw text is kept while typing; Arabic-Indic / Persian digits and "٫" / "," become Latin digits and ".".
+  const [fxRateText, setFxRateText] = useState(null);
+  const onFxRateType = (rawValue) => {
+    const raw = String(rawValue ?? "")
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+      .replace(/[\u066B,]/g, ".")
+      .replace(/[\u066C\s]/g, "");
+    if (!/^\d*\.?\d*$/.test(raw)) return;
+    setFxRateText(raw);
+    setValue("exchangeRate", raw === "" || raw === "." ? "" : Number(raw));
+  };
 
   // ===== 3-step entry (Booking → Goods → Shipping & Payment) — see lib/purchases/booking-steps.ts =====
   const pbkT = useCallback((key, fallback) => t(lang, `pbk.${key}`, fallback), [lang]);
@@ -5600,9 +5614,10 @@ export function PurchaseOrderWizard({
                                 </label>
                                 <div className="flex gap-1.5">
                                   <input
-                                    type="number" step="any" min="0" data-testid="pbk-exchange-rate"
-                                    value={form.exchangeRate ?? ""}
-                                    onChange={(e) => setValue("exchangeRate", e.target.value === "" ? "" : Number(e.target.value))}
+                                    type="text" inputMode="decimal" autoComplete="off" lang="en" dir="ltr" data-testid="pbk-exchange-rate"
+                                    value={fxRateText ?? (form.exchangeRate ?? "")}
+                                    onChange={(e) => onFxRateType(e.target.value)}
+                                    onBlur={() => setFxRateText(null)}
                                     className={`${pbkFieldCls} font-mono`}
                                   />
                                   <div role="radiogroup" aria-label={pbkT("fx_method", "Multiply / Divide")} className="flex shrink-0 gap-1">
