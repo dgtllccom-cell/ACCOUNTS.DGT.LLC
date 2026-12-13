@@ -2,6 +2,26 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "acctimp.new_account_btn"
+  | "acctimp.new_account"
+  | "acctimp.bulk_import_btn"
+  | "acctimp.bulk_import"
+  | "acctimp.back_to_table"
+  | "acctimp.accounts_list"
+  | "acctimp.choose_country"
+  | "acctimp.business_branch"
+  | "acctimp.clearing_agent_branch"
+  | "acctimp.choose_country_first"
+  | "acctimp.loading_branches"
+  | "acctimp.no_branches"
+  | "acctimp.choose_branch"
+  | "acctimp.err_413"
+  | "acctimp.err_auth"
+  | "acctimp.err_timeout"
+  | "acctimp.sync_header_hint"
+  | "acctimp.switch_to_manual"
+  | "acctimp.view_accounts_table"
+  | "acctimp.import_more"
   | "lpw.save_failed"
   | "lpw.draft_saved"
   | "lpw.report_saved"
@@ -15517,6 +15537,26 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "acctimp.new_account_btn": "Create New Account Entry",
+  "acctimp.new_account": "New Account",
+  "acctimp.bulk_import_btn": "Bulk Document Scan / Upload",
+  "acctimp.bulk_import": "Bulk Import",
+  "acctimp.back_to_table": "Back to Accounts Table",
+  "acctimp.accounts_list": "Accounts List",
+  "acctimp.choose_country": "— Country —",
+  "acctimp.business_branch": "Business Branch",
+  "acctimp.clearing_agent_branch": "Clearing Agent",
+  "acctimp.choose_country_first": "— Choose Country —",
+  "acctimp.loading_branches": "Loading branches...",
+  "acctimp.no_branches": "No branches found",
+  "acctimp.choose_branch": "— Choose Branch —",
+  "acctimp.err_413": "The file is too large for the server. Please export as CSV / Excel or use a smaller PDF.",
+  "acctimp.err_auth": "Your session has expired. Please refresh the page and log in again.",
+  "acctimp.err_timeout": "Document processing timed out on the server. For large datasets, please export as CSV / Excel.",
+  "acctimp.sync_header_hint": "Also selectable in the top action bar ↗",
+  "acctimp.switch_to_manual": "Switch to manual single entry",
+  "acctimp.view_accounts_table": "View Accounts Table",
+  "acctimp.import_more": "Import More Accounts",
   "sbk.erp_brand": "DGT ERP",
   "sbk.module_title": "Sales Booking Order",
   "sbk.local_title": "Local Sales",
@@ -45365,6 +45405,26 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "acctimp.new_account_btn": "نیا اکاؤنٹ درج کریں",
+  "acctimp.new_account": "نیا اکاؤنٹ",
+  "acctimp.bulk_import_btn": "دستاویزات سے ایک ساتھ اسکین / اپ لوڈ",
+  "acctimp.bulk_import": "ایک ساتھ درآمد",
+  "acctimp.back_to_table": "اکاؤنٹس کی فہرست پر واپس",
+  "acctimp.accounts_list": "اکاؤنٹس کی فہرست",
+  "acctimp.choose_country": "— ملک —",
+  "acctimp.business_branch": "کاروباری برانچ",
+  "acctimp.clearing_agent_branch": "کلیئرنگ ایجنٹ",
+  "acctimp.choose_country_first": "— ملک منتخب کریں —",
+  "acctimp.loading_branches": "برانچیں لوڈ ہو رہی ہیں...",
+  "acctimp.no_branches": "کوئی برانچ نہیں ملی",
+  "acctimp.choose_branch": "— برانچ منتخب کریں —",
+  "acctimp.err_413": "فائل سرور کے لیے بہت بڑی ہے۔ براہ کرم CSV / Excel میں برآمد کریں یا چھوٹی PDF استعمال کریں۔",
+  "acctimp.err_auth": "آپ کا سیشن ختم ہو گیا ہے۔ صفحہ تازہ کریں اور دوبارہ لاگ اِن کریں۔",
+  "acctimp.err_timeout": "سرور پر دستاویز کی کارروائی کا وقت ختم ہو گیا۔ بڑے ڈیٹا کے لیے CSV / Excel استعمال کریں۔",
+  "acctimp.sync_header_hint": "اوپر والی پٹی میں بھی منتخب کیا جا سکتا ہے ↗",
+  "acctimp.switch_to_manual": "ہاتھ سے ایک ایک اندراج پر جائیں",
+  "acctimp.view_accounts_table": "اکاؤنٹس کی فہرست دیکھیں",
+  "acctimp.import_more": "مزید اکاؤنٹس درآمد کریں",
   "sbk.erp_brand": "DGT ERP",
   "sbk.module_title": "سیلز بکنگ آرڈر",
   "sbk.local_title": "مقامی فروخت",
@@ -75180,6 +75240,26 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "acctimp.new_account_btn": "إنشاء قيد حساب جديد",
+  "acctimp.new_account": "حساب جديد",
+  "acctimp.bulk_import_btn": "مسح / رفع المستندات بالجملة",
+  "acctimp.bulk_import": "استيراد بالجملة",
+  "acctimp.back_to_table": "العودة إلى جدول الحسابات",
+  "acctimp.accounts_list": "قائمة الحسابات",
+  "acctimp.choose_country": "— الدولة —",
+  "acctimp.business_branch": "فرع الأعمال",
+  "acctimp.clearing_agent_branch": "وكيل التخليص",
+  "acctimp.choose_country_first": "— اختر الدولة —",
+  "acctimp.loading_branches": "جارٍ تحميل الفروع...",
+  "acctimp.no_branches": "لم يتم العثور على فروع",
+  "acctimp.choose_branch": "— اختر الفرع —",
+  "acctimp.err_413": "الملف كبير جدًا على الخادم. يرجى التصدير بصيغة CSV / Excel أو استخدام ملف PDF أصغر.",
+  "acctimp.err_auth": "انتهت جلستك. يرجى تحديث الصفحة وتسجيل الدخول مرة أخرى.",
+  "acctimp.err_timeout": "انتهت مهلة معالجة المستند على الخادم. للبيانات الكبيرة يرجى التصدير بصيغة CSV / Excel.",
+  "acctimp.sync_header_hint": "يمكن الاختيار أيضًا من الشريط العلوي ↗",
+  "acctimp.switch_to_manual": "التبديل إلى الإدخال اليدوي الفردي",
+  "acctimp.view_accounts_table": "عرض جدول الحسابات",
+  "acctimp.import_more": "استيراد حسابات أخرى",
   "sbk.erp_brand": "DGT ERP",
   "sbk.module_title": "أمر حجز المبيعات",
   "sbk.local_title": "المبيعات المحلية",
@@ -104996,6 +105076,26 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "acctimp.new_account_btn": "ثبت حساب جدید",
+  "acctimp.new_account": "حساب جدید",
+  "acctimp.bulk_import_btn": "اسکن / بارگذاری گروهی اسناد",
+  "acctimp.bulk_import": "ورود گروهی",
+  "acctimp.back_to_table": "بازگشت به جدول حساب‌ها",
+  "acctimp.accounts_list": "فهرست حساب‌ها",
+  "acctimp.choose_country": "— کشور —",
+  "acctimp.business_branch": "شعبه تجاری",
+  "acctimp.clearing_agent_branch": "کارگزار ترخیص",
+  "acctimp.choose_country_first": "— کشور را انتخاب کنید —",
+  "acctimp.loading_branches": "در حال بارگذاری شعبه‌ها...",
+  "acctimp.no_branches": "شعبه‌ای یافت نشد",
+  "acctimp.choose_branch": "— شعبه را انتخاب کنید —",
+  "acctimp.err_413": "پرونده برای سرور بسیار بزرگ است. لطفاً به صورت CSV / Excel خروجی بگیرید یا PDF کوچک‌تری استفاده کنید.",
+  "acctimp.err_auth": "نشست شما منقضی شده است. صفحه را تازه کنید و دوباره وارد شوید.",
+  "acctimp.err_timeout": "زمان پردازش سند در سرور تمام شد. برای داده‌های بزرگ به صورت CSV / Excel خروجی بگیرید.",
+  "acctimp.sync_header_hint": "از نوار بالا نیز قابل انتخاب است ↗",
+  "acctimp.switch_to_manual": "رفتن به ثبت دستی تکی",
+  "acctimp.view_accounts_table": "مشاهده جدول حساب‌ها",
+  "acctimp.import_more": "ورود حساب‌های بیشتر",
   "sbk.erp_brand": "DGT ERP",
   "sbk.module_title": "سفارش رزرو فروش",
   "sbk.local_title": "فروش محلی",
@@ -134811,6 +134911,26 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "acctimp.new_account_btn": "نوی حساب داخل کړئ",
+  "acctimp.new_account": "نوی حساب",
+  "acctimp.bulk_import_btn": "د اسنادو ډله‌ییز سکین / پورته کول",
+  "acctimp.bulk_import": "ډله‌ییز واردول",
+  "acctimp.back_to_table": "د حسابونو جدول ته بېرته",
+  "acctimp.accounts_list": "د حسابونو لېست",
+  "acctimp.choose_country": "— هېواد —",
+  "acctimp.business_branch": "سوداګریزه څانګه",
+  "acctimp.clearing_agent_branch": "د ګمرک تصفیې استازی",
+  "acctimp.choose_country_first": "— هېواد وټاکئ —",
+  "acctimp.loading_branches": "څانګې بارېږي...",
+  "acctimp.no_branches": "هیڅ څانګه ونه موندل شوه",
+  "acctimp.choose_branch": "— څانګه وټاکئ —",
+  "acctimp.err_413": "فایل د سرور لپاره ډېر لوی دی. مهرباني وکړئ CSV / Excel ته یې صادر کړئ یا کوچنی PDF وکاروئ.",
+  "acctimp.err_auth": "ستاسو ناسته پای ته رسېدلې. پاڼه تازه کړئ او بیا ننوځئ.",
+  "acctimp.err_timeout": "په سرور کې د سند د پروسس وخت پای ته ورسېد. د لویو معلوماتو لپاره CSV / Excel وکاروئ.",
+  "acctimp.sync_header_hint": "په پورته پټه کې هم ټاکل کېدای شي ↗",
+  "acctimp.switch_to_manual": "لاسي یو یو داخلولو ته واوړئ",
+  "acctimp.view_accounts_table": "د حسابونو جدول وګورئ",
+  "acctimp.import_more": "نور حسابونه وارد کړئ",
   "sbk.erp_brand": "DGT ERP",
   "sbk.module_title": "د پلور بکنګ امر",
   "sbk.local_title": "سیمه‌ییز پلور",
