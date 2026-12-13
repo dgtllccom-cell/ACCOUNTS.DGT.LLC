@@ -7306,7 +7306,7 @@ export type UiKey =
   | "lfix.th_total_cities" | "lfix.th_total_districts" | "lfix.th_district_code" | "lfix.th_district_name" | "lfix.th_city_code" | "lfix.th_city_name"
   | "lfix.level_country" | "lfix.level_state" | "lfix.level_district" | "lfix.level_city" | "lfix.msg_created" | "lfix.msg_updated"
   | "lfix.err_area_name_required" | "lfix.err_name_required" | "lfix.err_iso2_required" | "lfix.label_code" | "lfix.zip_area_note" | "lfix.err_save_generic"
-  | "lfix.cb_mailbox_required" | "lfix.cb_area_not_saved" | "lfix.account_created" | "lfix.account_existing" | "lfix.account_failed"
+  | "lfix.cb_mailbox_required" | "lfix.cb_area_not_saved" | "lfix.account_created" | "lfix.account_existing" | "lfix.account_failed" | "lfix.warehouse_created" | "lfix.warehouse_failed"
   | "cnbs.select_country_load"
   | "cnbs.no_saved_branches"
   | "cnbs.loading_wizard"
@@ -19389,6 +19389,8 @@ const en: Dict = {
   "lfix.account_created": "New Account {0} was created automatically.",
   "lfix.account_existing": "New Account {0} is already linked to this branch.",
   "lfix.account_failed": "The branch is saved, but its New Account was not created: {0}",
+  "lfix.warehouse_created": "Warehouse and warehouse account {0} were created automatically.",
+  "lfix.warehouse_failed": "The branch is saved, but its warehouse was not created: {0}",
   "cnbs.select_country_load": "Select a country to load saved branches.",
   "cnbs.no_saved_branches": "No saved branches for this country yet.",
   "cnbs.loading_wizard": "Loading Country Branch Setup...",
@@ -50583,6 +50585,8 @@ const ur: Dict = {
   "lfix.account_created": "نیا اکاؤنٹ {0} خودکار طور پر بنا دیا گیا۔",
   "lfix.account_existing": "نیا اکاؤنٹ {0} پہلے ہی اس برانچ سے منسلک ہے۔",
   "lfix.account_failed": "برانچ محفوظ ہو گئی ہے، لیکن اس کا نیا اکاؤنٹ نہیں بن سکا: {0}",
+  "lfix.warehouse_created": "ویئرہاؤس اور ویئرہاؤس اکاؤنٹ {0} خود بخود بن گئے ہیں۔",
+  "lfix.warehouse_failed": "برانچ محفوظ ہو گئی ہے، لیکن اس کا ویئرہاؤس نہیں بن سکا: {0}",
   "cnbs.select_country_load": "محفوظ شدہ برانچز لوڈ کرنے کے لیے ملک منتخب کریں۔",
   "cnbs.no_saved_branches": "اس ملک کے لیے ابھی تک کوئی محفوظ برانچ نہیں۔",
   "cnbs.loading_wizard": "کنٹری برانچ سیٹ اپ لوڈ ہو رہا ہے...",
@@ -80413,6 +80417,8 @@ const ar: Dict = {
   "lfix.account_created": "تم إنشاء الحساب الجديد {0} تلقائيًا.",
   "lfix.account_existing": "الحساب الجديد {0} مرتبط بهذا الفرع بالفعل.",
   "lfix.account_failed": "تم حفظ الفرع، لكن لم يُنشأ حسابه الجديد: {0}",
+  "lfix.warehouse_created": "أُنشئ المستودع وحساب المستودع {0} تلقائياً.",
+  "lfix.warehouse_failed": "تم حفظ الفرع، لكن لم يُنشأ مستودعه: {0}",
   "cnbs.select_country_load": "اختر دولة لتحميل الفروع المحفوظة.",
   "cnbs.no_saved_branches": "لا توجد فروع محفوظة لهذه الدولة بعد.",
   "cnbs.loading_wizard": "جارٍ تحميل إعداد فرع الدولة...",
@@ -110290,6 +110296,8 @@ const fa: Dict = {
   "lfix.account_created": "حساب جدید {0} به‌صورت خودکار ایجاد شد.",
   "lfix.account_existing": "حساب جدید {0} از قبل به این شعبه متصل است.",
   "lfix.account_failed": "شعبه ذخیره شد، اما حساب جدید آن ایجاد نشد: {0}",
+  "lfix.warehouse_created": "گدام و حساب گدام {0} به‌صورت خودکار ایجاد شد.",
+  "lfix.warehouse_failed": "شعبه ذخیره شد، اما گدام آن ایجاد نشد: {0}",
   "cnbs.select_country_load": "برای بارگذاری شعب ذخیره‌شده، کشور را انتخاب کنید.",
   "cnbs.no_saved_branches": "هنوز شعبه ذخیره‌شده‌ای برای این کشور وجود ندارد.",
   "cnbs.loading_wizard": "در حال بارگذاری راه‌اندازی شعبه کشور...",
@@ -140161,6 +140169,8 @@ const ps: Dict = {
   "lfix.account_created": "نوی حساب {0} په اتوماتیک ډول جوړ شو.",
   "lfix.account_existing": "نوی حساب {0} مخکې له دې څانګې سره تړل شوی دی.",
   "lfix.account_failed": "څانګه وساتل شوه، خو د هغې نوی حساب جوړ نشو: {0}",
+  "lfix.warehouse_created": "ګودام او د ګودام حساب {0} په خپله جوړ شول.",
+  "lfix.warehouse_failed": "څانګه وساتل شوه، خو د هغې ګودام جوړ نشو: {0}",
   "cnbs.select_country_load": "د خوندي شویو برانچونو د بارولو لپاره هېواد وټاکئ.",
   "cnbs.no_saved_branches": "د دې هېواد لپاره تر اوسه هیڅ خوندي شوې برانچ نشته.",
   "cnbs.loading_wizard": "د هېواد برانچ تنظیم بارېږي...",
