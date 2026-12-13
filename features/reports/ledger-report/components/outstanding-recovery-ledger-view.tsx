@@ -901,7 +901,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 {t(lang, "ledger.orlv_ledger_entries_word", "LEDGER ENTRIES")}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Showing {filtered.length} total account balances
+                {tr("Showing {total} total account balances").replace("{total}", String(filtered.length))}
               </p>
             </div>
           </div>
@@ -1103,7 +1103,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
         {/* Pagination Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500 dark:text-slate-400">
           <div>
-            Showing {filtered.length ? (currentPage - 1) * pageSize + 1 : 0} to {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length} entries
+            {tr("Showing {from} to {to} of {total} entries").replace("{from}", String(filtered.length ? (currentPage - 1) * pageSize + 1 : 0)).replace("{to}", String(Math.min(currentPage * pageSize, filtered.length))).replace("{total}", String(filtered.length))}
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
