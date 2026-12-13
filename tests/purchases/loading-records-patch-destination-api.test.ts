@@ -42,7 +42,8 @@ describe("PATCH /api/erp/purchases/loading-records/[id] — the destination an E
   it.each([
     ["a warehouse with no name and no mobile", { kind: "warehouse", warehouse: {} }, ["warehouse.name", "warehouse.mobile"]],
     ["a shift back onto the entry's own truck", { kind: "shift", shift: { toTruckNo: "dxb 11111", toDriverMobile: "+971500000003" } }, ["shift.toTruckNo"]],
-    ["an air export without AWB / airports", { kind: "export", export: { mode: "air", fields: {} } }, ["export.awbNo", "export.fromAirport", "export.toAirport"]],
+    // Purchase loading: export details are optional (completed at the Sale) — only the export mode is required.
+    ["an export with no mode", { kind: "export", export: { fields: {} } }, ["export.mode"]],
   ])("refuses %s with a 400 and writes nothing", async (_name, destination, keys) => {
     const result = await patch({ reportPayload: { loadedQuantity: 10, destination } });
     expect(result.error).toMatchObject({ status: 400, code: "INVALID_DESTINATION" });

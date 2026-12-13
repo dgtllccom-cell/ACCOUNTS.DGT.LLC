@@ -23,6 +23,8 @@ import {
   Plus,
   MoreVertical,
   ArrowRightLeft,
+  Pencil,
+  X,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,7 @@ import {
   parseNumber,
   shiftTargetOf,
   storedEntryFields,
+  valuesFromDestination,
   type LoadingEntryValues,
   type PanelEntry,
 } from "@/lib/loading/entry-model";
@@ -299,6 +302,10 @@ export function LocalPurchaseDestinationQueueView({
   const [selectedRowForVoucher, setSelectedRowForVoucher] = useState<LocalPurchaseDestinationRecord | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
+  // ⋮ of one recorded loading entry (Edit / View / Print / Driver slip / loading documents) and the entry being edited / viewed.
+  const [openEntryMenu, setOpenEntryMenu] = useState<string | null>(null);
+  const [editingEntry, setEditingEntry] = useState<any | null>(null);
+  const [viewingEntry, setViewingEntry] = useState<{ row: any; entry: any; index: number } | null>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -351,6 +358,7 @@ export function LocalPurchaseDestinationQueueView({
   };
 
   function openLoadingModal(bill: LocalPurchaseDestinationRecord) {
+    setEditingEntry(null);
     setLoadingModalBill(bill);
   }
 
@@ -371,6 +379,7 @@ export function LocalPurchaseDestinationQueueView({
           purchaseId: loadingModalBill.id,
           stage: "loading",
           loadingEntry: {
+            ...(editingEntry?.id ? { entryId: String(editingEntry.id) } : {}),
             loadingDate: values.loadingDate,
             truckId: stored.truckId,
             truckNo: values.truckNo,
@@ -388,6 +397,7 @@ export function LocalPurchaseDestinationQueueView({
       const data = await res.json();
       if (!res.ok || !data.ok) return { ok: false, error: data?.error?.message || generic };
       void loadPurchases();
+      setEditingEntry(null);
       return { ok: true };
     } catch {
       return { ok: false, error: generic };
@@ -1514,6 +1524,7 @@ export function LocalPurchaseDestinationQueueView({
                                                 <th className="py-2 px-3 text-end font-mono">G.W. (KG)</th>
                                                 <th className="py-2 px-3 text-end font-mono">N.W. (KG)</th>
                                                 <th className="py-2 px-3">{th("Remarks / Status")}</th>
+                                                <th className="py-2 px-3 w-10 text-center">{th("Actions")}</th>
                                               </tr>
                                             </thead>
                                             <tbody className="divide-y divide-slate-100 dark:divide-slate-900 text-[11px]">
@@ -1528,6 +1539,45 @@ export function LocalPurchaseDestinationQueueView({
                                                   <td className="py-1.5 px-3 text-end font-mono">{entry.grossWeight ? `${Number(entry.grossWeight).toLocaleString()} kg` : "—"}</td>
                                                   <td className="py-1.5 px-3 text-end font-mono">{entry.netWeight ? `${Number(entry.netWeight).toLocaleString()} kg` : "—"}</td>
                                                   <td className="py-1.5 px-3 text-slate-500 italic">{entry.remarks || <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9.5px] font-bold not-italic">Dispatched</span>}</td>
+                                                  <td className="py-1 px-2 text-center">
+                                                    {(() => {
+                                                      const menuKey = `${row.id}:${eIdx}`;
+                                                      const anyRow = row as any;
+                                                      const billNo = String(anyRow.journal_serial_no || anyRow.manual_bill_no || "");
+                                                      const entryDoc = (docType: any) => {
+                                                        setOpenEntryMenu(null);
+                                                        setDocReq({ source: "local_purchase", docType, record: anyRow, billNo, loading: localPurchaseEntryOverride(entry, eIdx) });
+                                                      };
+                                                      const item = "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
+                                                      return (
+                                                        <div className="relative inline-block not-italic">
+                                                          <button type="button" data-testid="lp-entry-menu" aria-label={th("Actions")}
+                                                            onClick={() => setOpenEntryMenu(openEntryMenu === menuKey ? null : menuKey)}
+                                                            className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                            <MoreVertical className="h-4 w-4" />
+                                                          </button>
+                                                          {openEntryMenu === menuKey && (
+                                                            <div className="absolute end-0 top-full z-40 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-start shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                                                              <button type="button" data-testid="lp-entry-edit" className={item} onClick={() => { setOpenEntryMenu(null); setEditingEntry(entry); setLoadingModalBill(row); }}>
+                                                                <Pencil className="h-3.5 w-3.5 text-blue-600" /> {tt("lent.menu_edit", "Edit entry")}
+                                                              </button>
+                                                              <button type="button" data-testid="lp-entry-view" className={item} onClick={() => { setOpenEntryMenu(null); setViewingEntry({ row: anyRow, entry, index: eIdx }); }}>
+                                                                <Eye className="h-3.5 w-3.5 text-sky-600" /> {tt("lent.menu_view", "View entry")}
+                                                              </button>
+                                                              <button type="button" data-testid="lp-entry-print" className={item} onClick={() => entryDoc("loading_slip")}>
+                                                                <Printer className="h-3.5 w-3.5 text-slate-500" /> {tt("lent.menu_print", "Print loading slip")}
+                                                              </button>
+                                                              <button type="button" data-testid="lp-entry-driver" className={item} onClick={() => entryDoc("truck_receipt")}>
+                                                                <Truck className="h-3.5 w-3.5 text-emerald-600" /> {tt("lent.menu_driver_slip", "Print driver slip")}
+                                                              </button>
+                                                              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                                                              <LoadingDocumentsMenuItems onPick={(docType) => entryDoc(docType)} />
+                                                            </div>
+                                                          )}
+                                                        </div>
+                                                      );
+                                                    })()}
+                                                  </td>
                                                 </tr>
                                               ))}
                                             </tbody>
@@ -1793,8 +1843,11 @@ export function LocalPurchaseDestinationQueueView({
         });
         return (
           <LoadingEntryPanel
+            key={editingEntry?.id ? `edit-${editingEntry.id}` : "new"}
+            exportDetailsOptional
+            titleText={editingEntry ? tt("lent.title_edit", "Edit Loading Entry") : undefined}
             open={true}
-            onClose={() => setLoadingModalBill(null)}
+            onClose={() => { setLoadingModalBill(null); setEditingEntry(null); }}
             lang={activeLang}
             header={{
               billNo: String(lb.serialNo || lb.journal_serial_no || `LP-${String(lb.id ?? "").slice(0, 5).toUpperCase()}`),
@@ -1802,10 +1855,23 @@ export function LocalPurchaseDestinationQueueView({
               unit,
             }}
             booked={booked}
-            loaded={loaded}
+            // Editing: this entry's own quantity is free again (the server re-checks the same rule).
+            loaded={editingEntry ? Math.max(0, loaded - Number(editingEntry.loadedQuantity || 0)) : loaded}
             entries={mappedEntries}
             billWeights={{ gross: billGrossWeight(loadingModalBill), net: billNetWeight(loadingModalBill) }}
-            defaults={{
+            defaults={editingEntry ? {
+              truckId: editingEntry.truckId ? String(editingEntry.truckId) : undefined,
+              truckNo: String(editingEntry.truckNo || ""),
+              truckName: String(editingEntry.truckName || ""),
+              driverName: String(editingEntry.driverName || ""),
+              driverMobile: String(editingEntry.driverMobile || editingEntry.driverPhone || ""),
+              loadingDate: String(editingEntry.loadingDate || ""),
+              quantity: String(editingEntry.loadedQuantity ?? ""),
+              grossWeight: editingEntry.grossWeight != null ? String(editingEntry.grossWeight) : "",
+              netWeight: editingEntry.netWeight != null ? String(editingEntry.netWeight) : "",
+              remarks: String(editingEntry.remarks || ""),
+              ...valuesFromDestination(parseDestination(editingEntry.destination)),
+            } : {
               // The truck / driver on the bill are the booked ones until the first entry; after that the header only repeats the last entry.
               ...(entries.length === 0 ? { truckNo: String(lb.truckNo || lb.truck_no || ""), driverName: String(lb.driverName || lb.driver_name || "") } : {}),
               warehouseId: String(lb.warehouse_id || lb.warehouseId || ""),
@@ -2331,6 +2397,45 @@ export function LocalPurchaseDestinationQueueView({
         </A4DocumentViewer>
       )}
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
+
+      {viewingEntry && (() => {
+        const { row: vr, entry: ve, index } = viewingEntry;
+        const unit = String(vr.quantity_name || vr.quantityName || "Bags");
+        const rows: Array<[string, React.ReactNode]> = [
+          [tt("lent.v_bill", "Bill"), String(vr.journal_serial_no || vr.manual_bill_no || "—")],
+          [tt("lent.v_entry", "Entry"), `#${index + 1}${ve.loadingNumber ? ` · ${ve.loadingNumber}` : ""}`],
+          [tt("lent.f_loading_date", "Loading date"), ve.loadingDate || "—"],
+          [tt("lent.v_goods", "Goods"), String(ve.goodsName || vr.goods_name || "—")],
+          [tt("lent.f_truck_no", "Truck number"), `${ve.truckNo || "—"}${ve.truckName ? ` (${ve.truckName})` : ""}`],
+          [tt("lent.f_driver_name", "Driver name"), ve.driverName || "—"],
+          [tt("lent.f_driver_mobile", "Driver mobile"), ve.driverMobile || ve.driverPhone || "—"],
+          [tt("lent.v_quantity", "Quantity"), `${Number(ve.loadedQuantity || 0).toLocaleString("en-US")} ${unit}`],
+          [tt("lent.f_gross", "Gross weight (kg)"), ve.grossWeight != null ? Number(ve.grossWeight).toLocaleString("en-US") : "—"],
+          [tt("lent.f_net", "Net weight (kg)"), ve.netWeight != null ? Number(ve.netWeight).toLocaleString("en-US") : "—"],
+          [tt("lent.v_destination", "Destination"), entryDestinationText(ve)],
+          [tt("lent.f_remarks", "Remarks"), ve.remarks || "—"],
+          [tt("lent.v_recorded_by", "Recorded by"), ve.responsibleUser || "—"],
+        ];
+        return (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-4" data-testid="lp-entry-view-modal">
+            <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-slate-800">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100"><Truck className="h-4 w-4 text-blue-600" /> {tt("lent.v_title", "Loading entry")}</h3>
+                <button type="button" aria-label={tt("common.close", "Close")} onClick={() => setViewingEntry(null)} className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
+              </div>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 px-5 py-4 text-xs">
+                {rows.map(([k, v]) => (
+                  <Fragment key={k}><dt className="text-slate-500">{k}</dt><dd className="font-semibold text-slate-900 dark:text-slate-100">{v}</dd></Fragment>
+                ))}
+              </dl>
+              <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
+                <Button type="button" variant="outline" size="sm" onClick={() => { const e = ve; setViewingEntry(null); setEditingEntry(e); setLoadingModalBill(vr); }}><Pencil className="me-1 h-3.5 w-3.5" /> {tt("lent.menu_edit", "Edit entry")}</Button>
+                <Button type="button" size="sm" onClick={() => { setViewingEntry(null); setDocReq({ source: "local_purchase", docType: "loading_slip", record: vr, billNo: String(vr.journal_serial_no || vr.manual_bill_no || ""), loading: localPurchaseEntryOverride(ve, index) }); }}><Printer className="me-1 h-3.5 w-3.5" /> {tt("lent.menu_print", "Print loading slip")}</Button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
