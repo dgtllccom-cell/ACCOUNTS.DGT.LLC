@@ -15588,6 +15588,11 @@ export type UiKey =
   | "cdp.contact_email"
   | "invtpl.template_studio"
   | "invtpl.desc_studio"
+  | "tdoc.sec_transport"
+  | "tdoc.declaration"
+  | "tdoc.declaration_text"
+  | "tdoc.col_exchange_rate"
+  | "tdoc.col_final_amount"
   | "invtpl.menu_item"
   | "invtpl.picker_label"
   | "tdoc.sec_transport"
@@ -45530,6 +45535,11 @@ const en: Dict = {
   "cdp.contact_email": "Email",
   "invtpl.template_studio": "DGT Studio",
   "invtpl.desc_studio": "Swoosh header, brand title bar, parties and references in one box, shipment strip, totals with amount in words, declaration with QR and stamp",
+  "tdoc.sec_transport": "Shipment Details",
+  "tdoc.declaration": "Declaration",
+  "tdoc.declaration_text": "We declare that this document shows the actual particulars of the goods described and that all particulars are true and correct.",
+  "tdoc.col_exchange_rate": "Exchange Rate",
+  "tdoc.col_final_amount": "Final Amount",
   "invtpl.menu_item": "Invoice Template",
   "invtpl.picker_label": "Invoice Template",
   "tdoc.sec_transport": "Shipment Details",
@@ -75437,6 +75447,11 @@ const ur: Dict = {
   "cdp.contact_email": "ای میل",
   "invtpl.template_studio": "ڈی جی ٹی اسٹوڈیو",
   "invtpl.desc_studio": "لہراتا ہیڈر، برانڈ ٹائٹل بار، پارٹیاں اور حوالے ایک خانے میں، شپمنٹ پٹی، رقم الفاظ کے ساتھ ٹوٹل، QR اور مہر کے ساتھ اعلان",
+  "tdoc.sec_transport": "شپمنٹ کی تفصیلات",
+  "tdoc.declaration": "اقرار نامہ",
+  "tdoc.declaration_text": "ہم اقرار کرتے ہیں کہ اس دستاویز میں درج مال کی تفصیلات اصل ہیں اور تمام تفصیلات سچی اور درست ہیں۔",
+  "tdoc.col_exchange_rate": "شرحِ تبادلہ",
+  "tdoc.col_final_amount": "حتمی رقم",
   "invtpl.menu_item": "انوائس ٹیمپلیٹ",
   "invtpl.picker_label": "انوائس ٹیمپلیٹ",
   "tdoc.sec_transport": "شپمنٹ کی تفصیلات",
@@ -105346,6 +105361,11 @@ const ar: Dict = {
   "cdp.contact_email": "البريد الإلكتروني",
   "invtpl.template_studio": "دي جي تي ستوديو",
   "invtpl.desc_studio": "رأس منحني، شريط عنوان بلون الشركة، الأطراف والمراجع في إطار واحد، شريط الشحن، الإجمالي مع المبلغ كتابةً، إقرار مع رمز QR وختم",
+  "tdoc.sec_transport": "تفاصيل الشحنة",
+  "tdoc.declaration": "إقرار",
+  "tdoc.declaration_text": "نقر بأن هذه الوثيقة تبين التفاصيل الفعلية للبضائع الموصوفة وأن جميع التفاصيل صحيحة ودقيقة.",
+  "tdoc.col_exchange_rate": "سعر الصرف",
+  "tdoc.col_final_amount": "المبلغ النهائي",
   "invtpl.menu_item": "قالب الفاتورة",
   "invtpl.picker_label": "قالب الفاتورة",
   "tdoc.sec_transport": "تفاصيل الشحنة",
@@ -135254,6 +135274,11 @@ const fa: Dict = {
   "cdp.contact_email": "ایمیل",
   "invtpl.template_studio": "دی جی تی استودیو",
   "invtpl.desc_studio": "سربرگ خمیده، نوار عنوان برند، طرف‌ها و مراجع در یک کادر، نوار حمل، جمع کل با مبلغ به حروف، اظهارنامه با QR و مهر",
+  "tdoc.sec_transport": "جزئیات محموله",
+  "tdoc.declaration": "اظهارنامه",
+  "tdoc.declaration_text": "اظهار می‌داریم که این سند مشخصات واقعی کالاهای شرح‌داده‌شده را نشان می‌دهد و تمام مشخصات صحیح و دقیق است.",
+  "tdoc.col_exchange_rate": "نرخ تبدیل",
+  "tdoc.col_final_amount": "مبلغ نهایی",
   "invtpl.menu_item": "الگوی فاکتور",
   "invtpl.picker_label": "الگوی فاکتور",
   "tdoc.sec_transport": "جزئیات محموله",
@@ -165169,6 +165194,11 @@ const ps: Dict = {
   "cdp.contact_email": "بریښنالیک",
   "invtpl.template_studio": "ډي جي ټي سټوډیو",
   "invtpl.desc_studio": "منحني سرلیک، د برانډ سرلیک پټه، ګوندونه او حوالې په یو چوکاټ کې، د بار پټه، مجموعه د مبلغ په الفاظو سره، اعلان د QR او مهر سره",
+  "tdoc.sec_transport": "د بار توضیحات",
+  "tdoc.declaration": "اعلان",
+  "tdoc.declaration_text": "موږ اعلانوو چې دا سند د بیان شویو توکو اصلي توضیحات ښیي او ټول توضیحات رښتیني او سم دي.",
+  "tdoc.col_exchange_rate": "د تبادلې نرخ",
+  "tdoc.col_final_amount": "وروستی مبلغ",
   "invtpl.menu_item": "د بل ټیمپلیټ",
   "invtpl.picker_label": "د بل ټیمپلیټ",
   "tdoc.sec_transport": "د بار توضیحات",
