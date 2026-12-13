@@ -1,3 +1,4 @@
+import { parseBillGoods } from "@/lib/expenses/bill-goods";
 import { readBillLoadingJournal } from "@/lib/purchases/loading-journal";
 import { NextRequest } from "next/server";
 import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
@@ -183,31 +184,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       let linkedPurchaseOrderId: string | null = null;
       let purchasedQty = 0;
 
-      const parseGoods = (formData: any) => {
-        const entries = Array.isArray(formData?.goodsEntries)
-          ? formData.goodsEntries
-          : Array.isArray(formData?.form?.goodsEntries)
-            ? formData.form.goodsEntries
-            : Array.isArray(formData?.goods)
-              ? formData.goods
-              : [];
-        return entries.map((it: any, i: number) => {
-          const qty = num(it.qtyNo ?? it.quantity ?? it.qty ?? it.numbers);
-          const rate = num(it.rate ?? it.unitPrice ?? it.purchaseRate);
-          return {
-            row: i + 1,
-            name: it.goodsName ?? it.name ?? it.description ?? it.itemName ?? "—",
-            variation: it.variationName ?? it.variation ?? it.brand ?? null,
-            qty,
-            unit: it.unit ?? it.qtyUnit ?? it.uom ?? null,
-            weightKgs: num(it.netWeight ?? it.weightKgs ?? it.weight),
-            grossWeightKgs: num(it.grossWeight ?? it.grossWeightKgs ?? it.totalGrossWeight),
-            rate,
-            amount: num(it.amount ?? it.total ?? qty * rate)
-          };
-        });
-      };
-
       if (be.source_table === "purchase_orders") {
         const [po] = await sql`
           select id, purchase_order_no, purchase_contract_no, currency_code, purchase_currency,
@@ -217,7 +193,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           from public.purchase_orders where id = ${be.source_id}::uuid limit 1`;
         if (po) {
           linkedPurchaseOrderId = po.id;
-          goods = parseGoods(po.form_data);
+          goods = parseBillGoods(po.form_data);
           purchasedQty = goods.reduce((s, g) => s + g.qty, 0);
           const oc = po.purchase_currency || po.currency_code || fc;
           const rate = num(po.exchange_rate) || 1;
@@ -280,7 +256,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           from public.sales_orders where id = ${be.source_id}::uuid limit 1`;
         if (so) {
           linkedPurchaseOrderId = so.purchase_order_id ?? null;
-          goods = parseGoods(so.form_data);
+          goods = parseBillGoods(so.form_data);
           purchasedQty = goods.reduce((s, g) => s + g.qty, 0) || num(so.quantity);
           const oc = so.original_currency_code || so.currency_code || fc;
           const rate = num(so.exchange_rate) || 1;
