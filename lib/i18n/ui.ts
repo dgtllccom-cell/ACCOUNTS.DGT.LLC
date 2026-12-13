@@ -3900,6 +3900,14 @@ export type UiKey =
   | "bexp.dd_manual_bill"
   | "bexp.dd_country"
   | "bexp.dd_branch"
+  | "bexp.dd_all_expenses"
+  | "bexp.dd_paid"
+  | "bexp.dd_col_serial"
+  | "bexp.dd_col_user"
+  | "bexp.dd_col_roznamcha"
+  | "bexp.dd_col_dr"
+  | "bexp.dd_col_cr"
+  | "bexp.dd_transfer_hint"
   | "bexp.dd_currency"
   | "bexp.dd_eligibility"
   | "bexp.dd_s_bill"
@@ -34110,6 +34118,14 @@ const en: Dict = {
 
 
   "bexp.dd_branch": "Branch",
+  "bexp.dd_all_expenses": "Total Expenses",
+  "bexp.dd_paid": "Paid",
+  "bexp.dd_col_serial": "Serial No.",
+  "bexp.dd_col_user": "User",
+  "bexp.dd_col_roznamcha": "Roznamcha",
+  "bexp.dd_col_dr": "DR Account (Debit)",
+  "bexp.dd_col_cr": "CR Account (Credit)",
+  "bexp.dd_transfer_hint": "Not posted: the DR and CR accounts shown are booked only after the expense bill is transferred to Roznamcha.",
 
 
   "bexp.dd_currency": "Currency",
@@ -63554,6 +63570,14 @@ const ur: Dict = {
 
 
   "bexp.dd_branch": "برانچ",
+  "bexp.dd_all_expenses": "کل اخراجات",
+  "bexp.dd_paid": "ادا شدہ",
+  "bexp.dd_col_serial": "سیریل نمبر",
+  "bexp.dd_col_user": "صارف",
+  "bexp.dd_col_roznamcha": "روزنامچہ",
+  "bexp.dd_col_dr": "ڈیبٹ اکاؤنٹ (DR)",
+  "bexp.dd_col_cr": "کریڈٹ اکاؤنٹ (CR)",
+  "bexp.dd_transfer_hint": "پوسٹ نہیں ہوا: دکھائے گئے DR اور CR اکاؤنٹس میں اندراج تبھی ہوگا جب خرچہ بل روزنامچہ میں منتقل کیا جائے گا۔",
 
 
   "bexp.dd_currency": "کرنسی",
@@ -93382,6 +93406,14 @@ const ar: Dict = {
 
 
   "bexp.dd_branch": "الفرع",
+  "bexp.dd_all_expenses": "إجمالي المصروفات",
+  "bexp.dd_paid": "المدفوع",
+  "bexp.dd_col_serial": "الرقم التسلسلي",
+  "bexp.dd_col_user": "المستخدم",
+  "bexp.dd_col_roznamcha": "اليومية (روزنامچه)",
+  "bexp.dd_col_dr": "الحساب المدين (DR)",
+  "bexp.dd_col_cr": "الحساب الدائن (CR)",
+  "bexp.dd_transfer_hint": "غير مُرحّل: لا يتم القيد في حسابي المدين والدائن المعروضين إلا بعد ترحيل فاتورة المصروف إلى اليومية.",
 
 
   "bexp.dd_currency": "العملة",
@@ -123260,6 +123292,14 @@ const fa: Dict = {
 
 
   "bexp.dd_branch": "شعبه",
+  "bexp.dd_all_expenses": "مجموع هزینه‌ها",
+  "bexp.dd_paid": "پرداخت‌شده",
+  "bexp.dd_col_serial": "شماره سریال",
+  "bexp.dd_col_user": "کاربر",
+  "bexp.dd_col_roznamcha": "روزنامچه",
+  "bexp.dd_col_dr": "حساب بدهکار (DR)",
+  "bexp.dd_col_cr": "حساب بستانکار (CR)",
+  "bexp.dd_transfer_hint": "ثبت نشده: حساب‌های بدهکار و بستانکار نمایش‌داده‌شده تنها پس از انتقال صورتحساب هزینه به روزنامچه ثبت می‌شوند.",
 
 
   "bexp.dd_currency": "ارز",
@@ -153134,6 +153174,14 @@ const ps: Dict = {
 
 
   "bexp.dd_branch": "څانګه",
+  "bexp.dd_all_expenses": "ټول لګښتونه",
+  "bexp.dd_paid": "ورکړل شوی",
+  "bexp.dd_col_serial": "سریال شمېره",
+  "bexp.dd_col_user": "کارن",
+  "bexp.dd_col_roznamcha": "ورځپاڼه",
+  "bexp.dd_col_dr": "ډیبټ حساب (DR)",
+  "bexp.dd_col_cr": "کریډیټ حساب (CR)",
+  "bexp.dd_transfer_hint": "پوسټ شوی نه دی: ښودل شوي DR او CR حسابونه یوازې هغه وخت ثبتیږي چې د لګښت بل ورځپاڼې ته ولېږدول شي.",
 
 
   "bexp.dd_currency": "اسعارو",
