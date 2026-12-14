@@ -93,6 +93,9 @@ function goodsFrom(entries: AnyRec[]): TradeLineItem[] {
       netWeight: netW,
       grossWeight: grossW,
       amount: amount ?? (qty != null && rate != null ? qty * rate : undefined),
+      // finalAmount is the local value only when the line also carries its own document-currency totalAmount.
+      localAmount: n(pick(g, "totalAmount")) ? n(pick(g, "finalAmount")) : undefined,
+      divideWeight: n(pick(g, "divideWeight")),
       discount,
       taxAmount,
     };
@@ -280,6 +283,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
     goods,
     currency,
     exchangeRate,
+    exchangeRateDivides: ["/", "÷"].includes(String(pick(entries?.[0] || {}, "op") || pick(form, "operator", "exchangeRateOperator") || pick(rec, "operator") || "").trim()),
     functionalCurrency,
     totals: {
       totalPackages: totalPkg || undefined,
