@@ -2988,7 +2988,7 @@ export function AccountGeneralReportView({
 
             {/* Modal Actions */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {detailModalAccount.ledgerId && (
                   <Button
                     type="button"
@@ -3015,6 +3015,7 @@ export function AccountGeneralReportView({
                   <PencilLine className="h-3.5 w-3.5 text-amber-600" />
                   {tr("Edit Account") || "Edit Account"}
                 </Button>
+                <KycLinkButton accountId={detailModalAccount.accountId} lang={lang} />
               </div>
               <Button
                 type="button"
