@@ -48,6 +48,7 @@ type AccountData = {
   linkedBanks: any[];
   linkedWarehouses: any[];
   linkedCustomers: any[];
+  hasCustomer?: boolean;
 };
 
 type LinkData = {
@@ -274,6 +275,34 @@ function ContractForm({ lang, onSave, saving }: { lang: Lang; onSave: (d: any) =
       >
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
         {t(lang, "kycs.section_save", "Save This Section")}
+      </button>
+    </div>
+  );
+}
+
+function FullCustomerForm({ lang, token }: { lang: Lang; token: string }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function open() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const res = await fetch(`/api/public/account-kyc/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "customer_form" }) });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+      window.location.assign(json.data.url);
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-slate-600">{t(lang, "kycs.customer_form_hint", "Open the customer form, fill in your full details and submit. Then you will come back here.")}</p>
+      {failed ? <p role="alert" className="text-sm text-red-700">{t(lang, "kycs.save_failed", "Could not save. Please try again.")}</p> : null}
+      <button onClick={() => void open()} disabled={busy} data-testid="kyc-open-customer-form" className="w-full bg-blue-600 text-white rounded-lg py-3 text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2">
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <User className="w-4 h-4" />}
+        {t(lang, "kycs.open_customer_form", "Open Customer Form")}
       </button>
     </div>
   );
@@ -506,7 +535,9 @@ export function KycSelfServiceClient({ token }: { token: string }) {
                     <BankForm lang={lang} onSave={(d) => saveSection("bank", d)} saving={isSaving} />
                   )}
                   {section === "customer" && (
-                    <CustomerForm lang={lang} onSave={(d) => saveSection("customer", d)} saving={isSaving} />
+                    account.hasCustomer
+                      ? <CustomerForm lang={lang} onSave={(d) => saveSection("customer", d)} saving={isSaving} />
+                      : isComplete ? <p className="text-sm text-green-700">{t(lang, "kycs.section_saved", "Section saved successfully.")}</p> : <FullCustomerForm lang={lang} token={token} />
                   )}
                   {section === "warehouse" && (
                     <WarehouseForm lang={lang} onSave={(d) => saveSection("warehouse", d)} saving={isSaving} />

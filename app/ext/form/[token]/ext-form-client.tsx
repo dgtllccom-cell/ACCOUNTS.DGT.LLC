@@ -2997,6 +2997,17 @@ export function ExtFormClient({ token }: { token: string }) {
               </div>
             </div>
 
+            {/* Opened from an account link: go back for bank, company and warehouse */}
+            {typeof window !== "undefined" && /^\/ext\/kyc\/[A-Za-z0-9_-]+$/.test(new URLSearchParams(window.location.search).get("back") ?? "") ? (
+              <a
+                href={new URLSearchParams(window.location.search).get("back") as string}
+                data-testid="ext-form-back"
+                className="print:hidden w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2"
+              >
+                {centralT(lang as never, "kycs.continue_more" as never, "Continue: bank, company and warehouse")}
+              </a>
+            ) : null}
+
             {/* Print / Download / WhatsApp Receipt Buttons */}
             <div className="flex flex-col sm:flex-row items-center gap-3 pt-2 print:hidden">
               <button

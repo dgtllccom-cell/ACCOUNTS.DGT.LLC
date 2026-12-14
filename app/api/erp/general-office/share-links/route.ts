@@ -155,7 +155,7 @@ export async function POST(request: NextRequest) {
       `.catch(() => null);
 
       const kycSections = formType === "account_kyc"
-        ? (body.kycSections ?? ["company", "bank", "customer", "warehouse", "contract"])
+        ? (body.kycSections ?? ["customer", "bank", "company", "warehouse"])
         : null;
 
       const [row] = await sql<any[]>`

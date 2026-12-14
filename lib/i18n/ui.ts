@@ -14552,6 +14552,7 @@ export type UiKey =
   | "kycs.page_title" | "kycs.subtitle" | "kycs.account_number" | "kycs.account_category" | "kycs.account_name"
   | "kycs.section_company" | "kycs.section_bank" | "kycs.section_customer" | "kycs.section_warehouse" | "kycs.section_contract"
   | "kycs.readonly_notice" | "kycs.section_saved" | "kycs.section_save" | "kycs.link_expired" | "kycs.link_revoked"
+  | "kycs.open_customer_form" | "kycs.customer_form_hint" | "kycs.continue_more"
   | "kycs.send_link" | "kycs.send_link_hint" | "kycs.missing_fields" | "kycs.save_failed"
   | "kycs.progress_complete" | "kycs.progress_pending" | "kycs.send_whatsapp" | "kycs.copy_link"
   | "kycs.generate_link" | "kycs.link_expires" | "kycs.never_expires"
@@ -42964,6 +42965,9 @@ const en: Dict = {
   "kycs.send_whatsapp": "Send via WhatsApp",
   "kycs.copy_link": "Copy Link",
   "kycs.generate_link": "Generate KYC Link",
+  "kycs.open_customer_form": "Open Customer Form",
+  "kycs.customer_form_hint": "Open the customer form, fill in your full details and submit. Then you will come back here.",
+  "kycs.continue_more": "Continue: bank, company and warehouse",
   "kycs.send_link": "Customer form link",
   "kycs.send_link_hint": "Send this link to the customer. They can fill in their company, bank, personal and warehouse details without a login.",
   "kycs.missing_fields": "Please fill in the required fields.",
@@ -72696,6 +72700,9 @@ const ur: Dict = {
   "kycs.send_whatsapp": "واٹس ایپ پر بھیجیں",
   "kycs.copy_link": "لنک کاپی کریں",
   "kycs.generate_link": "KYC لنک بنائیں",
+  "kycs.open_customer_form": "کسٹمر فارم کھولیں",
+  "kycs.customer_form_hint": "کسٹمر فارم کھولیں، اپنی پوری تفصیل بھریں اور بھیج دیں۔ پھر آپ واپس یہاں آئیں گے۔",
+  "kycs.continue_more": "آگے: بینک، کمپنی اور ویئر ہاؤس",
   "kycs.send_link": "گاہک کے فارم کا لنک",
   "kycs.send_link_hint": "یہ لنک گاہک کو بھیجیں۔ وہ لاگ اِن کے بغیر اپنی کمپنی، بینک، ذاتی اور ویئر ہاؤس کی تفصیل بھر سکتا ہے۔",
   "kycs.missing_fields": "ضروری خانے بھریں۔",
@@ -102653,6 +102660,9 @@ const ar: Dict = {
   "kycs.send_whatsapp": "إرسال عبر واتساب",
   "kycs.copy_link": "نسخ الرابط",
   "kycs.generate_link": "إنشاء رابط KYC",
+  "kycs.open_customer_form": "فتح نموذج العميل",
+  "kycs.customer_form_hint": "افتح نموذج العميل، وأدخل بياناتك كاملة ثم أرسلها. بعدها تعود إلى هنا.",
+  "kycs.continue_more": "متابعة: المصرف والشركة والمستودع",
   "kycs.send_link": "رابط نموذج العميل",
   "kycs.send_link_hint": "أرسل هذا الرابط إلى العميل. يمكنه إدخال بيانات شركته ومصرفه وبياناته الشخصية ومستودعه دون تسجيل دخول.",
   "kycs.missing_fields": "يرجى تعبئة الحقول المطلوبة.",
@@ -132609,6 +132619,9 @@ const fa: Dict = {
   "kycs.send_whatsapp": "ارسال از طریق واتساپ",
   "kycs.copy_link": "کپی لینک",
   "kycs.generate_link": "ایجاد لینک KYC",
+  "kycs.open_customer_form": "باز کردن فرم مشتری",
+  "kycs.customer_form_hint": "فرم مشتری را باز کنید، مشخصات کامل خود را وارد و ارسال کنید. سپس به اینجا برمی‌گردید.",
+  "kycs.continue_more": "ادامه: بانک، شرکت و انبار",
   "kycs.send_link": "لینک فرم مشتری",
   "kycs.send_link_hint": "این لینک را برای مشتری بفرستید. او می‌تواند بدون ورود، مشخصات شرکت، بانک، شخصی و انبار خود را وارد کند.",
   "kycs.missing_fields": "لطفاً فیلدهای الزامی را پر کنید.",
@@ -162570,6 +162583,9 @@ const ps: Dict = {
   "kycs.send_whatsapp": "د واټساپ له لارې واستوئ",
   "kycs.copy_link": "لینک کاپي کړئ",
   "kycs.generate_link": "KYC لینک جوړ کړئ",
+  "kycs.open_customer_form": "د پیرودونکي فورمه پرانیزئ",
+  "kycs.customer_form_hint": "د پیرودونکي فورمه پرانیزئ، خپل بشپړ معلومات ډک او ولیږئ. بیا به دلته راستانه شئ.",
+  "kycs.continue_more": "دوام: بانک، شرکت او ګودام",
   "kycs.send_link": "د پیرودونکي د فورمې لینک",
   "kycs.send_link_hint": "دا لینک پیرودونکي ته ولیږئ. هغه کولی شي له ننوتلو پرته د خپل شرکت، بانک، شخصي او ګودام معلومات ډک کړي.",
   "kycs.missing_fields": "مهرباني وکړئ اړین ځایونه ډک کړئ.",

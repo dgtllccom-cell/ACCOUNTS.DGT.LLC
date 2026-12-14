@@ -2,7 +2,7 @@
 -- (20261201 was never applied on every server.) Additive only; no data is changed.
 alter table public.external_form_links
   add column if not exists account_id uuid,
-  add column if not exists kyc_sections jsonb default '["company","bank","customer","warehouse","contract"]'::jsonb,
+  add column if not exists kyc_sections jsonb default '["customer","bank","company","warehouse"]'::jsonb,
   add column if not exists submitted_sections jsonb default '{}'::jsonb,
   add column if not exists submission_data jsonb;
 
