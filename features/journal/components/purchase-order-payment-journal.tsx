@@ -1,5 +1,6 @@
 "use client";
 
+import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
 import { TableCellLabeler } from "@/components/layout/table-cell-labeler";
 import { purchaseSourceFilter, withPaymentSource, type PaymentSource } from "@/lib/journal/payment-options";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
@@ -3631,7 +3632,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                            rawPaymentStatus === "fully_paid" || 
                            (isPurchaseBalanceCleared(remainingDue) && finalAmount > 0 && rawPaymentStatus !== "unpaid" && rawPaymentStatus !== "pending");
 
-      const isAdvanceCleared = advancePercent > 0 ? remainingAdvance <= 0.01 : paidAdvance > 0;
+      const isAdvanceCleared = advancePercent > 0 ? paidAdvance > 0 && isAdvanceShortfallCleared(remainingAdvance) : paidAdvance > 0;
       const isRemainingCleared = isPurchaseBalanceCleared(remainingDue);
 
       if (activeMode === "advance") {
@@ -3653,7 +3654,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         }
         
         if (advancePercent === 0 && paidAdvance <= 0) return false;
-        if (advancePercent > 0 && remainingAdvance > 0.01) return false;
+        if (advancePercent > 0 && !isAdvanceShortfallCleared(remainingAdvance)) return false;
         if (paidAdvance <= 0) return false;
       } else if (activeMode === "remaining") {
         if (isCreditBill) return false;
