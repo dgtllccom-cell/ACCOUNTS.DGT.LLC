@@ -4741,7 +4741,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   });
   const savedManualFx = manualPurchaseFx && manualPurchaseFx.orderId === selected?.id ? manualPurchaseFx : null;
   const effectiveInputRate = showManualPurchaseFx ? savedManualFx?.rate ?? "" : exchangeRate;
-  const effectiveInputOperator = showManualPurchaseFx ? savedManualFx?.operator ?? "mul" : calcOp;
+  const billOperator: "mul" | "div" = billDividesByRate(selected?.form_data?.goodsEntries, (selected?.form_data?.form || {}) as Record<string, any>) ? "div" : "mul";
+  useEffect(() => { setCalcOp(billOperator); }, [selectedId, billOperator]);
+  const effectiveInputOperator = showManualPurchaseFx ? savedManualFx?.operator ?? billOperator : calcOp;
   const exactAllocation = showManualPurchaseFx ? exactPurchaseAllocation({
     amount: calcAmount, manualRate: effectiveInputRate, operator: effectiveInputOperator,
     billCurrency: selected?.currency_code, tenderCurrency: currency,
@@ -6779,15 +6781,15 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               </div>
                               <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                                 <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.total_payment_amount", "Total Payment Amount")}</span>
-                                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{sTrack.currency} {sTrack.totalPaymentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{poCurrencyHeader} {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                               </div>
                               <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                                 <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.amount_paid_received", "Amount Paid")}</span>
-                                <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{sTrack.currency} {sTrack.amountPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{poCurrencyHeader} {statTotalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                               </div>
                               <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                                 <span className="text-[11px] text-rose-600 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.outstanding_balance", "Outstanding Balance")}</span>
-                                <span className="font-mono font-black text-rose-600 dark:text-rose-400">{sTrack.currency} {sTrack.outstandingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                <span className="font-mono font-black text-rose-600 dark:text-rose-400">{poCurrencyHeader} {statRemainingFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                               </div>
                             </div>
 
