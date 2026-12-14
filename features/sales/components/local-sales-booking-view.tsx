@@ -26,7 +26,7 @@ import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-se
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { TradeDocumentCenter } from "@/features/reports/components/trade-document-center";
-import { apiGet, apiPost } from "@/lib/api/client";
+import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
@@ -144,7 +144,25 @@ function lineFinal(it: GoodsItem) {
   return lineSubtotal(it) + lineTax(it);
 }
 
-export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
+/** One saved goods line (Local Sales or Sales Booking shape) → a Local Sales goods row. */
+export function goodsItemFromSaved(g: any, i: number): GoodsItem {
+  const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
+  return {
+    key: `saved-${i}-${g?.stockLotNo || g?.lotNo || g?.goodsId || i}`,
+    goodsId: g?.goodsId ?? null, name: g?.goodsName || g?.productName || "",
+    brand: g?.brand || "", size: g?.size || "", hsCode: g?.hsCode || "",
+    lot: g?.stockLotNo || g?.lotNo || g?.allotName || "", warehouse: g?.warehouseName || g?.warehouse || "",
+    qty: n(g?.qtyNo ?? g?.quantity), unit: g?.qtyName || g?.unit || "kg",
+    grossKg: n(g?.grossWeight), netKg: n(g?.netWeight),
+    unitPrice: n(g?.coursePrice ?? g?.rateLocal ?? g?.rateOriginal), freight: n(g?.freight),
+    taxName: g?.taxName || "", taxPct: n(g?.vatRate),
+    lotNo: g?.stockLotNo || g?.lotNo || "", lotId: g?.selectedLotId ?? null,
+    stockSource: g?.stockSource || g?.saleSource || "", warehouseId: g?.warehouseId ?? null,
+    origin: g?.origin || "",
+  };
+}
+
+export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: string; orderId?: string }) {
   const activeLang = useActiveLanguage();
   const lang = (activeLang !== "en" ? activeLang : (langProp as any)) || activeLang;
   const isRtl = rtlLanguages.includes(lang as any);
@@ -438,6 +456,54 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
     setStockPanelOpen(false);
   }
 
+  // ─── Edit: an existing Local Sale opens here, in its own form (not in Sales Booking) ───
+  const [editLoaded, setEditLoaded] = useState<{ order: any } | null>(null);
+  const [editError, setEditError] = useState("");
+  const [editLocked, setEditLocked] = useState(false);
+  useEffect(() => {
+    if (!orderId) return;
+    let active = true;
+    apiGet<{ order: any }>(`/api/erp/sales/orders/${encodeURIComponent(orderId)}`)
+      .then((res) => { if (active && res?.order) setEditLoaded({ order: res.order }); })
+      .catch((e: any) => { if (active) setEditError(e?.message || "Could not load the booking."); });
+    return () => { active = false; };
+  }, [orderId]);
+  const editApplied = useRef(false);
+  useEffect(() => {
+    if (!editLoaded || editApplied.current || accounts.length === 0) return;
+    editApplied.current = true;
+    const o = editLoaded.order;
+    const data = o.form_data || {};
+    const f = data.form || {};
+    const findAcc = (id: unknown, code: unknown) =>
+      accounts.find((a) => (id && a.id === id) || (code && a.accountCode === code))?.id || "";
+    setCustomerAccId(findAcc(f.customerAccountId || o.customer_account_id, f.customerAccountNo));
+    setSalesAccId(findAcc(f.salesAccountId, f.salesAccountNo));
+    if (f.deliveryType) setDeliveryType(f.deliveryType);
+    if (f.deliveryDate) setDeliveryDate(String(f.deliveryDate).slice(0, 10));
+    if (f.deliverTo) setDeliverTo(f.deliverTo);
+    if (f.costPaidBy) setCostPaidBy(f.costPaidBy);
+    const pc = String(f.paymentCondition || f.paymentType || "").toLowerCase();
+    if (["cash", "credit", "advance", "invoice"].includes(pc)) setPaymentCondition(pc);
+    if (f.payBy) setPayBy(f.payBy);
+    if (f.creditDays) setCreditDays(Number(f.creditDays) || 30);
+    if (f.creditFrom) setCreditFrom(String(f.creditFrom).slice(0, 10));
+    if (f.advancePercent) setAdvancePct(Number(f.advancePercent) || 0);
+    if (f.brokerUsed) { setBrokerYes(true); setBrokerAccId(findAcc(null, f.brokerAccountNo)); }
+    setRemarks(f.remarks || "");
+    const goodsEntries = Array.isArray(data.goodsEntries) ? data.goodsEntries : Array.isArray(f.goodsEntries) ? f.goodsEntries : [];
+    setItems(goodsEntries.map(goodsItemFromSaved));
+    const r = data.reports || {};
+    setBillReport(r.bill || f.billReport || f.remarksBill || "");
+    setDeliveryReport(r.delivery || f.loadingRemarks || "");
+    setPaymentReport(r.payment || f.paymentRemarks || "");
+    setGoodsReport(r.goods || f.goodsRemarks || "");
+    setSavedOrderId(o.id);
+    setDraftSavedNo(o.sales_order_no || "");
+    const lp = String(o.ledger_posting_status || "").toLowerCase();
+    setEditLocked(["posted", "transferred"].includes(lp) || data.workflow?.transferStatus === "transferred");
+  }, [editLoaded, accounts]);
+
   // ─── server posting (Dr customer / Cr sales) ───────────────────────────────
   const [itemError, setItemError] = useState("");
   const [posting, setPosting] = useState(false);
@@ -518,15 +584,21 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
     originalLanguage: langForApi,
   }), [customerAcc, totals, branchCurrency, items, buildFormData, langForApi]);
 
-  const postDisabled = !billReport.trim() || items.length === 0 || !customerAcc || !salesAcc || posting || Boolean(posted);
+  const postDisabled = !billReport.trim() || items.length === 0 || !customerAcc || !salesAcc || posting || Boolean(posted) || editLocked;
 
   async function saveDraft() {
     if (!customerAcc || !salesAcc || items.length === 0) { setPostError(tt("ls.err_incomplete", "Select customer, sales account and at least one item first.")); return; }
     setSavingDraft(true); setPostError(""); setDraftSavedNo("");
     try {
-      const res = await apiPost<any>("/api/erp/sales/orders", buildOrderPayload(false));
-      setSavedOrderId(res?.salesOrderId || res?.data?.salesOrderId || null);
-      setDraftSavedNo(res?.salesOrderNo || res?.data?.salesOrderNo || tt("ls.saved", "Saved"));
+      if (savedOrderId) {
+        // Editing an existing Local Sale: update it in place (same number), never create a second booking.
+        await apiPatch<any>(`/api/erp/sales/orders/${encodeURIComponent(savedOrderId)}`, buildOrderPayload(false));
+        setDraftSavedNo((prev) => prev || tt("ls.saved", "Saved"));
+      } else {
+        const res = await apiPost<any>("/api/erp/sales/orders", buildOrderPayload(false));
+        setSavedOrderId(res?.salesOrderId || res?.data?.salesOrderId || null);
+        setDraftSavedNo(res?.salesOrderNo || res?.data?.salesOrderNo || tt("ls.saved", "Saved"));
+      }
     } catch (e: any) {
       setPostError(e?.message || tt("ls.err_save", "Could not save the draft."));
     } finally { setSavingDraft(false); }
@@ -536,9 +608,17 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
     if (postDisabled) return;
     setPosting(true); setPostError("");
     try {
-      const created = await apiPost<any>("/api/erp/sales/orders", buildOrderPayload(true));
-      const id = created?.salesOrderId || created?.data?.salesOrderId;
-      const soNo = created?.salesOrderNo || created?.data?.salesOrderNo;
+      let id: string | undefined;
+      let soNo: string | undefined;
+      if (savedOrderId) {
+        await apiPatch<any>(`/api/erp/sales/orders/${encodeURIComponent(savedOrderId)}`, buildOrderPayload(true));
+        id = savedOrderId;
+        soNo = draftSavedNo || undefined;
+      } else {
+        const created = await apiPost<any>("/api/erp/sales/orders", buildOrderPayload(true));
+        id = created?.salesOrderId || created?.data?.salesOrderId;
+        soNo = created?.salesOrderNo || created?.data?.salesOrderNo;
+      }
       if (!id) throw new Error(tt("ls.err_no_id", "The booking could not be created."));
       setSavedOrderId(id);
       const tr = await apiPost<any>(`/api/erp/sales/orders/${id}/transfer`, { source: "local", remarks });
@@ -605,7 +685,9 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           <Button variant="outline" size="sm" className="h-8 gap-1.5"><ArrowLeft className="h-3.5 w-3.5" />{tt("ls.register", "Register")}</Button>
           <div className="min-w-0">
             <h1 className="text-base font-black text-slate-900 dark:text-white truncate">{tt("ls.title", "Local Sales · Sales Booking Order")}</h1>
-            <p className="text-[11px] font-medium text-slate-400">{AUTO} · {branchName}</p>
+            <p className="text-[11px] font-medium text-slate-400">{orderId && draftSavedNo ? <>{tt("ls.editing", "Editing")} <bdi className="font-mono font-bold text-blue-700">{draftSavedNo}</bdi></> : AUTO} · {branchName}</p>
+            {editError && <p role="alert" className="text-[11px] font-semibold text-rose-600">{editError}</p>}
+            {editLocked && <p role="status" data-testid="ls-edit-locked" className="text-[11px] font-semibold text-amber-700">{tt("sreg.edit_locked", "Transferred bookings are locked")}</p>}
           </div>
           {posted
             ? <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{tt("ls.posted", "Posted")}</span>
@@ -613,7 +695,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted)}>
+          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted) || editLocked}>
             {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{tt("ls.save_draft", "Save draft")}
           </Button>
           <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5"
@@ -874,7 +956,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           {/* nav */}
           <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             <Button variant="outline" size="sm" disabled={step === 1} onClick={() => setStep((s) => Math.max(1, s - 1))} className="gap-1.5"><ChevronLeft className="h-4 w-4" />{tt("ls.back", "Back")}</Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted)}>{savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{tt("ls.save", "Save")}</Button>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted) || editLocked}>{savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{tt("ls.save", "Save")}</Button>
             <Button size="sm" disabled={step === 4} onClick={() => setStep((s) => Math.min(4, s + 1))} className="gap-1.5">{tt("ls.next", "Next")}<ChevronRight className="h-4 w-4" /></Button>
           </div>
         </div>

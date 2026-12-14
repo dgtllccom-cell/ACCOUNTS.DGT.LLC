@@ -886,6 +886,7 @@ export type UiKey =
   | "ls.delivery_report"
   | "ls.delivery_type"
   | "ls.draft"
+  | "ls.editing"
   | "ls.dt_direct"
   | "ls.dt_loading"
   | "ls.dt_pickup"
@@ -22081,6 +22082,7 @@ const en: Dict = {
   "ls.delivery_report": "Delivery report",
   "ls.delivery_type": "Delivery type",
   "ls.draft": "Draft",
+  "ls.editing": "Editing",
   "ls.dt_direct": "Direct delivery",
   "ls.dt_loading": "Loading",
   "ls.dt_pickup": "Customer pickup",
@@ -74841,6 +74843,7 @@ const ur: Dict = {
   "ls.delivery_report": "دیلیوری ریپورت",
   "ls.delivery_type": "دیلیوری تیپی",
   "ls.draft": "مسودہ",
+  "ls.editing": "ترمیم جاری",
   "ls.dt_direct": "دیریکت دیلیوری",
   "ls.dt_loading": "لوڈنگ",
   "ls.dto_customer_wh": "کسٹمر گودام",
@@ -104807,6 +104810,7 @@ const ar: Dict = {
   "ls.delivery_report": "دیلیوری ریبورت",
   "ls.delivery_type": "دیلیوری تیبی",
   "ls.draft": "مسودة",
+  "ls.editing": "قيد التعديل",
   "ls.dt_direct": "دیریکت دیلیوری",
   "ls.dt_loading": "التحميل",
   "ls.dto_customer_wh": "العميل المستودع",
@@ -134772,6 +134776,7 @@ const fa: Dict = {
   "ls.delivery_report": "دیلیوری ریپورت",
   "ls.delivery_type": "دیلیوری تیپی",
   "ls.draft": "پیش‌نویس",
+  "ls.editing": "در حال ویرایش",
   "ls.dt_direct": "دیریکت دیلیوری",
   "ls.dt_loading": "بارگیری",
   "ls.dto_customer_wh": "مشتری انبار",
@@ -164742,6 +164747,7 @@ const ps: Dict = {
   "ls.delivery_report": "دیلیوری ریپورت",
   "ls.delivery_type": "دیلیوری تیپی",
   "ls.draft": "مسوده",
+  "ls.editing": "سمون روان",
   "ls.dt_direct": "دیریکت دیلیوری",
   "ls.dt_loading": "بار کول",
   "ls.dto_customer_wh": "پیرودونکی ګدام",

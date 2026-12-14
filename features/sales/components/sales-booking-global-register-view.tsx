@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback, cloneElement, isValidElement } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -449,7 +449,10 @@ export function SalesBookingGlobalRegisterView({
   };
 
   const openEditOrder = (orderId: string) => {
-    const nextUrl = isLocalSalesPage
+    // On the Local Sales page an existing Local Sale is edited in its own Local Sales form, never in Sales Booking.
+    const nextUrl = useLocalSalesPage
+      ? `${localSalesPath}?salesOrderId=${encodeURIComponent(orderId)}`
+      : isLocalSalesPage
       ? `/dashboard/sales/new-sales-booking-order?source=local&salesOrderId=${encodeURIComponent(orderId)}`
       : `/dashboard/sales/new-sales-booking-order?salesOrderId=${encodeURIComponent(orderId)}`;
     setIsFormMode(true);
@@ -631,8 +634,10 @@ export function SalesBookingGlobalRegisterView({
           </div>
         </div>
 
-        {useLocalSalesPage && localSalesForm && !idParam && !lotParam ? (
-          <div data-testid="local-sales-new-form">{localSalesForm}</div>
+        {useLocalSalesPage && localSalesForm && !lotParam ? (
+          <div data-testid="local-sales-new-form" key={idParam || "new"}>
+            {idParam && isValidElement(localSalesForm) ? cloneElement(localSalesForm as React.ReactElement<any>, { orderId: idParam }) : localSalesForm}
+          </div>
         ) : (
           <EntryMethodSelector
             // Re-mount when an existing order / lot is opened from the register, so editing never shows the
