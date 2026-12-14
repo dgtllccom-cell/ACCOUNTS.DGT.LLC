@@ -11,9 +11,10 @@
  * when the account has no linked company the card says so — the branch company is never shown instead.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Boxes, Building2, Check, ChevronDown, CreditCard, Edit3, Eye, FileText, Package, Printer, Download, Save,
-  Search, Trash2, Truck, UserRound, X, ClipboardList, FilePlus2, Send, Menu,
+  Search, Trash2, Truck, UserRound, X, ClipboardList, FilePlus2, Send, Menu, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import { accountInBookingScope } from "@/lib/sales/ledger-scope";
@@ -171,7 +172,7 @@ export function SbkCard({ title, icon: Icon, tone = "blue", children, className 
 }
 
 /* ───────────────────────────── top bar + step pills ───────────────────────────── */
-export function SbkTopBar({ lang, step, orderNo, isLocal = false, busy = false, onLoadBooking, onRegister, onNew, onReport, onHandover, actions = [], onClose }) {
+export function SbkTopBar({ lang, step, orderNo, isLocal = false, busy = false, onLoadBooking, onRegister, onNew, onReport, onHandover, actions = [], onClose, stepNav = null }) {
   const s = useSbk(lang);
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -215,6 +216,12 @@ export function SbkTopBar({ lang, step, orderNo, isLocal = false, busy = false, 
           </button>
         </div>
       </div>
+      {stepNav && (
+        <div data-testid="sbk-topbar-steps" className="mt-2 flex flex-wrap items-center gap-2 border-t border-white/15 pt-2">
+          <div className="min-w-0 flex-1">{stepNav}</div>
+          <div id={SBK_TOP_ACTIONS_SLOT_ID} data-testid="sbk-top-actions-slot" className="flex shrink-0 items-center gap-1.5" />
+        </div>
+      )}
       {searchOpen && (
         <form data-testid="sbk-load-form" className="absolute end-2 top-full z-50 mt-1 flex w-[min(22rem,calc(100vw-2rem))] gap-2 rounded-lg border border-slate-200 bg-white p-2 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           onSubmit={(event) => { event.preventDefault(); const v = needle.trim(); if (v) { onLoadBooking?.(v); setSearchOpen(false); } }}>
@@ -236,9 +243,29 @@ export function SbkTopBar({ lang, step, orderNo, isLocal = false, busy = false, 
   );
 }
 
-export function SbkStepHeader({ lang, step, savedSteps = [], canOpen, onOpen }) {
+export function SbkStepHeader({ lang, step, savedSteps = [], canOpen, onOpen, variant = "card" }) {
   const s = useSbk(lang);
   const current = SBK_STEPS[step - 1];
+  if (variant === "bar") return (
+    <nav data-testid="sbk-step-header" aria-label={s("sbk.steps_nav")} className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1">
+      {SBK_STEPS.map(({ tab, n, key }) => {
+        const active = n === step;
+        const done = savedSteps.includes(n) && !active;
+        return (
+          <button key={tab} type="button" data-testid={`sbk-pill-${n}`} aria-current={active ? "step" : undefined}
+            disabled={!active && canOpen && !canOpen(tab)} onClick={() => onOpen?.(tab)}
+            className={cn("inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+              active ? "border-white bg-white text-blue-900 shadow" : "border-white/30 text-white hover:bg-white/10")}>
+            <span className={cn("grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold",
+              active ? "bg-blue-800 text-white" : done ? "bg-emerald-400 text-emerald-950" : "bg-white/20 text-white")}>
+              {done ? <Check className="h-2.5 w-2.5" aria-label={s("sbk.saved")} /> : n}
+            </span>
+            {s(key)}
+          </button>
+        );
+      })}
+    </nav>
+  );
   return (
     <div data-testid="sbk-step-header" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:bg-slate-900 print:hidden">
       <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -270,12 +297,56 @@ export function SbkStepHeader({ lang, step, savedSteps = [], canOpen, onOpen }) 
 /** Page grid: left entry panel + right content. Phones stack them. */
 export function SbkFrame({ left, header, children, testId }) {
   return (
-    <div data-testid={testId} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(290px,330px)_minmax(0,1fr)]">
+    <div data-testid={testId} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
       <aside className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-2 print:hidden">{left}</aside>
       <div className="min-w-0 space-y-3">
         {header}
         {children}
       </div>
+    </div>
+  );
+}
+
+export const SBK_TOP_ACTIONS_SLOT_ID = "sbk-top-actions-slot";
+
+/** The top bar's Back / Next slot (null when the page has no unified top bar, e.g. tests). */
+export function useSbkTopActionsSlot() {
+  const [slot, setSlot] = useState(null);
+  useEffect(() => {
+    const find = () => document.getElementById(SBK_TOP_ACTIONS_SLOT_ID);
+    setSlot(find());
+    if (find()) return undefined;
+    const observer = new MutationObserver(() => { const el = find(); if (el) { setSlot(el); observer.disconnect(); } });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+  return slot;
+}
+
+/** Back / Next for a step: in the top bar when it is there, otherwise at the foot of the entry panel. */
+export function SbkStepNav({ lang, slot, onBack, onNext, busy = false, nextLabel }) {
+  const s = useSbk(lang);
+  if (slot) return createPortal(
+    <>
+      {onBack && (
+        <button type="button" data-testid="sbk-back" onClick={onBack} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/40 px-2.5 text-xs font-semibold text-white hover:bg-white/10">
+          <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{s("sbk.back")}
+        </button>
+      )}
+      {onNext && (
+        <button type="button" data-testid="sbk-next" disabled={busy} onClick={onNext} className="inline-flex h-7 items-center gap-1 rounded-md bg-white px-3 text-xs font-bold text-blue-900 shadow hover:bg-blue-50 disabled:opacity-50">
+          {nextLabel || s("sbk.next")}<ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+        </button>
+      )}
+    </>, slot);
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" data-testid="sbk-back" onClick={onBack} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />{s("sbk.back")}
+      </button>
+      <button type="button" data-testid="sbk-next" disabled={busy} onClick={onNext} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-blue-700 text-sm font-semibold text-white shadow hover:bg-blue-800 disabled:opacity-50">
+        {nextLabel || s("sbk.next")}<ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+      </button>
     </div>
   );
 }

@@ -3388,6 +3388,8 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 onReport={() => handleOpenA4Report(false)}
                 onHandover={() => setHandoverModalOpen(true)}
                 onClose={() => router.push(isLocalSale ? "/dashboard/sales/new-sales-booking-order?source=local" : "/dashboard/sales/new-sales-booking-order")}
+                stepNav={<SbkStepHeader variant="bar" lang={lang} step={stepOfTab(activeTab)} savedSteps={savedBookingSteps}
+                  canOpen={canOpenBookingStep} onOpen={openBookingStep} />}
                 actions={[
                   { key: "save", label: t(lang, "sbk.save_draft"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep() },
                   { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep(true) },
@@ -3401,10 +3403,8 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{saveMessage}</p>
               )}
               {(() => {
-                const stepHeader = (
-                  <SbkStepHeader lang={lang} step={stepOfTab(activeTab)} savedSteps={savedBookingSteps}
-                    canOpen={canOpenBookingStep} onOpen={openBookingStep} />
-                );
+                // The step pills and Back / Next live in the top bar now (no second bar below it).
+                const stepHeader = null;
                 const common = { form, setForm, goodsEntries, lang, stepHeader, busy: savingOrder };
                 if (activeTab === "booking") return (
                   <SalesBookingStep1 {...common}

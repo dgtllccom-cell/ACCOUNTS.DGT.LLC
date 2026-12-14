@@ -813,6 +813,7 @@ export type UiKey =
   | "ls.account_name"
   | "ls.account_no"
   | "ls.add_goods"
+  | "ls.goods_details"
   | "ls.add_item"
   | "ls.address"
   | "ls.advance_amount"
@@ -822,8 +823,13 @@ export type UiKey =
   | "ls.auto_on_save"
   | "ls.back"
   | "ls.bill_details"
+  | "ls.sales_bill"
   | "ls.bill_report"
+  | "ls.open_a4_bill"
+  | "ls.write_reports"
   | "ls.bill_report_hint"
+  | "ls.a4_hint"
+  | "ls.write_reports_hint"
   | "ls.bill_report_ph"
   | "ls.booking_bill_info"
   | "ls.booking_date"
@@ -854,6 +860,7 @@ export type UiKey =
   | "ls.credit_days"
   | "ls.currency"
   | "ls.customer_account_dr"
+  | "ls.customer_signature"
   | "ls.customer_company_dr"
   | "ls.debit"
   | "ls.deliver_to"
@@ -885,6 +892,8 @@ export type UiKey =
   | "ls.items_qty"
   | "ls.ledger_report"
   | "ls.lot"
+  | "ls.purchase_account"
+  | "ls.origin"
   | "ls.net_gross"
   | "ls.net_kg"
   | "ls.next"
@@ -907,6 +916,7 @@ export type UiKey =
   | "ls.phone_email"
   | "ls.post_disabled"
   | "ls.post_transfer"
+  | "ls.transfer_post"
   | "ls.avail"
   | "ls.posted"
   | "ls.err_qty"
@@ -1060,6 +1070,7 @@ export type UiKey =
   | "isb.write_shipping"
   | "ls.posting_rule"
   | "ls.print"
+  | "ls.print_a4"
   | "ls.qty"
   | "ls.register"
   | "ls.remaining_amount"
@@ -1071,6 +1082,7 @@ export type UiKey =
   | "ls.role_super"
   | "ls.sales_account_cr"
   | "ls.sales_company_cr"
+  | "ls.purchased_stock_account"
   | "ls.save"
   | "ls.save_draft"
   | "ls.select_broker"
@@ -1083,7 +1095,9 @@ export type UiKey =
   | "ls.step_booking"
   | "ls.step_goods"
   | "ls.step_n_of_3"
+  | "ls.step_n_of_4"
   | "ls.step_reports"
+  | "ls.step_bill_a4"
   | "ls.tax_pct"
   | "ls.tax_q"
   | "ls.tax_type"
@@ -14635,6 +14649,7 @@ export type UiKey =
   | "sbk.advance_pct_amount"
   | "sbk.advance_date"
   | "sbk.final_payment_date"
+  | "sbk.credit_payment_date"
   | "sbk.goods_summary"
   | "sbk.total_quantity"
   | "sbk.total_net_weight"
@@ -15786,6 +15801,7 @@ const en: Dict = {
   "sbk.advance_pct_amount": "Advance % / Amount",
   "sbk.advance_date": "Advance Date",
   "sbk.final_payment_date": "Final Payment Date",
+  "sbk.credit_payment_date": "Credit Payment Date",
   "sbk.goods_summary": "Goods Summary",
   "sbk.total_quantity": "Total Quantity",
   "sbk.total_net_weight": "Total Net Weight",
@@ -21956,6 +21972,7 @@ const en: Dict = {
   "ls.account_name": "Account name",
   "ls.account_no": "Account no.",
   "ls.add_goods": "Add goods",
+  "ls.goods_details": "Goods details",
   "ls.add_item": "Add item",
   "ls.address": "Address",
   "ls.advance_amount": "Advance amount",
@@ -21965,8 +21982,13 @@ const en: Dict = {
   "ls.auto_on_save": "Auto on save",
   "ls.back": "Back",
   "ls.bill_details": "Bill details",
+  "ls.sales_bill": "Sales Bill",
   "ls.bill_report": "Bill report",
+  "ls.open_a4_bill": "Open A4 bill",
+  "ls.write_reports": "Bill reports",
   "ls.bill_report_hint": "A one-line bill report is mandatory before posting.",
+  "ls.a4_hint": "Check the A4 bill, print it if needed, then transfer.",
+  "ls.write_reports_hint": "Write each report, or pick a saved text. The bill report is required before transfer.",
   "ls.bill_report_ph": "Write the bill report…",
   "ls.booking_bill_info": "Sales booking / bill info",
   "ls.booking_date": "Booking date",
@@ -21997,6 +22019,7 @@ const en: Dict = {
   "ls.credit_days": "Credit days",
   "ls.currency": "Currency",
   "ls.customer_account_dr": "Customer account (Dr)",
+  "ls.customer_signature": "Customer signature",
   "ls.customer_company_dr": "Customer company (Dr)",
   "ls.debit": "Debit",
   "ls.deliver_to": "Deliver to",
@@ -22028,6 +22051,8 @@ const en: Dict = {
   "ls.items_qty": "Items · qty",
   "ls.ledger_report": "Ledger report (Dr / Cr)",
   "ls.lot": "Lot",
+  "ls.purchase_account": "Purchase account",
+  "ls.origin": "Origin",
   "ls.net_gross": "Net / gross",
   "ls.net_kg": "Net (kg)",
   "ls.next": "Next",
@@ -22050,6 +22075,7 @@ const en: Dict = {
   "ls.phone_email": "Phone · email",
   "ls.post_disabled": "Posting is enabled once goods, accounts and the bill report are complete. (Server posting is a follow-up.)",
   "ls.post_transfer": "Post (Dr customer / Cr sales)",
+  "ls.transfer_post": "Transfer (Dr customer / Cr sales)",
   "ls.avail": "avail",
   "ls.posted": "Posted",
   "ls.err_qty": "Enter a quantity greater than zero.",
@@ -22203,6 +22229,7 @@ const en: Dict = {
   "isb.write_shipping": "Write the shipping report…",
   "ls.posting_rule": "Posting rule: Dr customer account / Cr sales account. The server generates the voucher, Rojnamcha no. and all serials on transfer.",
   "ls.print": "Print",
+  "ls.print_a4": "Print / PDF (A4)",
   "ls.qty": "Quantity",
   "ls.register": "Register",
   "ls.remaining_amount": "Remaining amount",
@@ -22214,6 +22241,7 @@ const en: Dict = {
   "ls.role_super": "Super Admin",
   "ls.sales_account_cr": "Sales account (Cr)",
   "ls.sales_company_cr": "Sales company (Cr)",
+  "ls.purchased_stock_account": "Purchase account of this branch's stock",
   "ls.save": "Save",
   "ls.save_draft": "Save draft",
   "ls.select_broker": "Select broker…",
@@ -22226,7 +22254,9 @@ const en: Dict = {
   "ls.step_booking": "Booking",
   "ls.step_goods": "Goods",
   "ls.step_n_of_3": "Step {n} of 3",
+  "ls.step_n_of_4": "Step {n} of 4",
   "ls.step_reports": "Reports",
+  "ls.step_bill_a4": "Bill (A4)",
   "ls.tax_pct": "Tax %",
   "ls.tax_q": "Tax?",
   "ls.tax_type": "Tax type",
@@ -45728,6 +45758,7 @@ const ur: Dict = {
   "sbk.advance_pct_amount": "ایڈوانس % / رقم",
   "sbk.advance_date": "ایڈوانس کی تاریخ",
   "sbk.final_payment_date": "حتمی ادائیگی کی تاریخ",
+  "sbk.credit_payment_date": "ادھار ادائیگی کی تاریخ",
   "sbk.goods_summary": "سامان کا خلاصہ",
   "sbk.total_quantity": "کل مقدار",
   "sbk.total_net_weight": "کل خالص وزن",
@@ -52173,10 +52204,13 @@ const ur: Dict = {
   "dtl.balance_summary": "لیجر / بیلنس خلاصہ",
   "ls.account_no": "اکاؤنٹ نمبر",
   "ls.add_goods": "سامان شامل کریں",
+  "ls.goods_details": "سامان کی تفصیلات",
   "ls.advance_pay_date": "ایڈوانس ادائیگی کی تاریخ",
   "ls.amounts_after_goods": "رقمیں سامان درج کرنے کے بعد شمار ہوتی ہیں۔",
   "ls.auto_on_save": "محفوظ پر خودکار",
   "ls.bill_report_hint": "پوسٹ کرنے سے پہلے ایک سطری بل رپورٹ لازمی ہے۔",
+  "ls.a4_hint": "A4 بل چیک کریں، ضرورت ہو تو پرنٹ کریں، پھر ٹرانسفر کریں۔",
+  "ls.write_reports_hint": "ہر رپورٹ لکھیں یا محفوظ متن منتخب کریں۔ ٹرانسفر سے پہلے بل رپورٹ لازمی ہے۔",
   "ls.bill_report_ph": "بل رپورٹ لکھیں…",
   "ls.booking_bill_info": "سیلز بکنگ / بل معلومات",
   "ls.booking_remarks": "بکنگ ریمارکس / شرائط",
@@ -52189,6 +52223,7 @@ const ur: Dict = {
   "ls.col_weight": "مجموعی / خالص",
   "ls.cost_paid_by": "ڈیلیوری لاگت کس نے ادا کی",
   "ls.customer_account_dr": "کسٹمر اکاؤنٹ (Dr)",
+  "ls.customer_signature": "کسٹمر کے دستخط",
   "ls.customer_company_dr": "کسٹمر کمپنی (Dr)",
   "ls.dt_pickup": "کسٹمر پک اپ",
   "ls.dt_warehouse": "گودام منتقلی",
@@ -52208,6 +52243,7 @@ const ur: Dict = {
   "ls.phone_email": "فون · ای میل",
   "ls.post_disabled": "پوسٹنگ تب فعال ہوگی جب سامان، اکاؤنٹس اور بل رپورٹ مکمل ہوں۔ (سرور پوسٹنگ بعد میں ہوگی۔)",
   "ls.post_transfer": "پوسٹ (Dr کسٹمر / Cr سیلز)",
+  "ls.transfer_post": "ٹرانسفر (Dr کسٹمر / Cr سیلز)",
   "ls.avail": "دستیاب",
   "ls.posted": "پوسٹ شدہ",
   "ls.err_qty": "صفر سے زیادہ مقدار درج کریں۔",
@@ -52273,6 +52309,7 @@ const ur: Dict = {
   "ls.role_country": "ملک ایڈمن",
   "ls.sales_account_cr": "سیلز اکاؤنٹ (Cr)",
   "ls.sales_company_cr": "سیلز کمپنی (Cr)",
+  "ls.purchased_stock_account": "اس برانچ کے اسٹاک کا خریداری اکاؤنٹ",
   "ls.save_draft": "ڈرافٹ محفوظ کریں",
   "ls.select_company": "کمپنی منتخب کریں…",
   "ls.title": "لوکل سیلز · سیلز بکنگ آرڈر",
@@ -74668,7 +74705,10 @@ const ur: Dict = {
   "ls.advance_pct": "ایڈوانس %",
   "ls.back": "کے ساتھک",
   "ls.bill_details": "بیلل دیتایلس",
+  "ls.sales_bill": "سیلز بل",
   "ls.bill_report": "انوائس رپورٹ",
+  "ls.open_a4_bill": "A4 بل کھولیں",
+  "ls.write_reports": "بل رپورٹس",
   "ls.booking_date": "بوکینگ داتی",
   "ls.booking_no": "بوکینگ نو.",
   "ls.branch": "برانچ",
@@ -74708,6 +74748,8 @@ const ur: Dict = {
   "ls.hs_code": "ہس کودی",
   "ls.invoice_due": "واجب الادا تاریخ",
   "ls.lot": "لوت",
+  "ls.purchase_account": "خریداری اکاؤنٹ",
+  "ls.origin": "اصل ملک",
   "ls.net_kg": "نیت (کگ)",
   "ls.next": "نیکست",
   "ls.no": "نو",
@@ -74722,6 +74764,7 @@ const ur: Dict = {
   "ls.pc_advance": "ادوانکی پای",
   "ls.pc_credit": "کریدیت پای",
   "ls.print": "پرینت",
+  "ls.print_a4": "پرنٹ / PDF (A4)",
   "ls.qty": "مقدار",
   "ls.register": "ریگیستر",
   "ls.remaining_amount": "باقی رقم",
@@ -74737,7 +74780,9 @@ const ur: Dict = {
   "ls.step_booking": "بوکینگ",
   "ls.step_goods": "مال",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
+  "ls.step_n_of_4": "مرحلہ {n} از 4",
   "ls.step_reports": "ریپورتس",
+  "ls.step_bill_a4": "بل (A4)",
   "ls.tax_pct": "ٹیکس %",
   "ls.tax_q": "ٹیکس?",
   "ls.tax_type": "تاکس تیپی",
@@ -75637,6 +75682,7 @@ const ar: Dict = {
   "sbk.advance_pct_amount": "الدفعة المقدمة % / المبلغ",
   "sbk.advance_date": "تاريخ الدفعة المقدمة",
   "sbk.final_payment_date": "تاريخ الدفعة النهائية",
+  "sbk.credit_payment_date": "تاريخ سداد الآجل",
   "sbk.goods_summary": "ملخص البضائع",
   "sbk.total_quantity": "إجمالي الكمية",
   "sbk.total_net_weight": "إجمالي الوزن الصافي",
@@ -82016,10 +82062,13 @@ const ar: Dict = {
   "dtl.balance_summary": "دفتر الأستاذ / ملخص الرصيد",
   "ls.account_no": "رقم الحساب",
   "ls.add_goods": "إضافة بضاعة",
+  "ls.goods_details": "تفاصيل البضاعة",
   "ls.advance_pay_date": "تاريخ دفع الدفعة المقدمة",
   "ls.amounts_after_goods": "تُحسب المبالغ بعد إدخال البضائع.",
   "ls.auto_on_save": "تلقائي عند الحفظ",
   "ls.bill_report_hint": "تقرير فاتورة من سطر واحد إلزامي قبل الترحيل.",
+  "ls.a4_hint": "راجع فاتورة A4 واطبعها عند الحاجة ثم قم بالتحويل.",
+  "ls.write_reports_hint": "اكتب كل تقرير أو اختر نصاً محفوظاً. تقرير الفاتورة مطلوب قبل التحويل.",
   "ls.bill_report_ph": "اكتب تقرير الفاتورة…",
   "ls.booking_bill_info": "حجز المبيعات / معلومات الفاتورة",
   "ls.booking_remarks": "ملاحظات الحجز / الشروط",
@@ -82032,6 +82081,7 @@ const ar: Dict = {
   "ls.col_weight": "الإجمالي / الصافي",
   "ls.cost_paid_by": "تكلفة التسليم يدفعها",
   "ls.customer_account_dr": "حساب العميل (مدين)",
+  "ls.customer_signature": "توقيع العميل",
   "ls.customer_company_dr": "شركة العميل (مدين)",
   "ls.dt_pickup": "استلام العميل",
   "ls.dt_warehouse": "تحويل مستودع",
@@ -82051,6 +82101,7 @@ const ar: Dict = {
   "ls.phone_email": "الهاتف · البريد",
   "ls.post_disabled": "يُفعّل الترحيل عند اكتمال البضائع والحسابات وتقرير الفاتورة. (ترحيل الخادم لاحقًا.)",
   "ls.post_transfer": "ترحيل (مدين العميل / دائن المبيعات)",
+  "ls.transfer_post": "تحويل (مدين العميل / دائن المبيعات)",
   "ls.avail": "متاح",
   "ls.posted": "تم الترحيل",
   "ls.err_qty": "أدخل كمية أكبر من صفر.",
@@ -82116,6 +82167,7 @@ const ar: Dict = {
   "ls.role_country": "مدير الدولة",
   "ls.sales_account_cr": "حساب المبيعات (دائن)",
   "ls.sales_company_cr": "شركة المبيعات (دائن)",
+  "ls.purchased_stock_account": "حساب شراء مخزون هذا الفرع",
   "ls.save_draft": "حفظ المسودة",
   "ls.select_company": "اختر الشركة…",
   "ls.title": "المبيعات المحلية · أمر حجز المبيعات",
@@ -104578,7 +104630,10 @@ const ar: Dict = {
   "ls.advance_pct": "دفعة مقدمة %",
   "ls.back": "معک",
   "ls.bill_details": "بیلل دیتایلس",
+  "ls.sales_bill": "فاتورة المبيعات",
   "ls.bill_report": "فاتورة تقرير",
+  "ls.open_a4_bill": "فتح فاتورة A4",
+  "ls.write_reports": "تقارير الفاتورة",
   "ls.booking_date": "بوکینج داتی",
   "ls.booking_no": "بوکینج نو.",
   "ls.branch": "الفرع",
@@ -104618,6 +104673,8 @@ const ar: Dict = {
   "ls.hs_code": "ہس إلىدی",
   "ls.invoice_due": "المستحق التاريخ",
   "ls.lot": "لوت",
+  "ls.purchase_account": "حساب الشراء",
+  "ls.origin": "المنشأ",
   "ls.net_kg": "نیت (کج)",
   "ls.next": "نیکست",
   "ls.no": "نو",
@@ -104632,6 +104689,7 @@ const ar: Dict = {
   "ls.pc_advance": "ادوانکی معی",
   "ls.pc_credit": "کریدیت معی",
   "ls.print": "برینت",
+  "ls.print_a4": "طباعة / PDF (A4)",
   "ls.qty": "الكمية",
   "ls.register": "ریجیستر",
   "ls.remaining_amount": "المتبقي المبلغ",
@@ -104647,7 +104705,9 @@ const ar: Dict = {
   "ls.step_booking": "بوکینج",
   "ls.step_goods": "البضائع",
   "ls.step_n_of_3": "ستیب {n} وف 3",
+  "ls.step_n_of_4": "الخطوة {n} من 4",
   "ls.step_reports": "ریبورتس",
+  "ls.step_bill_a4": "الفاتورة (A4)",
   "ls.tax_pct": "الضريبة %",
   "ls.tax_q": "الضريبة?",
   "ls.tax_type": "تاکس تیبی",
@@ -105547,6 +105607,7 @@ const fa: Dict = {
   "sbk.advance_pct_amount": "پیش‌پرداخت % / مبلغ",
   "sbk.advance_date": "تاریخ پیش‌پرداخت",
   "sbk.final_payment_date": "تاریخ پرداخت نهایی",
+  "sbk.credit_payment_date": "تاریخ پرداخت اعتباری",
   "sbk.goods_summary": "خلاصه کالا",
   "sbk.total_quantity": "مقدار کل",
   "sbk.total_net_weight": "وزن خالص کل",
@@ -111849,10 +111910,13 @@ const fa: Dict = {
   "dtl.balance_summary": "دفتر کل / خلاصه مانده",
   "ls.account_no": "شماره حساب",
   "ls.add_goods": "افزودن کالا",
+  "ls.goods_details": "جزئیات کالا",
   "ls.advance_pay_date": "تاریخ پرداخت پیش‌پرداخت",
   "ls.amounts_after_goods": "مبالغ پس از وارد کردن کالاها محاسبه می‌شوند.",
   "ls.auto_on_save": "خودکار هنگام ذخیره",
   "ls.bill_report_hint": "یک گزارش صورتحساب یک‌خطی پیش از ثبت الزامی است.",
+  "ls.a4_hint": "صورت‌حساب A4 را بررسی کنید، در صورت نیاز چاپ کنید، سپس انتقال دهید.",
+  "ls.write_reports_hint": "هر گزارش را بنویسید یا متن ذخیره‌شده را انتخاب کنید. گزارش صورت‌حساب پیش از انتقال الزامی است.",
   "ls.bill_report_ph": "گزارش صورتحساب را بنویسید…",
   "ls.booking_bill_info": "ثبت فروش / اطلاعات صورتحساب",
   "ls.booking_remarks": "ملاحظات ثبت / شرایط",
@@ -111865,6 +111929,7 @@ const fa: Dict = {
   "ls.col_weight": "ناخالص / خالص",
   "ls.cost_paid_by": "هزینه تحویل بر عهده",
   "ls.customer_account_dr": "حساب مشتری (بدهکار)",
+  "ls.customer_signature": "امضای مشتری",
   "ls.customer_company_dr": "شرکت مشتری (بدهکار)",
   "ls.dt_pickup": "تحویل‌گیری مشتری",
   "ls.dt_warehouse": "انتقال انبار",
@@ -111884,6 +111949,7 @@ const fa: Dict = {
   "ls.phone_email": "تلفن · ایمیل",
   "ls.post_disabled": "ثبت پس از تکمیل کالاها، حساب‌ها و گزارش صورتحساب فعال می‌شود. (ثبت سرور بعداً.)",
   "ls.post_transfer": "ثبت (بدهکار مشتری / بستانکار فروش)",
+  "ls.transfer_post": "انتقال (بدهکار مشتری / بستانکار فروش)",
   "ls.avail": "موجود",
   "ls.posted": "ثبت‌شده",
   "ls.err_qty": "مقداری بیشتر از صفر وارد کنید.",
@@ -111949,6 +112015,7 @@ const fa: Dict = {
   "ls.role_country": "مدیر کشور",
   "ls.sales_account_cr": "حساب فروش (بستانکار)",
   "ls.sales_company_cr": "شرکت فروش (بستانکار)",
+  "ls.purchased_stock_account": "حساب خرید موجودی این شعبه",
   "ls.save_draft": "ذخیره پیش‌نویس",
   "ls.select_company": "انتخاب شرکت…",
   "ls.title": "فروش محلی · سفارش ثبت فروش",
@@ -134487,7 +134554,10 @@ const fa: Dict = {
   "ls.advance_pct": "پیش‌پرداخت %",
   "ls.back": "باک",
   "ls.bill_details": "بیلل دیتایلس",
+  "ls.sales_bill": "صورت‌حساب فروش",
   "ls.bill_report": "فاکتور گزارش",
+  "ls.open_a4_bill": "باز کردن صورت‌حساب A4",
+  "ls.write_reports": "گزارش‌های صورت‌حساب",
   "ls.booking_date": "بوکینگ داتی",
   "ls.booking_no": "بوکینگ نو.",
   "ls.branch": "شعبه",
@@ -134527,6 +134597,8 @@ const fa: Dict = {
   "ls.hs_code": "ہس بهدی",
   "ls.invoice_due": "معوق تاریخ",
   "ls.lot": "لوت",
+  "ls.purchase_account": "حساب خرید",
+  "ls.origin": "مبدأ",
   "ls.net_kg": "نیت (کگ)",
   "ls.next": "نیکست",
   "ls.no": "نو",
@@ -134541,6 +134613,7 @@ const fa: Dict = {
   "ls.pc_advance": "ادوانکی پای",
   "ls.pc_credit": "کریدیت پای",
   "ls.print": "پرینت",
+  "ls.print_a4": "چاپ / PDF (A4)",
   "ls.qty": "مقدار",
   "ls.register": "ریگیستر",
   "ls.remaining_amount": "باقی‌مانده مبلغ",
@@ -134556,7 +134629,9 @@ const fa: Dict = {
   "ls.step_booking": "بوکینگ",
   "ls.step_goods": "کالا",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
+  "ls.step_n_of_4": "مرحله {n} از 4",
   "ls.step_reports": "ریپورتس",
+  "ls.step_bill_a4": "صورت‌حساب (A4)",
   "ls.tax_pct": "مالیات %",
   "ls.tax_q": "مالیات?",
   "ls.tax_type": "تاکس تیپی",
@@ -135456,6 +135531,7 @@ const ps: Dict = {
   "sbk.advance_pct_amount": "مخکې تادیه % / اندازه",
   "sbk.advance_date": "د مخکې تادیې نېټه",
   "sbk.final_payment_date": "د وروستۍ تادیې نېټه",
+  "sbk.credit_payment_date": "د پور تادیې نېټه",
   "sbk.goods_summary": "د توکو لنډیز",
   "sbk.total_quantity": "ټول مقدار",
   "sbk.total_net_weight": "ټول خالص وزن",
@@ -141720,10 +141796,13 @@ const ps: Dict = {
   "dtl.balance_summary": "لېجر / د بیلانس لنډیز",
   "ls.account_no": "د حساب شمېره",
   "ls.add_goods": "توکي اضافه کړئ",
+  "ls.goods_details": "د مالونو جزئیات",
   "ls.advance_pay_date": "د پیش‌پرداخت نېټه",
   "ls.amounts_after_goods": "مبالغ د توکو له ننوتلو وروسته محاسبه کیږي.",
   "ls.auto_on_save": "د ساتلو پر مهال اتوماتیک",
   "ls.bill_report_hint": "د پوسټ کولو دمخه یو-کرښه بیل راپور لازمي دی.",
+  "ls.a4_hint": "A4 بل وګورئ، که اړتیا وي چاپ یې کړئ، بیا یې ولېږدئ.",
+  "ls.write_reports_hint": "هر راپور ولیکئ یا خوندي متن وټاکئ. له لېږد مخکې د بل راپور اړین دی.",
   "ls.bill_report_ph": "د بیل راپور ولیکئ…",
   "ls.booking_bill_info": "د پلور بکنګ / د بیل معلومات",
   "ls.booking_remarks": "د بکنګ یادښتونه / شرایط",
@@ -141736,6 +141815,7 @@ const ps: Dict = {
   "ls.col_weight": "ناخالص / خالص",
   "ls.cost_paid_by": "د لېږد لګښت چا ورکړ",
   "ls.customer_account_dr": "د پیرودونکي حساب (Dr)",
+  "ls.customer_signature": "د پېرودونکي لاسلیک",
   "ls.customer_company_dr": "د پیرودونکي شرکت (Dr)",
   "ls.dt_pickup": "د پیرودونکي اخیستنه",
   "ls.dt_warehouse": "د ګدام لېږد",
@@ -141755,6 +141835,7 @@ const ps: Dict = {
   "ls.phone_email": "تلیفون · بریښنالیک",
   "ls.post_disabled": "پوسټ کول هغه وخت فعالیږي چې توکي، حسابونه او د بیل راپور بشپړ شي. (د سرور پوسټ وروسته.)",
   "ls.post_transfer": "پوسټ (Dr پیرودونکی / Cr پلور)",
+  "ls.transfer_post": "لېږد (Dr پېرودونکی / Cr پلور)",
   "ls.avail": "شته",
   "ls.posted": "پوسټ شوی",
   "ls.err_qty": "له صفر څخه ډیر مقدار دننه کړئ.",
@@ -141820,6 +141901,7 @@ const ps: Dict = {
   "ls.role_country": "د هېواد مدیر",
   "ls.sales_account_cr": "د پلور حساب (Cr)",
   "ls.sales_company_cr": "د پلور شرکت (Cr)",
+  "ls.purchased_stock_account": "د دې څانګې د ګدام د پېرلو حساب",
   "ls.save_draft": "مسوده خوندي کړئ",
   "ls.select_company": "شرکت وټاکئ…",
   "ls.title": "محلي پلور · د پلور بکنګ امر",
@@ -164401,7 +164483,10 @@ const ps: Dict = {
   "ls.advance_pct": "وړاندې تادیه %",
   "ls.back": "سرهک",
   "ls.bill_details": "بیلل دیتایلس",
+  "ls.sales_bill": "د پلور بل",
   "ls.bill_report": "انوایس راپور",
+  "ls.open_a4_bill": "A4 بل پرانیزئ",
+  "ls.write_reports": "د بل راپورونه",
   "ls.booking_date": "بوکینگ داتی",
   "ls.booking_no": "بوکینگ نو.",
   "ls.branch": "څانګه",
@@ -164441,6 +164526,8 @@ const ps: Dict = {
   "ls.hs_code": "ہس تهدی",
   "ls.invoice_due": "پاتې نېټه",
   "ls.lot": "لوت",
+  "ls.purchase_account": "د پېرلو حساب",
+  "ls.origin": "اصلي هېواد",
   "ls.net_kg": "نیت (کگ)",
   "ls.next": "نیکست",
   "ls.no": "نو",
@@ -164455,6 +164542,7 @@ const ps: Dict = {
   "ls.pc_advance": "ادوانکی پای",
   "ls.pc_credit": "کریدیت پای",
   "ls.print": "پرینت",
+  "ls.print_a4": "چاپ / PDF (A4)",
   "ls.qty": "مقدار",
   "ls.register": "ریگیستر",
   "ls.remaining_amount": "پاتې مقدار",
@@ -164470,7 +164558,9 @@ const ps: Dict = {
   "ls.step_booking": "بوکینگ",
   "ls.step_goods": "توکي",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
+  "ls.step_n_of_4": "{n} ګام له 4 څخه",
   "ls.step_reports": "ریپورتس",
+  "ls.step_bill_a4": "بل (A4)",
   "ls.tax_pct": "مالیه %",
   "ls.tax_q": "مالیه?",
   "ls.tax_type": "تاکس تیپی",
