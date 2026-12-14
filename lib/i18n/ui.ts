@@ -4095,6 +4095,7 @@ export type UiKey =
   | "ebl.kind"
   | "ebl.kind_customs"
   | "ebl.kind_clearing_agent"
+  | "ebl.kind_again"
   | "ebl.kind_truck"
   | "ebl.kind_shipping_line"
   | "ebl.kind_other"
@@ -9439,6 +9440,8 @@ export type UiKey =
   | "bexp.col_currency"
   | "bexp.col_original_amount"
   | "bexp.col_expense_total"
+  | "bexp.col_expenses"
+  | "bexp.expenses_n"
   | "bexp.col_final_total"
   | "bexp.dd_unposted_total"
   | "bexp.dd_final_total"
@@ -29466,6 +29469,8 @@ const en: Dict = {
   "bexp.col_currency": "Currency",
   "bexp.col_original_amount": "Original Bill Amount",
   "bexp.col_expense_total": "Expense Total",
+  "bexp.col_expenses": "Expenses",
+  "bexp.expenses_n": "Expenses",
   "bexp.col_final_total": "Final Total",
   "bexp.dd_unposted_total": "Expenses not yet posted",
   "bexp.dd_final_total": "Final Total (Bill + all expenses)",
@@ -34650,6 +34655,7 @@ const en: Dict = {
   "ebl.kind": "Expense for",
   "ebl.kind_customs": "Customs",
   "ebl.kind_clearing_agent": "Clearing Agent",
+  "ebl.kind_again": "This bill type is already added. Add another one?",
   "ebl.kind_truck": "Truck",
   "ebl.kind_shipping_line": "Shipping Line",
   "ebl.kind_other": "Other",
@@ -59371,6 +59377,8 @@ const ur: Dict = {
   "bexp.col_currency": "کرنسی",
   "bexp.col_original_amount": "اصل بل رقم",
   "bexp.col_expense_total": "اخراجات کل",
+  "bexp.col_expenses": "اخراجات",
+  "bexp.expenses_n": "اخراجات",
   "bexp.col_final_total": "حتمی ٹوٹل",
   "bexp.dd_unposted_total": "ابھی پوسٹ نہ ہوئے اخراجات",
   "bexp.dd_final_total": "حتمی ٹوٹل (بل + تمام اخراجات)",
@@ -64234,6 +64242,7 @@ const ur: Dict = {
   "ebl.kind": "خرچہ کس کا",
   "ebl.kind_customs": "کسٹم",
   "ebl.kind_clearing_agent": "کلیئرنگ ایجنٹ",
+  "ebl.kind_again": "یہ بل کی قسم پہلے سے شامل ہے۔ کیا ایک اور بنانا ہے؟",
   "ebl.kind_truck": "ٹرک",
   "ebl.kind_shipping_line": "شپنگ لائن",
   "ebl.kind_other": "دیگر",
@@ -89348,6 +89357,8 @@ const ar: Dict = {
   "bexp.col_currency": "العملة",
   "bexp.col_original_amount": "مبلغ الفاتورة الأصلي",
   "bexp.col_expense_total": "إجمالي المصروفات",
+  "bexp.col_expenses": "المصروفات",
+  "bexp.expenses_n": "المصروفات",
   "bexp.col_final_total": "الإجمالي النهائي",
   "bexp.dd_unposted_total": "مصروفات لم تُرحَّل بعد",
   "bexp.dd_final_total": "الإجمالي النهائي (الفاتورة + كل المصروفات)",
@@ -94211,6 +94222,7 @@ const ar: Dict = {
   "ebl.kind": "المصروف لـ",
   "ebl.kind_customs": "الجمارك",
   "ebl.kind_clearing_agent": "المخلّص الجمركي",
+  "ebl.kind_again": "تمت إضافة هذا النوع من الفواتير مسبقاً. هل تريد إضافة فاتورة أخرى؟",
   "ebl.kind_truck": "الشاحنة",
   "ebl.kind_shipping_line": "خط الشحن",
   "ebl.kind_other": "أخرى",
@@ -119375,6 +119387,8 @@ const fa: Dict = {
   "bexp.col_currency": "ارز",
   "bexp.col_original_amount": "مبلغ صورتحساب اصلی",
   "bexp.col_expense_total": "مجموع هزینه",
+  "bexp.col_expenses": "هزینه‌ها",
+  "bexp.expenses_n": "هزینه‌ها",
   "bexp.col_final_total": "مجموع نهایی",
   "bexp.dd_unposted_total": "هزینه‌های هنوز ثبت‌نشده",
   "bexp.dd_final_total": "مجموع نهایی (صورتحساب + همه هزینه‌ها)",
@@ -124238,6 +124252,7 @@ const fa: Dict = {
   "ebl.kind": "هزینه برای",
   "ebl.kind_customs": "گمرک",
   "ebl.kind_clearing_agent": "ترخیص‌کار",
+  "ebl.kind_again": "این نوع صورت‌حساب قبلاً افزوده شده است. یکی دیگر اضافه شود؟",
   "ebl.kind_truck": "کامیون",
   "ebl.kind_shipping_line": "خط کشتیرانی",
   "ebl.kind_other": "سایر",
@@ -149400,6 +149415,8 @@ const ps: Dict = {
   "bexp.col_currency": "اسعارو",
   "bexp.col_original_amount": "د اصلي بیل اندازه",
   "bexp.col_expense_total": "د لګښت ټول",
+  "bexp.col_expenses": "لګښتونه",
+  "bexp.expenses_n": "لګښتونه",
   "bexp.col_final_total": "وروستی ټول",
   "bexp.dd_unposted_total": "هغه لګښتونه چې لا نه دي ثبت شوي",
   "bexp.dd_final_total": "وروستی ټول (بل + ټول لګښتونه)",
@@ -154261,6 +154278,7 @@ const ps: Dict = {
   "ebl.kind": "لګښت د",
   "ebl.kind_customs": "کسټم",
   "ebl.kind_clearing_agent": "کلیرنګ اجنټ",
+  "ebl.kind_again": "دا ډول بل دمخه اضافه شوی. بل یو اضافه کړو؟",
   "ebl.kind_truck": "ټرک",
   "ebl.kind_shipping_line": "شپینګ لاین",
   "ebl.kind_other": "نور",

@@ -56,6 +56,8 @@ type BillRow = {
   originalBillAmount: number;
   expenseTotal: number;
   expenseCount: number;
+  /** each linked expense bill (Clearing Agent / Truck / Customs / …) shown under the "Expenses" column */
+  linkedBills?: Array<{ id: string; serialNo: string; kind: string | null }>;
   eligibility: "active" | "withdrawn";
   status: "open" | "in_progress" | "closed";
 };
@@ -127,6 +129,17 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [openFocusForm, setOpenFocusForm] = useState(false);
+  // which linked expense bill to open inside the detail modal (clicked in the Expenses column, or from a deep link)
+  const [openLinkedId, setOpenLinkedId] = useState<string | null>(null);
+  // Deep link from the P/S General Transfer Journal: ?open=<bill_expenses id>[&linked=<expense bill id>] opens that bill (owner 14-Dec-2026).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const p = new URLSearchParams(window.location.search);
+    const o = p.get("open");
+    if (o && /^[0-9a-f-]{36}$/i.test(o)) { setOpenId(o); setOpenFocusForm(false); }
+    const l = p.get("linked");
+    if (l && /^[0-9a-f-]{36}$/i.test(l)) setOpenLinkedId(l);
+  }, []);
 
   const [portalNode, setPortalNode] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -755,7 +768,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_branch", "Branch")}</Th>
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_party", "Party / Account")}</Th>
                     <Th className="px-4 py-3 text-right font-semibold">{s.t("col_original_amount", "Original Bill Amount")}</Th>
-                    <Th className="px-4 py-3 text-right font-black bg-slate-100 text-slate-800 dark:bg-slate-800">{s.t("col_expense_total", "Expense Total")}</Th>
+                    <Th className="px-4 py-3 text-right font-black bg-slate-100 text-slate-800 dark:bg-slate-800">{s.t("col_expenses", "Expenses")}</Th>
                     <Th className="px-4 py-3 text-right font-black">{s.t("col_final_total", "Final Total")}</Th>
                     <Th className="px-4 py-3 text-center font-semibold">{s.t("col_status", "Status")}</Th>
                     <Th className="px-4 py-3 text-center font-semibold w-24">{s.t("col_actions", "Actions")}</Th>
@@ -787,8 +800,9 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                         moduleLabel={moduleLabel}
                         statusLabel={statusLabel}
                         onViewReport={(expenseBillId) => { setReportExpenseId(typeof expenseBillId === "string" ? expenseBillId : null); setReportBillId(r.id); }}
-                        onView={() => { setOpenId(r.id); setOpenFocusForm(false); }}
-                        onAdd={() => { setOpenId(r.id); setOpenFocusForm(true); }}
+                        onView={() => { setOpenLinkedId(null); setOpenId(r.id); setOpenFocusForm(false); }}
+                        onAdd={() => { setOpenLinkedId(null); setOpenId(r.id); setOpenFocusForm(true); }}
+                        onOpenLinked={(linkedId) => { setOpenLinkedId(linkedId); setOpenId(r.id); setOpenFocusForm(false); }}
                       />
                     ))
                   )}
@@ -815,7 +829,8 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           id={openId}
           s={s}
           focusForm={openFocusForm}
-          onClose={() => setOpenId(null)}
+          openLinkedId={openLinkedId}
+          onClose={() => { setOpenId(null); setOpenLinkedId(null); }}
           onChanged={load}
         />
       )}
@@ -867,7 +882,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
 
 /* ── Register row: matches the ExpensesBillRow pattern (Eye + MoreHorizontal menu) ── */
 function BillExpenseRow({
-  r, s, moduleLabel, statusLabel, onViewReport, onView, onAdd
+  r, s, moduleLabel, statusLabel, onViewReport, onView, onAdd, onOpenLinked
 }: {
   r: BillRow;
   s: ReturnType<typeof useErpScreen>;
@@ -876,8 +891,10 @@ function BillExpenseRow({
   onViewReport: (expenseBillId?: unknown) => void;
   onView: () => void;
   onAdd: () => void;
+  onOpenLinked: (linkedBillId: string) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const kindLabel = (k: string | null) => uiT(s.lang as SupportedLanguage, `ebl.kind_${k || "other"}` as never, (k || "other").replace(/_/g, " "));
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setMenuOpen(false); };
@@ -910,6 +927,19 @@ function BillExpenseRow({
         )}
       </td>
       <td className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
+        {(r.linkedBills ?? []).length > 0 && (
+          <div className="mb-1 flex flex-col items-end gap-1 font-sans" data-testid="row-linked-bills">
+            {(r.linkedBills ?? []).map((b, i) => (
+              <button key={b.id} type="button" onClick={() => onOpenLinked(b.id)}
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
+                <span>{s.t("expenses_n", "Expenses")} {i + 1}</span>
+                <span aria-hidden="true">·</span>
+                <span>{kindLabel(b.kind)}</span>
+                <span className="font-mono text-[10.5px] text-indigo-600 dark:text-indigo-300" dir="ltr">{b.serialNo}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {money(r.expenseTotal)}
         {r.expenseCount > 0 && <LinkedExpensePeek billId={r.id} count={r.expenseCount} s={s} onOpen={onViewReport} />}
       </td>
@@ -984,11 +1014,13 @@ function BillExpenseRow({
 
 /* ── Detail modal: Original Bill card + Additional Expenses table + Add form ── */
 function BillExpenseDetailModal({
-  id, s, focusForm, onClose, onChanged
+  id, s, focusForm, openLinkedId = null, onClose, onChanged
 }: {
   id: string;
   s: ReturnType<typeof useErpScreen>;
   focusForm: boolean;
+  /** a linked expense bill to open straight away (clicked in the Expenses column / deep link) */
+  openLinkedId?: string | null;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -1148,6 +1180,18 @@ function BillExpenseDetailModal({
     const bill = (j?.bills ?? []).find((x: any) => x.id === id);
     if (bill) { setEditBill(bill); setLinkedKind((bill.expense_kind as ExpenseKind) || "other"); }
   }
+  // Open the clicked linked bill once the register row has loaded (owner 14-Dec-2026).
+  const openedLinkedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openLinkedId || !be || openedLinkedRef.current === openLinkedId) return;
+    const target = linkedBills.find((b) => b.id === openLinkedId);
+    if (!target) return;
+    openedLinkedRef.current = openLinkedId;
+    // a posted (transferred) bill opens as its document; an open one opens in its form
+    void (target.transferred ? openLinkedBill(openLinkedId) : editLinked(openLinkedId));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openLinkedId, be?.id, linkedBills.length]);
+
   async function openLinkedBill(id: string) {
     if (!be) return;
     const res = await fetch(`/api/erp/expenses?billExpenseId=${encodeURIComponent(be.id)}`);
@@ -1461,10 +1505,14 @@ function BillExpenseDetailModal({
                 <SimpleModal onClose={() => setChooserOpen(false)} title={lt("ebl.choose_kind", "What is this expense for?")} className="max-w-[420px] w-[92vw]">
                   <div dir={s.dir} className="space-y-3 p-4">
                     <select data-testid="expense-kind-select" value={pickKind} onChange={(e) => setPickKind(e.target.value as ExpenseKind)} className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
-                      {EXPENSE_KINDS.map((k) => <option key={k} value={k}>{lt(`ebl.kind_${k}`, k)}</option>)}
+                      {EXPENSE_KINDS.map((k) => { const n = linkedBills.filter((b) => b.kind === k).length; return <option key={k} value={k}>{n ? `✓ ${lt(`ebl.kind_${k}`, k)} (${n})` : lt(`ebl.kind_${k}`, k)}</option>; })}
                     </select>
                     <div className="flex justify-end">
-                      <Button data-testid="expense-kind-continue" onClick={() => { setChooserOpen(false); setLinkedKind(pickKind); }} className="font-bold">{lt("ebl.continue", "Continue")}</Button>
+                      <Button data-testid="expense-kind-continue" onClick={() => {
+                        // A type already made (e.g. from the P/S Journal transfer form) asks first — "No" keeps the existing bill (owner 14-Dec-2026).
+                        if (linkedBills.some((b) => b.kind === pickKind) && !window.confirm(lt("ebl.kind_again", "This bill type is already added. Add another one?"))) { setChooserOpen(false); return; }
+                        setChooserOpen(false); setLinkedKind(pickKind);
+                      }} className="font-bold">{lt("ebl.continue", "Continue")}</Button>
                     </div>
                   </div>
                 </SimpleModal>
