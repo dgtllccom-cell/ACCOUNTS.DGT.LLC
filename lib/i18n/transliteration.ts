@@ -70,6 +70,36 @@ const LANG_OVERRIDES: Partial<Record<SupportedLanguage, Record<string, string>>>
 };
 
 const AUTHENTIC_NAMES_DICT: Record<string, Record<string, string>> = {
+  // Goods (dry fruit and commodities): whole names, so they never fall back to letter-by-letter spelling
+  "walnut kernel": { ur: "اخروٹ گری", ar: "لب الجوز", fa: "مغز گردو", ps: "د غوزو مغز" },
+  "walnut in shell": { ur: "ثابت اخروٹ", ar: "جوز بقشره", fa: "گردو با پوست", ps: "د پوټکي سره غوز" },
+  "walnuts": { ur: "اخروٹ", ar: "جوز", fa: "گردو", ps: "غوز" },
+  "cashew": { ur: "کاجو", ar: "كاجو", fa: "بادام هندی", ps: "کاجو" },
+  "cashew kernel": { ur: "کاجو گری", ar: "لب الكاجو", fa: "مغز بادام هندی", ps: "د کاجو مغز" },
+  "pistachio": { ur: "پستہ", ar: "فستق", fa: "پسته", ps: "پسته" },
+  "pistachio kernel": { ur: "پستہ گری", ar: "لب الفستق", fa: "مغز پسته", ps: "د پستې مغز" },
+  "pistachio in shell": { ur: "ثابت پستہ", ar: "فستق بقشره", fa: "پسته با پوست", ps: "د پوټکي سره پسته" },
+  "almond kernel": { ur: "بادام گری", ar: "لب اللوز", fa: "مغز بادام", ps: "د بادامو مغز" },
+  "almond in shell": { ur: "ثابت بادام", ar: "لوز بقشره", fa: "بادام با پوست", ps: "د پوټکي سره بادام" },
+  "black matpe": { ur: "ماش (کالی دال)", ar: "ماش أسود", fa: "ماش سیاه", ps: "تور ماش" },
+  "raisin": { ur: "کشمش", ar: "زبيب", fa: "کشمش", ps: "ممیز" },
+  "raisins": { ur: "کشمش", ar: "زبيب", fa: "کشمش", ps: "ممیز" },
+  "dates": { ur: "کھجور", ar: "تمر", fa: "خرما", ps: "خرما" },
+  "dried fig": { ur: "خشک انجیر", ar: "تين مجفف", fa: "انجیر خشک", ps: "وچ انځر" },
+  "fig": { ur: "انجیر", ar: "تين", fa: "انجیر", ps: "انځر" },
+  "apricot": { ur: "خوبانی", ar: "مشمش", fa: "زردآلو", ps: "زردالو" },
+  "dried apricot": { ur: "خشک خوبانی", ar: "مشمش مجفف", fa: "برگه زردآلو", ps: "وچ زردالو" },
+  "pine nut": { ur: "چلغوزہ", ar: "صنوبر", fa: "چلغوزه", ps: "جلغوزي" },
+  "pine nuts": { ur: "چلغوزہ", ar: "صنوبر", fa: "چلغوزه", ps: "جلغوزي" },
+  "peanut": { ur: "مونگ پھلی", ar: "فول سوداني", fa: "بادام زمینی", ps: "ممپلي" },
+  "peanuts": { ur: "مونگ پھلی", ar: "فول سوداني", fa: "بادام زمینی", ps: "ممپلي" },
+  "chickpeas": { ur: "چنا", ar: "حمص", fa: "نخود", ps: "نخود" },
+  "lentils": { ur: "دال", ar: "عدس", fa: "عدس", ps: "دال" },
+  "rice": { ur: "چاول", ar: "أرز", fa: "برنج", ps: "وریجې" },
+  "wheat": { ur: "گندم", ar: "قمح", fa: "گندم", ps: "غنم" },
+  "sugar": { ur: "چینی", ar: "سكر", fa: "شکر", ps: "بوره" },
+  "cumin": { ur: "زیرہ", ar: "كمون", fa: "زیره", ps: "زیره" },
+  "saffron": { ur: "زعفران", ar: "زعفران", fa: "زعفران", ps: "زعفران" },
   // Islamic & Regional Names (Compounds, Singles, and Variants)
   "sun": { ur: "سن", ar: "صن", fa: "سان", ps: "سن" },
   "foods": { ur: "فوڈز", ar: "فودز", fa: "فودز", ps: "فوډز" },
@@ -626,6 +656,12 @@ export function autoLocalizeName(val: string | null | undefined, lang: string = 
 export function localizeName(val: string | null | undefined, lang: string = "en"): string {
   if (!val) return "";
   return autoLocalizeName(val, lang).text;
+}
+
+/** Goods on a bill, in the viewer's language: "Walnut Kernel + Black Matpe" and "A · B" are translated name by name. */
+export function localizeGoods(val: string | null | undefined, lang: string = "en"): string {
+  if (!val) return "";
+  return val.split(/(\s*[+·,]\s*)/).map((part, i) => (i % 2 ? part : localizeName(part, lang))).join("");
 }
 
 /** Localize or transliterate any business/entity term dynamically into the target language. Not for names — use localizeName. */

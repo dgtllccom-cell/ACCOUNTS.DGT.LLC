@@ -1,5 +1,6 @@
 "use client";
 
+import { localizeGoods } from "@/lib/i18n/transliteration";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -396,7 +397,7 @@ export default function WarehouseAccountRegisterPage() {
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-slate-500">{s.t("lbl_goods_names", "Goods names")}</dt>
-              <dd className="font-bold text-end">{uniqueGoodsNames.join(" · ") || "—"}</dd>
+              <dd className="font-bold text-end">{localizeGoods(uniqueGoodsNames.join(" · "), s.lang) || "—"}</dd>
             </div>
           </dl>
         </section>
