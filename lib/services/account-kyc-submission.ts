@@ -145,3 +145,47 @@ export async function saveKycSection(tx: any, token: string, section: KycSection
     submitted_sections = ${tx.json(submitted)}, updated_at = now() where token = ${token}`;
   return { recordId };
 }
+
+/**
+ * The customer fills the system's full Customer form. It opens through a one-time
+ * customer link of its own, made on demand with the account's country and branch.
+ * Returns that link's token.
+ */
+export async function customerFormToken(tx: any, token: string): Promise<string> {
+  const [link] = await tx`select * from public.external_form_links where token = ${token} and form_type = 'account_kyc' for update`;
+  if (!link?.account_id) throw new Error("KYC link not found");
+  const submissions = (link.submission_data ?? {}) as Record<string, any>;
+  const previous: string | undefined = submissions.customerFormToken;
+  if (previous) {
+    const [child] = await tx`select token, status from public.external_form_links where token = ${previous}`;
+    if (child && (child.status === "active" || child.status === "used")) return child.token;
+  }
+  const [account] = await tx`select country_id, country_branch_id, city_branch_id, address_country_id
+    from public.enterprise_accounts where id = ${link.account_id} and deleted_at is null`;
+  if (!account) throw new Error("Account not found");
+  const [child] = await tx`insert into public.external_form_links
+    (form_type, status, created_by, created_by_name, country_id, country_branch_id, city_branch_id, expires_at, notes)
+    values ('customer', 'active', ${link.created_by}, ${link.created_by_name}, ${account.country_id ?? account.address_country_id},
+      ${account.country_branch_id}, ${account.city_branch_id}, ${link.expires_at}, ${"Account customer form"})
+    returning token`;
+  await tx`update public.external_form_links set submission_data = ${tx.json({ ...submissions, customerFormToken: child.token })}, updated_at = now() where token = ${token}`;
+  return child.token;
+}
+
+/** Ties the customer made by that form to the account and marks the section done. Safe to run again. */
+export async function attachSubmittedCustomer(tx: any, token: string): Promise<string | null> {
+  const [link] = await tx`select * from public.external_form_links where token = ${token} and form_type = 'account_kyc' for update`;
+  const childToken: string | undefined = link?.submission_data?.customerFormToken;
+  if (!link?.account_id || !childToken) return null;
+  const [child] = await tx`select status, submitted_record_id from public.external_form_links where token = ${childToken}`;
+  if (child?.status !== "used" || !child.submitted_record_id) return null;
+  const customerId: string = child.submitted_record_id;
+  await tx`update public.enterprise_accounts set customer_id = coalesce(customer_id, ${customerId}), updated_at = now() where id = ${link.account_id}`;
+  const [owner] = await tx`select 1 as x from public.account_customer_owners where account_id = ${link.account_id} and customer_id = ${customerId}`;
+  if (!owner) await tx`insert into public.account_customer_owners (account_id, customer_id) values (${link.account_id}, ${customerId})`;
+  if (!link.submitted_sections?.customer) {
+    const submitted = { ...(link.submitted_sections ?? {}), customer: new Date().toISOString() };
+    await tx`update public.external_form_links set submitted_sections = ${tx.json(submitted)}, updated_at = now() where token = ${token}`;
+  }
+  return customerId;
+}

@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { withLocalPg } from "@/lib/db/local-postgres";
-import { KYC_SECTIONS, KycInputError, cleanKycData, saveKycSection, type KycSection } from "@/lib/services/account-kyc-submission";
+import { KYC_SECTIONS, KycInputError, cleanKycData, saveKycSection, attachSubmittedCustomer, customerFormToken, type KycSection } from "@/lib/services/account-kyc-submission";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +67,7 @@ export async function GET(
 
     const account = await withLocalPg(async (sql) => {
       const rows = await sql<any[]>`
-        select ea.id, ea.code, ea.name, ea.category, ea.currency
+        select ea.id, ea.code, ea.name, ea.category, ea.currency, ea.customer_id
         from enterprise_accounts ea
         where ea.id = ${link.account_id}::uuid
           and ea.deleted_at is null
@@ -78,11 +78,15 @@ export async function GET(
 
     if (!account) return err("Account not found", 404);
 
+    // the customer may just have come back from the full Customer form
+    const attached = await withLocalPg(async (sql) => sql.begin((tx: any) => attachSubmittedCustomer(tx, token)));
+    const fresh = attached ? await resolveKycLink(token) : link;
+
     return ok({
       token: link.token,
       status: link.status,
-      kycSections: link.kyc_sections ?? ["company", "bank", "customer", "warehouse", "contract"],
-      submittedSections: link.submitted_sections ?? {},
+      kycSections: link.kyc_sections ?? ["customer", "bank", "company", "warehouse"],
+      submittedSections: fresh?.submitted_sections ?? {},
       account: {
         id: account.id,
         accountNumber: account.code,
@@ -90,6 +94,8 @@ export async function GET(
         category: account.category,
         currency: account.currency,
         name: account.name,
+        // without a customer on the account, the full Customer form is offered
+        hasCustomer: Boolean(account.customer_id) && !link.submission_data?.customerFormToken,
       },
       createdByName: link.created_by_name ?? null,
       expiresAt: link.expires_at ?? null,
@@ -119,6 +125,12 @@ export async function POST(
 
     const body = await request.json().catch(() => null);
     if (!body) return err("Invalid request body", 400);
+
+    if (body.action === "customer_form") {
+      const child = await withLocalPg(async (sql) => sql.begin((tx: any) => customerFormToken(tx, token)));
+      if (!child) return err("Saving is not available right now", 503);
+      return ok({ url: `/ext/form/${child}?back=/ext/kyc/${token}` }, 200);
+    }
 
     const section = body.section as KycSection;
     if (!KYC_SECTIONS.includes(section)) return err("Invalid section", 400);

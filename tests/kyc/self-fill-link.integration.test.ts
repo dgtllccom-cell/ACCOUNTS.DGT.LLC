@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { KycInputError, cleanKycData, saveKycSection } from "@/lib/services/account-kyc-submission";
+import { KycInputError, attachSubmittedCustomer, cleanKycData, customerFormToken, saveKycSection } from "@/lib/services/account-kyc-submission";
 
 /** Just enough of postgres.js for the queries this service writes. */
 function postgresLike(db: PGlite) {
@@ -40,7 +40,9 @@ beforeAll(async () => {
   db = new PGlite();
   const uuid = "uuid primary key default gen_random_uuid()";
   await db.exec(`
-    create table external_form_links (id ${uuid}, token text unique, form_type text, updated_at timestamptz);
+    create table external_form_links (id ${uuid}, token text unique not null default replace(gen_random_uuid()::text, '-', ''), form_type text,
+      status text default 'active', created_by uuid, created_by_name text, country_id uuid, country_branch_id uuid, city_branch_id uuid,
+      expires_at timestamptz, submitted_record_id uuid, notes text, updated_at timestamptz);
     create table enterprise_accounts (id ${uuid}, country_id uuid, country_branch_id uuid, city_branch_id uuid, address_country_id uuid,
       currency text, company_id uuid, bank_id uuid, customer_id uuid, linked_companies jsonb default '[]', linked_banks jsonb default '[]',
       deleted_at timestamptz, updated_at timestamptz);
@@ -99,6 +101,24 @@ describe("account KYC self-fill link", () => {
       .toEqual({ name: "Existing Co", address: "Old address", business_type: "Trading" });
     expect((await db.query("select customer_name, mobile, email from customers where id = $1", [id(60)])).rows[0])
       .toEqual({ customer_name: "Existing Person", mobile: "111", email: "a@b.co" });
+  });
+
+  it("opens one customer form per link and ties the submitted customer to the account", async () => {
+    await db.exec(`insert into enterprise_accounts (id, country_id, country_branch_id, currency) values ('${id(3)}', '${id(9)}', '${id(8)}', 'AED');
+      insert into external_form_links (token, form_type, account_id) values ('form', 'account_kyc', '${id(3)}')`);
+    const child = await customerFormToken(tx, "form");
+    expect(await customerFormToken(tx, "form")).toBe(child);
+    expect((await db.query("select form_type, status, country_id, country_branch_id from external_form_links where token = $1", [child])).rows[0])
+      .toEqual({ form_type: "customer", status: "active", country_id: id(9), country_branch_id: id(8) });
+    expect(await attachSubmittedCustomer(tx, "form")).toBeNull();
+
+    await db.query("update external_form_links set status = 'used', submitted_record_id = $1 where token = $2", [id(70), child]);
+    await attachSubmittedCustomer(tx, "form");
+    await attachSubmittedCustomer(tx, "form");
+    expect((await account(3)).customer_id).toBe(id(70));
+    expect(Number(((await db.query("select count(*) n from account_customer_owners where account_id = $1", [id(3)])).rows[0] as any).n)).toBe(1);
+    const link = (await db.query("select submitted_sections from external_form_links where token = 'form'")).rows[0] as any;
+    expect(Object.keys(link.submitted_sections)).toEqual(["customer"]);
   });
 
   it("refuses a bank without the fields a bank record needs", () => {
