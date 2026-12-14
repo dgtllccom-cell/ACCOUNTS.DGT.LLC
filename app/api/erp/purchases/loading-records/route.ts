@@ -512,7 +512,7 @@ export async function POST(request: NextRequest) {
     // The server re-validates it with the shared model and stores only the sanitised copy — it never trusts the client's blob.
     const sanitizedDestination = body.destination !== undefined ? parseDestination(body.destination) : null;
     if (body.destination !== undefined) {
-      const destCheck = validateDestination(sanitizedDestination, { truckNo: body.vehicleNo ?? undefined, exportOptional: true });
+      const destCheck = validateDestination(sanitizedDestination, { truckNo: body.vehicleNo ?? undefined, exportOptional: true, warehouseMobileOptional: true });
       if (!destCheck.ok) {
         throw new ApiClientError(`Invalid loading destination details (${Object.keys(destCheck.errors).join(", ")}).`, {
           status: 400, code: "INVALID_DESTINATION", details: { errors: destCheck.errors }

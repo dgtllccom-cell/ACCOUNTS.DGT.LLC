@@ -87,10 +87,11 @@ describe("POST local-purchase destination-stage (loading) with the New Loading E
   });
 
   it("refuses an incomplete destination with a readable 422 and writes nothing", async () => {
-    const res = await send({ ...entry, destination: { kind: "warehouse", warehouse: { name: "Al Ras Warehouse" } } });
+    // purchase loading: a warehouse needs only its name (account) — the mobile is optional now
+    const res = await send({ ...entry, destination: { kind: "warehouse", warehouse: {} } });
     expect(res.error).toBeInstanceOf(ApiClientError);
-    expect(res.error).toMatchObject({ status: 422, code: "INVALID_DESTINATION", message: "Loading destination is incomplete or invalid: warehouse mobile is required." });
-    expect(res.error.details).toHaveProperty(["warehouse.mobile"]);
+    expect(res.error).toMatchObject({ status: 422, code: "INVALID_DESTINATION", message: "Loading destination is incomplete or invalid: warehouse name is required." });
+    expect(res.error.details).toHaveProperty(["warehouse.name"]);
     expect(savedDetails()).toBeNull();
   });
 
