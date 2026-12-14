@@ -15546,6 +15546,8 @@ export type UiKey =
   | "sreg.no_records_yet"
   | "sreg.no_sales_booking"
   | "sreg.open_edit"
+  | "sreg.edit_locked"
+  | "sreg.edit"
   | "sreg.pending_awaiting_transfer"
   | "sreg.print_full_page"
   | "sreg.sales_booking_list"
@@ -30672,6 +30674,8 @@ const en: Dict = {
   "sreg.no_records_yet": "No records yet",
   "sreg.no_sales_booking": "No sales booking bills found yet.",
   "sreg.open_edit": "Open / Edit",
+  "sreg.edit_locked": "Transferred bookings are locked",
+  "sreg.edit": "Edit",
   "sreg.pending_awaiting_transfer": "Pending / Awaiting Transfer",
   "sreg.print_full_page": "Print (Full Page)",
   "sreg.sales_booking_list": "SALES BOOKING LIST (ALL COUNTRIES)",
@@ -60492,6 +60496,8 @@ const ur: Dict = {
   "sreg.no_records_yet": "ابھی کوئی ریکارڈ نہیں",
   "sreg.no_sales_booking": "ابھی تک کوئی سیلز بکنگ کا بل نہیں ملا۔",
   "sreg.open_edit": "کھولیں / ترمیم",
+  "sreg.edit_locked": "ٹرانسفر شدہ بکنگ لاک ہے",
+  "sreg.edit": "ترمیم",
   "sreg.pending_awaiting_transfer": "زیر التوا / منتقلی کا انتظار",
   "sreg.print_full_page": "پرنٹ (مکمل صفحہ)",
   "sreg.sales_booking_list": "سیلز بکنگ کی فہرست (تمام ممالک)",
@@ -90404,6 +90410,8 @@ const ar: Dict = {
   "sreg.no_records_yet": "لا توجد سجلات بعد",
   "sreg.no_sales_booking": "لم يتم العثور على فواتير حجز مبيعات بعد.",
   "sreg.open_edit": "فتح / تعديل",
+  "sreg.edit_locked": "الحجوزات المحوّلة مقفلة",
+  "sreg.edit": "تعديل",
   "sreg.pending_awaiting_transfer": "معلق / بانتظار التحويل",
   "sreg.print_full_page": "طباعة (صفحة كاملة)",
   "sreg.sales_booking_list": "قائمة حجوزات المبيعات (جميع الدول)",
@@ -120366,6 +120374,8 @@ const fa: Dict = {
   "sreg.no_records_yet": "هنوز رکوردی نیست",
   "sreg.no_sales_booking": "هنوز هیچ بل رزرو فروش یافت نشد.",
   "sreg.open_edit": "باز کردن / ویرایش",
+  "sreg.edit_locked": "رزروهای انتقال‌یافته قفل هستند",
+  "sreg.edit": "ویرایش",
   "sreg.pending_awaiting_transfer": "در انتظار / در انتظار انتقال",
   "sreg.print_full_page": "چاپ (صفحه کامل)",
   "sreg.sales_booking_list": "فهرست رزرو فروش (همه کشورها)",
@@ -150324,6 +150334,8 @@ const ps: Dict = {
   "sreg.no_records_yet": "تر اوسه هېڅ ریکارډ نشته",
   "sreg.no_sales_booking": "تر اوسه د پلور بکنګ هېڅ بل ونه موندل شو.",
   "sreg.open_edit": "پرانیستل / سمون",
+  "sreg.edit_locked": "لېږدول شوي بکینګونه بند دي",
+  "sreg.edit": "سمون",
   "sreg.pending_awaiting_transfer": "پاتې / د لېږد په تمه",
   "sreg.print_full_page": "چاپ (بشپړ مخ)",
   "sreg.sales_booking_list": "د پلور بکنګ لېست (ټول هېوادونه)",
