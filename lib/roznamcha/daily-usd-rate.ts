@@ -29,7 +29,4 @@ export async function applyDailyUsdRates<T extends Record<string, any>>(entries:
   return entries.map((e) => ({ ...e, roznamcha_lines: (e.roznamcha_lines || []).map((l: any) => byId.get(String(l.id)) ?? l) }));
 }
 
-/** In the reports, the exchange rate and USD columns are for Super Admin logins only; country and branch logins see local money. */
-export function canViewUsd(session: { isSuperAdmin?: boolean; roles: string[] }) {
-  return Boolean(session.isSuperAdmin || session.roles.some((r) => ["super_admin", "business_super_admin", "shipping_super_admin", "super_admin_reports"].includes(r)));
-}
+export { canViewUsd } from "@/lib/roznamcha/can-view-usd";

@@ -214,6 +214,12 @@ export async function GET(request: NextRequest) {
       canViewUsd: showUsd,
       // decides what the Branch column shows: code (global), branch names (country), nothing (own branch)
       viewerLevel: allowed,
+      // same people the Cash Entry screen lets correct a saved entry
+      canEdit: Boolean(
+        session.isSuperAdmin ||
+        session.permissions.some((p) => ["*:*", "roznamcha:*", "roznamcha:update"].includes(p)) ||
+        session.roles.some((r) => ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "branch_admin", "admin", "accountant"].includes(r))
+      ),
       reportScope,
       generatedAt: new Date().toISOString(),
       filters: { ...baseFilters, session: undefined },

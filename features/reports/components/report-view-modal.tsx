@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, Loader2, Mail, Printer, X } from "lucide-react";
+import { Download, Loader2, Mail, Pencil, Printer, X } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -32,7 +32,13 @@ function toBase64(buf: ArrayBuffer) {
   return btoa(bin);
 }
 
-export function ReportViewModal({ target, lang, onClose }: { target: ViewTarget; lang: string; onClose: () => void }) {
+export function ReportViewModal({ target, lang, onClose, onEdit, autoPrint }: {
+  target: ViewTarget; lang: string; onClose: () => void;
+  /** Shows an Edit button that hands over to the form the record came from; the preview itself stays read-only. */
+  onEdit?: () => void;
+  /** Opens the print preview as soon as the document is ready. */
+  autoPrint?: boolean;
+}) {
   const s = useErpScreen("rc", lang as never);
   const [doc, setDoc] = useState<RecordDoc | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
@@ -72,6 +78,13 @@ export function ReportViewModal({ target, lang, onClose }: { target: ViewTarget;
     () => (doc ? buildRecordDocumentHtml({ doc, tr: (k, fb) => s.tGlobal(k, fb), lang, rtl: s.isRtl, generatedAt: new Date().toISOString().slice(0, 16).replace("T", " "), word: (v) => translateValue(lang, String(v).replace(/_/g, " ")) }) : ""),
     [doc, lang, s]
   );
+
+  const printed = useRef(false);
+  useEffect(() => {
+    if (!autoPrint || printed.current || state !== "ready" || !html) return;
+    printed.current = true;
+    printStore.openPrint(html, doc?.entryNo || target.entryNo, { lang });
+  }, [autoPrint, state, html, doc, target.entryNo, lang]);
 
   // the A4 sheet is scaled to the available width (phones / tablets) - the document itself is never re-flowed
   useEffect(() => {
@@ -152,6 +165,11 @@ export function ReportViewModal({ target, lang, onClose }: { target: ViewTarget;
             <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{s.t("readonly", "Read-only document")}</div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5" data-testid="rvm-toolbar">
+            {onEdit ? (
+              <button type="button" data-testid="rvm-edit" onClick={onEdit} className={cn(btn, "border-amber-500 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200")}>
+                <Pencil className="h-3.5 w-3.5" aria-hidden />{s.tGlobal("common.edit", "Edit")}
+              </button>
+            ) : null}
             <button type="button" data-testid="rvm-print" disabled={state !== "ready"} onClick={() => printStore.openPrint(html, title, { lang })} className={cn(btn, "border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100")}>
               <Printer className="h-3.5 w-3.5" aria-hidden />{s.t("print", "Print")}
             </button>

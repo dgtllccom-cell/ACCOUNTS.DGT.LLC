@@ -1894,7 +1894,7 @@ function SuperAdminRoznamchaReportViewContent({
         ? "Roznamcha Entries (Country)"
         : "Branch Journal Entries";
 
-  const showUsd = isSuperAdminOrCountryAdmin && ratesApplied.showUsd === "Yes";
+  const showUsd = canViewConversionColumns && ratesApplied.showUsd === "Yes";
 
   const pakVal = rows.filter(r => (r.countryName || "").toLowerCase() === "pakistan").reduce((sum, r) => sum + r.debit - r.credit, 0);
   const uaeVal = rows.filter(r => (r.countryName || "").toLowerCase() === "uae").reduce((sum, r) => sum + r.debit - r.credit, 0);
