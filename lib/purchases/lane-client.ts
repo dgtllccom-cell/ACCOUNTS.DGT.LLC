@@ -56,12 +56,16 @@ export async function sendLoadedToJournal(body: { localPurchaseId?: string; sale
 }
 
 /** Deep link into the Purchase Transit & Lane report: filter to one booking, open the transfer form, or open one load. */
-export function laneReportHref(p: { purchaseOrderId?: string | null; laneIds?: string[]; action?: "transfer"; focus?: string; source?: "purchase_booking" | "local_purchase" | "sales_booking" | "local_sales" }): string {
+export function laneReportHref(p: { purchaseOrderId?: string | null; laneIds?: string[]; action?: "transfer"; focus?: string; source?: "purchase_booking" | "local_purchase" | "sales_booking" | "local_sales"; returnTo?: string | null }): string {
   const qs = new URLSearchParams();
   if (p.purchaseOrderId) qs.set("po", String(p.purchaseOrderId));
   if (p.laneIds?.length) qs.set("laneIds", p.laneIds.join(","));
   if (p.action) qs.set("action", p.action);
   if (p.focus) qs.set("focus", p.focus);
   qs.set("source", p.source ?? "purchase_booking");
+  // Back from the journal returns to the screen the Transfer was pressed on (owner 14-Dec-2026): the callers open the journal
+  // with a FULL navigation, so browser history alone cannot be trusted — the origin screen travels in ?returnTo=.
+  const returnTo = p.returnTo ?? (typeof window !== "undefined" ? window.location.pathname + window.location.search : null);
+  if (returnTo && returnTo.startsWith("/dashboard") && !returnTo.startsWith("/dashboard/purchase/purchase-transit-lane")) qs.set("returnTo", returnTo);
   return `/dashboard/purchase/purchase-transit-lane?${qs.toString()}`;
 }
