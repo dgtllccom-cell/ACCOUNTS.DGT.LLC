@@ -45,6 +45,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { Th } from "@/components/ui/translated-th";
 import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { SavedText } from "@/components/i18n/saved-text";
+import { KycLinkButton } from "@/features/accounts/components/kyc-link-button";
 
 type AccountGeneralReportRow = {
   accountId: string;
@@ -2132,6 +2133,9 @@ export function AccountGeneralReportView({
               <span className="block mt-0.5 font-medium">
                 {t(lang, "roz.account", "Account")} <span className="font-mono font-black text-emerald-800 dark:text-emerald-200">{selectedRow.accountCode}</span> {t(lang, "acct.in_country_selected", "in")} <span className="font-bold">{localizeTerm(selectedRow.countryName, lang)}</span> {t(lang, "acct.has_been_selected", "has been selected.")}
               </span>
+            </div>
+            <div className="ms-auto flex flex-wrap items-center gap-2">
+              <KycLinkButton accountId={selectedRow.accountId} lang={lang} />
             </div>
           </div>
         ) : null}

@@ -10,6 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { KYC_SECTIONS, KycInputError, cleanKycData, saveKycSection, attachSubmittedCustomer, customerFormToken, type KycSection } from "@/lib/services/account-kyc-submission";
 
 export const dynamic = "force-dynamic";
 
@@ -66,16 +67,7 @@ export async function GET(
 
     const account = await withLocalPg(async (sql) => {
       const rows = await sql<any[]>`
-        select
-          ea.id,
-          ea.code,
-          ea.name,
-          ea.category,
-          ea.currency,
-          ea.linked_companies,
-          ea.linked_banks,
-          ea.linked_warehouses,
-          ea.linked_customers
+        select ea.id, ea.code, ea.name, ea.category, ea.currency, ea.customer_id
         from enterprise_accounts ea
         where ea.id = ${link.account_id}::uuid
           and ea.deleted_at is null
@@ -86,11 +78,15 @@ export async function GET(
 
     if (!account) return err("Account not found", 404);
 
+    // the customer may just have come back from the full Customer form
+    const attached = await withLocalPg(async (sql) => sql.begin((tx: any) => attachSubmittedCustomer(tx, token)));
+    const fresh = attached ? await resolveKycLink(token) : link;
+
     return ok({
       token: link.token,
       status: link.status,
-      kycSections: link.kyc_sections ?? ["company", "bank", "customer", "warehouse", "contract"],
-      submittedSections: link.submitted_sections ?? {},
+      kycSections: link.kyc_sections ?? ["customer", "bank", "company", "warehouse"],
+      submittedSections: fresh?.submitted_sections ?? {},
       account: {
         id: account.id,
         accountNumber: account.code,
@@ -98,10 +94,8 @@ export async function GET(
         category: account.category,
         currency: account.currency,
         name: account.name,
-        linkedCompanies: account.linked_companies ?? [],
-        linkedBanks: account.linked_banks ?? [],
-        linkedWarehouses: account.linked_warehouses ?? [],
-        linkedCustomers: account.linked_customers ?? [],
+        // without a customer on the account, the full Customer form is offered
+        hasCustomer: Boolean(account.customer_id) && !link.submission_data?.customerFormToken,
       },
       createdByName: link.created_by_name ?? null,
       expiresAt: link.expires_at ?? null,
@@ -113,8 +107,6 @@ export async function GET(
 }
 
 // ─── POST ─────────────────────────────────────────────────────────────────────
-
-type KycSection = "company" | "bank" | "customer" | "warehouse" | "contract";
 
 export async function POST(
   request: NextRequest,
@@ -134,145 +126,26 @@ export async function POST(
     const body = await request.json().catch(() => null);
     if (!body) return err("Invalid request body", 400);
 
+    if (body.action === "customer_form") {
+      const child = await withLocalPg(async (sql) => sql.begin((tx: any) => customerFormToken(tx, token)));
+      if (!child) return err("Saving is not available right now", 503);
+      return ok({ url: `/ext/form/${child}?back=/ext/kyc/${token}` }, 200);
+    }
+
     const section = body.section as KycSection;
-    const data = body.data ?? {};
+    if (!KYC_SECTIONS.includes(section)) return err("Invalid section", 400);
+    const allowedSections: string[] = link.kyc_sections ?? [...KYC_SECTIONS];
+    if (!allowedSections.includes(section)) return err("This section is not enabled for this link", 403);
 
-    const validSections: KycSection[] = ["company", "bank", "customer", "warehouse", "contract"];
-    if (!validSections.includes(section)) {
-      return err(`Invalid section. Must be one of: ${validSections.join(", ")}`, 400);
-    }
-
-    const allowedSections: string[] = link.kyc_sections ?? validSections;
-    if (!allowedSections.includes(section)) {
-      return err(`Section "${section}" is not enabled for this link`, 403);
-    }
-
-    await withLocalPg(async (sql) => {
-      const accountId = link.account_id;
-
-      if (section === "company") {
-        // Insert company and link to account
-        const [company] = await sql<any[]>`
-          insert into companies (
-            name, legal_name, business_type, address,
-            country_id, city_id, created_at, updated_at
-          ) values (
-            ${data.name ?? data.companyName ?? "Unknown"},
-            ${data.legalName ?? null},
-            ${data.businessType ?? null},
-            ${data.address ?? null},
-            ${data.countryId ?? null},
-            ${data.cityId ?? null},
-            now(), now()
-          )
-          returning id
-        `.catch(async () => {
-          // Fallback: minimal insert
-          return sql<any[]>`
-            insert into companies (name, created_at, updated_at)
-            values (${data.name ?? data.companyName ?? "Unknown"}, now(), now())
-            returning id
-          `;
-        });
-        if (company?.id) {
-          await sql`
-            update enterprise_accounts
-            set linked_companies = coalesce(linked_companies, '[]'::jsonb) || ${JSON.stringify([{ id: company.id, name: data.name ?? data.companyName }])}::jsonb,
-                updated_at = now()
-            where id = ${accountId}::uuid
-          `.catch(() => null);
-        }
-
-      } else if (section === "bank") {
-        const [bank] = await sql<any[]>`
-          insert into banks (
-            name, branch_name, account_title, account_number,
-            iban, swift_code, created_at, updated_at
-          ) values (
-            ${data.bankName ?? data.name ?? "Unknown"},
-            ${data.branchName ?? null},
-            ${data.accountTitle ?? null},
-            ${data.accountNumber ?? null},
-            ${data.iban ?? null},
-            ${data.swiftCode ?? null},
-            now(), now()
-          )
-          returning id
-        `.catch(async () => {
-          return sql<any[]>`
-            insert into banks (name, created_at, updated_at)
-            values (${data.bankName ?? data.name ?? "Unknown"}, now(), now())
-            returning id
-          `;
-        });
-        if (bank?.id) {
-          await sql`
-            update enterprise_accounts
-            set linked_banks = coalesce(linked_banks, '[]'::jsonb) || ${JSON.stringify([{ id: bank.id, name: data.bankName ?? data.name }])}::jsonb,
-                updated_at = now()
-            where id = ${accountId}::uuid
-          `.catch(() => null);
-        }
-
-      } else if (section === "customer") {
-        // Store raw submission data against the account
-        await sql`
-          update enterprise_accounts
-          set linked_customers = coalesce(linked_customers, '[]'::jsonb) || ${JSON.stringify([{
-            source: "kyc_self_service",
-            submittedAt: new Date().toISOString(),
-            name: data.customerName ?? data.fullName ?? null,
-            mobile: data.mobile ?? null,
-            email: data.email ?? null,
-          }])}::jsonb,
-              updated_at = now()
-          where id = ${accountId}::uuid
-        `.catch(() => null);
-
-      } else if (section === "warehouse") {
-        await sql`
-          update enterprise_accounts
-          set linked_warehouses = coalesce(linked_warehouses, '[]'::jsonb) || ${JSON.stringify([{
-            source: "kyc_self_service",
-            submittedAt: new Date().toISOString(),
-            name: data.name ?? null,
-            address: data.address ?? null,
-            city: data.city ?? null,
-          }])}::jsonb,
-              updated_at = now()
-          where id = ${accountId}::uuid
-        `.catch(() => null);
-
-      } else if (section === "contract") {
-        // Store contract file reference in submission_data on the link
-        await sql`
-          update external_form_links
-          set submission_data = coalesce(submission_data, '{}'::jsonb) || ${JSON.stringify({
-            contract: {
-              fileUrl: data.fileUrl ?? null,
-              notes: data.notes ?? null,
-              submittedAt: new Date().toISOString(),
-            }
-          })}::jsonb,
-              updated_at = now()
-          where token = ${token}
-        `.catch(() => null);
-      }
-
-      // Update submitted_sections
-      const currentSections = link.submitted_sections ?? {};
-      currentSections[section] = new Date().toISOString();
-      await sql`
-        update external_form_links
-        set submitted_sections = ${JSON.stringify(currentSections)}::jsonb,
-            updated_at = now()
-        where token = ${token}
-      `;
-    });
+    const data = cleanKycData(section, body.data);
+    const saved = await withLocalPg(async (sql) => sql.begin((tx: any) => saveKycSection(tx, token, section, data)));
+    if (!saved) return err("Saving is not available right now", 503);
 
     return ok({ section, saved: true }, 200);
   } catch (e: any) {
+    if (e instanceof KycInputError) return err("missing_fields", 422);
     console.error("[Account KYC POST]", e);
-    return err(e?.message ?? "Failed to save section. Please try again.", 500);
+    // the visitor is anonymous: database details stay in the server log
+    return err("save_failed", 500);
   }
 }
