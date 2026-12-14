@@ -3,6 +3,7 @@
  * renders. Only real values are passed: anything the bill does not have stays empty and the Studio shows a dash.
  */
 
+import { localLineAmount, priceBasisLabel } from "@/lib/reports/trade-documents/line-money";
 import type { TradeDocumentInput, TradeDocType, TradeParty } from "@/lib/reports/trade-documents/types";
 
 export type StudioDocKey = "ci" | "pl" | "ii" | "ct" | "pf" | "pg";
@@ -46,6 +47,7 @@ export function toStudioData(input: TradeDocumentInput) {
     currency: input.currency || "",
     local: input.functionalCurrency && input.functionalCurrency !== input.currency ? input.functionalCurrency : "",
     fx: rate > 0 ? rate : "",
+    fxDivide: Boolean(input.exchangeRateDivides),
     docNo: input.docNo, date: input.docDate || "", bookingNo: input.referenceNos?.booking || "", poNo: input.referenceNos?.po || "",
     payTerms: input.delivery?.paymentTerms || "", incoterms: input.delivery?.incoterms || "",
     sellerLines: lines(input.seller), buyerLines: lines(input.buyer), buyerName: input.buyer?.name || "",
@@ -57,7 +59,8 @@ export function toStudioData(input: TradeDocumentInput) {
     goods: (input.goods || []).map((g) => ({
       desc: g.description || "", packing: g.packing || "", hs: g.hsCode || "", origin: "", qn: g.unit || "",
       qty: Number(g.quantity) || 0, gross: Number(g.grossWeight) || 0, empty: Math.max(0, (Number(g.grossWeight) || 0) - (Number(g.netWeight) || 0)),
-      net: Number(g.netWeight) || 0, on: "Per KG", rate: Number(g.unitPrice) || 0, marks: "", cbm: 0,
+      net: Number(g.netWeight) || 0, on: priceBasisLabel(g) || "—", rate: Number(g.unitPrice) || 0, marks: "", cbm: 0,
+      amount: Number(g.amount) || null, final: localLineAmount(g, rate, Boolean(input.exchangeRateDivides)),
     })),
   };
 }

@@ -46,6 +46,10 @@ export type TradeLineItem = {
   netWeight?: number | null;
   grossWeight?: number | null;
   amount?: number | null;
+  /** the line value in the local currency, exactly as the bill stores it */
+  localAmount?: number | null;
+  /** weight the price is quoted per, e.g. 40 for a per-40-KG price */
+  divideWeight?: number | null;
   /** optional — only populated when present on the source line; never fabricated */
   discount?: number | null;
   taxAmount?: number | null;
@@ -123,6 +127,8 @@ export type TradeDocumentInput = {
   currency: string;
   /** frozen historical rate from the source record — never invented here */
   exchangeRate?: number | null;
+  /** true when the bill converts to the local currency by dividing by the rate */
+  exchangeRateDivides?: boolean;
   functionalCurrency?: string | null;
 
   totals?: {
