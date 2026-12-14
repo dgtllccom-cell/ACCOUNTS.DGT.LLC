@@ -48,8 +48,8 @@ describe("Warehouse Account register popup", () => {
     expect(within(popup).getByRole("columnheader", { name: "DATE OUT" })).toBeTruthy();
     const receiptRow = within(popup).getByRole("button", { name: "LP-JRN-48" }).closest("tr")!;
     const cells = within(receiptRow).getAllByRole("cell");
-    expect(cells[6].textContent).toBe("2026-12-05");
-    expect(cells[7].textContent).toBe("—");
+    expect(cells[7].textContent).toBe("2026-12-05");
+    expect(cells[8].textContent).toBe("—");
     fireEvent.click(within(popup).getByRole("button", { name: "Print register" }));
     expect(print.mock.calls[0][0].rows[0]).toMatchObject({ dateIn: "2026-12-05", dateOut: "—", inQty: "2,500" });
   });
