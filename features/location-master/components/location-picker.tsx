@@ -59,6 +59,8 @@ export type LocationPickerProps = {
   onResolveName?: (locationId: string, name: string) => void;
   /** Report the canonical (unlocalized) master name in onChange instead of the display label. */
   canonicalNames?: boolean;
+  /** When nothing is chosen yet, pick the country's first port / border as soon as the list loads. */
+  autoPickFirst?: boolean;
   testId?: string;
 };
 
@@ -80,6 +82,7 @@ export function LocationPicker({
   valueName,
   onResolveName,
   canonicalNames = false,
+  autoPickFirst = false,
   testId
 }: LocationPickerProps) {
   const lang = useActiveLanguage();
@@ -89,6 +92,7 @@ export function LocationPicker({
   const [loading, setLoading] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [localRefresh, setLocalRefresh] = useState(0);
+  const [loadedKey, setLoadedKey] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -113,6 +117,7 @@ export function LocationPicker({
         if (cancelled) return;
         const flat = results.flat();
         setOptions(flat);
+        setLoadedKey(`${countryId}|${transportMode}`);
         const names: Record<string, string> = {};
         for (const o of rawResults ? rawResults.flat() : flat) names[o.id] = o.name;
         setRawNames(names);
@@ -152,6 +157,19 @@ export function LocationPicker({
     resolvedFor.current = key;
     onResolveName(legacyMatch.id, legacyName);
   }, [legacyMatch, legacyName, onResolveName]);
+  // Auto-pick the first port / border once the list for THIS country + mode has loaded.
+  const autoPickedFor = useRef("");
+  const latestOnChange = useRef(onChange);
+  latestOnChange.current = onChange;
+  useEffect(() => {
+    if (!autoPickFirst || disabled || loading || value || valueName) return;
+    const key = `${countryId}|${transportMode}`;
+    if (!countryId || loadedKey !== key || autoPickedFor.current === key || options.length === 0) return;
+    autoPickedFor.current = key;
+    const first = options[0];
+    latestOnChange.current(first.id, canonicalNames ? rawNames[first.id] || first.name : first.name);
+  }, [autoPickFirst, disabled, loading, value, valueName, countryId, transportMode, loadedKey, options, rawNames, canonicalNames]);
+
   const legacyValue = legacyName && !legacyMatch ? `${LEGACY_LOCATION_PREFIX}${legacyName}` : "";
   const effectiveValue = value || legacyMatch?.id || legacyValue;
 

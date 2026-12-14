@@ -15,8 +15,11 @@
  * server-side posting / voucher / serial generation lands in a follow-up PR.
  */
 
-import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
+import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { SalesStockPanel } from "@/features/sales/components/sales-stock-panel";
+import type { AvailableLot } from "@/lib/sales/available-lots";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
@@ -30,7 +33,7 @@ import { rtlLanguages } from "@/lib/i18n/languages";
 import { accountInBookingScope, isCustomerAccount } from "@/lib/sales/ledger-scope";
 import {
   ArrowLeft, Save, Printer, ChevronRight, ChevronLeft, Package, Users, Receipt,
-  Truck, Wallet, FileText, Plus, Mic, CheckCircle2, Loader2, AlertTriangle, X
+  Truck, Wallet, FileText, Plus, Mic, CheckCircle2, Loader2, AlertTriangle, X, Search, Send
 } from "lucide-react";
 
 type AccountRow = {
@@ -77,6 +80,9 @@ type GoodsItem = {
   availableQty?: number;
   warehouseId?: string | null;
   countryId?: string | null;
+  origin?: string;
+  purchaseAccountNo?: string;
+  purchaseAccountName?: string;
 };
 
 /** A sellable stock lot (local purchase or warehouse balance) offered in Step 2. */
@@ -96,6 +102,10 @@ type StockLot = {
   available: number;
   unit: string;
   coursePrice: number;
+  origin?: string;
+  netWeight?: number;
+  purchaseAccountNo?: string;
+  purchaseAccountName?: string;
 };
 
 /** Server posting result — voucher / Rojnamcha / serials generated on transfer. */
@@ -231,14 +241,24 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           available: Number(l.remainingQty ?? l.availableQty ?? 0) || 0,
           unit: l.qtyName || "kg",
           coursePrice: Number(l.coursePrice ?? 0) || 0,
+          origin: l.origin || "",
+          netWeight: Number(l.netWeight ?? 0) || 0,
+          purchaseAccountNo: l.purchaseAccountNo || "",
+          purchaseAccountName: l.purchaseAccountName || "",
         });
-        const [localRes, whRes] = await Promise.all([
+        // local purchases, the Goods Transfer Journal warehouse stock (the same stock Sales Booking sells) and the
+        // older warehouse balances — one lot is listed once.
+        const [localRes, whAllRes, whRes] = await Promise.all([
           apiGet<any>("/api/erp/sales/available-lots?source=local&limit=500").catch(() => null),
+          apiGet<any>("/api/erp/sales/available-lots?source=warehouse_all&limit=500").catch(() => null),
           apiGet<any>("/api/erp/sales/available-lots?source=warehouse&limit=500").catch(() => null),
         ]);
-        const localLots = ((localRes?.lots ?? localRes?.data?.lots ?? []) as any[]).map((l) => mapLot(l, "local"));
-        const whLots = ((whRes?.lots ?? whRes?.data?.lots ?? []) as any[]).map((l) => mapLot(l, "warehouse"));
-        if (active) setGoods([...localLots, ...whLots].filter((l) => l.available > 0));
+        const read = (r: any, source: string) => ((r?.lots ?? r?.data?.lots ?? []) as any[]).map((l) => mapLot(l, l.source || source));
+        const seen = new Set<string>();
+        const all = [...read(localRes, "local"), ...read(whAllRes, "warehouse_all"), ...read(whRes, "warehouse")]
+          .filter((l) => l.available > 0)
+          .filter((l) => { const k = `${l.source}|${l.lotNo}|${l.id}`; if (seen.has(k)) return false; seen.add(k); return true; });
+        if (active) setGoods(all);
       } catch { /* ignore */ }
       try {
         const res = await apiGet<any>("/api/erp/master-data/taxes?limit=200");
@@ -289,6 +309,29 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
         label: `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}`,
       })), [accounts, userScope]);
 
+  // Customer (Dr): every customer account of this country (not only this branch).
+  const customerOptions: SearchSelectOption[] = useMemo(() =>
+    accounts
+      .filter((a) => a.id && a.status === "active" && ["business", "both"].includes(a.operationalDomain || "business") && isCustomerAccount(a))
+      .filter((a) => !userScope.countryId || !a.countryId || a.countryId === userScope.countryId)
+      .map((a) => ({
+        value: a.id || "",
+        label: `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}`,
+      })), [accounts, userScope]);
+
+  // Seller / Sales (Cr): this branch's accounts — the accounts its stock was purchased into come first.
+  const purchaseAccountCodes = useMemo(() => new Set(goods.map((g) => g.purchaseAccountNo).filter(Boolean) as string[]), [goods]);
+  const sellerOptions: SearchSelectOption[] = useMemo(() => {
+    const list = accounts.filter((a) => a.id && a.status === "active" && accountInBookingScope(a, userScope));
+    const bought = list.filter((a) => a.accountCode && purchaseAccountCodes.has(a.accountCode));
+    const rest = list.filter((a) => !(a.accountCode && purchaseAccountCodes.has(a.accountCode)) && !isCustomerAccount(a));
+    const label = (a: AccountRow) => `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}`;
+    return [
+      ...bought.map((a) => ({ value: a.id || "", label: label(a), description: tt("ls.purchased_stock_account", "Purchase account of this branch's stock") })),
+      ...rest.map((a) => ({ value: a.id || "", label: label(a) })),
+    ];
+  }, [accounts, userScope, purchaseAccountCodes, tt]);
+
   const goodsOptions: SearchSelectOption[] = useMemo(() =>
     goods.map((g) => ({
       value: g.id,
@@ -335,6 +378,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
       taxName: taxOn ? draft.taxName : undefined, taxPct: taxOn ? Number(draft.taxPct) || 0 : 0,
       lotNo: draft.lotNo, lotId: draft.lotId ?? null, stockSource: draft.stockSource,
       availableQty: draft.availableQty, warehouseId: draft.warehouseId ?? null, countryId: draft.countryId ?? null,
+      origin: draft.origin, purchaseAccountNo: draft.purchaseAccountNo, purchaseAccountName: draft.purchaseAccountName,
     };
     setItems((prev) => [...prev, it]);
     setDraft({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, unitPrice: 0, freight: 0, taxPct: 0 });
@@ -366,7 +410,32 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
       unitPrice: g.coursePrice || d.unitPrice || 0,
       lotNo: g.lotNo, lotId: g.lotId, stockSource: g.source,
       availableQty: g.available, warehouseId: g.warehouseId, countryId: g.countryId,
+      origin: g.origin, purchaseAccountNo: g.purchaseAccountNo, purchaseAccountName: g.purchaseAccountName,
+      netKg: d.netKg || 0,
     }));
+  }
+
+  // "Open stock" — the same Select Stock panel Sales Booking uses (warehouse / booking / export / endorse / journal).
+  const [stockPanelOpen, setStockPanelOpen] = useState(false);
+  function pickPanelLot(l: AvailableLot) {
+    const lot: StockLot = {
+      id: String(l.lotId || l.id || l.lotNo), lotNo: l.lotNo || "", lotId: l.lotId ?? l.id ?? null, source: l.source,
+      goodsId: l.goodsId ?? null, name: l.goodsName || "", brand: l.brand || "", size: l.size || "", hsCode: l.hsCode || "",
+      warehouse: l.warehouseName || l.location || "", warehouseId: l.warehouseId ?? null, countryId: l.countryId ?? null,
+      available: Number(l.remainingQty ?? l.availableQty ?? 0) || 0, unit: l.qtyName || "kg", coursePrice: Number(l.coursePrice ?? 0) || 0,
+      origin: l.origin || "", netWeight: Number(l.netWeight ?? 0) || 0,
+      purchaseAccountNo: l.purchaseAccountNo || "", purchaseAccountName: l.purchaseAccountName || "",
+    };
+    setGoods((prev) => (prev.some((x) => x.id === lot.id) ? prev : [lot, ...prev]));
+    setItemError("");
+    setDraft((d) => ({
+      ...d, goodsId: lot.id, name: lot.name, brand: lot.brand, size: lot.size, hsCode: lot.hsCode,
+      lot: lot.lotNo, warehouse: lot.warehouse, unit: lot.unit || "kg", unitPrice: lot.coursePrice || d.unitPrice || 0,
+      lotNo: lot.lotNo, lotId: lot.lotId, stockSource: lot.source, availableQty: lot.available,
+      warehouseId: lot.warehouseId, countryId: lot.countryId, origin: lot.origin,
+      purchaseAccountNo: lot.purchaseAccountNo, purchaseAccountName: lot.purchaseAccountName,
+    }));
+    setStockPanelOpen(false);
   }
 
   // ─── server posting (Dr customer / Cr sales) ───────────────────────────────
@@ -492,11 +561,34 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
 
   const AUTO = tt("ls.auto_on_save", "Auto on save");
 
+  // Step 3 → keep the written texts in the shared Bill Report Details library (Settings).
+  function keepReports() {
+    void keepBillReportText("final", billReport);
+    void keepBillReportText("loading", deliveryReport);
+    void keepBillReportText("payment", paymentReport);
+    void keepBillReportText("goods", goodsReport);
+  }
+
+  // Step 4 → print the A4 bill exactly as previewed (same stylesheets, A4 page).
+  const a4Ref = useRef<HTMLDivElement | null>(null);
+  function printA4() {
+    const el = a4Ref.current;
+    if (!el) return;
+    const win = window.open("", "_blank", "width=900,height=1100");
+    if (!win) { window.print(); return; }
+    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((n) => n.outerHTML).join("");
+    win.document.write(`<!doctype html><html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${(posted?.salesOrderNo || draftSavedNo || "Local Sale").replace(/[<>&"]/g, "")}</title>${styles}<style>@page{size:A4;margin:8mm}html,body{background:#fff!important;margin:0}.ls-a4{box-shadow:none!important;margin:0 auto!important;width:100%!important;min-height:auto!important}</style></head><body>${el.outerHTML}</body></html>`);
+    win.document.close();
+    const go = () => { win.focus(); win.print(); };
+    if (win.document.readyState === "complete") setTimeout(go, 400); else win.addEventListener("load", () => setTimeout(go, 200));
+  }
+
   // ---- render helpers ----
   const steps = [
     { n: 1, label: tt("ls.step_booking", "Booking") },
     { n: 2, label: tt("ls.step_goods", "Goods") },
     { n: 3, label: tt("ls.step_reports", "Reports") },
+    { n: 4, label: tt("ls.step_bill_a4", "Bill (A4)") },
   ];
 
   return (
@@ -535,7 +627,7 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
       {/* Stepper */}
       <div className="flex items-center justify-between gap-2 px-4 py-2">
         <div>
-          <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">{tt("ls.order_step", "Sales Booking Order")} · {tt("ls.step_n_of_3", "Step {n} of 3").replace("{n}", String(step))}</h2>
+          <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">{tt("ls.order_step", "Sales Booking Order")} · {tt("ls.step_n_of_4", "Step {n} of 4").replace("{n}", String(step))}</h2>
         </div>
         <div className="flex items-center gap-1">
           {steps.map((s) => (
@@ -559,10 +651,10 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
               </div>
 
               <Field label={tt("ls.customer_company_dr", "Customer company (Dr)") + " *"}>
-                <SearchSelect label="" options={accountOptions(undefined, isCustomerAccount)} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
+                <SearchSelect label="" options={customerOptions} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
               </Field>
               <Field label={tt("ls.sales_company_cr", "Sales company (Cr)") + " *"}>
-                <SearchSelect label="" options={accountOptions(["sales", "income", "revenue"])} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_company", "Select company…")} />
+                <SearchSelect label="" options={sellerOptions} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_company", "Select company…")} />
               </Field>
 
               <div className="flex items-center gap-2 text-xs font-black text-slate-700 dark:text-slate-300 pt-1"><Truck className="h-4 w-4 text-amber-500" />{tt("ls.delivery", "Delivery")}</div>
@@ -671,15 +763,32 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-black text-blue-700 dark:text-blue-400"><Package className="h-4 w-4" />{tt("ls.add_goods", "Add goods")}</div>
               <Field label={tt("ls.item", "Item (from stock)") + " *"}>
-                <SearchSelect label="" options={goodsOptions} value={draft.goodsId || ""} onValueChange={pickGoods} placeholder={tt("ls.select_item", "Select item…")} />
+                <div className="flex gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <SearchSelect label="" options={goodsOptions} value={draft.goodsId || ""} onValueChange={pickGoods} placeholder={tt("ls.select_item", "Select item…")} />
+                  </div>
+                  <Button type="button" variant="outline" data-testid="ls-open-stock" onClick={() => setStockPanelOpen(true)}
+                    className="h-9 shrink-0 gap-1 border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-blue-800 hover:bg-blue-100">
+                    <Search className="h-3.5 w-3.5" />{tt("sbk.open_stock", "Open Stock")}
+                  </Button>
+                </div>
               </Field>
               {draft.goodsId && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 grid grid-cols-2 gap-1">
-                  <span>{tt("ls.hs_code", "HS code")}: <b>{draft.hsCode || "—"}</b></span>
-                  <span>{tt("ls.lot", "Lot")}: <b>{draft.lot || "—"}</b></span>
-                  <span>{tt("ls.brand", "Brand")}: <b>{draft.brand || "—"}</b></span>
-                  <span>{tt("ls.size", "Size")}: <b>{draft.size || "—"}</b></span>
-                  <span>{tt("ls.warehouse", "Warehouse")}: <b>{draft.warehouse || "—"}</b></span>
+                <div data-testid="ls-goods-details" className="overflow-hidden rounded-xl border border-blue-200 dark:border-blue-900">
+                  <div className="flex items-center justify-between gap-2 bg-blue-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
+                    <span className="flex items-center gap-1.5"><Package className="h-3.5 w-3.5" />{tt("ls.goods_details", "Goods details")}</span>
+                    {draft.lotNo && <bdi className="font-mono normal-case">{draft.lotNo}</bdi>}
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 p-2.5 text-[11px]">
+                    <KV k={tt("ls.col_goods", "Goods")} v={draft.name || "—"} />
+                    <KV k={tt("ls.hs_code", "HS code")} v={draft.hsCode || "—"} />
+                    <KV k={tt("ls.brand", "Brand")} v={draft.brand || "—"} />
+                    <KV k={tt("ls.size", "Size")} v={draft.size || "—"} />
+                    <KV k={tt("ls.origin", "Origin")} v={draft.origin || "—"} />
+                    <KV k={tt("ls.warehouse", "Warehouse")} v={draft.warehouse || "—"} />
+                    <KV k={tt("ls.avail_in_lot", "Available in lot")} v={`${fmt(draft.availableQty ?? 0)} ${draft.unit || ""}`} />
+                    <KV k={tt("ls.purchase_account", "Purchase account")} v={[draft.purchaseAccountNo, draft.purchaseAccountName].filter(Boolean).join(" · ") || "—"} />
+                  </div>
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">
@@ -707,18 +816,39 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           )}
 
           {step === 3 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm font-black text-blue-700 dark:text-blue-400"><FileText className="h-4 w-4" />{tt("ls.bill_report", "Bill report")} *</div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-slate-400">{tt("ls.bill_report_hint", "A one-line bill report is mandatory before posting.")}</p>
-                <BillReportLibraryPicker variant="light" kind="final" lang={lang} onPick={(text) => setBillReport(text)} />
+            <div className="space-y-3" data-testid="ls-step3-reports">
+              <div className="flex items-center gap-2 text-sm font-black text-blue-700 dark:text-blue-400"><FileText className="h-4 w-4" />{tt("ls.write_reports", "Bill reports")}</div>
+              <p className="text-[11px] text-slate-400">{tt("ls.write_reports_hint", "Write each report, or pick a saved text. The bill report is required before transfer.")}</p>
+              <ReportEditor lang={lang} kind="final" required tone="blue" testId="ls-report-bill"
+                title={tt("ls.bill_report", "Bill report")} value={billReport} onChange={setBillReport} ph={tt("ls.bill_report_ph", "Write the bill report…")} />
+              <ReportEditor lang={lang} kind="loading" tone="amber" testId="ls-report-delivery"
+                title={tt("ls.delivery_report", "Delivery report")} value={deliveryReport} onChange={setDeliveryReport} ph={tt("ls.write_delivery", "Write the delivery report…")} />
+              <ReportEditor lang={lang} kind="payment" tone="emerald" testId="ls-report-payment"
+                title={tt("ls.payment_report", "Payment report")} value={paymentReport} onChange={setPaymentReport} ph={tt("ls.write_payment", "Write the payment report…")} />
+              <ReportEditor lang={lang} kind="goods" tone="violet" testId="ls-report-goods"
+                title={tt("ls.goods_report", "Goods report")} value={goodsReport} onChange={setGoodsReport} ph={tt("ls.write_goods", "Write the goods report…")} />
+              <Button type="button" onClick={() => { keepReports(); setStep(4); }} className="w-full gap-1.5">
+                <FileText className="h-4 w-4" />{tt("ls.open_a4_bill", "Open A4 bill")}<ChevronRight className="h-4 w-4 rtl:rotate-180" />
+              </Button>
+            </div>
+          )}
+
+          {step === 4 && (
+            <div className="space-y-3" data-testid="ls-step4-bill">
+              <div className="flex items-center gap-2 text-sm font-black text-blue-700 dark:text-blue-400"><Receipt className="h-4 w-4" />{tt("ls.step_bill_a4", "Bill (A4)")}</div>
+              <p className="text-[11px] text-slate-400">{tt("ls.a4_hint", "Check the A4 bill, print it if needed, then transfer.")}</p>
+              <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] dark:border-slate-800 dark:bg-slate-800/40">
+                <KV k={tt("ls.customer_account_dr", "Customer account (Dr)")} v={customerAcc ? `${customerAcc.accountCode} · ${customerAcc.accountName}` : "—"} />
+                <KV k={tt("ls.sales_account_cr", "Sales account (Cr)")} v={salesAcc ? `${salesAcc.accountCode} · ${salesAcc.accountName}` : "—"} />
+                <KV k={tt("ls.items_qty", "Items · qty")} v={`${items.length} · ${fmt(totals.qty)}`} />
+                <KV k={tt("ls.grand_total", "Total")} v={`${branchCurrency} ${fmt(totals.grand)}`} />
               </div>
-              <textarea value={billReport} onChange={(e) => setBillReport(e.target.value)} rows={2}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
-                placeholder={tt("ls.bill_report_ph", "Write the bill report…")} />
-              <Button type="button" onClick={postTransfer} disabled={postDisabled} className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">
-                {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                {posted ? tt("ls.posted_done", "Posted to ledger") : tt("ls.post_transfer", "Post (Dr customer / Cr sales)")}
+              <Button type="button" variant="outline" onClick={printA4} className="w-full gap-1.5" data-testid="ls-print-a4">
+                <Printer className="h-4 w-4" />{tt("ls.print_a4", "Print / PDF (A4)")}
+              </Button>
+              <Button type="button" data-testid="ls-transfer" onClick={postTransfer} disabled={postDisabled} className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">
+                {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : posted ? <CheckCircle2 className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+                {posted ? tt("ls.posted_done", "Posted to ledger") : tt("ls.transfer_post", "Transfer (Dr customer / Cr sales)")}
               </Button>
               {!posted && !posting && (!billReport.trim() || items.length === 0 || !customerAcc || !salesAcc) && (
                 <p className="text-[10px] text-amber-600">{tt("ls.post_disabled", "Posting is enabled once goods, accounts and the bill report are complete.")}</p>
@@ -745,11 +875,34 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
           <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             <Button variant="outline" size="sm" disabled={step === 1} onClick={() => setStep((s) => Math.max(1, s - 1))} className="gap-1.5"><ChevronLeft className="h-4 w-4" />{tt("ls.back", "Back")}</Button>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted)}>{savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{tt("ls.save", "Save")}</Button>
-            <Button size="sm" disabled={step === 3} onClick={() => setStep((s) => Math.min(3, s + 1))} className="gap-1.5">{tt("ls.next", "Next")}<ChevronRight className="h-4 w-4" /></Button>
+            <Button size="sm" disabled={step === 4} onClick={() => setStep((s) => Math.min(4, s + 1))} className="gap-1.5">{tt("ls.next", "Next")}<ChevronRight className="h-4 w-4" /></Button>
           </div>
         </div>
 
-        {/* RIGHT: 3 cards + result */}
+        {/* RIGHT: 3 cards + result (Step 4: the A4 bill) */}
+        {step === 4 ? (
+          <div className="min-w-0 overflow-x-auto rounded-2xl bg-slate-200/70 p-3 dark:bg-slate-800/60 sm:p-5">
+            <LocalSaleA4Bill ref={a4Ref} tt={tt} dir={isRtl ? "rtl" : "ltr"} currency={branchCurrency} branchName={branchName}
+              bookingNo={posted?.salesOrderNo || draftSavedNo || ""} bookingDate={bookingDate} voucherNo={posted?.voucherNo || ""}
+              customer={customerAcc} seller={salesAcc} items={items} totals={totals}
+              rows={[
+                [tt("ls.delivery_type", "Delivery type"), tt(`ls.dt_${deliveryType === "warehouse_transfer" ? "warehouse" : deliveryType}`, deliveryType)],
+                [tt("ls.delivery_date", "Delivery date"), deliveryDate],
+                [tt("ls.deliver_to", "Deliver to"), tt(`ls.dto_${deliverTo}`, deliverTo)],
+                [tt("ls.payment_condition", "Payment condition"), tt(`ls.pc_${paymentCondition}`, paymentCondition)],
+                [tt("ls.pay_by", "Pay by"), tt(`ls.pb_${payBy}`, payBy)],
+                ...(paymentCondition === "credit" ? [[tt("ls.to_date", "To date (pay by)"), creditToDate] as [string, string]] : []),
+                ...(brokerYes && brokerAcc ? [[tt("ls.broker", "Broker"), `${brokerAcc.accountCode} · ${brokerAcc.accountName}`] as [string, string]] : []),
+              ]}
+              reports={[
+                [tt("ls.bill_report", "Bill report"), billReport],
+                [tt("ls.delivery_report", "Delivery report"), deliveryReport],
+                [tt("ls.payment_report", "Payment report"), paymentReport],
+                [tt("ls.goods_report", "Goods report"), goodsReport],
+                [tt("ls.booking_remarks", "Booking remarks / terms"), remarks],
+              ]} />
+          </div>
+        ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Bill details */}
@@ -900,7 +1053,13 @@ export function LocalSalesBookingView({ lang: langProp }: { lang?: string }) {
             </>
           )}
         </div>
+        )}
       </div>
+
+      {stockPanelOpen && typeof document !== "undefined" && createPortal(
+        <SalesStockPanel open lang={lang} initialGroup="warehouse" onClose={() => setStockPanelOpen(false)} onConfirm={(lot) => pickPanelLot(lot)} />,
+        document.body
+      )}
 
       {/* Row detail modal — View (line) / Check (stock) from the 3-dot menu */}
       {rowDetail && (
@@ -996,3 +1155,155 @@ function ReportCard({ color, icon, title, rows, value, onChange, ph, lang }: {
     </div>
   );
 }
+
+function ReportEditor({ lang, kind, title, value, onChange, ph, required, tone, testId }: {
+  lang: string; kind: "loading" | "payment" | "goods" | "final"; title: string; value: string; onChange: (v: string) => void;
+  ph: string; required?: boolean; tone: "blue" | "amber" | "emerald" | "violet"; testId?: string;
+}) {
+  const head = {
+    blue: "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200",
+    amber: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200",
+    emerald: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200",
+    violet: "border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-200",
+  }[tone];
+  const filled = value.trim().length > 0;
+  return (
+    <div data-testid={testId} className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+      <div className={`flex items-center justify-between gap-2 border-b px-2.5 py-1.5 ${head}`}>
+        <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide">
+          {title}{required && <span className="text-rose-600">*</span>}
+          {filled && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />}
+        </span>
+        <BillReportLibraryPicker variant="icon" kind={kind} lang={lang} suggestion={value} onPick={(text) => onChange(text)} />
+      </div>
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3} aria-label={title}
+        className="block w-full resize-y border-0 bg-white px-3 py-2 text-xs leading-relaxed outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 dark:bg-slate-900"
+        placeholder={ph} />
+    </div>
+  );
+}
+
+type A4Props = {
+  tt: (key: string, fallback: string) => string;
+  dir: "rtl" | "ltr";
+  currency: string;
+  branchName: string;
+  bookingNo: string;
+  bookingDate: string;
+  voucherNo: string;
+  customer: AccountRow | null;
+  seller: AccountRow | null;
+  items: GoodsItem[];
+  totals: { sub: number; tax: number; grand: number; netKg: number; grossKg: number; qty: number };
+  rows: Array<[string, string]>;
+  reports: Array<[string, string]>;
+};
+
+/** The Local Sale bill on an A4 page (210 × 297 mm) — what Print / PDF produces. */
+const LocalSaleA4Bill = forwardRef<HTMLDivElement, A4Props>(function LocalSaleA4Bill(
+  { tt, dir, currency, branchName, bookingNo, bookingDate, voucherNo, customer, seller, items, totals, rows, reports }, ref
+) {
+  const party = (title: string, acc: AccountRow | null, accent: string) => (
+    <div className="rounded-md border border-slate-300 p-2.5">
+      <div className={`mb-1 text-[10px] font-black uppercase tracking-wider ${accent}`}>{title}</div>
+      <div className="text-[12px] font-bold text-slate-900">{acc?.companyName || acc?.accountName || "—"}</div>
+      <div className="text-[10.5px] text-slate-600">{acc ? `${acc.accountCode} · ${acc.accountName}` : "—"}</div>
+      {acc?.trn && <div className="text-[10.5px] text-slate-600">{tt("ls.trn", "TRN / tax no.")}: {acc.trn}</div>}
+      {acc?.address && <div className="text-[10.5px] text-slate-600">{acc.address}</div>}
+      {(acc?.mobile || acc?.email) && <div className="text-[10.5px] text-slate-600">{[acc?.mobile, acc?.email].filter(Boolean).join(" · ")}</div>}
+    </div>
+  );
+  const written = reports.filter(([, text]) => text && text.trim());
+  return (
+    <div ref={ref} dir={dir} data-testid="ls-a4-bill"
+      className="ls-a4 mx-auto flex w-[210mm] max-w-none flex-col bg-white p-[12mm] text-slate-900 shadow-xl"
+      style={{ minHeight: "297mm" }}>
+      <div className="flex items-start justify-between gap-4 border-b-4 border-blue-900 pb-3">
+        <div>
+          <div className="text-[20px] font-black tracking-tight text-blue-900">{tt("ls.sales_bill", "Sales Bill")}</div>
+          <div className="text-[11px] font-semibold text-slate-500">{tt("ls.title", "Local Sales · Sales Booking Order")}</div>
+          <div className="text-[11px] text-slate-500">{branchName}</div>
+        </div>
+        <div className="min-w-[60mm] rounded-md bg-blue-900 px-3 py-2 text-[11px] text-white">
+          <div className="flex justify-between gap-3"><span className="opacity-80">{tt("ls.booking_no", "Booking no.")}</span><bdi className="font-mono font-bold">{bookingNo || "—"}</bdi></div>
+          <div className="flex justify-between gap-3"><span className="opacity-80">{tt("ls.booking_date", "Booking date")}</span><bdi className="font-bold">{bookingDate}</bdi></div>
+          {voucherNo && <div className="flex justify-between gap-3"><span className="opacity-80">{tt("ls.voucher_no", "Voucher / Rojnamcha no.")}</span><bdi className="font-mono font-bold">{voucherNo}</bdi></div>}
+          <div className="flex justify-between gap-3"><span className="opacity-80">{tt("ls.currency", "Currency")}</span><bdi className="font-bold">{currency}</bdi></div>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {party(tt("ls.sales_account_cr", "Sales account (Cr)"), seller, "text-emerald-700")}
+        {party(tt("ls.customer_account_dr", "Customer account (Dr)"), customer, "text-violet-700")}
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-x-4 gap-y-1 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-[10.5px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-2"><span className="text-slate-500">{k}</span><span className="text-end font-bold">{v || "—"}</span></div>
+        ))}
+      </div>
+
+      <table className="mt-3 w-full border-collapse text-[10.5px]">
+        <thead>
+          <tr className="bg-blue-900 text-white">
+            <th className="border border-blue-900 px-1.5 py-1 text-start">#</th>
+            <th className="border border-blue-900 px-1.5 py-1 text-start">{tt("ls.col_goods", "Goods · brand · size · HS")}</th>
+            <th className="border border-blue-900 px-1.5 py-1 text-start">{tt("ls.lot", "Lot")}</th>
+            <th className="border border-blue-900 px-1.5 py-1 text-end">{tt("ls.col_qty", "Qty / unit")}</th>
+            <th className="border border-blue-900 px-1.5 py-1 text-end">{tt("ls.col_weight", "Gross / net")}</th>
+            <th className="border border-blue-900 px-1.5 py-1 text-end">{tt("ls.unit_price", "Unit price")}</th>
+            <th className="border border-blue-900 px-1.5 py-1 text-end">{tt("ls.col_tax", "Tax (% · amt)")}</th>
+            <th className="border border-blue-900 px-1.5 py-1 text-end">{tt("ls.col_final", "Final amount")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.length === 0 && (
+            <tr><td colSpan={8} className="border border-slate-300 py-6 text-center text-slate-400">{tt("ls.no_goods", "No goods entered yet")}</td></tr>
+          )}
+          {items.map((it, i) => (
+            <tr key={it.key} className="even:bg-slate-50">
+              <td className="border border-slate-300 px-1.5 py-1">{i + 1}</td>
+              <td className="border border-slate-300 px-1.5 py-1">
+                <div className="font-bold">{it.name}</div>
+                <div className="text-[9.5px] text-slate-500">{[it.brand, it.size, it.hsCode ? `HS ${it.hsCode}` : "", it.warehouse].filter(Boolean).join(" · ")}</div>
+              </td>
+              <td className="border border-slate-300 px-1.5 py-1 font-mono text-[9.5px]"><bdi>{it.lotNo || it.lot || "—"}</bdi></td>
+              <td className="border border-slate-300 px-1.5 py-1 text-end"><bdi>{fmt(it.qty)} {it.unit}</bdi></td>
+              <td className="border border-slate-300 px-1.5 py-1 text-end"><bdi>{fmt(it.grossKg)} / {fmt(it.netKg)}</bdi></td>
+              <td className="border border-slate-300 px-1.5 py-1 text-end"><bdi>{fmt(it.unitPrice)}</bdi></td>
+              <td className="border border-slate-300 px-1.5 py-1 text-end"><bdi>{it.taxPct ? `${it.taxPct}% · ${fmt(lineTax(it))}` : "—"}</bdi></td>
+              <td className="border border-slate-300 px-1.5 py-1 text-end font-bold"><bdi>{fmt(lineFinal(it))}</bdi></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="mt-3 flex justify-end">
+        <div className="w-[80mm] overflow-hidden rounded-md border border-slate-300 text-[11px]">
+          <div className="flex justify-between px-2.5 py-1"><span className="text-slate-500">{tt("ls.items_qty", "Items · qty")}</span><bdi className="font-bold">{items.length} · {fmt(totals.qty)}</bdi></div>
+          <div className="flex justify-between px-2.5 py-1"><span className="text-slate-500">{tt("ls.net_gross", "Net / gross")}</span><bdi className="font-bold">{fmt(totals.netKg)} / {fmt(totals.grossKg)} kg</bdi></div>
+          <div className="flex justify-between px-2.5 py-1"><span className="text-slate-500">{tt("ls.col_subtotal", "Subtotal")}</span><bdi className="font-bold">{currency} {fmt(totals.sub)}</bdi></div>
+          <div className="flex justify-between px-2.5 py-1"><span className="text-slate-500">{tt("ls.col_tax", "Tax")}</span><bdi className="font-bold">{currency} {fmt(totals.tax)}</bdi></div>
+          <div className="flex justify-between bg-blue-900 px-2.5 py-1.5 text-white"><span className="font-bold">{tt("ls.grand_total", "Total")}</span><bdi className="font-black">{currency} {fmt(totals.grand)}</bdi></div>
+        </div>
+      </div>
+
+      {written.length > 0 && (
+        <div className="mt-3 space-y-1.5">
+          {written.map(([title, text]) => (
+            <div key={title} className="rounded-md border border-slate-200 px-2.5 py-1.5">
+              <div className="text-[9.5px] font-black uppercase tracking-wider text-slate-500">{title}</div>
+              <p className="whitespace-pre-wrap text-[10.5px] leading-relaxed">{text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-auto grid grid-cols-3 gap-6 pt-10 text-center text-[10.5px]">
+        {[tt("vch.prepared_by", "Prepared by"), tt("vch.approved_by", "Approved by"), tt("ls.customer_signature", "Customer signature")].map((label) => (
+          <div key={label}><div className="border-t border-slate-400 pt-1 text-slate-600">{label}</div></div>
+        ))}
+      </div>
+    </div>
+  );
+});
