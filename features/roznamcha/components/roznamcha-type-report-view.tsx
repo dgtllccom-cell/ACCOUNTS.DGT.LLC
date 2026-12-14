@@ -29,6 +29,7 @@ import { ReportTd, ReportTh } from "@/components/reports/report-primitives";
 import { ReportPagination } from "@/features/reports/components/report-pagination";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { apiGet } from "@/lib/api/client";
+import { BillTypeChip, purchaseBillType } from "./bill-type-chip";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -98,6 +99,11 @@ function formatEntryType(val: string | null | undefined, lang: SupportedLanguage
     return t(lang, "roz.entry_type_fx", "Exchange Rate Gain / Loss");
   }
   return val.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function entryTypeText(row: { source_module?: string | null; source_transaction_type?: string | null; type?: string | null }, lang: SupportedLanguage) {
+  const bill = purchaseBillType(row);
+  return bill ? `${bill.code} ${bill.billNo}` : formatEntryType(row.source_transaction_type || row.type, lang);
 }
 
 type ReportLine = {
@@ -489,7 +495,7 @@ export function RoznamchaTypeReportView({
           row.countries?.name ?? "-",
           branchName(row),
           row.profiles?.full_name ?? "-",
-          formatEntryType(row.source_transaction_type || row.type, currentLang),
+          entryTypeText(row, currentLang),
           `${rType.code} · ${rType.label}`,
           line?.account_number || line?.ledgers?.code || "-",
           line?.ledgers?.name ?? "-",
@@ -602,7 +608,7 @@ export function RoznamchaTypeReportView({
             countryName: row.countries?.name ?? "-",
             branchName: branchName(row),
             userName: row.profiles?.full_name ?? "-",
-            entryType: formatEntryType(row.source_transaction_type || row.type, currentLang),
+            entryType: entryTypeText(row, currentLang),
             roznamchaType: `${rType.code} · ${rType.label}`,
             ...usdCells(line),
             accountNo: line?.account_number || line?.ledgers?.code || "-",
@@ -1147,7 +1153,7 @@ export function RoznamchaTypeReportView({
                         <ReportTd className="text-center whitespace-nowrap text-[11px] font-medium">{branchName(row)}</ReportTd>
                         <ReportTd className="text-center whitespace-nowrap text-[11px] text-slate-600 dark:text-slate-300">{row.profiles?.full_name ?? "-"}</ReportTd>
                         <ReportTd className="text-center whitespace-nowrap font-medium text-[11px]">
-                          {formatEntryType(row.source_transaction_type || row.type, currentLang)}
+                          {purchaseBillType(row) ? <BillTypeChip row={row} lang={currentLang} /> : formatEntryType(row.source_transaction_type || row.type, currentLang)}
                         </ReportTd>
                         <ReportTd className="text-center whitespace-nowrap">
                           <span className={cn("inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold border", rType.badgeClass)}>
