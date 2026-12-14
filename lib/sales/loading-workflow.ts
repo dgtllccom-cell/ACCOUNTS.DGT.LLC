@@ -200,7 +200,9 @@ export function planSalesLoading(goods: LoadingLine[], existing: Pick<LoadingRec
  */
 export function loadingDestinationIssues(source: SalesLoadingSource, destination: LoadingDestination | undefined, truckNo: string) {
   if (!destination) return source === "local" ? { "destination.kind": LENT_ERR.required } : null;
-  const result = validateDestination(destination, { truckNo });
+  // Local Sales loads like Local Purchase: export details are optional and a warehouse needs only the warehouse itself.
+  const local = source === "local";
+  const result = validateDestination(destination, { truckNo, exportOptional: local, warehouseMobileOptional: local });
   return result.ok ? null : result.errors;
 }
 
@@ -223,6 +225,9 @@ function exportDetails(destination: LoadingDestination) {
  * goods line (counted once toward "loaded"); a shift / export / warehouse choice only rides along as details.destination.
  * Registered trucks keep their id (the route re-reads the registry); anything else is a temporary truck.
  */
+/** Row key prefix of a Local Sales loading recorded without a truck (never shown as a truck number). */
+export const NO_TRUCK_PREFIX = "LOAD-";
+
 export function localLoadingContainer(order: LoadingOrder, loadedByLine: ReadonlyMap<number, number>, values: LoadingEntryValues) {
   const open = (g: LoadingLine) => g.quantity - (loadedByLine.get(g.line) ?? 0) > 1e-8;
   const line = (values.goodsKey === undefined ? undefined : order.goods.find(g => String(g.line) === values.goodsKey)) ?? order.goods.find(open) ?? order.goods[0];
@@ -230,11 +235,13 @@ export function localLoadingContainer(order: LoadingOrder, loadedByLine: Readonl
   const stored = storedEntryFields(values);
   const truckNo = normalizeTruckNo(values.truckNo);
   const kg = (v: string) => { const n = parseNumber(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  // The truck is the user's choice: a loading without one still needs a unique row key on the booking.
+  const containerNumber = truckNo || `${NO_TRUCK_PREFIX}${Date.now().toString(36).toUpperCase()}`;
   return {
-    containerNumber: truckNo, containerType: "Truck" as const, loadingDate: values.loadingDate, receivedDate: null,
+    containerNumber, containerType: "Truck" as const, loadingDate: values.loadingDate, receivedDate: null,
     loadingCountry: order.loadingCountry, loadingPort: order.loadingPort, receivedCountry: order.receivedCountry, receivedPort: order.receivedPort,
     loadingCountryId: order.loadingCountryId, loadingLocationId: order.loadingLocationId, receivedCountryId: order.receivedCountryId, receivedLocationId: order.receivedLocationId,
-    truckRegistrationType: stored.truckId ? "registered" as const : "temporary" as const, truckId: stored.truckId ?? "", truckName: stored.truckName ?? "",
+    truckRegistrationType: stored.truckId ? "registered" as const : truckNo ? "temporary" as const : "" as const, truckId: stored.truckId ?? "", truckName: stored.truckName ?? "",
     vehicle: truckNo, driver: values.driverName, driverMobile: stored.driverMobile ?? "", remarks: values.remarks,
     ...exportDetails(stored.destination), destination: stored.destination,
     items: [{ line: line.line, quantity: parseNumber(values.quantity), gross: kg(values.grossWeight), net: kg(values.netWeight) }],
@@ -251,7 +258,7 @@ export function localLoadingPanelEntries(records: Pick<LoadingRecord, "id" | "en
     const details = record.details as Record<string, unknown>;
     const gross = sum(record, "gross"), net = sum(record, "net");
     return {
-      id: record.id, truckNo: text(details.vehicle) || record.container_number, truckName: text(details.truckName) || undefined, driverName: text(details.driver) || undefined,
+      id: record.id, truckNo: text(details.vehicle) || (String(record.container_number || "").startsWith(NO_TRUCK_PREFIX) ? "—" : record.container_number), truckName: text(details.truckName) || undefined, driverName: text(details.driver) || undefined,
       loadingDate: String(record.loading_date).slice(0, 10), quantity: sum(record, "quantity"), unit: record.goods[0]?.unit || fallbackUnit,
       gross: gross > 0 ? gross : undefined, net: net > 0 ? net : undefined, destination: parseDestination(details.destination),
       status: record.received_date ? "received" : undefined, createdAt: String(record.entry_no).padStart(12, "0"),
