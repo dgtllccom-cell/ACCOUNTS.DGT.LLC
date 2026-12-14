@@ -5,6 +5,7 @@ import { apiCreated, apiOk, ApiClientError, handleApiError } from "@/lib/api/res
 import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { companiesService } from "@/lib/services/companies-service";
+import { accountByNumber, accountCompanies, type CompanyLite, type LinkedAccount } from "@/lib/accounts/account-companies";
 import { documentScope } from "@/lib/sales/loading-sql";
 import { parseJsonish } from "@/lib/stock-journal/model";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -38,8 +39,7 @@ const notFound = () => new ApiClientError("This sales booking is not available."
 const noDb = () => new ApiClientError("Sales Loading storage is not configured.", { status: 503, code: "STORAGE_UNAVAILABLE" });
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
-type Account = { id: string; no: string; name: string; branch: string; companyId: string | null };
-type CompanyLite = { id: string; name: string; country: string; city: string };
+type Account = LinkedAccount;
 
 async function scopedOrder(sql: any, orderId: string, scope: ReturnType<typeof sessionSqlScope>, lock = false) {
   const [row] = await sql`
@@ -58,38 +58,6 @@ function billAccountNumbers(formData: unknown) {
   const lines: any[] = Array.isArray(data.goodsEntries) ? data.goodsEntries : [];
   const dr = text(lines.find((g) => text(g?.purchaseAccountNo))?.purchaseAccountNo) || text(form.purchaseAccountNo);
   return { dr, cr: text(form.salesAccountNo) };
-}
-
-async function accountByNumber(sql: any, no: string): Promise<Account | null> {
-  if (!no) return null;
-  const [a] = await sql`
-    select ea.id::text as id, coalesce(ea.account_number, ea.code, '') as no, ea.name, ea.company_id::text as company_id,
-      coalesce(cb.name, mb.name, '') as branch
-    from public.enterprise_accounts ea
-    left join public.city_branches cb on cb.id = ea.city_branch_id
-    left join public.country_branches mb on mb.id = ea.country_branch_id
-    where (ea.account_number = ${no} or ea.code = ${no}) and ea.deleted_at is null
-    order by ea.created_at limit 1`;
-  return a ? { id: a.id, no, name: a.name, branch: a.branch, companyId: a.company_id } : null;
-}
-
-async function accountCompanies(sql: any, accountIds: string[]): Promise<Record<string, CompanyLite[]>> {
-  if (!accountIds.length) return {};
-  const rows = await sql`
-    select x.account_id::text as account_id, c.id::text as id, coalesce(c.legal_name, c.name) as name,
-      coalesce(c.country_name, '') as country, coalesce(c.city_name, '') as city
-    from (
-      select ac.account_id, ac.company_id, ac.created_at from public.account_companies ac where ac.account_id = any(${accountIds}::uuid[])
-      union
-      select ea.id, ea.company_id, ea.created_at from public.enterprise_accounts ea where ea.id = any(${accountIds}::uuid[]) and ea.company_id is not null
-    ) x join public.companies c on c.id = x.company_id and c.deleted_at is null
-    order by x.created_at nulls last, name`;
-  const out: Record<string, CompanyLite[]> = {};
-  for (const r of rows) {
-    const list = (out[r.account_id] ??= []);
-    if (!list.some((c) => c.id === r.id)) list.push({ id: r.id, name: r.name, country: r.country, city: r.city });
-  }
-  return out;
 }
 
 async function branchCompany(sql: any, cityBranchId: string | null, countryBranchId: string | null) {

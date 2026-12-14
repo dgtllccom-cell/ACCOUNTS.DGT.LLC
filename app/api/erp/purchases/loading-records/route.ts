@@ -10,6 +10,7 @@ import { redactLoadingRecords } from "@/lib/purchases/loading-redaction";
 import { requireSupabaseData, writeAuditLog } from "@/lib/api/supabase";
 import { requireErpSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sanitizeLoadingPartyPayload } from "@/lib/purchases/loading-party-links-server";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { ApiClientError } from "@/lib/api/response";
 import { resolvePurchaseAmounts, resolvePurchaseLoadingSummary, validatePurchaseLoadingEntries, resolveLoadingEligibility, resolvePaymentCondition } from "@/lib/services/purchase-calculation-service";
@@ -520,7 +521,10 @@ export async function POST(request: NextRequest) {
       }
     }
     // A destination only reaches report_payload through the validated body.destination above — an unvalidated copy riding inside reportPayload is dropped.
-    const { destination: _unvalidatedDestination, ...reportPayloadWithoutDestination } = (body.reportPayload ?? {}) as Record<string, unknown>;
+    const { destination: _unvalidatedDestination, ...clientPayloadWithoutDestination } = (body.reportPayload ?? {}) as Record<string, unknown>;
+    // Parties (company under its account) and transit stops are re-checked on the server before they are stored (Issue #672).
+    const reportPayloadWithoutDestination = (await withLocalPg((sql) => sanitizeLoadingPartyPayload(sql, body.purchaseOrderId ?? null, clientPayloadWithoutDestination)))
+      ?? clientPayloadWithoutDestination;
     const effective = await resolveEffectiveScope(session, {
       countryId: body.countryId ?? null,
       countryBranchId: body.countryBranchId ?? null,
