@@ -142,6 +142,15 @@ type ReportRow = {
   roznamcha_lines: ReportLine[];
 };
 
+const usdCells = (line: any) => {
+  const usd = Number(line?.usd_amount || 0);
+  return {
+    rate: Number(line?.usd_rate || 0) > 0 ? Number(line.usd_rate).toFixed(4) : "-",
+    creditUsd: Number(line?.credit || 0) > 0 ? usd : 0,
+    debitUsd: Number(line?.debit || 0) > 0 ? usd : 0
+  };
+};
+
 type ReportResponse = {
   entries: ReportRow[];
   totalCount: number;
@@ -150,6 +159,7 @@ type ReportResponse = {
   totalDebit: number;
   totalCredit: number;
   netBalance: number;
+  canViewUsd?: boolean;
   postedCount: number;
   pendingCount: number;
 };
@@ -454,8 +464,9 @@ export function RoznamchaTypeReportView({
       tt("rozrep.account_name", "Account Name"),
       tt("rozrep.narration", "Narration / Remarks"),
       tt("rozrep.currency", "Currency"),
-      tt("rozrep.debit", "Debit"),
       tt("rozrep.credit", "Credit"),
+      tt("rozrep.debit", "Debit"),
+      ...(data?.canViewUsd ? [tt("lgr.exchange_rate", "Exchange Rate"), tt("lgr.credit_usd", "Credit (USD)"), tt("lgr.debit_usd", "Debit (USD)")] : []),
       tt("rozrep.balance", "Balance"),
       tt("tax_einv.rep_direction", "Direction"),
       tt("rozrep.bill_ref", "Bill/Ref No"),
@@ -484,8 +495,9 @@ export function RoznamchaTypeReportView({
           line?.ledgers?.name ?? "-",
           line?.description || row.narration || "-",
           line?.currency ?? row.countries?.currency_code ?? "-",
-          debit ? debit.toFixed(2) : "0.00",
           credit ? credit.toFixed(2) : "0.00",
+          debit ? debit.toFixed(2) : "0.00",
+          ...(data?.canViewUsd ? [usdCells(line).rate, usdCells(line).creditUsd.toFixed(2), usdCells(line).debitUsd.toFixed(2)] : []),
           netDiff.toFixed(2),
           balDir,
           billNumber(row),
@@ -566,8 +578,13 @@ export function RoznamchaTypeReportView({
         { key: "accountNo", label: tt("rozrep.account_no", "Account No"), width: "8%" },
         { key: "accountName", label: tt("rozrep.account_name", "Account Name"), width: "12%" },
         { key: "narration", label: tt("rozrep.narration", "Narration / Remarks"), width: "12%" },
-        { key: "debit", label: tt("rozrep.debit", "Debit"), format: "currency", align: "right", width: "7%" },
         { key: "credit", label: tt("rozrep.credit", "Credit"), format: "currency", align: "right", width: "7%" },
+        { key: "debit", label: tt("rozrep.debit", "Debit"), format: "currency", align: "right", width: "7%" },
+        ...(data?.canViewUsd ? [
+          { key: "rate", label: tt("lgr.exchange_rate", "Exchange Rate"), align: "right" as const, width: "6%" },
+          { key: "creditUsd", label: tt("lgr.credit_usd", "Credit (USD)"), format: "currency" as const, align: "right" as const, width: "7%" },
+          { key: "debitUsd", label: tt("lgr.debit_usd", "Debit (USD)"), format: "currency" as const, align: "right" as const, width: "7%" },
+        ] : []),
         { key: "balance", label: tt("rozrep.balance", "Balance"), align: "right", width: "8%" },
       ],
       rows: printRows.flatMap((row) => {
@@ -587,6 +604,7 @@ export function RoznamchaTypeReportView({
             userName: row.profiles?.full_name ?? "-",
             entryType: formatEntryType(row.source_transaction_type || row.type, currentLang),
             roznamchaType: `${rType.code} · ${rType.label}`,
+            ...usdCells(line),
             accountNo: line?.account_number || line?.ledgers?.code || "-",
             accountName: line?.ledgers?.name ?? "-",
             narration: line?.description || row.narration || "-",
@@ -1085,8 +1103,15 @@ export function RoznamchaTypeReportView({
                   <ReportTh className="text-start">{tt("rozrep.account_name", "Account Name")}</ReportTh>
                   <ReportTh className="text-start">{tt("rozrep.narration", "Narration / Remarks")}</ReportTh>
                   <ReportTh className="text-center">{tt("rozrep.currency", "Currency")}</ReportTh>
-                  <ReportTh className="text-end">{tt("rozrep.debit", "Debit")}</ReportTh>
                   <ReportTh className="text-end">{tt("rozrep.credit", "Credit")}</ReportTh>
+                  <ReportTh className="text-end">{tt("rozrep.debit", "Debit")}</ReportTh>
+                  {data?.canViewUsd && (
+                    <>
+                      <ReportTh className="text-end">{tt("lgr.exchange_rate", "Exchange Rate")}</ReportTh>
+                      <ReportTh className="text-end">{tt("lgr.credit_usd", "Credit (USD)")}</ReportTh>
+                      <ReportTh className="text-end">{tt("lgr.debit_usd", "Debit (USD)")}</ReportTh>
+                    </>
+                  )}
                   <ReportTh className="text-end">{tt("rozrep.balance", "Balance")}</ReportTh>
                   <ReportTh className="text-center">{tt("rozrep.bill_ref", "Bill/Ref No")}</ReportTh>
                   <ReportTh className="text-center">{tt("rozrep.status", "Status")}</ReportTh>
@@ -1094,7 +1119,7 @@ export function RoznamchaTypeReportView({
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={17} className="p-8 text-center text-sm text-muted-foreground">{tt("rozrep.loading_entries", "Loading Entries...")}</td></tr>
+                  <tr><td colSpan={data?.canViewUsd ? 20 : 17} className="p-8 text-center text-sm text-muted-foreground">{tt("rozrep.loading_entries", "Loading Entries...")}</td></tr>
                 ) : displayRows.length ? (
                   displayRows.map(({ row, line, lineIndex, totalLines }, idx) => {
                     const debit = Number(line?.debit || 0);
@@ -1142,8 +1167,15 @@ export function RoznamchaTypeReportView({
                         <ReportTd className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 text-[11px]">
                           {line?.currency ?? row.countries?.currency_code ?? "-"}
                         </ReportTd>
-                        <ReportTd className="text-end font-mono font-bold text-rose-600 text-[11px]">{debit ? fmtNumber(debit) : "-"}</ReportTd>
                         <ReportTd className="text-end font-mono font-bold text-emerald-600 text-[11px]">{credit ? fmtNumber(credit) : "-"}</ReportTd>
+                        <ReportTd className="text-end font-mono font-bold text-rose-600 text-[11px]">{debit ? fmtNumber(debit) : "-"}</ReportTd>
+                        {data?.canViewUsd && (
+                          <>
+                            <ReportTd className="text-end font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap"><bdi dir="ltr">{usdCells(line).rate}</bdi></ReportTd>
+                            <ReportTd className="text-end font-mono text-[11px]">{usdCells(line).creditUsd ? fmtNumber(usdCells(line).creditUsd) : "-"}</ReportTd>
+                            <ReportTd className="text-end font-mono text-[11px]">{usdCells(line).debitUsd ? fmtNumber(usdCells(line).debitUsd) : "-"}</ReportTd>
+                          </>
+                        )}
                         <ReportTd className="text-end whitespace-nowrap">
                           {netDiff > 0 ? (
                             <div className="inline-flex items-center gap-1 font-mono font-bold justify-end text-[11px]">
@@ -1178,7 +1210,7 @@ export function RoznamchaTypeReportView({
                     );
                   })
                 ) : (
-                  <tr><td colSpan={17} className="p-8 text-center text-sm text-muted-foreground">{tt("rozrep.no_entries_found", "No entries found for the selected filters.")}</td></tr>
+                  <tr><td colSpan={data?.canViewUsd ? 20 : 17} className="p-8 text-center text-sm text-muted-foreground">{tt("rozrep.no_entries_found", "No entries found for the selected filters.")}</td></tr>
                 )}
               </tbody>
             </table>

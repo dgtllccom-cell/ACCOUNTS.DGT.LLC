@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { applyDailyUsdRates } from "@/lib/roznamcha/daily-usd-rate";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { matchedReversalPairEntryIds } from "@/lib/roznamcha/reversal-pairs";
 import { NextRequest } from "next/server";
@@ -16,7 +17,7 @@ export const revalidate = 0;
 export type RoznamchaEntryCategory = "business" | "bank" | "cash" | "invoice" | "transfer";
 
 const SELECT_COLUMNS =
-  "id, type, entry_category, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number, entry_serial_number, country_id, countries(name,currency_code), country_branch_id, country_branches(name,code), city_branch_id, city_branches(name,code), journal_no, voucher_no, entry_date, posted_at, reference_no, source_reference_no, source_module, source_transaction_type, narration, status, created_by, profiles!roznamcha_entries_created_by_fkey(full_name), created_at, roznamcha_lines(id, payment_entry_type, debit, credit, currency, account_number, ledger_id, ledgers(name, code))";
+  "id, type, entry_category, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number, entry_serial_number, country_id, countries(name,currency_code), country_branch_id, country_branches(name,code), city_branch_id, city_branches(name,code), journal_no, voucher_no, entry_date, posted_at, reference_no, source_reference_no, source_module, source_transaction_type, narration, status, created_by, profiles!roznamcha_entries_created_by_fkey(full_name), created_at, roznamcha_lines(id, payment_entry_type, debit, credit, currency, account_number, ledger_id, usd_rate, usd_amount, ledgers(name, code))";
 
 const DEBIT_LEAN_TYPES = new Set(["cash_receipt", "bank_deposit", "debit"]);
 
@@ -207,7 +208,7 @@ export async function GET(request: NextRequest) {
       const lineRows = entryIds.length
         ? await sql`
             select
-              rl.id, rl.roznamcha_entry_id, rl.payment_entry_type, rl.debit, rl.credit, rl.currency, rl.account_number, rl.ledger_id, rl.description,
+              rl.id, rl.roznamcha_entry_id, rl.payment_entry_type, rl.debit, rl.credit, rl.currency, rl.account_number, rl.ledger_id, rl.description, rl.usd_rate, rl.usd_amount,
               case when l.id is not null then jsonb_build_object('name', l.name, 'code', l.code) else null end as ledgers
             from public.roznamcha_lines rl
             left join public.ledgers l on l.id = rl.ledger_id
@@ -381,10 +382,19 @@ export async function GET(request: NextRequest) {
 
     const totalCount = rows.length;
     const offset = (page - 1) * pageSize;
-    const pageRows = rows.slice(offset, offset + pageSize);
+    const canViewUsd = Boolean(
+      session.isSuperAdmin ||
+      session.roles.some((r) => ["super_admin", "business_super_admin", "shipping_super_admin", "super_admin_reports"].includes(r)) ||
+      session.permissions.some((p) => p === "*:*" || p === "view_usd_reporting" || p === "usd_reporting")
+    );
+    const slice = rows.slice(offset, offset + pageSize);
+    const pageRows = canViewUsd
+      ? await applyDailyUsdRates(slice)
+      : slice.map((row) => ({ ...row, roznamcha_lines: (row.roznamcha_lines ?? []).map((l: any) => ({ ...l, usd_rate: null, usd_amount: null })) }));
 
     return apiOk({
       entries: pageRows,
+      canViewUsd,
       totalCount,
       page,
       pageSize,
