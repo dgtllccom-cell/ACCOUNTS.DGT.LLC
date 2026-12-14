@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy, Link2, Loader2, MessageCircle, X } from "lucide-react";
 import { apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
@@ -57,8 +58,9 @@ export function KycLinkButton({ accountId, lang, className }: { accountId: strin
         {title}
       </button>
       {error ? <span role="alert" className="text-xs font-semibold text-rose-700">{error}</span> : null}
-      {link ? (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => { if (e.target === e.currentTarget) setLink(null); }}>
+      {/* on the body so it sits above the popup the button may live in */}
+      {link ? createPortal(
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => { if (e.target === e.currentTarget) setLink(null); }}>
           <div className="w-full max-w-md space-y-4 rounded-xl bg-white p-5 text-start text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
             <div className="flex items-center justify-between gap-3">
               <h3 className="flex items-center gap-2 text-base font-bold"><Link2 className="h-5 w-5 text-blue-600" />{title}</h3>
@@ -77,7 +79,8 @@ export function KycLinkButton({ accountId, lang, className }: { accountId: strin
             </div>
             <p className="text-center text-xs text-slate-500">{t(lang, "kycs.link_expires", "Link expires")}: 30 {t(lang, "common.days", "days")}</p>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );
