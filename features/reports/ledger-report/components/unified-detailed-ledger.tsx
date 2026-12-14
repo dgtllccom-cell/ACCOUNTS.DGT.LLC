@@ -55,19 +55,27 @@ function fmt(n: number) {
     : "0.00";
 }
 
-/** A short code in the cell; hovering or focusing it shows the full detail, larger. */
+/** A short code in the cell; hovering, focusing or clicking it shows the full detail, larger. */
 function HoverDetail({ short, rows }: { short: string; rows: Array<[string, string | null | undefined]> }) {
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  // fixed position, so the scrolling table never clips the detail
+  const open = (el: HTMLElement) => {
+    const box = el.getBoundingClientRect();
+    setAt({ top: box.bottom + 4, left: Math.max(8, Math.min(box.left, window.innerWidth - 280)) });
+  };
   return (
-    <span className="group relative inline-block cursor-help" tabIndex={0}>
+    <span className="inline-block cursor-help" tabIndex={0} onMouseEnter={(e) => open(e.currentTarget)} onMouseLeave={() => setAt(null)} onFocus={(e) => open(e.currentTarget)} onBlur={() => setAt(null)} onClick={(e) => open(e.currentTarget)}>
       <bdi dir="ltr" className="border-b border-dotted border-slate-400">{short}</bdi>
-      <span role="tooltip" className="invisible absolute start-0 top-full z-30 mt-1 min-w-56 rounded-lg border border-slate-200 bg-white p-2.5 text-start text-xs font-sans shadow-xl group-hover:visible group-focus:visible dark:border-slate-700 dark:bg-slate-900">
-        {rows.map(([label, value]) => (
-          <span key={label} className="flex justify-between gap-4 py-0.5">
-            <span className="text-slate-500">{label}</span>
-            <bdi className="font-bold text-slate-900 dark:text-slate-100">{value || "—"}</bdi>
-          </span>
-        ))}
-      </span>
+      {at ? (
+        <span role="tooltip" style={at} className="fixed z-50 block min-w-60 rounded-lg border border-slate-200 bg-white p-3 text-start font-sans text-[13px] shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          {rows.map(([label, value]) => (
+            <span key={label} className="flex justify-between gap-4 py-0.5">
+              <span className="text-slate-500">{label}</span>
+              <bdi className="font-bold text-slate-900 dark:text-slate-100">{value || "—"}</bdi>
+            </span>
+          ))}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -486,8 +494,8 @@ export function UnifiedDetailedLedgerView() {
           const serial = l.branchSerialNo || l.countrySerialNo || l.superAdminSerialNo || null;
           const rznNo = l.referenceNo || serial;
           const rznName = l.sourceTable === "roznamcha_entries" ? "Roznamcha" : l.sourceTable === "ledger_posting_batches" ? "Batch Posting" : "Journal";
-          const userCode = l.createdByName ? l.createdByName.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 5) : null;
-          const lineBranchCode = (l as any).branchCode || (l.branchName ? l.branchName.slice(0, 4).toUpperCase() : null);
+          const userCode = l.userCode ? l.userCode : l.createdByName ? l.createdByName.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 5) : null;
+          const lineBranchCode = l.branchCode || (l.branchName ? l.branchName.slice(0, 4).toUpperCase() : null);
 
           return {
             date: l.entryDate,
