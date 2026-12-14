@@ -117,7 +117,7 @@ describe("Local Purchase Loading queue", { timeout: 20000 }, () => {
     await openPanel();
     fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "TRK-A" } });
     fireEvent.click(screen.getByTestId("lent-submit"));
-    expect(await screen.findByTestId("lent-err-warehouse-mobile", {}, WAIT)).toBeTruthy();
+    expect(await screen.findByTestId("lent-err-warehouse-name", {}, WAIT)).toBeTruthy();
     expect(postBodies).toHaveLength(0);
   });
 

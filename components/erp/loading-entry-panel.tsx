@@ -489,8 +489,9 @@ function PanelBody(props: LoadingEntryPanelProps) {
                         </>)}
                       </div>
                     )
-                  ) : (
-                  <Field htmlFor={id("whMobile")} label={s.t("wh_mobile", "Warehouse mobile")} required error={errorOf("warehouse.mobile")} errorId="lent-err-warehouse-mobile">
+                  ) : null}
+                  {(!purchaseLoading || values.warehouseOther) && (
+                  <Field htmlFor={id("whMobile")} label={s.t("wh_mobile", "Warehouse mobile")} required={!purchaseLoading} error={errorOf("warehouse.mobile")} errorId="lent-err-warehouse-mobile">
                     <Input id={id("whMobile")} data-testid="lent-wh-mobile" dir="ltr" inputMode="tel" className={fieldCls} aria-invalid={invalid("warehouse.mobile")}
                       placeholder={s.t("ph_mobile", "+ country code and number")} value={values.warehouseMobile} onChange={(e) => set("warehouseMobile", e.target.value)} />
                   </Field>
