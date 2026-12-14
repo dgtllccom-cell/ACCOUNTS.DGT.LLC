@@ -1,5 +1,7 @@
 "use client";
 
+import { ReportViewModal } from "@/features/reports/components/report-view-modal";
+import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { cashDirectionRate } from "@/lib/currency/exact-daily-rate";
 import { pl } from "@/lib/reports/print-label";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
@@ -977,6 +979,7 @@ export function CashEntryForm({
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [editEntryId, setEditEntryId] = useState<string | null>(null);
   const [activeRowMenuId, setActiveRowMenuId] = useState<string | null>(null);
+  const [viewEntry, setViewEntry] = useState<any>(null);
   const [ledgerRefreshCount, setLedgerRefreshCount] = useState(0);
   const [showPaymentWorkReport, setShowPaymentWorkReport] = useState(false);
   const [showNewRoznamchaEntryCard, setShowNewRoznamchaEntryCard] = useState(true);
@@ -1131,13 +1134,7 @@ export function CashEntryForm({
     );
   }, [isSuperAdmin, session, userRoleLevel]);
 
-  const canViewUsd = useMemo(() => {
-    if (!session) return false;
-    if (session.scopes?.isSuperAdmin) return true;
-    if (session.roles?.some((r: string) => r === "super_admin" || r === "financial_controller")) return true;
-    if ((session as any).permissions?.some((p: string) => p === "reports:view_usd" || p === "view_usd_reporting")) return true;
-    return false;
-  }, [session]);
+  const canViewUsd = useMemo(() => mayViewUsd(session), [session]);
 
   const userRoleLabel = useMemo(() => {
     if (session?.scopes?.isSuperAdmin) return tr("cj.roleSuperAdmin", "Super Admin");
@@ -3069,6 +3066,15 @@ export function CashEntryForm({
     }
     if (sourceId && h.source_transaction_type === "purchase_booking_transfer") {
       router.push(`/dashboard/purchase/new-purchase-booking-order?id=${sourceId}&purchaseOrderNo=${encodeURIComponent(h.source_reference_no || "")}` as any);
+      return;
+    }
+    // A booking adjustment stores its own entry id, so the order is found by its number.
+    if (h.source_transaction_type === "purchase_booking_adjustment" && h.source_reference_no) {
+      router.push(`/dashboard/purchase/new-purchase-booking-order?purchaseOrderNo=${encodeURIComponent(h.source_reference_no)}` as any);
+      return;
+    }
+    if (sourceId && h.source_transaction_type === "sales_transfer_to_payment") {
+      router.push(`/dashboard/sales/new-sales-booking-order?id=${sourceId}` as any);
       return;
     }
     setEditEntryId(h.id || row.id);
@@ -7066,17 +7072,6 @@ export function CashEntryForm({
                           <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             {idx === 0 ? (
                               <div className="relative inline-flex items-center gap-1">
-                                {canUseDivideEntry && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDivideEntry(row)}
-                                    className="inline-flex h-6 w-7 items-center justify-center rounded-md border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 cursor-pointer"
-                                    title={tr("cef.divide_entry", "Divide this entry")}
-                                    aria-label={tr("cef.divide_entry", "Divide this entry")}
-                                  >
-                                    <ArrowLeftRight className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
                                 <button
                                   type="button"
                                   onClick={() => setActiveRowMenuId(activeRowMenuId === row.id ? null : row.id)}
@@ -7099,6 +7094,30 @@ export function CashEntryForm({
                                       >
                                         <Pencil className="h-3.5 w-3.5 text-blue-600" />
                                         {t(lang, "common.edit", "Edit")}
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                                      onClick={() => {
+                                        setActiveRowMenuId(null);
+                                        setViewEntry(row);
+                                      }}
+                                    >
+                                      <Eye className="h-3.5 w-3.5 text-blue-600" />
+                                      {t(lang, "common.view", "View")}
+                                    </button>
+                                    {canUseDivideEntry && (
+                                      <button
+                                        type="button"
+                                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-amber-700 hover:bg-slate-50 dark:text-amber-300 dark:hover:bg-slate-800 cursor-pointer"
+                                        onClick={() => {
+                                          setActiveRowMenuId(null);
+                                          handleDivideEntry(row);
+                                        }}
+                                      >
+                                        <ArrowLeftRight className="h-3.5 w-3.5" />
+                                        {tr("cef.divide_entry", "Divide this entry")}
                                       </button>
                                     )}
                                     <button
@@ -7150,6 +7169,15 @@ export function CashEntryForm({
           </CardContent>
         </Card>
       </div>
+
+      {viewEntry ? (
+        <ReportViewModal
+          lang={lang}
+          target={{ table: "roznamcha_entries", id: viewEntry.id, entryNo: viewEntry.reference_no || viewEntry.voucher_no || viewEntry.journal_no || String(viewEntry.id).slice(0, 8) }}
+          onClose={() => setViewEntry(null)}
+          onEdit={canEditOrDelete ? () => { const row = viewEntry; setViewEntry(null); handleEditEntry(row); } : undefined}
+        />
+      ) : null}
 
       {addOptionOpen ? (
         <SimpleModal

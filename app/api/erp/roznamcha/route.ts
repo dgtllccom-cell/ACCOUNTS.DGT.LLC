@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { applyDailyUsdRates } from "@/lib/roznamcha/daily-usd-rate";
 import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
 import { NextRequest } from "next/server";
@@ -44,11 +45,7 @@ export async function GET(request: NextRequest) {
     // this session for the same class of bug on other tables).
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
 
-    const canViewUsd = Boolean(
-      session.isSuperAdmin ||
-      session.roles.some((r) => ["super_admin", "business_super_admin", "shipping_super_admin", "super_admin_reports"].includes(r)) ||
-      session.permissions.some((p) => p === "*:*" || p === "view_usd_reporting" || p === "usd_reporting")
-    );
+    const canViewUsd = mayViewUsd(session);
     const isStaffOnly =
       !session.isSuperAdmin &&
       session.roles.includes("staff_user") &&
