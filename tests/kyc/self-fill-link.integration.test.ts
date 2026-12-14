@@ -42,7 +42,7 @@ beforeAll(async () => {
   await db.exec(`
     create table external_form_links (id ${uuid}, token text unique not null default replace(gen_random_uuid()::text, '-', ''), form_type text,
       status text default 'active', created_by uuid, created_by_name text, country_id uuid, country_branch_id uuid, city_branch_id uuid,
-      expires_at timestamptz, submitted_record_id uuid, notes text, updated_at timestamptz);
+      expires_at timestamptz, submitted_record_id uuid, notes text, central_address boolean not null default false, updated_at timestamptz);
     create table enterprise_accounts (id ${uuid}, country_id uuid, country_branch_id uuid, city_branch_id uuid, address_country_id uuid,
       currency text, company_id uuid, bank_id uuid, customer_id uuid, linked_companies jsonb default '[]', linked_banks jsonb default '[]',
       deleted_at timestamptz, updated_at timestamptz);
@@ -108,8 +108,8 @@ describe("account KYC self-fill link", () => {
       insert into external_form_links (token, form_type, account_id) values ('form', 'account_kyc', '${id(3)}')`);
     const child = await customerFormToken(tx, "form");
     expect(await customerFormToken(tx, "form")).toBe(child);
-    expect((await db.query("select form_type, status, country_id, country_branch_id from external_form_links where token = $1", [child])).rows[0])
-      .toEqual({ form_type: "customer", status: "active", country_id: id(9), country_branch_id: id(8) });
+    expect((await db.query("select form_type, status, country_id, country_branch_id, central_address from external_form_links where token = $1", [child])).rows[0])
+      .toEqual({ form_type: "customer", status: "active", country_id: id(9), country_branch_id: id(8), central_address: true });
     expect(await attachSubmittedCustomer(tx, "form")).toBeNull();
 
     await db.query("update external_form_links set status = 'used', submitted_record_id = $1 where token = $2", [id(70), child]);

@@ -164,9 +164,10 @@ export async function customerFormToken(tx: any, token: string): Promise<string>
     from public.enterprise_accounts where id = ${link.account_id} and deleted_at is null`;
   if (!account) throw new Error("Account not found");
   const [child] = await tx`insert into public.external_form_links
-    (form_type, status, created_by, created_by_name, country_id, country_branch_id, city_branch_id, expires_at, notes)
+    (form_type, status, created_by, created_by_name, country_id, country_branch_id, city_branch_id, expires_at, notes, central_address)
     values ('customer', 'active', ${link.created_by}, ${link.created_by_name}, ${account.country_id ?? account.address_country_id},
-      ${account.country_branch_id}, ${account.city_branch_id}, ${link.expires_at}, ${"Account customer form"})
+      ${account.country_branch_id}, ${account.city_branch_id}, ${link.expires_at}, ${"Account customer form"},
+      ${Boolean(account.country_id ?? account.address_country_id)})
     returning token`;
   await tx`update public.external_form_links set submission_data = ${tx.json({ ...submissions, customerFormToken: child.token })}, updated_at = now() where token = ${token}`;
   return child.token;
