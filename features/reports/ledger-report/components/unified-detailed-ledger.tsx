@@ -313,15 +313,16 @@ export function UnifiedDetailedLedgerView() {
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Ledger");
-    const head = ["Date", "Serial", "User Code", "Branch Code", "Entry Type", "Ref No", "Details", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])].map(tr);
+    const head = ["Date", "Serial", "User Code", "Branch Code", "Entry Type", "Ref No", "Details", "Credit", "Debit", ...(showUsd ? ["USD Rate", "Credit USD", "Debit USD"] : []), "Balance"].map(tr);
     ws.addRow(head).font = { bold: true };
     for (const line of calculatedTotals.lines) {
       ws.addRow([
         line.entryDate?.split("T")[0] || "",
         statementSerial(line) || "",
         line.createdByCode || "", line.branchCode || "", entryType(line), statementReference(line) || "", statementDescription(line),
-        line.debit || 0, line.credit || 0, line.runningBalance || 0,
-        ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
+        line.credit || 0, line.debit || 0,
+        ...(showUsd ? [line.usdRate || 0, line.crUsd || 0, line.drUsd || 0] : []),
+        line.runningBalance || 0
       ]);
     }
     const buf = await wb.xlsx.writeBuffer();
@@ -333,7 +334,7 @@ export function UnifiedDetailedLedgerView() {
 
   const exportCsv = () => {
     if (!calculatedTotals.lines.length) return;
-    const headers = ["Date", "Serial", "User Code", "Branch Code", "Entry Type", "Ref No", "Details", "Debit", "Credit", "Balance", ...(showUsd ? ["USD Rate", "Debit USD", "Credit USD"] : [])].map(tr);
+    const headers = ["Date", "Serial", "User Code", "Branch Code", "Entry Type", "Ref No", "Details", "Credit", "Debit", ...(showUsd ? ["USD Rate", "Credit USD", "Debit USD"] : []), "Balance"].map(tr);
     const rows = calculatedTotals.lines.map((line) => [
       line.entryDate?.split("T")[0] || "",
       statementSerial(line) || "",
@@ -342,10 +343,10 @@ export function UnifiedDetailedLedgerView() {
       entryType(line),
       statementReference(line) || "",
       statementDescription(line),
-      line.debit || 0,
       line.credit || 0,
-      line.runningBalance || 0,
-      ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0] : [])
+      line.debit || 0,
+      ...(showUsd ? [line.usdRate || 0, line.crUsd || 0, line.drUsd || 0] : []),
+      line.runningBalance || 0
     ]);
     const csvField = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers, ...rows].map((r) => r.map(csvField).join(",")).join("\n");
@@ -892,7 +893,6 @@ export function UnifiedDetailedLedgerView() {
                 <div className="space-y-1">
                   <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{centralT(lang, "dtl.total_debit_usd", "Total Debit (USD)")}</span><span className="font-mono font-semibold text-slate-700 dark:text-slate-300"><bdi dir="ltr">{fmt(calculatedTotals.sumDrUsd)}</bdi></span></div>
                   <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{centralT(lang, "dtl.total_credit_usd", "Total Credit (USD)")}</span><span className="font-mono font-semibold text-slate-700 dark:text-slate-300"><bdi dir="ltr">{fmt(calculatedTotals.sumCrUsd)}</bdi></span></div>
-                  <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{centralT(lang, "dtl.balance_usd", "Balance (USD)")}</span><span className="font-mono font-bold text-slate-800 dark:text-slate-200"><bdi dir="ltr">{fmt(header?.normalBalance === "credit" ? calculatedTotals.sumCrUsd - calculatedTotals.sumDrUsd : calculatedTotals.sumDrUsd - calculatedTotals.sumCrUsd)}</bdi></span></div>
                 </div>
               </div>
             ) : null}
@@ -938,16 +938,16 @@ export function UnifiedDetailedLedgerView() {
                 <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Entry Type")}</Th>
                 <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Ref No")}</Th>
                 <Th className="p-2.5 min-w-[200px] font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Description / Particulars")}</Th>
-                <Th className="p-2.5 whitespace-nowrap text-right font-bold text-rose-800 dark:text-rose-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Debit (Dr)")}</Th>
                 <Th className="p-2.5 whitespace-nowrap text-right font-bold text-emerald-800 dark:text-emerald-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Credit (Cr)")}</Th>
-                <Th className="p-2.5 whitespace-nowrap text-right font-black text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Running Balance")}</Th>
+                <Th className="p-2.5 whitespace-nowrap text-right font-bold text-rose-800 dark:text-rose-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Debit (Dr)")}</Th>
                 {showUsd ? (
                   <>
                     <Th className="p-2.5 whitespace-nowrap text-center font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("USD Rate")}</Th>
-                    <Th className="p-2.5 whitespace-nowrap text-right font-bold text-blue-800 dark:text-blue-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Dr (USD)")}</Th>
                     <Th className="p-2.5 whitespace-nowrap text-right font-bold text-amber-900 dark:text-amber-200 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Cr (USD)")}</Th>
+                    <Th className="p-2.5 whitespace-nowrap text-right font-bold text-blue-800 dark:text-blue-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Dr (USD)")}</Th>
                   </>
                 ) : null}
+                <Th className="p-2.5 whitespace-nowrap text-right font-black text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Running Balance")}</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -993,12 +993,25 @@ export function UnifiedDetailedLedgerView() {
                     ))}
                     <div>{line.description || (!line.bill ? "—" : null)}</div>
                   </td>
-                  <td className="p-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
-                    {line.debit ? <bdi dir="ltr">{fmt(line.debit)}</bdi> : "—"}
-                  </td>
                   <td className="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                     {line.credit ? <bdi dir="ltr">{fmt(line.credit)}</bdi> : "—"}
                   </td>
+                  <td className="p-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                    {line.debit ? <bdi dir="ltr">{fmt(line.debit)}</bdi> : "—"}
+                  </td>
+                  {showUsd ? (
+                    <>
+                      <td className="p-2.5 text-center font-mono text-slate-500 whitespace-nowrap">
+                        {line.usdRate ? <bdi dir="ltr">{line.usdRate.toFixed(4)}</bdi> : "—"}
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                        {line.credit ? <bdi dir="ltr">{fmt((line as any).crUsd)}</bdi> : "—"}
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                        {line.debit ? <bdi dir="ltr">{fmt((line as any).drUsd)}</bdi> : "—"}
+                      </td>
+                    </>
+                  ) : null}
                   <td
                     className={`p-2.5 text-right font-mono font-black whitespace-nowrap ${
                       line.runningBalance < 0
@@ -1010,19 +1023,6 @@ export function UnifiedDetailedLedgerView() {
                   >
                     <bdi dir="ltr">{fmt(line.runningBalance)}</bdi>
                   </td>
-                  {showUsd ? (
-                    <>
-                      <td className="p-2.5 text-center font-mono text-slate-500 whitespace-nowrap">
-                        {line.usdRate ? <bdi dir="ltr">{line.usdRate.toFixed(4)}</bdi> : "—"}
-                      </td>
-                      <td className="p-2.5 text-right font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                        {line.debit ? <bdi dir="ltr">{fmt((line as any).drUsd)}</bdi> : "—"}
-                      </td>
-                      <td className="p-2.5 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                        {line.credit ? <bdi dir="ltr">{fmt((line as any).crUsd)}</bdi> : "—"}
-                      </td>
-                    </>
-                  ) : null}
                 </tr>
               ))}
 
@@ -1052,12 +1052,23 @@ export function UnifiedDetailedLedgerView() {
                   <td colSpan={7} className="p-2.5 text-right uppercase tracking-wider text-amber-950 dark:text-amber-100 font-black">
                     {tr("Grand Totals")}
                   </td>
-                  <td className="p-2.5 text-right font-mono font-black text-rose-600 dark:text-rose-400 whitespace-nowrap">
-                    <bdi dir="ltr">{fmt(calculatedTotals.sumDr)}</bdi>
-                  </td>
                   <td className="p-2.5 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                     <bdi dir="ltr">{fmt(calculatedTotals.sumCr)}</bdi>
                   </td>
+                  <td className="p-2.5 text-right font-mono font-black text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                    <bdi dir="ltr">{fmt(calculatedTotals.sumDr)}</bdi>
+                  </td>
+                  {showUsd ? (
+                    <>
+                      <td className="p-2.5 text-center text-slate-400">—</td>
+                      <td className="p-2.5 text-right font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                        <bdi dir="ltr">{fmt(calculatedTotals.sumCrUsd)}</bdi>
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
+                        <bdi dir="ltr">{fmt(calculatedTotals.sumDrUsd)}</bdi>
+                      </td>
+                    </>
+                  ) : null}
                   <td
                     className={`p-2.5 text-right font-mono font-black whitespace-nowrap ${
                       calculatedTotals.running < 0
@@ -1069,17 +1080,6 @@ export function UnifiedDetailedLedgerView() {
                   >
                     <bdi dir="ltr">{fmt(calculatedTotals.running)}</bdi>
                   </td>
-                  {showUsd ? (
-                    <>
-                      <td className="p-2.5 text-center text-slate-400">—</td>
-                      <td className="p-2.5 text-right font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
-                        <bdi dir="ltr">{fmt(calculatedTotals.sumDrUsd)}</bdi>
-                      </td>
-                      <td className="p-2.5 text-right font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
-                        <bdi dir="ltr">{fmt(calculatedTotals.sumCrUsd)}</bdi>
-                      </td>
-                    </>
-                  ) : null}
                 </tr>
               </tfoot>
             )}

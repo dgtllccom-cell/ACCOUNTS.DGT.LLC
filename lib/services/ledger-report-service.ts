@@ -1,6 +1,7 @@
 import { LEDGER_BILL_TABLES, ledgerBillMatches, ledgerBillSource, ledgerSerialVisibility, projectLedgerBill, restrictLedgerBillCurrency } from "@/lib/reports/detailed-ledger-source";
 import type { LedgerBill } from "@/lib/reports/detailed-ledger-source";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { applyDailyRatesToLines } from "@/lib/roznamcha/daily-usd-rate";
 import { sqlHierarchyScopeCondition } from "@/lib/api/scope-middleware";
 import { allowedRowDomains, sessionDomainFilter } from "@/lib/permissions/domain-scope";
 import { withReadPg } from "@/lib/db/local-postgres";
@@ -1103,7 +1104,7 @@ export class LedgerReportService {
     if (rozRes.error) console.warn("rozRes query notice:", rozRes.error.message);
 
     const batchLines = (batchRes.data ?? []) as any[];
-    const rozLines = ((rozRes.data ?? []) as any[]).filter(notReversedPair);
+    const rozLines = await applyDailyRatesToLines(((rozRes.data ?? []) as any[]).filter(notReversedPair));
     const jlLines = (jlRes.data ?? []) as any[];
 
     // Enrichment uses explicit source IDs of already scoped Roznamcha rows. Never join by document
