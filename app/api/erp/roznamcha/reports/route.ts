@@ -1,3 +1,4 @@
+import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { applyDailyUsdRates } from "@/lib/roznamcha/daily-usd-rate";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -17,7 +18,7 @@ export const revalidate = 0;
 export type RoznamchaEntryCategory = "business" | "bank" | "cash" | "invoice" | "transfer";
 
 const SELECT_COLUMNS =
-  "id, type, entry_category, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number, entry_serial_number, country_id, countries(name,currency_code), country_branch_id, country_branches(name,code), city_branch_id, city_branches(name,code), journal_no, voucher_no, entry_date, posted_at, reference_no, source_reference_no, source_module, source_transaction_type, narration, status, created_by, profiles!roznamcha_entries_created_by_fkey(full_name), created_at, roznamcha_lines(id, payment_entry_type, debit, credit, currency, account_number, ledger_id, usd_rate, usd_amount, ledgers(name, code))";
+  "id, type, entry_category, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number, entry_serial_number, country_id, countries(name,currency_code), country_branch_id, country_branches(name,code), city_branch_id, city_branches(name,code), journal_no, voucher_no, entry_date, posted_at, reference_no, source_reference_no, source_module, source_transaction_type, source_transaction_id, narration, status, created_by, profiles!roznamcha_entries_created_by_fkey(full_name), created_at, roznamcha_lines(id, payment_entry_type, debit, credit, currency, account_number, ledger_id, usd_rate, usd_amount, ledgers(name, code))";
 
 const DEBIT_LEAN_TYPES = new Set(["cash_receipt", "bank_deposit", "debit"]);
 
@@ -154,7 +155,7 @@ export async function GET(request: NextRequest) {
           e.id, e.type, e.entry_category, e.super_admin_serial_number, e.country_transaction_serial_number,
           e.branch_transaction_serial_number, e.entry_serial_number, e.country_id, e.country_branch_id, e.city_branch_id,
           e.journal_no, e.voucher_no, e.entry_date, e.posted_at, e.reference_no, e.source_reference_no,
-          e.source_module, e.source_transaction_type, e.narration, e.status, e.created_by, e.created_at,
+          e.source_module, e.source_transaction_type, e.source_transaction_id, e.narration, e.status, e.created_by, e.created_at,
           case when c.id is not null then jsonb_build_object('name', c.name, 'currency_code', c.currency_code) else null end as countries,
           case when cb.id is not null then jsonb_build_object('name', cb.name, 'code', cb.code) else null end as country_branches,
           case when cib.id is not null then jsonb_build_object('name', cib.name, 'code', cib.code) else null end as city_branches,
@@ -393,7 +394,7 @@ export async function GET(request: NextRequest) {
       : slice.map((row) => ({ ...row, roznamcha_lines: (row.roznamcha_lines ?? []).map((l: any) => ({ ...l, usd_rate: null, usd_amount: null })) }));
 
     return apiOk({
-      entries: pageRows,
+      entries: await attachLocalPurchaseSource(pageRows as any[]),
       canViewUsd,
       totalCount,
       page,
