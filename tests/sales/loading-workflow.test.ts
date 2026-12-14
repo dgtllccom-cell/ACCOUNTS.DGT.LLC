@@ -203,9 +203,12 @@ describe("Sales Local loading entry (side panel)", () => {
     expect(loadingDestinationIssues("booking", undefined, "ABC1")).toBeNull();
     const parse = (destination: unknown) => loadContainerSchema.parse({ containerNumber: "DXB 11111", containerType: "Truck", loadingDate: "2026-12-03", destination, items: [item(0, 1)] }).destination;
     expect(loadingDestinationIssues("local", parse(warehouseDest), "DXB 11111")).toBeNull();
-    expect(loadingDestinationIssues("local", parse({ kind: "warehouse", warehouse: { name: "Main Warehouse" } }), "DXB 11111")).toMatchObject({ "warehouse.mobile": "lent.err_required" });
+    // Local Sales loads like Local Purchase: a warehouse needs only the warehouse, export details are optional
+    expect(loadingDestinationIssues("local", parse({ kind: "warehouse", warehouse: { name: "Main Warehouse" } }), "DXB 11111")).toBeNull();
+    expect(loadingDestinationIssues("local", parse({ kind: "warehouse", warehouse: {} }), "DXB 11111")).toMatchObject({ "warehouse.name": "lent.err_required" });
     expect(loadingDestinationIssues("local", parse({ kind: "shift", shift: { toTruckNo: "dxb 11111", toDriverMobile: "+971500000009" } }), "DXB 11111")).toMatchObject({ "shift.toTruckNo": "lent.err_same_truck" });
-    expect(loadingDestinationIssues("local", parse({ kind: "export", export: { mode: "sea", fields: { containerNo: "C1" } } }), "DXB 11111")).toMatchObject({ "export.blNo": "lent.err_required", "export.portOfUnloading": "lent.err_required" });
+    expect(loadingDestinationIssues("local", parse({ kind: "export", export: { mode: "sea", fields: { containerNo: "C1" } } }), "DXB 11111")).toBeNull();
+    expect(loadingDestinationIssues("booking", parse({ kind: "export", export: { mode: "sea", fields: { containerNo: "C1" } } }), "DXB 11111")).toMatchObject({ "export.blNo": "lent.err_required", "export.portOfUnloading": "lent.err_required" });
     expect(loadingDestinationIssues("local", parse("not a destination"), "DXB 11111")).toMatchObject({ "destination.kind": "lent.err_required" });
     // unknown keys never reach the stored details
     expect(parse({ ...warehouseDest, price: 5, warehouse: { ...warehouseDest.warehouse, rate: 1 } })).toEqual({ kind: "warehouse", warehouse: warehouseDest.warehouse });
