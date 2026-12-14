@@ -1,5 +1,6 @@
 "use client";
 
+import { BranchCodeCard } from "@/features/roznamcha/components/branch-code-card";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -30,10 +31,12 @@ import {
   RefreshCw,
   SlidersHorizontal,
   ExternalLink,
+  Pencil,
   X
 } from "lucide-react";
 import { Th } from "@/components/ui/translated-th";
 import { ReportViewModal } from "@/features/reports/components/report-view-modal";
+import { RowActionMenu } from "@/features/reports/components/row-action-menu";
 
 // Mirrors lib/services/journal-report-service.ts's JournalRegisterRow — NOT imported directly
 // because that module pulls in withLocalPg/ErpSession (server-only) which must never reach the
@@ -90,6 +93,7 @@ type JournalRegisterRow = {
 type JournalApiResponse = {
   canViewUsd?: boolean;
   viewerLevel?: string;
+  canEdit?: boolean;
   reportScope: string;
   generatedAt: string;
   /** the ONE currency every card / chart / row below is in (amounts of different currencies are never added together) */
@@ -435,24 +439,15 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
         return <bdi dir="ltr" className="font-mono font-semibold" title={row.createdByName || ""}>{columnValue(row, key)}</bdi>;
       case "branchName":
         return data?.viewerLevel === "global" && row.branchCode ? (
-          <details className="relative inline-block text-start" onClick={(e) => e.stopPropagation()}>
-            <summary className="cursor-pointer list-none rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700 hover:border-blue-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-              <bdi dir="ltr">{row.branchCode}</bdi>
-            </summary>
-            <div className="absolute start-0 top-full z-30 mt-1 min-w-[200px] space-y-1 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] shadow-xl dark:border-slate-700 dark:bg-slate-900">
-              {[
-                [columnLabel(s, "countryName"), row.countryName],
-                [columnLabel(s, "countryBranchName"), row.countryBranchName],
-                [columnLabel(s, "branchName"), row.cityBranchName || row.branchName],
-                [columnLabel(s, "currency"), row.currency]
-              ].map(([label, value]) => (value ? (
-                <div key={String(label)} className="flex justify-between gap-3">
-                  <span className="text-slate-400">{label}</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-100">{value}</span>
-                </div>
-              ) : null))}
-            </div>
-          </details>
+          <BranchCodeCard
+            code={row.branchCode}
+            rows={[
+              [columnLabel(s, "countryName"), row.countryName],
+              [columnLabel(s, "countryBranchName"), row.countryBranchName],
+              [columnLabel(s, "branchName"), row.cityBranchName || row.branchName],
+              [columnLabel(s, "currency"), row.currency]
+            ]}
+          />
         ) : (
           columnValue(row, key)
         );
@@ -524,6 +519,13 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       default:
         return columnValue(row, key);
     }
+  }
+
+  const [printOnOpen, setPrintOnOpen] = useState(false);
+  const canEditRow = (row: JournalRegisterRow) => Boolean(data?.canEdit && row.sourceTable === "roznamcha" && row.status !== "cancelled");
+  // the Cash Entry screen opens the entry, or sends a module posting on to its own form
+  function editRow(row: JournalRegisterRow) {
+    router.push(`/dashboard/roznamcha/cash-entry?id=${encodeURIComponent(row.entryId)}`);
   }
 
   function viewOriginal(row: JournalRegisterRow) {
@@ -940,7 +942,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                   {columnLabel(s, c.key)}
                 </Th>
               ))}
-              <Th className={`px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 text-center uppercase tracking-wider text-[11px]`}>{s.t("view_original", "Actions")}</Th>
+              <Th className={`px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 text-center uppercase tracking-wider text-[11px]`}>{s.tGlobal("common.actions", "Actions")}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -970,25 +972,16 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                     </td>
                   ))}
                   <td className="px-2.5 py-1.5 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDetailRow(row)}
-                        className="text-[11px] text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800 whitespace-nowrap"
-                        title={s.t("view_details", "View Details")}
-                      >
-                        <Eye className="h-3 w-3" />
-                        <span>{s.t("view_action", "View")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => viewOriginal(row)}
-                        className="text-[11px] text-slate-500 hover:text-blue-600 p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded"
-                        title={s.t("open_source", "Open Source")}
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                      </button>
-                    </div>
+                    <RowActionMenu
+                      label={s.tGlobal("common.actions", "Actions")}
+                      dir={s.dir}
+                      actions={[
+                        { key: "view", label: s.tGlobal("common.view", "View"), icon: <Eye className="h-3.5 w-3.5 text-blue-600" />, onSelect: () => { setPrintOnOpen(false); setSelectedDetailRow(row); } },
+                        ...(canEditRow(row) ? [{ key: "edit", label: s.tGlobal("common.edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5 text-amber-600" />, onSelect: () => editRow(row) }] : []),
+                        { key: "print", label: s.tGlobal("common.print", "Print"), icon: <Printer className="h-3.5 w-3.5 text-slate-600" />, onSelect: () => { setPrintOnOpen(true); setSelectedDetailRow(row); } },
+                        { key: "source", label: s.t("open_source", "Open Source"), icon: <ExternalLink className="h-3.5 w-3.5 text-slate-500" />, onSelect: () => viewOriginal(row) }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))
@@ -1135,6 +1128,8 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
             entryNo: selectedDetailRow.referenceNo || selectedDetailRow.voucherNo || selectedDetailRow.journalNo || selectedDetailRow.entryId.slice(0, 8)
           }}
           onClose={() => setSelectedDetailRow(null)}
+          autoPrint={printOnOpen}
+          onEdit={canEditRow(selectedDetailRow) ? () => editRow(selectedDetailRow) : undefined}
         />
       )}
     </div>
