@@ -1,6 +1,6 @@
 import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { applyDailyUsdRates } from "@/lib/roznamcha/daily-usd-rate";
+import { applyDailyUsdRates, canViewUsd } from "@/lib/roznamcha/daily-usd-rate";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { matchedReversalPairEntryIds } from "@/lib/roznamcha/reversal-pairs";
 import { NextRequest } from "next/server";
@@ -383,19 +383,15 @@ export async function GET(request: NextRequest) {
 
     const totalCount = rows.length;
     const offset = (page - 1) * pageSize;
-    const canViewUsd = Boolean(
-      session.isSuperAdmin ||
-      session.roles.some((r) => ["super_admin", "business_super_admin", "shipping_super_admin", "super_admin_reports"].includes(r)) ||
-      session.permissions.some((p) => p === "*:*" || p === "view_usd_reporting" || p === "usd_reporting")
-    );
+    const showUsd = canViewUsd(session);
     const slice = rows.slice(offset, offset + pageSize);
-    const pageRows = canViewUsd
+    const pageRows = showUsd
       ? await applyDailyUsdRates(slice)
       : slice.map((row) => ({ ...row, roznamcha_lines: (row.roznamcha_lines ?? []).map((l: any) => ({ ...l, usd_rate: null, usd_amount: null })) }));
 
     return apiOk({
       entries: await attachLocalPurchaseSource(pageRows as any[]),
-      canViewUsd,
+      canViewUsd: showUsd,
       totalCount,
       page,
       pageSize,

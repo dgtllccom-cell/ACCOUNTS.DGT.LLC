@@ -153,7 +153,6 @@ const OPTIONAL_COLUMNS: Partial<Record<JournalColumnKey, (row: JournalRegisterRo
   customerName: (r) => r.customerName || r.customerNumber,
   companyName: (r) => r.companyName,
   referenceNo: (r) => r.referenceNo,
-  description: (r) => r.description,
   approvedByName: (r) => r.approvedByName
 };
 
@@ -339,7 +338,11 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       case "customerName":
         return [row.customerName, row.customerNumber].filter(Boolean).join(" · ") || "—";
       case "description":
-        return row.description || "—";
+{
+        const goods = row.local_purchase as { goods_name?: string; numbers?: number | string; quantity_name?: string } | null | undefined;
+        const bill = goods ? [goods.goods_name, [goods.numbers ? Number(goods.numbers).toLocaleString("en-US") : "", goods.quantity_name].filter(Boolean).join(" ")].filter(Boolean).join(" · ") : "";
+        return [bill, row.description].filter(Boolean).join(" — ") || "—";
+      }
       case "debit":
         return row.debit ? numberFmt(row.debit) : "—";
       case "credit":
@@ -452,6 +455,12 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           </details>
         ) : (
           columnValue(row, key)
+        );
+      case "description":
+        return (
+          <span className="line-clamp-2 min-w-[180px] max-w-[260px] whitespace-normal" title={columnValue(row, key)}>
+            {columnValue(row, key)}
+          </span>
         );
       case "usdRate":
         return <bdi dir="ltr">{columnValue(row, key)}</bdi>;
