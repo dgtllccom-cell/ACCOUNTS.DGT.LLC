@@ -96,6 +96,14 @@ function currentUrl() {
   return window.location.href;
 }
 
+/** A deep link may name the screen it was opened from (?returnTo=/dashboard/...); Back then returns there. Internal paths only. */
+function returnToFromUrl(): string | null {
+  if (typeof window === "undefined") return null;
+  const v = new URLSearchParams(window.location.search).get("returnTo");
+  if (!v || !v.startsWith("/dashboard") || v.startsWith("//") || v.includes("://")) return null;
+  return v;
+}
+
 function parentPathFor(pathname: string) {
   const explicitParents: Record<string, string> = {
     "/dashboard/new-entry/branch-entry/country-branch": "/dashboard/branch-management/general-report",
@@ -278,6 +286,11 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
       router.push(backLink as any);
       return;
     }
+    const returnTo = returnToFromUrl();
+    if (returnTo) {
+      router.push(returnTo as any);
+      return;
+    }
     if (navigatedInApp.current && typeof window !== "undefined" && window.history.length > 1) {
       router.back();
       return;
@@ -286,7 +299,7 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
   }
 
   function closePage() {
-    router.push((backLink || parentPathFor(pathname || "/dashboard")) as any);
+    router.push((backLink || returnToFromUrl() || parentPathFor(pathname || "/dashboard")) as any);
   }
 
   function editCurrentRecord() {

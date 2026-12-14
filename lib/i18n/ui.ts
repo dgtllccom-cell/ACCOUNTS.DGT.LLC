@@ -12289,6 +12289,20 @@ export type UiKey =
   | "plane.st_remaining"
   | "plane.st_transferred"
   | "plane.title_journal"
+  | "plane.exb_title"
+  | "plane.exb_saved"
+  | "plane.exb_kind"
+  | "plane.exb_select_kind"
+  | "plane.exb_agent_user"
+  | "plane.exb_account_hint"
+  | "plane.exb_open_form"
+  | "plane.exb_next_hint"
+  | "plane.exb_pick_agent"
+  | "plane.exb_no_register"
+  | "plane.exb_no_debit"
+  | "plane.exb_agent_ref"
+  | "plane.exb_single_only"
+  | "plane.exb_routed"
   | "plane.col_bill_no"
   | "plane.col_bill_type"
   | "plane.col_party"
@@ -40274,6 +40288,20 @@ const en: Dict = {
   "plane.st_remaining": "Remaining",
   "plane.st_transferred": "Transferred",
   "plane.title_journal": "P/S General Transfer Journal",
+  "plane.exb_title": "Expense bills",
+  "plane.exb_saved": "saved",
+  "plane.exb_kind": "Expense bill type",
+  "plane.exb_select_kind": "— Select bill type —",
+  "plane.exb_agent_user": "User (Clearing Agent)",
+  "plane.exb_account_hint": "The Account No. is chosen in the bill form, from the ERP account list.",
+  "plane.exb_open_form": "Complete & Save this bill",
+  "plane.exb_next_hint": "Saved. Pick the next bill type to add another, or close the form.",
+  "plane.exb_pick_agent": "Choose the agent's country, branch and user first.",
+  "plane.exb_no_register": "This bill is not eligible for Bill Expenses yet.",
+  "plane.exb_no_debit": "The original bill has no account to debit. Open the bill and set its account first.",
+  "plane.exb_agent_ref": "Clearing Agent",
+  "plane.exb_single_only": "Expense bills (Clearing Agent, Truck, Others) are added when one load is selected.",
+  "plane.exb_routed": "Bill Expenses",
   "plane.col_bill_no": "Bill No. / Ref",
   "plane.col_bill_type": "Bill Type",
   "plane.col_party": "Party (Supplier/Customer)",
@@ -70037,6 +70065,20 @@ const ur: Dict = {
   "plane.st_remaining": "بقایا",
   "plane.st_transferred": "منتقل شدہ",
   "plane.title_journal": "خرید/فروخت جنرل ٹرانسفر جرنل",
+  "plane.exb_title": "اخراجات کے بل",
+  "plane.exb_saved": "محفوظ",
+  "plane.exb_kind": "اخراجات بل کی قسم",
+  "plane.exb_select_kind": "— بل کی قسم منتخب کریں —",
+  "plane.exb_agent_user": "یوزر (کلیئرنگ ایجنٹ)",
+  "plane.exb_account_hint": "اکاؤنٹ نمبر بل فارم میں ERP اکاؤنٹ لسٹ سے منتخب ہوگا۔",
+  "plane.exb_open_form": "یہ بل مکمل کر کے محفوظ کریں",
+  "plane.exb_next_hint": "محفوظ ہو گیا۔ اگلا بل شامل کرنے کے لیے اگلی قسم منتخب کریں، یا فارم بند کریں۔",
+  "plane.exb_pick_agent": "پہلے ایجنٹ کا ملک، برانچ اور یوزر منتخب کریں۔",
+  "plane.exb_no_register": "یہ بل ابھی بل اخراجات کے لیے اہل نہیں ہے۔",
+  "plane.exb_no_debit": "اصل بل میں ڈیبٹ کے لیے کوئی اکاؤنٹ نہیں۔ پہلے بل کھول کر اس کا اکاؤنٹ لگائیں۔",
+  "plane.exb_agent_ref": "کلیئرنگ ایجنٹ",
+  "plane.exb_single_only": "اخراجات کے بل (کلیئرنگ ایجنٹ، ٹرک، دیگر) ایک لوڈ منتخب ہونے پر شامل ہوتے ہیں۔",
+  "plane.exb_routed": "بل اخراجات",
   "plane.col_bill_no": "بل نمبر / حوالہ",
   "plane.col_bill_type": "بل کی قسم",
   "plane.col_party": "پارٹی (سپلائر / کسٹمر)",
@@ -100026,6 +100068,20 @@ const ar: Dict = {
   "plane.st_remaining": "متبقٍ",
   "plane.st_transferred": "تم التحويل",
   "plane.title_journal": "دفتر التحويل العام للمشتريات/المبيعات",
+  "plane.exb_title": "فواتير المصروفات",
+  "plane.exb_saved": "محفوظة",
+  "plane.exb_kind": "نوع فاتورة المصروف",
+  "plane.exb_select_kind": "— اختر نوع الفاتورة —",
+  "plane.exb_agent_user": "المستخدم (المخلّص الجمركي)",
+  "plane.exb_account_hint": "يُختار رقم الحساب في نموذج الفاتورة من قائمة حسابات النظام.",
+  "plane.exb_open_form": "أكمل هذه الفاتورة واحفظها",
+  "plane.exb_next_hint": "تم الحفظ. اختر نوع الفاتورة التالية لإضافة أخرى، أو أغلق النموذج.",
+  "plane.exb_pick_agent": "اختر أولاً دولة الوكيل وفرعه والمستخدم.",
+  "plane.exb_no_register": "هذه الفاتورة غير مؤهلة لمصروفات الفواتير بعد.",
+  "plane.exb_no_debit": "لا يوجد حساب مدين في الفاتورة الأصلية. افتح الفاتورة وحدد حسابها أولاً.",
+  "plane.exb_agent_ref": "المخلّص الجمركي",
+  "plane.exb_single_only": "تُضاف فواتير المصروفات (المخلّص، الشاحنة، أخرى) عند اختيار حمولة واحدة.",
+  "plane.exb_routed": "مصروفات الفاتورة",
   "plane.col_bill_no": "رقم الفاتورة / المرجع",
   "plane.col_bill_type": "نوع الفاتورة",
   "plane.col_party": "الطرف (المورد / العميل)",
@@ -130014,6 +130070,20 @@ const fa: Dict = {
   "plane.st_remaining": "مانده",
   "plane.st_transferred": "انتقال‌یافته",
   "plane.title_journal": "دفتر انتقال عمومی خرید/فروش",
+  "plane.exb_title": "صورت‌حساب‌های هزینه",
+  "plane.exb_saved": "ذخیره‌شده",
+  "plane.exb_kind": "نوع صورت‌حساب هزینه",
+  "plane.exb_select_kind": "— نوع صورت‌حساب را انتخاب کنید —",
+  "plane.exb_agent_user": "کاربر (ترخیص‌کار)",
+  "plane.exb_account_hint": "شماره حساب در فرم صورت‌حساب از فهرست حساب‌های ERP انتخاب می‌شود.",
+  "plane.exb_open_form": "تکمیل و ذخیره این صورت‌حساب",
+  "plane.exb_next_hint": "ذخیره شد. برای افزودن صورت‌حساب دیگر نوع بعدی را انتخاب کنید یا فرم را ببندید.",
+  "plane.exb_pick_agent": "ابتدا کشور، شعبه و کاربر نماینده را انتخاب کنید.",
+  "plane.exb_no_register": "این صورت‌حساب هنوز برای هزینه‌های صورت‌حساب واجد شرایط نیست.",
+  "plane.exb_no_debit": "صورت‌حساب اصلی حسابی برای بدهکار ندارد. ابتدا صورت‌حساب را باز کرده و حساب آن را تعیین کنید.",
+  "plane.exb_agent_ref": "ترخیص‌کار",
+  "plane.exb_single_only": "صورت‌حساب‌های هزینه (ترخیص‌کار، کامیون، سایر) هنگام انتخاب یک بار افزوده می‌شوند.",
+  "plane.exb_routed": "هزینه‌های صورت‌حساب",
   "plane.col_bill_no": "شماره صورتحساب / مرجع",
   "plane.col_bill_type": "نوع صورتحساب",
   "plane.col_party": "طرف حساب (تامین‌کننده / مشتری)",
@@ -160007,6 +160077,20 @@ const ps: Dict = {
   "plane.st_remaining": "پاتې",
   "plane.st_transferred": "لېږدول شوی",
   "plane.title_journal": "د پیرود/پلور عمومي لېږد ژورنال",
+  "plane.exb_title": "د لګښتونو بلونه",
+  "plane.exb_saved": "خوندي شوي",
+  "plane.exb_kind": "د لګښت بل ډول",
+  "plane.exb_select_kind": "— د بل ډول وټاکئ —",
+  "plane.exb_agent_user": "کارن (کلیرنګ اجنټ)",
+  "plane.exb_account_hint": "د حساب شمیره د بل په فورمه کې د ERP د حسابونو له لیست څخه ټاکل کیږي.",
+  "plane.exb_open_form": "دا بل بشپړ او خوندي کړئ",
+  "plane.exb_next_hint": "خوندي شو. د بل بل اضافه کولو لپاره راتلونکی ډول وټاکئ، یا فورمه وتړئ.",
+  "plane.exb_pick_agent": "لومړی د اجنټ هېواد، څانګه او کارن وټاکئ.",
+  "plane.exb_no_register": "دا بل لا د بل لګښتونو لپاره وړ نه دی.",
+  "plane.exb_no_debit": "اصلي بل د ډیبټ لپاره حساب نه لري. لومړی بل پرانیزئ او حساب یې وټاکئ.",
+  "plane.exb_agent_ref": "کلیرنګ اجنټ",
+  "plane.exb_single_only": "د لګښت بلونه (کلیرنګ اجنټ، ټرک، نور) هغه وخت اضافه کیږي چې یو بار وټاکل شي.",
+  "plane.exb_routed": "د بل لګښتونه",
   "plane.col_bill_no": "د بل شمېره / مرجع",
   "plane.col_bill_type": "د بل ډول",
   "plane.col_party": "اړخ (عرضه کوونکی / پیرودونکی)",
