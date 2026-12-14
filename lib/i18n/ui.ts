@@ -6633,6 +6633,20 @@ export type UiKey =
   | "ldg.cat_sales"
   | "ldg.cat_cash"
   | "ldg.cat_bank"
+  | "lpts.title"
+  | "lpts.date"
+  | "lpts.journal"
+  | "lpts.dr"
+  | "lpts.cr"
+  | "lpts.total"
+  | "lpts.balance"
+  | "lpts.warehouse"
+  | "lpts.wh_done"
+  | "lpts.wh_pending"
+  | "lpts.payment"
+  | "lpts.loading"
+  | "lpts.voucher"
+  | "lpts.back"
   | "pjm.journal"
   | "pjm.invoice"
   | "pjm.edit"
@@ -18826,6 +18840,20 @@ const en: Dict = {
   "ldg.cat_sales": "Sales",
   "ldg.cat_cash": "Cash",
   "ldg.cat_bank": "Bank",
+  "lpts.title": "Bill transferred to ledger",
+  "lpts.date": "Transfer date",
+  "lpts.journal": "Journal serial",
+  "lpts.dr": "Debit account (DR)",
+  "lpts.cr": "Credit account (CR)",
+  "lpts.total": "Bill total",
+  "lpts.balance": "Balance",
+  "lpts.warehouse": "Loading / warehouse",
+  "lpts.wh_done": "Goods transferred to warehouse",
+  "lpts.wh_pending": "Loading not done yet",
+  "lpts.payment": "Payment",
+  "lpts.loading": "Go to Loading",
+  "lpts.voucher": "View Voucher",
+  "lpts.back": "Back",
   "pjm.journal": "Journal / Payment",
   "pjm.invoice": "Print / Invoice Template",
   "pjm.edit": "Edit Bill",
@@ -50192,6 +50220,20 @@ const ur: Dict = {
   "ldg.cat_sales": "فروخت",
   "ldg.cat_cash": "نقد",
   "ldg.cat_bank": "بینک",
+  "lpts.title": "بل لیجر میں منتقل ہو چکا ہے",
+  "lpts.date": "منتقلی کی تاریخ",
+  "lpts.journal": "جرنل سیریل",
+  "lpts.dr": "ڈیبٹ اکاؤنٹ (DR)",
+  "lpts.cr": "کریڈٹ اکاؤنٹ (CR)",
+  "lpts.total": "بل کی کل رقم",
+  "lpts.balance": "بقایا",
+  "lpts.warehouse": "لوڈنگ / گودام",
+  "lpts.wh_done": "مال گودام میں منتقل ہو چکا",
+  "lpts.wh_pending": "ابھی لوڈنگ نہیں ہوئی",
+  "lpts.payment": "ادائیگی",
+  "lpts.loading": "لوڈنگ پر جائیں",
+  "lpts.voucher": "واؤچر دیکھیں",
+  "lpts.back": "واپس",
   "pjm.journal": "جرنل / ادائیگی",
   "pjm.invoice": "پرنٹ / انوائس ٹیمپلیٹ",
   "pjm.edit": "بل میں ترمیم",
@@ -80154,6 +80196,20 @@ const ar: Dict = {
   "ldg.cat_sales": "المبيعات",
   "ldg.cat_cash": "نقدي",
   "ldg.cat_bank": "بنك",
+  "lpts.title": "تم ترحيل الفاتورة إلى دفتر الأستاذ",
+  "lpts.date": "تاريخ الترحيل",
+  "lpts.journal": "رقم اليومية",
+  "lpts.dr": "حساب المدين (DR)",
+  "lpts.cr": "حساب الدائن (CR)",
+  "lpts.total": "إجمالي الفاتورة",
+  "lpts.balance": "الرصيد",
+  "lpts.warehouse": "التحميل / المستودع",
+  "lpts.wh_done": "تم نقل البضاعة إلى المستودع",
+  "lpts.wh_pending": "لم يتم التحميل بعد",
+  "lpts.payment": "الدفع",
+  "lpts.loading": "الذهاب إلى التحميل",
+  "lpts.voucher": "عرض السند",
+  "lpts.back": "رجوع",
   "pjm.journal": "اليومية / الدفع",
   "pjm.invoice": "طباعة / قالب الفاتورة",
   "pjm.edit": "تعديل الفاتورة",
@@ -110173,6 +110229,20 @@ const fa: Dict = {
   "ldg.cat_sales": "فروش",
   "ldg.cat_cash": "نقد",
   "ldg.cat_bank": "بانک",
+  "lpts.title": "بل به دفتر کل منتقل شد",
+  "lpts.date": "تاریخ انتقال",
+  "lpts.journal": "شماره روزنامه",
+  "lpts.dr": "حساب بدهکار (DR)",
+  "lpts.cr": "حساب بستانکار (CR)",
+  "lpts.total": "مجموع بل",
+  "lpts.balance": "مانده",
+  "lpts.warehouse": "بارگیری / گدام",
+  "lpts.wh_done": "کالا به گدام منتقل شد",
+  "lpts.wh_pending": "هنوز بارگیری نشده",
+  "lpts.payment": "پرداخت",
+  "lpts.loading": "رفتن به بارگیری",
+  "lpts.voucher": "دیدن سند",
+  "lpts.back": "بازگشت",
   "pjm.journal": "روزنامچه / پرداخت",
   "pjm.invoice": "چاپ / قالب فاکتور",
   "pjm.edit": "ویرایش بل",
@@ -140181,6 +140251,20 @@ const ps: Dict = {
   "ldg.cat_sales": "پلور",
   "ldg.cat_cash": "نغدې",
   "ldg.cat_bank": "بانک",
+  "lpts.title": "بل لیجر ته ولیږدول شو",
+  "lpts.date": "د لیږد نېټه",
+  "lpts.journal": "د ژورنال سریال",
+  "lpts.dr": "ډیبټ حساب (DR)",
+  "lpts.cr": "کریډټ حساب (CR)",
+  "lpts.total": "د بل ټوله رقم",
+  "lpts.balance": "پاتې",
+  "lpts.warehouse": "بارول / ګودام",
+  "lpts.wh_done": "مال ګودام ته ولیږدول شو",
+  "lpts.wh_pending": "لا بارول نه دي شوي",
+  "lpts.payment": "تادیه",
+  "lpts.loading": "بارولو ته لاړ شئ",
+  "lpts.voucher": "واؤچر وګورئ",
+  "lpts.back": "شاته",
   "pjm.journal": "ژورنال / تادیه",
   "pjm.invoice": "چاپ / د انوایس ټیمپلیټ",
   "pjm.edit": "بل سمول",
