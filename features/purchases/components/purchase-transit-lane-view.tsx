@@ -1224,8 +1224,18 @@ function CenterTransferConfirmationModal({
   const submit = async () => {
     if (routedBillExpenseId) {
       // The load was routed to Bill Expenses when its first expense bill was saved (server-side, audited): nothing more to post.
+      const expensesUrl = `/dashboard/expenses/${primarySource === "sales_booking" || primarySource === "local_sales" ? "sales" : "purchase"}?open=${encodeURIComponent(routedBillExpenseId)}`;
+      if (afterView === "destination" && typeof window !== "undefined") {
+        // Confirm opens that bill straight away in Purchase / Sales Expenses; Back returns to this journal.
+        const back = window.location.pathname + window.location.search;
+        window.location.assign(`${expensesUrl}&returnTo=${encodeURIComponent(back)}`);
+        return;
+      }
       await onDone(`${T("done_transferred", "Transferred")} · ${T("exb_routed", "Bill Expenses")}`,
-        afterView === "destination" ? `/dashboard/bill-cost-profit/bill/${encodeURIComponent(routedBillExpenseId)}` : undefined);
+        afterView === "destination"
+          // Purchase / Sales Expenses (main menu → Expenses) opens straight on this bill and its expense bills (owner 14-Dec-2026)
+          ? `/dashboard/expenses/${primarySource === "sales_booking" || primarySource === "local_sales" ? "sales" : "purchase"}?open=${encodeURIComponent(routedBillExpenseId)}`
+          : undefined);
       return;
     }
     const p = transferProblems(req);
