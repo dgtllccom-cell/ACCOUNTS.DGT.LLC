@@ -1,5 +1,6 @@
 "use client";
 
+import { ScreenTextTranslator } from "@/components/i18n/screen-text-translator";
 import { useEffect, useMemo, useState, useRef, Suspense } from "react";
 import Link from "next/link";
 import { 
@@ -497,6 +498,7 @@ export function DashboardFrame({
 
   return (
     <ActiveRecordProvider>
+      <ScreenTextTranslator lang={lang} />
     <div className="min-h-screen bg-background text-foreground flex">
       {/* Desktop Persistent Sidebar (Collapsible via << Collapse Menu or Menu button) */}
       {!sidebarCollapsed && (
