@@ -13,6 +13,7 @@ const accounts = [
 ];
 
 beforeEach(() => {
+  vi.stubGlobal("React", React);
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const u = String(url);
     const body = u.includes("/auth/session")
@@ -44,4 +45,29 @@ it("has four steps — Reports with a library-backed editor per report, then the
   // Step 2: the item list comes from stock, with an Open Stock panel button and the full goods details once picked
   fireEvent.click(screen.getByRole("button", { name: /^2\s*Goods$/ }));
   expect(screen.getByTestId("ls-open-stock")).toBeTruthy();
+});
+
+it("opens an existing Local Sale in its own form for editing — accounts, goods and reports loaded, saved with PATCH", async () => {
+  const order = { id: "o1", sales_order_no: "SO-00000002", ledger_posting_status: "unposted", sales_status: "draft",
+    form_data: { form: { customerAccountId: "c1", salesAccountNo: "ACC-P1", paymentCondition: "credit", remarks: "terms" },
+      goodsEntries: [{ goodsName: "Walnut Kernel", qtyNo: 2500, qtyName: "Cartons", coursePrice: 180, stockLotNo: "LOT-13", netWeight: 25000, grossWeight: 25000 }],
+      reports: { bill: "bill text" } } };
+  const base = (globalThis.fetch as any);
+  const calls: Array<[string, string]> = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push([String(url), String(init?.method || "GET")]);
+    if (String(url).includes("/sales/orders/o1")) {
+      const body = { ok: true, data: { order } };
+      return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+    }
+    return base(url, init);
+  }));
+  render(<LocalSalesBookingView lang="en" orderId="o1" />);
+  expect(await screen.findByText("SO-00000002")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /^4\s*Bill/ }));
+  expect(screen.getByTestId("ls-a4-bill").textContent).toContain("Walnut Kernel");
+  expect(screen.getByTestId("ls-a4-bill").textContent).toContain("bill text");
+  fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
+  await waitFor(() => expect(calls.some(([u, m]) => u.includes("/sales/orders/o1") && m === "PATCH")).toBe(true));
+  expect(calls.some(([u, m]) => u.endsWith("/api/erp/sales/orders") && m === "POST")).toBe(false);
 });

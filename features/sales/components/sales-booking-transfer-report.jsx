@@ -60,6 +60,7 @@ export function isHalfPostedSalesTransfer(order = {}) {
 
 export function SalesBookingTransferReport({
   open, onClose, form = {}, goods = [], order = {}, confirmation, busy = false, error, onPost, onDocument, lang = "en", localSale = false,
+  postBlockedReason = "", onEdit,
 }) {
   const printId = useId();
   const tr = label => translateHeader(lang, label);
@@ -235,6 +236,12 @@ export function SalesBookingTransferReport({
             <Button type="button" size="sm" variant="outline" onClick={() => printDomFragmentViaModal(printId, title, { lang, orientation: "portrait" })}>
               <Printer aria-hidden="true" />{tr("Print / PDF")}
             </Button>
+            {/* A booking that cannot be posted yet still shows its Transfer button (disabled) with the reason and a way to finish it. */}
+            {!onPost && !transferred && !confirmation && postBlockedReason && <>
+              <span role="status" data-testid="sbtr-post-blocked" className="me-auto text-xs font-semibold text-amber-800 dark:text-amber-300">{postBlockedReason}</span>
+              {onEdit && <Button type="button" size="sm" variant="outline" data-testid="sbtr-edit" onClick={onEdit}>{tr("Open / Edit")}</Button>}
+              <Button type="button" size="sm" className="bg-emerald-700 text-white" disabled><ArrowRightLeft aria-hidden="true" />{tr("Transfer / Post")}</Button>
+            </>}
             {onPost && !transferred && <Button type="button" size="sm" className="bg-emerald-700 text-white hover:bg-emerald-800" disabled={busy} onClick={onPost}>
               <ArrowRightLeft aria-hidden="true" />{busy ? tr("Processing...") : tr("Transfer / Post")}
             </Button>}
