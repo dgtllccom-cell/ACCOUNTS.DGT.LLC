@@ -26,6 +26,7 @@ import { resolveDocumentBranding, type BrandingScope } from "@/lib/reports/resol
 import { renderBookingContractHtml, type ContractBranding } from "@/lib/purchases/booking-contract-html";
 import { suggestedRemarks, type BookingReportData } from "@/lib/purchases/booking-report";
 import { PurchaseBookingReportViewer } from "@/features/purchases/components/purchase-booking-report";
+import { BookingRouteTimeline } from "@/features/purchases/components/purchase-booking-route-timeline";
 import {
   fmtStepMoney,
   fmtStepQty,
@@ -385,37 +386,26 @@ export function PurchaseBookingStep5View({
 
           <StepGoodsDetailsTable data={data} lang={lang} />
 
-          {/* 3 Side-by-Side Summary Report Cards */}
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-            {/* Loading Report */}
-            <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-sky-200/90 bg-white shadow-xs dark:border-sky-900/60 dark:bg-slate-900">
-              <header className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-sky-600 px-3 py-2 text-white">
-                <Truck className="h-4 w-4 shrink-0" />
-                <h3 className="truncate text-xs font-black tracking-wide">
-                  {t(lang, "pbrep.loading_report", "Loading Report")}
-                </h3>
-              </header>
-              <div className="flex flex-1 flex-col justify-between gap-2.5 p-3">
-                <div className="space-y-1">
-                  <KeyValRow label={t(lang, "pbrep.from_country", "From Country")} value={safeVal(data.loading.fromCountry)} />
-                  <KeyValRow label={t(lang, "pbrep.from_port", "From Port")} value={safeVal(data.loading.fromPort)} />
-                  <KeyValRow label={t(lang, "pbrep.loading_date", "Loading Date")} value={safeVal(data.loading.date)} mono />
-                  <KeyValRow label={t(lang, "pbrep.to_country", "To Country")} value={safeVal(data.receiving.toCountry)} />
-                  <KeyValRow label={t(lang, "pbrep.to_port", "To Port")} value={safeVal(data.receiving.toPort)} />
-                  <KeyValRow label={t(lang, "pbk.receiving_date", "Receiving Date")} value={safeVal(data.receiving.date)} mono />
+          {/* Loading & Receiving Report: loading → transit → receiving */}
+          <section className="overflow-hidden rounded-xl border border-sky-200/90 bg-white shadow-xs dark:border-sky-900/60 dark:bg-slate-900">
+            <header className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-sky-600 px-3 py-2.5 text-white">
+              <Truck className="h-4 w-4 shrink-0" />
+              <h3 className="text-sm font-black tracking-wide">{t(lang, "pbrep.loading_receiving", "Loading & Receiving Details")}</h3>
+            </header>
+            <div className="space-y-3 p-3">
+              <BookingRouteTimeline data={data} lang={lang} />
+              <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+                <div className="mb-1 flex items-center gap-1.5 text-xs font-black text-amber-800 dark:text-amber-300">
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  <span>{t(lang, "pbrep.loading_remarks_short", "Loading Remarks")}</span>
                 </div>
-                <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
-                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-black text-amber-800 dark:text-amber-300">
-                    <Lightbulb className="h-3.5 w-3.5" />
-                    <span>{t(lang, "pbrep.loading_remarks_short", "Loading Remarks")}</span>
-                  </div>
-                  <p className="text-[11px] font-medium leading-relaxed text-slate-700 dark:text-slate-200">
-                    {loadingRemarksText || STEP_DASH}
-                  </p>
-                </div>
+                <p dir="auto" className="text-xs font-medium leading-relaxed text-slate-700 dark:text-slate-200">{loadingRemarksText || STEP_DASH}</p>
               </div>
-            </section>
+            </div>
+          </section>
 
+          {/* Payment and Goods, side by side */}
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {/* Payment Report */}
             <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-indigo-200/90 bg-white shadow-xs dark:border-indigo-900/60 dark:bg-slate-900">
               <header className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-2 text-white">

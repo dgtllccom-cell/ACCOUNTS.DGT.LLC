@@ -490,6 +490,14 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
               <Field label={t(lang, "pbrep.loading_date", "Loading Date")} value={data.loading.date} mono />
               <Field label={t(lang, "pbrep.shipping_line", "Shipping Line")} value={data.loading.shippingLine} />
             </div>
+            {data.transit ? (
+              <div className="space-y-1 rounded-lg border-2 border-violet-300 p-2 print:p-1" data-testid="card-transit">
+                <div className="text-[10px] font-black uppercase tracking-wide text-violet-700 print:text-[7px]">{t(lang, "pbk.transit_details", "Transit (via another country)")}</div>
+                <Field label={t(lang, "pbk.transit_country", "Transit Country")} value={data.transit.country} />
+                <Field label={t(lang, "pbk.transit_port", "Transit Port / Border")} value={data.transit.port} />
+                <Field label={t(lang, "pbk.transit_date", "Transit Date")} value={data.transit.date} mono />
+              </div>
+            ) : null}
             <div className="space-y-1">
               <div className="text-[10px] font-black uppercase tracking-wide text-emerald-700 print:text-[7px]">{t(lang, "pbrep.receiving_head", "Receiving (Import / Receiving)")}</div>
               <Field label={t(lang, "pbrep.to_country", "To Country")} value={data.receiving.toCountry} />

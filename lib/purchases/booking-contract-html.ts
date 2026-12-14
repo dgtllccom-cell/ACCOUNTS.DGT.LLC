@@ -340,6 +340,11 @@ export function renderBookingContractHtml(
         [L("shipping_line", "Shipping Line"), val(data.loading.shippingLine)],
         [L("vessel_name", "Vessel Name"), val(data.loading.vesselName)],
         [L("voyage_no", "Voyage No."), ltr(val(data.loading.voyageNo))],
+        ...(data.transit ? [
+          [t(lang, "pbk.transit_country", "Transit Country"), val(data.transit.country)],
+          [t(lang, "pbk.transit_port", "Transit Port / Border"), val(data.transit.port)],
+          [t(lang, "pbk.transit_date", "Transit Date"), ltr(dmy(data.transit.date))],
+        ] as [string, string][] : []),
       ], remarksLabel, data.remarks.loading)}
       ${step(2, L("step2", "Step 2 — Goods Summary Report"), [
         [L("total_items", "Total Items"), ltr(String(data.totals.items))],
