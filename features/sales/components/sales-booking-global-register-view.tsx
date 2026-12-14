@@ -606,6 +606,10 @@ export function SalesBookingGlobalRegisterView({
     };
   }, [invoiceRow]);
 
+  // The order being edited is named by its booking number, not its internal id.
+  const editingRow = idParam ? reports.find((r: any) => r.id === idParam || r.sales_order_no === idParam) : null;
+  const editingBillNo = editingRow ? editingRow.salesBookingOrderNumber || editingRow.sales_order_no || "" : "";
+
   // ── FORM / ENTRY METHOD GATE MODE ──
   if (isFormMode) {
     return (
@@ -623,7 +627,7 @@ export function SalesBookingGlobalRegisterView({
             <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
               <Sparkles className={cn("h-4 w-4", isLocalSalesPage ? "text-amber-600" : "text-blue-600")} />
               {idParam
-                ? `${tr("Sales Booking")} (${idParam})`
+                ? `${tr("Sales Booking")} (${editingBillNo || idParam})`
                 : isLocalSalesPage
                 ? tr("Local Sales")
                 : tr("New Sales Booking")}
@@ -635,6 +639,9 @@ export function SalesBookingGlobalRegisterView({
           <div data-testid="local-sales-new-form">{localSalesForm}</div>
         ) : (
           <EntryMethodSelector
+            // Re-mount when an existing order / lot is opened from the register, so editing never shows the
+            // "Select Entry Method" gate (the gate reads skipGate only on mount).
+            key={idParam ? `order-${idParam}` : lotParam ? `lot-${lotParam}` : "new"}
             targetModule="sales_orders"
             domain="business"
             lang={lang}
@@ -1126,6 +1133,14 @@ export function SalesBookingGlobalRegisterView({
                                 <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start font-bold hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"
                                   disabled={!r.id} onClick={() => { close(); openReview(r.id, false); }}>
                                   <Eye className="h-4 w-4" />{tr("View")}
+                                </button>
+                                {/* Edit opens the booking wizard on this order. A transferred (posted) booking is locked. */}
+                                <button type="button" data-testid={`sales-row-edit-${r.id}`}
+                                  className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start font-bold text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-400 dark:hover:bg-slate-800"
+                                  disabled={!r.id || Boolean(form.transferAudit) || r.form_data?.workflow?.transferStatus === "transferred"}
+                                  title={form.transferAudit || r.form_data?.workflow?.transferStatus === "transferred" ? t(lang as any, "sreg.edit_locked" as any, "Transferred bookings are locked") : undefined}
+                                  onClick={() => { close(); openEditOrder(r.id); }}>
+                                  <Pencil className="h-4 w-4" />{t(lang as any, "sreg.edit" as any, "Edit")}
                                 </button>
                               </>
                             )}
