@@ -535,7 +535,7 @@ export function PurchaseTransitLaneView({
         </div>
 
         {/* Status Chips */}
-        <div className="flex flex-wrap gap-1.5" data-testid="lane-chips">
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>button]:shrink-0 [&>button]:min-h-9" data-testid="lane-chips">
           <button
             type="button"
             onClick={() => setStatus("")}
@@ -576,7 +576,7 @@ export function PurchaseTransitLaneView({
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void load()}
               placeholder={T("search_ph", "Search bill no., container, BL, supplier, goods…")}
-              className="w-full bg-transparent py-1.5 text-xs font-semibold outline-none"
+              className="w-full bg-transparent py-2.5 text-sm font-semibold outline-none sm:py-2 sm:text-xs"
               data-testid="lane-search"
             />
           </div>
@@ -880,10 +880,12 @@ export function PurchaseTransitLaneView({
 
                         {/* Payment Status (READ-ONLY) */}
                         <td data-label={HL("col_payment_status", "Payment Status")} className="p-2.5 text-center">
-                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${payBadgeTone}`}>
-                            {payLabel}
-                          </span>
-                          <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} lang={s.lang} />
+                          <div className="inline-block min-w-[150px] rounded-lg border border-slate-200 bg-slate-50/80 p-2 text-start dark:border-slate-700 dark:bg-slate-800/40">
+                            <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${payBadgeTone}`}>
+                              {payLabel}
+                            </span>
+                            <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} lang={s.lang} />
+                          </div>
                         </td>
 
                         {/* Expense Status */}
