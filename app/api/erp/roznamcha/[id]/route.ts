@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
@@ -62,11 +63,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const id = uuidSchema.parse(params.id);
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
 
-    const canViewUsd = Boolean(
-      session.isSuperAdmin ||
-      session.roles.some((r) => ["super_admin", "business_super_admin", "shipping_super_admin", "super_admin_reports"].includes(r)) ||
-      session.permissions.some((p) => p === "*:*" || p === "view_usd_reporting" || p === "usd_reporting")
-    );
+    const canViewUsd = mayViewUsd(session);
 
     // Try direct PostgreSQL first for maximum performance and schema resilience
     const viaPg = await withLocalPg(async (sql) => {

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
@@ -49,11 +50,7 @@ export async function GET(request: NextRequest) {
     const fromDate = query.fromDate ?? monthStartIso();
     const toDate = query.toDate ?? todayIso();
 
-    const canViewUsd = Boolean(
-      session.isSuperAdmin ||
-      session.roles.some((r) => ["super_admin", "business_super_admin", "shipping_super_admin", "super_admin_reports"].includes(r)) ||
-      session.permissions.some((p) => p === "*:*" || p === "view_usd_reporting" || p === "usd_reporting")
-    );
+    const canViewUsd = mayViewUsd(session);
     const isStaffOnly =
       !session.isSuperAdmin &&
       session.roles.includes("staff_user") &&
