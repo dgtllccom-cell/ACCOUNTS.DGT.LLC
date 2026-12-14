@@ -2,6 +2,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "war.wh_brand_size"
   | "lent.f_remarks"
   | "lent.menu_driver_slip"
   | "lent.menu_edit"
@@ -15600,6 +15601,7 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "war.wh_brand_size": "BRAND / SIZE",
   "lent.f_remarks": "Remarks",
   "lent.menu_driver_slip": "Print driver slip",
   "lent.menu_edit": "Edit entry",
@@ -45541,6 +45543,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "war.wh_brand_size": "برانڈ / سائز",
   "lent.f_remarks": "ریمارکس",
   "lent.menu_driver_slip": "ڈرائیور سلپ پرنٹ کریں",
   "lent.menu_edit": "انٹری میں ترمیم",
@@ -75449,6 +75452,7 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "war.wh_brand_size": "العلامة / المقاس",
   "lent.f_remarks": "ملاحظات",
   "lent.menu_driver_slip": "طباعة إيصال السائق",
   "lent.menu_edit": "تعديل القيد",
@@ -105358,6 +105362,7 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "war.wh_brand_size": "برند / اندازه",
   "lent.f_remarks": "توضیحات",
   "lent.menu_driver_slip": "چاپ رسید راننده",
   "lent.menu_edit": "ویرایش ورودی",
@@ -135266,6 +135271,7 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "war.wh_brand_size": "برانډ / اندازه",
   "lent.f_remarks": "تبصرې",
   "lent.menu_driver_slip": "د چلوونکي رسید چاپ کړئ",
   "lent.menu_edit": "ننوتنه سمه کړئ",
