@@ -188,13 +188,9 @@ export default function WarehouseAccountRegisterPage() {
         { key: "account", label: s.t("col_account_no", "ACCOUNT NO.") },
         { key: "branch", label: s.t("col_branch", "BRANCH") },
         { key: "country", label: s.t("col_country", "COUNTRY") },
-        { key: "goods", label: s.t("col_goods_name", "GOODS NAME") },
-        { key: "lot", label: s.t("col_lot_no", "LOT NO.") },
         { key: "inQty", label: s.t("wh_in", "IN"), align: "right" },
         { key: "outQty", label: s.t("wh_out", "OUT"), align: "right" },
         { key: "bal", label: s.tGlobal("inv.total_on_hand", "Total on hand"), align: "right" },
-        { key: "available", label: s.t("col_available", "Available"), align: "right" },
-        { key: "transit", label: s.tGlobal("gtj.state_in_transit", "In Transit"), align: "right" },
         { key: "gross", label: s.t("col_gross_kg", "Gross (Kg)"), align: "right" },
         { key: "net", label: s.t("col_net_kg", "Net (Kg)"), align: "right" },
         { key: "lastMov", label: s.t("col_last_movement", "LAST MOVEMENT") },
@@ -206,13 +202,9 @@ export default function WarehouseAccountRegisterPage() {
         account: r.account_no || "—",
         branch: r.city_branch_name || r.main_branch_name || "—",
         country: r.country_name || "—",
-        goods: r.goods_names || "—",
-        lot: r.lot_nos || "—",
         inQty: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "received"),
         outQty: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "dispatched"),
         bal: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "remaining"),
-        available: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "available"),
-        transit: formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "transit"),
         gross: r.gross_weight_kg == null ? "—" : fmtNum(r.gross_weight_kg),
         net: r.net_weight_kg == null ? "—" : fmtNum(r.net_weight_kg),
         lastMov: r.last_movement_date ? String(r.last_movement_date).slice(0, 10) : "—",
@@ -465,13 +457,11 @@ export default function WarehouseAccountRegisterPage() {
                 <th className="px-3 py-2 text-start">{s.t("col_account_no", "ACCOUNT NO.")}</th>
                 <th className="px-3 py-2 text-start">{s.t("col_branch", "BRANCH")}</th>
                 <th className="px-3 py-2 text-start">{s.t("col_country", "COUNTRY")}</th>
-                <th className="px-3 py-2 text-start">{s.t("col_goods_name", "GOODS NAME")}</th>
-                <th className="px-3 py-2 text-start">{s.t("col_lot_no", "LOT NO.")}</th>
+                {/* One line per warehouse account: totals only (owner 2026-12-14) — goods, sizes, brands and lots are in
+                    the warehouse's own view (click its name). */}
                 <th className="px-3 py-2 text-end">{s.t("wh_in", "IN")}</th>
                 <th className="px-3 py-2 text-end">{s.t("wh_out", "OUT")}</th>
                 <th className="px-3 py-2 text-end">{s.tGlobal("inv.total_on_hand", "Total on hand")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_available", "Available")}</th>
-                <th className="px-3 py-2 text-end">{s.tGlobal("gtj.state_in_transit", "In Transit")}</th>
                 <th className="px-3 py-2 text-end">{s.t("col_gross_kg", "Gross (Kg)")}</th>
                 <th className="px-3 py-2 text-end">{s.t("col_net_kg", "Net (Kg)")}</th>
                 <th className="px-3 py-2 text-start">{s.t("col_last_movement", "LAST MOVEMENT")}</th>
@@ -483,13 +473,13 @@ export default function WarehouseAccountRegisterPage() {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={17} className="p-10 text-center text-slate-400">
+                  <td colSpan={13} className="p-10 text-center text-slate-400">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={17} className="p-10 text-center font-medium text-slate-400">
+                  <td colSpan={13} className="p-10 text-center font-medium text-slate-400">
                     {s.t("empty", "No warehouses found.")}
                   </td>
                 </tr>
@@ -519,12 +509,6 @@ export default function WarehouseAccountRegisterPage() {
                       <td className="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-300">
                         {r.country_name || "—"}
                       </td>
-                      <td className="px-3 py-2 font-bold text-slate-900 dark:text-slate-100">
-                        {r.goods_names || "—"}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-slate-600 dark:text-slate-300" dir="ltr">
-                        {r.lot_nos || "—"}
-                      </td>
                       <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700" dir="ltr">
                         {formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "received")}
                       </td>
@@ -534,8 +518,6 @@ export default function WarehouseAccountRegisterPage() {
                       <td className="px-3 py-2 text-end font-mono font-black text-slate-950 dark:text-white" dir="ltr">
                         {formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "remaining")}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono" dir="ltr">{formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "available")}</td>
-                      <td className="px-3 py-2 text-end font-mono" dir="ltr">{formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "transit")}</td>
                       <td className="px-3 py-2 text-end font-mono" dir="ltr">{r.gross_weight_kg == null ? "—" : fmtNum(r.gross_weight_kg)}</td>
                       <td className="px-3 py-2 text-end font-mono" dir="ltr">{r.net_weight_kg == null ? "—" : fmtNum(r.net_weight_kg)}</td>
                       <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-slate-500" dir="ltr">

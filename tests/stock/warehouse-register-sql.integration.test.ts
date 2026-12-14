@@ -280,8 +280,10 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
       INSERT INTO public.goods_transfers(id,transfer_no,source_warehouse_id,dest_warehouse_id,lot_id,local_purchase_id,
         completed_at,created_at,qty,created_by,purpose,status,transport) VALUES
         ('${same}','GT-SAME','${a}','${a}','${lot}','${buy}','2026-12-06','2026-12-06',1500,'${profile}','own_warehouse','completed','{"flow":"warehouse"}');`);
-    // Without a receipt booked under the lot reference the confirmation is the only record, so it stays.
-    expect(await references()).toContain("GT-SAME");
+    // The lot already came into this warehouse under GT-RECEIPT (STOCK_IN), so the same-warehouse confirmation moves
+    // nothing and is not listed (owner 2026-12-14: GT-2026-000021 showed as an empty line after GT-2026-000020).
+    expect(await references()).not.toContain("GT-SAME");
+    expect(await references()).toContain("GT-RECEIPT");
     await db.exec(`INSERT INTO public.stock_movements(id,movement_type,movement_date,quantity,warehouse_id,country_id,country_branch_id,city_branch_id,reference_no,goods_id) VALUES
       ('${id(401)}','STOCK_IN','2026-12-06',1500,'${a}','${c}','${main}','${city}','LOT-DEV','${g}');`);
     const after = await references();

@@ -1114,7 +1114,8 @@ export function WarehouseDetailWindowModal({
         { key: "movement", label: tr("col_movement", "MOVEMENT") },
         { key: "doc", label: tr("wh_doc_entry", "DOCUMENT / ENTRY") },
         { key: "vehicle", label: tr("wh_container_truck", "CONTAINER / TRUCK") },
-        { key: "goods", label: tr("col_goods_name", "GOODS NAME") },
+        { key: "goods", label: `${tr("col_goods_name", "GOODS NAME")} · ${tr("wh_brand_size", "BRAND / SIZE")}` },
+        { key: "lot", label: tr("col_lot_no", "LOT NO.") },
         { key: "party", label: tr("wh_party", "PARTY") },
         { key: "dateIn", label: wording.dateIn },
         { key: "dateOut", label: wording.dateOut },
@@ -1127,7 +1128,8 @@ export function WarehouseDetailWindowModal({
         movement: warehouseMovementDirection(m) === "in" ? tr("wh_goods_in", "GOODS IN") : warehouseMovementDirection(m) === "out" ? tr("wh_loaded_out", "LOADED OUT") : m.movement_type,
         doc: m.purchase_bill_no || m.reference_no || "—",
         vehicle: m.container_or_truck || m.reference_no || "—",
-        goods: m.goods_name || "—",
+        goods: [m.goods_name || "—", m.variation_name].filter(Boolean).join(" · "),
+        lot: m.lot_no || m.billing_lot_ref || "—",
         party: m.party_name || m.created_by_name || "—",
         dateIn: warehouseMovementDates(m).dateIn ?? "—",
         dateOut: warehouseMovementDates(m).dateOut ?? "—",
@@ -1296,7 +1298,8 @@ export function WarehouseDetailWindowModal({
                         <th className="px-3 py-2 text-start">{tr("col_movement", "MOVEMENT")}</th>
                         <th className="px-3 py-2 text-start">{tr("wh_doc_entry", "DOCUMENT / ENTRY")}</th>
                         <th className="px-3 py-2 text-start">{tr("wh_container_truck", "CONTAINER / TRUCK")}</th>
-                        <th className="px-3 py-2 text-start">{tr("col_goods_name", "GOODS NAME")}</th>
+                        <th className="px-3 py-2 text-start">{tr("col_goods_name", "GOODS NAME")} · {tr("wh_brand_size", "BRAND / SIZE")}</th>
+                        <th className="px-3 py-2 text-start">{tr("col_lot_no", "LOT NO.")}</th>
                         <th className="px-3 py-2 text-start">{tr("wh_party", "PARTY")}</th>
                         <th className="whitespace-nowrap px-3 py-2 text-start">{wording.dateIn}</th>
                         <th className="whitespace-nowrap px-3 py-2 text-start">{wording.dateOut}</th>
@@ -1309,7 +1312,7 @@ export function WarehouseDetailWindowModal({
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {moves.length === 0 ? (
                         <tr>
-                          <td colSpan={12} className="p-6 text-center text-slate-400">
+                          <td colSpan={13} className="p-6 text-center text-slate-400">
                             {tr("wh_no_movements", "No movements recorded for this warehouse in the selected period.")}
                           </td>
                         </tr>
@@ -1358,6 +1361,10 @@ export function WarehouseDetailWindowModal({
                               </td>
                               <td className="px-3 py-2 font-bold text-slate-900 dark:text-slate-100">
                                 {m.goods_name || "—"}
+                                {m.variation_name ? <span className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">{m.variation_name}</span> : null}
+                              </td>
+                              <td className="px-3 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300" dir="ltr">
+                                {m.lot_no || m.billing_lot_ref || "—"}
                               </td>
                               <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
                                 {m.party_name || m.created_by_name || "—"}
