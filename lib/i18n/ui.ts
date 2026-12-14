@@ -400,6 +400,18 @@ export type UiKey =
   | "lp.queue_post_failed"
   | "plane.payment_unverified"
   | "plane.preview_unavailable"
+  | "plane.preview_route"
+  | "plane.preview_supplier"
+  | "plane.print_bill"
+  | "plane.preview_title"
+  | "plane.preview_unavailable_short"
+  | "plane.reason_rate"
+  | "plane.reason_loading"
+  | "plane.reason_bill"
+  | "plane.responsible_user"
+  | "plane.open_after_transfer"
+  | "plane.group_handover"
+  | "plane.needs_verified_bill"
   | "plane.preview_detail"
   | "plane.preview_branch"
 
@@ -16316,6 +16328,18 @@ const en: Dict = {
   "lp.queue_post_failed": "Posting failed. Please review the bill and retry.",
   "plane.payment_unverified": "Paid amounts cannot be verified from cash/bank postings. The entered advance is not treated as a payment.",
   "plane.preview_unavailable": "The complete payment review is unavailable. Remaining transfer requires a verified bill, loading, country currency and exchange rate.",
+  "plane.preview_route": "Loading → Receiving",
+  "plane.preview_supplier": "Supplier / Customer",
+  "plane.print_bill": "Print bill",
+  "plane.preview_title": "Original Bill",
+  "plane.preview_unavailable_short": "Remaining Payment needs a verified bill — other destinations can still be used.",
+  "plane.reason_rate": "The bill's country currency or exchange rate is missing.",
+  "plane.reason_loading": "This load is not yet a counted loading of the bill (its loaded quantity is 0). Enter the loaded quantity in Loading.",
+  "plane.reason_bill": "The original bill could not be read for this load (it may be outside your scope or cancelled).",
+  "plane.responsible_user": "Responsible user (receiving side)",
+  "plane.open_after_transfer": "Open After Transfer",
+  "plane.group_handover": "Hand over the bill (responsibility)",
+  "plane.needs_verified_bill": "needs a verified bill",
   "plane.preview_detail": "Details",
   "plane.preview_branch": "Branch Details",
 
@@ -46315,6 +46339,18 @@ const ur: Dict = {
   "lp.queue_post_failed": "پوسٹنگ نہیں ہوئی۔ بل چیک کرکے دوبارہ کوشش کریں۔",
   "plane.payment_unverified": "نقد یا بینک کی پوسٹنگ سے ادا شدہ رقم کی تصدیق نہیں ہو سکی۔ درج کردہ ایڈوانس کو ادائیگی نہیں گنا گیا۔",
   "plane.preview_unavailable": "مکمل ادائیگی کی رپورٹ دستیاب نہیں۔ بقایا میں منتقلی کے لیے تصدیق شدہ بل، لوڈنگ، ملک کی کرنسی اور شرح تبادلہ ضروری ہیں۔",
+  "plane.preview_route": "لوڈنگ ← وصولی",
+  "plane.preview_supplier": "سپلائر / کسٹمر",
+  "plane.print_bill": "بل پرنٹ کریں",
+  "plane.preview_title": "اصل بل",
+  "plane.preview_unavailable_short": "باقی ادائیگی کے لیے تصدیق شدہ بل ضروری ہے — باقی منزلیں استعمال ہو سکتی ہیں۔",
+  "plane.reason_rate": "بل کے ملک کی کرنسی یا ایکسچینج ریٹ موجود نہیں۔",
+  "plane.reason_loading": "یہ لوڈ ابھی بل کی گنی گئی لوڈنگ نہیں ہے (لوڈ شدہ مقدار 0 ہے)۔ لوڈنگ میں مقدار درج کریں۔",
+  "plane.reason_bill": "اس لوڈ کا اصل بل نہیں پڑھا جا سکا (یہ آپ کے دائرے سے باہر یا منسوخ ہو سکتا ہے)۔",
+  "plane.responsible_user": "ذمہ دار صارف (وصول کرنے والی طرف)",
+  "plane.open_after_transfer": "ٹرانسفر کے بعد کھولیں",
+  "plane.group_handover": "بل حوالے کریں (ذمہ داری)",
+  "plane.needs_verified_bill": "تصدیق شدہ بل درکار",
   "plane.preview_detail": "تفصیل",
   "plane.preview_branch": "برانچ کی تفصیل",
   "locmaster.name_required": "مقام کا نام درکار ہے",
@@ -76281,6 +76317,18 @@ const ar: Dict = {
   "lp.queue_post_failed": "فشل الترحيل. راجع الفاتورة وحاول مجددًا.",
   "plane.payment_unverified": "لا يمكن التحقق من المبالغ المدفوعة من القيود النقدية أو البنكية. لم تُحتسب الدفعة المقدمة المُدخلة كدفعة فعلية.",
   "plane.preview_unavailable": "مراجعة الدفع الكاملة غير متاحة. يتطلب تحويل المتبقي فاتورة وتحميلاً وعملة البلد وسعر صرف موثقة.",
+  "plane.preview_route": "التحميل ← الاستلام",
+  "plane.preview_supplier": "المورد / العميل",
+  "plane.print_bill": "طباعة الفاتورة",
+  "plane.preview_title": "الفاتورة الأصلية",
+  "plane.preview_unavailable_short": "الدفعة المتبقية تتطلب فاتورة موثقة — يمكن استخدام الوجهات الأخرى.",
+  "plane.reason_rate": "عملة بلد الفاتورة أو سعر الصرف مفقود.",
+  "plane.reason_loading": "هذه الحمولة ليست بعد تحميلاً محسوباً للفاتورة (الكمية المحملة 0). أدخل الكمية في التحميل.",
+  "plane.reason_bill": "تعذرت قراءة الفاتورة الأصلية لهذه الحمولة (قد تكون خارج نطاقك أو ملغاة).",
+  "plane.responsible_user": "المستخدم المسؤول (جهة الاستلام)",
+  "plane.open_after_transfer": "فتح بعد التحويل",
+  "plane.group_handover": "تسليم الفاتورة (المسؤولية)",
+  "plane.needs_verified_bill": "يتطلب فاتورة موثقة",
   "plane.preview_detail": "التفاصيل",
   "plane.preview_branch": "تفاصيل الفرع",
   "locmaster.name_required": "اسم الموقع مطلوب",
@@ -106248,6 +106296,18 @@ const fa: Dict = {
   "lp.queue_post_failed": "ثبت انجام نشد. فاکتور را بررسی و دوباره تلاش کنید.",
   "plane.payment_unverified": "مبالغ پرداخت‌شده از ثبت نقدی یا بانکی قابل تأیید نیست. پیش‌پرداخت واردشده به‌عنوان پرداخت محاسبه نشده است.",
   "plane.preview_unavailable": "بررسی کامل پرداخت در دسترس نیست. انتقال مانده به صورتحساب، بارگیری، ارز کشور و نرخ تبدیل تأییدشده نیاز دارد.",
+  "plane.preview_route": "بارگیری ← دریافت",
+  "plane.preview_supplier": "تأمین‌کننده / مشتری",
+  "plane.print_bill": "چاپ صورت‌حساب",
+  "plane.preview_title": "صورت‌حساب اصلی",
+  "plane.preview_unavailable_short": "پرداخت باقیمانده نیازمند صورت‌حساب تأییدشده است — مقصدهای دیگر قابل استفاده‌اند.",
+  "plane.reason_rate": "ارز کشور صورت‌حساب یا نرخ تبدیل موجود نیست.",
+  "plane.reason_loading": "این بار هنوز بارگیری شمرده‌شده صورت‌حساب نیست (مقدار بارگیری ۰ است). مقدار را در بارگیری وارد کنید.",
+  "plane.reason_bill": "صورت‌حساب اصلی این بار خوانده نشد (ممکن است خارج از محدوده شما یا لغو شده باشد).",
+  "plane.responsible_user": "کاربر مسئول (طرف دریافت‌کننده)",
+  "plane.open_after_transfer": "باز کردن پس از انتقال",
+  "plane.group_handover": "تحویل صورت‌حساب (مسئولیت)",
+  "plane.needs_verified_bill": "نیازمند صورت‌حساب تأییدشده",
   "plane.preview_detail": "جزئیات",
   "plane.preview_branch": "جزئیات شعبه",
   "locmaster.name_required": "نام موقعیت الزامی است",
@@ -136214,6 +136274,18 @@ const ps: Dict = {
   "lp.queue_post_failed": "ثبت ونه شو. بل وګورئ او بیا هڅه وکړئ.",
   "plane.payment_unverified": "له نغدي یا بانکي ثبتونو څخه ورکړل شوې پیسې نه تاییدېږي. لیکل شوی مخکینی مبلغ تادیه نه ګڼل کېږي.",
   "plane.preview_unavailable": "د تادیې بشپړ راپور نشته. د پاتې پیسو لېږد تایید شوی بل، بار، د هېواد اسعارو او د تبادلې نرخ ته اړتیا لري.",
+  "plane.preview_route": "بارونه ← ترلاسه",
+  "plane.preview_supplier": "عرضه کوونکی / پېرودونکی",
+  "plane.print_bill": "بل چاپ کړئ",
+  "plane.preview_title": "اصلي بل",
+  "plane.preview_unavailable_short": "پاتې تادیه تایید شوي بل ته اړتیا لري — نور ځایونه کارېدای شي.",
+  "plane.reason_rate": "د بل د هېواد اسعار یا د تبادلې نرخ نشته.",
+  "plane.reason_loading": "دا بار لا د بل شمېرل شوې بارونه نه ده (بار شوې اندازه 0 ده). په بارونه کې اندازه ولیکئ.",
+  "plane.reason_bill": "د دې بار اصلي بل ونه لوستل شو (کېدای شي ستاسو له حد بهر یا لغوه وي).",
+  "plane.responsible_user": "مسؤل کارن (ترلاسه کوونکی اړخ)",
+  "plane.open_after_transfer": "له لېږد وروسته پرانیزئ",
+  "plane.group_handover": "بل سپارل (مسؤلیت)",
+  "plane.needs_verified_bill": "تایید شوی بل ته اړتیا",
   "plane.preview_detail": "تفصیل",
   "plane.preview_branch": "د څانګې تفصیل",
   "locmaster.name_required": "د موقعیت نوم اړین دی",

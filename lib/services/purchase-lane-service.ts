@@ -646,6 +646,12 @@ async function resolveTarget(tx: Sql, session: ErpSession, req: TransferRequest)
     t.userId = session.userId; t.userName = session.fullName ?? null;
     t.country = session.countryIds[0] ?? null; t.countryBranch = session.countryBranchIds[0] ?? null; t.cityBranch = session.cityBranchIds[0] ?? null;
   }
+  // A branch / agent hand-over may also name the responsible user at the receiving end (a real profile; optional).
+  if (["own_branch", "other_branch", "internal_agent", "external_agent"].includes(req.type) && req.userId) {
+    const u = (await tx`select id, full_name from public.profiles where id = ${req.userId}::uuid and deleted_at is null`)[0];
+    if (!u) throw fail("The selected responsible user does not exist.", "TARGET_INVALID");
+    t.userId = u.id; t.userName = u.full_name;
+  }
   return t;
 }
 
