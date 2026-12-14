@@ -54,6 +54,9 @@ import { acquireIdempotencyLock, commitIdempotencySuccess, releaseIdempotencyLoc
 import { translateMasterRecord } from "@/lib/services/translation-trigger-service";
 import { NextRequest } from "next/server";
 
+/** Serial prefix of each linked expense bill type — every type numbers its own bills. */
+const LINKED_KIND_SERIAL_PREFIX: Record<string, string> = { clearing_agent: "AGT", truck: "TRK", customs: "CUS", shipping_line: "SHL", other: "OTH" };
+
 const close = (submitted: number, calculated: number) => Math.abs(submitted - calculated) <= 0.011 + Math.abs(calculated) * 0.0001;
 
 /**
@@ -189,7 +192,13 @@ export async function POST(req: NextRequest) {
           await tx`delete from public.expenses_bill_lines where bill_id = ${billId}::uuid`;
         } else {
           let serialNo = header.billSerial;
-          if (serialNo.trim().toUpperCase() === "AUTO") {
+          if (serialNo.trim().toUpperCase() === "AUTO" && linked) {
+            // Linked expense bills keep one serial run per bill type (owner 14-Dec-2026): AGT- / TRK- / CUS- / SHL- / OTH-.
+            const prefix = LINKED_KIND_SERIAL_PREFIX[linked.expenseKind] ?? "EXP";
+            const [s] = await tx`select public.next_entity_serial('global', ${"EXPKIND_" + prefix}, 'expenses_bills', ${prefix}) as serial`;
+            if (!s?.serial) throw new Error("Failed to allocate bill serial: empty");
+            serialNo = String(s.serial);
+          } else if (serialNo.trim().toUpperCase() === "AUTO") {
             const [s] = await tx`select public.next_entity_serial('global', 'GLOBAL', 'expenses_bills', 'EXP') as serial`;
             if (!s?.serial) throw new Error("Failed to allocate bill serial: empty");
             serialNo = String(s.serial);

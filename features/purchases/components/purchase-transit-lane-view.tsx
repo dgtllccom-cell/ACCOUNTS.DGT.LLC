@@ -80,6 +80,7 @@ import { SimpleModal } from "@/components/ui/simple-modal";
 import { printStore } from "@/lib/store/print-store";
 import { escapeHtml } from "@/lib/reports/erp-report-template-builder";
 import { LanePaymentPreview } from "./lane-payment-preview";
+import { LaneExpenseBillsPanel } from "./lane-expense-bills-panel";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
@@ -1149,6 +1150,8 @@ function CenterTransferConfirmationModal({
   const [users, setUsers] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
+  // Set once an expense bill (Clearing Agent / Truck / Customs / …) was saved from this form: the load is then routed to Bill Expenses.
+  const [routedBillExpenseId, setRoutedBillExpenseId] = useState<string | null>(null);
 
   useEffect(() => {
     apiGet<{ countries: Row[] }>("/api/branch-management/countries")
@@ -1217,6 +1220,12 @@ function CenterTransferConfirmationModal({
   };
 
   const submit = async () => {
+    if (routedBillExpenseId) {
+      // The load was routed to Bill Expenses when its first expense bill was saved (server-side, audited): nothing more to post.
+      await onDone(`${T("done_transferred", "Transferred")} · ${T("exb_routed", "Bill Expenses")}`,
+        afterView === "destination" ? `/dashboard/bill-cost-profit/bill/${encodeURIComponent(routedBillExpenseId)}` : undefined);
+      return;
+    }
     const p = transferProblems(req);
     setProblems(p);
     if (p.length) return;
@@ -1356,6 +1365,16 @@ function CenterTransferConfirmationModal({
               </optgroup>
             </select>
           </div>
+
+          {/* General Expenses → one dropdown of expense bill types; each bill is completed & saved, then the next (owner 14-Dec-2026). */}
+          {(type === "general_purchase_expenses" || type === "general_sales_expenses") && loads.length === 1 && (
+            <LaneExpenseBillsPanel T={T} s={s} load={loads[0]} onRouted={(id) => setRoutedBillExpenseId(id)} />
+          )}
+          {(type === "general_purchase_expenses" || type === "general_sales_expenses") && loads.length > 1 && (
+            <p className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              {T("exb_single_only", "Expense bills (Clearing Agent, Truck, Others) are added when one load is selected.")}
+            </p>
+          )}
 
           <div>
             {/* Only page navigation after the transfer — the workflow destination is chosen above. */}
