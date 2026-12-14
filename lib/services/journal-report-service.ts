@@ -73,6 +73,9 @@ export type JournalRegisterRow = {
   contactInfo: string | null;
   createdById: string | null;
   createdByName: string | null;
+  createdByCode: string | null;
+  branchCode: string | null;
+  customerNumber: string | null;
   approvedById: string | null;
   approvedByName: string | null;
   /** Derived: roznamcha_entries has no approval_status column (only approved_by/approved_at);
@@ -305,7 +308,7 @@ export class JournalReportService {
 
     const [eaRows, ledgerRows, countryRows, cbRows, cityBRows, userRows] = await Promise.all([
       accountIds.length
-        ? sql`select id, name, code, company_id, customer_id, account_number, kind, status, contacts, city_branch_id, country_branch_id from enterprise_accounts where id = any(${accountIds}::uuid[])`
+        ? sql`select id, name, code, company_id, customer_id, account_number, customer_number, kind, status, contacts, city_branch_id, country_branch_id from enterprise_accounts where id = any(${accountIds}::uuid[])`
         : Promise.resolve([]),
       ledgerIds.length ? sql`select id, name, code, city_branch_id, country_branch_id from ledgers where id = any(${ledgerIds}::uuid[])` : Promise.resolve([]),
       countryIds.length ? sql`select id, name from countries where id = any(${countryIds}::uuid[])` : Promise.resolve([]),
@@ -313,7 +316,7 @@ export class JournalReportService {
         ? sql`select id, name, code from country_branches where id = any(${countryBranchIds}::uuid[])`
         : Promise.resolve([]),
       cityBranchIds.length ? sql`select id, name, code from city_branches where id = any(${cityBranchIds}::uuid[])` : Promise.resolve([]),
-      userIds.length ? sql`select id, full_name from profiles where id = any(${userIds}::uuid[])` : Promise.resolve([])
+      userIds.length ? sql`select id, full_name, user_code from profiles where id = any(${userIds}::uuid[])` : Promise.resolve([])
     ]);
 
     const companyIds = unique((eaRows as any[]).map((r) => r.company_id));
@@ -453,6 +456,9 @@ export class JournalReportService {
         transactionBranchName: txBranchName,
         contactInfo,
         createdById: row.created_by,
+        createdByCode: row.created_by ? (userById.get(row.created_by)?.user_code ?? null) : null,
+        branchCode: (row.city_branch_id ? cityBById.get(row.city_branch_id)?.code : cbById.get(row.country_branch_id)?.code) ?? null,
+        customerNumber: ea?.customer_number ?? null,
         createdByName: row.created_by ? (userById.get(row.created_by)?.full_name ?? null) : null,
         approvedById: row.approved_by,
         approvedByName: row.approved_by ? (userById.get(row.approved_by)?.full_name ?? null) : null,

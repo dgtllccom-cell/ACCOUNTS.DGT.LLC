@@ -212,6 +212,8 @@ export async function GET(request: NextRequest) {
 
     return apiOk({
       canViewUsd: showUsd,
+      // decides what the Branch column shows: code (global), branch names (country), nothing (own branch)
+      viewerLevel: allowed,
       reportScope,
       generatedAt: new Date().toISOString(),
       filters: { ...baseFilters, session: undefined },
