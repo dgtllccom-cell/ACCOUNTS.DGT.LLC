@@ -162,10 +162,6 @@ function formatDisplayDateShort(isoDate: string) {
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-/** "03 Dec 2026" -> "03 Dec" for list cells (full date with year stays in reports, PDF and CSV). */
-function shortListDate(full: string) {
-  return String(full || "").replace(/\s+\d{4}$/, "");
-}
 
 function formatDisplayDateWithDay(isoDate: string) {
   if (!isoDate) return "";
@@ -334,6 +330,117 @@ function writeLocalBankList(key: string, values: SavedBankItem[]) {
   }
 }
 
+/**
+ * A small panel anchored to a list cell, drawn in a layer above the page (portal, fixed position) so the table's
+ * scroll box never clips it. Opens downward, or upward when there is no room below.
+ */
+function FloatingPanel({ anchor, open, children, className, onMouseEnter, onMouseLeave, testId }: {
+  anchor: HTMLElement | null; open: boolean; children: React.ReactNode; className?: string;
+  onMouseEnter?: () => void; onMouseLeave?: () => void; testId?: string;
+}) {
+  const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
+  useEffect(() => {
+    if (!open || !anchor) { setPos(null); return; }
+    const place = () => {
+      const r = anchor.getBoundingClientRect();
+      const up = window.innerHeight - r.bottom < 240 && r.top > 240;
+      const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - 320));
+      setPos({ top: up ? r.top - 6 : r.bottom + 6, left, up });
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
+  }, [open, anchor]);
+  if (!open || !pos || typeof document === "undefined") return null;
+  return createPortal(
+    <div role="tooltip" data-testid={testId} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}
+      style={{ position: "fixed", top: pos.top, left: pos.left, transform: pos.up ? "translateY(-100%)" : undefined, zIndex: 120 }}
+      className={cn("min-w-[230px] max-w-[320px] rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100", className)}>
+      {children}
+    </div>,
+    document.body
+  );
+}
+
+/** Hover (or tap) a cell to see its details in a FloatingPanel. */
+function useHoverPanel() {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const show = () => { if (timer.current) clearTimeout(timer.current); setOpen(true); };
+  const hide = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 120); };
+  return { anchor, setAnchor, open, setOpen, show, hide };
+}
+
+function SerialRows({ rows }: { rows: Array<[string, string, string]> }) {
+  return (
+    <div className="space-y-1.5 text-[11px]">
+      {rows.map(([label, value, tone]) => (
+        <div key={label} className="flex items-center justify-between gap-3">
+          <span className="font-semibold text-slate-500">{label}</span>
+          <span className={cn("rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold", tone)} dir="ltr">{value || "—"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Branch name; hover shows its code and main branch (the country column is gone — the main branch says it). */
+function RoznamchaBranchCell({ name, code, mainBranch, mainCode, country, tr }: {
+  name: string; code?: string | null; mainBranch?: string | null; mainCode?: string | null; country?: string | null;
+  tr: (key: string, def: string) => string;
+}) {
+  const p = useHoverPanel();
+  return (
+    <div ref={p.setAnchor} className="inline-block" onMouseEnter={p.show} onMouseLeave={p.hide}>
+      <button type="button" onClick={() => p.setOpen((v) => !v)} className="text-start font-semibold text-slate-800 hover:text-blue-600 dark:text-slate-200" data-testid="roz-branch-cell">
+        <span className="block leading-tight">{name}</span>
+        {mainBranch && mainBranch !== name ? <span className="block text-[10px] font-medium text-slate-500">{mainBranch}</span> : null}
+      </button>
+      <FloatingPanel anchor={p.anchor} open={p.open} onMouseEnter={p.show} onMouseLeave={p.hide} testId="roz-branch-panel">
+        <div className="mb-1.5 border-b border-slate-100 pb-1.5 text-[11.5px] font-bold text-blue-700 dark:border-slate-800 dark:text-blue-300">{name}</div>
+        <SerialRows rows={[
+          [tr("cj.branchCode", "Branch code"), code || "—", "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"],
+          [tr("cj.mainBranch", "Main branch"), [mainBranch, mainCode].filter(Boolean).join(" · ") || "—", "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"],
+          [tr("cj.colCountry", "Country"), country || "—", "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"],
+        ]} />
+      </FloatingPanel>
+    </div>
+  );
+}
+
+/** Roznamcha type (BRZ / Cash / Bank …) and ONE number — the bill's own serial or the manual number; hover shows the four serials. */
+function RoznamchaRefCell({ typeCode, typeName, isBank, number, serials, tr }: {
+  typeCode: string; typeName: string; isBank: boolean; number: string;
+  serials: { superAdmin: string; country: string; branch: string; bill: string; voucher: string };
+  tr: (key: string, def: string) => string;
+}) {
+  const p = useHoverPanel();
+  return (
+    <div ref={p.setAnchor} className="inline-flex items-center gap-1.5" onMouseEnter={p.show} onMouseLeave={p.hide} data-testid="roz-ref-cell">
+      <span className={cn("inline-flex h-5 min-w-[34px] items-center justify-center rounded px-1.5 text-[10px] font-black text-white", isBank ? "bg-blue-600" : typeCode === "BRZ" ? "bg-violet-600" : "bg-emerald-600")} title={typeName}>
+        {typeCode}
+      </span>
+      <button type="button" onClick={() => p.setOpen((v) => !v)} className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" dir="ltr">
+        {number || "—"}
+      </button>
+      <FloatingPanel anchor={p.anchor} open={p.open} onMouseEnter={p.show} onMouseLeave={p.hide} testId="roz-ref-panel">
+        <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5 dark:border-slate-800">
+          <span className="text-[11px] font-bold text-slate-500">{typeName}</span>
+          <span className="font-mono text-[10px] font-bold text-blue-600" dir="ltr">{serials.voucher}</span>
+        </div>
+        <SerialRows rows={[
+          [tr("cj.superAdminSerialLabel", "Super Admin"), serials.superAdmin, "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"],
+          [tr("cj.countrySerialLabel", "Country"), serials.country, "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"],
+          [tr("cj.branchSerialLabel", "Branch"), serials.branch, "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"],
+          [tr("cj.billSerialLabel", "Bill serial"), serials.bill, "border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-900/60 dark:text-orange-100"],
+        ]} />
+      </FloatingPanel>
+    </div>
+  );
+}
+
 function RoznamchaSerialCell({
   rowNo,
   entrySerial,
@@ -349,62 +456,33 @@ function RoznamchaSerialCell({
   branchSerial: string;
   tr: (key: string, def: string) => string;
 }) {
-  const [open, setOpen] = useState(false);
+  const p = useHoverPanel();
 
   return (
-    <div
-      className="relative inline-block"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
+    <div ref={p.setAnchor} className="inline-block" onMouseEnter={p.show} onMouseLeave={p.hide}>
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="font-mono font-bold text-slate-800 dark:text-slate-200 hover:text-blue-600 hover:underline cursor-pointer flex items-center gap-1"
+        onClick={() => p.setOpen((prev) => !prev)}
+        className="flex cursor-pointer flex-col items-start font-mono font-bold text-slate-800 hover:text-blue-600 dark:text-slate-200"
         dir="ltr"
         title={tr("cj.viewSerials", "View Serials")}
+        data-testid="roz-serial-cell"
       >
         <span>{rowNo}</span>
+        {entrySerial && entrySerial !== "—" ? <span className="text-[9.5px] font-semibold text-slate-500">{entrySerial}</span> : null}
       </button>
 
-      {open && (
-        <div
-          role="tooltip"
-          className="absolute start-0 top-full z-50 mt-1 min-w-[220px] rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 pointer-events-auto"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="font-bold text-[11px] text-slate-500 dark:text-slate-400 pb-1.5 mb-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <span>{tr("cj.viewSerials", "View Serials")}</span>
-            <span className="font-mono text-[10px] text-blue-600 font-bold">{entrySerial}</span>
-          </div>
-          <div className="space-y-1.5 text-[11px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 font-semibold">{tr("cj.superAdminSerialLabel", "Super Admin")}:</span>
-              <span className="font-mono font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 text-[10px]" dir="ltr">
-                {superAdminSerial}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 font-semibold">{tr("cj.countrySerialLabel", "Country")}:</span>
-              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 text-[10px]" dir="ltr">
-                {countrySerial}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 font-semibold">{tr("cj.branchSerialLabel", "Branch")}:</span>
-              <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 text-[10px]" dir="ltr">
-                {branchSerial}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-              <span className="text-slate-700 dark:text-slate-200 font-bold">{tr("cj.currentBranchEntrySerial", "Entry Serial")}:</span>
-              <span className="font-mono font-black text-orange-950 dark:text-orange-100 bg-orange-100 dark:bg-orange-900/60 px-1.5 py-0.5 rounded border border-orange-300 dark:border-orange-700 text-[10px]" dir="ltr">
-                {entrySerial}
-              </span>
-            </div>
-          </div>
+      <FloatingPanel anchor={p.anchor} open={p.open} onMouseEnter={p.show} onMouseLeave={p.hide} testId="roz-serial-panel">
+        <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1.5 text-[11px] font-bold text-slate-500 dark:border-slate-800">
+          <span>{tr("cj.viewSerials", "View Serials")}</span>
         </div>
-      )}
+        <SerialRows rows={[
+          [tr("cj.superAdminSerialLabel", "Super Admin"), superAdminSerial, "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"],
+          [tr("cj.countrySerialLabel", "Country"), countrySerial, "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"],
+          [tr("cj.branchSerialLabel", "Branch"), branchSerial, "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"],
+          [tr("cj.currentBranchEntrySerial", "Entry Serial"), entrySerial, "border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-900/60 dark:text-orange-100"],
+        ]} />
+      </FloatingPanel>
     </div>
   );
 }
@@ -424,68 +502,33 @@ function RoznamchaAccountCell({
   currency?: string;
   accountKind?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const p = useHoverPanel();
+  const row = (label: string, value?: string, mono = false) => value ? (
+    <div className="flex items-center justify-between gap-3">
+      <span className="font-medium text-slate-500">{label}</span>
+      <span className={cn("text-end font-semibold text-slate-700 dark:text-slate-300", mono && "font-mono font-bold")} dir={mono ? "ltr" : undefined}>{value}</span>
+    </div>
+  ) : null;
 
   return (
-    <div
-      className="relative inline-block max-w-[220px]"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
-      <div className="flex flex-col min-w-0 leading-tight cursor-pointer" onClick={() => setOpen((prev) => !prev)}>
-        <span className="font-bold text-slate-800 dark:text-slate-200 truncate hover:text-blue-600" title={name}>
-          {name}
-        </span>
-        {code && (
-          <span className="font-mono text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate" dir="ltr">
-            {code}
-          </span>
-        )}
-      </div>
-
-      {open && (
-        <div
-          role="tooltip"
-          className="absolute start-0 top-full z-50 mt-1 min-w-[240px] rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 pointer-events-auto"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="font-bold text-[11.5px] text-blue-700 dark:text-blue-300 pb-1.5 mb-1.5 border-b border-slate-100 dark:border-slate-800">
-            {name}
-          </div>
-          <div className="space-y-1 text-[11px]">
-            {code && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Code:</span>
-                <span className="font-mono font-bold text-slate-700 dark:text-slate-300" dir="ltr">{code}</span>
-              </div>
-            )}
-            {branch && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Branch:</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-300">{branch}</span>
-              </div>
-            )}
-            {country && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Country:</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-300">{country}</span>
-              </div>
-            )}
-            {currency && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Currency:</span>
-                <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{currency}</span>
-              </div>
-            )}
-            {accountKind && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 font-medium">Kind / Type:</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-300">{accountKind}</span>
-              </div>
-            )}
-          </div>
+    <div ref={p.setAnchor} className="inline-block max-w-[220px]">
+      <button type="button" className="flex min-w-0 cursor-pointer flex-col text-start leading-tight" onClick={() => p.setOpen((prev) => !prev)} data-testid="roz-account-cell">
+        <span className="truncate font-bold text-slate-800 hover:text-blue-600 dark:text-slate-200" title={name}>{name}</span>
+        {code && <span className="truncate font-mono text-[10.5px] font-semibold text-slate-500 dark:text-slate-400" dir="ltr">{code}</span>}
+      </button>
+      <FloatingPanel anchor={p.anchor} open={p.open} className="min-w-[260px]" testId="roz-account-panel">
+        <div className="mb-1.5 flex items-start justify-between gap-2 border-b border-slate-100 pb-1.5 dark:border-slate-800">
+          <span className="text-[12px] font-bold text-blue-700 dark:text-blue-300">{name}</span>
+          <button type="button" onClick={() => p.setOpen(false)} className="text-slate-400 hover:text-slate-700" aria-label="Close">×</button>
         </div>
-      )}
+        <div className="space-y-1 text-[11px]">
+          {row("Code", code, true)}
+          {row("Branch", branch)}
+          {row("Country", country)}
+          {row("Currency", currency, true)}
+          {row("Kind / Type", accountKind)}
+        </div>
+      </FloatingPanel>
     </div>
   );
 }
@@ -979,6 +1022,19 @@ export function CashEntryForm({
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [editEntryId, setEditEntryId] = useState<string | null>(null);
   const [activeRowMenuId, setActiveRowMenuId] = useState<string | null>(null);
+  const [rowMenuAnchor, setRowMenuAnchor] = useState<HTMLElement | null>(null);
+  // EX Rate column: "÷ rate" (local ÷ rate = USD) or "× 1/rate"; display only, nothing saved.
+  const [rateView, setRateView] = useState<"div" | "mul">("div");
+  useEffect(() => {
+    if (!activeRowMenuId) return;
+    const close = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.('[data-testid="roz-row-menu"]') || (rowMenuAnchor && rowMenuAnchor.contains(el as Node))) return;
+      setActiveRowMenuId(null);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [activeRowMenuId, rowMenuAnchor]);
   const [viewEntry, setViewEntry] = useState<any>(null);
   const [ledgerRefreshCount, setLedgerRefreshCount] = useState(0);
   const [showPaymentWorkReport, setShowPaymentWorkReport] = useState(false);
@@ -6848,15 +6904,24 @@ export function CashEntryForm({
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[70px]">Serial No.</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap">Entry Date &amp; Time</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap">Branch</Th>
-                <Th className="py-2.5 px-3 font-bold whitespace-nowrap">Country</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[160px]">Account</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[130px]">Roznamcha</Th>
-                <Th className="py-2.5 px-3 font-bold min-w-[180px]">Details</Th>
+                <Th className="py-2.5 px-3 font-bold min-w-[300px]">Details</Th>
                 <Th className="py-2.5 px-2.5 font-bold text-center whitespace-nowrap">Currency</Th>
                 <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Credit (Local)</Th>
                 <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Debit (Local)</Th>
                 {canViewUsd && (
-                  <Th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">Exchange Rate</Th>
+                  <th className="py-2.5 px-2.5 font-bold text-right whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1.5">
+                      {tr("cj.exRateShort", "EX Rate")}
+                      {/* × / ÷ switch: show the rate as "local ÷ rate = USD" or "local × (1/rate) = USD" */}
+                      <button type="button" data-testid="roz-rate-op" onClick={() => setRateView((v) => (v === "div" ? "mul" : "div"))}
+                        className="inline-flex h-5 items-center rounded border border-slate-300 bg-white px-1.5 font-mono text-[11px] font-black text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                        title={tr("cj.exRateToggle", "Switch multiply / divide")}>
+                        {rateView === "div" ? "÷" : "×"}
+                      </button>
+                    </span>
+                  </th>
                 )}
                 {canViewUsd && (
                   <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Credit (USD)</Th>
@@ -6870,13 +6935,13 @@ export function CashEntryForm({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {loadingEntries ? (
                 <tr>
-                  <td colSpan={canViewUsd ? 14 : 11} className="p-8 text-center text-slate-400 font-medium italic">
+                  <td colSpan={canViewUsd ? 13 : 10} className="p-8 text-center text-slate-400 font-medium italic">
                     {t(lang, "roz.loading_entries", "Loading entries...")}
                   </td>
                 </tr>
               ) : filteredRecentEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={canViewUsd ? 14 : 11} className="p-12 text-center text-slate-400 font-medium">
+                  <td colSpan={canViewUsd ? 13 : 10} className="p-12 text-center text-slate-400 font-medium">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <FileText className="h-8 w-8 text-slate-300 dark:text-slate-600" />
                       <span>{t(lang, "roz.no_entries_found", "No Roznamcha journal entries found for the selected filter / date.")}</span>
@@ -6922,6 +6987,14 @@ export function CashEntryForm({
                       const isBankType = categoryLabel.toLowerCase().includes("bank");
                       const roznamchaName = isBankType ? tr("cj.mBank", "Bank") : categoryLabel;
                       const roznamchaRef = row.reference_no || row.journal_no || row.voucher_no || row.journal_number || "";
+                      // One number per entry: a manual number the user typed, else the bill's own serial (first part of
+                      // "AE-001-0005 / DUBAI-0005"), else the voucher / journal number.
+                      const roznamchaNumber = String(line.manual_reference_number || String(row.reference_no || "").split(" / ")[0] || row.voucher_no || row.journal_no || "").trim();
+                      const sourceModule = String(row.source_module || "").toLowerCase();
+                      const roznamchaTypeCode = isBankType ? tr("cj.typeBankShort", "Bank")
+                        : categoryLabel === "Cash" || categoryLabel.startsWith("Advance (Cash") ? tr("cj.typeCashShort", "Cash")
+                        : ["purchase", "sales", "local_purchase", "local_sales"].includes(sourceModule) || categoryLabel === "Business Roznamcha" || row.local_purchase ? "BRZ"
+                        : (categoryLabel.split(" ").map((w: string) => w[0]).join("").slice(0, 4).toUpperCase() || "RZ");
 
                       const dateStr = row.entry_date ? formatDisplayDateShort(String(row.entry_date).slice(0, 10)) : new Date(row.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
                       const timeStr = row.created_at ? new Date(row.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
@@ -6965,21 +7038,20 @@ export function CashEntryForm({
                           {/* Column 2 – Entry Date & Time */}
                           {/* Lists show the short date ("03 Dec") with the time small underneath; reports / PDF / CSV keep the full date with year. */}
                           <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap" dir="ltr" title={`${dateStr} ${timeStr}`.trim()} data-testid="roz-list-date">
-                            <b className="font-bold">{shortListDate(dateStr)}</b>
+                            <b className="font-bold">{dateStr}</b>
                             {timeStr ? <div className="text-[10px] font-medium text-slate-400">{timeStr}</div> : null}
                           </td>
 
-                          {/* Column 3 – Branch */}
-                          <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                            {autoLocalizeName(branchDisplay, lang).text}
-                          </td>
-
-                          {/* Column 4 – Country */}
-                          <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1.5">
-                              <span>{getCountryFlag(countryNameRaw)}</span>
-                              <span>{countryDisplay}</span>
-                            </span>
+                          {/* Column 3 – Branch (hover: branch code and main branch; no separate country column) */}
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <RoznamchaBranchCell
+                              name={autoLocalizeName(branchDisplay, lang).text}
+                              code={row.city_branches?.code || row.country_branches?.code || null}
+                              mainBranch={row.country_branches?.name ? autoLocalizeName(row.country_branches.name, lang).text : null}
+                              mainCode={row.country_branches?.code || null}
+                              country={`${getCountryFlag(countryNameRaw)} ${countryDisplay}`}
+                              tr={tr}
+                            />
                           </td>
 
                           {/* Column 5 – Account */}
@@ -6994,29 +7066,20 @@ export function CashEntryForm({
                             />
                           </td>
 
-                          {/* Column 6 – Roznamcha */}
+                          {/* Column 6 – Roznamcha: type code + ONE number (bill serial or manual number); hover = 4 serials */}
                           <td className="py-2.5 px-3 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                              {isBankType ? (
-                                <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-blue-600 text-white text-[10px] shrink-0">
-                                  <Building2 className="h-3 w-3" />
-                                </span>
-                              ) : (
-                                <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-emerald-600 text-white text-[10px] shrink-0">
-                                  <Banknote className="h-3 w-3" />
-                                </span>
-                              )}
-                              <span className="font-bold">{row.local_purchase ? t(lang, "cj.lpBill", "Local Purchase Bill") : translateHeader(lang, roznamchaName)}</span>
-                              {roznamchaRef && (
-                                <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700" dir="ltr">
-                                  {roznamchaRef}
-                                </span>
-                              )}
-                            </div>
+                            <RoznamchaRefCell
+                              typeCode={roznamchaTypeCode}
+                              typeName={row.local_purchase ? t(lang, "cj.lpBill", "Local Purchase Bill") : translateHeader(lang, roznamchaName)}
+                              isBank={isBankType}
+                              number={roznamchaNumber}
+                              serials={{ superAdmin: superAdminSerial, country: countrySerial, branch: branchSerial, bill: roznamchaRef || "—", voucher: String(row.voucher_no || row.journal_no || "") }}
+                              tr={tr}
+                            />
                           </td>
 
                           {/* Remaining: Details */}
-                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-medium max-w-[260px]" title={cleanNarration}>
+                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-medium min-w-[300px] max-w-[420px]" title={cleanNarration}>
                             <span className="line-clamp-3">{cleanNarration}</span>
                           </td>
 
@@ -7044,7 +7107,7 @@ export function CashEntryForm({
                           {/* 9. Exchange Rate, shown with the operation that links the CR amount and the USD amount */}
                           {canViewUsd && (
                             <td className="py-2.5 px-2.5 text-right font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap" dir="ltr">
-                              {rateNum ? `${(line as any).daily_rate_applied || (parseAuditTrail(row.narration)?.op ?? "mul") === "div" ? "÷" : "×"} ${rateNum.toFixed(4)}` : "—"}
+                              {rateNum ? (rateView === "div" ? `÷ ${rateNum.toFixed(4)}` : `× ${(1 / rateNum).toFixed(6)}`) : "—"}
                             </td>
                           )}
 
@@ -7074,7 +7137,7 @@ export function CashEntryForm({
                               <div className="relative inline-flex items-center gap-1">
                                 <button
                                   type="button"
-                                  onClick={() => setActiveRowMenuId(activeRowMenuId === row.id ? null : row.id)}
+                                  onClick={(e) => { setRowMenuAnchor(e.currentTarget); setActiveRowMenuId(activeRowMenuId === row.id ? null : row.id); }}
                                   className="inline-flex h-6 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
                                   aria-label={tr("common.actions", "Actions")}
                                 >
@@ -7082,7 +7145,7 @@ export function CashEntryForm({
                                 </button>
 
                                 {activeRowMenuId === row.id && (
-                                  <div className="absolute right-0 top-full z-50 mt-1 w-36 rounded-xl border border-slate-200 bg-white py-1 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900">
+                                  <FloatingPanel anchor={rowMenuAnchor} open className="w-44 min-w-0 p-1" testId="roz-row-menu">
                                     {canEditOrDelete && (
                                       <button
                                         type="button"
@@ -7144,7 +7207,7 @@ export function CashEntryForm({
                                         {t(lang, "common.delete", "Delete")}
                                       </button>
                                     )}
-                                  </div>
+                                  </FloatingPanel>
                                 )}
                               </div>
                             ) : null}
