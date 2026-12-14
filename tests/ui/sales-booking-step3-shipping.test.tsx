@@ -52,7 +52,33 @@ it("lists exactly what a booking still owes and lets a complete one through", ()
     salesCurrency: "USD", secondaryCurrency: "AED", exchangeRate: 3.673, operator: "*",
   };
   expect(salesBookingStep3Missing(complete)).toEqual([]);
-  expect(salesBookingStep3Missing({ ...complete, destinationBranchName: "" })).toEqual(["sbk.destination_branch"]);
-  // Local Sales keep their simple form: no route / destination branch required
-  expect(salesBookingStep3Missing({ ...complete, loadingCountry: "", destinationBranchName: "" }, true)).toEqual([]);
+  // Destination Branch was removed from Step 3; currencies / rate belong to Step 1 only
+  expect(salesBookingStep3Missing({ ...complete, destinationBranchName: "", salesCurrency: "", secondaryCurrency: "", exchangeRate: "" })).toEqual([]);
+  expect(salesBookingStep3Missing({ ...complete, receivedPort: "" })).toEqual(["sbk.receiving_port"]);
+  // Local Sales keep their simple form: no route required
+  expect(salesBookingStep3Missing({ ...complete, loadingCountry: "" }, true)).toEqual([]);
+});
+
+it("puts Shipping Line first, drops Destination Branch / currency fields, and asks Credit sales only for the date", () => {
+  let latest: any = {};
+  function Step() {
+    const [form, setForm] = React.useState<any>({ paymentCondition: "Advance Payment", advancePercent: 10 });
+    latest = form;
+    return <SalesBookingStep3 lang="en" form={form} setForm={setForm} goodsEntries={goods} onNext={() => {}} onBack={() => {}} />;
+  }
+  const { container } = render(<Step />);
+  const ids = Array.from(container.querySelectorAll("select, input")).map((el) => el.id).filter(Boolean);
+  expect(ids.indexOf("sbk-shipping-line")).toBeLessThan(ids.indexOf("sbk-loading-date"));
+  expect(ids.indexOf("sbk-loading-date")).toBeLessThan(ids.indexOf("sbk-receiving-date"));
+  expect(screen.queryByTestId("sbk-destination-branch")).toBeNull();
+  expect(screen.queryByTestId("sbk-s3-sales-currency")).toBeNull();
+  expect(container.querySelector("#sbk-s3-rate")).toBeNull();
+  expect(screen.getByTestId("sbk-advance-pct")).toBeTruthy();
+
+  fireEvent.change(container.querySelector("#sbk-payment-condition")!, { target: { value: "Credit Terms" } });
+  expect(latest.paymentCondition).toBe("Credit Terms");
+  expect(latest.advancePercent).toBe("");
+  expect(screen.queryByTestId("sbk-advance-pct")).toBeNull();
+  expect(screen.getByTestId("sbk-final-date")).toBeTruthy();
+  expect(screen.getByText("Credit Payment Date")).toBeTruthy();
 });
