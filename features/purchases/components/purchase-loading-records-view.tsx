@@ -1,7 +1,8 @@
 "use client";
 
-import { LoadingPartiesFields } from "@/components/erp/loading-parties";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
+import { BookingCompanySelect, LoadingPartyLinksFields, type BookingSide } from "@/features/purchases/components/loading-party-pickers";
+import { bookingTransitStops, partyNamesFromLinks, readPartyLinks, readTransitStops, routeText, transitPayload, type LoadingPartyLinks, type TransitStop } from "@/lib/purchases/loading-party-links";
 
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import React, { useEffect, useMemo, useState } from "react";
@@ -290,6 +291,25 @@ export function LoadDetailsModal({
   const [newLoadingDate, setNewLoadingDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [newLoadingNote, setNewLoadingNote] = useState("");
   const [parties, setParties] = useState<Partial<LoadingParties>>({});
+  // Issue #672: account-linked parties and DR / CR companies of THIS loading, and its transit stops (default: the booking's transit).
+  const [partyLinks, setPartyLinks] = useState<LoadingPartyLinks>({});
+  const [bookingSides, setBookingSides] = useState<{ dr: BookingSide; cr: BookingSide }>({ dr: null, cr: null });
+  const [transitStops, setTransitStops] = useState<TransitStop[]>(() => bookingTransitStops(form));
+  const defaultPartyLinks = (): LoadingPartyLinks => ({
+    purchaseCompanyId: bookingSides.dr?.defaultCompanyId ?? null,
+    purchaseCompanyName: bookingSides.dr?.companies.find((c) => c.id === bookingSides.dr?.defaultCompanyId)?.name ?? null,
+    salesCompanyId: bookingSides.cr?.defaultCompanyId ?? null,
+    salesCompanyName: bookingSides.cr?.companies.find((c) => c.id === bookingSides.cr?.defaultCompanyId)?.name ?? null,
+  });
+  useEffect(() => {
+    if (!record.purchase_order_id) return;
+    let alive = true;
+    void fetch(`/api/erp/purchases/loading-parties?purchaseOrderId=${encodeURIComponent(record.purchase_order_id)}&lang=${encodeURIComponent(activeLang)}`)
+      .then((r) => r.json())
+      .then((j) => { if (alive && j?.data) setBookingSides({ dr: j.data.dr ?? null, cr: j.data.cr ?? null }); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [record.purchase_order_id, activeLang]);
   const [originCountry, setOriginCountry] = useState("");
   const [goodsName, setGoodsName] = useState("");
   const [hsCode, setHsCode] = useState("0000");
@@ -572,7 +592,17 @@ export function LoadDetailsModal({
     setVesselName(h.report_payload?.vesselName || h.carrier_name || "");
     setNewLoadingQuantity(String(h.report_payload?.loadedQuantity ?? h.loaded_quantity ?? h.loadedQuantity ?? ""));
     setNewLoadingNote(h.remarks || "");
-    setParties(h.report_payload?.parties ?? {});
+    {
+      const links = readPartyLinks(h.report_payload?.partyLinks);
+      setPartyLinks(links);
+      // names typed on older entries (no linked account) are kept as they were
+      const legacy: Record<string, unknown> = { ...(h.report_payload?.parties ?? {}) };
+      if (links.notifyParty) { delete legacy.notifyParty; delete legacy.notifyPartyCompanyId; }
+      if (links.importer) delete legacy.consignee;
+      if (links.exporter) delete legacy.shipper;
+      setParties(legacy as Partial<LoadingParties>);
+      setTransitStops(readTransitStops(h.report_payload));
+    }
     setOriginCountry(h.report_payload?.originCountry || "");
     setGoodsName(h.report_payload?.goodsName || "");
     setHsCode(h.report_payload?.hsCode || "0000");
@@ -883,7 +913,9 @@ export function LoadDetailsModal({
           lotName: allotName || null,
           reportPayload: {
             ...panelKeysOf(editingLoadingId ? history.find((x) => x.id === editingLoadingId)?.report_payload : null),
-            parties,
+            parties: partyNamesFromLinks(partyLinks, parties as Record<string, unknown>),
+            partyLinks,
+            ...transitPayload(transitStops),
             sourceRecordId: record.id,
             sourceLoadingRecordNo: record.loading_record_no,
             entryCount: 1,
@@ -1220,6 +1252,8 @@ export function LoadDetailsModal({
                setNewLoadingQuantity("");
                setNewLoadingNote("");
                setParties({});
+               setPartyLinks(defaultPartyLinks());
+               setTransitStops(bookingTransitStops(form));
             }
             setShowNewLoading((value) => !value);
           }} className="h-8 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
@@ -1399,6 +1433,43 @@ export function LoadDetailsModal({
                             setRouteIds((prev) => ({ ...prev, loadingCountryId: leg.countryId, loadingLocationId: leg.locationId }));
                           }}
                         />
+                        {/* Issue #672: Loading -> Transit (one or more stops, defaulted from the booking) -> Receiving */}
+                        <div className="col-span-2 space-y-2 rounded-lg border border-violet-200 bg-violet-50/50 p-2.5 dark:border-violet-900/50 dark:bg-violet-950/20" data-testid="purchase-transit-stops">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-black uppercase tracking-widest text-violet-800 dark:text-violet-300">{tt("plr.transit_stage", "Transit")}</span>
+                            <button type="button" onClick={() => setTransitStops((prev) => (prev.length >= 10 ? prev : [...prev, { countryId: "", countryName: "", locationId: "", locationName: "", date: "" }]))}
+                              className="inline-flex items-center gap-1 rounded-md border border-violet-300 bg-white px-2 py-1 text-[11px] font-bold text-violet-700 hover:bg-violet-50 dark:bg-slate-900" data-testid="purchase-transit-add">
+                              <Plus className="h-3 w-3" aria-hidden="true" /> {tt("plr.transit_add", "Add transit stop")}
+                            </button>
+                          </div>
+                          {transitStops.length === 0 ? (
+                            <p className="text-[11px] font-semibold text-slate-500">{tt("plr.transit_none", "No transit — goods go straight from loading to receiving.")}</p>
+                          ) : transitStops.map((stop, i) => (
+                            <div key={i} className="grid grid-cols-2 gap-2 rounded-md border border-violet-200 bg-white p-2 dark:border-violet-900/40 dark:bg-slate-950" data-testid={`purchase-transit-stop-${i}`}>
+                              <div className="col-span-2 flex items-center justify-between">
+                                <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300">{tt("plr.transit_stop", "Transit stop")} <bdi dir="ltr">{i + 1}</bdi></span>
+                                <button type="button" onClick={() => setTransitStops((prev) => prev.filter((_, j) => j !== i))} className="text-[11px] font-bold text-rose-600 hover:underline" data-testid={`purchase-transit-remove-${i}`}>
+                                  {tt("plr.transit_remove", "Remove")}
+                                </button>
+                              </div>
+                              <BookingRouteFields
+                                side="loading"
+                                testId={`purchase-transit-route-${i}`}
+                                className="col-span-2 grid grid-cols-2 gap-2"
+                                shippingMode={transportMode || form.shippingMode || "By Sea"}
+                                countryLabel={tt("plr.transit_country", "Transit Country")}
+                                locationLabel={tt("plr.transit_port", "Transit Port / Border")}
+                                value={{ countryId: stop.countryId, countryName: stop.countryName, locationId: stop.locationId, locationName: stop.locationName }}
+                                onChange={(leg) => setTransitStops((prev) => prev.map((x, j) => (j === i ? { ...x, ...leg } : x)))}
+                              />
+                              <label className="col-span-2 space-y-1 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">
+                                {tt("plr.transit_date", "Transit Date")}
+                                <input type="date" value={stop.date} onChange={(e) => setTransitStops((prev) => prev.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))}
+                                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold normal-case tracking-normal outline-none focus:border-violet-500 dark:border-slate-800 dark:bg-slate-950" />
+                              </label>
+                            </div>
+                          ))}
+                        </div>
                         <BookingRouteFields
                           side="receiving"
                           testId="purchase-receiving-route"
@@ -1702,7 +1773,8 @@ export function LoadDetailsModal({
                       </div>
 
                       <div className="mt-4">
-                        <LoadingPartiesFields value={parties} tt={tt} onChange={setParties} defaultOpen stacked/>
+                        <p className="mb-1.5 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">{tt("plrf.tab_parties", "Parties")}</p>
+                        <LoadingPartyLinksFields lang={activeLang} value={partyLinks} onChange={(role, next) => setPartyLinks((prev) => ({ ...prev, [role]: next }))} />
                       </div>
 
                       <div className="mt-5">
@@ -2078,6 +2150,10 @@ export function LoadDetailsModal({
                     <span className="text-slate-500">{tt("common.currency", "Currency")}:</span>
                     <span className="font-bold text-slate-800 dark:text-slate-200">{form.currency || "-"}</span>
                   </div>
+                  {showNewLoading ? (
+                    <BookingCompanySelect lang={activeLang} side={bookingSides.dr} testId="plr-dr-company" value={partyLinks.purchaseCompanyId || ""}
+                      onChange={(id, name) => setPartyLinks((prev) => ({ ...prev, purchaseCompanyId: id || null, purchaseCompanyName: name || null }))} />
+                  ) : null}
               </div>
             </div>
 
@@ -2106,6 +2182,10 @@ export function LoadDetailsModal({
                     <span className="text-slate-500">{tt("common.currency", "Currency")}:</span>
                     <span className="font-bold text-slate-800 dark:text-slate-200">{form.currency || "-"}</span>
                   </div>
+                  {showNewLoading ? (
+                    <BookingCompanySelect lang={activeLang} side={bookingSides.cr} testId="plr-cr-company" value={partyLinks.salesCompanyId || ""}
+                      onChange={(id, name) => setPartyLinks((prev) => ({ ...prev, salesCompanyId: id || null, salesCompanyName: name || null }))} />
+                  ) : null}
               </div>
             </div>
 
@@ -2202,7 +2282,7 @@ export function LoadDetailsModal({
                         const gName = goods?.[0]?.goodsName || goods?.[0]?.item || form.goodsName || form.itemName || "-";
                         const brandName = goods?.[0]?.brand || form.brand || "";
                         const sizeName = goods?.[0]?.size || form.size || "";
-                        const route = [loadingPort !== "-" ? loadingPort : form.loadingPort, receivingPort !== "-" ? receivingPort : form.receivedPort].filter(Boolean).join(" \u2192 ") || "-";
+                        const route = routeText(loadingPort !== "-" ? loadingPort : form.loadingPort, bookingTransitStops(form), receivingPort !== "-" ? receivingPort : form.receivedPort) || "-";
                         const displayLoadDate = form.loadingDate || loadingDate || "-";
                         const displayRecDate = form.receivedDate || form.arrivalDate || receivingDate || tt("plr.pending", "Pending");
                         return (
@@ -2339,7 +2419,7 @@ export function LoadDetailsModal({
                         <td className="px-3 py-3 text-end font-mono text-slate-600 dark:text-slate-300">{net > 0 ? net.toLocaleString() : "-"}</td>
                         <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-200">{h.vessel_name || h.report_payload?.vesselName || h.carrier_name || h.vehicle_no || "-"}</td>
                         <td className="px-3 py-3">
-                          <div className="font-semibold text-slate-700 dark:text-slate-200">{h.report_payload?.loadingPort || h.loading_location || "-"} &rarr; {h.report_payload?.receivingPort || h.receiving_location || "-"}</div>
+                          <div className="font-semibold text-slate-700 dark:text-slate-200" data-testid="row-route">{routeText(h.report_payload?.loadingPort || h.loading_location || "-", readTransitStops(h.report_payload), h.report_payload?.receivingPort || h.receiving_location || "-")}</div>
                           <div className="mt-1 text-[11px] font-semibold text-slate-500">{h.report_payload?.loadingDate || h.loaded_at?.slice(0, 10) || "-"} &rarr; {h.report_payload?.receivingDate || tt("plr.pending", "Pending")}</div>
                         </td>
                         <td className="px-3 py-3" data-testid="row-lane-status">

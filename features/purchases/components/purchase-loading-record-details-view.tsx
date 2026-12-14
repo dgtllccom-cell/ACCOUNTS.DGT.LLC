@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { LoadingSlipViewer } from "@/components/reports/loading-slip-viewer";
 import { createPortal } from "react-dom";
 import { numberToWords } from "@/lib/utils/number-to-words";
+import { PARTY_ROLES, readPartyLinks, readTransitStops } from "@/lib/purchases/loading-party-links";
 
 import { Suspense } from "react";
 import { Th } from "@/components/ui/translated-th";
@@ -299,10 +300,29 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
                 <p className="text-[11px] text-muted-foreground font-semibold uppercase mb-1">{tt("plr.origin_country", "Loading Port / Country")}</p>
                 <p className="text-sm font-bold">{record.loading_location || form.loadingPort || "-"} / {form.loadingCountry || "-"}</p>
               </div>
+              {readTransitStops(record.report_payload).map((stop, i) => (
+                <div key={`transit-${i}`} data-testid={`detail-transit-${i}`}>
+                  <p className="text-[11px] text-muted-foreground font-semibold uppercase mb-1">{tt("plr.transit_stop", "Transit stop")} <bdi dir="ltr">{i + 1}</bdi></p>
+                  <p className="text-sm font-bold">{stop.locationName || "-"} / {stop.countryName || "-"}{stop.date ? ` · ${stop.date}` : ""}</p>
+                </div>
+              ))}
               <div>
                 <p className="text-[11px] text-muted-foreground font-semibold uppercase mb-1">{tt("plr.receiving_country", "Receiving Port / Country")}</p>
                 <p className="text-sm font-bold">{record.receiving_location || form.receivedPort || "-"} / {form.receivedCountry || "-"}</p>
               </div>
+              {PARTY_ROLES.map((role) => {
+                const link = readPartyLinks(record.report_payload?.partyLinks)[role];
+                const label: Record<string, [string, string]> = { notifyParty: ["plrf.notify_party", "Notify Party"], importer: ["plrf.importer_party", "Importer"], exporter: ["plrf.exporter_party", "Exporter"] };
+                const legacy = role === "notifyParty" ? parties.notifyParty : role === "importer" ? parties.consignee : parties.shipper;
+                if (!link && !legacy) return null;
+                return (
+                  <div key={role} data-testid={`detail-party-${role}`}>
+                    <p className="text-[11px] text-muted-foreground font-semibold uppercase mb-1">{tt(label[role][0], label[role][1])}</p>
+                    <p className="text-sm font-bold">{link?.companyName || legacy}</p>
+                    {link ? <p className="text-[11px] text-muted-foreground"><bdi dir="ltr" className="font-mono">{link.accountNo}</bdi> · {link.accountName}</p> : null}
+                  </div>
+                );
+              })}
               <div>
                 <p className="text-[11px] text-muted-foreground font-semibold uppercase mb-1">{tt("plr.loading_date", "Loading Date")}</p>
                 <p className="text-sm font-bold">{record.loaded_at ? new Date(record.loaded_at).toLocaleDateString() : (form.loadingDate || "-")}</p>
