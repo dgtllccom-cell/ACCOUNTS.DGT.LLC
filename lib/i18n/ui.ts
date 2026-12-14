@@ -15546,6 +15546,7 @@ export type UiKey =
   | "sreg.no_records_yet"
   | "sreg.no_sales_booking"
   | "sreg.open_edit"
+  | "sreg.transfer_needs_complete"
   | "sreg.edit_locked"
   | "sreg.edit"
   | "sreg.pending_awaiting_transfer"
@@ -30674,6 +30675,7 @@ const en: Dict = {
   "sreg.no_records_yet": "No records yet",
   "sreg.no_sales_booking": "No sales booking bills found yet.",
   "sreg.open_edit": "Open / Edit",
+  "sreg.transfer_needs_complete": "This booking is still a draft. Open it, finish the last step (Confirm) and save — then Transfer is enabled.",
   "sreg.edit_locked": "Transferred bookings are locked",
   "sreg.edit": "Edit",
   "sreg.pending_awaiting_transfer": "Pending / Awaiting Transfer",
@@ -60496,6 +60498,7 @@ const ur: Dict = {
   "sreg.no_records_yet": "ابھی کوئی ریکارڈ نہیں",
   "sreg.no_sales_booking": "ابھی تک کوئی سیلز بکنگ کا بل نہیں ملا۔",
   "sreg.open_edit": "کھولیں / ترمیم",
+  "sreg.transfer_needs_complete": "یہ بکنگ ابھی ڈرافٹ ہے۔ اسے کھولیں، آخری مرحلہ (Confirm) مکمل کر کے محفوظ کریں — پھر ٹرانسفر کھل جائے گا۔",
   "sreg.edit_locked": "ٹرانسفر شدہ بکنگ لاک ہے",
   "sreg.edit": "ترمیم",
   "sreg.pending_awaiting_transfer": "زیر التوا / منتقلی کا انتظار",
@@ -90410,6 +90413,7 @@ const ar: Dict = {
   "sreg.no_records_yet": "لا توجد سجلات بعد",
   "sreg.no_sales_booking": "لم يتم العثور على فواتير حجز مبيعات بعد.",
   "sreg.open_edit": "فتح / تعديل",
+  "sreg.transfer_needs_complete": "هذا الحجز ما زال مسودة. افتحه وأكمل الخطوة الأخيرة (تأكيد) واحفظه — ثم يُفعَّل التحويل.",
   "sreg.edit_locked": "الحجوزات المحوّلة مقفلة",
   "sreg.edit": "تعديل",
   "sreg.pending_awaiting_transfer": "معلق / بانتظار التحويل",
@@ -120374,6 +120378,7 @@ const fa: Dict = {
   "sreg.no_records_yet": "هنوز رکوردی نیست",
   "sreg.no_sales_booking": "هنوز هیچ بل رزرو فروش یافت نشد.",
   "sreg.open_edit": "باز کردن / ویرایش",
+  "sreg.transfer_needs_complete": "این رزرو هنوز پیش‌نویس است. آن را باز کنید، مرحله آخر (تأیید) را کامل و ذخیره کنید — سپس انتقال فعال می‌شود.",
   "sreg.edit_locked": "رزروهای انتقال‌یافته قفل هستند",
   "sreg.edit": "ویرایش",
   "sreg.pending_awaiting_transfer": "در انتظار / در انتظار انتقال",
@@ -150334,6 +150339,7 @@ const ps: Dict = {
   "sreg.no_records_yet": "تر اوسه هېڅ ریکارډ نشته",
   "sreg.no_sales_booking": "تر اوسه د پلور بکنګ هېڅ بل ونه موندل شو.",
   "sreg.open_edit": "پرانیستل / سمون",
+  "sreg.transfer_needs_complete": "دا بکینګ لا هم مسوده ده. پرانیزئ یې، وروستی ګام (تایید) بشپړ او خوندي کړئ — بیا لېږد فعالېږي.",
   "sreg.edit_locked": "لېږدول شوي بکینګونه بند دي",
   "sreg.edit": "سمون",
   "sreg.pending_awaiting_transfer": "پاتې / د لېږد په تمه",

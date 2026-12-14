@@ -39,3 +39,17 @@ it("offers Edit in a Sales Booking row menu, opens the order in the wizard, and 
   fireEvent.click(await screen.findByRole("button", { name: "Actions SO-00000001" }));
   expect((screen.getByTestId(`sales-row-edit-${postedId}`) as HTMLButtonElement).disabled).toBe(true);
 });
+
+it("a draft Local Sale shows its Transfer disabled with the reason and an Open / Edit button in the report", async () => {
+  const localForm = { saleSource: "local", saleMode: "local", customerAccountName: "C", salesAccountName: "S", salesCurrency: "AED", secondaryCurrency: "AED" };
+  const draftOrder = { id: openId, sales_order_no: "SO-00000002", sales_status: "draft", form_data: { form: localForm, goodsEntries: [{ goodsName: "Walnut", qtyNo: 1, totalAmount: 10, finalAmount: 10 }] } };
+  apiGet.mockImplementation(async (url: string) => url.includes("booking-journal")
+    ? { reports: [{ id: openId, salesBookingOrderNumber: "SO-00000002", status: "pending", form_data: draftOrder.form_data }], nextCursor: null }
+    : { order: draftOrder });
+  render(<SalesBookingGlobalRegisterView session={{ isSuperAdmin: true, canViewFinancials: true, permissions: ["*:*"] }} lang="en" initialSource="local" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Actions SO-00000002" }));
+  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  expect((await screen.findByTestId("sbtr-post-blocked")).textContent).toMatch(/draft/i);
+  fireEvent.click(screen.getByTestId("sbtr-edit"));
+  expect(push).toHaveBeenCalledWith(expect.stringContaining(`salesOrderId=${openId}`));
+});
