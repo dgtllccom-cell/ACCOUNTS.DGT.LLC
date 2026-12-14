@@ -105,6 +105,7 @@ export function LaneExpenseBillsPanel({
 
   async function openForm() {
     if (!kind) return;
+    if ((data?.linkedBills ?? []).some((b) => b.kind === kind) && !window.confirm(s.tGlobal("ebl.kind_again", "This bill type is already added. Add another one?"))) return;
     if (isAgent && (!countryId || !mainId || !userId)) { setErr(T("exb_pick_agent", "Choose the agent's country, branch and user first.")); return; }
     setBusy(true); setErr(null); setJustSaved(false);
     try {
