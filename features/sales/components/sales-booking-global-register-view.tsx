@@ -115,7 +115,6 @@ export function SalesBookingGlobalRegisterView({
 
   // Popups & Modals
   const [activeAccountPopupId, setActiveAccountPopupId] = useState<string | null>(null);
-  const [activeRowMenuId, setActiveRowMenuId] = useState<string | null>(null);
   const [invoiceRow, setInvoiceRow] = useState<any | null>(null);
   const [invoiceTpl, setInvoiceTpl] = useState(false);
 
@@ -172,9 +171,6 @@ export function SalesBookingGlobalRegisterView({
       }
       if (!target?.closest("[data-sales-account-popup]")) {
         setActiveAccountPopupId(null);
-      }
-      if (!target?.closest("[data-sales-row-menu]")) {
-        setActiveRowMenuId(null);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -1002,9 +998,19 @@ export function SalesBookingGlobalRegisterView({
               ? tr("LOCAL SALES LIST (ALL COUNTRIES)")
               : tr("SALES BOOKING LIST (ALL COUNTRIES)")}
           </div>
-          <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
-            {sortedRows.length} {tr("Records")}
-          </span>
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[11px] font-bold">
+              <span className="opacity-80">{tr("Rows per page")}:</span>
+              <select data-testid="sales-register-page-size-top" value={pageSize}
+                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                className="h-6 rounded-md border border-white/30 bg-white/15 px-1.5 text-[11px] font-bold text-white [&>option]:text-slate-900">
+                {[20, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
+              {sortedRows.length} {tr("Records")}
+            </span>
+          </div>
         </div>
 
         {error && (
@@ -1014,7 +1020,15 @@ export function SalesBookingGlobalRegisterView({
         )}
 
         <div className="overflow-x-auto">
-          <table className={cn("text-xs", isLocalSalesPage ? "min-w-full" : "w-full")} data-sales-global-table={isLocalSalesPage ? undefined : ""}>
+          <table className={cn("text-xs", isLocalSalesPage ? "w-full min-w-[1100px] table-fixed" : "w-full")} data-sales-global-table={isLocalSalesPage ? undefined : ""}>
+            {isLocalSalesPage && (
+              // Fixed lanes so every column lines up row after row (accounts, goods, amounts, status).
+              <colgroup>
+                <col style={{ width: "3%" }} /><col style={{ width: "11%" }} /><col style={{ width: "11%" }} /><col style={{ width: "16%" }} />
+                <col style={{ width: "16%" }} /><col style={{ width: "7%" }} /><col style={{ width: "9%" }} /><col style={{ width: "11%" }} />
+                <col style={{ width: "10%" }} /><col style={{ width: "6%" }} />
+              </colgroup>
+            )}
             <thead className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-700 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
               {isLocalSalesPage ? (
               <tr>
@@ -1069,9 +1083,10 @@ export function SalesBookingGlobalRegisterView({
                   const rowNum = (currentPage - 1) * pageSize + idx + 1;
                   const rowKey = String(r.id || rowNum);
                   const transferred = isRowTransferred(r);
+                  // A bill that is not transferred yet is shown in red.
                   const rowColorCls = transferred
                     ? "text-slate-900 dark:text-slate-100"
-                    : "text-rose-700 dark:text-rose-400 bg-rose-50/25 dark:bg-rose-950/10";
+                    : "text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 shadow-[inset_4px_0_0_0_#e11d48]";
                   const salesAmt = Number(r.totalSalesAmount || r.salesAmount || 0);
                   const finalAmt = Number(r.finalAmount || salesAmt);
                   const isLocal = isRowLocalSale(r);
@@ -1359,56 +1374,49 @@ export function SalesBookingGlobalRegisterView({
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveRowMenuId((curr) => (curr === rowKey ? null : rowKey));
-                            }}
-                            title={tr("Actions")}
-                            aria-label={`${tr("Actions")} ${billNo}`}
-                            className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
+                          {/* The menu opens in a layer above the page, so the table's scroll box never clips it. */}
+                          <ViewportActionMenu
+                            ariaLabel={`${tr("Actions")} ${billNo}`}
+                            align={isRtl ? "left" : "right"}
+                            buttonClassName="inline-flex items-center justify-center h-7 w-7 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
+                            menuClassName="w-52 text-xs"
+                            trigger={<MoreVertical className="h-3.5 w-3.5" />}
                           >
-                            <MoreVertical className="h-3.5 w-3.5" />
-                          </button>
-
-                          {activeRowMenuId === rowKey && (
-                            <div className="absolute end-0 top-full mt-1 z-50 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 text-start text-xs">
+                            {(close) => (
+                              <>
                               {r.id && canVerifyLocalTransfer && (transferred || canPostReviewedTransfer) && (
                                 <button type="button"
-                                  onClick={() => { setActiveRowMenuId(null); openReview(r.id, !transferred && canPostReviewedTransfer, true); }}
+                                  onClick={() => { close(); openReview(r.id, !transferred && canPostReviewedTransfer, true); }}
                                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start font-semibold text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800">
                                   <ArrowRightLeft className="h-3.5 w-3.5" />{tr(transferred ? "Local Sales Transfer Verification Report" : "Transfer")}
                                 </button>
                               )}
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setInvoiceRow(r);
-                                  setActiveRowMenuId(null);
-                                }}
+                                onClick={() => { close(); setInvoiceRow(r); }}
                                 className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer"
                               >
                                 <FileText className="h-3.5 w-3.5 text-blue-600" />
                                 <span>{tr("View Invoice")}</span>
                               </button>
-                              <button type="button" onClick={() => { setInvoiceTpl(true); setInvoiceRow(r); setActiveRowMenuId(null); }} className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer">
+                              <button type="button" onClick={() => { close(); setInvoiceTpl(true); setInvoiceRow(r); }} className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer">
                                 <FileText className="h-3.5 w-3.5 text-emerald-600" />
                                 <span>{t(lang as any, "invtpl.menu_item" as any, "Invoice Template")}</span>
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setActiveRowMenuId(null);
-                                  openEditOrder(r.id);
-                                }}
-                                className="w-full px-2.5 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold flex items-center gap-2 cursor-pointer"
+                                data-testid={`sales-row-edit-${r.id}`}
+                                disabled={!r.id || transferred}
+                                title={transferred ? t(lang as any, "sreg.edit_locked" as any, "Transferred bookings are locked") : undefined}
+                                onClick={() => { close(); openEditOrder(r.id); }}
+                                className="w-full px-2.5 py-1.5 rounded-lg hover:bg-amber-50 disabled:opacity-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold flex items-center gap-2 cursor-pointer"
                               >
                                 <Pencil className="h-3.5 w-3.5 text-amber-500" />
                                 <span>{tr("Open / Edit")}</span>
                               </button>
-                            </div>
-                          )}
+                              </>
+                            )}
+                          </ViewportActionMenu>
                         </div>
                       </td>
                     </tr>
@@ -1481,6 +1489,11 @@ export function SalesBookingGlobalRegisterView({
         form={reviewOrder?.form_data?.form} goods={Array.isArray(reviewOrder?.form_data?.goodsEntries) ? reviewOrder.form_data.goodsEntries : []}
         confirmation={reviewConfirmation} busy={reviewBusy} error={reviewError} localSale={review.local}
         onPost={reviewOrder && review.allowPost && !reviewConfirmation && reviewOrder.sales_status && !["draft", "cancelled", "canceled", "void"].includes(String(reviewOrder.sales_status).toLowerCase()) ? postReviewedOrder : undefined}
+        postBlockedReason={reviewOrder && review.allowPost && !reviewConfirmation
+          && (!reviewOrder.sales_status || String(reviewOrder.sales_status).toLowerCase() === "draft")
+          ? t(lang as any, "sreg.transfer_needs_complete" as any, "This booking is still a draft. Open it, finish the last step (Confirm) and save — then Transfer is enabled.")
+          : ""}
+        onEdit={reviewOrder?.id ? () => { const id = reviewOrder.id; setReview(null); openEditOrder(id); } : undefined}
         onDocument={!review.local && reviewOrder ? () => {
           setReview({ ...review, allowPost: false });
         } : undefined}
