@@ -133,7 +133,9 @@ export async function GET(
           SELECT sm.id::text AS id, sm.super_admin_serial, sm.country_serial, sm.branch_serial, sm.entry_serial,
                  sm.movement_type, sm.movement_date, sm.quantity, ${movementCost} AS unit_cost, ${movementAmount} AS total_amount,
                  sm.reference_no, sm.notes, coalesce(g.goods_name, '') AS goods_name,
-                 concat_ws(' / ', nullif(gv.brand, ''), nullif(gv.size, '')) AS variation_name,
+                 -- brand / size: the goods variation, else the purchase lot's own (local purchase lots carry them)
+                 coalesce(nullif(concat_ws(' / ', nullif(gv.brand, ''), nullif(gv.size, '')), ''),
+                          concat_ws(' / ', nullif(nullif(trim(to_jsonb(lot)->>'brand'), ''), '-'), nullif(nullif(trim(to_jsonb(lot)->>'size'), ''), '-'))) AS variation_name,
                  coalesce(po.purchase_order_no, lane.purchase_ref_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))) AS purchase_bill_no,
                  coalesce(journal.unit, lane.unit, lot.unit_name, 'UNIT') AS unit,
                  coalesce(to_jsonb(lot)->>'lot_no', lot.lot_ref, '') AS lot_no,
@@ -217,7 +219,8 @@ export async function GET(
 
           SELECT transfer.id::text AS id, NULL, NULL, NULL, NULL, 'WAREHOUSE_CONFIRMATION',
                  coalesce(transfer.completed_at, transfer.created_at),
-                 transfer.qty, NULL, NULL, transfer.transfer_no, transfer.notes, lot.goods_name, '',
+                 transfer.qty, NULL, NULL, transfer.transfer_no, transfer.notes, lot.goods_name,
+                 concat_ws(' / ', nullif(nullif(trim(to_jsonb(lot)->>'brand'), ''), '-'), nullif(nullif(trim(to_jsonb(lot)->>'size'), ''), '-')),
                  coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8)), lot.unit_name,
                  coalesce(to_jsonb(lot)->>'lot_no', lot.lot_ref, ''), transfer.transfer_no, '', NULL::numeric, NULL::numeric, coalesce(p.full_name, ''), coalesce(p.full_name, ''), transfer.created_at,
                  lot.id::text, lot.lot_ref,
@@ -236,6 +239,21 @@ export async function GET(
               SELECT 1 FROM public.stock_movements sm
               WHERE sm.warehouse_id = transfer.dest_warehouse_id AND sm.reference_no = transfer.transfer_no
                 AND sm.movement_type = 'STOCK_IN' AND sm.deleted_at IS NULL
+            )
+            -- A same-warehouse confirmation moves nothing: when the lot's goods already came into THIS warehouse
+            -- (under any earlier transfer of the same lot), the receipt row is the only row to show — the empty
+            -- "WAREHOUSE_CONFIRMATION" line (e.g. GT-2026-000021 after GT-2026-000020) is not a load.
+            AND NOT (
+              transfer.source_warehouse_id = transfer.dest_warehouse_id
+              AND EXISTS (
+                SELECT 1 FROM public.stock_movements sm
+                WHERE sm.warehouse_id = transfer.dest_warehouse_id
+                  AND sm.movement_type = 'STOCK_IN' AND sm.deleted_at IS NULL
+                  AND (sm.reference_no = lot.lot_ref OR sm.reference_no IN (
+                    SELECT earlier.transfer_no FROM public.goods_transfers earlier
+                    WHERE earlier.lot_id = transfer.lot_id AND earlier.id <> transfer.id
+                  ))
+              )
             )
             -- Confirming goods in the warehouse that already received them moves nothing:
             -- the receipt row (booked under the lot reference) is the only row to show.

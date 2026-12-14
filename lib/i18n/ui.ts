@@ -4,6 +4,7 @@ import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-
 export type UiKey =
   | "ppe.opening_type"
   | "ppe.opening_details"
+  | "war.wh_brand_size"
   | "lent.f_remarks"
   | "lent.menu_driver_slip"
   | "lent.menu_edit"
@@ -15602,6 +15603,7 @@ type Dict = Record<string, string>;
 const en: Dict = {
   "ppe.opening_type": "Purchase Booking",
   "ppe.opening_details": "Purchase invoice — total payable",
+  "war.wh_brand_size": "BRAND / SIZE",
   "lent.f_remarks": "Remarks",
   "lent.menu_driver_slip": "Print driver slip",
   "lent.menu_edit": "Edit entry",
@@ -45543,6 +45545,7 @@ const ur: Dict = {
   ...en,
   "ppe.opening_type": "پرچیز بکنگ",
   "ppe.opening_details": "خریداری انوائس — کل قابلِ ادائیگی",
+  "war.wh_brand_size": "برانڈ / سائز",
   "lent.f_remarks": "ریمارکس",
   "lent.menu_driver_slip": "ڈرائیور سلپ پرنٹ کریں",
   "lent.menu_edit": "انٹری میں ترمیم",
@@ -75451,6 +75454,7 @@ const ar: Dict = {
   ...en,
   "ppe.opening_type": "حجز شراء",
   "ppe.opening_details": "فاتورة الشراء — إجمالي المستحق",
+  "war.wh_brand_size": "العلامة / المقاس",
   "lent.f_remarks": "ملاحظات",
   "lent.menu_driver_slip": "طباعة إيصال السائق",
   "lent.menu_edit": "تعديل القيد",
@@ -105360,6 +105364,7 @@ const fa: Dict = {
   ...en,
   "ppe.opening_type": "رزرو خرید",
   "ppe.opening_details": "فاکتور خرید — کل قابل پرداخت",
+  "war.wh_brand_size": "برند / اندازه",
   "lent.f_remarks": "توضیحات",
   "lent.menu_driver_slip": "چاپ رسید راننده",
   "lent.menu_edit": "ویرایش ورودی",
@@ -135268,6 +135273,7 @@ const ps: Dict = {
   ...en,
   "ppe.opening_type": "د پیرود بکنګ",
   "ppe.opening_details": "د پیرود بل — ټول د ورکړې وړ",
+  "war.wh_brand_size": "برانډ / اندازه",
   "lent.f_remarks": "تبصرې",
   "lent.menu_driver_slip": "د چلوونکي رسید چاپ کړئ",
   "lent.menu_edit": "ننوتنه سمه کړئ",

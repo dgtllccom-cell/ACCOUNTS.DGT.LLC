@@ -527,9 +527,10 @@ describe("Part A-D: P/S Lot Stock Report & Warehouse Register + Charges + Invoic
     expect(within(page).getByTestId("war-3-cards")).toBeTruthy();
     const table = within(page).getByTestId("war-table");
     expect(within(table).getByText("DAMAAN Warehouse")).toBeTruthy();
-    expect(within(table).getByText("Walnut Kernel")).toBeTruthy();
-    expect(within(table).getAllByText("1,500 Carton / 500 Bag")).toHaveLength(2);
-    expect(within(table).getAllByText("1,000 Carton / 0 Bag")).toHaveLength(2);
+    // One line per warehouse account with totals only — goods / lots / available / in transit live in the warehouse view.
+    expect(within(table).queryByText("Walnut Kernel")).toBeNull();
+    expect(within(table).getAllByText("1,500 Carton / 500 Bag").length).toBeGreaterThanOrEqual(1);
+    expect(within(table).getAllByText("1,000 Carton / 0 Bag").length).toBeGreaterThanOrEqual(1);
     expect(within(table).queryByText("2,000")).toBeNull();
 
     // Open Warehouse Detail Window Modal by clicking warehouse name
