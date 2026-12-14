@@ -6622,6 +6622,9 @@ export type UiKey =
   | "common.currency"
   | "common.company"
   | "common.view_details"
+  | "pjm.journal"
+  | "pjm.invoice"
+  | "pjm.edit"
   | "common.disable"
   | "common.activate"
   | "common.edit_scope"
@@ -18801,6 +18804,9 @@ const en: Dict = {
   "common.currency": "Currency",
   "common.company": "Company",
   "common.view_details": "View Details",
+  "pjm.journal": "Journal / Payment",
+  "pjm.invoice": "Print / Invoice Template",
+  "pjm.edit": "Edit Bill",
   "common.disable": "Disable",
   "common.activate": "Activate",
   "common.edit_scope": "Edit Scope",
@@ -50153,6 +50159,9 @@ const ur: Dict = {
   "common.currency": "کرنسی",
   "common.company": "کمپنی",
   "common.view_details": "تفصیلات دیکھیں",
+  "pjm.journal": "جرنل / ادائیگی",
+  "pjm.invoice": "پرنٹ / انوائس ٹیمپلیٹ",
+  "pjm.edit": "بل میں ترمیم",
   "common.disable": "غیر فعال کریں",
   "common.activate": "فعال کریں",
   "common.edit_scope": "دائرہ کار ترمیم کریں",
@@ -80101,6 +80110,9 @@ const ar: Dict = {
   "common.currency": "العملة",
   "common.company": "الشركة",
   "common.view_details": "عرض التفاصيل",
+  "pjm.journal": "اليومية / الدفع",
+  "pjm.invoice": "طباعة / قالب الفاتورة",
+  "pjm.edit": "تعديل الفاتورة",
   "common.disable": "تعطيل",
   "common.activate": "تفعيل",
   "common.edit_scope": "تعديل النطاق",
@@ -110106,6 +110118,9 @@ const fa: Dict = {
   "common.currency": "ارز",
   "common.company": "شرکت",
   "common.view_details": "مشاهده جزئیات",
+  "pjm.journal": "روزنامچه / پرداخت",
+  "pjm.invoice": "چاپ / قالب فاکتور",
+  "pjm.edit": "ویرایش بل",
   "common.disable": "غیرفعال کردن",
   "common.activate": "فعال‌سازی",
   "common.edit_scope": "ویرایش محدوده",
@@ -140100,6 +140115,9 @@ const ps: Dict = {
   "common.currency": "اسعارو",
   "common.company": "شرکت",
   "common.view_details": "جزئیات وګورئ",
+  "pjm.journal": "ژورنال / تادیه",
+  "pjm.invoice": "چاپ / د انوایس ټیمپلیټ",
+  "pjm.edit": "بل سمول",
   "common.disable": "غیرفعالول",
   "common.activate": "فعالول",
   "common.edit_scope": "ساحه سمول",
