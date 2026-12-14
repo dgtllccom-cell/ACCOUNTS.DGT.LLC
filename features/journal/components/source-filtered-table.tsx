@@ -16,6 +16,7 @@ import { PurchaseInvoiceSection } from "./purchase-invoice-summary";
 import { usePurchaseInvoiceHistory } from "./use-purchase-invoice-history";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { loadingOutstanding, loadingPaidTotal } from "@/lib/journal/loading-paid-remaining";
+import { JournalRowMenu } from "./journal-row-menu";
 type LanguageCode = string;
 import { FileSpreadsheet, BookOpen, Globe, Download, ChevronDown, RotateCcw, Search, Shield, WalletCards, Calendar, SlidersHorizontal, X, MoreVertical, Plus, Eye, Clock, Truck, Printer, Maximize2, Pencil } from "lucide-react";
 
@@ -30,6 +31,8 @@ export interface SourceFilteredTableProps {
   onSelectOrder: (orderId: string) => void;
   onOpenFullBill: (row: any) => void;
   onPrintStatement: (row: any) => void;
+  onInvoice?: (row: any) => void;
+  onEditBill?: (row: any) => void;
   tGlobal: (lang: LanguageCode, key: string, fallback: string) => string;
   activeMode: string;
   invoiceRefresh?: number;
@@ -50,6 +53,8 @@ export function SourceFilteredTable({
   onSelectOrder,
   onOpenFullBill,
   onPrintStatement,
+  onInvoice,
+  onEditBill,
   tGlobal,
   activeMode,
   loadingRecords = [],
@@ -1758,13 +1763,7 @@ export function SourceFilteredTable({
                         </td>
                         <td className="py-3 px-2 text-center font-mono">{exRate}</td>
                         <td className="py-3 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => onSelectOrder(r.id)}
-                            className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs shadow-sm transition cursor-pointer"
-                          >
-                            Journal
-                          </button>
+                          <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
                         </td>
                       </tr>
                     );
@@ -1839,13 +1838,7 @@ export function SourceFilteredTable({
                         <td className="py-3 px-2 text-right font-mono font-bold text-emerald-600">{fmt(paid)}</td>
                         <td className="py-3 px-2 text-right font-mono font-bold text-rose-600">{fmt(bal)}</td>
                         <td className="py-3 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => onSelectOrder(r.id)}
-                            className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs shadow-sm transition cursor-pointer"
-                          >
-                            Journal
-                          </button>
+                          <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
                         </td>
                       </tr>
                     );
@@ -1910,13 +1903,7 @@ export function SourceFilteredTable({
                         <td className="py-3 px-2.5 text-right font-mono font-bold text-emerald-600">{fmt(paid)} {ccy}</td>
                         <td className="py-3 px-2.5 text-right font-mono font-bold text-rose-600">{fmt(bal)} {ccy}</td>
                         <td className="py-3 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => onSelectOrder(r.id)}
-                            className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs shadow-sm transition cursor-pointer"
-                          >
-                            Journal
-                          </button>
+                          <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
                         </td>
                       </tr>
                     );
