@@ -3,7 +3,7 @@
  * "Country Admin and Branch Admin must never receive USD data from the server — check the API response, not only the screen").
  * Applied to the ledger statement and general-report API responses. Local-currency figures are untouched.
  */
-export const LEDGER_USD_KEYS: ReadonlySet<string> = new Set([
+export const LEDGER_USD_KEYS: ReadonlySet<string> = new Set(["openingBalanceUsd", 
   "usdRate", "usdAmount", "usdDebit", "usdCredit", "usdBalance",
   "dailyUsdDebit", "dailyUsdCredit", "dailyUsdBalance",
   "usd_rate", "usd_amount",

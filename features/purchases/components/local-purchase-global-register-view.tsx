@@ -1,5 +1,7 @@
 "use client";
 
+import { localizeGoods } from "@/lib/i18n/transliteration";
+import { LocalPurchaseTransferStatus } from "./local-purchase-transfer-status";
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -93,6 +95,7 @@ export function LocalPurchaseGlobalRegisterView({
 
   // Transfer to ledger state (accept + post Roznamcha DR/CR)
   const [transferringId, setTransferringId] = useState<string | null>(null);
+  const [transferShown, setTransferShown] = useState<any | null>(null);
   const selectedInvoiceScope = useMemo(() => {
     const r: any = selectedRow;
     return {
@@ -562,7 +565,7 @@ export function LocalPurchaseGlobalRegisterView({
         throw new Error(transferData.error?.message || t(lang, "lp_register.transfer_failed", "Transfer to ledger failed."));
       }
       onRefresh?.();
-      router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${bill.id}`);
+      setTransferShown({ ...bill, transferred_at: new Date().toISOString(), journal_serial_no: transferData.data?.journalSerialNo || bill.journal_serial_no });
     } catch (err: any) {
       alert(err?.message || t(lang, "lp_register.transfer_error", "Transfer failed. Please try again."));
     } finally {
@@ -1063,6 +1066,188 @@ export function LocalPurchaseGlobalRegisterView({
         </div>
       </div>
 
+      {/* ── 6. Summary Cards ── */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-12">
+        {/* Card 1: Local Purchase Summary (Span 4) */}
+        <div className="lg:col-span-4 rounded-xl border border-amber-200/90 bg-gradient-to-b from-[#fffef8] to-white p-3.5 shadow-xs dark:border-amber-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-2 border-b border-amber-100 dark:border-amber-900/40">
+              <div className="flex items-center gap-2">
+                <span className="text-amber-500 text-base">📊</span>
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                  {tr("LOCAL PURCHASE SUMMARY")}
+                </h3>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 py-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Bills")}</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{fmtInt(summaryMetrics.totalBills)}</span>
+              </div>
+
+              {/* Total Purchase in native currencies */}
+              <div className="flex items-start justify-between">
+                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Purchase")}</span>
+                <div className="text-end font-mono font-bold text-slate-900 dark:text-slate-100 space-y-0.5">
+                  {Object.keys(summaryMetrics.purchaseByCurr).length === 0 ? (
+                    <div>AED 0.00</div>
+                  ) : (
+                    Object.entries(summaryMetrics.purchaseByCurr).map(([c, amt]) => (
+                      <div key={c}>{c} {fmt(amt)}</div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Total Paid in native currencies */}
+              <div className="flex items-start justify-between">
+                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Paid")}</span>
+                <div className="text-end font-mono font-bold text-slate-900 dark:text-slate-100 space-y-0.5">
+                  {Object.keys(summaryMetrics.paidByCurr).length === 0 ? (
+                    <div>AED 0.00</div>
+                  ) : (
+                    Object.entries(summaryMetrics.paidByCurr).map(([c, amt]) => (
+                      <div key={c}>{c} {fmt(amt)}</div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Highlighted Amber Bar with bold red balance */}
+          <div className="rounded-lg bg-[#fed7aa]/50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 px-3 py-2 flex items-center justify-between">
+            <span className="font-black text-xs text-slate-900 dark:text-slate-100">{tr("Balance (Remaining)")}</span>
+            <div className="text-end font-mono font-black text-xs text-[#ea580c] dark:text-orange-400 space-y-0.5">
+              {Object.keys(summaryMetrics.balanceByCurr).length === 0 ? (
+                <div>AED 0.00</div>
+              ) : (
+                Object.entries(summaryMetrics.balanceByCurr).map(([c, amt]) => (
+                  <div key={c}>{c} {fmt(amt)}</div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Purchase Status (Span 3) */}
+        <div className="lg:col-span-3 rounded-xl border border-blue-200/90 bg-gradient-to-b from-[#f8faff] to-white p-3.5 shadow-xs dark:border-blue-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-2 border-b border-blue-100 dark:border-blue-900/40">
+              <div className="flex items-center gap-2">
+                <span className="text-blue-500 text-base">📈</span>
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                  {tr("PURCHASE STATUS")}
+                </h3>
+              </div>
+            </div>
+
+            <table className="w-full text-xs mt-1.5 border-collapse">
+              <thead>
+                <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-slate-150 dark:border-slate-800">
+                  <th className="py-1 text-start">{tr("Status")}</th>
+                  <th className="py-1 text-end">{tr("Bills")}</th>
+                  <th className="py-1 text-end">{tr("% of Bills")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
+                <tr>
+                  <td className="py-1.5 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{tr("Paid")}</span>
+                  </td>
+                  <td className="py-1.5 text-end font-mono">{statusMetrics.paid}</td>
+                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.paidPct}%</td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-full bg-amber-400 inline-block" />
+                    <span>{tr("Partial")}</span>
+                  </td>
+                  <td className="py-1.5 text-end font-mono">{statusMetrics.partial}</td>
+                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.partialPct}%</td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-full bg-orange-400 inline-block" />
+                    <span>{tr("Pending")}</span>
+                  </td>
+                  <td className="py-1.5 text-end font-mono">{statusMetrics.pending}</td>
+                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.pendingPct}%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-black">
+            <span>{tr("Total")}</span>
+            <div className="flex items-center gap-4">
+              <span className="font-mono">{statusMetrics.total}</span>
+              <span className="font-mono text-slate-500">100.0%</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3: Branch Wise Local Purchase (Span 5) */}
+        <div className="lg:col-span-5 rounded-xl border border-emerald-200/90 bg-gradient-to-b from-[#f7fcf8] to-white p-3.5 shadow-xs dark:border-emerald-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-emerald-600" />
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                  {tr("BRANCH WISE LOCAL PURCHASE")}
+                </h3>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs mt-1 border-collapse whitespace-nowrap print:whitespace-normal">
+                <thead>
+                  <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-slate-150 dark:border-slate-800">
+                    <th className="py-1 text-center w-6">#</th>
+                    <th className="py-1 text-start">{tr("Branch")}</th>
+                    <th className="py-1 text-center">{tr("Bills")}</th>
+                    <th className="py-1 text-end">{tr("Purchase Amount")}</th>
+                    <th className="py-1 text-end">{tr("Paid Amount")}</th>
+                    <th className="py-1 text-end">{tr("Balance")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
+                  {branchMetrics.slice(0, 4).map((b, idx) => (
+                    <tr key={b.branch}>
+                      <td className="py-1.5 text-center font-mono text-slate-400">{idx + 1}</td>
+                      <td className="py-1.5 text-start font-bold">{b.branch}</td>
+                      <td className="py-1.5 text-center font-mono">{b.bills}</td>
+                      <td className="py-1.5 text-end font-mono">{b.currency} {fmt(b.purchaseAmount)}</td>
+                      <td className="py-1.5 text-end font-mono text-emerald-700">{b.currency} {fmt(b.paidAmount)}</td>
+                      <td className="py-1.5 text-end font-mono text-rose-600">{b.currency} {fmt(b.balance)}</td>
+                    </tr>
+                  ))}
+                  {branchMetrics.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-3 text-center text-slate-400 text-xs">
+                        {tr("No records found")}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-black">
+            <span>{tr("Total")}</span>
+            <div className="flex items-center gap-3">
+              <span className="font-mono">{filteredRows.length}</span>
+              <span className="font-mono text-slate-500">
+                {Object.entries(summaryMetrics.purchaseByCurr).map(([c, amt]) => `${c} ${fmt(amt)}`).join(" | ") || "0.00"}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* ── 4. Settlement + payment type quick tabs (Journal — All Sources style) ── */}
       <div className="flex flex-wrap items-center gap-1.5 print:hidden" data-testid="lp-register-tabs">
         {(["all", "Pending", "Partial", "Paid"] as const).map((st) => (
@@ -1322,8 +1507,8 @@ export function LocalPurchaseGlobalRegisterView({
                               <span className="inline-flex items-center rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase text-white shadow-2xs">
                                 MIX DRY
                               </span>
-                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate max-w-[130px]" title={goodsName}>
-                                {goodsName}
+                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate max-w-[130px]" title={localizeGoods(goodsName, lang)}>
+                                {localizeGoods(goodsName, lang)}
                               </span>
                             </div>
                             <div className="text-[10px] text-slate-500 font-medium mt-0.5">
@@ -1334,7 +1519,7 @@ export function LocalPurchaseGlobalRegisterView({
                           <div>
                             <div className="flex items-center gap-1.5">
                               <span>{getGoodsEmoji(goodsName)}</span>
-                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{goodsName}</span>
+                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{localizeGoods(goodsName, lang)}</span>
                             </div>
                             <div className="text-[10px] text-slate-500 font-medium ps-5 mt-0.5">
                               Brand: {brand} | Size: {size}
@@ -1469,7 +1654,7 @@ export function LocalPurchaseGlobalRegisterView({
                               onClick={() => {
                                 setActiveRowMenuId(null);
                                 if (isRowTransferred) {
-                                  router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${r.id}`);
+                                  setTransferShown(r);
                                 } else {
                                   handleTransferToLedger(r);
                                 }
@@ -1560,187 +1745,31 @@ export function LocalPurchaseGlobalRegisterView({
         </div>
       </div>
 
-      {/* ── 6. Summary Cards ── */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-12">
-        {/* Card 1: Local Purchase Summary (Span 4) */}
-        <div className="lg:col-span-4 rounded-xl border border-amber-200/90 bg-gradient-to-b from-[#fffef8] to-white p-3.5 shadow-xs dark:border-amber-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-amber-100 dark:border-amber-900/40">
-              <div className="flex items-center gap-2">
-                <span className="text-amber-500 text-base">📊</span>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  {tr("LOCAL PURCHASE SUMMARY")}
-                </h3>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 py-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Bills")}</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{fmtInt(summaryMetrics.totalBills)}</span>
-              </div>
-
-              {/* Total Purchase in native currencies */}
-              <div className="flex items-start justify-between">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Purchase")}</span>
-                <div className="text-end font-mono font-bold text-slate-900 dark:text-slate-100 space-y-0.5">
-                  {Object.keys(summaryMetrics.purchaseByCurr).length === 0 ? (
-                    <div>AED 0.00</div>
-                  ) : (
-                    Object.entries(summaryMetrics.purchaseByCurr).map(([c, amt]) => (
-                      <div key={c}>{c} {fmt(amt)}</div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Total Paid in native currencies */}
-              <div className="flex items-start justify-between">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Paid")}</span>
-                <div className="text-end font-mono font-bold text-slate-900 dark:text-slate-100 space-y-0.5">
-                  {Object.keys(summaryMetrics.paidByCurr).length === 0 ? (
-                    <div>AED 0.00</div>
-                  ) : (
-                    Object.entries(summaryMetrics.paidByCurr).map(([c, amt]) => (
-                      <div key={c}>{c} {fmt(amt)}</div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Highlighted Amber Bar with bold red balance */}
-          <div className="rounded-lg bg-[#fed7aa]/50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 px-3 py-2 flex items-center justify-between">
-            <span className="font-black text-xs text-slate-900 dark:text-slate-100">{tr("Balance (Remaining)")}</span>
-            <div className="text-end font-mono font-black text-xs text-[#ea580c] dark:text-orange-400 space-y-0.5">
-              {Object.keys(summaryMetrics.balanceByCurr).length === 0 ? (
-                <div>AED 0.00</div>
-              ) : (
-                Object.entries(summaryMetrics.balanceByCurr).map(([c, amt]) => (
-                  <div key={c}>{c} {fmt(amt)}</div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Purchase Status (Span 3) */}
-        <div className="lg:col-span-3 rounded-xl border border-blue-200/90 bg-gradient-to-b from-[#f8faff] to-white p-3.5 shadow-xs dark:border-blue-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-blue-100 dark:border-blue-900/40">
-              <div className="flex items-center gap-2">
-                <span className="text-blue-500 text-base">📈</span>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  {tr("PURCHASE STATUS")}
-                </h3>
-              </div>
-            </div>
-
-            <table className="w-full text-xs mt-1.5 border-collapse">
-              <thead>
-                <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-slate-150 dark:border-slate-800">
-                  <th className="py-1 text-start">{tr("Status")}</th>
-                  <th className="py-1 text-end">{tr("Bills")}</th>
-                  <th className="py-1 text-end">{tr("% of Bills")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                <tr>
-                  <td className="py-1.5 flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{tr("Paid")}</span>
-                  </td>
-                  <td className="py-1.5 text-end font-mono">{statusMetrics.paid}</td>
-                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.paidPct}%</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-full bg-amber-400 inline-block" />
-                    <span>{tr("Partial")}</span>
-                  </td>
-                  <td className="py-1.5 text-end font-mono">{statusMetrics.partial}</td>
-                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.partialPct}%</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-full bg-orange-400 inline-block" />
-                    <span>{tr("Pending")}</span>
-                  </td>
-                  <td className="py-1.5 text-end font-mono">{statusMetrics.pending}</td>
-                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.pendingPct}%</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-black">
-            <span>{tr("Total")}</span>
-            <div className="flex items-center gap-4">
-              <span className="font-mono">{statusMetrics.total}</span>
-              <span className="font-mono text-slate-500">100.0%</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Branch Wise Local Purchase (Span 5) */}
-        <div className="lg:col-span-5 rounded-xl border border-emerald-200/90 bg-gradient-to-b from-[#f7fcf8] to-white p-3.5 shadow-xs dark:border-emerald-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
-              <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-emerald-600" />
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  {tr("BRANCH WISE LOCAL PURCHASE")}
-                </h3>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs mt-1 border-collapse whitespace-nowrap print:whitespace-normal">
-                <thead>
-                  <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-slate-150 dark:border-slate-800">
-                    <th className="py-1 text-center w-6">#</th>
-                    <th className="py-1 text-start">{tr("Branch")}</th>
-                    <th className="py-1 text-center">{tr("Bills")}</th>
-                    <th className="py-1 text-end">{tr("Purchase Amount")}</th>
-                    <th className="py-1 text-end">{tr("Paid Amount")}</th>
-                    <th className="py-1 text-end">{tr("Balance")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                  {branchMetrics.slice(0, 4).map((b, idx) => (
-                    <tr key={b.branch}>
-                      <td className="py-1.5 text-center font-mono text-slate-400">{idx + 1}</td>
-                      <td className="py-1.5 text-start font-bold">{b.branch}</td>
-                      <td className="py-1.5 text-center font-mono">{b.bills}</td>
-                      <td className="py-1.5 text-end font-mono">{b.currency} {fmt(b.purchaseAmount)}</td>
-                      <td className="py-1.5 text-end font-mono text-emerald-700">{b.currency} {fmt(b.paidAmount)}</td>
-                      <td className="py-1.5 text-end font-mono text-rose-600">{b.currency} {fmt(b.balance)}</td>
-                    </tr>
-                  ))}
-                  {branchMetrics.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="py-3 text-center text-slate-400 text-xs">
-                        {tr("No records found")}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-black">
-            <span>{tr("Total")}</span>
-            <div className="flex items-center gap-3">
-              <span className="font-mono">{filteredRows.length}</span>
-              <span className="font-mono text-slate-500">
-                {Object.entries(summaryMetrics.purchaseByCurr).map(([c, amt]) => `${c} ${fmt(amt)}`).join(" | ") || "0.00"}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      {transferShown && (() => {
+        const money = (value: unknown) => `${transferShown.purchase_currency || transferShown.currency_code || ""} ${fmt(Number(value || 0))}`.trim();
+        const dr = getPurchaseAccount(transferShown);
+        const cr = getSalesAccount(transferShown);
+        const total = Number(transferShown.final_cost ?? transferShown.purchase_cost ?? 0);
+        return (
+          <LocalPurchaseTransferStatus
+            lang={lang}
+            bill={{
+              billNo: getBillNumber(transferShown),
+              transferredAt: formatDashDate(transferShown.transferred_at),
+              journalNo: String(transferShown.journal_serial_no || ""),
+              debit: [dr.name, transferShown.purchase_account_code].filter(Boolean).join(" · "),
+              credit: [cr.name, transferShown.sales_account_code].filter(Boolean).join(" · "),
+              total: money(total),
+              balance: money(transferShown.balance_amount ?? total),
+              warehouseDone: Boolean(transferShown.warehouse_transferred_at),
+            }}
+            onClose={() => setTransferShown(null)}
+            onPayment={() => router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${transferShown.id}`)}
+            onLoading={() => router.push(`/dashboard/purchase/local-purchase/${transferShown.id}/goods-transfer`)}
+            onVoucher={() => { onViewVoucher(transferShown); setTransferShown(null); }}
+          />
+        );
+      })()}
 
       {/* ── 7. Filter Modal ── */}
       {filterModalOpen && (

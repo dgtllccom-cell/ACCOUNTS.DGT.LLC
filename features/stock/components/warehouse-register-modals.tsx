@@ -1,5 +1,6 @@
 "use client";
 
+import { localizeGoods } from "@/lib/i18n/transliteration";
 import { useCallback, useEffect, useMemo, useId, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -248,7 +249,7 @@ function WarehouseLoadingOutSlip({ detail, row, selected, dir, lang, tr, onSelec
         <div hidden><article ref={paper} className="wr-receipt">
           <header className="wr-head"><div>
             <h2>{tr("wh_loading_slip", "GOODS LOADING SLIP")}</h2>
-            <div className="wr-meta">{w.warehouse_name} (<bdi>{w.account_no}</bdi>) · <bdi>{row?.goods_name || "—"}</bdi></div>
+            <div className="wr-meta">{w.warehouse_name} (<bdi>{w.account_no}</bdi>) · <bdi>{localizeGoods(row?.goods_name, lang) || "—"}</bdi></div>
           </div></header>
           <section className="wr-card"><dl>{fields.map(([label, value]) => <div className="wr-field" key={label}>
             <dt>{label}</dt><dd><bdi>{value}</bdi></dd>
@@ -1128,7 +1129,7 @@ export function WarehouseDetailWindowModal({
         movement: warehouseMovementDirection(m) === "in" ? tr("wh_goods_in", "GOODS IN") : warehouseMovementDirection(m) === "out" ? tr("wh_loaded_out", "LOADED OUT") : m.movement_type,
         doc: m.purchase_bill_no || m.reference_no || "—",
         vehicle: m.container_or_truck || m.reference_no || "—",
-        goods: [m.goods_name || "—", m.variation_name].filter(Boolean).join(" · "),
+        goods: [localizeGoods(m.goods_name, s.lang) || "—", m.variation_name].filter(Boolean).join(" · "),
         lot: m.lot_no || m.billing_lot_ref || "—",
         party: m.party_name || m.created_by_name || "—",
         dateIn: warehouseMovementDates(m).dateIn ?? "—",
@@ -1268,7 +1269,7 @@ export function WarehouseDetailWindowModal({
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("col_available", "Available")}</dt><dd className="font-mono font-bold" dir="ltr">{formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "available")}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{s.tGlobal("gtj.state_in_transit", "In Transit")}</dt><dd className="font-mono font-bold" dir="ltr">{formatWarehouseLotTotals(sum.lotTotalsByUnit ?? [], "transit")}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_gross_net_bal", "Gross / Net balance")}</dt><dd className="font-mono font-bold" dir="ltr">{sum.grossWeightKg == null ? "—" : `${fmtNum(sum.grossWeightKg)} kg`} / {sum.netWeightKg == null ? "—" : `${fmtNum(sum.netWeightKg)} kg`}</dd></div>
-                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("col_goods_name", "Goods name")}</dt><dd className="font-bold text-end">{uniqueGoods}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("col_goods_name", "Goods name")}</dt><dd className="font-bold text-end">{localizeGoods(uniqueGoods, s.lang)}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("col_lot_name", "Lot")}</dt><dd className="font-mono font-bold" dir="ltr">{uniqueLots}</dd></div>
                     <div className="flex justify-between gap-2"><dt className="text-slate-600">{tr("wh_in_out_counts", "Entries in · Loadings out")}</dt><dd className="font-mono font-bold" dir="ltr">{inCount} · {outCount}</dd></div>
                   </dl>
@@ -1360,7 +1361,7 @@ export function WarehouseDetailWindowModal({
                                 {m.container_or_truck || m.reference_no || "—"}
                               </td>
                               <td className="px-3 py-2 font-bold text-slate-900 dark:text-slate-100">
-                                {m.goods_name || "—"}
+                                {localizeGoods(m.goods_name, s.lang) || "—"}
                                 {m.variation_name ? <span className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">{m.variation_name}</span> : null}
                               </td>
                               <td className="px-3 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300" dir="ltr">

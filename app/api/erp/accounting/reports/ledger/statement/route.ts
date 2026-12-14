@@ -38,13 +38,14 @@ export async function GET(request: NextRequest) {
 
     const ledgerIds = query.ledgerId.split(",");
 
-    const { header, lines, openingBalance = 0 } = await ledgerReportService.getLedgerStatement({
+    const { header, lines, openingBalance = 0, openingBalanceUsd = 0 } = await ledgerReportService.getLedgerStatement({
       session,
       ledgerId: ledgerIds,
       fromDate: query.fromDate,
       toDate: query.toDate,
       limit: query.limit,
-      language
+      language,
+      includeBillDetails: request.nextUrl.searchParams.get("includeBillDetails") === "1"
     });
 
     if (!header) {
@@ -86,6 +87,7 @@ export async function GET(request: NextRequest) {
         debit: debitTotal,
         credit: creditTotal,
         openingBalance,
+        openingBalanceUsd,
         balance,
         usdDebit: usdDebitTotal,
         usdCredit: usdCreditTotal

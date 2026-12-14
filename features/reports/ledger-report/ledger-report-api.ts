@@ -1,5 +1,7 @@
 "use client";
 
+import type { LedgerBill } from "@/lib/reports/detailed-ledger-source";
+
 import { apiFetch, apiGet } from "@/lib/api/client";
 
 export type LedgerReportScope = "super_admin" | "country" | "branch";
@@ -45,6 +47,8 @@ export type LedgerLookupRow = {
 };
 
 export type LedgerStatementLine = {
+  category?: "purchase_booking" | "local_purchase" | "sales" | "cash" | "bank" | "opening" | "other";
+  billNo?: string | null;
   entryDate: string;
   sourceTable: "ledger_posting_batches" | "roznamcha_entries";
   sourceId: string;
@@ -63,6 +67,10 @@ export type LedgerStatementLine = {
   countrySerialNo?: string | null;
   branchSerialNo?: string | null;
   branchName?: string | null;
+  branchCode?: string | null;
+  createdByCode?: string | null;
+  entrySerialNo?: string | null;
+  bill?: LedgerBill | null;
 };
 
 export async function listLedgerReportLedgers(params: {
@@ -104,6 +112,7 @@ export async function getLedgerStatement(params: {
   toDate: string;
   limit?: number;
   language?: string;
+  includeBillDetails?: boolean;
 }) {
   const qp = new URLSearchParams();
   if (Array.isArray(params.ledgerId)) {
@@ -115,6 +124,7 @@ export async function getLedgerStatement(params: {
   qp.set("toDate", params.toDate);
   if (params.limit) qp.set("limit", String(params.limit));
   if (params.language) qp.set("language", params.language);
+  if (params.includeBillDetails) qp.set("includeBillDetails", "1");
 
   return apiFetch<{
     found: boolean;
