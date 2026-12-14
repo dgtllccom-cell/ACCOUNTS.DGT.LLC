@@ -1,5 +1,6 @@
 "use client";
 
+import { localizeGoods } from "@/lib/i18n/transliteration";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Boxes, Hourglass, MoreVertical, ShoppingCart, Truck, Warehouse } from "lucide-react";
@@ -413,8 +414,8 @@ export default function WarehouseStockRegisterPage() {
           entry: "",
           lot: p.entries[0]?.lotName || p.entries[0]?.lotNo || DASH,
           loadingDate: p.loadingDate || DASH,
-          goods: p.goodsNames.join(", "),
-          brand: p.entries[0]?.brand || DASH,
+          goods: localizeGoods(p.goodsNames.join(", "), lang),
+          brand: localizeGoods(p.entries[0]?.brand, lang) || DASH,
           size: p.entries[0]?.size || DASH,
           qty: billQty(p, "qty"),
           gross: fmt(p.gross),
@@ -434,8 +435,8 @@ export default function WarehouseStockRegisterPage() {
           entry: e.entryNo,
           lot: e.lotName || e.lotNo,
           loadingDate: e.loadingDate || DASH,
-          goods: e.goodsName,
-          brand: e.brand,
+          goods: localizeGoods(e.goodsName, lang),
+          brand: localizeGoods(e.brand, lang),
           size: e.size,
           qty: qty(e.qty, e.unit),
           gross: fmt(e.gross),
@@ -455,8 +456,8 @@ export default function WarehouseStockRegisterPage() {
           entry: m.refNo,
           lot: m.lot,
           loadingDate: m.date || DASH,
-          goods: m.goodsName,
-          brand: m.brand,
+          goods: localizeGoods(m.goodsName, lang),
+          brand: localizeGoods(m.brand, lang),
           size: m.size,
           qty: qty(m.qty, m.unit),
           gross: fmt(m.gross),
@@ -501,7 +502,7 @@ export default function WarehouseStockRegisterPage() {
     }
     const rows = shownDestinations.flatMap((g) => [
       { destination: g.destination === DASH ? t(CATEGORY_LABEL[g.category]) : `${t(CATEGORY_LABEL[g.category])} · ${g.destination}`, type: "", no: "", date: "", entry: "", movedOn: "", goods: "", brand: "", size: "", lot: "", qty: destinationText(g.rows), gross: fmt(g.rows.reduce((sum, r) => sum + r.gross, 0)), net: fmt(g.rows.reduce((sum, r) => sum + r.net, 0)), status: "" },
-      ...g.rows.map((r) => ({ destination: "", type: kind(r.kind), no: r.purchaseNo, date: r.purchaseDate || DASH, entry: r.refNo, movedOn: r.date || DASH, goods: r.goodsName, brand: r.brand, size: r.size, lot: r.lot, qty: qty(r.qty, r.unit), gross: fmt(r.gross), net: fmt(r.net), status: statusLabel(r.status) })),
+      ...g.rows.map((r) => ({ destination: "", type: kind(r.kind), no: r.purchaseNo, date: r.purchaseDate || DASH, entry: r.refNo, movedOn: r.date || DASH, goods: localizeGoods(r.goodsName, lang), brand: localizeGoods(r.brand, lang), size: r.size, lot: r.lot, qty: qty(r.qty, r.unit), gross: fmt(r.gross), net: fmt(r.net), status: statusLabel(r.status) })),
     ]);
     openUniversalPrintReport({
       moduleType: "inventory", reportType: "register", orientation: "landscape", lang,
@@ -886,9 +887,9 @@ export default function WarehouseStockRegisterPage() {
                         {/* 7. Goods (Brand · Size) */}
                         <td className="max-w-[155px] px-2 py-2 text-[10.5px] leading-tight">
                           <div className="flex flex-col">
-                            <span className="truncate font-black text-slate-900">{p.goodsNames.join(", ") || DASH}</span>
+                            <span className="truncate font-black text-slate-900">{localizeGoods(p.goodsNames.join(", "), lang) || DASH}</span>
                             <span className="truncate text-[9.5px] text-slate-500">
-                              {[p.entries[0]?.brand, p.entries[0]?.size].filter((v) => v && v !== DASH).join(" · ") || DASH}
+                              {[localizeGoods(p.entries[0]?.brand, lang), p.entries[0]?.size].filter((v) => v && v !== DASH).join(" · ") || DASH}
                             </span>
                           </div>
                         </td>
@@ -972,8 +973,8 @@ export default function WarehouseStockRegisterPage() {
                                 )}
                               </td>
                               <td className="px-2 py-1 text-slate-900 leading-tight">
-                                <div className="font-semibold">{e.goodsName}</div>
-                                <div className="text-[9.5px] text-slate-500">{[e.brand, e.size].filter((v) => v && v !== DASH).join(" · ") || DASH}</div>
+                                <div className="font-semibold">{localizeGoods(e.goodsName, lang)}</div>
+                                <div className="text-[9.5px] text-slate-500">{[localizeGoods(e.brand, lang), e.size].filter((v) => v && v !== DASH).join(" · ") || DASH}</div>
                               </td>
                               <td className="whitespace-nowrap px-1.5 py-1 text-end font-mono tabular-nums text-black leading-tight">
                                 <span className="font-bold" dir="ltr">{fmt(e.qty)}</span>
@@ -1031,7 +1032,7 @@ export default function WarehouseStockRegisterPage() {
                           )}
                           <td className="whitespace-nowrap px-1.5 py-1 text-center font-mono font-semibold text-black">{m.refNo}</td>
                           <td className="px-2 py-1 font-mono text-[10px] text-slate-700" dir="ltr">{m.lot || DASH}</td>
-                          <td className="px-2 py-1 font-medium text-slate-900">{m.goodsName}</td>
+                          <td className="px-2 py-1 font-medium text-slate-900">{localizeGoods(m.goodsName, lang)}</td>
                           <td className="whitespace-nowrap px-1.5 py-1 text-end font-mono tabular-nums text-black" dir="ltr">{fmt(m.qty)} {uLabel(m.unit)}</td>
                           <td className="px-2 py-1 text-end font-mono text-[10px] tabular-nums" dir="ltr">G: {fmt(m.gross)} | N: {fmt(m.net)}</td>
                           <td className="px-2 py-1 text-end font-mono text-[10px]" dir="ltr">{m.date || DASH}</td>
@@ -1130,8 +1131,8 @@ export default function WarehouseStockRegisterPage() {
                             <td className="whitespace-nowrap px-2 py-1 font-mono text-black">{r.purchaseDate || DASH}</td>
                             <td className="whitespace-nowrap px-2 py-1 font-mono text-black">{r.refNo}</td>
                             <td className="whitespace-nowrap px-2 py-1 font-mono text-black">{r.date || DASH}</td>
-                            <td className="px-2 py-1 text-black">{r.goodsName}</td>
-                            <td className="px-2 py-1 text-black">{r.brand}</td>
+                            <td className="px-2 py-1 text-black">{localizeGoods(r.goodsName, lang)}</td>
+                            <td className="px-2 py-1 text-black">{localizeGoods(r.brand, lang)}</td>
                             <td className="px-2 py-1 text-black">{r.size}</td>
                             <td className="px-2 py-1 text-black">{r.lot}</td>
                             <td className="whitespace-nowrap px-2 py-1 text-end font-mono tabular-nums text-black">{fmt(r.qty)} {uLabel(r.unit)}</td>

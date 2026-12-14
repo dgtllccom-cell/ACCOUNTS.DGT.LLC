@@ -47,6 +47,8 @@ export type LedgerLookupRow = {
 };
 
 export type LedgerStatementLine = {
+  category?: "purchase_booking" | "local_purchase" | "sales" | "cash" | "bank" | "opening" | "other";
+  billNo?: string | null;
   entryDate: string;
   sourceTable: "ledger_posting_batches" | "roznamcha_entries";
   sourceId: string;
