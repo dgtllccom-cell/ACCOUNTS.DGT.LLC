@@ -1,4 +1,5 @@
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { applyDailyRatesToLines } from "@/lib/roznamcha/daily-usd-rate";
 import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import type { ErpSession } from "@/lib/auth/session";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -48,6 +49,15 @@ export type JournalRegisterRow = {
   credit: number;
   currency: string;
   usdRate: number;
+  creditUsd: number;
+  debitUsd: number;
+  sourceModule: string | null;
+  sourceTransactionType: string | null;
+  sourceTransactionId: string | null;
+  sourceReferenceNo: string | null;
+  /** posted debit total of the whole entry (the amount this bill moved) */
+  entryAmount: number;
+  local_purchase?: Record<string, unknown> | null;
   finalBalance: number;
   balanceDirection: "DR" | "CR" | "—";
   entryType: string | null;
@@ -240,7 +250,8 @@ export class JournalReportService {
             rl.ledger_id, rl.account_id, rl.enterprise_account_id, rl.payment_entry_type as journal_type,
             null::text as voucher_type, null::text as approval_status,
             re.status, re.country_id, re.country_branch_id, re.city_branch_id,
-            re.created_by, re.approved_by, re.created_at
+            re.created_by, re.approved_by, re.created_at, rl.usd_amount,
+            re.source_module, re.source_transaction_type, re.source_transaction_id, re.source_reference_no
           from roznamcha_lines rl
           join roznamcha_entries re on re.id = rl.roznamcha_entry_id
           left join enterprise_accounts ea on ea.id = rl.enterprise_account_id
@@ -280,7 +291,9 @@ export class JournalReportService {
           limit ${limit}
         `;
 
-    const rawRows = [...(rozRowsRaw as any[]), ...(lpbRowsRaw as any[])];
+    // Local-currency lines are valued at the approved Daily Exchange Rate of the entry date.
+    const rated = await applyDailyRatesToLines((rozRowsRaw as any[]).map((r) => ({ ...r, id: r.line_id })));
+    const rawRows = [...rated, ...(lpbRowsRaw as any[])];
     if (rawRows.length === 0) return [];
 
     const accountIds = unique(rawRows.map((r) => r.enterprise_account_id));
@@ -349,6 +362,9 @@ export class JournalReportService {
     const companyById = new Map(localizedCompany.map((r) => [r.id, r]));
     const customerById = new Map(localizedCustomer.map((r) => [r.id, r]));
 
+    const entryAmounts = new Map<string, number>();
+    for (const row of rawRows) entryAmounts.set(String(row.entry_id), (entryAmounts.get(String(row.entry_id)) ?? 0) + toNumber(row.debit));
+
     const results: JournalRegisterRow[] = rawRows.map((row) => {
       const ea = row.enterprise_account_id ? eaById.get(row.enterprise_account_id) : null;
       const lg = row.ledger_id ? ledgerById.get(row.ledger_id) : null;
@@ -384,8 +400,14 @@ export class JournalReportService {
           ? "approved"
           : "pending";
 
-      const rawEntryType = row.journal_type || row.voucher_type || (row.source_table === "roznamcha" ? "Cash / Bank Entry" : "Journal Batch");
-      const entryType = String(rawEntryType).replace(/[_]+/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
+      // A purchase posting reads as its bill: "P-L <no>" (local) or "P-B <no>" (booking).
+      const billCode = row.source_module === "local_purchase" ? "P-L" : row.source_transaction_type === "purchase_booking_transfer" ? "P-B" : null;
+      const rawEntryType = row.journal_type || row.voucher_type || row.source_module || (row.source_table === "roznamcha" ? "Journal Entry" : "Journal Batch");
+      const entryType = billCode
+        ? `${billCode} ${row.source_reference_no || row.reference_no || ""}`.trim()
+        : String(rawEntryType).replace(/[_]+/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
+      const usdRate = toNumber(row.usd_rate) || (String(row.currency || "").toUpperCase() === "USD" ? 1 : 0);
+      const usd = toNumber(row.usd_amount) || (usdRate > 0 ? Math.round(((toNumber(row.debit) + toNumber(row.credit)) / usdRate) * 10000) / 10000 : 0);
 
       return {
         id: String(row.line_id),
@@ -409,7 +431,14 @@ export class JournalReportService {
         debit: toNumber(row.debit),
         credit: toNumber(row.credit),
         currency: row.currency ?? "USD",
-        usdRate: toNumber(row.usd_rate) || 1,
+        usdRate,
+        creditUsd: toNumber(row.credit) > 0 ? usd : 0,
+        debitUsd: toNumber(row.debit) > 0 ? usd : 0,
+        sourceModule: row.source_module ?? null,
+        sourceTransactionType: row.source_transaction_type ?? null,
+        sourceTransactionId: row.source_transaction_id ?? null,
+        sourceReferenceNo: row.source_reference_no ?? null,
+        entryAmount: entryAmounts.get(String(row.entry_id)) ?? 0,
         finalBalance: 0,
         balanceDirection: "—",
         entryType,
