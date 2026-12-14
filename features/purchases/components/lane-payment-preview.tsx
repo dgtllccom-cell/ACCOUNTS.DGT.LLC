@@ -1,61 +1,154 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Printer } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { DueBill } from "@/features/journal/components/remaining-due-bills";
 import { finalCurrencyAmount } from "@/lib/purchases/final-currency";
+import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 
-type PreviewBill = DueBill & { paymentKnown?: boolean; purchaseAccount?: string; purchaseAccountNo?: string; salesAccount?: string; salesAccountNo?: string; totalContainers?: number; loadedContainers?: number; remainingContainers?: number };
-type Load = { id: string; source_id?: string; source_type?: string; purchase_ref_no?: string };
+type PreviewLoading = DueBill["loadings"][number] & {
+  vehicleNo?: string | null; originText?: string | null; destinationText?: string | null;
+  loadingLocation?: string | null; receivingLocation?: string | null; loadedAt?: string | null; receivedAt?: string | null;
+};
+type PreviewBill = Omit<DueBill, "loadings"> & {
+  loadings: PreviewLoading[];
+  paymentKnown?: boolean; purchaseAccount?: string; purchaseAccountNo?: string; salesAccount?: string; salesAccountNo?: string;
+  totalContainers?: number; loadedContainers?: number; remainingContainers?: number;
+  supplier?: string | null; manualBillNo?: string | null; destCountry?: string | null; condition?: string | null; advancePercent?: number;
+};
+/** The lane row itself — shown when the original bill cannot be read, so the left panel is never blank. */
+export type PreviewLoad = {
+  id: string; source_id?: string; source_type?: string; purchase_ref_no?: string;
+  supplier_name?: string | null; goods_name?: string | null; loaded_quantity?: number | string | null; unit?: string | null;
+  container_number?: string | null; vehicle_no?: string | null; origin_text?: string | null; destination_text?: string | null;
+  country_name?: string | null; branch_name?: string | null; gross_weight?: number | string | null; net_weight?: number | string | null;
+  loading_record_no?: string | null; loading_date?: string | null;
+};
 const nf = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qf = (v: unknown) => (Number(v) || 0).toLocaleString("en-US");
+
+/** Why the verified payment review (needed for Remaining Payment) is not complete — specific, never a blank panel. */
+export function previewProblems(loads: PreviewLoad[], bills: PreviewBill[]): Array<"bill" | "loading" | "rate"> {
+  const out = new Set<"bill" | "loading" | "rate">();
+  for (const l of loads) {
+    const b = bills.find((x) => x.billNo === l.purchase_ref_no);
+    if (!b) { out.add("bill"); continue; }
+    if (!b.loadings.some((x) => x.id === l.source_id)) out.add("loading");
+    if (finalCurrencyAmount(b.billTotal, b.currency, b.localCurrency, b.exchangeRate) == null) out.add("rate");
+  }
+  return [...out];
+}
 
 /** Read-only review of the original bill. Reuses Remaining's calculation, never posts a payment. */
-export function LanePaymentPreview({ loads, lang, onReady }: { loads: Load[]; lang: string; onReady: (ready: boolean) => void }) {
+export function LanePaymentPreview({ loads, lang, onReady }: { loads: PreviewLoad[]; lang: string; onReady: (ready: boolean) => void }) {
   const s = useErpScreen("rdue", lang);
+  const printId = useId();
   const [bills, setBills] = useState<PreviewBill[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const loadKey = JSON.stringify(loads);
+  const loadKey = JSON.stringify(loads.map((l) => [l.id, l.source_id, l.source_type, l.purchase_ref_no]));
   useEffect(() => {
     let active = true;
     setLoading(true); setFailed(false); onReady(false);
-    const selected = JSON.parse(loadKey) as Load[];
+    const selected = (JSON.parse(loadKey) as string[][]).map(([id, source_id, source_type, purchase_ref_no]) => ({ id, source_id, source_type, purchase_ref_no }));
     const urls = [...new Set(selected.map(l => l.source_type === "purchase_booking"
-      ? `/api/erp/purchases/remaining-due?orderNo=${encodeURIComponent(l.purchase_ref_no || "")}&includeSettled=1&lang=${lang}`
+      ? `/api/erp/purchases/remaining-due?orderNo=${encodeURIComponent(l.purchase_ref_no || "")}&includeSettled=1&preview=1&lang=${lang}`
       : `/api/erp/purchases/lane/${encodeURIComponent(l.id)}/payment-preview?lang=${lang}`))];
-    Promise.all(urls.map(url => apiGet<{ bills: PreviewBill[] }>(url)))
-      .then(results => { if (active) setBills([...new Map(results.flatMap(r => r.bills).map(b => [b.id,b])).values()]); })
-      .catch(() => { if (active) { setBills([]); setFailed(true); } })
+    Promise.allSettled(urls.map(url => apiGet<{ bills: PreviewBill[] }>(url)))
+      .then(results => {
+        if (!active) return;
+        const ok = results.filter((r): r is PromiseFulfilledResult<{ bills: PreviewBill[] }> => r.status === "fulfilled");
+        setBills([...new Map(ok.flatMap(r => r.value?.bills ?? []).map(b => [b.id, b])).values()]);
+        setFailed(ok.length === 0);
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [loadKey, lang, retry, onReady]);
-  const ready = !loading && !failed && loads.every(l => {
-    const b = bills.find(b => b.billNo === l.purchase_ref_no);
-    return !!b && b.loadings.some(x => x.id === l.source_id) && finalCurrencyAmount(b.billTotal, b.currency, b.localCurrency, b.exchangeRate) != null;
-  });
+
+  const problems = loading || failed ? [] : previewProblems(loads, bills);
+  const ready = !loading && !failed && problems.length === 0;
   const financialReady = ready && bills.every(b => b.paymentKnown !== false);
   useEffect(() => { onReady(financialReady); }, [financialReady, onReady]);
   if (loading) return <p role="status">{s.tGlobal("report.builder_loading", "Loading data...")}</p>;
-  if (failed || !ready) return <div role="alert" className="rounded-xl border border-amber-300 p-4"><p>{s.tGlobal("plane.preview_unavailable", "The complete payment review is unavailable. Remaining transfer requires a verified bill, loading, country currency and exchange rate.")}</p><button type="button" className="mt-3 rounded border px-3 py-2" onClick={() => setRetry(n => n + 1)}>{s.tGlobal("go.go_retry_loading", "Retry Loading")}</button></div>;
-  const moneyTable = (b: PreviewBill, rows: [string, number | null][]) => <div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-100 dark:bg-slate-800"><tr><th className="p-2 text-start">{s.tGlobal("plane.preview_detail", "Details")}</th><th className="p-2">{b.currency}</th><th className="p-2 font-black">{b.localCurrency}</th></tr></thead><tbody>{rows.map(([label, value]) => <tr key={label} className="border-b border-slate-200 dark:border-slate-700"><th className="p-2 text-start font-medium">{label}</th><td className="p-2 text-end tabular-nums" dir="ltr">{value == null ? "—" : nf(value)}</td><td className="p-2 text-end font-bold tabular-nums" dir="ltr">{value == null ? "—" : nf(finalCurrencyAmount(value, b.currency, b.localCurrency, b.exchangeRate)!)}</td></tr>)}</tbody></table></div>;
-  return <div className="space-y-6" dir={s.dir}>{bills.map(b => {
-    const selected = b.loadings.filter(x => loads.some(l => l.source_id === x.id));
-    return <article key={b.id} className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-      <h3 className="mb-3 font-mono font-black" dir="ltr">{b.billNo}</h3>
-      {b.paymentKnown === false && <p role="status" className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">{s.tGlobal("plane.payment_unverified", "Paid amounts cannot be verified from cash/bank postings. The entered advance is not treated as a payment.")}</p>}
-      {!!b.totalContainers && <section className="mb-3 rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800"><h4 className="mb-2 font-bold">{s.tGlobal("log.seg_containers", "Containers")}</h4><div className="grid grid-cols-3 gap-2">{[[s.t("col_total_qty", "Total qty"),b.totalContainers],[s.t("col_loaded_qty", "Loaded"),b.loadedContainers],[s.t("col_balance_qty", "Balance qty"),b.remainingContainers]].map(([label,v]) => <div key={String(label)}><span>{label}</span><strong className="block tabular-nums">{v ?? "—"}</strong></div>)}</div></section>}
-      <div className="overflow-x-auto"><table className="mb-4 w-full text-xs"><thead className="bg-amber-50 dark:bg-slate-800"><tr>{[s.t("col_total_qty", "Total qty"), s.t("col_loaded_qty", "Loaded"), s.t("col_balance_qty", "Balance qty")].map(t => <th key={t} className="p-2">{t}</th>)}</tr></thead><tbody><tr>{[b.totalQuantity,b.loadedQuantity,b.balanceQuantity].map((v,i) => <td key={i} className="p-2 text-center tabular-nums">{v.toLocaleString()}</td>)}</tr></tbody></table></div>
-      <div className="mb-4 grid gap-2 sm:grid-cols-3">{[
-        [s.tGlobal("plane.preview_branch", "Branch Details"), b.branch, b.country],
-        [s.tGlobal("purchase.card_purchase_account_details", "Purchase Account Details"), b.purchaseAccount, b.purchaseAccountNo],
-        [s.tGlobal("purchase.sales_account_short_title", "Sales Account"), b.salesAccount, b.salesAccountNo]
-      ].map(([title,name,code]) => <section key={title} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h4 className="mb-1 text-[10px] font-bold text-slate-500">{title}</h4><p dir="auto" className="text-xs font-semibold">{name || "—"}</p><p dir="auto" className="text-[10px]">{code || "—"}</p></section>)}</div>
-      <p className="mb-2 text-xs" dir="auto">{b.goods}</p>
-      <p className="mb-3 text-xs" dir="ltr">{b.currency} × {b.exchangeRate} = {b.localCurrency}</p>
-      {moneyTable(b, [[s.t("col_bill_total", "Bill total"),b.billTotal],[s.t("col_advance", "Advance paid / required"),b.advancePaid],[s.t("col_total_paid", "Total paid"),b.totalPaid],[s.t("col_outstanding", "Outstanding"),b.outstanding]])}
-      {selected.map(l => <section key={l.id} className="mt-5"><h4 className="mb-2 text-xs font-bold" dir="auto">{l.loadingNo} · {l.container} · {l.quantity.toLocaleString()}</h4><dl className="mb-3 grid grid-cols-2 gap-2 rounded bg-slate-50 p-2 text-xs dark:bg-slate-800"><div><dt>{s.tGlobal("tl.gross_weight_kg", "Gross Weight (KG)")}</dt><dd className="font-bold tabular-nums">{l.grossWeightKg == null ? "—" : nf(l.grossWeightKg)}</dd></div><div><dt>{s.t("col_net_kg", "Net weight (kg)")}</dt><dd className="font-bold tabular-nums">{nf(l.netWeightKg)}</dd></div></dl>{moneyTable(b, [[s.t("col_value", "Loaded goods value"),l.value],[s.t("col_adv_alloc", "Advance allocated"),l.advanceAllocated],[s.t("col_paid_loading", "Paid"),l.paid],[s.t("col_payable", "Payable now"),l.outstanding]])}</section>)}
-    </article>;
-  })}</div>;
+
+  const reasonText: Record<string, string> = {
+    bill: s.tGlobal("plane.reason_bill", "The original bill could not be read for this load (it may be outside your scope or cancelled)."),
+    loading: s.tGlobal("plane.reason_loading", "This load is not yet a counted loading of the bill (its loaded quantity is 0). Enter the loaded quantity in Loading."),
+    rate: s.tGlobal("plane.reason_rate", "The bill's country currency or exchange rate is missing."),
+  };
+  const warning = (failed || problems.length > 0) && (
+    <div role="alert" data-testid="lane-preview-warning" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-200">
+      <p className="font-bold">{s.tGlobal("plane.preview_unavailable_short", "Remaining Payment needs a verified bill — other destinations can still be used.")}</p>
+      <ul className="mt-1 list-disc ps-4">
+        {(failed ? ["bill"] : problems).map((p) => <li key={p}>{reasonText[p]}</li>)}
+      </ul>
+      <button type="button" className="mt-2 rounded border border-amber-400 bg-white px-2.5 py-1 font-semibold dark:bg-transparent" onClick={() => setRetry(n => n + 1)}>{s.tGlobal("go.go_retry_loading", "Retry Loading")}</button>
+    </div>
+  );
+
+  const box = (title: string, lines: Array<string | null | undefined>) => (
+    <section key={title} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+      <h4 className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">{title}</h4>
+      {lines.map((v, i) => <p key={i} dir="auto" className={i === 0 ? "text-xs font-semibold" : "text-[10px] text-slate-600 dark:text-slate-300"}>{v || "—"}</p>)}
+    </section>
+  );
+  const moneyTable = (b: PreviewBill, rows: [string, number | null][]) => <div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-100 dark:bg-slate-800"><tr><th className="p-2 text-start">{s.tGlobal("plane.preview_detail", "Details")}</th><th className="p-2">{b.currency}</th><th className="p-2 font-black">{b.localCurrency}</th></tr></thead><tbody>{rows.map(([label, value]) => <tr key={label} className="border-b border-slate-200 dark:border-slate-700"><th className="p-2 text-start font-medium">{label}</th><td className="p-2 text-end tabular-nums" dir="ltr">{value == null ? "—" : nf(value)}</td><td className="p-2 text-end font-bold tabular-nums" dir="ltr">{value == null ? "—" : (finalCurrencyAmount(value, b.currency, b.localCurrency, b.exchangeRate) == null ? "—" : nf(finalCurrencyAmount(value, b.currency, b.localCurrency, b.exchangeRate)!))}</td></tr>)}</tbody></table></div>;
+
+  // Loads whose bill could not be read are still shown from the journal row itself.
+  const orphanLoads = loads.filter((l) => !bills.some((b) => b.billNo === l.purchase_ref_no));
+
+  return <div className="space-y-4" dir={s.dir}>
+    <div className="flex items-center justify-end">
+      <button type="button" data-testid="lane-preview-print" onClick={() => printDomFragmentViaModal(printId, s.tGlobal("plane.preview_title", "Original Bill"), { lang, orientation: "portrait" })}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+        <Printer className="h-3.5 w-3.5" aria-hidden="true" />{s.tGlobal("plane.print_bill", "Print bill")}
+      </button>
+    </div>
+    {warning}
+    <div id={printId} className="space-y-6">
+    {bills.map(b => {
+      const selected = b.loadings.filter(x => loads.some(l => l.source_id === x.id));
+      return <article key={b.id} className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-mono font-black" dir="ltr">{b.billNo}{b.manualBillNo ? <span className="ms-2 text-xs font-semibold text-slate-500">({b.manualBillNo})</span> : null}</h3>
+          {b.condition && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-black uppercase text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">{b.condition}{b.advancePercent ? ` · ${b.advancePercent}%` : ""}</span>}
+        </div>
+        {b.paymentKnown === false && <p role="status" className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">{s.tGlobal("plane.payment_unverified", "Paid amounts cannot be verified from cash/bank postings. The entered advance is not treated as a payment.")}</p>}
+        {!!b.totalContainers && <section className="mb-3 rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800"><h4 className="mb-2 font-bold">{s.tGlobal("log.seg_containers", "Containers")}</h4><div className="grid grid-cols-3 gap-2">{[[s.t("col_total_qty", "Total qty"),b.totalContainers],[s.t("col_loaded_qty", "Loaded"),b.loadedContainers],[s.t("col_balance_qty", "Balance qty"),b.remainingContainers]].map(([label,v]) => <div key={String(label)}><span>{label}</span><strong className="block tabular-nums">{v ?? "—"}</strong></div>)}</div></section>}
+        <div className="overflow-x-auto"><table className="mb-4 w-full text-xs"><thead className="bg-amber-50 dark:bg-slate-800"><tr>{[s.t("col_total_qty", "Total qty"), s.t("col_loaded_qty", "Loaded"), s.t("col_balance_qty", "Balance qty")].map(t => <th key={t} className="p-2">{t}</th>)}</tr></thead><tbody><tr>{[b.totalQuantity,b.loadedQuantity,b.balanceQuantity].map((v,i) => <td key={i} className="p-2 text-center tabular-nums">{qf(v)}</td>)}</tr></tbody></table></div>
+        <div className="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {box(s.tGlobal("plane.preview_branch", "Branch Details"), [b.branch, [b.country, b.destCountry].filter(Boolean).join(" → ")])}
+          {box(s.tGlobal("plane.preview_supplier", "Supplier / Customer"), [b.supplier, b.goods])}
+          {box(s.tGlobal("purchase.card_purchase_account_details", "Purchase Account Details"), [b.purchaseAccount, b.purchaseAccountNo])}
+          {box(s.tGlobal("purchase.sales_account_short_title", "Sales Account"), [b.salesAccount, b.salesAccountNo])}
+        </div>
+        <p className="mb-3 text-xs" dir="ltr">{b.currency} × {b.exchangeRate || "—"} = {b.localCurrency || "—"}</p>
+        {moneyTable(b, [[s.t("col_bill_total", "Bill total"),b.billTotal],[s.t("col_advance", "Advance paid / required"),b.advancePaid],[s.t("col_total_paid", "Total paid"),b.totalPaid],[s.t("col_outstanding", "Outstanding"),b.outstanding]])}
+        {selected.map(l => <section key={l.id} className="mt-5">
+          <h4 className="mb-2 text-xs font-bold" dir="auto">{[l.loadingNo, l.container, l.vehicleNo].filter(Boolean).join(" · ")} · {qf(l.quantity)}</h4>
+          <dl className="mb-3 grid grid-cols-2 gap-2 rounded bg-slate-50 p-2 text-xs dark:bg-slate-800 sm:grid-cols-4">
+            <div><dt>{s.tGlobal("tl.gross_weight_kg", "Gross Weight (KG)")}</dt><dd className="font-bold tabular-nums">{l.grossWeightKg == null ? "—" : nf(l.grossWeightKg)}</dd></div>
+            <div><dt>{s.t("col_net_kg", "Net weight (kg)")}</dt><dd className="font-bold tabular-nums">{nf(l.netWeightKg)}</dd></div>
+            <div className="col-span-2"><dt>{s.tGlobal("plane.preview_route", "Loading → Receiving")}</dt><dd className="font-bold" dir="auto">{[l.originText || l.loadingLocation, l.destinationText || l.receivingLocation].map((v) => v || "—").join(" → ")}</dd></div>
+          </dl>
+          {moneyTable(b, [[s.t("col_value", "Loaded goods value"),l.value],[s.t("col_adv_alloc", "Advance allocated"),l.advanceAllocated],[s.t("col_paid_loading", "Paid"),l.paid],[s.t("col_payable", "Payable now"),l.outstanding]])}
+        </section>)}
+      </article>;
+    })}
+    {orphanLoads.map((l) => (
+      <article key={l.id} data-testid="lane-preview-row-fallback" className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+        <h3 className="mb-3 font-mono font-black" dir="ltr">{l.purchase_ref_no || "—"}</h3>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {box(s.tGlobal("plane.preview_branch", "Branch Details"), [l.branch_name, l.country_name])}
+          {box(s.tGlobal("plane.preview_supplier", "Supplier / Customer"), [l.supplier_name, l.goods_name])}
+          {box(s.tGlobal("log.seg_containers", "Containers"), [[l.container_number, l.vehicle_no].filter(Boolean).join(" · "), [l.loading_record_no, l.loading_date].filter(Boolean).join(" · ")])}
+          {box(s.tGlobal("plane.preview_route", "Loading → Receiving"), [[l.origin_text, l.destination_text].map((v) => v || "—").join(" → "), `${qf(l.loaded_quantity)} ${l.unit || ""} · ${qf(l.gross_weight)} / ${qf(l.net_weight)} kg`])}
+        </div>
+      </article>
+    ))}
+    </div>
+  </div>;
 }
