@@ -1,12 +1,12 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Calculator, ChevronLeft, ChevronRight, FileText, Layers, Package, Plus, Search } from "lucide-react";
+import { AlertTriangle, Calculator, FileText, Layers, Package, Plus, Search } from "lucide-react";
 import { createPortal } from "react-dom";
 import { convertedSalesAmount, getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { SalesStockPanel } from "./sales-stock-panel";
-import { SbkCard, SbkField, SbkFrame, SbkPanelTitle, SbkReportBox, SbkRightSide, SbkSection, SbkSelect, sbkInput } from "./sales-booking-shell";
+import { SbkCard, SbkField, SbkFrame, SbkPanelTitle, SbkReportBox, SbkRightSide, SbkSection, SbkSelect, SbkStepNav, sbkInput, useSbkTopActionsSlot } from "./sales-booking-shell";
 
 // Stock sources a sale can take goods from (the same groups as the Select Stock panel, /api/erp/sales/available-lots):
 //   warehouse = Goods Transfer Journal lots + warehouse balances (Receiving / Confirm Stock) + Local Purchase
@@ -289,6 +289,7 @@ export function SalesBookingStep2({
   };
 
   const s = (key) => tUi(lang, key);
+  const topSlot = useSbkTopActionsSlot();
   const number = (value) => Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
   const onDelete = (index) => {
     setGoodsEntries((previous) => previous.filter((_, i) => i !== index));
@@ -401,14 +402,7 @@ export function SalesBookingStep2({
           <Plus className="h-4 w-4" aria-hidden="true" />{editingIndex !== null ? s("sbk.update_item") : s("sbk.add_item")}
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onBack} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-          <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />{s("sbk.back")}
-        </button>
-        <button type="button" data-testid="sbk-next" disabled={busy} onClick={onNext} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-blue-700 text-sm font-semibold text-white shadow hover:bg-blue-800 disabled:opacity-50">
-          {s("sbk.next")}<ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-        </button>
-      </div>
+      <SbkStepNav lang={lang} slot={topSlot} onBack={onBack} onNext={onNext} busy={busy} />
     </>
   );
 

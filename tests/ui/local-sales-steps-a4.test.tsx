@@ -1,0 +1,47 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LocalSalesBookingView } from "@/features/sales/components/local-sales-booking-view";
+
+vi.mock("@/components/ui/erp-date-picker", () => ({ ErpDatePicker: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/" }));
+
+const accounts = [
+  { id: "c1", code: "ACC-C1", name: "Kabul Customer", category: "S", status: "active", country_id: "AF", operational_domain: "business" },
+  { id: "c2", code: "ACC-C2", name: "Other Country Customer", category: "S", status: "active", country_id: "PK", operational_domain: "business" },
+  { id: "s1", code: "ACC-P1", name: "Branch Purchase Party", category: "P", status: "active", country_id: "AF", operational_domain: "business" },
+];
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const u = String(url);
+    const body = u.includes("/auth/session")
+      ? { ok: true, data: { roles: ["branch_admin"], scopes: { summary: { level: "country", countryId: "AF" } } } }
+      : u.includes("/accounting/accounts")
+        ? { ok: true, data: { accounts } }
+        : u.includes("available-lots")
+          ? { ok: true, data: { lots: u.includes("source=local") ? [{ id: "L1", lotNo: "LOT-1", goodsName: "Rice", remainingQty: 50, qtyName: "Bag", purchaseAccountNo: "ACC-P1", origin: "Pakistan" }] : [] } }
+          : { ok: true, data: {} };
+    return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it("has four steps — Reports with a library-backed editor per report, then the A4 bill with Print and Transfer", async () => {
+  render(<LocalSalesBookingView lang="en" />);
+  await waitFor(() => expect(screen.getByText(/Step 1 of 4/)).toBeTruthy());
+  fireEvent.click(screen.getByRole("button", { name: /^3\s*Reports$/ }));
+  expect(screen.getByTestId("ls-report-bill")).toBeTruthy();
+  expect(screen.getByTestId("ls-report-delivery")).toBeTruthy();
+  expect(screen.getByTestId("ls-report-payment")).toBeTruthy();
+  expect(screen.getByTestId("ls-report-goods")).toBeTruthy();
+  fireEvent.click(screen.getByText("Open A4 bill"));
+  expect(screen.getByText(/Step 4 of 4/)).toBeTruthy();
+  expect(screen.getByTestId("ls-a4-bill")).toBeTruthy();
+  expect(screen.getByTestId("ls-print-a4")).toBeTruthy();
+  expect((screen.getByTestId("ls-transfer") as HTMLButtonElement).disabled).toBe(true);
+
+  // Step 2: the item list comes from stock, with an Open Stock panel button and the full goods details once picked
+  fireEvent.click(screen.getByRole("button", { name: /^2\s*Goods$/ }));
+  expect(screen.getByTestId("ls-open-stock")).toBeTruthy();
+});

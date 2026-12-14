@@ -139,6 +139,8 @@ export type BookingRouteFieldsProps = {
   className?: string;
   /** Optional pre-loaded countries (tests / callers that already hold the list). */
   countries?: RouteCountry[];
+  /** Pick the chosen country's first port / border automatically (still editable). */
+  autoPickLocation?: boolean;
 };
 
 export function BookingRouteFields({
@@ -151,7 +153,8 @@ export function BookingRouteFields({
   disabled,
   testId,
   className,
-  countries: countriesProp
+  countries: countriesProp,
+  autoPickLocation = false
 }: BookingRouteFieldsProps) {
   const lang = useActiveLanguage();
   const [lists, setLists] = useState<CountryLists>({ canonical: countriesProp || [], localized: {} });
@@ -249,6 +252,7 @@ export function BookingRouteFields({
           value={current.locationId}
           valueName={current.locationId ? undefined : current.locationName}
           canonicalNames
+          autoPickFirst={autoPickLocation}
           disabled={disabled}
           label={locationLabel ?? t(lang, locKey, locFallback)}
           onResolveName={
