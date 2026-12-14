@@ -6,6 +6,7 @@ import { authorizeLogistics } from "@/lib/api/scope-middleware";
 import { writeAuditLog } from "@/lib/api/supabase";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { sanitizeLoadingPartyPayload } from "@/lib/purchases/loading-party-links-server";
 import { parseJsonish } from "@/lib/stock-journal/model";
 
 const updateSchema = z.object({
@@ -96,6 +97,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           throw new ApiClientError("Invalid loading destination details (unrecognised).", { status: 400, code: "INVALID_DESTINATION" });
         }
       }
+      // Parties (company under its account) and transit stops are re-checked on the server (Issue #672).
+      reportPayload = (await withLocalPg((sql) => sanitizeLoadingPartyPayload(sql, existing.purchase_order_id ?? null, reportPayload))) ?? reportPayload;
       payload.report_payload = reportPayload;
     }
     const opCols: Array<[keyof typeof body, string]> = [
