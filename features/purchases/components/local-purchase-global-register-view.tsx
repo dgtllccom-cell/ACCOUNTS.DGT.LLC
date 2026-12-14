@@ -1,5 +1,6 @@
 "use client";
 
+import { localizeGoods } from "@/lib/i18n/transliteration";
 import { LocalPurchaseTransferStatus } from "./local-purchase-transfer-status";
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -1506,8 +1507,8 @@ export function LocalPurchaseGlobalRegisterView({
                               <span className="inline-flex items-center rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase text-white shadow-2xs">
                                 MIX DRY
                               </span>
-                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate max-w-[130px]" title={goodsName}>
-                                {goodsName}
+                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate max-w-[130px]" title={localizeGoods(goodsName, lang)}>
+                                {localizeGoods(goodsName, lang)}
                               </span>
                             </div>
                             <div className="text-[10px] text-slate-500 font-medium mt-0.5">
@@ -1518,7 +1519,7 @@ export function LocalPurchaseGlobalRegisterView({
                           <div>
                             <div className="flex items-center gap-1.5">
                               <span>{getGoodsEmoji(goodsName)}</span>
-                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{goodsName}</span>
+                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{localizeGoods(goodsName, lang)}</span>
                             </div>
                             <div className="text-[10px] text-slate-500 font-medium ps-5 mt-0.5">
                               Brand: {brand} | Size: {size}
