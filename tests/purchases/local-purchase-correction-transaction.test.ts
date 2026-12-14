@@ -52,9 +52,9 @@ if (expected.status !== "simulation_only") throw Error("Invalid test fixture");
 type Plan = typeof expected.plan;
 const request = { billId: "bill", approvalId: "approval", expectedSnapshotHash: expected.snapshotHash };
 
-function harness(options: { denied?: boolean; failReplacement?: boolean; badStock?: boolean; badBalance?: boolean; hideContra?: boolean; failAudit?: boolean } = {}) {
+function harness(options: { denied?: boolean; failReplacement?: boolean; badStock?: boolean; badBalance?: boolean; hideContra?: boolean; failAudit?: boolean; stalePaymentTarget?: boolean } = {}) {
   const original = {
-    voucher: "voucher", activePurchaseAccount: "warehouse", activeSupplierAccount: "purchase", reversed: false,
+    voucher: "voucher", activePurchaseAccount: "warehouse", activeSupplierAccount: "purchase", paymentSupplier: "purchase", reversed: false,
     originalHash: "immutable-original-2-lines", billHash: "immutable-bill-2100", stockHash: "stock-lots-unchanged",
     paymentsHash: "no-late-payments", writes: [] as Plan["contra"][], receipt: null as CorrectionReceipt | null,
   };
@@ -77,7 +77,8 @@ function harness(options: { denied?: boolean; failReplacement?: boolean; badStoc
         lockFinanceScope: async () => { locked = true; return true; },
         authorizeOperator: async () => locked && !options.denied,
         findReceiptForBill: async () => stage.receipt,
-        verifyPersistedReceipt: async receipt => stage.voucher === receipt.replacementVoucherId && stage.reversed,
+        verifyPersistedReceipt: async receipt => stage.voucher === receipt.replacementVoucherId && stage.reversed &&
+          stage.paymentSupplier === receipt.paymentAutoDebitAccountId && receipt.paymentAutoDebitLedgerId === "sl",
         loadAuthorizedSnapshot: async () => snapshot(),
         captureIntegrityBefore: async () => before(),
         postContra: async plan => { expect(locked).toBe(true); attemptCount++; stage.writes.push(plan.contra); return "contra"; },
@@ -93,6 +94,7 @@ function harness(options: { denied?: boolean; failReplacement?: boolean; badStoc
           stage.voucher = id;
           stage.activePurchaseAccount = plan.replacement[0].accountId;
           stage.activeSupplierAccount = plan.replacement[1].accountId;
+          if (!options.stalePaymentTarget) stage.paymentSupplier = plan.replacement[1].accountId;
           if (options.badStock) stage.stockHash = "unexpected-stock-change";
         },
         inspectResult: async receipt => ({
@@ -102,6 +104,8 @@ function harness(options: { denied?: boolean; failReplacement?: boolean; badStoc
           replacementLinkedToBill: receipt.replacementVoucherId === stage.voucher,
           currentDebitAccountId: stage.activePurchaseAccount,
           currentCreditAccountId: stage.activeSupplierAccount,
+          paymentAutoDebitAccountId: stage.paymentSupplier,
+          paymentAutoDebitLedgerId: stage.paymentSupplier === "supplier" ? "sl" : "pl",
           contraLines: stage.writes[0] ?? [],
           replacementLines: stage.writes[1] ?? [],
           ledgerBalanceDelta: options.badBalance ? [] : latestPlan?.accountDelta ?? [],
@@ -155,6 +159,12 @@ describe("accounting-only correction transaction execution", () => {
       await expect(applyLocalPurchaseCorrection(h.deps, request)).rejects.toThrow();
       expect(h.data()).toEqual(h.original);
     }
+  });
+
+  it("rolls back the bill and voucher correction when Credit Payment still uses the old supplier", async () => {
+    const h = harness({ stalePaymentTarget: true });
+    await expect(applyLocalPurchaseCorrection(h.deps, request)).rejects.toThrow("CREDIT_PAYMENT_TARGET_NOT_VERIFIED");
+    expect(h.data()).toEqual(h.original);
   });
 
   it("refuses a stale preview and unauthorized account operator before the first write", async () => {

@@ -20,6 +20,8 @@ export type CorrectionReceipt = {
   originalVoucherId: string;
   contraVoucherId: string;
   replacementVoucherId: string;
+  paymentAutoDebitLedgerId: string;
+  paymentAutoDebitAccountId: string;
 };
 
 type IntegrityProof = {
@@ -35,6 +37,10 @@ type ResultProof = IntegrityProof & {
   replacementLinkedToBill: boolean;
   currentDebitAccountId: string;
   currentCreditAccountId: string;
+  // Read via the same supplier-to-ledger resolution used for credit payments.
+  // Do not copy these values from the replacement journal line.
+  paymentAutoDebitLedgerId: string | null;
+  paymentAutoDebitAccountId: string | null;
   contraLines: readonly Line[];
   replacementLines: readonly Line[];
   ledgerBalanceDelta: readonly Delta[];
@@ -50,6 +56,7 @@ export interface LocalPurchaseCorrectionTransaction {
   lockFinanceScope(billId: string): Promise<boolean>;
   authorizeOperator(actorId: string, billId: string): Promise<boolean>;
   findReceiptForBill(billId: string): Promise<CorrectionReceipt | null>;
+  // Recheck the active posting and payment target against the retained receipt.
   verifyPersistedReceipt(receipt: CorrectionReceipt): Promise<boolean>;
   loadAuthorizedSnapshot(request: CorrectionRequest, actorId: string): Promise<LocalPurchaseCorrectionSnapshot>;
   captureIntegrityBefore(plan: Ready["plan"]): Promise<IntegrityProof>;
@@ -99,7 +106,8 @@ export async function applyLocalPurchaseCorrection(deps: { transaction: Serializ
       requireProof(prior.billId === req.billId && prior.approvalId === req.approvalId &&
         prior.snapshotHash === req.expectedSnapshotHash && prior.operatorId === deps.actorId,
       "BILL_ALREADY_CORRECTED_DIFFERENT_REQUEST");
-      requireProof(await tx.verifyPersistedReceipt(prior), "PREVIOUS_CORRECTION_REQUIRES_RECONCILIATION");
+      requireProof(prior.paymentAutoDebitAccountId && prior.paymentAutoDebitLedgerId &&
+        await tx.verifyPersistedReceipt(prior), "PREVIOUS_CORRECTION_REQUIRES_RECONCILIATION");
       return { status: "replayed" as const, receipt: prior };
     }
 
@@ -125,6 +133,8 @@ export async function applyLocalPurchaseCorrection(deps: { transaction: Serializ
     const receipt = {
       billId: req.billId, approvalId: req.approvalId, snapshotHash: req.expectedSnapshotHash, operatorId: deps.actorId,
       originalVoucherId: plan.originalVoucherId, contraVoucherId, replacementVoucherId,
+      paymentAutoDebitLedgerId: plan.replacement[1].ledgerId,
+      paymentAutoDebitAccountId: plan.replacement[1].accountId,
     };
     const after = await tx.inspectResult(receipt);
     requireProof(after.immutableBillHash === before.immutableBillHash &&
@@ -133,6 +143,8 @@ export async function applyLocalPurchaseCorrection(deps: { transaction: Serializ
     requireProof(after.currentVoucherId === replacementVoucherId && after.replacementLinkedToBill && after.originalRetainedAndReversed &&
       after.currentDebitAccountId === plan.replacement[0].accountId && after.currentCreditAccountId === plan.replacement[1].accountId,
       "VOUCHER_LINK_NOT_VERIFIED");
+    requireProof(after.paymentAutoDebitLedgerId === receipt.paymentAutoDebitLedgerId &&
+      after.paymentAutoDebitAccountId === receipt.paymentAutoDebitAccountId, "CREDIT_PAYMENT_TARGET_NOT_VERIFIED");
     requireProof(asLines(after.contraLines) === asLines(plan.contra) && asLines(after.replacementLines) === asLines(plan.replacement) &&
       asDeltas(after.ledgerBalanceDelta) === asDeltas(plan.accountDelta), "POSTED_AMOUNTS_OR_ACCOUNTS_DO_NOT_MATCH");
 
