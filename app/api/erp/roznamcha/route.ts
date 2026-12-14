@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { applyDailyUsdRates } from "@/lib/roznamcha/daily-usd-rate";
 import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
 import { NextRequest } from "next/server";
 import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
@@ -200,7 +201,8 @@ export async function GET(request: NextRequest) {
           }
         }
       }
-      return apiOk({ entries: await attachLocalPurchaseSource(resolvedEntries as any[]), limit });
+      const rated = canViewUsd ? await applyDailyUsdRates(resolvedEntries as any[]) : (resolvedEntries as any[]);
+      return apiOk({ entries: await attachLocalPurchaseSource(rated), limit });
     }
 
     const supabase = (await createApiSupabaseClient()) as any;
@@ -331,7 +333,7 @@ export async function GET(request: NextRequest) {
     }
 
     return apiOk({
-      entries: resolvedEntries,
+      entries: canViewUsd ? await applyDailyUsdRates(resolvedEntries as any[]) : resolvedEntries,
       limit
     });
   } catch (error) {
