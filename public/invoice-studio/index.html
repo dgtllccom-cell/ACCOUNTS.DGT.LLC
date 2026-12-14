@@ -643,7 +643,7 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
   var PB = false;
   function defHead(k, kind) {
     if (k === "rate") return "Price (" + ST.cur + ")";
-    if (k === "purchase") return (kind === "purchase" || PB ? "Total Purchase Amount (" : "Sales Total Amount (") + ST.cur + ")";
+    if (k === "purchase") return (kind === "purchase" || PB || (X && X.txn === "purchase") ? "Total Purchase Amount (" : "Sales Total Amount (") + ST.cur + ")";
     if (k === "final") return "Final Amount (" + ST.local + ")";
     return COLS[k].h;
   }
@@ -652,7 +652,7 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
     var cfg = CFG[doc], cols = cfg.order.filter(function (k) { return cfg.on[k]; }), FX = fxn();
     var data = rows.map(function (r, i) {
       var d = { sl: String(i + 1), desc: r.desc, packing: r.packing || "—", hs: r.hs || "—", origin: r.origin || "—", marks: r.marks || "—", qn: r.qn, qty: r.qty, gross: r.gross, net: r.net, empty: r.gross - r.net, on: r.on || "Per KG", rate: r.rate, cbm: r.cbm };
-      if (r.rate != null) { d.purchase = r.net * r.rate; d.fx = FX; d.final = d.purchase * FX; }
+      if (r.rate != null) { d.purchase = lineValue(r); d.fx = FX; d.final = r.final != null ? r.final : toLocal(d.purchase, FX); }
       return d;
     });
     /* more columns than a page can hold: the details move under their main column instead of squeezing every heading */
@@ -687,7 +687,10 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
     return html + "</tbody></table>";
   }
   function tbox(rows) { return '<table class="tbox"><tbody>' + rows.map(function (r) { return '<tr class="' + (r[2] || "") + '"><td>' + r[0] + "</td><td>" + r[1] + "</td></tr>"; }).join("") + "</tbody></table>"; }
-  function purchaseTotal(rows) { var p = 0; rows.forEach(function (r) { p += r.net * r.rate; }); return p; }
+  function purchaseTotal(rows) { var p = 0; rows.forEach(function (r) { p += lineValue(r); }); return p; }
+  /* a bill's own line amount wins: its price may be per 40 KG or per unit; the samples only have weight x price */
+  function lineValue(r) { return r.amount != null ? r.amount : r.net * r.rate; }
+  function toLocal(v, fx) { return X && X.fxDivide ? v / fx : v * fx; }
   function vatRows(base) { var v = base * vatPct() / 100; return [["VAT " + esc(ST.vat) + "%", fmt(v, 2), "tax-row"], ["Grand Total (" + esc(ST.cur) + ")", fmt(base + v, 2), "b tax-row"]]; }
   function wordsFor(base) { return words(wordsAmt(base + base * vatPct() / 100), wordsAmt(base)); }
   function title(key, dflt) { return TITLES[key] && TITLES[key].trim() ? TITLES[key] : dflt; }
@@ -776,7 +779,7 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
       var rp2 = page(v, "p2", T,
         loadBox("Re-Export Shipment Details", [["Loading From", E("loadFrom","Jebel Ali, UAE")], ["Destination", E("loadTo","Kabul, Afghanistan")], ["Loading Date", dtE("load","2025-01-24")], ["Container / Truck No.", E("container","MSKU7654321")]]) +
         sec("C · Import and re-export balance") + balanceTable() +
-        tbox([["Import Total Purchase Amount (" + cu + ")", fmt(Pi, 2)], ["Re-Export Sales Total Amount (" + cu + ")", fmt(Pe, 2)], ["Exchange Rate", FX.toFixed(4)], ["Final Amount, Re-Export (" + lc + ")", fmt(Pe * FX, 2), "b"]].concat(vatRows(Pe))) + wordsFor(Pe) +
+        tbox([["Import Total Purchase Amount (" + cu + ")", fmt(Pi, 2)], ["Re-Export Sales Total Amount (" + cu + ")", fmt(Pe, 2)], ["Exchange Rate", FX.toFixed(4)], ["Final Amount, Re-Export (" + lc + ")", fmt(toLocal(Pe, FX), 2), "b"]].concat(vatRows(Pe))) + wordsFor(Pe) +
         sign(v, 31, DECL), 2, 2, "RE-250003");
       return [rp1, rp2];
     } },
@@ -1134,7 +1137,7 @@ table.items.xdense td, table.items.dense td { letter-spacing: -.1px; }
   }
   function applyErpData(data) {
     X = data;
-    var g = (data.goods || []).map(function (r) { return { desc: r.desc || "", packing: r.packing || "", hs: r.hs || "", origin: r.origin || "", qn: r.qn || "", qty: +r.qty || 0, gross: +r.gross || 0, empty: +r.empty || 0, net: +r.net || 0, on: r.on || "Per KG", rate: +r.rate || 0, marks: r.marks || "", cbm: +r.cbm || 0 }; });
+    var g = (data.goods || []).map(function (r) { return { desc: r.desc || "", packing: r.packing || "", hs: r.hs || "", origin: r.origin || "", qn: r.qn || "", qty: +r.qty || 0, gross: +r.gross || 0, empty: +r.empty || 0, net: +r.net || 0, on: r.on || "Per KG", rate: +r.rate || 0, marks: r.marks || "", cbm: +r.cbm || 0, amount: r.amount == null ? null : +r.amount, final: r.final == null ? null : +r.final }; });
     ROWS_CI = g; ROWS_II = g; ROWS_PL = g; ROWS_RE = g;
     if (data.company) { var c = data.company; ["co_name", "co_addr", "co_trn", "co_phone", "co_mail", "co_web"].forEach(function (k) { if (c[k] !== undefined) ST[k] = String(c[k] || ""); }); if (c.logo_img) ST.logo_img = c.logo_img; }
     if (data.currency) ST.cur = data.currency;

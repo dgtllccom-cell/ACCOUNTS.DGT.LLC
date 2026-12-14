@@ -8,6 +8,7 @@
  * two-sheet split (parties and terms first, goods and signatures second).
  */
 
+import { localLineAmount } from "@/lib/reports/trade-documents/line-money";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
@@ -50,7 +51,7 @@ export function renderStudioInvoice(input: TradeDocumentInput, flags: InvoiceTem
     const fmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     d.goodsColumns = [...d.goodsColumns, { key: "fx", label: tt("tdoc.col_exchange_rate", "Exchange Rate"), align: "r" }, { key: "final", label: `${tt("tdoc.col_final_amount", "Final Amount")} (${local})`, align: "r" }];
     let sum = 0;
-    d.goodsRows = d.goodsRows.map((row, i) => { const f = Number(input.goods[i].amount || 0) * rate; sum += f; return [...row, rate.toFixed(4), fmt(f)]; });
+    d.goodsRows = d.goodsRows.map((row, i) => { const f = localLineAmount(input.goods[i], rate, Boolean(input.exchangeRateDivides)) || 0; sum += f; return [...row, rate.toFixed(4), fmt(f)]; });
     d.totalsRowCells = [...d.totalsRowCells, "", fmt(sum)];
   }
 
