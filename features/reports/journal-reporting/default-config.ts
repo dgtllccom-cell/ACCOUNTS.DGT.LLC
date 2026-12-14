@@ -62,6 +62,7 @@ export const ALL_COLUMN_KEYS: JournalColumnKey[] = [
   "accountName",
   "branchName",
   "entryType",
+  "description",
   "currency",
   "credit",
   "debit",
@@ -72,7 +73,6 @@ export const ALL_COLUMN_KEYS: JournalColumnKey[] = [
   "createdByName",
   "countryName",
   "referenceNo",
-  "description",
   "companyName",
   "approvedByName"
 ];
@@ -109,7 +109,7 @@ const DEFAULT_WIDTHS: Record<JournalColumnKey, number> = {
   drCr: 65,
   status: 85,
   referenceNo: 110,
-  description: 180,
+  description: 220,
   customerName: 140,
   companyName: 130,
   countryBranchName: 120,
