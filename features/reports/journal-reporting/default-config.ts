@@ -13,9 +13,11 @@ export type JournalColumnKey =
   | "branchName"
   | "entryType"
   | "currency"
-  | "usdRate"
   | "credit"
   | "debit"
+  | "usdRate"
+  | "creditUsd"
+  | "debitUsd"
   | "finalBalance"
   | "drCr"
   | "status"
@@ -50,27 +52,28 @@ export type JournalReportConfig = {
   showTotalsRow: boolean;
 };
 
+// No running-balance column (or its DR / CR mark): the closing balance is already in the cards on top.
 export const ALL_COLUMN_KEYS: JournalColumnKey[] = [
   "date",
+  "customerName",
   "voucherNo",
   "journalNo",
   "accountCode",
   "accountName",
-  "countryName",
   "branchName",
   "entryType",
+  "description",
   "currency",
-  "usdRate",
   "credit",
   "debit",
-  "finalBalance",
-  "drCr",
+  "usdRate",
+  "creditUsd",
+  "debitUsd",
   "status",
-  "referenceNo",
-  "description",
-  "customerName",
-  "companyName",
   "createdByName",
+  "countryName",
+  "referenceNo",
+  "companyName",
   "approvedByName"
 ];
 
@@ -98,13 +101,15 @@ const DEFAULT_WIDTHS: Record<JournalColumnKey, number> = {
   entryType: 110,
   currency: 70,
   usdRate: 85,
+  creditUsd: 100,
+  debitUsd: 100,
   credit: 105,
   debit: 105,
   finalBalance: 110,
   drCr: 65,
   status: 85,
   referenceNo: 110,
-  description: 180,
+  description: 220,
   customerName: 140,
   companyName: 130,
   countryBranchName: 120,
@@ -116,7 +121,8 @@ const DEFAULT_WIDTHS: Record<JournalColumnKey, number> = {
 export function defaultJournalReportConfig(): JournalReportConfig {
   return {
     version: 1,
-    columns: ALL_COLUMN_KEYS.map((key) => ({ key, visible: true, width: DEFAULT_WIDTHS[key] })),
+    // the country is inside the branch card, so it is off unless chosen in Customize
+    columns: ALL_COLUMN_KEYS.map((key) => ({ key, visible: key !== "countryName", width: DEFAULT_WIDTHS[key] })),
     visibleCards: [...ALL_CARD_KEYS],
     visibleCharts: [...ALL_CHART_KEYS],
     showTotalsRow: true

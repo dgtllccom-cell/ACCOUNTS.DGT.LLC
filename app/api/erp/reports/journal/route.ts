@@ -8,6 +8,8 @@ import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { resolveReportScope } from "@/lib/permissions/middleware";
 import { journalReportService, type JournalRegisterRow } from "@/lib/services/journal-report-service";
 import { getRequestLanguage } from "@/lib/i18n/server";
+import { canViewUsd } from "@/lib/roznamcha/daily-usd-rate";
+import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
 
 export const dynamic = "force-dynamic";
 
@@ -202,7 +204,22 @@ export async function GET(request: NextRequest) {
     const start = (query.page - 1) * query.pageSize;
     const pageRows = sorted.slice(start, start + query.pageSize);
 
+    const showUsd = canViewUsd(session);
+    const withSource = await attachLocalPurchaseSource(
+      pageRows.map((r) => ({ ...r, source_module: r.sourceModule, source_transaction_id: r.sourceTransactionId }))
+    );
+    const tableRows = showUsd ? withSource : withSource.map((r) => ({ ...r, usdRate: 0, creditUsd: 0, debitUsd: 0 }));
+
     return apiOk({
+      canViewUsd: showUsd,
+      // decides what the Branch column shows: code (global), branch names (country), nothing (own branch)
+      viewerLevel: allowed,
+      // same people the Cash Entry screen lets correct a saved entry
+      canEdit: Boolean(
+        session.isSuperAdmin ||
+        session.permissions.some((p) => ["*:*", "roznamcha:*", "roznamcha:update"].includes(p)) ||
+        session.roles.some((r) => ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "branch_admin", "admin", "accountant"].includes(r))
+      ),
       reportScope,
       generatedAt: new Date().toISOString(),
       filters: { ...baseFilters, session: undefined },
@@ -211,8 +228,14 @@ export async function GET(request: NextRequest) {
       currencyNotice,
       kpis,
       charts,
-      table: { rows: pageRows, totalCount, page: query.page, pageSize: query.pageSize },
-      totals: { debit: totalDebit, credit: totalCredit, balance: closingBalance }
+      table: { rows: tableRows, totalCount, page: query.page, pageSize: query.pageSize },
+      totals: {
+        debit: totalDebit,
+        credit: totalCredit,
+        balance: closingBalance,
+        creditUsd: showUsd ? rows.reduce((sum, r) => sum + r.creditUsd, 0) : 0,
+        debitUsd: showUsd ? rows.reduce((sum, r) => sum + r.debitUsd, 0) : 0
+      }
     });
   } catch (error) {
     return handleApiError(error);

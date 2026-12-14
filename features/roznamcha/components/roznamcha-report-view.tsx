@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { openRoznamchaVoucherPrintReport } from "@/lib/reports/open-roznamcha-voucher-print-report";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
@@ -137,13 +138,7 @@ export function RoznamchaReportView({
   const [entries, setEntries] = useState<RoznamchaEntryRow[]>([]);
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
 
-  const canViewUsd = useMemo(() => {
-    if (!sessionInfo) return false;
-    if (sessionInfo.scopes?.isSuperAdmin) return true;
-    if (sessionInfo.roles?.some((r: string) => r === "super_admin" || r === "financial_controller")) return true;
-    if (sessionInfo.permissions?.some((p: string) => p === "reports:view_usd" || p === "view_usd_reporting")) return true;
-    return false;
-  }, [sessionInfo]);
+  const canViewUsd = useMemo(() => mayViewUsd(sessionInfo), [sessionInfo]);
 
   const [fromDate, setFromDate] = useState(monthStartIso());
   const [toDate, setToDate] = useState(todayIso());

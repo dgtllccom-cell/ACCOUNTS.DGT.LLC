@@ -1,5 +1,6 @@
 "use client";
 
+import { BranchCodeCard } from "@/features/roznamcha/components/branch-code-card";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -18,6 +19,7 @@ import {
 } from "./default-config";
 import type { JournalChartsData } from "./journal-reporting-charts";
 import { JournalReportingCustomize, columnLabel } from "./journal-reporting-customize";
+import { BillTypeChip, purchaseBillType } from "@/features/roznamcha/components/bill-type-chip";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { cn } from "@/lib/utils";
 import {
@@ -29,10 +31,12 @@ import {
   RefreshCw,
   SlidersHorizontal,
   ExternalLink,
+  Pencil,
   X
 } from "lucide-react";
 import { Th } from "@/components/ui/translated-th";
 import { ReportViewModal } from "@/features/reports/components/report-view-modal";
+import { RowActionMenu } from "@/features/reports/components/row-action-menu";
 
 // Mirrors lib/services/journal-report-service.ts's JournalRegisterRow — NOT imported directly
 // because that module pulls in withLocalPg/ErpSession (server-only) which must never reach the
@@ -59,6 +63,17 @@ type JournalRegisterRow = {
   credit: number;
   currency: string;
   usdRate: number;
+  creditUsd?: number;
+  debitUsd?: number;
+  sourceModule?: string | null;
+  sourceTransactionType?: string | null;
+  sourceTransactionId?: string | null;
+  sourceReferenceNo?: string | null;
+  entryAmount?: number;
+  local_purchase?: Record<string, unknown> | null;
+  createdByCode?: string | null;
+  branchCode?: string | null;
+  customerNumber?: string | null;
   finalBalance: number;
   balanceDirection: "DR" | "CR" | "—";
   entryType: string | null;
@@ -76,6 +91,9 @@ type JournalRegisterRow = {
 };
 
 type JournalApiResponse = {
+  canViewUsd?: boolean;
+  viewerLevel?: string;
+  canEdit?: boolean;
   reportScope: string;
   generatedAt: string;
   /** the ONE currency every card / chart / row below is in (amounts of different currencies are never added together) */
@@ -93,7 +111,7 @@ type JournalApiResponse = {
   };
   charts: JournalChartsData;
   table: { rows: JournalRegisterRow[]; totalCount: number; page: number; pageSize: number };
-  totals: { debit: number; credit: number; balance: number };
+  totals: { debit: number; credit: number; balance: number; creditUsd?: number; debitUsd?: number };
 };
 
 type MetaResponse = {
@@ -116,6 +134,30 @@ type SavedView = {
   name: string;
   isPublic: boolean;
   config: { filters?: JournalFilters; reportConfig?: JournalReportConfig };
+};
+
+const USD_COLUMNS: JournalColumnKey[] = ["usdRate", "creditUsd", "debitUsd"];
+const NUMERIC_COLUMNS: JournalColumnKey[] = ["debit", "credit", "finalBalance", ...USD_COLUMNS];
+
+/** The row in the shape the bill chip reads. */
+const billRow = (row: JournalRegisterRow) => ({
+  source_module: row.sourceModule,
+  source_transaction_type: row.sourceTransactionType,
+  source_transaction_id: row.sourceTransactionId,
+  source_reference_no: row.sourceReferenceNo,
+  reference_no: row.referenceNo,
+  local_purchase: row.local_purchase,
+  city_branches: { name: row.branchName },
+  countries: { name: row.countryName },
+  profiles: { full_name: row.createdByName },
+  roznamcha_lines: [{ debit: row.entryAmount, currency: row.currency }]
+});
+
+const OPTIONAL_COLUMNS: Partial<Record<JournalColumnKey, (row: JournalRegisterRow) => unknown>> = {
+  customerName: (r) => r.customerName || r.customerNumber,
+  companyName: (r) => r.companyName,
+  referenceNo: (r) => r.referenceNo,
+  approvedByName: (r) => r.approvedByName
 };
 
 const PAGE_SIZE = 50;
@@ -258,7 +300,24 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
     return res.table.rows;
   }, [appliedFilters, buildQuery, data]);
 
-  const visibleColumns = useMemo(() => config.columns.filter((c) => c.visible), [config]);
+  const visibleColumns = useMemo(
+    () => {
+      const rows = data?.table.rows ?? [];
+      const level = data?.viewerLevel;
+      const blank = (key: JournalColumnKey) => rows.length > 0 && rows.every((row) => {
+        const field = OPTIONAL_COLUMNS[key];
+        return field ? !field(row) : false;
+      });
+      return config.columns.filter((c) =>
+        c.visible &&
+        (data?.canViewUsd || !USD_COLUMNS.includes(c.key)) &&
+        // a branch login only ever sees its own branch
+        !((c.key === "branchName" || c.key === "countryName") && level === "branch") &&
+        !blank(c.key)
+      );
+    },
+    [config, data]
+  );
 
   function columnValue(row: JournalRegisterRow, key: JournalColumnKey): string {
     switch (key) {
@@ -277,13 +336,17 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       case "accountName":
         return row.accountName || row.accountCode || "—";
       case "branchName":
-        return row.branchName || row.cityBranchName || row.countryBranchName || "—";
+        return (data?.viewerLevel === "global" && row.branchCode) || row.branchName || row.cityBranchName || row.countryBranchName || "—";
       case "entryType":
         return row.entryType || "—";
       case "customerName":
-        return row.customerName || "—";
+        return [row.customerName, row.customerNumber].filter(Boolean).join(" · ") || "—";
       case "description":
-        return row.description || "—";
+{
+        const goods = row.local_purchase as { goods_name?: string; numbers?: number | string; quantity_name?: string } | null | undefined;
+        const bill = goods ? [goods.goods_name, [goods.numbers ? Number(goods.numbers).toLocaleString("en-US") : "", goods.quantity_name].filter(Boolean).join(" ")].filter(Boolean).join(" · ") : "";
+        return [bill, row.description].filter(Boolean).join(" — ") || "—";
+      }
       case "debit":
         return row.debit ? numberFmt(row.debit) : "—";
       case "credit":
@@ -295,7 +358,11 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       case "currency":
         return row.currency || "—";
       case "usdRate":
-        return row.usdRate ? numberFmt(row.usdRate) : "—";
+        return row.usdRate ? row.usdRate.toFixed(4) : "—";
+      case "creditUsd":
+        return row.creditUsd ? numberFmt(row.creditUsd) : "—";
+      case "debitUsd":
+        return row.debitUsd ? numberFmt(row.debitUsd) : "—";
       case "companyName":
         return row.companyName || "—";
       case "countryName":
@@ -305,7 +372,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       case "cityBranchName":
         return row.cityBranchName || "—";
       case "createdByName":
-        return row.createdByName || "—";
+        return row.createdByCode || row.createdByName || "—";
       case "approvedByName":
         return row.approvedByName || "—";
       case "status":
@@ -351,6 +418,47 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           );
         }
         return <span className="text-slate-400">—</span>;
+      case "entryType":
+        return purchaseBillType(billRow(row)) ? (
+          <span onClick={(e) => e.stopPropagation()}>
+            <BillTypeChip row={billRow(row)} lang={s.lang as never} />
+          </span>
+        ) : (
+          row.entryType || "—"
+        );
+      case "customerName":
+        return row.customerName || row.customerNumber ? (
+          <span className="flex flex-col leading-tight">
+            <span className="font-bold text-slate-800 dark:text-slate-100">{row.customerName || "—"}</span>
+            {row.customerNumber ? <bdi dir="ltr" className="font-mono text-[10px] text-slate-500">{row.customerNumber}</bdi> : null}
+          </span>
+        ) : (
+          "—"
+        );
+      case "createdByName":
+        return <bdi dir="ltr" className="font-mono font-semibold" title={row.createdByName || ""}>{columnValue(row, key)}</bdi>;
+      case "branchName":
+        return data?.viewerLevel === "global" && row.branchCode ? (
+          <BranchCodeCard
+            code={row.branchCode}
+            rows={[
+              [columnLabel(s, "countryName"), row.countryName],
+              [columnLabel(s, "countryBranchName"), row.countryBranchName],
+              [columnLabel(s, "branchName"), row.cityBranchName || row.branchName],
+              [columnLabel(s, "currency"), row.currency]
+            ]}
+          />
+        ) : (
+          columnValue(row, key)
+        );
+      case "description":
+        return (
+          <span className="line-clamp-2 min-w-[180px] max-w-[260px] whitespace-normal" title={columnValue(row, key)}>
+            {columnValue(row, key)}
+          </span>
+        );
+      case "usdRate":
+        return <bdi dir="ltr">{columnValue(row, key)}</bdi>;
       case "accountCode":
         return (
           <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
@@ -413,6 +521,13 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
     }
   }
 
+  const [printOnOpen, setPrintOnOpen] = useState(false);
+  const canEditRow = (row: JournalRegisterRow) => Boolean(data?.canEdit && row.sourceTable === "roznamcha" && row.status !== "cancelled");
+  // the Cash Entry screen opens the entry, or sends a module posting on to its own form
+  function editRow(row: JournalRegisterRow) {
+    router.push(`/dashboard/roznamcha/cash-entry?id=${encodeURIComponent(row.entryId)}`);
+  }
+
   function viewOriginal(row: JournalRegisterRow) {
     // No single-batch/entry detail route exists for ledger_posting_batches anywhere in this
     // app (confirmed by codebase search) — the closest real existing view is the account's own
@@ -426,7 +541,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
   }
 
   function buildPrintInput(rows: JournalRegisterRow[], autoPrint: boolean): UniversalPrintInput {
-    const visible = config.columns.filter((c) => c.visible);
+    const visible = visibleColumns;
     return {
       title: s.t("title", "Journal Reporting"),
       subtitle: s.t("register_title", "Journal Register"),
@@ -449,7 +564,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       columns: visible.map((c) => ({
         key: c.key,
         label: columnLabel(s, c.key),
-        format: c.key === "debit" || c.key === "credit" || c.key === "finalBalance" || c.key === "usdRate" ? ("currency" as const) : c.key === "date" ? ("date" as const) : ("text" as const)
+        format: c.key === "debit" || c.key === "credit" || c.key === "finalBalance" || c.key === "creditUsd" || c.key === "debitUsd" ? ("currency" as const) : c.key === "date" ? ("date" as const) : ("text" as const)
       })),
       rows: rows.map((r) => Object.fromEntries(visible.map((c) => [c.key, columnValue(r, c.key)]))),
       totals: data ? { debit: numberFmt(data.totals.debit), credit: numberFmt(data.totals.credit), balance: numberFmt(data.totals.balance) } : undefined,
@@ -476,7 +591,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
   const handleExcel = () =>
     withBusy("excel", async () => {
       const rows = await fetchAllRows();
-      const visible = config.columns.filter((c) => c.visible);
+      const visible = visibleColumns;
       const header = visible.map((c) => columnLabel(s, c.key));
       const body = rows.map((r) => visible.map((c) => columnValue(r, c.key)));
       const csv = [header, ...body]
@@ -821,13 +936,13 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                   style={{ width: c.width }}
                   className={cn(
                     "px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px]",
-                    ["debit", "credit", "finalBalance", "usdRate"].includes(c.key) ? "text-right" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : s.textStart
+                    NUMERIC_COLUMNS.includes(c.key) ? "text-right" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : s.textStart
                   )}
                 >
                   {columnLabel(s, c.key)}
                 </Th>
               ))}
-              <Th className={`px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 text-center uppercase tracking-wider text-[11px]`}>{s.t("view_original", "Actions")}</Th>
+              <Th className={`px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 text-center uppercase tracking-wider text-[11px]`}>{s.tGlobal("common.actions", "Actions")}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -850,32 +965,23 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                       style={{ width: c.width }}
                       className={cn(
                         "px-2.5 py-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap",
-                        ["debit", "credit", "finalBalance", "usdRate"].includes(c.key) ? "text-right font-mono" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : "text-left"
+                        NUMERIC_COLUMNS.includes(c.key) ? "text-right font-mono" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : "text-left"
                       )}
                     >
                       {renderCell(row, c.key)}
                     </td>
                   ))}
                   <td className="px-2.5 py-1.5 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDetailRow(row)}
-                        className="text-[11px] text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800 whitespace-nowrap"
-                        title={s.t("view_details", "View Details")}
-                      >
-                        <Eye className="h-3 w-3" />
-                        <span>{s.t("view_action", "View")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => viewOriginal(row)}
-                        className="text-[11px] text-slate-500 hover:text-blue-600 p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded"
-                        title={s.t("open_source", "Open Source")}
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                      </button>
-                    </div>
+                    <RowActionMenu
+                      label={s.tGlobal("common.actions", "Actions")}
+                      dir={s.dir}
+                      actions={[
+                        { key: "view", label: s.tGlobal("common.view", "View"), icon: <Eye className="h-3.5 w-3.5 text-blue-600" />, onSelect: () => { setPrintOnOpen(false); setSelectedDetailRow(row); } },
+                        ...(canEditRow(row) ? [{ key: "edit", label: s.tGlobal("common.edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5 text-amber-600" />, onSelect: () => editRow(row) }] : []),
+                        { key: "print", label: s.tGlobal("common.print", "Print"), icon: <Printer className="h-3.5 w-3.5 text-slate-600" />, onSelect: () => { setPrintOnOpen(true); setSelectedDetailRow(row); } },
+                        { key: "source", label: s.t("open_source", "Open Source"), icon: <ExternalLink className="h-3.5 w-3.5 text-slate-500" />, onSelect: () => viewOriginal(row) }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))
@@ -889,7 +995,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                     key={c.key}
                     className={cn(
                       "px-2.5 py-2 text-slate-800 dark:text-slate-100",
-                      ["debit", "credit", "finalBalance"].includes(c.key) ? "text-right font-mono" : idx === 0 ? "text-left" : "text-center"
+                      NUMERIC_COLUMNS.includes(c.key) ? "text-right font-mono" : idx === 0 ? "text-left" : "text-center"
                     )}
                   >
                     {idx === 0 ? (
@@ -904,6 +1010,10 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                       <span className="text-emerald-600 dark:text-emerald-400 font-mono font-bold">
                         {numberFmt(data.totals.credit)}
                       </span>
+                    ) : c.key === "creditUsd" ? (
+                      <span className="font-mono font-bold">{numberFmt(data.totals.creditUsd ?? 0)}</span>
+                    ) : c.key === "debitUsd" ? (
+                      <span className="font-mono font-bold">{numberFmt(data.totals.debitUsd ?? 0)}</span>
                     ) : c.key === "finalBalance" ? (
                       <span className="text-blue-600 dark:text-blue-400 font-mono font-black">
                         {numberFmt(data.totals.balance)}
@@ -1018,6 +1128,8 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
             entryNo: selectedDetailRow.referenceNo || selectedDetailRow.voucherNo || selectedDetailRow.journalNo || selectedDetailRow.entryId.slice(0, 8)
           }}
           onClose={() => setSelectedDetailRow(null)}
+          autoPrint={printOnOpen}
+          onEdit={canEditRow(selectedDetailRow) ? () => editRow(selectedDetailRow) : undefined}
         />
       )}
     </div>

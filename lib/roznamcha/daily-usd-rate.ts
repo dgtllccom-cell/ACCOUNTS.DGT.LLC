@@ -28,3 +28,5 @@ export async function applyDailyUsdRates<T extends Record<string, any>>(entries:
   const byId = new Map(rated.map((l) => [String(l.id), l]));
   return entries.map((e) => ({ ...e, roznamcha_lines: (e.roznamcha_lines || []).map((l: any) => byId.get(String(l.id)) ?? l) }));
 }
+
+export { canViewUsd } from "@/lib/roznamcha/can-view-usd";
