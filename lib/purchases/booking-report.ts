@@ -95,6 +95,8 @@ export interface BookingReportData {
   };
   loading: { fromCountry: string; fromPort: string; date: string; shippingLine: string; vesselName: string; voyageNo: string };
   receiving: { toCountry: string; toPort: string; date: string; finalDestination: string; shippingLine: string };
+  /** the country crossed between loading and receiving; null when the bill has no transit */
+  transit?: { country: string; port: string; date: string } | null;
   remarks: Record<BookingReportRemarkKind, string>;
   /** posted / transferred: amounts, accounts and remarks are read-only (see bookingRemarksEditable) */
   locked: boolean;
@@ -366,6 +368,9 @@ export function buildPurchaseBookingReport(
       vesselName: first(form.vesselName, form.airlineName),
       voyageNo: first(form.voyageNo, form.voyageNumber, form.flightNo),
     },
+    transit: form.hasTransit === "yes"
+      ? { country: first(form.transitCountry), port: first(form.transitPort), date: first(form.transitDate) }
+      : null,
     receiving: {
       toCountry: first(form.receivedCountry, form.receivingCountry),
       toPort: first(form.receivedPort, form.receivingPort, form.receivedPortName, form.receivedBorder),
