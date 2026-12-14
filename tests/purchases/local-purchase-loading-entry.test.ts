@@ -58,11 +58,13 @@ describe("Local Purchase destination re-validation (server side)", () => {
   });
 
   it("refuses an incomplete destination with a readable message and the per-field errors", () => {
-    const r = checkLocalPurchaseDestination({ kind: "warehouse", warehouse: { name: "WH" } }, { truckNo: "TRK-A" });
+    // the warehouse mobile is optional at purchase loading; a warehouse with a name only is accepted
+    expect(checkLocalPurchaseDestination({ kind: "warehouse", warehouse: { name: "WH" } }, { truckNo: "TRK-A" }).ok).toBe(true);
+    const r = checkLocalPurchaseDestination({ kind: "warehouse", warehouse: {} }, { truckNo: "TRK-A" });
     expect(r.ok).toBe(false);
     expect(r.destination).toBeNull();
-    expect(r.errors).toHaveProperty(["warehouse.mobile"]);
-    expect(r.message).toBe("Loading destination is incomplete or invalid: warehouse mobile is required.");
+    expect(r.errors).toHaveProperty(["warehouse.name"]);
+    expect(r.message).toBe("Loading destination is incomplete or invalid: warehouse name is required.");
 
     // Purchase loading: export details are optional (completed at the Sale); a missing mode is still refused.
     const sea = checkLocalPurchaseDestination({ kind: "export", export: { mode: "sea", fields: { sealNo: "S1" } } }, { truckNo: "TRK-A" });

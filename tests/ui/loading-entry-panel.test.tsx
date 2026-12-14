@@ -557,3 +557,16 @@ describe("Three-screen loading wiring & multi-language truck board integration",
     expect(parsedSalesContainer.destination).toEqual(dest);
   });
 });
+
+describe("purchase loading (export details optional) — truck and warehouse mobile optional", () => {
+  it("records with no truck, and a warehouse needs only the warehouse picked", async () => {
+    const { validateLoadingEntry, blankEntryValues } = await import("@/lib/loading/entry-model");
+    const base = { ...blankEntryValues("2026-12-14"), quantity: "10", destinationKind: "warehouse" as const, warehouseId: "w1", warehouseName: "Kabul Main" };
+    const strict = validateLoadingEntry(base, { remaining: 100 });
+    expect(strict.errors.truckNo).toBeTruthy();
+    expect(strict.errors["warehouse.mobile"]).toBeTruthy();
+    const relaxed = validateLoadingEntry(base, { remaining: 100, exportOptional: true, truckOptional: true, warehouseMobileOptional: true });
+    expect(relaxed.errors.truckNo).toBeUndefined();
+    expect(relaxed.errors["warehouse.mobile"]).toBeUndefined();
+  });
+});

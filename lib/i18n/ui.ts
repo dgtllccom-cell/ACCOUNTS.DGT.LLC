@@ -15371,6 +15371,17 @@ export type UiKey =
   | "lent.title"
   | "lent.remaining"
   | "lent.sec_truck"
+  | "lent.no_truck"
+  | "lent.wh_location"
+  | "lent.wh_account_no"
+  | "lent.wh_transfer_to"
+  | "lent.dest_export_sub_optional"
+  | "lent.dest_warehouse_sub_account"
+  | "lent.truck_optional_note"
+  | "lent.optional_tag"
+  | "lent.sec_dest_title"
+  | "lent.sec_load_title"
+  | "lent.sec_truck_title"
   | "lent.sec_load"
   | "lent.sec_dest"
   | "lent.f_truck_no"
@@ -45352,6 +45363,17 @@ const en: Dict = {
   "lent.title": "New Loading Entry",
   "lent.remaining": "remaining",
   "lent.sec_truck": "1 · Truck",
+  "lent.no_truck": "No truck",
+  "lent.wh_location": "Location",
+  "lent.wh_account_no": "Warehouse account no.",
+  "lent.wh_transfer_to": "Transfer to warehouse (account)",
+  "lent.dest_export_sub_optional": "Details optional",
+  "lent.dest_warehouse_sub_account": "Transfer to warehouse account",
+  "lent.truck_optional_note": "Add a truck only if the goods are loaded on one — leave it empty otherwise.",
+  "lent.optional_tag": "optional",
+  "lent.sec_dest_title": "Where will it go?",
+  "lent.sec_load_title": "Load",
+  "lent.sec_truck_title": "Truck",
   "lent.sec_load": "2 · Load",
   "lent.sec_dest": "3 · Where will it go?",
   "lent.f_truck_no": "Truck number",
@@ -75275,6 +75297,17 @@ const ur: Dict = {
   "lent.title": "نئی لوڈنگ اندراج",
   "lent.remaining": "باقی",
   "lent.sec_truck": "1 · ٹرک",
+  "lent.no_truck": "ٹرک نہیں",
+  "lent.wh_location": "مقام",
+  "lent.wh_account_no": "ویئر ہاؤس اکاؤنٹ نمبر",
+  "lent.wh_transfer_to": "ویئر ہاؤس (اکاؤنٹ) میں ٹرانسفر",
+  "lent.dest_export_sub_optional": "تفصیلات اختیاری",
+  "lent.dest_warehouse_sub_account": "ویئر ہاؤس اکاؤنٹ میں ٹرانسفر",
+  "lent.truck_optional_note": "ٹرک صرف تب درج کریں جب مال ٹرک پر لوڈ ہو، ورنہ خالی چھوڑ دیں۔",
+  "lent.optional_tag": "اختیاری",
+  "lent.sec_dest_title": "مال کہاں جائے گا؟",
+  "lent.sec_load_title": "لوڈ",
+  "lent.sec_truck_title": "ٹرک",
   "lent.sec_load": "2 · لوڈنگ",
   "lent.sec_dest": "3 · یہ کہاں جائے گا؟",
   "lent.f_truck_no": "ٹرک نمبر",
@@ -105200,6 +105233,17 @@ const ar: Dict = {
   "lent.title": "إدخال تحميل جديد",
   "lent.remaining": "المتبقي",
   "lent.sec_truck": "1 · الشاحنة",
+  "lent.no_truck": "بدون شاحنة",
+  "lent.wh_location": "الموقع",
+  "lent.wh_account_no": "رقم حساب المستودع",
+  "lent.wh_transfer_to": "التحويل إلى المستودع (الحساب)",
+  "lent.dest_export_sub_optional": "التفاصيل اختيارية",
+  "lent.dest_warehouse_sub_account": "تحويل إلى حساب المستودع",
+  "lent.truck_optional_note": "أضف شاحنة فقط إذا حُمّلت البضاعة عليها، وإلا اتركها فارغة.",
+  "lent.optional_tag": "اختياري",
+  "lent.sec_dest_title": "إلى أين ستذهب؟",
+  "lent.sec_load_title": "التحميل",
+  "lent.sec_truck_title": "الشاحنة",
   "lent.sec_load": "2 · التحميل",
   "lent.sec_dest": "3 · إلى أين ستذهب؟",
   "lent.f_truck_no": "رقم الشاحنة",
@@ -135124,6 +135168,17 @@ const fa: Dict = {
   "lent.title": "ثبت بارگیری جدید",
   "lent.remaining": "باقی‌مانده",
   "lent.sec_truck": "1 · کامیون",
+  "lent.no_truck": "بدون کامیون",
+  "lent.wh_location": "مکان",
+  "lent.wh_account_no": "شماره حساب انبار",
+  "lent.wh_transfer_to": "انتقال به انبار (حساب)",
+  "lent.dest_export_sub_optional": "جزئیات اختیاری",
+  "lent.dest_warehouse_sub_account": "انتقال به حساب انبار",
+  "lent.truck_optional_note": "کامیون را فقط وقتی وارد کنید که کالا روی آن بار شده است؛ در غیر این صورت خالی بگذارید.",
+  "lent.optional_tag": "اختیاری",
+  "lent.sec_dest_title": "به کجا می‌رود؟",
+  "lent.sec_load_title": "بارگیری",
+  "lent.sec_truck_title": "کامیون",
   "lent.sec_load": "2 · بارگیری",
   "lent.sec_dest": "3 · به کجا می‌رود؟",
   "lent.f_truck_no": "شماره کامیون",
@@ -165055,6 +165110,17 @@ const ps: Dict = {
   "lent.title": "د نوې بارولو ننوتنه",
   "lent.remaining": "پاتې",
   "lent.sec_truck": "1 · ټراک",
+  "lent.no_truck": "ټراک نشته",
+  "lent.wh_location": "ځای",
+  "lent.wh_account_no": "د ګدام حساب شمېره",
+  "lent.wh_transfer_to": "ګدام (حساب) ته لېږد",
+  "lent.dest_export_sub_optional": "جزئیات اختیاري",
+  "lent.dest_warehouse_sub_account": "د ګدام حساب ته لېږد",
+  "lent.truck_optional_note": "ټراک یوازې هغه وخت ولیکئ چې مال پرې بار وي، که نه نو خالي یې پرېږدئ.",
+  "lent.optional_tag": "اختیاري",
+  "lent.sec_dest_title": "چېرته به ځي؟",
+  "lent.sec_load_title": "بار",
+  "lent.sec_truck_title": "ټراک",
   "lent.sec_load": "2 · بارول",
   "lent.sec_dest": "3 · چیرته ځي؟",
   "lent.f_truck_no": "د ټراک شمېره",

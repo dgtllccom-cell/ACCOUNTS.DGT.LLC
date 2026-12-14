@@ -82,7 +82,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const raw = reportPayload.destination;
         const dest = parseDestination(raw);
         if (dest) {
-          const check = validateDestination(dest, { truckNo: String(existing.vehicle_no || reportPayload.truckNo || ""), exportOptional: true });
+          const check = validateDestination(dest, { truckNo: String(existing.vehicle_no || reportPayload.truckNo || ""), exportOptional: true, warehouseMobileOptional: true });
           if (!check.ok) {
             throw new ApiClientError(`Invalid loading destination details (${Object.keys(check.errors).join(", ")}).`, {
               status: 400, code: "INVALID_DESTINATION", details: { errors: check.errors }

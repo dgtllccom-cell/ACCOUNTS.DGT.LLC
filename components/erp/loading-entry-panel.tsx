@@ -76,6 +76,23 @@ const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(
 
 const cardCls = "rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800/60";
 const captionCls = "mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400";
+const SECTION_TONES = {
+  blue: "bg-blue-600 text-white",
+  amber: "bg-amber-500 text-white",
+  emerald: "bg-emerald-600 text-white",
+  slate: "bg-slate-500 text-white",
+} as const;
+
+/** Numbered section heading: a coloured badge, the title and an optional "(optional)" tag. */
+function SectionTitle({ n, title, tone, optional }: { n?: string; title: string; tone: keyof typeof SECTION_TONES; optional?: string }) {
+  return (
+    <h3 className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2 text-xs font-black uppercase tracking-wide text-slate-800 dark:border-slate-700 dark:text-slate-100">
+      {n && <span aria-hidden="true" className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-black", SECTION_TONES[tone])}>{n}</span>}
+      <span>{title}</span>
+      {optional && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold normal-case tracking-normal text-slate-500 dark:bg-slate-700 dark:text-slate-300">{optional}</span>}
+    </h3>
+  );
+}
 const labelCls = "mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300";
 const fieldCls = "h-9 rounded-lg text-xs";
 const selectCls = "h-9 w-full rounded-lg border border-input/90 bg-card/80 px-2 text-xs shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-slate-800";
@@ -199,7 +216,12 @@ function PanelBody(props: LoadingEntryPanelProps) {
     };
   }, []);
 
-  const validation = useMemo(() => validateLoadingEntry(values, { remaining: maxQty, exportOptional: props.exportDetailsOptional }), [values, maxQty, props.exportDetailsOptional]);
+  // Purchase loading (the callers that make export details optional): the truck is the user's choice and a warehouse
+  // destination needs only the warehouse itself (its account / code) — no mobile to type.
+  const purchaseLoading = Boolean(props.exportDetailsOptional);
+  const validation = useMemo(() => validateLoadingEntry(values, {
+    remaining: maxQty, exportOptional: purchaseLoading, truckOptional: purchaseLoading, warehouseMobileOptional: purchaseLoading,
+  }), [values, maxQty, purchaseLoading]);
   const errorOf = (key: string, live = false): string | undefined => {
     const k = validation.errors[key];
     if (!k || !(showErrors || live)) return undefined;
@@ -258,9 +280,11 @@ function PanelBody(props: LoadingEntryPanelProps) {
     }
   };
 
-  const board = useMemo(() => truckBoard(entries), [entries]);
+  // Entries recorded without a truck (purchase loading straight to a warehouse / export list) are not a truck on the board.
+  const board = useMemo(() => truckBoard(entries).filter((c) => c.truckNo && c.truckNo !== "—" && c.truckNo !== "-"), [entries]);
   const newestFirst = useMemo(() => sortNewestFirst(entries), [entries]);
   const shownError = serverError || props.error || null;
+  const pickedWarehouse = values.warehouseOther ? undefined : warehouses.find((w) => w.id === values.warehouseId);
   const whSelectValue = values.warehouseOther ? OTHER : warehouses.some((w) => w.id === values.warehouseId) ? values.warehouseId : "";
   const exportSpecs = EXPORT_MODE_FIELDS[values.exportMode];
   const title = props.titleText || s.t("title", "New Loading Entry");
@@ -345,7 +369,12 @@ function PanelBody(props: LoadingEntryPanelProps) {
           <form onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate className="space-y-3 p-4 lg:h-full lg:overflow-y-auto">
             {/* 1 · Truck */}
             <section className={cardCls}>
-              <h3 className={captionCls}>{s.t("sec_truck", "1 · Truck")}</h3>
+              <SectionTitle n="1" tone="blue" title={s.t("sec_truck_title", "Truck")} optional={purchaseLoading ? s.t("optional_tag", "optional") : undefined} />
+              {purchaseLoading && (
+                <p data-testid="lent-truck-optional-note" className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  {s.t("truck_optional_note", "Add a truck only if the goods are loaded on one — leave it empty otherwise.")}
+                </p>
+              )}
               {trucks.length > 0 && (
                 <Field htmlFor={id("pick")} label={s.t("pick_truck", "Registered truck")} className="mb-3">
                   <select id={id("pick")} data-testid="lent-pick-truck" className={selectCls} value={values.truckId ?? ""} onChange={(e) => pickTruck(e.target.value)}>
@@ -355,7 +384,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
                 </Field>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field htmlFor={id("truckNo")} label={s.t("f_truck_no", "Truck number")} required error={errorOf("truckNo")} errorId="lent-err-truckNo">
+                <Field htmlFor={id("truckNo")} label={s.t("f_truck_no", "Truck number")} required={!purchaseLoading} error={errorOf("truckNo")} errorId="lent-err-truckNo">
                   <Input id={id("truckNo")} ref={truckRef} data-testid="lent-truck-no" dir="ltr" className={fieldCls} aria-invalid={invalid("truckNo")}
                     placeholder={s.t("ph_truck_no", "e.g. DXB 12345")} value={values.truckNo}
                     onChange={(e) => setValues((v) => ({ ...v, truckNo: e.target.value, truckId: undefined }))} />
@@ -377,7 +406,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
 
             {/* 2 · Load */}
             <section className={cardCls}>
-              <h3 className={captionCls}>{s.t("sec_load", "2 · Load")}</h3>
+              <SectionTitle n="2" tone="amber" title={s.t("sec_load_title", "Load")} />
               <div className="grid gap-3 sm:grid-cols-2">
                 {goodsOptions && goodsOptions.length > 0 && (
                   <Field htmlFor={id("goods")} label={s.t("f_goods", "Goods")} className="sm:col-span-2">
@@ -409,7 +438,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
 
             {/* 3 · Where will it go? */}
             <section className={cardCls}>
-              <h3 className={captionCls}>{s.t("sec_dest", "3 · Where will it go?")}</h3>
+              <SectionTitle n="3" tone="emerald" title={s.t("sec_dest_title", "Where will it go?")} />
               <div className="grid grid-cols-3 gap-2">
                 {DEST_CARDS.map(({ kind, Icon, title: [tk, tf], sub: [sk, sf], testId }) => {
                   const active = values.destinationKind === kind;
@@ -427,7 +456,9 @@ function PanelBody(props: LoadingEntryPanelProps) {
                     >
                       <Icon aria-hidden="true" className={cn("h-5 w-5", active ? "text-blue-600" : "text-slate-500")} />
                       <span className="text-xs font-bold">{s.t(tk, tf)}</span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400">{s.t(sk, sf)}</span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {purchaseLoading && kind === "warehouse" ? s.t("dest_warehouse_sub_account", "Transfer to warehouse account") : purchaseLoading && kind === "export" ? s.t("dest_export_sub_optional", "Details optional") : s.t(sk, sf)}
+                      </span>
                     </button>
                   );
                 })}
@@ -435,19 +466,35 @@ function PanelBody(props: LoadingEntryPanelProps) {
 
               {values.destinationKind === "warehouse" && (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2" data-testid="lent-dest-warehouse-fields">
-                  <Field htmlFor={id("wh")} label={s.t("wh_name", "Warehouse name")} required
+                  <Field htmlFor={id("wh")} label={purchaseLoading ? s.t("wh_transfer_to", "Transfer to warehouse (account)") : s.t("wh_name", "Warehouse name")} required
+                    className={purchaseLoading ? "sm:col-span-2" : undefined}
                     error={values.warehouseOther ? undefined : errorOf("warehouse.name")} errorId="lent-err-warehouse-name">
                     <select id={id("wh")} data-testid="lent-wh-select" className={selectCls} value={whSelectValue}
                       aria-invalid={values.warehouseOther ? undefined : invalid("warehouse.name")} onChange={(e) => pickWarehouse(e.target.value)}>
                       <option value="">{s.t("wh_pick", "Select warehouse")}</option>
-                      {warehouses.map((w) => <option key={w.id} value={w.id}>{w.warehouse_name}</option>)}
+                      {warehouses.map((w) => <option key={w.id} value={w.id}>{w.warehouse_code ? `${w.warehouse_code} · ` : ""}{w.warehouse_name}</option>)}
                       <option value={OTHER}>{s.t("wh_other", "Other")}</option>
                     </select>
                   </Field>
+                  {purchaseLoading ? (
+                    pickedWarehouse && (
+                      <div data-testid="lent-wh-account" className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] dark:border-emerald-900 dark:bg-emerald-950/40 sm:col-span-2">
+                        <span className="text-slate-500">{s.t("wh_account_no", "Warehouse account no.")}</span>
+                        <bdi className="text-end font-mono font-bold">{pickedWarehouse.warehouse_code || "—"}</bdi>
+                        <span className="text-slate-500">{s.t("wh_name", "Warehouse name")}</span>
+                        <span className="text-end font-bold">{pickedWarehouse.warehouse_name}</span>
+                        {(pickedWarehouse.city_name || pickedWarehouse.country_name) && (<>
+                          <span className="text-slate-500">{s.t("wh_location", "Location")}</span>
+                          <span className="text-end font-semibold">{[pickedWarehouse.city_name, pickedWarehouse.country_name].filter(Boolean).join(", ")}</span>
+                        </>)}
+                      </div>
+                    )
+                  ) : (
                   <Field htmlFor={id("whMobile")} label={s.t("wh_mobile", "Warehouse mobile")} required error={errorOf("warehouse.mobile")} errorId="lent-err-warehouse-mobile">
                     <Input id={id("whMobile")} data-testid="lent-wh-mobile" dir="ltr" inputMode="tel" className={fieldCls} aria-invalid={invalid("warehouse.mobile")}
                       placeholder={s.t("ph_mobile", "+ country code and number")} value={values.warehouseMobile} onChange={(e) => set("warehouseMobile", e.target.value)} />
                   </Field>
+                  )}
                   {values.warehouseOther && (
                     <Field htmlFor={id("whOther")} label={s.t("wh_name", "Warehouse name")} required className="sm:col-span-2"
                       error={errorOf("warehouse.name")} errorId="lent-err-warehouse-name">
@@ -530,7 +577,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
 
             {/* Remarks */}
             <section className={cardCls}>
-              <h3 className={captionCls}>{s.tGlobal("common.remarks", "Remarks")}</h3>
+              <SectionTitle tone="slate" title={s.tGlobal("common.remarks", "Remarks")} />
               <Input data-testid="lent-remarks" aria-label={s.tGlobal("common.remarks", "Remarks")} className={fieldCls} placeholder={s.t("ph_optional", "Optional")}
                 value={values.remarks} onChange={(e) => set("remarks", e.target.value)} />
             </section>
@@ -594,7 +641,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <p className="flex flex-wrap items-baseline gap-x-1.5 text-[11px]">
-                            <span className="font-mono font-bold">{fromNo}</span>
+                            <span className="font-mono font-bold">{fromNo && fromNo !== "—" && fromNo !== "-" ? fromNo : s.t("no_truck", "No truck")}</span>
                             {e.truckName ? <span className="text-slate-500">{e.truckName}</span> : null}
                             <span className="text-slate-400">· {e.loadingDate}</span>
                           </p>
