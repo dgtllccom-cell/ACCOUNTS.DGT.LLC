@@ -44,7 +44,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const existing = await withLocalPg(async (sql) => {
       const rows = await sql`
         select id, country_id, country_branch_id, city_branch_id, status,
-               roznamcha_entry_id, journal_entry_id, journal_serial_no
+               roznamcha_entry_id, journal_entry_id, journal_serial_no,
+               purchase_account_no, sales_account_no, broker_account_no
         from public.local_purchases
         where id = ${id}::uuid and deleted_at is null
         limit 1
@@ -78,8 +79,30 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     });
     await assertBusinessCityBranch(cityBranchId ?? null);
 
+    // The legacy cascade updates voucher amounts/labels, but never reclassifies
+    // ledger accounts. Do not report a successful edit that leaves two different
+    // sets of accounts on the bill and its original posting.
+    const accountRef = (value: unknown) => String(value ?? "").trim();
+    const changesAccount =
+      accountRef(payload.purchaseAccountNo) !== accountRef(existing.purchase_account_no) ||
+      accountRef(payload.salesAccountNo) !== accountRef(existing.sales_account_no) ||
+      accountRef(payload.brokerAccountNo) !== accountRef(existing.broker_account_no);
+    const lockedAccounts =
+      String(existing.status || "").toLowerCase() === "posted" ||
+      Boolean(existing.roznamcha_entry_id || existing.journal_entry_id);
+    const accountCorrectionRequired = () => new ApiClientError(
+      "Accounts on a posted or linked purchase require an accounting correction; they cannot be changed here.",
+      { status: 409, code: "LOCAL_PURCHASE_ACCOUNT_CORRECTION_REQUIRED" }
+    );
+    if (changesAccount && lockedAccounts) throw accountCorrectionRequired();
+
     const updatedViaPg = await withLocalPg(async (sql) => {
       const statusFilter = canEditPosted ? sql`` : sql`and status = 'draft'`;
+      // Recheck on the write, not only on the preceding read: a simultaneous
+      // posting must not let a previously unlinked account change slip through.
+      const accountFilter = changesAccount
+        ? sql`and status = ${existing.status} and roznamcha_entry_id is null and journal_entry_id is null`
+        : sql``;
       const rows = await sql`
         update public.local_purchases set
           country_branch_id = ${countryBranchId}, city_branch_id = ${cityBranchId || null},
@@ -109,7 +132,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
           loading_details = ${sql.json(payload.loadingDetails as any)},
           loading_date = ${payload.loadingDate || null}, remarks = ${payload.remarks || null},
           updated_at = now()
-        where id = ${id}::uuid and deleted_at is null ${statusFilter}
+        where id = ${id}::uuid and deleted_at is null ${statusFilter} ${accountFilter}
         returning *
       `;
       return rows[0] ?? null;
@@ -150,8 +173,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         query = query.eq("status", "draft");
       }
 
-      const { data, error } = await query.select().single();
+      if (changesAccount) {
+        query = query.eq("status", existing.status).is("roznamcha_entry_id", null).is("journal_entry_id", null);
+      }
+      const selection = query.select();
+      const { data, error } = await (changesAccount ? selection.maybeSingle() : selection.single());
       if (error) throw error;
+      if (!data && changesAccount) throw accountCorrectionRequired();
       updated = data;
     }
 
