@@ -9,7 +9,7 @@ import { assertBusinessCityBranch } from "@/lib/api/branch-scope-guard";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/api/supabase";
 import { withLocalPg } from "@/lib/db/local-postgres";
-import { z } from "zod";
+import { localPurchaseUpdateSchema } from "@/lib/purchases/local-purchase-update-schema";
 
 /**
  * Full-field update for a DRAFT local purchase, by its real id. The base
@@ -19,64 +19,6 @@ import { z } from "zod";
  * always POSTed a brand-new record and left the original draft orphaned.
  * This mirrors the POST route's column list so create and edit stay in sync.
  */
-const localPurchaseUpdateSchema = z.object({
-  countryBranchId: z.string().uuid().optional(),
-  cityBranchId: z.string().uuid().nullable().optional(),
-  goodsId: z.string().uuid().nullable().optional(),
-  purchaseAccountNo: z.string().trim().min(1, "A debit purchase ledger is required."),
-  salesAccountNo: z.string().nullable().optional(),
-  brokerAccountNo: z.string().nullable().optional(),
-  contractNo: z.string().nullable().optional(),
-  brand: z.string().nullable().optional(),
-  size: z.string().nullable().optional(),
-  chassisCode: z.string().nullable().optional(),
-  lotNo: z.string().nullable().optional(),
-  // Empty only while a Step 1 draft has no goods line yet; accept refuses a bill without goods.
-  goodsName: z.string().trim().max(2000).default(""),
-  supplierName: z.string().nullable().optional(),
-  paymentMode: z.string().default("Cash"),
-  shippingMode: z.string().default("Local Market"),
-  originCountryId: z.string().uuid().nullable().optional(),
-  originCountryName: z.string().default("Local"),
-  advancePercentage: z.coerce.number().default(0),
-  advanceAmount: z.coerce.number().default(0),
-  remainingBalance: z.coerce.number().default(0),
-  warehouseName: z.string().nullable().optional(),
-  warehouseId: z.string().uuid().nullable().optional(),
-  supplierPersonId: z.string().uuid().nullable().optional(),
-  warehousePlotNo: z.string().nullable().optional(),
-  transferDate: z.string().nullable().optional(),
-  truckNo: z.string().nullable().optional(),
-  driverName: z.string().nullable().optional(),
-  quantityName: z.string().default("Bags"),
-  quantityKgs: z.coerce.number().min(0),
-  totalGrossWeight: z.coerce.number().min(0),
-  emptyKgs: z.coerce.number().min(0),
-  netWeight: z.coerce.number().min(0),
-  divideKgs: z.coerce.number().min(0),
-  numbers: z.coerce.number().min(0),
-  rateType: z.string().default("per_kg"),
-  purchaseRate: z.coerce.number().min(0),
-  purchaseCurrency: z.string().default("USD"),
-  exchangeRate: z.coerce.number().min(0),
-  localCurrency: z.string().default("PKR"),
-  purchaseCost: z.coerce.number().min(0),
-  applyTax: z.string().default("No"),
-  taxType: z.string().default("VAT"),
-  taxPercentage: z.coerce.number().default(0),
-  taxAmount: z.coerce.number().default(0),
-  finalCost: z.coerce.number().min(0),
-  lineItems: z.array(z.record(z.string(), z.any())).max(200).default([]),
-  extraCharges: z.array(z.record(z.string(), z.any())).max(100).default([]),
-  loadingDetails: z.record(z.string(), z.any()).default({}),
-  loadingDate: z.string().nullable().optional(),
-  remarks: z.string().nullable().optional(),
-  fromTransferRegister: z.boolean().optional(),
-}).refine(
-  (value) => Boolean(value.salesAccountNo?.trim() || value.brokerAccountNo?.trim()),
-  { path: ["salesAccountNo"], message: "A credit sales/payable ledger is required." },
-);
-
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
@@ -110,6 +52,11 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       return rows[0] ?? null;
     });
     if (!existing) throw new ApiClientError("Local purchase record not found", { status: 404, code: "NOT_FOUND" });
+
+    // A posted bill has ledger balances and stock behind it: only /correction may change it.
+    if ((existing as any).roznamcha_entry_id) {
+      throw new ApiClientError("This bill is posted. Open it from Local Purchase and use Edit Bill, then Transfer & Post.", { status: 409, code: "LP_POSTED_USE_CORRECTION" });
+    }
 
     const isDraft = String((existing as any).status || "").toLowerCase() === "draft";
     if ((!isDraft || payload.fromTransferRegister) && !canEditPosted) {
@@ -223,72 +170,6 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       console.warn("[LocalPurchase PATCH] Audit log notice:", auditErr);
     }
 
-    // Cascade updates to downstream Roznamcha and Journal records if this purchase was already transferred/posted
-    const rozEntryId = (existing as any).roznamcha_entry_id || (updated as any).roznamcha_entry_id;
-    if (rozEntryId) {
-      try {
-        const finalCost = Number(payload.finalCost || 0);
-        const exchangeRate = Number(payload.exchangeRate || 1);
-        const baseAmount = finalCost * exchangeRate;
-        const rozDesc = `Local Purchase: ${payload.goodsName} - ${payload.supplierName || "Local Vendor"} | ${payload.localCurrency} ${finalCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} [${payload.paymentMode || "Cash"}]`;
-
-        await withLocalPg(async (sql) => {
-          await sql`
-            update public.roznamcha_entries
-            set base_currency_amount = ${baseAmount},
-                narration = ${rozDesc},
-                updated_at = now()
-            where id = ${rozEntryId}::uuid
-          `;
-          await sql`
-            update public.roznamcha_lines
-            set debit = ${finalCost},
-                description = ${`DR: Local Purchase - ${payload.goodsName}`}
-            where roznamcha_entry_id = ${rozEntryId}::uuid and debit > 0
-          `;
-          await sql`
-            update public.roznamcha_lines
-            set credit = ${finalCost},
-                description = ${`CR: Payable - ${payload.supplierName || "Local Vendor"}`}
-            where roznamcha_entry_id = ${rozEntryId}::uuid and credit > 0
-          `;
-        });
-      } catch (rozSyncErr) {
-        console.warn("[LocalPurchase PATCH] Roznamcha cascade sync warning:", rozSyncErr);
-      }
-    }
-
-    const jEntryId = (existing as any).journal_entry_id || (updated as any).journal_entry_id;
-    if (jEntryId) {
-      try {
-        const finalCost = Number(payload.finalCost || 0);
-        const jMemo = `Local Purchase - ${payload.supplierName || "Local Vendor"} (${payload.goodsName}) [${payload.paymentMode || "Cash"}]`;
-
-        await withLocalPg(async (sql) => {
-          await sql`
-            update public.journal_entries
-            set memo = ${jMemo},
-                updated_at = now()
-            where id = ${jEntryId}::uuid
-          `;
-          await sql`
-            update public.journal_lines
-            set debit = ${finalCost},
-                description = ${`DR: Local Purchase - ${payload.goodsName}`}
-            where journal_entry_id = ${jEntryId}::uuid and debit > 0
-          `;
-          await sql`
-            update public.journal_lines
-            set credit = ${finalCost},
-                description = ${`CR: Payable - ${payload.supplierName || "Local Vendor"} [${payload.paymentMode || "Cash"}]`}
-            where journal_entry_id = ${jEntryId}::uuid and credit > 0
-          `;
-        });
-      } catch (jSyncErr) {
-        console.warn("[LocalPurchase PATCH] Journal cascade sync warning:", jSyncErr);
-      }
-    }
-
     try {
       const { syncRecordTranslations } = await import("@/lib/i18n/record-translation-sync");
       await syncRecordTranslations({ table: "local_purchases", recordId: updated.id, record: updated });
@@ -296,7 +177,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       console.warn("Multilingual sync notice:", i18nErr);
     }
 
-    return NextResponse.json({ ok: true, data: { purchase: updated, cascaded: Boolean(rozEntryId || jEntryId) } });
+    return NextResponse.json({ ok: true, data: { purchase: updated, cascaded: false } });
   } catch (err: any) {
     return handleApiError(err);
   }

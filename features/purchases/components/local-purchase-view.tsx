@@ -610,6 +610,9 @@ export function LocalPurchaseView({
   // The saved database row behind the form (status, serials); null for a bill that was never saved.
   const [savedRow, setSavedRow] = useState<any | null>(null);
   const [verifyConfirmed, setVerifyConfirmed] = useState(false);
+  // A posted bill an admin has opened for correction. Nothing is saved until Transfer & Post.
+  const [correctingId, setCorrectingId] = useState<string | null>(null);
+  const [correctionReason, setCorrectionReason] = useState("");
   const [confirmCondition, setConfirmCondition] = useState<string>("");
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [wizardNotice, setWizardNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
@@ -1605,6 +1608,7 @@ export function LocalPurchaseView({
     setLoadingRoute(String(ld.route || ""));
     setLpReports(readReports(ld));
     setSavedRow(row);
+    setCorrectingId(null);
     setVerifyConfirmed(false);
     setConfirmCondition("");
     setWizardNotice(null);
@@ -1616,6 +1620,13 @@ export function LocalPurchaseView({
     setIsFormOpen(true);
     // a posted bill opens on Step 5 (its posting references and next actions)
     setCurrentStep(postingStage(row) === "posted" ? 5 : 1);
+  }
+
+  function startCorrection(row: any) {
+    loadRowIntoForm(row);
+    setCorrectingId(row.id);
+    setCorrectionReason("");
+    setCurrentStep(1);
   }
 
   function lineKey(item: { goodsId?: string | null; goodsName?: string; brand?: string; size?: string; lotNo?: string }) {
@@ -1857,6 +1868,7 @@ export function LocalPurchaseView({
   async function handleSubmit(e: React.SyntheticEvent, options?: { draftOnly?: boolean }) {
     e.preventDefault();
     if (submitLockRef.current) return;
+    if (correcting) { setCurrentStep(4); return; }
     const items = ensureLineItems();
     if (!items) return;
 
@@ -2022,6 +2034,7 @@ export function LocalPurchaseView({
   // POST the first time, PATCH the same row afterwards — a retry never creates a second bill.
   async function persistDraft(opts: { items?: any[]; reports?: LpReports; quiet?: boolean } = {}): Promise<any | null> {
     if (submitLockRef.current) return null;
+    if (correcting) { setWizardNotice({ tone: "ok", text: t(lang, "lpw.correcting_note", "Changes are saved only when you press Transfer & Post. The same Roznamcha entry is updated; no second entry is made.") }); return null; }
     if (!validateBookingStep()) { setCurrentStep(1); return null; }
     let items = opts.items;
     if (!items) {
@@ -2065,8 +2078,9 @@ export function LocalPurchaseView({
   }
 
   async function saveReport(key: LpReportKey, text: string): Promise<boolean> {
-    if (savedRow && !isEditableStage(savedRow)) return false;
+    if (savedRow && !editable) return false;
     const next = withReport(lpReports, key, text, session.fullName || session.email || null);
+    if (correcting) { setLpReports(next); return true; }
     const row = await persistDraft({ reports: next, quiet: true });
     if (!row) return false;
     setLpReports(readReports(row.loading_details ?? { reports: next }));
@@ -2076,6 +2090,36 @@ export function LocalPurchaseView({
 
   // Step 4: Transfer for Review (accept) or Transfer & Post (accept + Roznamcha/GL posting through the existing
   // transfer route, which locks the row, refuses a second posting and requires the review flag).
+  async function postCorrection(items: any[]) {
+    if (submitLockRef.current) return;
+    if (correctionReason.trim().length < 3) { setWizardNotice({ tone: "err", text: t(lang, "lpw.correction_reason_required", "Write the reason for the change.") }); return; }
+    submitLockRef.current = true;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/erp/purchases/local-purchase/${savedRow.id}/correction`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...buildPayload(items), reason: correctionReason.trim(), expectedUpdatedAt: savedRow.updated_at }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        const code = String(data?.error?.code || "").toLowerCase();
+        throw new Error(code.startsWith("lp_") ? t(lang, `lpw.err_${code}` as any, data.error.message) : data?.error?.message || t(lang, "lpw.save_failed", "The draft could not be saved."));
+      }
+      const row = data.data.purchase;
+      setSavedRow(row);
+      setCorrectingId(null);
+      setWizardNotice({ tone: "ok", text: t(lang, "lpw.corrected_ok", "Posted bill updated. The same Roznamcha entry and ledgers now show the new values.") });
+      setHistoryRefresh((n) => n + 1);
+      void loadHistory();
+      setCurrentStep(5);
+    } catch (err: any) {
+      setWizardNotice({ tone: "err", text: err?.message || t(lang, "lpw.save_failed", "The draft could not be saved.") });
+    } finally {
+      submitLockRef.current = false;
+      setSaving(false);
+    }
+  }
+
   async function transferBill(post: boolean) {
     setShowPostConfirm(false);
     if (!validateBookingStep()) { setCurrentStep(1); return; }
@@ -2087,6 +2131,7 @@ export function LocalPurchaseView({
       setWizardNotice({ tone: "err", text: t(lang, "lpw.err_confirm", "Confirm & Verify the bill and its payment condition first.") });
       return;
     }
+    if (correcting) { if (post) await postCorrection(items); return; }
     let row: any = savedRow;
     if (!row || isEditableStage(row)) {
       row = await persistDraft({ items, quiet: true });
@@ -2589,8 +2634,10 @@ export function LocalPurchaseView({
 
   const LP_LOADING_TYPE_OPTIONS: readonly string[] = LP_LOADING_TYPES;
   // ── 4-step wizard: derived display data (one place, used by every step) ──────────────────────
-  const editable = isEditableStage(savedRow);
   const stage = postingStage(savedRow);
+  const canCorrect = Boolean(isSuperAdmin || canEditMaster);
+  const correcting = Boolean(correctingId && correctingId === savedRow?.id && stage === "posted");
+  const editable = isEditableStage(savedRow) || correcting;
   const paySplit = paymentSplit(currentPaymentForm(), combinedBillCost);
   const loadingFields = loadingFieldsFor(shipmentType);
   const lbl = "block text-[11px] font-bold text-slate-500 uppercase mb-1";
@@ -2885,6 +2932,12 @@ export function LocalPurchaseView({
           })()}
 
           {/* Step 5 — Posted & Next: the bill is posted; show its references and the next actions */}
+          {currentStep === 5 && canCorrect && savedRow?.id ? (
+            <Button type="button" onClick={() => startCorrection(savedRow)} data-testid="lpw-edit-posted-step5" className="h-10 rounded-lg bg-amber-600 px-6 hover:bg-amber-700 text-white text-xs font-extrabold">
+              <Edit3 className="h-4 w-4" /> {t(lang, "lpw.edit_posted", "Edit Bill")}
+            </Button>
+          ) : null}
+
           {currentStep === 5 ? (
             <PostedNextPanel
               lang={lang}
@@ -3854,6 +3907,19 @@ export function LocalPurchaseView({
                 </div>
               )}
 
+              {stage === "posted" && canCorrect && !correcting && savedRow?.id ? (
+                <Button type="button" onClick={() => startCorrection(savedRow)} data-testid="lpw-edit-posted" className="h-10 w-full rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold">
+                  <Edit3 className="h-4 w-4" /> {t(lang, "lpw.edit_posted", "Edit Bill")}
+                </Button>
+              ) : null}
+              {correcting ? (
+                <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 dark:border-amber-800 dark:bg-amber-950/40" data-testid="lpw-correcting">
+                  <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">{t(lang, "lpw.correcting_note", "Changes are saved only when you press Transfer & Post. The same Roznamcha entry is updated; no second entry is made.")}</p>
+                  <label className={lbl}>{t(lang, "lpw.correction_reason", "Reason for the change *")}</label>
+                  <input value={correctionReason} onChange={(e) => setCorrectionReason(e.target.value)} className={inp} data-testid="lpw-correction-reason" />
+                </div>
+              ) : null}
+
               {/* STEP 4: VERIFY & TRANSFER — compact action panel */}
               {currentStep === 4 && (
                 <div className="space-y-3 animate-in fade-in duration-200" data-testid="lpw-actions">
@@ -3878,7 +3944,7 @@ export function LocalPurchaseView({
                     <Button
                       type="button"
                       data-testid="lpw-confirm-verify"
-                      disabled={confirmCondition !== lpCondition || stage === "posted"}
+                      disabled={confirmCondition !== lpCondition || (stage === "posted" && !correcting)}
                       onClick={() => {
                         const err = validatePaymentForm(currentPaymentForm(), combinedBillCost);
                         if (err) { setWizardNotice({ tone: "err", text: t(lang, err.key as any, err.text) }); return; }
@@ -3920,7 +3986,7 @@ export function LocalPurchaseView({
                     <Button
                       type="button"
                       data-testid="lpw-transfer-post"
-                      disabled={saving || !verifyConfirmed || stage === "posted"}
+                      disabled={saving || !verifyConfirmed || (stage === "posted" && !correcting)}
                       onClick={() => setShowPostConfirm("post")}
                       className="h-10 w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold"
                     >
@@ -4480,7 +4546,7 @@ export function LocalPurchaseView({
                     onClick={() => {
                       const row = selectedRowForVoucher;
                       setSelectedRowForVoucher(null);
-                      loadRowIntoForm(row);
+                      if (postingStage(row) === "posted") startCorrection(row); else loadRowIntoForm(row);
                     }}
                     className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm"
                   >

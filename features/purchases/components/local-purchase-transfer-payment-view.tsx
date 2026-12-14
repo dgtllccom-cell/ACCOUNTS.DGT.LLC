@@ -787,6 +787,11 @@ export function LocalPurchaseTransferPaymentView({
   const handleOpenEdit = useCallback(
     (row: any) => {
       if (!canEditBill) return;
+      // A posted bill is corrected on the Local Purchase form, which also updates its ledger posting.
+      if (row.roznamcha_entry_id) {
+        router.push(`/dashboard/purchase/local-purchase?edit=${encodeURIComponent(String(row.id))}` as any);
+        return;
+      }
       setEditingBill(row);
       setEditForm({
         goodsName: String(row.goods_name || ""),
@@ -806,7 +811,7 @@ export function LocalPurchaseTransferPaymentView({
         remarks: String(row.remarks || ""),
       });
     },
-    [canEditBill]
+    [canEditBill, router]
   );
 
   const handleSaveEdit = async (e: React.FormEvent) => {
