@@ -58,13 +58,19 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
             order by created_at desc limit 5`.catch(() => [] as any[]),
         readLocalPurchaseWarehouseStages(sql, [id]),
       ]);
+      // Every admin correction of the posted bill (same Roznamcha entry updated in place): when, who, why, and what moved.
+      const correctionRows: any[] = await sql`
+        select created_at, actor_id, before->'purchase' as before_p, after->'purchase' as after_p, after->>'reason' as reason
+        from public.audit_logs
+        where entity_table = 'local_purchases' and entity_id = ${id}::uuid and action = 'local_purchase.correct_posted'
+        order by created_at`.catch(() => [] as any[]);
       const wh = warehouseStages.get(id);
       const entry = entryRows[0] ?? null;
       const journal = journalRows[0] ?? null;
       const debitLine = lineRows.find((l: any) => String(l.payment_entry_type) === "debit" || Number(l.debit) > 0) ?? null;
       const creditLine = lineRows.find((l: any) => String(l.payment_entry_type) === "credit" || Number(l.credit) > 0) ?? null;
 
-      const userIds = [p.created_by, p.accepted_by, entry?.created_by, entry?.approved_by, ...paymentRows.map((r: any) => r.created_by)]
+      const userIds = [p.created_by, p.accepted_by, entry?.created_by, entry?.approved_by, ...paymentRows.map((r: any) => r.created_by), ...correctionRows.map((r: any) => r.actor_id)]
         .filter((v: unknown): v is string => typeof v === "string" && v.length > 0);
       const rawNames: Array<{ id: string; full_name: string | null }> = userIds.length
         ? await sql`select id, full_name from public.profiles where id = any(${userIds}::uuid[])`
@@ -117,6 +123,15 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           id: r.id, kind: r.kind, status: r.status, amount: r.amount, currency: r.currency_code, referenceNo: r.reference_no,
           roznamchaEntryId: r.roznamcha_entry_id, createdAt: r.created_at, createdBy: nameOf(r.created_by),
         })),
+        corrections: correctionRows.map((r: any, i: number) => {
+          const b = r.before_p || {};
+          const a = r.after_p || {};
+          const pick = (o: any) => ({
+            purchaseAccountNo: o.purchase_account_no ?? null, salesAccountNo: o.sales_account_no ?? o.broker_account_no ?? null,
+            amount: o.final_cost != null ? Number(o.final_cost) : null,
+          });
+          return { no: i + 1, at: r.created_at, by: nameOf(r.actor_id), reason: r.reason ?? null, before: pick(b), after: pick(a) };
+        }),
         loading: {
           shippingMode: p.shipping_mode, loadingStatus: p.loading_status, loadingCompletedAt: p.loading_completed_at,
           warehouseTransferStatus: wh ? wh.state : p.warehouse_transfer_status,

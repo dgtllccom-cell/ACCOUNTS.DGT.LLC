@@ -152,6 +152,7 @@ export type UiKey =
   | "lpw.view_voucher"
   | "lpw.print_pdf"
   | "lpw.s5_bill_history"
+  | "lpw.s5_edited"
   | "lpw.s5_draft_saved"
   | "lpw.s5_posted_roz"
   | "lpw.s5_voucher"
@@ -16145,6 +16146,7 @@ const en: Dict = {
   "lpw.view_voucher": "View Voucher",
   "lpw.print_pdf": "Print / PDF",
   "lpw.s5_bill_history": "Bill History",
+  "lpw.s5_edited": "Bill edited",
   "lpw.s5_draft_saved": "Draft saved",
   "lpw.s5_posted_roz": "Posted to Business Roznamcha",
   "lpw.s5_voucher": "Business Roznamcha Voucher",
@@ -46180,6 +46182,7 @@ const ur: Dict = {
   "lpw.view_voucher": "واؤچر دیکھیں",
   "lpw.print_pdf": "پرنٹ / پی ڈی ایف",
   "lpw.s5_bill_history": "بل کی تاریخ",
+  "lpw.s5_edited": "بل ایڈٹ ہوا",
   "lpw.s5_draft_saved": "ڈرافٹ محفوظ ہوا",
   "lpw.s5_posted_roz": "بزنس روزنامچہ میں پوسٹ ہوا",
   "lpw.s5_voucher": "بزنس روزنامچہ واؤچر",
@@ -76182,6 +76185,7 @@ const ar: Dict = {
   "lpw.view_voucher": "عرض السند",
   "lpw.print_pdf": "طباعة / PDF",
   "lpw.s5_bill_history": "سجل الفاتورة",
+  "lpw.s5_edited": "تم تعديل الفاتورة",
   "lpw.s5_draft_saved": "تم حفظ المسودة",
   "lpw.s5_posted_roz": "رُحّل إلى روزنامجه الأعمال",
   "lpw.s5_voucher": "قسيمة روزنامجه الأعمال",
@@ -106185,6 +106189,7 @@ const fa: Dict = {
   "lpw.view_voucher": "مشاهده سند",
   "lpw.print_pdf": "چاپ / PDF",
   "lpw.s5_bill_history": "تاریخچه صورت‌حساب",
+  "lpw.s5_edited": "قبض ویرایش شد",
   "lpw.s5_draft_saved": "پیش‌نویس ذخیره شد",
   "lpw.s5_posted_roz": "در روزنامچه تجاری ثبت شد",
   "lpw.s5_voucher": "سند روزنامچه تجاری",
@@ -136187,6 +136192,7 @@ const ps: Dict = {
   "lpw.view_voucher": "واؤچر وګورئ",
   "lpw.print_pdf": "چاپ / PDF",
   "lpw.s5_bill_history": "د بل تاریخچه",
+  "lpw.s5_edited": "بل سم شو",
   "lpw.s5_draft_saved": "مسوده خوندي شوه",
   "lpw.s5_posted_roz": "سوداګریزې روزنامچې ته ثبت شو",
   "lpw.s5_voucher": "د سوداګریزې روزنامچې واوچر",
