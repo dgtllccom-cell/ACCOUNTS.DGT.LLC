@@ -54,11 +54,11 @@ export type JournalReportConfig = {
 
 export const ALL_COLUMN_KEYS: JournalColumnKey[] = [
   "date",
+  "customerName",
   "voucherNo",
   "journalNo",
   "accountCode",
   "accountName",
-  "countryName",
   "branchName",
   "entryType",
   "currency",
@@ -70,11 +70,11 @@ export const ALL_COLUMN_KEYS: JournalColumnKey[] = [
   "finalBalance",
   "drCr",
   "status",
+  "createdByName",
+  "countryName",
   "referenceNo",
   "description",
-  "customerName",
   "companyName",
-  "createdByName",
   "approvedByName"
 ];
 
@@ -122,7 +122,8 @@ const DEFAULT_WIDTHS: Record<JournalColumnKey, number> = {
 export function defaultJournalReportConfig(): JournalReportConfig {
   return {
     version: 1,
-    columns: ALL_COLUMN_KEYS.map((key) => ({ key, visible: true, width: DEFAULT_WIDTHS[key] })),
+    // the country is inside the branch card, so it is off unless chosen in Customize
+    columns: ALL_COLUMN_KEYS.map((key) => ({ key, visible: key !== "countryName", width: DEFAULT_WIDTHS[key] })),
     visibleCards: [...ALL_CARD_KEYS],
     visibleCharts: [...ALL_CHART_KEYS],
     showTotalsRow: true

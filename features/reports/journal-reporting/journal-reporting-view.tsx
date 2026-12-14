@@ -68,6 +68,9 @@ type JournalRegisterRow = {
   sourceReferenceNo?: string | null;
   entryAmount?: number;
   local_purchase?: Record<string, unknown> | null;
+  createdByCode?: string | null;
+  branchCode?: string | null;
+  customerNumber?: string | null;
   finalBalance: number;
   balanceDirection: "DR" | "CR" | "—";
   entryType: string | null;
@@ -86,6 +89,7 @@ type JournalRegisterRow = {
 
 type JournalApiResponse = {
   canViewUsd?: boolean;
+  viewerLevel?: string;
   reportScope: string;
   generatedAt: string;
   /** the ONE currency every card / chart / row below is in (amounts of different currencies are never added together) */
@@ -144,6 +148,14 @@ const billRow = (row: JournalRegisterRow) => ({
   profiles: { full_name: row.createdByName },
   roznamcha_lines: [{ debit: row.entryAmount, currency: row.currency }]
 });
+
+const OPTIONAL_COLUMNS: Partial<Record<JournalColumnKey, (row: JournalRegisterRow) => unknown>> = {
+  customerName: (r) => r.customerName || r.customerNumber,
+  companyName: (r) => r.companyName,
+  referenceNo: (r) => r.referenceNo,
+  description: (r) => r.description,
+  approvedByName: (r) => r.approvedByName
+};
 
 const PAGE_SIZE = 50;
 const DATE_PRESETS: Array<[string, string, string]> = [
@@ -286,8 +298,22 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
   }, [appliedFilters, buildQuery, data]);
 
   const visibleColumns = useMemo(
-    () => config.columns.filter((c) => c.visible && (data?.canViewUsd || !USD_COLUMNS.includes(c.key))),
-    [config, data?.canViewUsd]
+    () => {
+      const rows = data?.table.rows ?? [];
+      const level = data?.viewerLevel;
+      const blank = (key: JournalColumnKey) => rows.length > 0 && rows.every((row) => {
+        const field = OPTIONAL_COLUMNS[key];
+        return field ? !field(row) : false;
+      });
+      return config.columns.filter((c) =>
+        c.visible &&
+        (data?.canViewUsd || !USD_COLUMNS.includes(c.key)) &&
+        // a branch login only ever sees its own branch
+        !((c.key === "branchName" || c.key === "countryName") && level === "branch") &&
+        !blank(c.key)
+      );
+    },
+    [config, data]
   );
 
   function columnValue(row: JournalRegisterRow, key: JournalColumnKey): string {
@@ -307,11 +333,11 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       case "accountName":
         return row.accountName || row.accountCode || "—";
       case "branchName":
-        return row.branchName || row.cityBranchName || row.countryBranchName || "—";
+        return (data?.viewerLevel === "global" && row.branchCode) || row.branchName || row.cityBranchName || row.countryBranchName || "—";
       case "entryType":
         return row.entryType || "—";
       case "customerName":
-        return row.customerName || "—";
+        return [row.customerName, row.customerNumber].filter(Boolean).join(" · ") || "—";
       case "description":
         return row.description || "—";
       case "debit":
@@ -339,7 +365,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       case "cityBranchName":
         return row.cityBranchName || "—";
       case "createdByName":
-        return row.createdByName || "—";
+        return row.createdByCode || row.createdByName || "—";
       case "approvedByName":
         return row.approvedByName || "—";
       case "status":
@@ -392,6 +418,40 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           </span>
         ) : (
           row.entryType || "—"
+        );
+      case "customerName":
+        return row.customerName || row.customerNumber ? (
+          <span className="flex flex-col leading-tight">
+            <span className="font-bold text-slate-800 dark:text-slate-100">{row.customerName || "—"}</span>
+            {row.customerNumber ? <bdi dir="ltr" className="font-mono text-[10px] text-slate-500">{row.customerNumber}</bdi> : null}
+          </span>
+        ) : (
+          "—"
+        );
+      case "createdByName":
+        return <bdi dir="ltr" className="font-mono font-semibold" title={row.createdByName || ""}>{columnValue(row, key)}</bdi>;
+      case "branchName":
+        return data?.viewerLevel === "global" && row.branchCode ? (
+          <details className="relative inline-block text-start" onClick={(e) => e.stopPropagation()}>
+            <summary className="cursor-pointer list-none rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700 hover:border-blue-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              <bdi dir="ltr">{row.branchCode}</bdi>
+            </summary>
+            <div className="absolute start-0 top-full z-30 mt-1 min-w-[200px] space-y-1 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              {[
+                [columnLabel(s, "countryName"), row.countryName],
+                [columnLabel(s, "countryBranchName"), row.countryBranchName],
+                [columnLabel(s, "branchName"), row.cityBranchName || row.branchName],
+                [columnLabel(s, "currency"), row.currency]
+              ].map(([label, value]) => (value ? (
+                <div key={String(label)} className="flex justify-between gap-3">
+                  <span className="text-slate-400">{label}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">{value}</span>
+                </div>
+              ) : null))}
+            </div>
+          </details>
+        ) : (
+          columnValue(row, key)
         );
       case "usdRate":
         return <bdi dir="ltr">{columnValue(row, key)}</bdi>;
