@@ -7,6 +7,7 @@
  * DELETE → Revoke a link by ID
  */
 
+import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
@@ -94,6 +95,21 @@ export async function POST(request: NextRequest) {
     // account_kyc requires accountId
     if (formType === "account_kyc" && !body.accountId) {
       return err("accountId is required for account_kyc form type", 400);
+    }
+    // a link lets its holder add to the account, so the maker must be able to reach that account
+    if (formType === "account_kyc") {
+      const account = await withLocalPg(async (sql) => {
+        const [row] = await sql<any[]>`select country_id, country_branch_id, city_branch_id from public.enterprise_accounts where id = ${body.accountId} and deleted_at is null`;
+        return row ?? null;
+      });
+      if (!account) return err("Account not found", 404);
+      authorizeApiScope(session, {
+        resource: "accounts",
+        action: "create",
+        countryId: account.country_id ?? undefined,
+        countryBranchId: account.country_branch_id ?? undefined,
+        cityBranchId: account.city_branch_id ?? undefined
+      });
     }
 
     const link = await withLocalPg(async (sql) => {

@@ -125,7 +125,7 @@ function CompanyForm({ lang, onSave, saving }: { lang: Lang; onSave: (d: any) =>
       </div>
       <button
         onClick={() => onSave(data)}
-        disabled={saving || !data.name.trim()}
+        disabled={saving || data.name.trim().length < 2}
         className="w-full bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
       >
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
@@ -137,14 +137,15 @@ function CompanyForm({ lang, onSave, saving }: { lang: Lang; onSave: (d: any) =>
 
 function BankForm({ lang, onSave, saving }: { lang: Lang; onSave: (d: any) => void; saving: boolean }) {
   const [data, setData] = useState({ bankName: "", branchName: "", accountTitle: "", accountNumber: "", iban: "", swiftCode: "" });
+  const complete = [data.bankName, data.branchName, data.accountTitle, data.accountNumber].every((v) => v.trim().length >= 2);
   const isRtl = RTL_LANGS.includes(lang);
   return (
     <div className="space-y-3" dir={isRtl ? "rtl" : "ltr"}>
       {[
         { key: "bankName", label: t(lang, "bank.bank_name_label", "Bank Name"), req: true },
-        { key: "branchName", label: t(lang, "bank.branch_label", "Branch Name"), req: false },
-        { key: "accountTitle", label: t(lang, "bank.account_title", "Account Title"), req: false },
-        { key: "accountNumber", label: t(lang, "bank.account_number", "Account Number"), req: false },
+        { key: "branchName", label: t(lang, "bank.branch_label", "Branch Name"), req: true },
+        { key: "accountTitle", label: t(lang, "bank.account_title", "Account Title"), req: true },
+        { key: "accountNumber", label: t(lang, "bank.account_number", "Account Number"), req: true },
         { key: "iban", label: "IBAN", req: false },
         { key: "swiftCode", label: "SWIFT / BIC", req: false },
       ].map(({ key, label, req }) => (
@@ -160,7 +161,7 @@ function BankForm({ lang, onSave, saving }: { lang: Lang; onSave: (d: any) => vo
       ))}
       <button
         onClick={() => onSave(data)}
-        disabled={saving || !data.bankName.trim()}
+        disabled={saving || !complete}
         className="w-full bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
       >
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
@@ -202,7 +203,7 @@ function CustomerForm({ lang, onSave, saving }: { lang: Lang; onSave: (d: any) =
       </div>
       <button
         onClick={() => onSave(data)}
-        disabled={saving || !data.fullName.trim()}
+        disabled={saving || data.fullName.trim().length < 2}
         className="w-full bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
       >
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
@@ -243,7 +244,7 @@ function WarehouseForm({ lang, onSave, saving }: { lang: Lang; onSave: (d: any) 
       </div>
       <button
         onClick={() => onSave(data)}
-        disabled={saving || !data.name.trim()}
+        disabled={saving || data.name.trim().length < 2}
         className="w-full bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
       >
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
@@ -332,7 +333,9 @@ export function KycSelfServiceClient({ token }: { token: string }) {
       });
       const json = await res.json();
       if (!json.ok) {
-        setSectionMessages(p => ({ ...p, [section]: json.error ?? "Save failed" }));
+        setSectionMessages(p => ({ ...p, [section]: json.error === "missing_fields"
+          ? t(lang, "kycs.missing_fields", "Please fill in the required fields.")
+          : t(lang, "kycs.save_failed", "Could not save. Please try again.") }));
         return;
       }
       const now = new Date().toISOString();
@@ -345,7 +348,7 @@ export function KycSelfServiceClient({ token }: { token: string }) {
         else setOpenSection(null);
       }
     } catch {
-      setSectionMessages(p => ({ ...p, [section]: "Save failed. Please try again." }));
+      setSectionMessages(p => ({ ...p, [section]: t(lang, "kycs.save_failed", "Could not save. Please try again.") }));
     } finally {
       setSavingSection(null);
     }
@@ -489,7 +492,7 @@ export function KycSelfServiceClient({ token }: { token: string }) {
                 <div className="px-4 pb-4">
                   {msg && (
                     <div className={`text-sm mb-3 px-3 py-2 rounded-lg ${
-                      msg.includes("saved") || msg.includes("success") || msg.includes("محفوظ") || msg.includes("ذخیره") || msg.includes("بشپړ")
+                      msg === t(lang, "kycs.section_saved", "Section saved successfully.")
                         ? "bg-green-50 text-green-700"
                         : "bg-red-50 text-red-700"
                     }`}>

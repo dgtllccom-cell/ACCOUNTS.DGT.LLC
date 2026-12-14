@@ -1,5 +1,6 @@
 "use client";
 
+import { KycLinkButton } from "@/features/accounts/components/kyc-link-button";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
@@ -770,6 +771,8 @@ export function AccountProfileView({
                 {getLabel("edit", lang) || "Edit"}
               </Link>
             </Button>
+
+            <KycLinkButton accountId={selectedRow.accountId} lang={lang} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md border border-blue-200 px-2.5 text-xs font-bold text-blue-600 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-400" />
 
             <Button
               type="button"
