@@ -382,7 +382,7 @@ function isFormValues(x: unknown): x is LoadingEntryValues {
  */
 export function validateDestination(
   input: LoadingDestination | LoadingEntryValues | null | undefined,
-  ctx: { truckNo?: string; exportOptional?: boolean } = {},
+  ctx: { truckNo?: string; exportOptional?: boolean; warehouseMobileOptional?: boolean } = {},
 ): ValidationResult {
   const errors: Record<string, string> = {};
   const dest: LoadingDestination | null = isFormValues(input) ? buildDestination(input) : (input ?? null);
@@ -393,7 +393,8 @@ export function validateDestination(
   } else if (dest.kind === "warehouse") {
     if (!clean(dest.warehouse?.name)) errors["warehouse.name"] = LENT_ERR.required;
     const mobile = clean(dest.warehouse?.mobile);
-    if (!mobile) errors["warehouse.mobile"] = LENT_ERR.required;
+    // Purchase loading: only the warehouse (its account) is asked — the mobile comes from the warehouse record if any.
+    if (!mobile) { if (!ctx.warehouseMobileOptional) errors["warehouse.mobile"] = LENT_ERR.required; }
     else if (!isLooseMobile(mobile)) errors["warehouse.mobile"] = LENT_ERR.mobile;
   } else if (dest.kind === "shift") {
     const to = normalizeTruckNo(dest.shift?.toTruckNo);
@@ -421,9 +422,13 @@ export function validateDestination(
 }
 
 /** Whole-form validation (client). `remaining` is the most this entry may carry (booked − already loaded). */
-export function validateLoadingEntry(values: LoadingEntryValues, opts: { remaining: number; exportOptional?: boolean }): ValidationResult {
+export function validateLoadingEntry(
+  values: LoadingEntryValues,
+  opts: { remaining: number; exportOptional?: boolean; truckOptional?: boolean; warehouseMobileOptional?: boolean },
+): ValidationResult {
   const errors: Record<string, string> = {};
-  if (!normalizeTruckNo(values.truckNo)) errors.truckNo = LENT_ERR.required;
+  // Purchase loading: a truck is the user's choice (goods can go straight to a warehouse / export list without one).
+  if (!normalizeTruckNo(values.truckNo) && !opts.truckOptional) errors.truckNo = LENT_ERR.required;
   if (!clean(values.loadingDate)) errors.loadingDate = LENT_ERR.required;
   else if (!isIsoDate(values.loadingDate)) errors.loadingDate = LENT_ERR.date;
 
@@ -438,7 +443,7 @@ export function validateLoadingEntry(values: LoadingEntryValues, opts: { remaini
   }
   if (clean(values.driverMobile) && !isLooseMobile(values.driverMobile)) errors.driverMobile = LENT_ERR.mobile;
 
-  Object.assign(errors, validateDestination(values, { exportOptional: opts.exportOptional }).errors);
+  Object.assign(errors, validateDestination(values, { exportOptional: opts.exportOptional, warehouseMobileOptional: opts.warehouseMobileOptional }).errors);
   return { ok: Object.keys(errors).length === 0, errors };
 }
 
