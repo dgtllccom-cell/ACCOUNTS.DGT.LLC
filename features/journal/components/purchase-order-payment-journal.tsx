@@ -1,5 +1,7 @@
 "use client";
 
+import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
+import { billDividesByRate, billToLocalFactor } from "@/lib/purchases/bill-fx";
 import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
 import { TableCellLabeler } from "@/components/layout/table-cell-labeler";
 import { purchaseSourceFilter, withPaymentSource, type PaymentSource } from "@/lib/journal/payment-options";
@@ -28,7 +30,7 @@ import {
   paymentSummaryFigures,
   type PaymentEntryMode
 } from "@/lib/journal/purchase-payment-entry-model";
-import { PaymentSummaryStrip } from "@/features/journal/components/payment-summary-strip";
+import { BillRouteTable, BillSummaryCard } from "@/features/journal/components/bill-summary-card";
 import React, { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -2811,6 +2813,15 @@ function InlinePurchaseEntry({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function isLocalRow(row: any): boolean {
+  return Boolean(row?.is_local_purchase || row?.order_type === "local_purchase" || row?.source_type === "local_purchase" || row?.local_purchase_id);
+}
+
+function billEditHref(row: any): string {
+  if (isLocalRow(row)) return `/dashboard/purchase/local-purchase?edit=${encodeURIComponent(String(row.local_purchase_id || row.id))}`;
+  return `/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(String(row.id))}&purchaseOrderNo=${encodeURIComponent(String(row.purchase_order_no || ""))}`;
+}
+
 function PaymentPanelShell({ docMode, children, ...modalProps }: { docMode: boolean; children?: React.ReactNode; title: string; onClose: () => void; maxWidth?: string; className?: string }) {
   if (docMode) return <div id="ledger-cash-entry-section" tabIndex={-1} data-testid="payment-entry-shell" className="w-full bg-slate-50 dark:bg-slate-950">{children}</div>;
   return <SimpleModal {...modalProps}>{children}</SimpleModal>;
@@ -2829,8 +2840,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [orders, setOrders] = useState<PurchaseOrderRow[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const entryClosedRef = React.useRef(false);
-  const [modalTab, setModalTab] = useState<"overview" | "goods" | "payments" | "transport">("overview");
-  const selectOrder = (id: string, initialTab: "overview" | "goods" | "payments" | "transport" = "payments") => {
+  const [invoiceRow, setInvoiceRow] = useState<PurchaseOrderRow | null>(null);
+  const selectOrder = (id: string) => {
     entryClosedRef.current = false;
     // The next bill must never inherit the previous bill's selected container.
     setSelectedLoadingRecord(null);
@@ -2841,7 +2852,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     setPaymentError("");
     setSelectedId(id);
     setEntryInDialog(false);
-    setModalTab(initialTab);
     setIsDoubleEntryExpanded(true);
   };
   const lockedSource = purchaseSourceFilter(source);
@@ -3495,7 +3505,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         const match = rows.find((r) => r.purchase_order_no === urlOrderNo || r.id === urlOrderNo);
         // Enter the Payments tab for a new link, but do not reset a draft
         // when data refreshes for the bill that is already open.
-        if (match && match.id !== selectedId) selectOrder(match.id, "payments");
+        if (match && match.id !== selectedId) selectOrder(match.id);
       }
     } catch (err) {
       setOrders([]);
@@ -4800,8 +4810,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   }, [docMode, selectedId, selectedLoadingDue?.id]);
   const [overLimit, setOverLimit] = useState(false);
   useEffect(() => {
-    if (docMode) setModalTab("payments"); // the entry form lives in the payments tab
-    else setOverLimit(false);
+    if (!docMode) setOverLimit(false);
   }, [docMode, selectedId]);
 
   const canSave = useMemo(() => {
@@ -5717,6 +5726,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         onSelectOrder={(id: any) => selectOrder(id)}
         onOpenFullBill={(row: any) => setViewingRow(row)}
         onPrintStatement={(row: any) => handleOpenA4PDF(row, true)}
+        onInvoice={(row: any) => setInvoiceRow(row)}
+        onEditBill={(row: any) => router.push(billEditHref(row) as never)}
         tGlobal={tGlobal}
         activeMode={activeMode}
         loadingRecords={registryLoadingRecords}
@@ -5745,6 +5756,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             const poCurrencyHeader = String(form.currencyType || form.currency || selected.currency_code || "USD").toUpperCase();
             const exRate = Number(selected.exchange_rate || form.exchangeRate || 1);
             const exRateHeader = exRate;
+            // Bills that divide by the rate (PKR → AED) must not be multiplied by it anywhere in this popup.
+            const fxDivides = billDividesByRate(goods, form);
+            const toLocal = billToLocalFactor(exRate, goods, form);
 
             // Correctly resolve foreign (purchase) amount and local (converted) amount
             const goodsSumFC = Array.isArray(goods) && goods.length > 0
@@ -5762,16 +5776,16 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
             if (fromLoading) {
               statementPurchaseForeign = loadingPurchaseAmount;
-              statementPurchaseLocal = loadingPurchaseAmount * exRate;
+              statementPurchaseLocal = loadingPurchaseAmount * toLocal;
             } else if (goodsSumFC > 0) {
               statementPurchaseForeign = goodsSumFC;
-              statementPurchaseLocal = goodsSumLC > 0 ? goodsSumLC : goodsSumFC * exRate;
+              statementPurchaseLocal = goodsSumLC > 0 ? goodsSumLC : goodsSumFC * toLocal;
             } else if (formFC > 0) {
               statementPurchaseForeign = formFC;
-              statementPurchaseLocal = formFC * exRate;
+              statementPurchaseLocal = formFC * toLocal;
             } else if (rawOrderTotal > 0) {
-              if (exRate > 1) {
-                statementPurchaseForeign = rawOrderTotal / exRate;
+              if (toLocal > 1) {
+                statementPurchaseForeign = rawOrderTotal / toLocal;
                 statementPurchaseLocal = rawOrderTotal;
               } else {
                 statementPurchaseForeign = rawOrderTotal;
@@ -5828,11 +5842,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             const historyWithBalance = chronological.map((p: any, idx: number) => {
               const isPayLocal = p.currency_code?.toUpperCase() === baseCurrency.toUpperCase();
               const amtUSD = isPayLocal
-                ? Number(p.amount || 0) / Number(p.exchange_rate || exRate || 1)
+                ? Number(p.amount || 0) / billToLocalFactor(Number(p.exchange_rate || exRate || 1), goods, form)
                 : Number(p.amount || 0);
               const amtAED = isPayLocal
                 ? Number(p.amount || 0)
-                : Number(p.amount || 0) * Number(p.exchange_rate || exRate || 1);
+                : Number(p.amount || 0) * billToLocalFactor(Number(p.exchange_rate || exRate || 1), goods, form);
 
               runningTotalUSD += amtUSD;
               runningTotalAED += amtAED;
@@ -5857,9 +5871,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
               : fromLoading
               ? totalPaidSoFar
               : (historyWithBalance.reduce((sum, p) => sum + p.amtUSD, 0) || (paidAdvanceBC || 0));
-            const statTotalPaidLC = statTotalPaidFC * exRate;
+            const statTotalPaidLC = statTotalPaidFC * toLocal;
             const statRemainingFC = fromLoading ? outstandingBalance : Math.max(0, statementPurchaseForeign - statTotalPaidFC);
-            const statRemainingLC = fromLoading ? (outstandingBalance * exRate) : Math.max(0, statementPurchaseLocal - statTotalPaidLC);
+            const statRemainingLC = fromLoading ? (outstandingBalance * toLocal) : Math.max(0, statementPurchaseLocal - statTotalPaidLC);
 
             const activePaymentAmountUSD = amount > 0
               ? (showCalcPanel && calcAmount ? Number(calcAmount) : amount / Number(exchangeRate || exRate || 1))
@@ -5884,7 +5898,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
               mode: (activeMode === "remaining" ? "remaining" : "advance") as PaymentEntryMode,
               contractTotal: statementPurchaseForeign,
               contractTotalLocal: statementPurchaseLocal,
-              rate: exRate,
+              rate: toLocal,
               percent: summaryPercent,
               endorsementOrder: !isCredit && isEndorsementOrder(form),
               goods: [],
@@ -5892,7 +5906,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
               totalPaid: statTotalPaidFC,
               balance: statRemainingFC
             });
-            const summaryFigures = paymentSummaryFigures(summaryModel, summaryPercent, exRate);
+            const summaryFigures = paymentSummaryFigures(summaryModel, summaryPercent, toLocal);
 
             // ── Endorsement / Advance / Remaining: the in-page document. Every figure comes from the values computed above, so it shows exactly
             //    what the old modal showed. The legacy markup below stays mounted (hidden) so the entry form, container picker and edit modal keep
@@ -5918,7 +5932,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                     qty: selectedLoadingDue.quantity,
                     netKg: selectedLoadingDue.netWeightKg ?? 0,
                     amount: selectedLoadingDue.value,
-                    finalAmount: selectedLoadingDue.value * exRate
+                    finalAmount: selectedLoadingDue.value * toLocal
                   }]
                 : originalGoods;
               // Remaining history is shown only for the selected loading.
@@ -5931,7 +5945,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
               const docModelPayments = [
                 ...(selectedLoadingDue && allocatedAdvance > 0 ? [{
                   id: "__loading_advance_allocation__", kind: "advance",
-                  amountPurchase: allocatedAdvance, amountLocal: allocatedAdvance * exRate,
+                  amountPurchase: allocatedAdvance, amountLocal: allocatedAdvance * toLocal,
                   date: "0000-00-00"
                 }] : []),
                 ...docPayments.map((x) => ({ id: x.id, kind: x.kind, amountPurchase: x.amtUSD, amountLocal: x.amtAED, date: String(x.entry_date || x.created_at || "") }))
@@ -5940,7 +5954,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 mode: activeMode as PaymentEntryMode,
                 contractTotal: statementPurchaseForeign,
                 contractTotalLocal: statementPurchaseLocal,
-                rate: exRate,
+                rate: toLocal,
                 percent: docPercent,
                 endorsementOrder: isEndorsementOrder(form),
                 goods: docGoods,
@@ -6134,230 +6148,35 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                   </div>
                 </div>
 
-                {/* ── compact payment summary: calculated advance vs paid vs outstanding, the same design on every payment page ── */}
-                <div className="shrink-0 px-4 pt-3 pb-2 bg-slate-50 dark:bg-[#070e20]">
-                  <PaymentSummaryStrip lang={currentLanguage} currency={poCurrencyHeader} localCurrency={baseCurrency} figures={summaryFigures} loading={loadingPayments} />
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
-                    <span className="font-bold text-blue-600 dark:text-blue-400">{translateHeader(currentLanguage, isCredit ? "Credit Liability" : (paymentCondition || "Advance"))}</span>
-                    <span>{date(selected.created_at)} • {userName}</span>
-                  </div>
-                </div>
-
-                {/* ── 4-TAB SEGMENTED NAVIGATION BAR ── */}
-                <div className="shrink-0 px-4 pb-2 bg-slate-50 dark:bg-[#070e20] border-b border-slate-200 dark:border-slate-800">
-                  <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-200/80 dark:bg-slate-900/90 border border-slate-300/70 dark:border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => setModalTab("overview")}
-                      className={cn(
-                        "flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition cursor-pointer",
-                        modalTab === "overview"
-                          ? "bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-xs"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50"
-                      )}
-                    >
-                      <Building2 className="h-3.5 w-3.5" />
-                      <span className="truncate">{translateHeader(currentLanguage, "Overview & Accounts")}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setModalTab("goods")}
-                      className={cn(
-                        "flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition cursor-pointer",
-                        modalTab === "goods"
-                          ? "bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-xs"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50"
-                      )}
-                    >
-                      <ClipboardList className="h-3.5 w-3.5" />
-                      <span className="truncate">{translateHeader(currentLanguage, "Goods Manifest")}</span>
-                      <span className={cn("text-[11px] font-mono px-1.5 py-0.2 rounded-full", modalTab === "goods" ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400")}>
-                        {displayGoods.length}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setModalTab("payments")}
-                      className={cn(
-                        "flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition cursor-pointer",
-                        modalTab === "payments"
-                          ? "bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-xs"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50"
-                      )}
-                    >
-                      <WalletCards className="h-3.5 w-3.5" />
-                      <span className="truncate">{translateHeader(currentLanguage, "Payments & Ledger")}</span>
-                      <span className={cn("text-[11px] font-mono px-1.5 py-0.2 rounded-full", modalTab === "payments" ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400")}>
-                        {displayEndorsement.length}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setModalTab("transport")}
-                      className={cn(
-                        "flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition cursor-pointer",
-                        modalTab === "transport"
-                          ? "bg-white dark:bg-blue-600 text-blue-700 dark:text-white shadow-xs"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50"
-                      )}
-                    >
-                      <Truck className="h-3.5 w-3.5" />
-                      <span className="truncate">{translateHeader(currentLanguage, "Transport & Batches")}</span>
-                    </button>
-                  </div>
-                </div>
-
                 {/* ── SCROLLABLE TAB CONTENT BODY ── */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 [&>*]:shrink-0" data-testid="journal-bill-sheet">
                   {/* TAB 1: OVERVIEW & ACCOUNTS */}
-                  {modalTab === "overview" && (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                  {/* Card 1: 1 Branch & User Details */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                      <span>1</span>
-                      <span>{t("sec_branch_user_details", currentLanguage)}</span>
-                    </div>
-                    <div className="space-y-1 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Country")}</span><span className="text-right font-bold">{countryName}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Branch")}</span><span className="text-right font-bold">{branchName}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "User")}</span><span className="text-right font-bold">{userName}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "User Role")}</span><span className="text-right">{userRoleLabel}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Entry Date")}</span><span className="text-right font-mono text-[11px]">{date(selected.created_at)}</span></div>
-                    </div>
-                  </div>
-
-                  {/* Card 2: 2 Purchase Account Details */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                      <span>2</span>
-                      <span>{translateHeader(currentLanguage, "Purchase Account Details")}</span>
-                    </div>
-                    <div className="space-y-1 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Debit A/c")}</span><span className="text-right text-rose-600 dark:text-rose-400 font-bold">{debitAccountName}</span></div>
-                      {(() => {
-                        const partyName = (selectedForm as any)?.salesAccountName || (selectedForm as any)?.supplierName || (selectedForm as any)?.supplierAccountName || debitAccountName || "—";
-                        return (
-                          <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Party Name")}</span><span className="text-right truncate max-w-[130px]" title={partyName}>{partyName}</span></div>
-                        );
-                      })()}
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Company")}</span><span className="text-right truncate max-w-[130px]" title={purchaseCompany}>{purchaseCompany}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Currency")}</span><span className="text-right font-mono font-bold">{poCurrencyHeader}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Exchange Rate")}</span><span className="text-right font-mono font-bold">{exRate.toFixed(4)}</span></div>
-                    </div>
-                  </div>
-
-                  {/* Card 3: 3 Sales Account Details */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                      <span>3</span>
-                      <span>{translateHeader(currentLanguage, "Sales Account Details")}</span>
-                    </div>
-                    <div className="space-y-1 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Credit A/c")}</span><span className="text-right text-purple-600 dark:text-purple-300 font-bold">{creditAccountName}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Party Name")}</span><span className="text-right truncate max-w-[130px]" title={supplierHeader}>{supplierHeader}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Company")}</span><span className="text-right truncate max-w-[130px]" title={supplierCompany}>{supplierCompany}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Currency")}</span><span className="text-right font-mono font-bold">{salesCurrency}</span></div>
-                    </div>
-                  </div>
-
+                  {!docMode && (() => {
+                    const h = (label: string) => translateHeader(currentLanguage, label);
+                    const n = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    const goodsSum = (key: string, alt: string) => goods.reduce((sum: number, g: any) => sum + Number(g[key] || g[alt] || 0), 0);
+                    const paidPercent = statementPurchaseForeign > 0 ? (statTotalPaidFC / statementPurchaseForeign) * 100 : 0;
+                    return (
+                      <div className="order-1">
+                        <BillSummaryCard
+                          title={h("Overview & Accounts")}
+                          note={h(isCredit ? "Credit Liability" : (paymentCondition || "Advance"))}
+                          blocks={[
+                            { title: h("Branch & User Details"), rows: [[h("Country"), countryName], [h("Branch"), branchName], [h("User"), userName], [h("User Role"), userRoleLabel], [h("Entry Date"), date(selected.created_at)]] },
+                            { title: h("Purchase Account Details"), rows: [[h("Debit A/c"), debitAccountName, "strong"], [h("Company"), purchaseCompany], [h("Currency"), poCurrencyHeader]] },
+                            { title: h("Sales Account Details"), rows: [[h("Credit A/c"), creditAccountName, "strong"], [h("Company"), supplierCompany], [h("Currency"), salesCurrency]] },
+                            { title: h("Goods Summary"), rows: [[h("Total Quantity"), Number(totalQtyDisplay).toLocaleString()], [h("Gross Weight"), goodsSum("grossWeight", "qtyKgs").toLocaleString()], [h("Net Weight"), goodsSum("netWeight", "netKgs").toLocaleString()]] },
+                            { title: h("Bill Amount"), rows: [[`${h("Total Purchase")} (${poCurrencyHeader})`, n(statementPurchaseForeign), "strong"], [h("Exchange Rate"), exRate.toFixed(4)], [`${h("Total Final Currency")} (${baseCurrency})`, n(statementPurchaseLocal), "strong"]] },
+                            { title: h("Total Payment & Balance Summary"), rows: [[`${h("Paid")} (${poCurrencyHeader})`, n(statTotalPaidFC), "good"], [`${h("Balance")} (${poCurrencyHeader})`, n(statRemainingFC), "bad"], [`${h("Balance")} (${baseCurrency})`, n(statRemainingLC), "bad"], [h("Payment Percentage"), `${paidPercent.toFixed(1)}%`], ...(advancePercent > 0 ? [[`${h("Advance")} ${advancePercent}% (${poCurrencyHeader})`, n(requiredAdvanceBC)] as [string, string]] : [])] },
+                          ]}
+                        />
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                  {/* Card 5: 5 Purchase, Sales & Payment Summary */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                      <span>5</span>
-                      <span>{t("sec_purchase_sales_payment_summary", currentLanguage)}</span>
-                    </div>
-                    <div className="space-y-2 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <div>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-normal">{translateHeader(currentLanguage, "Sales Payment Amount (Final Currency) :")}</span>
-                        <span className="font-mono text-slate-900 dark:text-slate-200 font-bold">
-                          {(() => {
-                            const sf = Number((selected as any)?.linked_sales_total || (selected as any)?.form_data?.linkedSalesForeign || 0);
-                            const sl = Number((selected as any)?.linked_sales_total_local || (selected as any)?.form_data?.linkedSalesLocal || 0);
-                            return sf || sl
-                              ? `USD ${sf.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED ${sl.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-                              : "—";
-                          })()}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-normal">{translateHeader(currentLanguage, "Purchase Payment Amount (Final Currency) :")}</span>
-                        <span className="font-mono text-slate-900 dark:text-slate-200 font-bold">USD {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-normal">{translateHeader(currentLanguage, "Total Paid Payment (Final Currency) :")}</span>
-                        <span className="font-mono text-emerald-600 dark:text-emerald-400 font-black">USD {statTotalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {statTotalPaidLC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 6: 6 Currency & Conversion Payment Summary */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                      <span>6</span>
-                      <span>{t("sec_currency_conversion_payment_summary", currentLanguage)}</span>
-                    </div>
-                    <div className="space-y-1.5 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Purchase Payment Currency :")}</span><span className="font-mono font-bold">USD {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Final Payment Currency :")}</span><span className="font-mono font-bold">AED {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Total Purchase Payment (FC) :")}</span><span className="font-mono font-bold">USD {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Payment Exchange Rate :")}</span><span className="font-mono font-bold">1 USD = {exRate.toFixed(4)} AED</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Final Converted Payment :")}</span><span className="font-mono font-black text-emerald-600 dark:text-emerald-400">AED {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                    </div>
-                  </div>
-
-                  {/* Card 8: Total Payment & Balance Summary */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                      <span>8</span>
-                      <span>{translateHeader(currentLanguage, isCredit ? "Credit Total Payment & Balance Summary" : "Total Payment & Balance Summary")}</span>
-                    </div>
-                    <div className="space-y-2 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <div>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-normal">{translateHeader(currentLanguage, isCredit ? "Total Credit Amount :" : "Total Payment :")}</span>
-                        <span className="font-mono font-black text-sm text-slate-900 dark:text-white">USD {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                        <div className="font-mono text-[11px] text-slate-600 dark:text-slate-300">AED {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-normal">{translateHeader(currentLanguage, isCredit ? "Total Paid Credit (Cash/Bank) :" : "Total Paid Payment :")}</span>
-                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">USD {statTotalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                        <div className="font-mono text-[11px] text-emerald-600/90 dark:text-emerald-400/80">AED {statTotalPaidLC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-rose-600 dark:text-rose-400 block font-normal">{translateHeader(currentLanguage, isCredit ? "Remaining Credit Balance :" : "Remaining Payment Balance :")}</span>
-                        <span className="font-mono font-black text-sm text-rose-600 dark:text-rose-400">USD {statRemainingFC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                        <div className="font-mono text-[11px] text-rose-600/90 dark:text-rose-400/90">AED {statRemainingLC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-                      </div>
-                    </div>
-                  </div>
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* TAB 2: GOODS MANIFEST */}
-                  {modalTab === "goods" && (
-                    <div className="space-y-3">
-                      <div className="max-w-md">
-                  {/* Card 4: 4 Industrial Report Summary */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                      <span>4</span>
-                      <span>{translateHeader(currentLanguage, "Industrial Report Summary")}</span>
-                    </div>
-                    <div className="space-y-1 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Total Quantity")}</span><span className="text-right font-mono font-bold">{Number(totalQtyDisplay).toLocaleString()} CTAN</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">Total Purchase ({poCurrencyHeader})</span><span className="text-right font-mono font-bold">{statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })} {poCurrencyHeader}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Exchange Rate")}</span><span className="text-right font-mono font-bold">{exRate.toFixed(4)}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Total Final Currency")}</span><span className="text-right font-mono font-black text-emerald-600 dark:text-emerald-400">{statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })} {baseCurrency}</span></div>
-                    </div>
-                  </div>
-                      </div>
+                  {!docMode && (
+                    <div className="order-2 space-y-3">
                 {/* ââ TABLE 1: GOODS / ITEMS DETAILS ââ */}
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm">
                   <div className="px-4 py-2 bg-slate-50 dark:bg-[#091022] border-b border-slate-200 dark:border-slate-800 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
@@ -6375,7 +6194,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                           <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "TOTAL")}</Th>
                           <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "PRICE")}</Th>
                           <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "AMOUNT")}</Th>
-                          <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "FINAL (AED)")}</Th>
+                          <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "FINAL")} (${baseCurrency})`}</Th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
@@ -6388,7 +6207,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                           const itemNet = Number(g.netKgs || g.netWeight || 0);
                           const itemPrice = Number(g.coursePrice || g.price || 0);
                           const itemAmount = Number(g.totalAmount || 0);
-                          const itemFinalAED = itemAmount * exRate;
+                          const itemFinalAED = Number(g.finalAmount || g.localAmount || 0) || itemAmount * toLocal;
 
                           return (
                             <tr key={g.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
@@ -6398,11 +6217,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               </td>
                               <td className="px-3 py-2 text-center font-mono">{itemQty.toLocaleString()} {g.unit || ""}</td>
                               <td className="px-3 py-2 text-right font-mono">{itemGross.toLocaleString()}</td>
-                              <td className="px-3 py-2 text-right font-mono">{itemNet.toLocaleString()} (TON)</td>
+                              <td className="px-3 py-2 text-right font-mono">{itemNet.toLocaleString()}</td>
                               <td className="px-3 py-2 text-right font-mono">{itemNet.toLocaleString()}</td>
                               <td className="px-3 py-2 text-center font-mono">{itemPrice} {g.priceType || "P/TON"}</td>
-                              <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">{itemAmount.toLocaleString()} USD</td>
-                              <td className="px-3 py-2 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">{itemFinalAED.toLocaleString()} AED</td>
+                              <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">{itemAmount.toLocaleString()} {poCurrencyHeader}</td>
+                              <td className="px-3 py-2 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">{itemFinalAED.toLocaleString(undefined, { maximumFractionDigits: 2 })} {baseCurrency}</td>
                             </tr>
                           );
                         })}
@@ -6414,122 +6233,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                   )}
 
                   {/* TAB 3: PAYMENTS & LEDGER */}
-                  {(docMode || modalTab === "payments") && (
-                    <div className="space-y-4">
-                  {/* Card 7: Advance or Credit Payment & Financial Summary */}
-                  {isCredit ? (
-                    <div className="rounded-xl border border-purple-200 dark:border-purple-800/80 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                      <div className="text-[11px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                        <span>7</span>
-                        <span>{translateHeader(currentLanguage, "Credit Payment & Financial Summary")}</span>
-                      </div>
-                      <div className="space-y-2 mt-2 text-[11px]">
-                        <div>
-                          <span className="text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 block">
-                            {translateHeader(currentLanguage, "Credit Liability Summary (0% Advance)")}
-                          </span>
-                          <div className="space-y-1 text-slate-700 dark:text-slate-300 text-[11px] mt-1 font-semibold">
-                            <div className="flex justify-between">
-                              <span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Original Bill / Credit Amount:")}</span>
-                              <span className="font-mono font-bold text-slate-900 dark:text-white">USD {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Transferred Credit:")}</span>
-                              <span className="font-mono font-bold text-purple-600 dark:text-purple-400">USD {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Total Credit Due:")}</span>
-                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">USD {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Remaining Credit:")}</span>
-                              <span className="font-mono font-black text-rose-600 dark:text-rose-400">USD {statRemainingFC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="border-t border-slate-200 dark:border-slate-800/80 pt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span className="inline-flex items-center gap-1 font-bold text-purple-600 dark:text-purple-400">
-                            ✓ {translateHeader(currentLanguage, "Credit Liability Transferred. Actual payments will appear below only after money is paid.")}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ) : activeMode === "remaining" ? (
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                      <div className="text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                        <span>7</span>
-                        <span>{t("remaining_loading_batch_summary", currentLanguage)}</span>
-                      </div>
-                      <div className="space-y-2 mt-2 text-[11px]">
-                        <div>
-                          <span className="text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 block">
-                            {fromLoading ? `Batch: ${selectedLoadingRecord?.loading_record_no || "Active Container"}` : "Overall Contract Remaining"}
-                          </span>
-                          <div className="space-y-0.5 text-slate-700 dark:text-slate-300 text-[11px]">
-                            <div><span className="text-slate-500 dark:text-slate-400">Portion Value: </span><span className="font-mono font-bold">{poCurrencyHeader} {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                            <div><span className="text-slate-500 dark:text-slate-400">Allocated Advance: </span><span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{poCurrencyHeader} {(fromLoading ? loadingAdvancePaid : paidAdvanceBC).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                            <div><span className="text-slate-500 dark:text-slate-400">Remaining for Batch: </span><span className="font-mono text-rose-600 dark:text-rose-400 font-bold">{poCurrencyHeader} {statRemainingFC.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {statRemainingLC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                          </div>
-                        </div>
-                        <div className="border-t border-slate-200 dark:border-slate-800/80 pt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400">
-                            ✓ Proportional financial obligation for loaded portion
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                      <div className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                        <span>7</span>
-                        <span>{t("sec_advance_payment_financial_summary", currentLanguage)}</span>
-                      </div>
-                      <div className="space-y-2 mt-2 text-[11px]">
-                        <div>
-                          <span className="text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400 block">{translateHeader(currentLanguage, "Advance Payment Summary")} ({advancePercent}%)</span>
-                          <div className="space-y-0.5 text-slate-700 dark:text-slate-300 text-[11px]">
-                            <div><span className="text-slate-500 dark:text-slate-400">{translateHeader(currentLanguage, "Required:")} </span><span className="font-mono font-bold">USD {requiredAdvanceBC.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {(requiredAdvanceBC * exRate).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                            <div><span className="text-slate-500 dark:text-slate-400">{translateHeader(currentLanguage, "Paid:")} </span><span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">USD {statTotalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {statTotalPaidLC.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                            <div><span className="text-slate-500 dark:text-slate-400">{translateHeader(currentLanguage, "Pending:")} </span><span className="font-mono text-rose-600 dark:text-rose-400 font-bold">USD {Math.max(0, requiredAdvanceBC - statTotalPaidFC).toLocaleString(undefined, { minimumFractionDigits: 2 })} + AED {(Math.max(0, requiredAdvanceBC - statTotalPaidFC) * exRate).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-                          </div>
-                        </div>
-
-                        <div className="border-t border-slate-200 dark:border-slate-800/80 pt-1.5">
-                          <span className="text-[11px] font-bold uppercase text-cyan-600 dark:text-cyan-400 block mb-1">{translateHeader(currentLanguage, "Payment Schedule & Installment Plan")}</span>
-                          <table className="w-full text-left text-[11px] border-collapse">
-                            <thead>
-                              <tr className="text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                                <Th className="py-0.5 font-bold">{translateHeader(currentLanguage, "Installment")}</Th>
-                                <Th className="py-0.5 text-center font-bold">{translateHeader(currentLanguage, "Percent")}</Th>
-                                <Th className="py-0.5 text-right font-bold">{translateHeader(currentLanguage, "Payment (USD)")}</Th>
-                                <Th className="py-0.5 text-right font-bold">{translateHeader(currentLanguage, "Payment (AED)")}</Th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 text-slate-800 dark:text-slate-300 font-mono">
-                              <tr>
-                                <td className="py-0.5 font-sans font-medium">Advance (30%)</td>
-                                <td className="py-0.5 text-center">30%</td>
-                                <td className="py-0.5 text-right">{(statementPurchaseForeign * 0.3).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                <td className="py-0.5 text-right">{(statementPurchaseLocal * 0.3).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                              </tr>
-                              <tr>
-                                <td className="py-0.5 font-sans font-medium">2nd (40%)</td>
-                                <td className="py-0.5 text-center">40%</td>
-                                <td className="py-0.5 text-right">{(statementPurchaseForeign * 0.4).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                <td className="py-0.5 text-right">{(statementPurchaseLocal * 0.4).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                              </tr>
-                              <tr>
-                                <td className="py-0.5 font-sans font-medium">Final (30%)</td>
-                                <td className="py-0.5 text-center">30%</td>
-                                <td className="py-0.5 text-right">{(statementPurchaseForeign * 0.3).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                <td className="py-0.5 text-right">{(statementPurchaseLocal * 0.3).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  {(
+                    <div className="order-4 space-y-4">
                 {/* ── CREDIT VS ADVANCE TABLES ── */}
                 {isCredit ? (
                   <>
@@ -6549,8 +6254,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Purchase A/c (DR)")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Supplier A/c (CR)")}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Roznamcha Serial")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Credit Amount (USD)")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Credit Amount (AED)")}</Th>
+                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Credit Amount")} (${poCurrencyHeader})`}</Th>
+                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Credit Amount")} (${baseCurrency})`}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Transfer Serial")}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Status")}</Th>
                             </tr>
@@ -6574,10 +6279,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                                 {_sel.journal_no || form.journalEntryNo || form.transferAudit?.referenceNo || "—"}
                               </td>
                               <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">
-                                USD {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                {poCurrencyHeader} {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                               </td>
                               <td className="px-3 py-2 text-right font-mono font-black text-slate-900 dark:text-white">
-                                AED {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                {baseCurrency} {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                               </td>
                               <td className="px-3 py-2 text-center font-mono font-bold text-slate-600 dark:text-slate-400">
                                 {selected.super_admin_serial_number || _sel.super_admin_serial_number || `TRF-${String(selected.purchase_order_no || "").replace(/[^0-9]/g, "").slice(-4)}`}
@@ -6612,12 +6317,12 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               <Th className="px-3 py-2 text-center w-10">#</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Payment Date")}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Payment Serial")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Amount Paid (USD)")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Amount Paid (AED)")}</Th>
+                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Amount Paid")} (${poCurrencyHeader})`}</Th>
+                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Amount Paid")} (${baseCurrency})`}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Payment Account")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "DR / CR")}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Roznamcha Serial")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Remaining Balance (AED)")}</Th>
+                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Remaining Balance")} (${baseCurrency})`}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Action")}</Th>
                             </tr>
                           </thead>
@@ -6717,7 +6422,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
                             {(() => {
                               const advPct = advancePercent || 0;
-                              const advAmt = advPct > 0 ? statementPurchaseLocal * (advPct / 100) : Number(selected.advance_paid || 0) * exRateHeader;
+                              const advAmt = advPct > 0 ? statementPurchaseLocal * (advPct / 100) : Number(selected.advance_paid || 0) * toLocal;
                               const balAmt = Math.max(0, statementPurchaseLocal - advAmt);
                               const isTransferred = String(selected.ledger_posting_status || "").toLowerCase() === "posted";
                               return (
@@ -7369,8 +7074,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             )}
 
                   {/* TAB 4: TRANSPORT & BATCHES */}
-                  {(docMode || modalTab === "transport") && (
-                    <div className="space-y-3">
+                  {(
+                    <div className="order-3 space-y-3">
                 {/* Container Selection / Active Container Banner for Remaining Mode */}
                 {activeMode === "remaining" && fromLoading && (
                   <EntryPortal slotId="ppe-container-slot" active={docMode}>
@@ -7479,37 +7184,21 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                     )}
                   </div>
                 )}
-                      <div className="max-w-md">
-                  {/* Card 17: 17 Transport & Logistics */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] p-3 shadow-sm flex flex-col justify-between">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-cyan-600 dark:text-cyan-400 pb-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
-                      <span>17</span>
-                      <span>{t("sec_transport_logistics", currentLanguage)}</span>
-                    </div>
-                    <div className="space-y-1 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Loading Country")}</span><span className="text-right font-bold">{loadingCountry}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Loading Date")}</span><span className="text-right font-mono text-[11px]">{loadingDate}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Receiving Country")}</span><span className="text-right font-bold">{receivingCountry}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Received Date")}</span><span className="text-right font-mono text-[11px]">{receivedDate}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400 font-normal">{translateHeader(currentLanguage, "Payment Condition")}</span><span className="text-right text-emerald-600 dark:text-emerald-400 font-bold">{paymentCondition}</span></div>
-                    </div>
-                  </div>
-                      </div>
+                      {!docMode && (
+                        <BillRouteTable
+                          title={translateHeader(currentLanguage, "Loading & Receiving")}
+                          headings={[translateHeader(currentLanguage, "Stage"), translateHeader(currentLanguage, "Country"), translateHeader(currentLanguage, "Port"), translateHeader(currentLanguage, "Date")]}
+                          stages={[
+                            { stage: translateHeader(currentLanguage, "Loading"), country: loadingCountry, port: transport.loadingPort || form.loadingPort, date: loadingDate },
+                            ...(form.hasTransit === "yes" ? [{ stage: translateHeader(currentLanguage, "Transit"), country: form.transitCountry, port: form.transitPort, date: form.transitDate }] : []),
+                            { stage: translateHeader(currentLanguage, "Receiving"), country: receivingCountry, port: transport.receivedPort || form.receivedPort || form.receivingPort, date: receivedDate },
+                          ]}
+                        />
+                      )}
                     </div>
                   )}
                 </div>
 
-                {/* ── COMPACT FOOTER ── */}
-                <div className="shrink-0 flex justify-between items-center text-[11px] text-slate-500 dark:text-slate-400 px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427]">
-                  <div>
-                    <span>{translateHeader(currentLanguage, "Created By:")} </span>
-                    <strong className="text-slate-800 dark:text-slate-200 font-bold">{userName}</strong>
-                  </div>
-                  <div>
-                    <span>{translateHeader(currentLanguage, "Created On:")} </span>
-                    <strong className="text-slate-800 dark:text-slate-200 font-bold">{date(selected.created_at)}</strong>
-                  </div>
-                </div>
 
                 {/* Edit Payment Modal for Table 3 and Table 4 Entries */}
                 {editingPayment && (docMode ? (fn: React.ReactNode) => createPortal(fn, document.body) : (fn: React.ReactNode) => fn)(
@@ -7635,6 +7324,18 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           )}
         </SimpleModal>
       ) : null}
+
+      {invoiceRow && (
+        <InvoiceDocumentView
+          isOpen
+          studio
+          onClose={() => setInvoiceRow(null)}
+          title={String(invoiceRow.purchase_order_no || "")}
+          source={isLocalRow(invoiceRow) ? "local_purchase" : "purchase_order"}
+          record={invoiceRow as unknown as Record<string, any>}
+          companyId={(invoiceRow.form_data?.form as any)?.purchaseCompanyId || null} scope={{ countryId: (invoiceRow.form_data?.form as any)?.countryId || null, countryBranchId: (invoiceRow.form_data?.form as any)?.countryBranchId || null, cityBranchId: (invoiceRow.form_data?.form as any)?.cityBranchId || null }}
+        />
+      )}
 
       {/* Detailed PO Modal */}
       {viewingRow && (
