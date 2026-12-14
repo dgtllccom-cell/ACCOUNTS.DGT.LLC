@@ -69,6 +69,7 @@ export async function GET(request: NextRequest) {
           be.party_account_no, be.party_name, be.party_company_id,
           be.currency, be.original_bill_amount,
           be.expense_total + lb.total as expense_total, be.expense_count + lb.bills as expense_count,
+          lk.items as linked_bills,
           src.local_total as source_local_total, src.original_total as source_original_total, src.rate as source_rate,
           be.eligibility, be.source_status, be.status, be.created_at, be.updated_at,
           c.name  as country_name, c.iso2 as country_code,
@@ -85,6 +86,12 @@ export async function GET(request: NextRequest) {
           join public.expenses_bill_lines el on el.bill_id = eb.id
           where eb.bill_expense_id = be.id and eb.deleted_at is null
         ) lb on true
+        left join lateral (
+          -- each linked expense bill (Clearing Agent / Truck / Customs / …) listed under the row's "Expenses" column
+          select coalesce(jsonb_agg(jsonb_build_object('id', eb.id, 'serialNo', eb.serial_no, 'kind', eb.expense_kind) order by eb.created_at), '[]'::jsonb) as items
+          from public.expenses_bills eb
+          where eb.bill_expense_id = be.id and eb.deleted_at is null
+        ) lk on true
         left join lateral (
           select po.order_total as local_total, po.total_goods_original as original_total, po.exchange_rate as rate
           from public.purchase_orders po where be.source_table = 'purchase_orders' and po.id = be.source_id
@@ -163,6 +170,7 @@ export async function GET(request: NextRequest) {
       finalTotal: billTotal == null ? null : +(billTotal + Number(r.expense_total || 0)).toFixed(2),
       expenseTotal: Number(r.expense_total || 0),
       expenseCount: Number(r.expense_count || 0),
+      linkedBills: (Array.isArray(r.linked_bills) ? r.linked_bills : []).map((b: any) => ({ id: String(b.id), serialNo: String(b.serialNo ?? ""), kind: b.kind ?? null })),
       eligibility: r.eligibility,
       sourceStatus: r.source_status,
       status: r.status,
