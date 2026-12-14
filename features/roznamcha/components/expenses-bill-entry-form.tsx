@@ -246,10 +246,13 @@ export function ExpensesBillEntryForm({
   customerOrderContext = null,
   linkedBill = null,
   onLinkedClose,
-  onLinkedSaved
+  onLinkedSaved,
+  initialReferenceNo = ""
 }: {
   lang: SupportedLanguage;
   linkedBill?: LinkedExpenseBill | null;
+  /** Pre-filled Reference No. (e.g. the clearing agent chosen in the P/S Journal transfer form). */
+  initialReferenceNo?: string;
   onLinkedClose?: () => void;
   onLinkedSaved?: () => void;
   customerOrderContext?: CustomerOrderBillContext | null;
@@ -341,7 +344,7 @@ export function ExpensesBillEntryForm({
   const [billSerial, setBillSerial] = useState("");
   const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [billTitle, setBillTitle] = useState(linkedBill ? linkedBillTitle(linkedBill.kind, linkedBill.sourceModule) : (initialBillCategory || "office_home"));
-  const [referenceNo, setReferenceNo] = useState("");
+  const [referenceNo, setReferenceNo] = useState(initialReferenceNo);
   const [billMode, setBillMode] = useState<string>("standard");
 
   useEffect(() => {
