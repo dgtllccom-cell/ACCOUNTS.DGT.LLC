@@ -40,7 +40,8 @@ beforeEach(() => { vi.clearAllMocks(); mocks.updated.length = 0; });
 
 describe("PATCH /api/erp/purchases/loading-records/[id] — the destination an Edit Entry echoes back", () => {
   it.each([
-    ["a warehouse with no name and no mobile", { kind: "warehouse", warehouse: {} }, ["warehouse.name", "warehouse.mobile"]],
+    // purchase loading asks only for the warehouse itself — its mobile is optional
+    ["a warehouse with no name", { kind: "warehouse", warehouse: {} }, ["warehouse.name"]],
     ["a shift back onto the entry's own truck", { kind: "shift", shift: { toTruckNo: "dxb 11111", toDriverMobile: "+971500000003" } }, ["shift.toTruckNo"]],
     // Purchase loading: export details are optional (completed at the Sale) — only the export mode is required.
     ["an export with no mode", { kind: "export", export: { fields: {} } }, ["export.mode"]],
