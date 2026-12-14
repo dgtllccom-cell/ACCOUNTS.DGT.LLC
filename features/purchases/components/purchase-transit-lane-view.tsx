@@ -1191,6 +1191,18 @@ function CenterTransferConfirmationModal({
     }
   }, [type]);
 
+  // Responsible user at the receiving branch / agent: users of the chosen country / branch (eligible-assignees keeps scope).
+  useEffect(() => {
+    if (!["own_branch", "other_branch", "internal_agent", "external_agent"].includes(type)) return;
+    const q = new URLSearchParams();
+    if (countryId) q.set("countryId", countryId);
+    if (countryBranchId) q.set("branchId", countryBranchId);
+    if (cityBranchId) q.set("cityBranchId", cityBranchId);
+    apiGet<{ users: Row[] }>(`/api/erp/users/eligible-assignees${q.size ? `?${q}` : ""}`)
+      .then((r) => setUsers(r.users ?? []))
+      .catch(() => setUsers([]));
+  }, [type, countryId, countryBranchId, cityBranchId]);
+
   const req: TransferRequest = {
     type,
     countryId: countryId || null,
@@ -1237,6 +1249,9 @@ function CenterTransferConfirmationModal({
   );
 
   const isMod = isModuleDestination(type);
+  const isSalesSource = primarySource === "sales_booking" || primarySource === "local_sales";
+  // Branch / agent hand-overs also name the responsible user at the receiving end (optional, from real eligible users).
+  const wantsResponsibleUser = ["own_branch", "other_branch", "internal_agent", "external_agent"].includes(type);
 
   return createPortal(
     <div
@@ -1274,7 +1289,7 @@ function CenterTransferConfirmationModal({
 
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:overflow-hidden" dir="ltr">
           <div className="overflow-y-auto bg-slate-100 p-3 sm:p-5 dark:bg-slate-950" dir={s.dir}>
-            <LanePaymentPreview loads={loads.map(l => ({ id: String(l.id), source_id: l.source_id, source_type: l.source_type, purchase_ref_no: l.purchase_ref_no }))} lang={s.lang} onReady={setPaymentReviewReady} />
+            <LanePaymentPreview loads={loads.map(l => ({ ...l, id: String(l.id) }))} lang={s.lang} onReady={setPaymentReviewReady} />
           </div>
           <div className="flex min-h-0 flex-col border-l border-slate-200 dark:border-slate-800" dir={s.dir}>
         {/* Scrollable controls remain on the physical right in every language. */}
@@ -1321,15 +1336,30 @@ function CenterTransferConfirmationModal({
               data-testid="tr-type"
             >
               <optgroup label={T("group_erp_modules", "ERP Business Modules")}>
-                <option value={primarySource === "sales_booking" || primarySource === "local_sales" ? "general_sales_expenses" : "general_purchase_expenses"}>
+                <option value={isSalesSource ? "general_sales_expenses" : "general_purchase_expenses"}>
                   {T("act_transfer_to_general_expenses", "Transfer to General Expenses Journal")}
                 </option>
+                {/* Remaining Payment opens the Remaining journal on the original bill — only once the bill is verified. */}
+                <option value="remaining_payment" disabled={!paymentReviewReady}>
+                  {destinationName("remaining_payment", T)}{paymentReviewReady ? "" : ` (${T("needs_verified_bill", "needs a verified bill")})`}
+                </option>
+                <option value="jc_journal_voucher">{destinationName("jc_journal_voucher", T)}</option>
+                <option value="pc_petty_cash">{destinationName("pc_petty_cash", T)}</option>
+              </optgroup>
+              <optgroup label={T("group_handover", "Hand over the bill (responsibility)")}>
+                <option value="own_branch">{destinationName("own_branch", T)}</option>
+                <option value="other_branch">{destinationName("other_branch", T)}</option>
+                <option value="internal_agent">{destinationName("internal_agent", T)}</option>
+                <option value="external_agent">{destinationName("external_agent", T)}</option>
+                <option value="other_user">{destinationName("other_user", T)}</option>
+                <option value="self_managed">{destinationName("self_managed", T)}</option>
               </optgroup>
             </select>
           </div>
 
           <div>
-            {lbl(T("col_next", "Action / Routing"))}
+            {/* Only page navigation after the transfer — the workflow destination is chosen above. */}
+            {lbl(T("open_after_transfer", "Open After Transfer"))}
             <select value={afterView} onChange={(e) => setAfterView(e.target.value)} className={inputCls} data-testid="tr-after-view">
               <option value="destination">{T("open_destination", "Open in Destination Module")}</option>
               <option value="expenses">{s.tGlobal("utask.mod_journal", "Journal")} · {s.tGlobal("expenses", "Expenses")}</option>
@@ -1338,7 +1368,7 @@ function CenterTransferConfirmationModal({
           </div>
 
           {/* Conditional Branch Hand-over Fields */}
-          {(type === "own_branch" || type === "other_branch") && (
+          {(type === "own_branch" || type === "other_branch" || type === "internal_agent") && (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <div>
                 {lbl(T("country", "Country"))}
@@ -1407,7 +1437,7 @@ function CenterTransferConfirmationModal({
                   <option value="">—</option>
                   {agents.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {a.agent_code || a.code ? `${a.agent_code || a.code} · ` : ""}{a.name}
                     </option>
                   ))}
                 </select>
@@ -1423,6 +1453,18 @@ function CenterTransferConfirmationModal({
                   />
                 </div>
               )}
+            </div>
+          )}
+
+          {wantsResponsibleUser && (
+            <div>
+              {lbl(T("responsible_user", "Responsible user (receiving side)"))}
+              <select value={userId} onChange={(e) => setUserId(e.target.value)} className={inputCls} data-testid="tr-responsible-user">
+                <option value="">—</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>{u.name}{u.role ? ` · ${u.role}` : ""}</option>
+                ))}
+              </select>
             </div>
           )}
 

@@ -24,6 +24,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const orderNo = (searchParams.get("orderNo") || "").trim();
     const includeSettled = searchParams.get("includeSettled") === "1";
+    // Read-only bill review (P/S General Transfer Journal popup): show the original bill even when its loading has no
+    // quantity yet, when it is a Credit bill, or when its advance is not cleared. Never used by the payment journal itself.
+    const preview = searchParams.get("preview") === "1" && Boolean(orderNo);
     const lang = await getRequestLanguage(searchParams.get("lang"));
 
     const scopedCountryIds = !session.isSuperAdmin && session.countryIds.length > 0 ? session.countryIds : null;
@@ -41,7 +44,7 @@ export async function GET(request: NextRequest) {
         left join public.countries dc on dc.id = po.dest_country_id
         left join public.city_branches cib on cib.id = po.city_branch_id
         where po.deleted_at is null
-          and exists (select 1 from public.purchase_loading_records l where l.purchase_order_id = po.id and l.deleted_at is null and coalesce(l.loaded_quantity, 0) > 0)
+          and (${preview} or exists (select 1 from public.purchase_loading_records l where l.purchase_order_id = po.id and l.deleted_at is null and coalesce(l.loaded_quantity, 0) > 0))
           and (${orderNo ? sql`po.purchase_order_no = ${orderNo}` : sql`true`})
           and (${scopedCityBranchIds ? sql`po.city_branch_id = any(${scopedCityBranchIds}::uuid[])` : sql`true`})
           and (${!scopedCityBranchIds && scopedCountryBranchIds ? sql`po.country_branch_id = any(${scopedCountryBranchIds}::uuid[])` : sql`true`})
@@ -57,7 +60,7 @@ export async function GET(request: NextRequest) {
                loaded_at, received_at, actual_arrival_date,
                loading_status, report_payload, created_at
         from public.purchase_loading_records
-        where purchase_order_id = any(${ids}::uuid[]) and deleted_at is null and coalesce(loaded_quantity, 0) > 0
+        where purchase_order_id = any(${ids}::uuid[]) and deleted_at is null and (${preview} or coalesce(loaded_quantity, 0) > 0)
         order by created_at asc, id asc`;
       const payments = await sql`
         select purchase_order_id::text as purchase_order_id, loading_record_id::text as loading_record_id, amount, currency_code, exchange_rate, base_currency_amount,
@@ -78,9 +81,9 @@ export async function GET(request: NextRequest) {
       const myLoadings = (data?.loadings ?? []).filter((l: any) => l.purchase_order_id === po.id);
       const myPayments = (data?.payments ?? []).filter((p: any) => p.purchase_order_id === po.id);
       const bill = buildBillPayment(po, myLoadings, myPayments);
-      if (bill.condition === "credit") continue; // Credit bills follow their own approved credit rules, not this list
+      if (bill.condition === "credit" && !preview) continue; // Credit bills follow their own approved credit rules, not this list
       const advanceCleared = bill.advanceRequired > 0 ? bill.advancePaid >= bill.advanceRequired - 0.05 : bill.advancePaid > 0 || !bill.gated;
-      if (bill.gated && !advanceCleared && myLoadings.length === 0) continue; // an Advance bill appears here once its required advance is paid or once goods are loaded
+      if (!preview && bill.gated && !advanceCleared && myLoadings.length === 0) continue; // an Advance bill appears here once its required advance is paid or once goods are loaded
       const rows = myLoadings.map((l: any) => {
         const st = bill.byLoading.get(String(l.id));
         return {
@@ -106,7 +109,7 @@ export async function GET(request: NextRequest) {
         };
       });
       const payableNow = rows.reduce((s: number, r: any) => s + (r.complete ? 0 : r.outstanding), 0);
-      if (!includeSettled && payableNow <= 0.05) continue;
+      if (!includeSettled && !preview && payableNow <= 0.05) continue;
       const fd = parseJsonish(po.form_data) || {};
       const form = fd.form || {};
       const goodsNames = Array.isArray(fd.goodsEntries) ? [...new Set(fd.goodsEntries.map((g: any) => String(g?.goodsName || "").trim()).filter(Boolean))] : [];
