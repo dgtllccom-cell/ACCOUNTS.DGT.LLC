@@ -9838,6 +9838,7 @@ export type UiKey =
   | "jrpt.col_exchange_rate"
   | "jrpt.col_credit_usd"
   | "jrpt.col_debit_usd"
+  | "jrpt.open_source"
   | "jrpt.col_company"
   | "jrpt.col_country"
   | "jrpt.col_branch"
@@ -37472,6 +37473,7 @@ const en: Dict = {
   "jrpt.col_exchange_rate": "Exchange Rate",
   "jrpt.col_credit_usd": "Credit (USD)",
   "jrpt.col_debit_usd": "Debit (USD)",
+  "jrpt.open_source": "Open Source",
   "jrpt.col_company": "Company",
   "jrpt.col_country": "Country",
   "jrpt.col_branch": "Branch",
@@ -67313,6 +67315,7 @@ const ur: Dict = {
   "jrpt.col_exchange_rate": "شرح تبادلہ",
   "jrpt.col_credit_usd": "کریڈٹ (USD)",
   "jrpt.col_debit_usd": "ڈیبٹ (USD)",
+  "jrpt.open_source": "اصل ریکارڈ کھولیں",
   "jrpt.col_company": "کمپنی",
   "jrpt.col_country": "ملک",
   "jrpt.col_branch": "شاخ",
@@ -97268,6 +97271,7 @@ const ar: Dict = {
   "jrpt.col_exchange_rate": "سعر الصرف",
   "jrpt.col_credit_usd": "دائن (USD)",
   "jrpt.col_debit_usd": "مدين (USD)",
+  "jrpt.open_source": "فتح السجل الأصلي",
   "jrpt.col_company": "الشركة",
   "jrpt.col_country": "الدولة",
   "jrpt.col_branch": "الفرع",
@@ -127222,6 +127226,7 @@ const fa: Dict = {
   "jrpt.col_exchange_rate": "نرخ ارز",
   "jrpt.col_credit_usd": "بستانکار (USD)",
   "jrpt.col_debit_usd": "بدهکار (USD)",
+  "jrpt.open_source": "باز کردن سند اصلی",
   "jrpt.col_company": "شرکت",
   "jrpt.col_country": "کشور",
   "jrpt.col_branch": "شعبه",
@@ -157172,6 +157177,7 @@ const ps: Dict = {
   "jrpt.col_exchange_rate": "د تبادلې نرخ",
   "jrpt.col_credit_usd": "کریډټ (USD)",
   "jrpt.col_debit_usd": "ډېبټ (USD)",
+  "jrpt.open_source": "اصلي ریکارډ خلاص کړئ",
   "jrpt.col_company": "شرکت",
   "jrpt.col_country": "هیواد",
   "jrpt.col_branch": "څانګه",
