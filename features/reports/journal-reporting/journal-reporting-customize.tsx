@@ -22,6 +22,8 @@ export function columnLabel(s: ErpScreen, key: JournalColumnKey): string {
     currency: ["col_currency", "Currency"],
     usdRate: ["col_exchange_rate", "Exchange Rate"],
     credit: ["col_credit", "Total Credit"],
+    creditUsd: ["col_credit_usd", "Credit (USD)"],
+    debitUsd: ["col_debit_usd", "Debit (USD)"],
     debit: ["col_debit", "Total Debit"],
     finalBalance: ["col_final_balance", "Final Balance"],
     drCr: ["col_dr_cr", "DR / CR"],

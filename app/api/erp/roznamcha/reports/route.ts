@@ -1,6 +1,7 @@
 import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { applyDailyUsdRates } from "@/lib/roznamcha/daily-usd-rate";
+import { resolveReportScope } from "@/lib/permissions/middleware";
+import { applyDailyUsdRates, canViewUsd } from "@/lib/roznamcha/daily-usd-rate";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { matchedReversalPairEntryIds } from "@/lib/roznamcha/reversal-pairs";
 import { NextRequest } from "next/server";
@@ -18,7 +19,7 @@ export const revalidate = 0;
 export type RoznamchaEntryCategory = "business" | "bank" | "cash" | "invoice" | "transfer";
 
 const SELECT_COLUMNS =
-  "id, type, entry_category, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number, entry_serial_number, country_id, countries(name,currency_code), country_branch_id, country_branches(name,code), city_branch_id, city_branches(name,code), journal_no, voucher_no, entry_date, posted_at, reference_no, source_reference_no, source_module, source_transaction_type, source_transaction_id, narration, status, created_by, profiles!roznamcha_entries_created_by_fkey(full_name), created_at, roznamcha_lines(id, payment_entry_type, debit, credit, currency, account_number, ledger_id, usd_rate, usd_amount, ledgers(name, code))";
+  "id, type, entry_category, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number, entry_serial_number, country_id, countries(name,currency_code), country_branch_id, country_branches(name,code), city_branch_id, city_branches(name,code), journal_no, voucher_no, entry_date, posted_at, reference_no, source_reference_no, source_module, source_transaction_type, source_transaction_id, narration, status, created_by, profiles!roznamcha_entries_created_by_fkey(full_name, user_code), created_at, roznamcha_lines(id, payment_entry_type, debit, credit, currency, account_number, ledger_id, usd_rate, usd_amount, ledgers(name, code))";
 
 const DEBIT_LEAN_TYPES = new Set(["cash_receipt", "bank_deposit", "debit"]);
 
@@ -159,7 +160,7 @@ export async function GET(request: NextRequest) {
           case when c.id is not null then jsonb_build_object('name', c.name, 'currency_code', c.currency_code) else null end as countries,
           case when cb.id is not null then jsonb_build_object('name', cb.name, 'code', cb.code) else null end as country_branches,
           case when cib.id is not null then jsonb_build_object('name', cib.name, 'code', cib.code) else null end as city_branches,
-          case when cp.id is not null then jsonb_build_object('full_name', cp.full_name) else null end as profiles
+          case when cp.id is not null then jsonb_build_object('full_name', cp.full_name, 'user_code', cp.user_code) else null end as profiles
         from public.roznamcha_entries e
         left join public.countries c on c.id = e.country_id
         left join public.country_branches cb on cb.id = e.country_branch_id
@@ -383,19 +384,17 @@ export async function GET(request: NextRequest) {
 
     const totalCount = rows.length;
     const offset = (page - 1) * pageSize;
-    const canViewUsd = Boolean(
-      session.isSuperAdmin ||
-      session.roles.some((r) => ["super_admin", "business_super_admin", "shipping_super_admin", "super_admin_reports"].includes(r)) ||
-      session.permissions.some((p) => p === "*:*" || p === "view_usd_reporting" || p === "usd_reporting")
-    );
+    const showUsd = canViewUsd(session);
     const slice = rows.slice(offset, offset + pageSize);
-    const pageRows = canViewUsd
+    const pageRows = showUsd
       ? await applyDailyUsdRates(slice)
       : slice.map((row) => ({ ...row, roznamcha_lines: (row.roznamcha_lines ?? []).map((l: any) => ({ ...l, usd_rate: null, usd_amount: null })) }));
 
     return apiOk({
       entries: await attachLocalPurchaseSource(pageRows as any[]),
-      canViewUsd,
+      canViewUsd: showUsd,
+      // decides what the Branch column shows: code (global), branch names (country), nothing (own branch)
+      viewerLevel: resolveReportScope(session).level,
       totalCount,
       page,
       pageSize,
