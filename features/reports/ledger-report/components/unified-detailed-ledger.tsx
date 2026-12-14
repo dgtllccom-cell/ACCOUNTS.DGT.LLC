@@ -55,10 +55,28 @@ function fmt(n: number) {
     : "0.00";
 }
 
+/** A short code in the cell; hovering or focusing it shows the full detail, larger. */
+function HoverDetail({ short, rows }: { short: string; rows: Array<[string, string | null | undefined]> }) {
+  return (
+    <span className="group relative inline-block cursor-help" tabIndex={0}>
+      <bdi dir="ltr" className="border-b border-dotted border-slate-400">{short}</bdi>
+      <span role="tooltip" className="invisible absolute start-0 top-full z-30 mt-1 min-w-56 rounded-lg border border-slate-200 bg-white p-2.5 text-start text-xs font-sans shadow-xl group-hover:visible group-focus:visible dark:border-slate-700 dark:bg-slate-900">
+        {rows.map(([label, value]) => (
+          <span key={label} className="flex justify-between gap-4 py-0.5">
+            <span className="text-slate-500">{label}</span>
+            <bdi className="font-bold text-slate-900 dark:text-slate-100">{value || "—"}</bdi>
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 export function UnifiedDetailedLedgerView() {
   const router = useRouter();
   const lang = useActiveLanguage();
   const tr = (label: string) => translateHeader(lang, label);
+  const L = (key: string, fallback: string) => centralT(lang as never, key as never, fallback);
   const tv = (value: string | null | undefined) => translateValue(lang, value);
   const isRtl = rtlLanguages.includes(lang);
 
@@ -113,6 +131,7 @@ export function UnifiedDetailedLedgerView() {
   const [lines, setLines] = useState<LedgerStatementLine[]>([]);
   // balance before fromDate (server-computed, on the account's normal side) — the running balance starts here
   const [openingBalance, setOpeningBalance] = useState(0);
+  const [openingBalanceUsd, setOpeningBalanceUsd] = useState(0);
   const [loading, setLoading] = useState(false);
   const [ledgerOptions, setLedgerOptions] = useState<SearchSelectOption[]>([]);
   const [searchingLedgers, setSearchingLedgers] = useState(false);
@@ -133,6 +152,7 @@ export function UnifiedDetailedLedgerView() {
         setHeader(res.header);
         setLines(res.lines || []);
         setOpeningBalance(Number(res.totals?.openingBalance ?? 0) || 0);
+        setOpeningBalanceUsd(Number((res.totals as any)?.openingBalanceUsd ?? 0) || 0);
       } else {
         setHeader(null);
         setLines([]);
@@ -320,6 +340,7 @@ export function UnifiedDetailedLedgerView() {
     let sumDrUsd = 0;
     let sumCrUsd = 0;
     let running = openingBalance;
+    let runningUsd = openingBalanceUsd;
     const creditNormal = header?.normalBalance === "credit";
 
     const filteredLines = lines.filter((line) => {
@@ -342,12 +363,14 @@ export function UnifiedDetailedLedgerView() {
 
       sumDrUsd += drUsd;
       sumCrUsd += crUsd;
+      runningUsd += creditNormal ? crUsd - drUsd : drUsd - crUsd;
 
       return {
         ...line,
         runningBalance: running,
         drUsd,
-        crUsd
+        crUsd,
+        runningUsd
       };
     });
 
@@ -359,7 +382,7 @@ export function UnifiedDetailedLedgerView() {
       sumCrUsd,
       running
     };
-  }, [lines, filterType, filterValue, header, openingBalance]);
+  }, [lines, filterType, filterValue, header, openingBalance, openingBalanceUsd]);
 
   const rawContacts = (header as any)?.contacts;
   const parsedContacts = useMemo<Array<{ type?: string; value?: string }>>(() => {
@@ -878,18 +901,19 @@ export function UnifiedDetailedLedgerView() {
                 <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("User / Operator")}</Th>
                 <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Branch Name")}</Th>
                 <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Entry Type")}</Th>
-                <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Ref No")}</Th>
+                <Th className="p-2.5 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{L("ldg.bill_no", "Bill No")}</Th>
                 <Th className="p-2.5 min-w-[200px] font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Description / Particulars")}</Th>
                 <Th className="p-2.5 whitespace-nowrap text-right font-bold text-emerald-800 dark:text-emerald-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Credit (Cr)")}</Th>
                 <Th className="p-2.5 whitespace-nowrap text-right font-bold text-rose-800 dark:text-rose-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Debit (Dr)")}</Th>
+                <Th className="p-2.5 whitespace-nowrap text-right font-black text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Balance")}</Th>
                 {showUsd ? (
                   <>
                     <Th className="p-2.5 whitespace-nowrap text-center font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("USD Rate")}</Th>
                     <Th className="p-2.5 whitespace-nowrap text-right font-bold text-amber-900 dark:text-amber-200 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Cr (USD)")}</Th>
                     <Th className="p-2.5 whitespace-nowrap text-right font-bold text-blue-800 dark:text-blue-300 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Dr (USD)")}</Th>
+                    <Th className="p-2.5 whitespace-nowrap text-right font-black text-blue-900 dark:text-blue-200 border-x border-amber-200/60 dark:border-amber-800/60">{L("ldg.usd_balance", "Balance (USD)")}</Th>
                   </>
                 ) : null}
-                <Th className="p-2.5 whitespace-nowrap text-right font-black text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Running Balance")}</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -902,28 +926,35 @@ export function UnifiedDetailedLedgerView() {
                     <bdi dir="ltr">{line.entryDate?.split("T")[0] || "—"}</bdi>
                   </td>
                   <td className="p-2.5 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                    <bdi dir="ltr">{line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "—"}</bdi>
+                    <HoverDetail short={line.superAdminSerialNo || line.branchSerialNo || line.countrySerialNo || "—"} rows={[
+                      [L("ldg.serial_super", "Super Admin Serial"), line.superAdminSerialNo],
+                      [L("ldg.serial_country", "Country Serial"), line.countrySerialNo],
+                      [L("ldg.serial_branch", "Branch Serial"), line.branchSerialNo],
+                      [L("ldg.serial_entry", "Entry Serial"), line.entrySerialNo],
+                    ]} />
                   </td>
-                  <td className="p-2.5 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                    {line.createdByName || tr("User")}
+                  <td className="p-2.5 font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                    <HoverDetail short={line.userCode || line.createdByName || "—"} rows={[[tr("User"), line.createdByName], [L("ldg.user_code", "User Code"), line.userCode]]} />
                   </td>
-                  <td className="p-2.5 text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                    {line.branchName || tr("Main Office")}
+                  <td className="p-2.5 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    <HoverDetail short={line.branchCode || line.branchName || "—"} rows={[[tr("Branch Name"), line.branchName || tr("Main Office")], [L("ldg.branch_code", "Branch Code"), line.branchCode]]} />
                   </td>
                   <td className="p-2.5 whitespace-nowrap">
-                    <span className="inline-block rounded px-2 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 whitespace-nowrap">
-                      {line.sourceTable === "ledger_posting_batches"
-                        ? tr("Opening Balance")
-                        : line.sourceTable === "roznamcha_entries"
-                        ? tr("Roznamcha")
-                        : tv(line.sourceTable) || "—"}
+                    <span className="block text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                      {line.category === "opening" ? tr("Opening Balance") : L("ldg.business_roznamcha", "Business Roznamcha")}
                     </span>
+                    {line.category && line.category !== "opening" && line.category !== "other" ? (
+                      <span className="mt-0.5 inline-block rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                        {L(`ldg.cat_${line.category}`, line.category.replace("_", " "))}
+                      </span>
+                    ) : null}
                   </td>
-                  <td className="p-2.5 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                    <bdi dir="ltr">{line.referenceNo || "—"}</bdi>
+                  <td className="p-2.5 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                    <HoverDetail short={line.billNo || line.referenceNo || "—"} rows={[[L("ldg.bill_no", "Bill No"), line.billNo], [L("ldg.voucher_no", "Voucher No"), line.referenceNo]]} />
                   </td>
                   <td className="p-2.5 text-slate-700 dark:text-slate-300 max-w-sm">
                     <div>{line.description || "—"}</div>
+                    {line.goodsName ? <div className="mt-0.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">{tr("Goods")}: {localizeName(line.goodsName, lang)}</div> : null}
                     {((line as any).perKgRate || (line as any).purchaseCurrency || (line as any).totalPurchaseAmount) ? (
                       <div className="text-[11px] text-slate-400 mt-1 pt-1 border-t border-slate-100 dark:border-slate-800 flex gap-2">
                         {(line as any).perKgRate && <span>{tr("Per KG Rate")}: {fmt((line as any).perKgRate)}</span>}
@@ -938,19 +969,6 @@ export function UnifiedDetailedLedgerView() {
                   <td className="p-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
                     {line.debit ? <bdi dir="ltr">{fmt(line.debit)}</bdi> : "—"}
                   </td>
-                  {showUsd ? (
-                    <>
-                      <td className="p-2.5 text-center font-mono text-slate-500 whitespace-nowrap">
-                        {line.usdRate ? <bdi dir="ltr">{line.usdRate.toFixed(4)}</bdi> : "—"}
-                      </td>
-                      <td className="p-2.5 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                        {line.credit ? <bdi dir="ltr">{fmt((line as any).crUsd)}</bdi> : "—"}
-                      </td>
-                      <td className="p-2.5 text-right font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                        {line.debit ? <bdi dir="ltr">{fmt((line as any).drUsd)}</bdi> : "—"}
-                      </td>
-                    </>
-                  ) : null}
                   <td
                     className={`p-2.5 text-right font-mono font-black whitespace-nowrap ${
                       line.runningBalance < 0
@@ -962,12 +980,28 @@ export function UnifiedDetailedLedgerView() {
                   >
                     <bdi dir="ltr">{fmt(line.runningBalance)}</bdi>
                   </td>
+                  {showUsd ? (
+                    <>
+                      <td className="p-2.5 text-center font-mono text-slate-500 whitespace-nowrap">
+                        {line.usdRate ? <bdi dir="ltr">{line.usdRate.toFixed(4)}</bdi> : "—"}
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                        {line.credit ? <bdi dir="ltr">{fmt((line as any).crUsd)}</bdi> : "—"}
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                        {line.debit ? <bdi dir="ltr">{fmt((line as any).drUsd)}</bdi> : "—"}
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-black text-blue-700 dark:text-blue-300 whitespace-nowrap">
+                        <bdi dir="ltr">{fmt((line as any).runningUsd)}</bdi>
+                      </td>
+                    </>
+                  ) : null}
                 </tr>
               ))}
 
               {calculatedTotals.lines.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={showUsd ? 13 : 10} className="text-center py-10 text-slate-400">
+                  <td colSpan={showUsd ? 14 : 10} className="text-center py-10 text-slate-400">
                     <BookOpen className="h-8 w-8 mx-auto mb-2 opacity-30" />
                     <p className="text-sm font-semibold">{tr("No ledger transactions found for the selected period.")}</p>
                     <p className="text-xs mt-1">{tr("Please choose an account from the search selector above or adjust your date range.")}</p>
@@ -977,7 +1011,7 @@ export function UnifiedDetailedLedgerView() {
 
               {loading && (
                 <tr>
-                  <td colSpan={showUsd ? 13 : 10} className="text-center py-10 text-slate-500">
+                  <td colSpan={showUsd ? 14 : 10} className="text-center py-10 text-slate-500">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
                     <p className="text-xs font-semibold">{tr("Loading live ledger statement from database...")}</p>
                   </td>

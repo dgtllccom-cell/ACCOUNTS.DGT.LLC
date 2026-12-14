@@ -6622,6 +6622,21 @@ export type UiKey =
   | "common.currency"
   | "common.company"
   | "common.view_details"
+  | "ldg.usd_balance"
+  | "ldg.bill_no"
+  | "ldg.voucher_no"
+  | "ldg.serial_super"
+  | "ldg.serial_country"
+  | "ldg.serial_branch"
+  | "ldg.serial_entry"
+  | "ldg.user_code"
+  | "ldg.branch_code"
+  | "ldg.business_roznamcha"
+  | "ldg.cat_purchase_booking"
+  | "ldg.cat_local_purchase"
+  | "ldg.cat_sales"
+  | "ldg.cat_cash"
+  | "ldg.cat_bank"
   | "lpts.title"
   | "lpts.date"
   | "lpts.journal"
@@ -18804,6 +18819,21 @@ const en: Dict = {
   "common.currency": "Currency",
   "common.company": "Company",
   "common.view_details": "View Details",
+  "ldg.usd_balance": "Balance (USD)",
+  "ldg.bill_no": "Bill No",
+  "ldg.voucher_no": "Voucher No",
+  "ldg.serial_super": "Super Admin Serial",
+  "ldg.serial_country": "Country Serial",
+  "ldg.serial_branch": "Branch Serial",
+  "ldg.serial_entry": "Entry Serial",
+  "ldg.user_code": "User Code",
+  "ldg.branch_code": "Branch Code",
+  "ldg.business_roznamcha": "Business Roznamcha",
+  "ldg.cat_purchase_booking": "Purchase Booking",
+  "ldg.cat_local_purchase": "Local Purchase",
+  "ldg.cat_sales": "Sales",
+  "ldg.cat_cash": "Cash",
+  "ldg.cat_bank": "Bank",
   "lpts.title": "Bill transferred to ledger",
   "lpts.date": "Transfer date",
   "lpts.journal": "Journal serial",
@@ -50159,6 +50189,21 @@ const ur: Dict = {
   "common.currency": "کرنسی",
   "common.company": "کمپنی",
   "common.view_details": "تفصیلات دیکھیں",
+  "ldg.usd_balance": "بیلنس (USD)",
+  "ldg.bill_no": "بل نمبر",
+  "ldg.voucher_no": "واؤچر نمبر",
+  "ldg.serial_super": "سپر ایڈمن سیریل",
+  "ldg.serial_country": "ملکی سیریل",
+  "ldg.serial_branch": "برانچ سیریل",
+  "ldg.serial_entry": "اندراج سیریل",
+  "ldg.user_code": "صارف کوڈ",
+  "ldg.branch_code": "برانچ کوڈ",
+  "ldg.business_roznamcha": "بزنس روزنامچہ",
+  "ldg.cat_purchase_booking": "پرچیز بکنگ",
+  "ldg.cat_local_purchase": "لوکل خریداری",
+  "ldg.cat_sales": "فروخت",
+  "ldg.cat_cash": "نقد",
+  "ldg.cat_bank": "بینک",
   "lpts.title": "بل لیجر میں منتقل ہو چکا ہے",
   "lpts.date": "منتقلی کی تاریخ",
   "lpts.journal": "جرنل سیریل",
@@ -80110,6 +80155,21 @@ const ar: Dict = {
   "common.currency": "العملة",
   "common.company": "الشركة",
   "common.view_details": "عرض التفاصيل",
+  "ldg.usd_balance": "الرصيد (USD)",
+  "ldg.bill_no": "رقم الفاتورة",
+  "ldg.voucher_no": "رقم السند",
+  "ldg.serial_super": "تسلسل المشرف العام",
+  "ldg.serial_country": "تسلسل الدولة",
+  "ldg.serial_branch": "تسلسل الفرع",
+  "ldg.serial_entry": "تسلسل القيد",
+  "ldg.user_code": "رمز المستخدم",
+  "ldg.branch_code": "رمز الفرع",
+  "ldg.business_roznamcha": "اليومية التجارية",
+  "ldg.cat_purchase_booking": "حجز الشراء",
+  "ldg.cat_local_purchase": "شراء محلي",
+  "ldg.cat_sales": "المبيعات",
+  "ldg.cat_cash": "نقدي",
+  "ldg.cat_bank": "بنك",
   "lpts.title": "تم ترحيل الفاتورة إلى دفتر الأستاذ",
   "lpts.date": "تاريخ الترحيل",
   "lpts.journal": "رقم اليومية",
@@ -110118,6 +110178,21 @@ const fa: Dict = {
   "common.currency": "ارز",
   "common.company": "شرکت",
   "common.view_details": "مشاهده جزئیات",
+  "ldg.usd_balance": "مانده (USD)",
+  "ldg.bill_no": "شماره بل",
+  "ldg.voucher_no": "شماره سند",
+  "ldg.serial_super": "سریال مدیر کل",
+  "ldg.serial_country": "سریال کشور",
+  "ldg.serial_branch": "سریال شعبه",
+  "ldg.serial_entry": "سریال ثبت",
+  "ldg.user_code": "کد کاربر",
+  "ldg.branch_code": "کد شعبه",
+  "ldg.business_roznamcha": "روزنامه تجاری",
+  "ldg.cat_purchase_booking": "رزرو خرید",
+  "ldg.cat_local_purchase": "خرید محلی",
+  "ldg.cat_sales": "فروش",
+  "ldg.cat_cash": "نقد",
+  "ldg.cat_bank": "بانک",
   "lpts.title": "بل به دفتر کل منتقل شد",
   "lpts.date": "تاریخ انتقال",
   "lpts.journal": "شماره روزنامه",
@@ -140115,6 +140190,21 @@ const ps: Dict = {
   "common.currency": "اسعارو",
   "common.company": "شرکت",
   "common.view_details": "جزئیات وګورئ",
+  "ldg.usd_balance": "پاتې (USD)",
+  "ldg.bill_no": "د بل شمېره",
+  "ldg.voucher_no": "د واؤچر شمېره",
+  "ldg.serial_super": "د سوپر اډمین سریال",
+  "ldg.serial_country": "د هېواد سریال",
+  "ldg.serial_branch": "د څانګې سریال",
+  "ldg.serial_entry": "د ننوتنې سریال",
+  "ldg.user_code": "د کارن کوډ",
+  "ldg.branch_code": "د څانګې کوډ",
+  "ldg.business_roznamcha": "سوداګریز روزنامچه",
+  "ldg.cat_purchase_booking": "د پېرلو بکنګ",
+  "ldg.cat_local_purchase": "سیمه ییز پېرود",
+  "ldg.cat_sales": "پلور",
+  "ldg.cat_cash": "نغدې",
+  "ldg.cat_bank": "بانک",
   "lpts.title": "بل لیجر ته ولیږدول شو",
   "lpts.date": "د لیږد نېټه",
   "lpts.journal": "د ژورنال سریال",

@@ -1,3 +1,4 @@
+import { ledgerBillNo, ledgerEntryCategory, resolveUsdRate, type DailyUsdRate, type LedgerEntryCategory } from "@/lib/reports/ledger-line-details";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { applyDailyRatesToLines } from "@/lib/roznamcha/daily-usd-rate";
 import { sqlHierarchyScopeCondition } from "@/lib/api/scope-middleware";
@@ -79,6 +80,12 @@ export type LedgerStatementLine = {
   countrySerialNo?: string | null;
   branchSerialNo?: string | null;
   branchName?: string | null;
+  branchCode?: string | null;
+  userCode?: string | null;
+  entrySerialNo?: string | null;
+  category?: LedgerEntryCategory;
+  billNo?: string | null;
+  goodsName?: string | null;
 };
 
 function toNumber(value: unknown) {
@@ -950,7 +957,7 @@ export class LedgerReportService {
     toDate: string;
     limit?: number;
     language?: SupportedLanguage | null;
-  }): Promise<{ header: LedgerLookupRow | null; lines: LedgerStatementLine[]; openingBalance: number }> {
+  }): Promise<{ header: LedgerLookupRow | null; lines: LedgerStatementLine[]; openingBalance: number; openingBalanceUsd?: number }> {
     const supabase = createSupabaseAdminClient() as any;
     const limit = Math.max(1, Math.min(input.limit ?? 2000, 5000));
 
@@ -1019,7 +1026,7 @@ export class LedgerReportService {
     let rozQuery = supabase
       .from("roznamcha_lines")
       .select(
-        "id, roznamcha_entry_id, description, debit, credit, currency, usd_rate, usd_amount, roznamcha_entries!inner(entry_date, voucher_no, created_by, created_at, city_branch_id, country_branch_id, country_id, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number)"
+        "id, roznamcha_entry_id, description, debit, credit, currency, usd_rate, usd_amount, roznamcha_entries!inner(entry_date, voucher_no, created_by, created_at, city_branch_id, country_branch_id, country_id, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number, entry_serial_number, source_module, source_transaction_type, source_reference_no)"
       )
       .in("ledger_id", targetLedgerIds)
       .gte("roznamcha_entries.entry_date", input.fromDate)
@@ -1042,13 +1049,13 @@ export class LedgerReportService {
 
     let priorBatchQuery = supabase
       .from("ledger_posting_lines")
-      .select("debit, credit, ledger_posting_batches!inner(entry_date, city_branch_id, country_branch_id)")
+      .select("debit, credit, currency, usd_rate, ledger_posting_batches!inner(entry_date, city_branch_id, country_branch_id)")
       .in("ledger_id", targetLedgerIds)
       .lt("ledger_posting_batches.entry_date", input.fromDate);
 
     let priorRozQuery = supabase
       .from("roznamcha_lines")
-      .select("roznamcha_entry_id, debit, credit, roznamcha_entries!inner(entry_date, deleted_at, city_branch_id, country_branch_id, country_id)")
+      .select("roznamcha_entry_id, debit, credit, currency, usd_rate, roznamcha_entries!inner(entry_date, deleted_at, city_branch_id, country_branch_id, country_id)")
       .in("ledger_id", targetLedgerIds)
       .lt("roznamcha_entries.entry_date", input.fromDate)
       .is("roznamcha_entries.deleted_at", null);
@@ -1155,6 +1162,11 @@ export class LedgerReportService {
         usdRate: toNumber(row.usd_rate) || 1,
         usdAmount: toNumber(row.usd_amount),
         createdAt: (row.roznamcha_entries?.created_at as string | null) ?? (row.roznamcha_entries?.entry_date as string),
+        countryId: (row.roznamcha_entries?.country_id as string | null) ?? null,
+        entrySerialNo: (row.roznamcha_entries?.entry_serial_number as string | null) ?? null,
+        sourceModule: (row.roznamcha_entries?.source_module as string | null) ?? null,
+        sourceType: (row.roznamcha_entries?.source_transaction_type as string | null) ?? null,
+        sourceRef: (row.roznamcha_entries?.source_reference_no as string | null) ?? null,
         superAdminSerialNo: (row.roznamcha_entries?.super_admin_serial_number as string | null) ?? null,
         countrySerialNo: (row.roznamcha_entries?.country_transaction_serial_number as string | null) ?? null,
         branchSerialNo: (row.roznamcha_entries?.branch_transaction_serial_number as string | null) ?? null
@@ -1192,7 +1204,7 @@ export class LedgerReportService {
 
     const [usersRes, countryBranchesRes, cityBranchesRes] = await Promise.all([
       createdByIds.length
-        ? supabase.from("profiles").select("id, full_name").in("id", createdByIds).is("deleted_at", null)
+        ? supabase.from("profiles").select("id, full_name, user_code").in("id", createdByIds).is("deleted_at", null)
         : Promise.resolve({ data: [], error: null }),
       countryBranchIds.length
         ? supabase.from("country_branches").select("id, name, code").in("id", countryBranchIds).is("deleted_at", null)
@@ -1206,7 +1218,38 @@ export class LedgerReportService {
     if (countryBranchesRes.error) throw new Error(countryBranchesRes.error.message);
     if (cityBranchesRes.error) throw new Error(cityBranchesRes.error.message);
 
-    const userById = new Map(((usersRes.data ?? []) as Array<{ id: string; full_name: string | null }>).map((u) => [u.id, u]));
+    const userById = new Map(((usersRes.data ?? []) as Array<{ id: string; full_name: string | null; user_code?: string | null }>).map((u) => [u.id, u]));
+
+    // the goods on each bill, so a line says what it was for
+    const billNos = unique(merged.map((row: any) => ledgerBillNo(row.sourceRef)));
+    const goodsByBill = new Map<string, string>();
+    const branchCodeById = new Map<string, string>();
+    for (const b of [...(countryBranchesRes.data ?? []), ...(cityBranchesRes.data ?? [])]) if (b.code) branchCodeById.set(b.id, b.code);
+    if (billNos.length) {
+      const [bookingGoods, localGoods] = await Promise.all([
+        supabase.from("purchase_orders").select("purchase_order_no, form_data").in("purchase_order_no", billNos).is("deleted_at", null),
+        supabase.from("local_purchases").select("journal_serial_no, goods_name").in("journal_serial_no", billNos).is("deleted_at", null)
+      ]);
+      for (const po of ((bookingGoods.data ?? []) as any[])) {
+        const names = unique(((po.form_data?.goodsEntries ?? []) as any[]).map((g) => String(g?.goodsName || "").trim() || null));
+        if (names.length) goodsByBill.set(po.purchase_order_no, names.join(", "));
+      }
+      for (const lp of ((localGoods.data ?? []) as any[])) if (lp.goods_name) goodsByBill.set(lp.journal_serial_no, lp.goods_name);
+    }
+    const { data: rateRows } = await supabase
+      .from("daily_usd_rates")
+      .select("rate_date, currency_code, debit_rate, credit_rate, country_id")
+      .is("deleted_at", null)
+      .lte("rate_date", input.toDate)
+      .order("rate_date", { ascending: false })
+      .limit(2000);
+    const rates = (rateRows ?? []) as DailyUsdRate[];
+    const usdOf = (row: any, date: string) => {
+      const debit = toNumber(row.debit);
+      const amount = debit > 0 ? debit : toNumber(row.credit);
+      const rate = resolveUsdRate({ currency: row.currency || header.ledgerCurrency, storedRate: toNumber(row.usdRate ?? row.usd_rate), date, side: debit > 0 ? "debit" : "credit", countryId: row.countryId ?? null }, rates);
+      return { rate: rate ?? 0, usd: rate ? amount / rate : 0 };
+    };
 
     const branchNameById = new Map<string, string>();
     for (const b of (countryBranchesRes.data ?? [])) {
@@ -1229,6 +1272,13 @@ export class LedgerReportService {
 
     const creditNormal = header.normalBalance === "credit";
     const openingBalance = creditNormal ? (priorCredit - priorDebit) : (priorDebit - priorCredit);
+    let openingBalanceUsd = 0;
+    for (const r of [...((priorBatchRes.data ?? []) as any[]), ...((priorRozRes.data ?? []) as any[]).filter(notReversedPair)]) {
+      const entry = r.ledger_posting_batches ?? r.roznamcha_entries;
+      const { usd } = usdOf({ ...r, countryId: entry?.country_id ?? null }, entry?.entry_date);
+      const sign = toNumber(r.debit) > 0 ? 1 : -1;
+      openingBalanceUsd += (creditNormal ? -sign : sign) * usd;
+    }
     let running = openingBalance;
 
     const lines: LedgerStatementLine[] = merged.map((row) => {
@@ -1247,10 +1297,16 @@ export class LedgerReportService {
         debit: row.debit,
         credit: row.credit,
         currency: row.currency,
-        usdRate: row.usdRate || 1,
-        usdAmount: row.usdAmount,
+        usdRate: usdOf(row, row.entryDate).rate,
+        usdAmount: usdOf(row, row.entryDate).usd,
         createdAt: row.createdAt,
         runningBalance: running,
+        userCode: row.createdById ? ((userById.get(row.createdById) as any)?.user_code ?? null) : null,
+        branchCode: branchId ? branchCodeById.get(branchId) ?? null : null,
+        entrySerialNo: (row as any).entrySerialNo ?? null,
+        category: ledgerEntryCategory((row as any).sourceModule, (row as any).sourceType, row.sourceTable),
+        billNo: ledgerBillNo((row as any).sourceRef),
+        goodsName: goodsByBill.get(ledgerBillNo((row as any).sourceRef) ?? "") ?? null,
         superAdminSerialNo: row.superAdminSerialNo,
         countrySerialNo: row.countrySerialNo,
         branchSerialNo: row.branchSerialNo,
@@ -1258,7 +1314,7 @@ export class LedgerReportService {
       };
     });
 
-    return { header, lines, openingBalance };
+    return { header, lines, openingBalance, openingBalanceUsd };
   }
 }
 
