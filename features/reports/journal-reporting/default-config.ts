@@ -52,6 +52,7 @@ export type JournalReportConfig = {
   showTotalsRow: boolean;
 };
 
+// No running-balance column (or its DR / CR mark): the closing balance is already in the cards on top.
 export const ALL_COLUMN_KEYS: JournalColumnKey[] = [
   "date",
   "customerName",
@@ -67,8 +68,6 @@ export const ALL_COLUMN_KEYS: JournalColumnKey[] = [
   "usdRate",
   "creditUsd",
   "debitUsd",
-  "finalBalance",
-  "drCr",
   "status",
   "createdByName",
   "countryName",
