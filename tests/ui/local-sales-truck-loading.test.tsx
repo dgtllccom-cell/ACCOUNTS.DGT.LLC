@@ -72,7 +72,9 @@ it("saves a registered truck going to a warehouse: one POST with the truck id, t
   type("lent-qty", "200");
   await screen.findByRole("option", { name: "Main Warehouse" });
   fireEvent.change(screen.getByTestId("lent-wh-select"), { target: { value: "w1" } });
-  expect(field("lent-wh-mobile").value).toBe("+971500000001");
+  // the warehouse is picked by its account — no mobile to type
+  expect(screen.queryByTestId("lent-wh-mobile")).toBeNull();
+  expect(screen.getByTestId("lent-wh-account")).toBeTruthy();
   await click("lent-submit");
   await waitFor(() => expect(wasPosted(fetchMock)).toBe(true));
   const body = posted(fetchMock);
@@ -114,12 +116,12 @@ it("saves an export by sea and fills the existing B/L, vessel, seal and port key
     destination: { kind: "export", export: { mode: "sea", fields: { containerNo: "MSKU1234567", blNo: "BL-77", portOfUnloading: "Karachi", sealNo: "S-1" } } } });
 });
 
-it("does not save until the truck and the chosen destination are complete", async () => {
+it("does not save until the chosen destination is complete (the truck is optional)", async () => {
   const fetchMock = server();
   await openPanel(fetchMock);
   await click("lent-submit");
-  expect(screen.getByTestId("lent-err-truckNo")).toBeTruthy();
-  expect(screen.getByTestId("lent-err-warehouse-mobile")).toBeTruthy();
+  expect(screen.queryByTestId("lent-err-truckNo")).toBeNull();
+  expect(screen.getByTestId("lent-err-warehouse-name")).toBeTruthy();
   type("lent-qty", "1001");
   expect(screen.getByTestId("lent-err-quantity").textContent).toMatch(/1,000/);
   expect(wasPosted(fetchMock)).toBe(false);
@@ -129,8 +131,8 @@ it("keeps a server refusal visible in the panel and keeps what was typed", async
   const fetchMock = server([], () => refusal("OVERLOAD", "Loading quantity exceeds the booking balance for a goods line"));
   await openPanel(fetchMock);
   type("lent-truck-no", "dxb 555");
-  type("lent-wh-mobile", "+971500000001");
   fireEvent.change(screen.getByTestId("lent-wh-select"), { target: { value: "__other__" } });
+  type("lent-wh-mobile", "+971500000001");
   type("lent-wh-other-name", "Yard 4");
   await click("lent-submit");
   expect((await screen.findByTestId("lent-error")).textContent).toBe("The quantity exceeds the remaining balance of a goods line.");
@@ -172,4 +174,18 @@ it("the server schema rejects a registered truck without its id and a temporary 
   expect(createSalesLoadingSchema.safeParse({ source: "local", orderId: order.id, containers: [{ ...base, truckRegistrationType: "temporary" }] }).success).toBe(false);
   expect(createSalesLoadingSchema.safeParse({ source: "local", orderId: order.id, containers: [{ ...base, truckRegistrationType: "temporary", vehicle: "TMP-1" }] }).success).toBe(true);
   expect(createSalesLoadingSchema.safeParse({ source: "booking", orderId: order.id, containers: [{ ...base, containerType: "40 FT" }] }).success).toBe(true);
+});
+
+it("records a loading with no truck: a unique row key, no truck on the board", async () => {
+  const fetchMock = server();
+  await openPanel(fetchMock);
+  type("lent-qty", "50");
+  await screen.findByRole("option", { name: "Main Warehouse" });
+  fireEvent.change(screen.getByTestId("lent-wh-select"), { target: { value: "w1" } });
+  await click("lent-submit");
+  await waitFor(() => expect(wasPosted(fetchMock)).toBe(true));
+  const c = posted(fetchMock).containers[0];
+  expect(c.containerNumber).toMatch(/^LOAD-/);
+  expect(c.vehicle).toBe("");
+  expect(c.truckRegistrationType).toBe("");
 });

@@ -32,12 +32,16 @@ import type { LoadingRegisterLocation, LoadingRegisterOrder } from "@/lib/sales/
 import {
   loadingProgress,
   loadingValues,
+  NO_TRUCK_PREFIX,
   type LoadingRecord,
   type LoadingStatus,
 } from "@/lib/sales/loading-workflow";
 import type { LoadingText } from "./sales-loading-entry";
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { combineLoadingOverrides, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
+
+/** A loading recorded without a truck keeps a LOAD-… row key; it is never shown as a truck number. */
+const truckLabel = (containerNumber?: string | null) => (!containerNumber || String(containerNumber).startsWith(NO_TRUCK_PREFIX) ? "—" : containerNumber);
 
 export interface LocalSalesLoadingRow {
   order: LoadingRegisterOrder;
@@ -340,7 +344,7 @@ export function LocalSalesLoadingQueueView({
                 : th("PENDING LOADING");
           const latestRecord = records[records.length - 1];
           const truckDriver = [
-            latestRecord?.details?.vehicle || latestRecord?.container_number,
+            latestRecord?.details?.vehicle || truckLabel(latestRecord?.container_number),
             latestRecord?.details?.driver,
           ]
             .filter(Boolean)
@@ -387,7 +391,7 @@ export function LocalSalesLoadingQueueView({
 
   const entryShifted = (record: LoadingRecord): boolean => {
     const d = parseDestination(record.details?.destination);
-    const truckNo = record.details?.vehicle || record.container_number;
+    const truckNo = record.details?.vehicle || truckLabel(record.container_number);
     return !!shiftTargetOf(d, truckNo);
   };
 
@@ -999,7 +1003,7 @@ export function LocalSalesLoadingQueueView({
                                                     {entry.loading_date?.slice(0, 10) || "—"}
                                                   </td>
                                                   <td className="px-3 py-1.5 font-mono font-bold text-slate-800 dark:text-slate-200">
-                                                    {entry.details?.vehicle || entry.container_number || "—"}
+                                                    {entry.details?.vehicle || truckLabel(entry.container_number)}
                                                   </td>
                                                   <td className="px-3 py-1.5 font-medium">
                                                     {entry.details?.driver || "—"}

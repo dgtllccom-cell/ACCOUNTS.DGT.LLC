@@ -109,9 +109,10 @@ it("numbers a repeat load of the same truck instead of refusing it, still inside
 
 it("refuses a Local loading whose destination is missing or incomplete, with no insert", async () => {
   const { destination, ...withoutDestination } = truckLoad;
-  for (const containers of [[withoutDestination], [{ ...truckLoad, destination: { kind: "warehouse", warehouse: { name: "Main Warehouse" } } }],
-    [{ ...truckLoad, destination: { kind: "shift", shift: { toTruckNo: "dxb 11111", toDriverMobile: "+971500000009" } } }],
-    [{ ...truckLoad, destination: { kind: "export", export: { mode: "sea", fields: { containerNo: "C1" } } } }]]) {
+  // Local Sales loads like Local Purchase: a warehouse needs only its name and export details are optional,
+  // but a missing destination, a nameless warehouse or a shift to the same truck is still refused.
+  for (const containers of [[withoutDestination], [{ ...truckLoad, destination: { kind: "warehouse", warehouse: {} } }],
+    [{ ...truckLoad, destination: { kind: "shift", shift: { toTruckNo: "dxb 11111", toDriverMobile: "+971500000009" } } }]]) {
     mocks.query.mockReset();
     mocks.query.mockResolvedValueOnce([existingOrder]).mockResolvedValueOnce([]);
     const response = await POST(write("POST", { ...localPost, containers }));

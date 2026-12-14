@@ -83,7 +83,7 @@ function LocalLoadingPanel({ order, records, tt, onBack, onSaved }: EntryProps) 
       return { ok: true };
     } catch { return { ok: false, error: saveError }; }
   }
-  return <div data-testid="sales-loading-entry"><LoadingEntryPanel open lang={lang} onClose={onBack} onSubmit={save}
+  return <div data-testid="sales-loading-entry"><LoadingEntryPanel open exportDetailsOptional lang={lang} onClose={onBack} onSubmit={save}
     header={{ billNo: order.bookingNo, goodsName: order.goods.map(g => g.goods).filter(Boolean).join(", "), unit }}
     booked={order.goods.reduce((total, g) => total + g.quantity, 0)} loaded={order.goods.reduce((total, g) => total + (loadedByLine.get(g.line) ?? 0), 0)}
     entries={entries} goodsOptions={goodsOptions} billWeights={only && (only.gross > 0 || only.net > 0) ? { gross: only.gross, net: only.net } : undefined}/></div>;
