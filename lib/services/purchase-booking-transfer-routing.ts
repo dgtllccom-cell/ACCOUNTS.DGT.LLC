@@ -1,3 +1,5 @@
+import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
+
 export type PurchaseBookingPaymentFlow = "advance" | "remaining" | "credit";
 
 export type PurchaseBookingPaymentStage =
@@ -190,7 +192,7 @@ export function resolvePurchaseBookingPaymentEntryDestination(
 
   if (rawCondition.includes("endorsement")) {
     const reqEndorsement = advPct > 0 && purchAmt > 0 ? (purchAmt * advPct) / 100 : purchAmt;
-    const endorsementCleared = advPaid > 0.005 && (reqEndorsement <= 0 || advPaid >= reqEndorsement - 0.01);
+    const endorsementCleared = advPaid > 0.005 && (reqEndorsement <= 0 || isAdvanceShortfallCleared(reqEndorsement - advPaid));
     if (endorsementCleared) {
       return {
         flow: "remaining",
@@ -214,7 +216,7 @@ export function resolvePurchaseBookingPaymentEntryDestination(
 
   if (isAdvance) {
     const reqAdvance = advPct > 0 && purchAmt > 0 ? (purchAmt * advPct) / 100 : 0;
-    const advanceCleared = advPaid > 0.005 && (reqAdvance <= 0 || advPaid >= reqAdvance - 0.01);
+    const advanceCleared = advPaid > 0.005 && (reqAdvance <= 0 || isAdvanceShortfallCleared(reqAdvance - advPaid));
     const movedToRemaining = Boolean(
       workflow.transferredToRemaining ||
       String(workflow.currentStep ?? "").toLowerCase().includes("remaining")
