@@ -18,6 +18,7 @@ import {
 } from "./default-config";
 import type { JournalChartsData } from "./journal-reporting-charts";
 import { JournalReportingCustomize, columnLabel } from "./journal-reporting-customize";
+import { BillTypeChip, purchaseBillType } from "@/features/roznamcha/components/bill-type-chip";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { cn } from "@/lib/utils";
 import {
@@ -59,6 +60,14 @@ type JournalRegisterRow = {
   credit: number;
   currency: string;
   usdRate: number;
+  creditUsd?: number;
+  debitUsd?: number;
+  sourceModule?: string | null;
+  sourceTransactionType?: string | null;
+  sourceTransactionId?: string | null;
+  sourceReferenceNo?: string | null;
+  entryAmount?: number;
+  local_purchase?: Record<string, unknown> | null;
   finalBalance: number;
   balanceDirection: "DR" | "CR" | "—";
   entryType: string | null;
@@ -76,6 +85,7 @@ type JournalRegisterRow = {
 };
 
 type JournalApiResponse = {
+  canViewUsd?: boolean;
   reportScope: string;
   generatedAt: string;
   /** the ONE currency every card / chart / row below is in (amounts of different currencies are never added together) */
@@ -93,7 +103,7 @@ type JournalApiResponse = {
   };
   charts: JournalChartsData;
   table: { rows: JournalRegisterRow[]; totalCount: number; page: number; pageSize: number };
-  totals: { debit: number; credit: number; balance: number };
+  totals: { debit: number; credit: number; balance: number; creditUsd?: number; debitUsd?: number };
 };
 
 type MetaResponse = {
@@ -117,6 +127,23 @@ type SavedView = {
   isPublic: boolean;
   config: { filters?: JournalFilters; reportConfig?: JournalReportConfig };
 };
+
+const USD_COLUMNS: JournalColumnKey[] = ["usdRate", "creditUsd", "debitUsd"];
+const NUMERIC_COLUMNS: JournalColumnKey[] = ["debit", "credit", "finalBalance", ...USD_COLUMNS];
+
+/** The row in the shape the bill chip reads. */
+const billRow = (row: JournalRegisterRow) => ({
+  source_module: row.sourceModule,
+  source_transaction_type: row.sourceTransactionType,
+  source_transaction_id: row.sourceTransactionId,
+  source_reference_no: row.sourceReferenceNo,
+  reference_no: row.referenceNo,
+  local_purchase: row.local_purchase,
+  city_branches: { name: row.branchName },
+  countries: { name: row.countryName },
+  profiles: { full_name: row.createdByName },
+  roznamcha_lines: [{ debit: row.entryAmount, currency: row.currency }]
+});
 
 const PAGE_SIZE = 50;
 const DATE_PRESETS: Array<[string, string, string]> = [
@@ -258,7 +285,10 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
     return res.table.rows;
   }, [appliedFilters, buildQuery, data]);
 
-  const visibleColumns = useMemo(() => config.columns.filter((c) => c.visible), [config]);
+  const visibleColumns = useMemo(
+    () => config.columns.filter((c) => c.visible && (data?.canViewUsd || !USD_COLUMNS.includes(c.key))),
+    [config, data?.canViewUsd]
+  );
 
   function columnValue(row: JournalRegisterRow, key: JournalColumnKey): string {
     switch (key) {
@@ -295,7 +325,11 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       case "currency":
         return row.currency || "—";
       case "usdRate":
-        return row.usdRate ? numberFmt(row.usdRate) : "—";
+        return row.usdRate ? row.usdRate.toFixed(4) : "—";
+      case "creditUsd":
+        return row.creditUsd ? numberFmt(row.creditUsd) : "—";
+      case "debitUsd":
+        return row.debitUsd ? numberFmt(row.debitUsd) : "—";
       case "companyName":
         return row.companyName || "—";
       case "countryName":
@@ -351,6 +385,16 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           );
         }
         return <span className="text-slate-400">—</span>;
+      case "entryType":
+        return purchaseBillType(billRow(row)) ? (
+          <span onClick={(e) => e.stopPropagation()}>
+            <BillTypeChip row={billRow(row)} lang={s.lang as never} />
+          </span>
+        ) : (
+          row.entryType || "—"
+        );
+      case "usdRate":
+        return <bdi dir="ltr">{columnValue(row, key)}</bdi>;
       case "accountCode":
         return (
           <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
@@ -426,7 +470,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
   }
 
   function buildPrintInput(rows: JournalRegisterRow[], autoPrint: boolean): UniversalPrintInput {
-    const visible = config.columns.filter((c) => c.visible);
+    const visible = visibleColumns;
     return {
       title: s.t("title", "Journal Reporting"),
       subtitle: s.t("register_title", "Journal Register"),
@@ -449,7 +493,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       columns: visible.map((c) => ({
         key: c.key,
         label: columnLabel(s, c.key),
-        format: c.key === "debit" || c.key === "credit" || c.key === "finalBalance" || c.key === "usdRate" ? ("currency" as const) : c.key === "date" ? ("date" as const) : ("text" as const)
+        format: c.key === "debit" || c.key === "credit" || c.key === "finalBalance" || c.key === "creditUsd" || c.key === "debitUsd" ? ("currency" as const) : c.key === "date" ? ("date" as const) : ("text" as const)
       })),
       rows: rows.map((r) => Object.fromEntries(visible.map((c) => [c.key, columnValue(r, c.key)]))),
       totals: data ? { debit: numberFmt(data.totals.debit), credit: numberFmt(data.totals.credit), balance: numberFmt(data.totals.balance) } : undefined,
@@ -476,7 +520,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
   const handleExcel = () =>
     withBusy("excel", async () => {
       const rows = await fetchAllRows();
-      const visible = config.columns.filter((c) => c.visible);
+      const visible = visibleColumns;
       const header = visible.map((c) => columnLabel(s, c.key));
       const body = rows.map((r) => visible.map((c) => columnValue(r, c.key)));
       const csv = [header, ...body]
@@ -821,7 +865,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                   style={{ width: c.width }}
                   className={cn(
                     "px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px]",
-                    ["debit", "credit", "finalBalance", "usdRate"].includes(c.key) ? "text-right" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : s.textStart
+                    NUMERIC_COLUMNS.includes(c.key) ? "text-right" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : s.textStart
                   )}
                 >
                   {columnLabel(s, c.key)}
@@ -850,7 +894,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                       style={{ width: c.width }}
                       className={cn(
                         "px-2.5 py-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap",
-                        ["debit", "credit", "finalBalance", "usdRate"].includes(c.key) ? "text-right font-mono" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : "text-left"
+                        NUMERIC_COLUMNS.includes(c.key) ? "text-right font-mono" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : "text-left"
                       )}
                     >
                       {renderCell(row, c.key)}
@@ -889,7 +933,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                     key={c.key}
                     className={cn(
                       "px-2.5 py-2 text-slate-800 dark:text-slate-100",
-                      ["debit", "credit", "finalBalance"].includes(c.key) ? "text-right font-mono" : idx === 0 ? "text-left" : "text-center"
+                      NUMERIC_COLUMNS.includes(c.key) ? "text-right font-mono" : idx === 0 ? "text-left" : "text-center"
                     )}
                   >
                     {idx === 0 ? (
@@ -904,6 +948,10 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                       <span className="text-emerald-600 dark:text-emerald-400 font-mono font-bold">
                         {numberFmt(data.totals.credit)}
                       </span>
+                    ) : c.key === "creditUsd" ? (
+                      <span className="font-mono font-bold">{numberFmt(data.totals.creditUsd ?? 0)}</span>
+                    ) : c.key === "debitUsd" ? (
+                      <span className="font-mono font-bold">{numberFmt(data.totals.debitUsd ?? 0)}</span>
                     ) : c.key === "finalBalance" ? (
                       <span className="text-blue-600 dark:text-blue-400 font-mono font-black">
                         {numberFmt(data.totals.balance)}

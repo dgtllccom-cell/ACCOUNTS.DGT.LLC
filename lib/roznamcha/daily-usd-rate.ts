@@ -28,3 +28,12 @@ export async function applyDailyUsdRates<T extends Record<string, any>>(entries:
   const byId = new Map(rated.map((l) => [String(l.id), l]));
   return entries.map((e) => ({ ...e, roznamcha_lines: (e.roznamcha_lines || []).map((l: any) => byId.get(String(l.id)) ?? l) }));
 }
+
+/** Who may see USD figures: the same rule as the Roznamcha journal. */
+export function canViewUsd(session: { isSuperAdmin?: boolean; roles: string[]; permissions: string[] }) {
+  return Boolean(
+    session.isSuperAdmin ||
+    session.roles.some((r) => ["super_admin", "business_super_admin", "shipping_super_admin", "super_admin_reports"].includes(r)) ||
+    session.permissions.some((p) => p === "*:*" || p === "view_usd_reporting" || p === "usd_reporting")
+  );
+}

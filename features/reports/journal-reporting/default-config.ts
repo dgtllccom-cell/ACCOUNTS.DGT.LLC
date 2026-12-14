@@ -13,9 +13,11 @@ export type JournalColumnKey =
   | "branchName"
   | "entryType"
   | "currency"
-  | "usdRate"
   | "credit"
   | "debit"
+  | "usdRate"
+  | "creditUsd"
+  | "debitUsd"
   | "finalBalance"
   | "drCr"
   | "status"
@@ -60,9 +62,11 @@ export const ALL_COLUMN_KEYS: JournalColumnKey[] = [
   "branchName",
   "entryType",
   "currency",
-  "usdRate",
   "credit",
   "debit",
+  "usdRate",
+  "creditUsd",
+  "debitUsd",
   "finalBalance",
   "drCr",
   "status",
@@ -98,6 +102,8 @@ const DEFAULT_WIDTHS: Record<JournalColumnKey, number> = {
   entryType: 110,
   currency: 70,
   usdRate: 85,
+  creditUsd: 100,
+  debitUsd: 100,
   credit: 105,
   debit: 105,
   finalBalance: 110,
