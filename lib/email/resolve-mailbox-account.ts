@@ -98,7 +98,9 @@ export async function resolveMailboxAccount(accountId: string): Promise<Resolved
 
   // 4. Resolve host/port: mailbox-level overrides → provider → hardcoded Titan defaults
   // Accounts saved through the older Email Accounts form keep their server in settings.
-  const legacy = (account.settings ?? {}) as Record<string, any>;
+  // Once a mailbox has been saved through Mailbox Credentials it has a provider: its host must come from
+  // the mailbox / provider, never from stale settings left by the old form (e.g. an old Gmail host).
+  const legacy = (account.provider_id ? {} : account.settings ?? {}) as Record<string, any>;
 
   const imapHost =
     account.imap_host ||                              // per-mailbox override (migration 20260918)

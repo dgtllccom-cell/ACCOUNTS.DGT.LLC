@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
     // Editing an existing mailbox: the password may be left empty to keep the saved one.
     const { data: existingEarly } = await admin
       .from("erp_email_accounts")
-      .select("id, imap_password_encrypted, smtp_password_encrypted")
+      .select("id, imap_password_encrypted, smtp_password_encrypted, settings")
       .eq("email_address", String(emailAddress).toLowerCase())
       .is("deleted_at", null)
       .limit(1)
@@ -302,6 +302,7 @@ export async function POST(request: NextRequest) {
           ...passwordColumns,
           ...hostColumns,
           ...scopeColumns,
+          settings: cleanLegacyServerSettings(existingEarly?.settings),
           storage_quota_mb: storageQuotaMb || 5000,
           plan_type: planType || "free",
           assigned_user_id: assignedUserId,
@@ -433,4 +434,14 @@ async function testConnection(
     smtpError,
     error: !imapOk ? `IMAP (inbox) login failed: ${imapError}` : !smtpOk ? `SMTP (sending) login failed: ${smtpError}` : undefined
   };
+}
+
+
+/** Drop server/login leftovers written by the old Email Accounts form; the proper form owns these now. */
+function cleanLegacyServerSettings(settings: unknown): Record<string, unknown> {
+  const copy: Record<string, unknown> = { ...((settings as Record<string, unknown>) ?? {}) };
+  for (const key of ["smtpHost", "smtpPort", "smtpUser", "smtpPass", "imapHost", "imapPort", "imapUser", "imapPass", "sslSecure"]) {
+    delete copy[key];
+  }
+  return copy;
 }
