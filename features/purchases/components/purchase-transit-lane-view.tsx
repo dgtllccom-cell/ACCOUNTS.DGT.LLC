@@ -435,13 +435,10 @@ export function PurchaseTransitLaneView({
       // Confirm opens the bill straight away in Purchase / Sales Expenses (full screen); Back returns here (owner 15-Dec-2026).
       const url = `/dashboard/expenses/${isSales ? "sales" : "purchase"}?open=${encodeURIComponent(result.billExpenseId)}`;
       setBillExpenseTarget(null);
-      if (typeof window !== "undefined") {
-        window.location.assign(`${url}&returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-        return;
-      }
       setRoutedUrl(url);
       setNotice(`${T("done_transferred", "Transferred")} · ${billExpensesLabel}`);
       await load();
+      if (typeof window !== "undefined") window.location.assign(`${url}&returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     } catch (e) {
       setBillExpenseError(e instanceof Error ? e.message : String(e));
     } finally {
