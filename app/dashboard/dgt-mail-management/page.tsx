@@ -1,3 +1,4 @@
+import { canViewMailboxDirectory } from "@/lib/email/mailbox-scope";
 import { redirect } from 'next/navigation';
 import { getCurrentErpSession } from '@/lib/auth/session';
 import { DgtMailManagementView } from '@/features/mail-management/components/dgt-mail-management-view';
@@ -10,13 +11,13 @@ export const metadata = {
 export default async function DgtMailManagementPage() {
   const session = await getCurrentErpSession();
 
-  if (!session?.isSuperAdmin) {
+  if (!session || !canViewMailboxDirectory(session)) {
     redirect('/auth/login');
   }
 
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950">
-      <DgtMailManagementView />
+      <DgtMailManagementView canManage={session.isSuperAdmin} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { canAccessScopedMailbox } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { ImapFlow } from "imapflow";
@@ -31,11 +32,7 @@ export async function GET(
     }
 
     // RBAC check
-    const canAccess =
-      session.isSuperAdmin ||
-      (account.countryId && session.countryIds?.includes(account.countryId)) ||
-      (account.countryBranchId && session.countryBranchIds?.includes(account.countryBranchId)) ||
-      (account.cityBranchId && session.cityBranchIds?.includes(account.cityBranchId));
+    const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
