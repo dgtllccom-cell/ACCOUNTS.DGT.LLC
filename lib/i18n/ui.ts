@@ -968,6 +968,7 @@ export type UiKey =
   | "ls.check_stock"
   | "ls.view_item"
   | "ls.avail_in_lot"
+  | "ls.save_first"
   | "ls.lot_total"
   | "ls.lot_sold"
   | "ls.lot_balance"
@@ -22374,6 +22375,7 @@ const en: Dict = {
   "ls.check_stock": "Check stock",
   "ls.view_item": "Item details",
   "ls.avail_in_lot": "Available in lot",
+  "ls.save_first": "Save the bill first",
   "ls.lot_total": "Total in lot",
   "ls.lot_sold": "Already sold",
   "ls.lot_balance": "Balance",
@@ -52807,6 +52809,7 @@ const ur: Dict = {
   "ls.check_stock": "اسٹاک چیک کریں",
   "ls.view_item": "آئٹم کی تفصیل",
   "ls.avail_in_lot": "لاٹ میں دستیاب",
+  "ls.save_first": "پہلے بل محفوظ کریں",
   "ls.lot_total": "لاٹ میں کل",
   "ls.lot_sold": "پہلے فروخت ہو چکا",
   "ls.lot_balance": "باقی بیلنس",
@@ -82914,6 +82917,7 @@ const ar: Dict = {
   "ls.check_stock": "تحقق من المخزون",
   "ls.view_item": "تفاصيل الصنف",
   "ls.avail_in_lot": "المتاح في اللوط",
+  "ls.save_first": "احفظ الفاتورة أولاً",
   "ls.lot_total": "الإجمالي في اللوط",
   "ls.lot_sold": "تم بيعه سابقاً",
   "ls.lot_balance": "الرصيد المتبقي",
@@ -113011,6 +113015,7 @@ const fa: Dict = {
   "ls.check_stock": "بررسی موجودی",
   "ls.view_item": "جزئیات قلم",
   "ls.avail_in_lot": "موجود در لات",
+  "ls.save_first": "ابتدا بل را ذخیره کنید",
   "ls.lot_total": "کل در لات",
   "ls.lot_sold": "قبلاً فروخته شده",
   "ls.lot_balance": "مانده",
@@ -143146,6 +143151,7 @@ const ps: Dict = {
   "ls.check_stock": "سټاک وګورئ",
   "ls.view_item": "د توکي تفصیل",
   "ls.avail_in_lot": "په لاټ کې شته",
+  "ls.save_first": "لومړی بل خوندي کړئ",
   "ls.lot_total": "په لاټ کې ټول",
   "ls.lot_sold": "مخکې پلورل شوی",
   "ls.lot_balance": "پاتې بیلانس",
