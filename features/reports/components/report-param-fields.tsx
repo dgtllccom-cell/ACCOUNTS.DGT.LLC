@@ -34,7 +34,7 @@ export function ReportParamFields({ lang, value, onChange, currencies, showDates
       )) : null}
       <label><span className={label}>{t(lang, "rc.f.currency", "Currency")}</span>
         <select className={field} value={value.currency} onChange={(e) => set({ currency: e.target.value })}>
-          <option value="">{t(lang, "rc.f.all_currencies", "All currencies")}</option>
+          <option value="">{t(lang, "rc.f.all_currency", "All currencies")}</option>
           {codes.map((c) => <option key={c} value={c}>{currencyLabel(c, lang)}</option>)}
         </select></label>
       {(["amountMin", "amountMax"] as const).map((k) => (
