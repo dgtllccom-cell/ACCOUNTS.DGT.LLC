@@ -66,6 +66,10 @@ export interface AvailableLot {
   /** KG of ONE unit (carton / bag …) of this stock, when the stock record knows it — the Local Sales form fills weights from it. */
   grossPerUnit?: number;
   netPerUnit?: number;
+  /** Managed lots: quantity bought, quantity still available in the whole lot, and quantity held by reservations / loading. */
+  lotQtyPurchased?: number;
+  lotAvailableQty?: number;
+  lotHeldQty?: number;
 }
 
 const n = (v: unknown) => {
@@ -365,6 +369,8 @@ export async function listAvailableLots(
                l.original_cost, l.unit_cost, l.currency_code, l.country_id, l.city_branch_id, l.local_purchase_id,
                s.warehouse_id, s.location_label, s.rack_bin, s.qty, lp.purchase_account_no, lp.supplier_name,
                lp.total_gross_weight AS lp_gross, lp.numbers AS lp_numbers,
+               (SELECT coalesce(sum(x.qty), 0) FROM public.lot_stock x WHERE x.lot_id = l.id AND x.state = 'available') AS lot_available,
+               (SELECT coalesce(sum(x.qty), 0) FROM public.lot_stock x WHERE x.lot_id = l.id AND x.state IN ('reserved', 'loading', 'in_transit')) AS lot_held,
                w.warehouse_name, w.warehouse_code, cb.name AS branch_name, g.chs_code
         FROM public.purchase_lots l
         JOIN public.lot_stock s ON s.lot_id = l.id AND s.state = 'available' AND s.qty > 0
@@ -397,6 +403,9 @@ export async function listAvailableLots(
           emptyKgs: 0,
           netWeight: (n(r.net_weight_kg) / qty) * n(r.qty),
           netPerUnit: n(r.net_weight_kg) / qty,
+          lotQtyPurchased: n(r.qty_purchased),
+          lotAvailableQty: n(r.lot_available),
+          lotHeldQty: n(r.lot_held),
           grossPerUnit: n(r.lp_gross) > 0 && n(r.lp_numbers) > 0 ? n(r.lp_gross) / n(r.lp_numbers) : n(r.net_weight_kg) / qty,
           location: whLabel + (r.rack_bin ? ` / ${r.rack_bin}` : ""),
           branchName: r.branch_name || "",
@@ -624,16 +633,32 @@ export async function getBookedQuantities(lotNos: string[], excludeOrderId: stri
   return out;
 }
 
+/**
+ * Total / sold / remaining of one stock row. A managed lot only leaves "available" when a booking reserves it, so a booking that
+ * has not reserved yet (a draft) is still subtracted here — otherwise the same cartons could be sold twice.
+ */
+export function lotRowQuantities(lot: Pick<AvailableLot, "source" | "availableQty" | "lotQtyPurchased" | "lotAvailableQty" | "lotHeldQty">, booked: number) {
+  if (lot.source === "lot" && (lot.lotQtyPurchased ?? 0) > 0) {
+    const unreserved = Math.max(0, booked - (lot.lotHeldQty ?? 0));
+    const remaining = Math.max(0, lot.availableQty - unreserved);
+    const total = lot.lotQtyPurchased as number;
+    const sold = Math.min(total, Math.max(0, total - (lot.lotAvailableQty ?? lot.availableQty) + unreserved));
+    return { total, sold, remaining };
+  }
+  const netted = lot.source === "lot" || lot.source === "journal";
+  return {
+    total: netted ? lot.availableQty + booked : lot.availableQty,
+    sold: booked,
+    remaining: netted ? lot.availableQty : Math.max(0, lot.availableQty - booked),
+  };
+}
+
 async function attachSoldQuantities(lots: AvailableLot[], excludeOrderId: string | null): Promise<AvailableLot[]> {
   const booked = await getBookedQuantities(lots.map((l) => l.lotNo), excludeOrderId).catch(() => new Map<string, number>());
   return lots.map((lot) => {
-    const sold = booked.get(lot.lotNo) ?? 0;
-    // managed lots: the reservation has already moved the quantity out of "available", so it is not subtracted a second time
-    // managed lots and Stock Journal lots are already net of their reservations
-    const netted = lot.source === "lot" || lot.source === "journal";
-    const remaining = netted ? lot.availableQty : Math.max(0, lot.availableQty - sold);
-    const total = netted ? lot.availableQty + sold : lot.availableQty;
-    return { ...lot, totalQty: total, totalWeight: totalWeightOf(lot, total), soldQty: sold, remainingQty: remaining, availableQty: remaining };
+    const { total, sold, remaining } = lotRowQuantities(lot, booked.get(lot.lotNo) ?? 0);
+    const weight = (lot.netPerUnit ?? 0) > 0 ? (lot.netPerUnit as number) * total : totalWeightOf(lot, total);
+    return { ...lot, totalQty: total, totalWeight: weight, soldQty: sold, remainingQty: remaining, availableQty: remaining };
   });
 }
 
