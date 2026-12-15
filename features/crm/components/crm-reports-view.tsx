@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useEffect, useState } from "react";
 import { ErpSession } from "@/lib/auth/session";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -333,7 +334,7 @@ export function CrmReportsView({ session }: CrmReportsViewProps) {
                       {r.dueDate}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono font-bold">
-                      {r.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })} {r.currency}
+                      {r.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })} <CurrencyName code={r.currency} />
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono text-emerald-600 font-bold">
                       {r.paidAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}

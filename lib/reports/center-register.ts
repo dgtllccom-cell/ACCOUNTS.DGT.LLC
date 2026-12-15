@@ -16,7 +16,7 @@ import { assertExplicitScopeAllowed, sessionSqlScope, sqlScopeCondition } from "
 import { ErpPermissionError, canAccessCityBranch, canAccessCountryBranch, isGlobalSession } from "@/lib/permissions/middleware";
 import { canAccessOrder } from "@/lib/services/clearing-customer-order-scope";
 import { reportScopeLevel, sessionReportDomains } from "@/lib/reports/report-access";
-import { type CenterDomain, type CenterRow, CENTER_TYPES, purchaseTotalInOrderCurrency } from "@/lib/reports/center-totals";
+import { type CenterDomain, type CenterRow, CENTER_TYPES, filterByAmount, purchaseTotalInOrderCurrency } from "@/lib/reports/center-totals";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 
@@ -31,9 +31,78 @@ export type CenterFilters = {
   to?: string;
   status?: string;
   currency?: string;
+  /** how the record was paid (cash, bank transfer, ...) - only the sources that store it */
+  paymentMode?: string;
+  amountMin?: number;
+  amountMax?: number;
+  party?: string;
+  goods?: string;
+  contract?: string;
+  lot?: string;
+  bl?: string;
+  container?: string;
+  truck?: string;
+  vessel?: string;
+  port?: string;
+  gd?: string;
+  /** rows read per source (default PER_SOURCE_LIMIT); the top search asks for a handful */
+  limit?: number;
 };
 
+/** The text parameters of the register. Each source maps the ones it stores to its own SQL expressions. */
+export const CENTER_TEXT_PARAMS = ["party", "goods", "contract", "lot", "bl", "container", "truck", "vessel", "port", "gd"] as const;
+export type CenterTextParam = (typeof CENTER_TEXT_PARAMS)[number];
+type ParamMap = Partial<Record<CenterTextParam, string[]>>;
+
 export const PER_SOURCE_LIMIT = 1000;
+
+// Where each source keeps a searchable parameter. These are constants of this file: nothing from a request ever becomes SQL text.
+const loadingOf = (column: string) => `select string_agg(plr.${column}, ' ') from purchase_loading_records plr where plr.purchase_order_id = po.id and plr.deleted_at is null`;
+const MANUAL_BILL = ["po.form_data->'form'->>'manualBillNumber'", "po.form_data->'form'->>'billNo'"];
+const PO_PARAMS: ParamMap = {
+  party: ["comp.name", "po.form_data->'form'->>'supplierName'"],
+  goods: ["po.form_data->'form'->>'goodsName'", "po.form_data->'form'->>'productName'", "select string_agg(concat_ws(' ', poi.goods_name, poi.brand), ' ') from purchase_order_items poi where poi.purchase_order_id = po.id"],
+  contract: ["po.purchase_contract_no"],
+  lot: [loadingOf("lot_name")],
+  bl: [loadingOf("bl_number")],
+  container: [loadingOf("container_number")],
+  truck: [loadingOf("vehicle_no")],
+  vessel: [loadingOf("vessel_name")]
+};
+const LP_PARAMS: ParamMap = { party: ["lp.supplier_name"], goods: ["lp.goods_name", "lp.brand"], contract: ["lp.contract_no"] };
+const SO_PARAMS: ParamMap = {
+  party: ["so.customer_name"],
+  goods: ["so.form_data->'form'->>'goodsName'", "select string_agg(concat_ws(' ', soi.goods_name, soi.brand), ' ') from sales_order_items soi where soi.sales_order_id = so.id and soi.deleted_at is null"],
+  contract: ["so.sales_contract_no"]
+};
+const RE_PARAMS: ParamMap = { party: ["re.narration"] };
+const billOf = (column: string) => `select string_agg(cpb.${column}, ' ') from clearing_payment_bills cpb where cpb.order_id = o.id and cpb.deleted_at is null`;
+const ORDER_PARAMS: ParamMap = {
+  party: ["o.customer_name", "o.consignee_name", "o.exporter_name", "o.importer_name"],
+  goods: ["o.goods_name", "o.goods_brand"],
+  bl: [billOf("bl_number")],
+  container: ["o.loading_source_container_ref"],
+  truck: ["o.truck_number"],
+  port: ["o.loading_port_name", "o.destination_port_name"],
+  gd: [billOf("gd_number")]
+};
+const BILL_PARAMS: ParamMap = { party: ["b.agent_name"], bl: ["b.bl_number"], port: ["b.port_name"], gd: ["b.gd_number"] };
+const CHARGE_PARAMS: ParamMap = ORDER_PARAMS;
+const RECEIPT_PARAMS: ParamMap = { party: ["cu.customer_name", "cu.company_name"] };
+const BL_PARAMS: ParamMap = {
+  party: ["sb.shipping_line_name"], bl: ["sb.bl_number"], container: ["sb.container_number"], vessel: ["sb.vessel_name", "sb.voyage_number"], port: ["sb.loading_port", "sb.discharge_port"]
+};
+
+/**
+ * The shipping line(s) a login is bound to, or null when it is not a shipping-line login (no extra limit). A shipping-line role WITHOUT a
+ * binding gets an empty list: it finds no BL record, rather than every line's.
+ */
+export function shippingLineBinding(session: Pick<ErpSession, "isSuperAdmin" | "roles"> & { shippingLineIds?: string[] | null }): string[] | null {
+  if (session.isSuperAdmin) return null;
+  const ids = session.shippingLineIds ?? [];
+  if (ids.length) return ids;
+  return (session.roles ?? []).some((r) => r === "shipping_line_admin" || r === "shipping_line_user") ? [] : null;
+}
 
 const ASSIGNED_ONLY_ROLES = ["agent_user", "shipping_line_user", "shipping_line_admin"];
 const isoDay = (v: unknown) => {
@@ -52,7 +121,7 @@ const stat = (v: unknown) => s(v).toLowerCase();
 function blank(partial: Partial<CenterRow> & Pick<CenterRow, "key" | "domain" | "type" | "source">): CenterRow {
   return {
     serial: 0, date: "", entryNo: "", referenceNo: "", party: "", countryName: "", branchName: "", userName: "", currency: "", amount: null, balance: null,
-    status: "", counted: true, blNumber: "", container: "", truck: "", shipment: "", clearingStatus: "", ...partial
+    status: "", counted: true, blNumber: "", container: "", truck: "", shipment: "", clearingStatus: "", paymentMode: "", vessel: "", port: "", ...partial
   };
 }
 
@@ -69,7 +138,7 @@ export function defaultDomain(session: ErpSession): CenterDomain {
   return d.business ? "business" : "shipping";
 }
 
-export async function loadCenterRows(session: ErpSession, f: CenterFilters): Promise<{ rows: CenterRow[]; truncated: boolean; statuses: string[]; currencies: string[] }> {
+export async function loadCenterRows(session: ErpSession, f: CenterFilters): Promise<{ rows: CenterRow[]; truncated: boolean; statuses: string[]; currencies: string[]; paymentModes: string[] }> {
   assertDomainAllowed(session, f.domain);
   if (f.countryId) assertExplicitScopeAllowed(session, { countryId: f.countryId });
   if (f.branchId && !isGlobalSession(session) && !canAccessCityBranch(session, f.branchId) && !canAccessCountryBranch(session, f.branchId)) {
@@ -81,7 +150,10 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
   // a normal user (no admin scope) sees only the records it created - never every transaction of its branch
   const assignedOnly = !session.isSuperAdmin && (reportScopeLevel(session) === "own" || Boolean((session as any).isShippingScoped) || (roles.length > 0 && roles.every((r) => ASSIGNED_ONLY_ROLES.includes(r))));
   const search = s(f.search).toLowerCase();
-  const like = search ? `%${search.replace(/[%_\\]/g, (c) => "\\" + c)}%` : null;
+  const likeOf = (v: string) => `%${v.toLowerCase().replace(/[%_\\]/g, (c) => "\\" + c)}%`;
+  const like = search ? likeOf(search) : null;
+  const rowLimit = Math.min(PER_SOURCE_LIMIT, Math.max(1, f.limit ?? PER_SOURCE_LIMIT));
+  const bound = shippingLineBinding(session);
   const wantType = (t: string) => !f.type || f.type === "all" || f.type === t;
 
   const out = await withLocalPg(async (sql) => {
@@ -99,7 +171,20 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
         ${assignedOnly ? sql`AND ${sql.unsafe(a + ".created_by")} = ${session.userId}::uuid` : sql``}`;
     };
     const between = (col: string) => sql`${f.from ? sql`AND ${sql.unsafe(col)} >= ${f.from}::date` : sql``} ${f.to ? sql`AND ${sql.unsafe(col)} <= ${f.to}::date` : sql``}`;
-    const cap = (list: any[]) => { if (list.length >= PER_SOURCE_LIMIT) truncated = true; return list; };
+    const cap = (list: any[]) => { if (list.length >= rowLimit) truncated = true; return list; };
+    // one OR-group of constant SQL expressions (never user input) matched against a bound value
+    const anyLike = (exprs: string[], value: string) => exprs.map((e) => sql`${sql.unsafe(`lower(coalesce((${e})::text, ''))`)} like ${value}`).reduce((a: any, b: any) => sql`${a} or ${b}`);
+    /** The free search (every searchable column of the source) and each named parameter. A source that does not store a requested parameter has no match. */
+    const match = (params: ParamMap, refs: string[]) => {
+      let out = like ? sql`and (${anyLike([...refs, ...Object.values(params).flat()], like)})` : sql``;
+      for (const key of CENTER_TEXT_PARAMS) {
+        const value = s(f[key]);
+        if (!value) continue;
+        const exprs = params[key];
+        out = exprs?.length ? sql`${out} and (${anyLike(exprs, likeOf(value))})` : sql`${out} and false`;
+      }
+      return out;
+    };
 
     if (f.domain === "business") {
       // ── purchase orders (Purchase Booking) ───────────────────────────────────────────────────────────
@@ -108,8 +193,8 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
         const list = cap(await sql`
           select po.id::text id, po.purchase_order_no, po.purchase_contract_no, po.currency_code, po.exchange_rate, po.order_total, po.total_goods_original, po.total_goods_usd,
                  po.remaining_due, po.payment_status::text payment_status, po.status::text status, po.created_at,
-                 po.form_data->'form'->>'manualBillNumber' manual_bill, po.form_data->'form'->>'supplierName' form_supplier,
-                 comp.name supplier_name, co.name country_name, coalesce(cib.name, cb.name) branch_name, pr.full_name user_name
+                 po.form_data->'form'->>'manualBillNumber' manual_bill, po.form_data->'form'->>'supplierName' form_supplier, po.form_data->'form'->>'paymentType' payment_mode,
+                 comp.id::text supplier_id, comp.name supplier_name, co.name country_name, coalesce(cib.name, cb.name) branch_name, pr.full_name user_name
           from purchase_orders po
           left join companies comp on comp.id = po.supplier_company_id
           left join countries co on co.id = po.country_id
@@ -117,15 +202,16 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
           left join country_branches cb on cb.id = po.country_branch_id
           left join profiles pr on pr.id = po.created_by
           where po.deleted_at is null and ${place("po", { dest: true })} ${between("po.created_at::date")}
-            ${like ? sql`and (lower(po.purchase_order_no) like ${like} or lower(coalesce(po.purchase_contract_no,'')) like ${like} or lower(coalesce(comp.name, po.form_data->'form'->>'supplierName','')) like ${like})` : sql``}
-          order by po.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(PO_PARAMS, ["po.purchase_order_no", ...MANUAL_BILL])}
+          order by po.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           const total = purchaseTotalInOrderCurrency(r);
           rows.push(blank({
             key: `purchase_orders:${r.id}`, domain: "business", type: "purchase_booking", source: { table: "purchase_orders", id: r.id },
             date: isoDay(r.created_at), entryNo: s(r.purchase_order_no), referenceNo: s(r.purchase_contract_no) || s(r.manual_bill), party: s(r.supplier_name) || s(r.form_supplier),
             countryName: s(r.country_name), branchName: s(r.branch_name), userName: s(r.user_name), currency: s(r.currency_code).toUpperCase(), amount: total,
-            balance: n(r.remaining_due), status: s(r.payment_status) || s(r.status)
+            balance: n(r.remaining_due), status: s(r.payment_status) || s(r.status), paymentMode: stat(r.payment_mode),
+            partyRef: r.supplier_name ? { table: "companies", id: s(r.supplier_id) } : undefined
           }));
         }
       }
@@ -143,14 +229,14 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
           left join country_branches cb on cb.id = lp.country_branch_id
           left join profiles pr on pr.id = lp.created_by
           where lp.deleted_at is null and ${place("lp")} ${between("lp.created_at::date")}
-            ${like ? sql`and (lower(coalesce(lp.manual_bill_no,'')) like ${like} or lower(coalesce(lp.contract_no,'')) like ${like} or lower(coalesce(lp.supplier_name,'')) like ${like})` : sql``}
-          order by lp.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(LP_PARAMS, ["lp.manual_bill_no"])}
+          order by lp.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           rows.push(blank({
             key: `local_purchases:${r.id}`, domain: "business", type: "local_purchase", source: { table: "local_purchases", id: r.id },
             date: isoDay(r.created_at), entryNo: s(r.manual_bill_no) || s(r.id).slice(0, 8).toUpperCase(), referenceNo: s(r.contract_no), party: s(r.supplier_name),
             countryName: s(r.country_name), branchName: s(r.branch_name), userName: s(r.user_name), currency: s(r.purchase_currency).toUpperCase(), amount: n(r.purchase_cost),
-            balance: n(r.remaining_balance), status: s(r.status)
+            balance: n(r.remaining_balance), status: s(r.status), partyRef: { table: "local_purchases", id: s(r.id) }
           }));
         }
       }
@@ -169,8 +255,8 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
           left join country_branches cb on cb.id = so.country_branch_id
           left join profiles pr on pr.id = so.created_by
           where so.deleted_at is null and ${place("so", { dest: true })} ${between("coalesce(so.order_date, so.created_at::date)")}
-            ${like ? sql`and (lower(so.sales_order_no) like ${like} or lower(coalesce(so.sales_contract_no,'')) like ${like} or lower(coalesce(so.customer_name,'')) like ${like})` : sql``}
-          order by so.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(SO_PARAMS, ["so.sales_order_no", "so.manual_reference_number"])}
+          order by so.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           const local = stat(r.sales_type) === "local" || /^LS-/i.test(s(r.sales_order_no));
           const type = local ? "local_sales" : "sales_booking";
@@ -179,7 +265,7 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
             key: `sales_orders:${r.id}`, domain: "business", type, source: { table: "sales_orders", id: r.id },
             date: isoDay(r.dated), entryNo: s(r.sales_order_no), referenceNo: s(r.sales_contract_no), party: s(r.customer_name),
             countryName: s(r.country_name), branchName: s(r.branch_name), userName: s(r.user_name), currency: s(r.currency_code).toUpperCase(), amount: n(r.order_total),
-            balance: n(r.remaining_amount), status: s(r.payment_status) || s(r.sales_status)
+            balance: n(r.remaining_amount), status: s(r.payment_status) || s(r.sales_status), partyRef: { table: "sales_orders", id: s(r.id) }
           }));
         }
       }
@@ -205,8 +291,8 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
             ${f.userId ? sql`and pop.created_by = ${f.userId}::uuid` : sql``}
             ${assignedOnly ? sql`and pop.created_by = ${session.userId}::uuid` : sql``}
             ${between("coalesce(pop.entry_date, pop.created_at::date)")}
-            ${like ? sql`and (lower(po.purchase_order_no) like ${like} or lower(coalesce(pop.reference_no,'')) like ${like} or lower(coalesce(comp.name, po.form_data->'form'->>'supplierName','')) like ${like})` : sql``}
-          order by coalesce(pop.entry_date, pop.created_at::date) desc, pop.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(PO_PARAMS, ["po.purchase_order_no", "pop.reference_no"])}
+          order by coalesce(pop.entry_date, pop.created_at::date) desc, pop.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           const kind = stat(r.kind);
           const type = kind === "advance" || kind === "endorsement" ? "advance_payment" : kind === "remaining" ? "remaining_payment" : "final_payment";
@@ -240,8 +326,8 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
             ${f.userId ? sql`and sp.created_by = ${f.userId}::uuid` : sql``}
             ${assignedOnly ? sql`and sp.created_by = ${session.userId}::uuid` : sql``}
             ${between("coalesce(sp.payment_date, sp.created_at::date)")}
-            ${like ? sql`and (lower(so.sales_order_no) like ${like} or lower(coalesce(sp.manual_reference_number,'')) like ${like} or lower(coalesce(so.customer_name,'')) like ${like})` : sql``}
-          order by coalesce(sp.payment_date, sp.created_at::date) desc, sp.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(SO_PARAMS, ["so.sales_order_no", "sp.manual_reference_number"])}
+          order by coalesce(sp.payment_date, sp.created_at::date) desc, sp.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           const kind = stat(r.kind);
           const type = kind === "advance" || kind === "endorsement" ? "advance_payment" : kind === "remaining" ? "remaining_payment" : "final_payment";
@@ -273,8 +359,8 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
             and coalesce(re.entry_category, re.operational_domain, 'business') <> 'shipping'
             and coalesce(re.source_module,'') not in ('purchase','sales','local_purchase','local_sales')
             ${between("coalesce(re.entry_date, re.created_at::date)")}
-            ${like ? sql`and (lower(coalesce(re.voucher_no,'')) like ${like} or lower(coalesce(re.journal_no,'')) like ${like} or lower(coalesce(re.reference_no,'')) like ${like} or lower(coalesce(re.narration,'')) like ${like})` : sql``}
-          order by coalesce(re.entry_date, re.created_at::date) desc, re.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(RE_PARAMS, ["re.voucher_no", "re.journal_no", "re.reference_no"])}
+          order by coalesce(re.entry_date, re.created_at::date) desc, re.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           const type = r.bank_id ? "bank_entry" : s(r.voucher_no || r.journal_no) ? "cash_entry" : "journal_entry";
           if (!wantType(type)) continue;
@@ -294,7 +380,7 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
         const list = cap(await sql`
           select o.id::text id, o.order_no, o.customer_name, o.shipment_type, o.transport_mode, o.movement_type, o.status::text status, o.current_stage, o.truck_number,
                  o.loading_source_container_ref, o.route_name, o.created_by::text created_by, o.clearing_agent_id::text clearing_agent_id, o.created_at,
-                 o.loading_country_name, o.receiving_country_name, co.name country_name, coalesce(cib.name, cb.name) branch_name, pr.full_name user_name
+                 o.loading_country_name, o.receiving_country_name, o.loading_port_name, o.destination_port_name, co.name country_name, coalesce(cib.name, cb.name) branch_name, pr.full_name user_name
           from clearing_customer_orders o
           left join countries co on co.id = o.country_id
           left join city_branches cib on cib.id = o.city_branch_id
@@ -305,8 +391,8 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
             ${f.branchId ? sql`and (o.city_branch_id = ${f.branchId}::uuid or o.country_branch_id = ${f.branchId}::uuid)` : sql``}
             ${f.userId ? sql`and o.created_by = ${f.userId}::uuid` : sql``}
             ${between("o.created_at::date")}
-            ${like ? sql`and (lower(o.order_no) like ${like} or lower(coalesce(o.customer_name,'')) like ${like} or lower(coalesce(o.truck_number,'')) like ${like} or lower(coalesce(o.loading_source_container_ref,'')) like ${like})` : sql``}
-          order by o.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(ORDER_PARAMS, ["o.order_no", "o.route_name"])}
+          order by o.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           // the order's own assignment rules (assigned-only logins open only their orders) are the final gate
           if (!canAccessOrder(session, { created_by: r.created_by, clearing_agent_id: r.clearing_agent_id, country_id: null })) {
@@ -316,7 +402,37 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
             key: `clearing_customer_orders:${r.id}`, domain: "shipping", type: "shipping_order", source: { table: "clearing_customer_orders", id: r.id },
             date: isoDay(r.created_at), entryNo: s(r.order_no), referenceNo: s(r.route_name), party: s(r.customer_name),
             countryName: s(r.country_name), branchName: s(r.branch_name), userName: s(r.user_name), status: s(r.status),
-            container: s(r.loading_source_container_ref), truck: s(r.truck_number), shipment: [s(r.shipment_type), s(r.transport_mode)].filter(Boolean).join(" / "), clearingStatus: s(r.current_stage)
+            container: s(r.loading_source_container_ref), truck: s(r.truck_number), shipment: [s(r.shipment_type), s(r.transport_mode)].filter(Boolean).join(" / "), clearingStatus: s(r.current_stage),
+            port: [s(r.loading_port_name), s(r.destination_port_name)].filter(Boolean).join(" → ")
+          }));
+        }
+      }
+      })());
+
+      // ── bills of lading: the shipping line's own records. A login bound to a line sees that line's BLs inside its branch / country scope ──
+      jobs.push((async () => {
+      if (wantType("shipping_bl")) {
+        const list = cap(await sql`
+          select sb.id::text id, sb.bl_number, sb.container_number, sb.vessel_name, sb.voyage_number, sb.loading_port, sb.discharge_port, sb.shipping_line_name, sb.shipment_status,
+                 sb.created_at, co.name country_name, coalesce(cib.name, cb.name) branch_name, pr.full_name user_name
+          from shipping_bl_records sb
+          left join countries co on co.id = sb.country_id
+          left join city_branches cib on cib.id = sb.city_branch_id
+          left join country_branches cb on cb.id = sb.country_branch_id
+          left join profiles pr on pr.id = sb.created_by
+          where sb.deleted_at is null and ${sqlScopeCondition(sql, scope, "sb")}
+            ${f.countryId ? sql`and sb.country_id = ${f.countryId}::uuid` : sql``}
+            ${f.branchId ? sql`and (sb.city_branch_id = ${f.branchId}::uuid or sb.country_branch_id = ${f.branchId}::uuid)` : sql``}
+            ${f.userId ? sql`and sb.created_by = ${f.userId}::uuid` : sql``}
+            ${bound ? sql`and sb.shipping_line_id = any(${bound}::uuid[])` : assignedOnly ? sql`and sb.created_by = ${session.userId}::uuid` : sql``}
+            ${between("sb.created_at::date")}
+            ${match(BL_PARAMS, [])}
+          order by sb.created_at desc limit ${rowLimit}`);
+        for (const r of list) {
+          rows.push(blank({
+            key: `shipping_bl_records:${r.id}`, domain: "shipping", type: "shipping_bl", source: { table: "shipping_bl_records", id: r.id },
+            date: isoDay(r.created_at), entryNo: s(r.bl_number), referenceNo: s(r.voyage_number), party: s(r.shipping_line_name), countryName: s(r.country_name), branchName: s(r.branch_name), userName: s(r.user_name),
+            status: s(r.shipment_status), blNumber: s(r.bl_number), container: s(r.container_number), vessel: s(r.vessel_name), port: [s(r.loading_port), s(r.discharge_port)].filter(Boolean).join(" → ")
           }));
         }
       }
@@ -327,20 +443,20 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
       if (wantType("clearing_bill")) {
         const list = cap(await sql`
           select b.id::text id, b.bill_no, b.order_no, b.bl_number, b.gd_number, b.agent_name, b.total_amount, b.currency_code, b.remaining_balance, b.payment_status::text payment_status,
-                 b.status::text status, b.created_at, co.name country_name, coalesce(cib.name, cb.name) branch_name, pr.full_name user_name
+                 b.status::text status, b.payment_method, b.created_at, co.name country_name, coalesce(cib.name, cb.name) branch_name, pr.full_name user_name
           from clearing_payment_bills b
           left join countries co on co.id = b.country_id
           left join city_branches cib on cib.id = b.city_branch_id
           left join country_branches cb on cb.id = b.country_branch_id
           left join profiles pr on pr.id = b.created_by
           where b.deleted_at is null and ${place("b")} ${between("b.created_at::date")}
-            ${like ? sql`and (lower(coalesce(b.bill_no,'')) like ${like} or lower(coalesce(b.order_no,'')) like ${like} or lower(coalesce(b.bl_number,'')) like ${like} or lower(coalesce(b.agent_name,'')) like ${like})` : sql``}
-          order by b.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(BILL_PARAMS, ["b.bill_no", "b.order_no"])}
+          order by b.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           rows.push(blank({
             key: `clearing_payment_bills:${r.id}`, domain: "shipping", type: "clearing_bill", source: { table: "clearing_payment_bills", id: r.id },
             date: isoDay(r.created_at), entryNo: s(r.bill_no), referenceNo: s(r.order_no), party: s(r.agent_name), countryName: s(r.country_name), branchName: s(r.branch_name), userName: s(r.user_name),
-            currency: s(r.currency_code).toUpperCase(), amount: n(r.total_amount), balance: n(r.remaining_balance), status: s(r.payment_status) || s(r.status), blNumber: s(r.bl_number)
+            currency: s(r.currency_code).toUpperCase(), amount: n(r.total_amount), balance: n(r.remaining_balance), status: s(r.payment_status) || s(r.status), blNumber: s(r.bl_number), paymentMode: stat(r.payment_method)
           }));
         }
       }
@@ -364,8 +480,8 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
             ${f.userId ? sql`and c.created_by = ${f.userId}::uuid` : sql``}
             ${assignedOnly ? sql`and (c.created_by = ${session.userId}::uuid or o.created_by = ${session.userId}::uuid)` : sql``}
             ${between("c.created_at::date")}
-            ${like ? sql`and (lower(coalesce(o.order_no,'')) like ${like} or lower(coalesce(o.customer_name,'')) like ${like} or lower(coalesce(c.charge_type,'')) like ${like})` : sql``}
-          order by c.created_at desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(CHARGE_PARAMS, ["c.charge_type", "o.order_no"])}
+          order by c.created_at desc limit ${rowLimit}`);
         for (const r of list) {
           rows.push(blank({
             key: `clearing_bill_customer_charges:${r.id}`, domain: "shipping", type: "customer_bill", source: { table: "clearing_bill_customer_charges", id: r.id },
@@ -389,13 +505,13 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
           left join country_branches cb on cb.id = r.country_branch_id
           left join profiles pr on pr.id = r.created_by
           where r.deleted_at is null and ${place("r")} ${between("coalesce(r.receipt_date, r.created_at::date)")}
-            ${like ? sql`and (lower(coalesce(r.receipt_no,'')) like ${like} or lower(coalesce(cu.customer_name, cu.company_name,'')) like ${like})` : sql``}
-          order by coalesce(r.receipt_date, r.created_at::date) desc limit ${PER_SOURCE_LIMIT}`);
+            ${match(RECEIPT_PARAMS, ["r.receipt_no"])}
+          order by coalesce(r.receipt_date, r.created_at::date) desc limit ${rowLimit}`);
         for (const r of list) {
           rows.push(blank({
             key: `customer_receipts:${r.id}`, domain: "shipping", type: "shipping_payment", source: { table: "customer_receipts", id: r.id },
             date: isoDay(r.receipt_date || r.created_at), entryNo: s(r.receipt_no), referenceNo: s(r.payment_method), party: s(r.party), countryName: s(r.country_name), branchName: s(r.branch_name), userName: s(r.user_name),
-            currency: s(r.currency_code).toUpperCase(), amount: n(r.amount), status: s(r.status), counted: stat(r.status) !== "cancelled"
+            currency: s(r.currency_code).toUpperCase(), amount: n(r.amount), status: s(r.status), counted: stat(r.status) !== "cancelled", paymentMode: stat(r.payment_method)
           }));
         }
       }
@@ -409,13 +525,17 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
   // the status / currency pick-lists describe everything the scope holds for this selection, before those two filters narrow it
   const statuses = [...new Set(rows.map((r) => r.status).filter(Boolean))].sort();
   const currencies = [...new Set(rows.map((r) => r.currency).filter(Boolean))].sort();
+  const paymentModes = [...new Set(rows.map((r) => r.paymentMode).filter(Boolean))].sort();
   const status = stat(f.status);
   if (status && status !== "all") rows = rows.filter((r) => stat(r.status) === status);
   const currency = s(f.currency).toUpperCase();
   if (currency && currency !== "ALL") rows = rows.filter((r) => r.currency === currency);
+  const mode = stat(f.paymentMode);
+  if (mode && mode !== "all") rows = rows.filter((r) => r.paymentMode === mode);
+  rows = filterByAmount(rows, f.amountMin, f.amountMax);
   rows.sort((a, b) => b.date.localeCompare(a.date) || a.entryNo.localeCompare(b.entryNo));
   rows.forEach((r, i) => { r.serial = i + 1; });
-  return { rows, truncated: Boolean(out?.truncated), statuses, currencies };
+  return { rows, truncated: Boolean(out?.truncated), statuses, currencies, paymentModes };
 }
 
 
@@ -485,8 +605,8 @@ export async function loadCenterFilterOptions(session: ErpSession, domain: Cente
 export const CENTER_TYPE_KEYS = CENTER_TYPES.map((t) => t.key);
 
 /**
- * Country and branch names of one page of rows in the viewer's language (approved stored translations). The register query carries names only, so the
- * ids are resolved from the (unique) names first; an ambiguous or unknown name simply stays as saved. Amounts, references and party names are never touched.
+ * Country, branch and party names of one page of rows in the viewer's language (approved stored translations). The register query carries names only, so the
+ * ids are resolved from the (unique) names first; an ambiguous or unknown name simply stays as saved (the screen then shows a name in the viewer's script). Amounts and references are never touched.
  */
 export async function localizeCenterRows(rows: CenterRow[], lang: string): Promise<CenterRow[]> {
   if (!rows.length || lang === "en") return rows;
@@ -501,6 +621,9 @@ export async function localizeCenterRows(rows: CenterRow[], lang: string): Promi
   const work = rows.map((r) => ({
     ...r,
     id: r.key,
+    _companyId: r.partyRef?.table === "companies" ? r.partyRef.id : "",
+    _saleId: r.partyRef?.table === "sales_orders" ? r.partyRef.id : "",
+    _localId: r.partyRef?.table === "local_purchases" ? r.partyRef.id : "",
     _countryId: ids.countries.get(r.countryName) ?? "",
     _cityId: ids.city.get(r.branchName) ?? "",
     _mainId: ids.city.get(r.branchName) ? "" : ids.main.get(r.branchName) ?? ""
@@ -508,7 +631,10 @@ export async function localizeCenterRows(rows: CenterRow[], lang: string): Promi
   const out = await localizeJoinedNames(work as any[], lang as SupportedLanguage, [
     { idField: "_countryId", nameField: "countryName", table: "countries" },
     { idField: "_cityId", nameField: "branchName", table: "city_branches" },
-    { idField: "_mainId", nameField: "branchName", table: "country_branches" }
+    { idField: "_mainId", nameField: "branchName", table: "country_branches" },
+    { idField: "_companyId", nameField: "party", table: "companies" },
+    { idField: "_saleId", nameField: "party", table: "sales_orders", field: "customer_name" },
+    { idField: "_localId", nameField: "party", table: "local_purchases", field: "supplier_name" }
   ]);
-  return (out as any[]).map(({ id: _id, _countryId, _cityId, _mainId, ...r }) => r as CenterRow);
+  return (out as any[]).map(({ id: _id, _countryId, _cityId, _mainId, _companyId, _saleId, _localId, ...r }) => r as CenterRow);
 }

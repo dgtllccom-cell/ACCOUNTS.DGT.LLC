@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React from "react";
 import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -35,7 +36,7 @@ export function FinalPaymentReconciliation({ rows, dueBills, ready, error, sourc
         {[label("Bill No."), label("Date"), label("Supplier"), label("Branch"), label("Currency"), tr("rdue.col_bill_total", "Bill Total"), tr("ppe.f_advance_paid", "Total Advance Paid"), `${tr("ppe.kind_advance", "Advance")} · ${tr("ppe.f_balance", "Balance")}`, tr("ppe.f_remaining_paid", "Total Remaining Paid"), tr("ppe.f_total_paid", "Total Paid"), tr("ppe.f_balance", "Balance"), label("Status"), label("Actions")].map((title, i) => <th className={cell + " text-start"} key={i}>{title}</th>)}
       </tr></thead><tbody>{summaries.map(({ row, report: r }) => <tr key={`${r.local}:${r.id}`}>
         <td className={cell}><button type="button" className="text-blue-700 underline" onClick={() => onOpenFullBill(row)}>{r.billNo}</button></td>
-        <td className={cell}>{r.date}</td><td className={cell}>{r.supplier}</td><td className={cell}>{r.branch}</td><td className={cell}>{r.currency}</td>
+        <td className={cell}>{r.date}</td><td className={cell}>{r.supplier}</td><td className={cell}>{r.branch}</td><td className={cell}><CurrencyName code={r.currency} /></td>
         {[r.total, r.advancePaid, r.afterAdvance, r.remainingPaid, r.totalPaid, r.outstanding].map((amount, i) => <td className={cell + " text-end tabular-nums"} key={i}>{fmt(amount)}</td>)}
         <td className={cell}>{r.outstanding <= 0.05 && r.total > 0 ? tr("rdue.status_paid", "Paid in full") : label(r.totalPaid > 0 ? "Partially Paid" : "Open")}</td>
         <td className={cell}><button type="button" disabled={!ready || !!error} className="underline disabled:opacity-50" onClick={() => onPrintStatement(row)}>{label("Print")} / PDF</button></td>
@@ -46,7 +47,7 @@ export function FinalPaymentReconciliation({ rows, dueBills, ready, error, sourc
       {error ? <p role="alert">{error}</p> : !ready ? <p role="status">{tr("common.loading", "Loading...")}</p> : <>
         <p className="mb-2 tabular-nums">{tr("rdue.col_container", "Container")}: {completed.reduce((sum, item) => sum + item.report.completed.length, 0)}</p>
         {completed.map(({ row, report: r }) => <details key={r.id} open className="mb-3 rounded border p-2">
-          <summary className="cursor-pointer font-semibold">{r.billNo} ({r.completed.length}) · {r.supplier} · {r.currency}</summary>
+          <summary className="cursor-pointer font-semibold">{r.billNo} ({r.completed.length}) · {r.supplier} · <CurrencyName code={r.currency} /></summary>
           <div className="overflow-x-auto"><table className="mt-2 w-full text-start"><thead><tr>
             {[tr("rdue.col_loading_no", "Loading No."), tr("rdue.col_container", "Container"), label("Quantity"), tr("rdue.col_value", "Value"), tr("rdue.col_adv_alloc", "Advance Allocated"), tr("ppe.f_remaining_paid", "Total Remaining Paid"), tr("ppe.f_balance", "Balance")].map((title, i) => <th className={cell + " text-start"} key={i}>{title}</th>)}
           </tr></thead><tbody>{r.completed.map(entry => <tr key={entry.id}>

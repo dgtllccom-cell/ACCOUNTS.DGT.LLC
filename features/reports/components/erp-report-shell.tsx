@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React from "react";
 import {
   Download, Printer, MoreHorizontal, Plus, RefreshCw, FileSpreadsheet,
@@ -158,7 +159,7 @@ function AmountSummaryCard({ data }: { data: AmountSummaryKpi }) {
           <Wallet className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
         </div>
         <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          {tt("ers.total_amounts", "Total Amounts")} ({data.currency})
+          {tt("ers.total_amounts", "Total Amounts")} (<CurrencyName code={data.currency} />)
         </span>
       </div>
       <div className="flex items-center justify-between text-xs">
@@ -271,7 +272,7 @@ function QuickInfoCard({ data }: { data: QuickInfoKpi }) {
       {data.currency && (
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-500 dark:text-slate-400 font-medium">{tt("ers.currency", "Currency")}</span>
-          <span className="font-black text-teal-700 dark:text-teal-300">{data.currency}</span>
+          <span className="font-black text-teal-700 dark:text-teal-300"><CurrencyName code={data.currency} /></span>
         </div>
       )}
       {data.exchangeRate && (

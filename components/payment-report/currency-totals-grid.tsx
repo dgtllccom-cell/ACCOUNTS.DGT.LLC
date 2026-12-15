@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Coins } from "lucide-react";
@@ -56,7 +57,7 @@ export function CurrencyTotalsGrid({
             key={r.currency}
             className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-2.5 py-2"
           >
-            <div className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">{r.currency}</div>
+            <div className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1"><CurrencyName code={r.currency} /></div>
             <div className="space-y-0.5">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-slate-400 dark:text-slate-500">{colLabels.total}</span>
@@ -80,7 +81,7 @@ export function CurrencyTotalsGrid({
           </div>
         ))}
         <div className="rounded-lg border border-blue-200 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-900/10 px-2.5 py-2">
-          <div className="text-[11px] font-extrabold text-blue-600 dark:text-blue-400 mb-1">{localCurrency}</div>
+          <div className="text-[11px] font-extrabold text-blue-600 dark:text-blue-400 mb-1"><CurrencyName code={localCurrency} /></div>
           <div className="space-y-0.5">
             <div className="flex items-center justify-between text-[11px]">
               <span className="text-slate-400 dark:text-slate-500">{colLabels.total}</span>

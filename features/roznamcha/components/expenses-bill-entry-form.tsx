@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { pl } from "@/lib/reports/print-label";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -65,7 +66,7 @@ const ExpensesBillRow = ({ b, total, countryName, currencyCode, branchName, user
       </td>
       <td className="px-4 py-3 text-slate-600">{userName}</td>
       <td className="px-4 py-3 text-right font-bold text-slate-800">
-        {currencyCode && <span className="text-slate-400 font-normal mr-1 text-xs">{currencyCode}</span>}
+        {currencyCode && <span className="text-slate-400 font-normal mr-1 text-xs"><CurrencyName code={currencyCode} /></span>}
         {total.toFixed(2)}
       </td>
       <td className="px-4 py-3 text-center">
@@ -184,7 +185,7 @@ const RenderAccountDetail = ({ ledger, colorClass, borderColorClass }: { ledger:
          {currency && (
            <>
              <span className="text-slate-500">{tt("exp.currency_label", "Currency:")}</span>
-             <span className={`font-bold ${colorClass} text-right`}>{currency}</span>
+             <span className={`font-bold ${colorClass} text-right`}><CurrencyName code={currency} /></span>
            </>
          )}
        </div>
@@ -1267,7 +1268,7 @@ export function ExpensesBillEntryForm({
                 {/* Base Currency Row */}
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-slate-500 font-medium">{tt("exp.base_currency", "Base Currency")}</span>
-                  <span className="font-bold text-slate-700">{branchCurrency}</span>
+                  <span className="font-bold text-slate-700"><CurrencyName code={branchCurrency} /></span>
                 </div>
 
                 {/* Session Time */}
@@ -1290,7 +1291,7 @@ export function ExpensesBillEntryForm({
                   <div data-testid="linked-bill-block" className="text-[11px] bg-blue-50 p-1.5 rounded border border-blue-100 text-slate-700 space-y-0.5">
                     <div className="flex justify-between"><span className="text-slate-500">{tt("ebl.kind", "Expense for")}</span><span className="font-bold">{tt(`ebl.kind_${linkedBill.kind}`, linkedBill.kind)}</span></div>
                     <div className="flex justify-between"><span className="text-slate-500">{tt("common.user", "User")}</span><span className="font-semibold">{sessionInfo?.user?.fullName || "—"}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-500">{tt("exp.base_currency", "Base Currency")}</span><span className="font-semibold">{branchCurrency || "—"}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">{tt("exp.base_currency", "Base Currency")}</span><span className="font-semibold"><CurrencyName code={branchCurrency || "—"} /></span></div>
                   </div>
                 )}
                 <div className={`flex justify-between items-center text-xs pb-2 border-b border-slate-100 ${linkedBill ? "hidden" : ""}`}>
@@ -1361,7 +1362,7 @@ export function ExpensesBillEntryForm({
               <CardContent className="p-3 flex flex-col flex-1">
                 <div className="space-y-2 flex-1 flex flex-col">
                   {linkedBill ? (
-                    <div data-testid="linked-debit-account" className="rounded border border-blue-100 bg-blue-50/60 p-2 text-xs font-bold text-blue-700">{linkedBill.debitLedgerName}{(linkedBill.debitLedgerCode || linkedBill.debitLedgerCurrency) && (<div className="mt-1 flex justify-between text-[11px] font-normal text-slate-600"><span>{linkedBill.debitLedgerCode || ""}</span><span className="font-semibold">{linkedBill.debitLedgerCurrency || ""}</span></div>)}</div>
+                    <div data-testid="linked-debit-account" className="rounded border border-blue-100 bg-blue-50/60 p-2 text-xs font-bold text-blue-700">{linkedBill.debitLedgerName}{(linkedBill.debitLedgerCode || linkedBill.debitLedgerCurrency) && (<div className="mt-1 flex justify-between text-[11px] font-normal text-slate-600"><span>{linkedBill.debitLedgerCode || ""}</span><span className="font-semibold"><CurrencyName code={linkedBill.debitLedgerCurrency || ""} /></span></div>)}</div>
                   ) : isDebitSearchOpen ? (
                     <div className="w-full rounded border border-blue-200 bg-blue-50/50 p-1 mb-2">
                        <SearchableSelect
@@ -1695,7 +1696,7 @@ export function ExpensesBillEntryForm({
                     <td className="px-3 py-2 text-right font-mono">{r.qty}</td>
                     <td className="px-3 py-2 text-right font-mono">{Number(r.unitPrice || 0).toFixed(2)}</td>
                     <td className="px-3 py-2 text-right font-mono text-slate-500">{Number(r.amount || 0).toFixed(2)}</td>
-                    <td className="px-3 py-2 text-center font-bold text-[11px]">{r.currency}</td>
+                    <td className="px-3 py-2 text-center font-bold text-[11px]"><CurrencyName code={r.currency} /></td>
                     <td className="px-3 py-2 text-center font-mono">{r.operation}</td>
                     <td className="px-3 py-2 text-right font-mono">{Number(r.exchangeRate || 0) > 0 ? Number(r.exchangeRate || 0).toFixed(4) : "-"}</td>
                     <td className="px-3 py-2 text-right font-mono font-medium">{Number(r.finalAmount || 0).toFixed(2)}</td>
@@ -1928,7 +1929,7 @@ export function ExpensesBillEntryForm({
                 <h3 className="font-black text-lg text-slate-800 flex justify-between items-center">
                   <span>{transferBill.serial_no}</span>
                   <span className="text-primary font-mono">
-                    {transferBill.base_currency || transferBill.city_branches?.countries?.currency_code}{" "}
+                    <CurrencyName code={transferBill.base_currency || transferBill.city_branches?.countries?.currency_code} />{" "}
                     {(transferBill.expenses_bill_lines?.reduce((sum: number, l: any) => sum + Number(l.grand_amount), 0) || 0).toFixed(2)}
                   </span>
                 </h3>

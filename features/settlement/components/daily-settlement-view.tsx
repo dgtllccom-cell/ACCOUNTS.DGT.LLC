@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useEffect } from "react";
 import { Clock, RefreshCw, Filter, CheckCircle2, Printer } from "lucide-react";
 import type { SettlementDailySummary } from "../types/settlement";
@@ -127,13 +128,13 @@ export function DailySettlementView() {
                     </td>
                     <td className="py-3 px-4 text-center font-bold">{r.total_entries}</td>
                     <td className="py-3 px-4 text-right font-medium text-emerald-600">
-                      {r.local_currency} {Number(r.total_cr_local).toLocaleString()}
+                      <CurrencyName code={r.local_currency} /> {Number(r.total_cr_local).toLocaleString()}
                     </td>
                     <td className="py-3 px-4 text-right font-medium text-rose-600">
-                      {r.local_currency} {Number(r.total_dr_local).toLocaleString()}
+                      <CurrencyName code={r.local_currency} /> {Number(r.total_dr_local).toLocaleString()}
                     </td>
                     <td className="py-3 px-4 text-right font-bold">
-                      {r.local_currency} {Number(r.remaining_cr_local || r.remaining_dr_local || 0).toLocaleString()}
+                      <CurrencyName code={r.local_currency} /> {Number(r.remaining_cr_local || r.remaining_dr_local || 0).toLocaleString()}
                     </td>
                     <td className="py-3 px-4 text-center">
                       <span className="text-[11px] font-bold text-emerald-600">{r.count_settled}</span>

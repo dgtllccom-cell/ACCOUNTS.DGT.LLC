@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useRef, useState } from "react";
 import { Download, Printer, Scissors, Mail, MessageCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -142,7 +143,7 @@ export function CashReceiptViewer({ data, onClose }: CashReceiptViewerProps) {
           <div className="flex items-end gap-2">
             <span className="font-bold text-sm w-28 shrink-0">{t(lang, "pdfui.crv_amount_paid_colon", "Amount Paid:")}</span>
             <span className="border-b border-black flex-1 text-sm pb-1 px-2">{amountInWords}</span>
-            <span className="font-bold text-sm shrink-0">{data.currency}</span>
+            <span className="font-bold text-sm shrink-0"><CurrencyName code={data.currency} /></span>
           </div>
           <div className="flex items-end gap-2">
             <span className="font-bold text-sm w-28 shrink-0">{t(lang, "pdfui.crv_for_payment_of_colon", "For Payment Of:")}</span>

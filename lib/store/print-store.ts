@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import type { PrintTemplateStyle } from "@/lib/reports/print-template-style";
 
 type PrintState = {
   isOpen: boolean;
@@ -10,6 +11,8 @@ type PrintState = {
   lang?: string;
   documentKind?: "invoice";
   templateKey?: string;
+  /** the template a report opens with until the user picks another one */
+  defaultTemplate?: PrintTemplateStyle;
 };
 
 type PrintListener = (state: PrintState) => void;
@@ -41,7 +44,7 @@ class PrintStore {
   openPrint = (
     htmlContent: string,
     title: string = "Print Document",
-    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey">,
+    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate">,
   ) => {
     this.setState({
       isOpen: true,
@@ -51,6 +54,7 @@ class PrintStore {
       lang: extra?.lang ?? "en",
       documentKind: extra?.documentKind,
       templateKey: extra?.templateKey,
+      defaultTemplate: extra?.defaultTemplate,
     });
   };
 

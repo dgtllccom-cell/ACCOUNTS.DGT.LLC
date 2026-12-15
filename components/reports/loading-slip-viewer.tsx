@@ -1,4 +1,5 @@
 "use client";
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState } from "react";
 import { Download, Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -376,7 +377,7 @@ export function LoadingSlipViewer({ data, onClose, initialCustomerUpdate = false
                       <div>
                         <span className="font-bold text-xs uppercase">{t(lang, "pdfui.lsv_amount_in_words_colon", "Amount in Words:")}</span>
                         <div className="font-semibold mt-1">
-                          {data.amountInWords} {data.currency} ONLY
+                          {data.amountInWords} <CurrencyName code={data.currency} /> ONLY
                         </div>
                       </div>
                       <div>

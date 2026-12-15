@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { SavedText } from "@/components/i18n/saved-text";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1245,7 +1246,7 @@ export function AccountSetupReport({
                       </td>
                       <td className="p-3 text-slate-700 dark:text-slate-300 font-medium">{translateCountry(row.countryName, lang)}</td>
                       <td className="p-3 text-slate-700 dark:text-slate-300 font-medium"><SavedText value={row.branchName} lang={lang} kind="name" /></td>
-                      <td className="p-3 font-mono font-bold text-slate-700 dark:text-slate-300">{row.currency}</td>
+                      <td className="p-3 font-mono font-bold text-slate-700 dark:text-slate-300"><CurrencyName code={row.currency} /></td>
                       <td className="p-3 text-right font-mono font-semibold text-slate-700 dark:text-slate-300">
                         {fmtNum(row.openingBalance || 0)}
                       </td>

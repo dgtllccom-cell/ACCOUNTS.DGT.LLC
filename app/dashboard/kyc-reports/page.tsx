@@ -497,9 +497,9 @@ export default function KycReportsPage() {
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <div className="text-xs font-black tracking-wide text-white leading-tight">
-            <div>Compliant</div>
-            <div>Secure</div>
-            <div className="text-emerald-200">Trusted</div>
+            <div>{t(activeLang, "kycr.compliant", "Compliant")}</div>
+            <div>{t(activeLang, "kycr.secure", "Secure")}</div>
+            <div className="text-emerald-200">{t(activeLang, "kycr.trusted", "Trusted")}</div>
           </div>
         </div>
       </div>
@@ -845,7 +845,7 @@ export default function KycReportsPage() {
                   <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     {translateHeader(activeLang, "Branch & User Details")}
                   </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">Selected Scope</p>
+                  <p className="text-[11px] text-slate-400 font-medium">{t(activeLang, "kycr.selected_scope", "Selected Scope")}</p>
                 </div>
               </div>
             </div>
@@ -870,7 +870,7 @@ export default function KycReportsPage() {
                 <div className="inline-block text-[11px] font-black uppercase text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-800 whitespace-nowrap">
                   {sessionCtx?.branchName || "DUBAI HEAD OFFICE"}
                 </div>
-                <div className="text-[11px] text-slate-400 font-medium mt-0.5">Current Branch</div>
+                <div className="text-[11px] text-slate-400 font-medium mt-0.5">{t(activeLang, "kycr.current_branch", "Current Branch")}</div>
               </div>
             </div>
           </div>
@@ -884,7 +884,7 @@ export default function KycReportsPage() {
               }}
               className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 flex items-center gap-1"
             >
-              <span>View Details</span>
+              <span>{t(activeLang, "kycr.view_details", "View Details")}</span>
               <ChevronRight className="h-3 w-3" />
             </button>
           </div>
@@ -902,7 +902,7 @@ export default function KycReportsPage() {
                   <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     KYC & Compliance Summary
                   </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">Overall Status</p>
+                  <p className="text-[11px] text-slate-400 font-medium">{t(activeLang, "kycr.overall_status", "Overall Status")}</p>
                 </div>
               </div>
             </div>
@@ -910,11 +910,11 @@ export default function KycReportsPage() {
             <div className="mt-3 flex items-baseline justify-between">
               <div>
                 <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{metrics.total ?? 0}</div>
-                <div className="text-[11px] font-bold text-slate-400">Total Audited</div>
+                <div className="text-[11px] font-bold text-slate-400">{t(activeLang, "kycr.total_audited", "Total Audited")}</div>
               </div>
               <div>
                 <div className="text-2xl font-black text-emerald-600">{metrics.compliant ?? 0}</div>
-                <div className="text-[11px] font-bold text-emerald-600/80">Compliant & Verified</div>
+                <div className="text-[11px] font-bold text-emerald-600/80">{t(activeLang, "kycr.compliant_verified", "Compliant & Verified")}</div>
               </div>
               <div>
                 <div className="text-2xl font-black text-rose-600">{metrics.incomplete ?? 0}</div>
@@ -929,7 +929,7 @@ export default function KycReportsPage() {
               onClick={() => setSelectedStatus("compliant")}
               className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 flex items-center gap-1"
             >
-              <span>View Details</span>
+              <span>{t(activeLang, "kycr.view_details", "View Details")}</span>
               <ChevronRight className="h-3 w-3" />
             </button>
           </div>
@@ -947,7 +947,7 @@ export default function KycReportsPage() {
                   <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     Audit & Grace Period Summary
                   </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">Timeliness & Exceptions</p>
+                  <p className="text-[11px] text-slate-400 font-medium">{t(activeLang, "kycr.timeliness", "Timeliness & Exceptions")}</p>
                 </div>
               </div>
             </div>
@@ -955,15 +955,15 @@ export default function KycReportsPage() {
             <div className="mt-3 flex items-baseline justify-between">
               <div>
                 <div className="text-2xl font-black text-amber-600">{metrics.nearExpiry ?? 0}</div>
-                <div className="text-[11px] font-bold text-amber-600/80">Near Expiry</div>
+                <div className="text-[11px] font-bold text-amber-600/80">{t(activeLang, "kycr.near_expiry", "Near Expiry")}</div>
               </div>
               <div>
                 <div className="text-2xl font-black text-purple-600">15</div>
-                <div className="text-[11px] font-bold text-purple-600/80">Grace Allowed</div>
+                <div className="text-[11px] font-bold text-purple-600/80">{t(activeLang, "kycr.grace_allowed", "Grace Allowed")}</div>
               </div>
               <div>
                 <div className="text-2xl font-black text-slate-700 dark:text-slate-300">0</div>
-                <div className="text-[11px] font-bold text-slate-400">Audit Policy</div>
+                <div className="text-[11px] font-bold text-slate-400">{t(activeLang, "kycr.audit_policy", "Audit Policy")}</div>
               </div>
             </div>
           </div>
@@ -974,7 +974,7 @@ export default function KycReportsPage() {
               onClick={() => setSelectedStatus("near_expiry")}
               className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:text-purple-700 flex items-center gap-1"
             >
-              <span>View Details</span>
+              <span>{t(activeLang, "kycr.view_details", "View Details")}</span>
               <ChevronRight className="h-3 w-3" />
             </button>
           </div>
@@ -992,7 +992,7 @@ export default function KycReportsPage() {
                   <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     Entities / Branches & Compliance Report
                   </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">Audit Coverage</p>
+                  <p className="text-[11px] text-slate-400 font-medium">{t(activeLang, "kycr.audit_coverage", "Audit Coverage")}</p>
                 </div>
               </div>
             </div>
@@ -1000,19 +1000,19 @@ export default function KycReportsPage() {
             <div className="mt-3 flex items-baseline justify-between">
               <div>
                 <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{items.length}</div>
-                <div className="text-[11px] font-bold text-slate-400">Total Entities</div>
+                <div className="text-[11px] font-bold text-slate-400">{t(activeLang, "kycr.total_entities", "Total Entities")}</div>
               </div>
               <div>
                 <div className="text-2xl font-black text-blue-600">
                   {items.filter(i => i.type === "country_branch").length}
                 </div>
-                <div className="text-[11px] font-bold text-blue-600/80">Country Branches</div>
+                <div className="text-[11px] font-bold text-blue-600/80">{t(activeLang, "kycr.country_branches", "Country Branches")}</div>
               </div>
               <div>
                 <div className="text-2xl font-black text-emerald-600">
                   {items.filter(i => i.type !== "country_branch").length}
                 </div>
-                <div className="text-[11px] font-bold text-emerald-600/80">City Branches & Users</div>
+                <div className="text-[11px] font-bold text-emerald-600/80">{t(activeLang, "kycr.city_branches_users", "City Branches & Users")}</div>
               </div>
             </div>
           </div>
@@ -1026,7 +1026,7 @@ export default function KycReportsPage() {
               }}
               className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 flex items-center gap-1"
             >
-              <span>View Details</span>
+              <span>{t(activeLang, "kycr.view_details", "View Details")}</span>
               <ChevronRight className="h-3 w-3" />
             </button>
           </div>

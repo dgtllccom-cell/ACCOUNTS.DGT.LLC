@@ -70,6 +70,17 @@ const LANG_OVERRIDES: Partial<Record<SupportedLanguage, Record<string, string>>>
 };
 
 const AUTHENTIC_NAMES_DICT: Record<string, Record<string, string>> = {
+  "kandahar": { en: "Kandahar", ur: "قندھار", ar: "قندهار", fa: "قندهار", ps: "کندهار" },
+  "herat": { en: "Herat", ur: "ہرات", ar: "هرات", fa: "هرات", ps: "هرات" },
+  "mazar": { en: "Mazar", ur: "مزار", ar: "مزار", fa: "مزار", ps: "مزار" },
+  "jalalabad": { en: "Jalalabad", ur: "جلال آباد", ar: "جلال آباد", fa: "جلال‌آباد", ps: "جلال اباد" },
+  "peshawar": { en: "Peshawar", ur: "پشاور", ar: "بيشاور", fa: "پیشاور", ps: "پېښور" },
+  "islamabad": { en: "Islamabad", ur: "اسلام آباد", ar: "إسلام آباد", fa: "اسلام‌آباد", ps: "اسلام اباد" },
+  "sharjah": { en: "Sharjah", ur: "شارجہ", ar: "الشارقة", fa: "شارجه", ps: "شارجه" },
+  "mumbai": { en: "Mumbai", ur: "ممبئی", ar: "مومباي", fa: "بمبئی", ps: "ممبۍ" },
+  "mundra": { en: "Mundra", ur: "مندرا", ar: "موندرا", fa: "موندرا", ps: "موندرا" },
+  "tehran": { en: "Tehran", ur: "تہران", ar: "طهران", fa: "تهران", ps: "تهران" },
+  "tashkent": { en: "Tashkent", ur: "تاشقند", ar: "طشقند", fa: "تاشکند", ps: "تاشکند" },
   // Goods (dry fruit and commodities): whole names, so they never fall back to letter-by-letter spelling
   "walnut kernel": { ur: "اخروٹ گری", ar: "لب الجوز", fa: "مغز گردو", ps: "د غوزو مغز" },
   "walnut in shell": { ur: "ثابت اخروٹ", ar: "جوز بقشره", fa: "گردو با پوست", ps: "د پوټکي سره غوز" },

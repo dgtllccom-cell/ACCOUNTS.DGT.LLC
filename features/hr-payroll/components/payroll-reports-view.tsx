@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useState } from "react";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -317,11 +318,11 @@ export function PayrollReportsView() {
                     <div className="text-xs text-slate-450">{r.employee?.designation} • {r.employee?.category}</div>
                   </td>
                   <td className="px-6 py-4 text-slate-400">{r.salary_month}</td>
-                  <td className="px-6 py-4">{r.basic_salary?.toLocaleString()} {r.currency}</td>
+                  <td className="px-6 py-4">{r.basic_salary?.toLocaleString()} <CurrencyName code={r.currency} /></td>
                   <td className="px-6 py-4 text-emerald-400">+{r.allowances?.toLocaleString()}</td>
                   <td className="px-6 py-4 text-red-400">-{((r.advance_recovery || 0) + (r.loan_recovery || 0))?.toLocaleString()}</td>
                   <td className="px-6 py-4 text-red-400">-{r.deductions?.toLocaleString()}</td>
-                  <td className="px-6 py-4 font-black text-white">{r.net_salary?.toLocaleString()} {r.currency}</td>
+                  <td className="px-6 py-4 font-black text-white">{r.net_salary?.toLocaleString()} <CurrencyName code={r.currency} /></td>
                   <td className="px-6 py-4">
                     <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                       r.status === "Paid" 

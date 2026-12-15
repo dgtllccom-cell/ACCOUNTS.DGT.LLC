@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useEffect } from "react";
 import { DollarSign, TrendingUp, TrendingDown, RefreshCw, Calendar, Globe } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -131,7 +132,7 @@ export function FxSettlementView() {
                     <td className="py-3 px-4">{r.settlement_date}</td>
                     <td className="py-3 px-4 font-semibold">{r.cr_ref} ({r.cr_party || "CR"})</td>
                     <td className="py-3 px-4 font-semibold">{r.dr_ref} ({r.dr_party || "DR"})</td>
-                    <td className="py-3 px-4 text-right font-medium">{r.local_currency} {Number(r.linked_local_amount).toLocaleString()}</td>
+                    <td className="py-3 px-4 text-right font-medium"><CurrencyName code={r.local_currency} /> {Number(r.linked_local_amount).toLocaleString()}</td>
                     <td className="py-3 px-4 text-right font-mono">{r.cr_usd_rate}</td>
                     <td className="py-3 px-4 text-right font-mono">{r.dr_usd_rate}</td>
                     <td className={`py-3 px-4 text-right font-bold ${r.fx_direction === "gain" ? "text-emerald-600" : r.fx_direction === "loss" ? "text-rose-600" : ""}`}>

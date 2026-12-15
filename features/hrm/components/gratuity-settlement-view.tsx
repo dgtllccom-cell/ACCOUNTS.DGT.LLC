@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Calculator, RefreshCw, X, ShieldCheck, Banknote, ChevronLeft } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -99,7 +100,7 @@ export function GratuitySettlementView({ lang }: { lang?: string }) {
                     <td className="px-3 py-2 text-right tabular-nums text-slate-500">{Number(r.service_years).toFixed(2)}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-slate-500">{NUM(r.gratuity_amount)}</td>
                     <td className="px-3 py-2 text-right tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.net_settlement)}</td>
-                    <td className="px-3 py-2 text-slate-500">{r.currency}</td>
+                    <td className="px-3 py-2 text-slate-500"><CurrencyName code={r.currency} /></td>
                     <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[r.status] || TONE.draft}`}>{s.t(`grat_st_${r.status}`, r.status)}</span></td>
                   </tr>
                 ))
@@ -269,7 +270,7 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
                   ))}
                   <tr className="border-t-2 border-slate-300 dark:border-slate-600">
                     <td className="py-2.5 font-black text-slate-900 dark:text-slate-50">{s.t("grat_net", "Net Settlement")}</td>
-                    <td className="py-2.5 text-right font-black tabular-nums text-slate-900 dark:text-slate-50">{NUM(row.net_settlement)} {row.currency}</td>
+                    <td className="py-2.5 text-right font-black tabular-nums text-slate-900 dark:text-slate-50">{NUM(row.net_settlement)} <CurrencyName code={row.currency} /></td>
                   </tr>
                   {row.currency !== "USD" ? (
                     <tr><td className="py-1 text-[11px] text-slate-400">{s.t("grat_usd", "USD equivalent")}</td><td className="py-1 text-right text-[11px] text-slate-400">{NUM(row.usd_amount)} USD @ {Number(row.exchange_rate).toFixed(4)}</td></tr>

@@ -36,8 +36,15 @@ export type CenterRow = {
   truck: string;
   shipment: string;
   clearingStatus: string;
+  vessel: string;
+  /** loading → discharge port */
+  port: string;
+  /** how it was paid, lower case as saved (empty when the record does not store it) */
+  paymentMode: string;
   /** where View reads the full record from */
   source: { table: string; id: string };
+  /** the record whose saved translation names the party (when that name is a translatable field) */
+  partyRef?: { table: "companies" | "sales_orders" | "local_purchases"; id: string };
 };
 
 export type CenterType = { key: string; domain: CenterDomain; labelKey: string; fallback: string };
@@ -54,6 +61,7 @@ export const CENTER_TYPES: readonly CenterType[] = [
   { key: "bank_entry", domain: "business", labelKey: "rc.type.bank_entry", fallback: "Bank Entry" },
   { key: "journal_entry", domain: "business", labelKey: "rc.type.journal_entry", fallback: "Journal Entry" },
   { key: "shipping_order", domain: "shipping", labelKey: "rc.type.shipping_order", fallback: "Shipping Order" },
+  { key: "shipping_bl", domain: "shipping", labelKey: "rc.type.shipping_bl", fallback: "Bill of Lading" },
   { key: "clearing_bill", domain: "shipping", labelKey: "rc.type.clearing_bill", fallback: "Clearing / Payment Bill" },
   { key: "customer_bill", domain: "shipping", labelKey: "rc.type.customer_bill", fallback: "Customer Bill" },
   { key: "shipping_payment", domain: "shipping", labelKey: "rc.type.shipping_payment", fallback: "Shipping Payment (Receipt)" }
@@ -93,6 +101,12 @@ export function grandTotalsByCurrency(rows: readonly Pick<CenterRow, "currency" 
     map.set(c, t);
   }
   return [...map.values()].map((t) => ({ ...t, amount: round2(t.amount), balance: round2(t.balance) })).sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
+/** Keeps the rows whose own amount lies in the range (each in its own currency). With a bound set, a row without an amount never matches. */
+export function filterByAmount<T extends Pick<CenterRow, "amount">>(rows: T[], min?: number, max?: number): T[] {
+  if (min == null && max == null) return rows;
+  return rows.filter((r) => r.amount != null && (min == null || r.amount >= min) && (max == null || r.amount <= max));
 }
 
 export function countsByType(rows: readonly Pick<CenterRow, "type">[]): Record<string, number> {

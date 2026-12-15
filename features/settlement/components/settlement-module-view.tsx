@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useState, useEffect } from "react";
 import {
   Search, Filter, Link2, Unlink, RefreshCw, AlertCircle,
@@ -328,11 +329,11 @@ export function SettlementModuleView({
                           </span>
                         </td>
                         <td className="py-3 px-3 text-right">
-                          <div className="font-medium">{txn.local_currency} {Number(txn.local_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                          <div className="font-medium"><CurrencyName code={txn.local_currency} /> {Number(txn.local_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                           <div className="text-[11px] text-slate-400">${Number(txn.original_usd_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                         </td>
                         <td className="py-3 px-3 text-right font-bold text-slate-900 dark:text-white">
-                          {txn.local_currency} {Number(txn.remaining_local).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          <CurrencyName code={txn.local_currency} /> {Number(txn.remaining_local).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-2 text-center">
                           <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 whitespace-nowrap">
@@ -379,7 +380,7 @@ export function SettlementModuleView({
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
                 <div className="flex justify-between">
                   <span className="text-slate-500">{th("Total Amount")}:</span>
-                  <span className="font-semibold">{selectedTxn.local_currency} {Number(selectedTxn.local_amount).toLocaleString()}</span>
+                  <span className="font-semibold"><CurrencyName code={selectedTxn.local_currency} /> {Number(selectedTxn.local_amount).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">{th("Historical USD")}:</span>
@@ -387,7 +388,7 @@ export function SettlementModuleView({
                 </div>
                 <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-slate-700">
                   <span className="text-slate-700 dark:text-slate-300 font-bold">{th("Remaining to Settle")}:</span>
-                  <span className="font-bold text-blue-600">{selectedTxn.local_currency} {Number(selectedTxn.remaining_local).toLocaleString()}</span>
+                  <span className="font-bold text-blue-600"><CurrencyName code={selectedTxn.local_currency} /> {Number(selectedTxn.remaining_local).toLocaleString()}</span>
                 </div>
               </div>
 
@@ -449,7 +450,7 @@ export function SettlementModuleView({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-500 uppercase">{th("Link Amount")} ({selectedTxn.local_currency})</label>
+                    <label className="text-[11px] font-semibold text-slate-500 uppercase">{th("Link Amount")} (<CurrencyName code={selectedTxn.local_currency} />)</label>
                     <input
                       type="number"
                       step="any"

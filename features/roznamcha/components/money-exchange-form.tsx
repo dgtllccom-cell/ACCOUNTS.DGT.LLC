@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { pl } from "@/lib/reports/print-label";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -572,7 +573,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
             </span>
           </div>
           <div className="text-lg font-black text-emerald-800 dark:text-emerald-300">
-            {branchCurrency} {fmtNum(stockValueInBranchCurrency)}
+            <CurrencyName code={branchCurrency} /> {fmtNum(stockValueInBranchCurrency)}
           </div>
           <div className="text-[11px] text-slate-500">{tr("money_exchange.dash_approx_value", "(Approx. value, weighted by purchase rate)")}</div>
         </div>
@@ -583,7 +584,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
               <ArrowDownCircle className="h-3.5 w-3.5 text-blue-600" /> {tr("money_exchange.dash_todays_purchases", "Today's Purchases")}
             </span>
           </div>
-          <div className="text-lg font-black text-blue-800 dark:text-blue-300">{branchCurrency} {fmtNum(kpis.todaysPurchases)}</div>
+          <div className="text-lg font-black text-blue-800 dark:text-blue-300"><CurrencyName code={branchCurrency} /> {fmtNum(kpis.todaysPurchases)}</div>
           <div className="text-[11px] text-slate-500">{kpis.todaysPurchasesCount} {tr("money_exchange.dash_transactions", "Transactions")}</div>
         </div>
 
@@ -593,7 +594,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
               <ArrowUpCircle className="h-3.5 w-3.5 text-purple-600" /> {tr("money_exchange.dash_todays_sales", "Today's Sales")}
             </span>
           </div>
-          <div className="text-lg font-black text-purple-800 dark:text-purple-300">{branchCurrency} {fmtNum(kpis.todaysSales)}</div>
+          <div className="text-lg font-black text-purple-800 dark:text-purple-300"><CurrencyName code={branchCurrency} /> {fmtNum(kpis.todaysSales)}</div>
           <div className="text-[11px] text-slate-500">{kpis.todaysSalesCount} {tr("money_exchange.dash_transactions", "Transactions")}</div>
         </div>
       </div>
@@ -632,7 +633,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                     const status = stockStatusOf(s);
                     return (
                       <tr key={s.currency} className="hover:bg-slate-50/60 dark:hover:bg-slate-900/50">
-                        <td className="p-2.5 font-mono font-bold text-slate-800 dark:text-slate-200">{s.currency}</td>
+                        <td className="p-2.5 font-mono font-bold text-slate-800 dark:text-slate-200"><CurrencyName code={s.currency} /></td>
                         <td className="p-2.5 text-right font-mono">{fmtNum(s.opening)}</td>
                         <td className="p-2.5 text-right font-mono text-emerald-700 dark:text-emerald-400">{fmtNum(s.purchased)}</td>
                         <td className="p-2.5 text-right font-mono text-rose-700 dark:text-rose-400">{fmtNum(s.sold)}</td>
@@ -746,8 +747,8 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                             {isPurchase ? tr("money_exchange.badge_purchase", "Purchase") : tr("money_exchange.badge_sale", "Sale")}
                           </span>
                         </td>
-                        <td className="p-2.5 font-mono font-bold">{b.qty_currency}</td>
-                        <td className="p-2.5 font-mono font-bold">{b.ex_currency}</td>
+                        <td className="p-2.5 font-mono font-bold"><CurrencyName code={b.qty_currency} /></td>
+                        <td className="p-2.5 font-mono font-bold"><CurrencyName code={b.ex_currency} /></td>
                         <td className="p-2.5 text-right font-mono">{fmtNum(b.quantity)}</td>
                         <td className="p-2.5 text-right font-mono">{b.rate}</td>
                         <td className="p-2.5 text-right font-mono font-black">{fmtNum(b.final_amount)}</td>
@@ -801,7 +802,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
             <div className="space-y-1.5">
               {stock.slice(0, 6).map(s => (
                 <div key={s.currency} className="flex items-center justify-between text-[11px]">
-                  <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{s.currency}</span>
+                  <span className="font-mono font-bold text-slate-700 dark:text-slate-300"><CurrencyName code={s.currency} /></span>
                   <span className="font-mono font-black text-slate-900 dark:text-slate-100">{fmtNum(s.available)}</span>
                 </div>
               ))}
@@ -810,7 +811,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
-            <div className="text-xs font-black text-slate-800 dark:text-slate-100 mb-2">{tr("money_exchange.dash_todays_totals", "Today's Totals")} ({branchCurrency})</div>
+            <div className="text-xs font-black text-slate-800 dark:text-slate-100 mb-2">{tr("money_exchange.dash_todays_totals", "Today's Totals")} (<CurrencyName code={branchCurrency} />)</div>
             <div className="space-y-1.5 text-[11px]">
               <div className="flex justify-between"><span className="text-slate-500">{tr("money_exchange.dash_todays_purchases", "Today's Purchases")}</span><span className="font-mono font-black text-blue-700 dark:text-blue-400">{fmtNum(kpis.todaysPurchases)}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">{tr("money_exchange.dash_todays_sales", "Today's Sales")}</span><span className="font-mono font-black text-purple-700 dark:text-purple-400">{fmtNum(kpis.todaysSales)}</span></div>
@@ -983,7 +984,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                       <div className="space-y-1 sm:col-span-2">
                         <Label className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">{tr("money_exchange.dash_available_stock", "Available Stock")}</Label>
                         <div className="h-8 flex items-center rounded-md border border-emerald-200 bg-emerald-50/60 px-2 text-xs font-black text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
-                          {qtyCurrency || "—"} {fmtNum(availableStockForSale)}
+                          <CurrencyName code={qtyCurrency || "—"} /> {fmtNum(availableStockForSale)}
                         </div>
                       </div>
                     )}
@@ -1070,7 +1071,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                 <div className="space-y-1.5">
                   {stock.slice(0, 5).map(s => (
                     <div key={s.currency} className="flex items-center justify-between text-[11px]">
-                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{s.currency}</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300"><CurrencyName code={s.currency} /></span>
                       <span className="font-mono font-black text-slate-900 dark:text-slate-100">{fmtNum(s.available)}</span>
                     </div>
                   ))}
@@ -1099,7 +1100,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                 <div className="text-xs font-black text-slate-800 dark:text-slate-100 mb-2">{tr("money_exchange.dash_balance_after_entry", "Branch Balance After Entry")} <span className="text-[11px] font-normal text-slate-400">({tr("money_exchange.dash_estimate", "Estimate")})</span></div>
                 {qtyCurrency ? (
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{qtyCurrency}</span>
+                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300"><CurrencyName code={qtyCurrency} /></span>
                     <span className="flex items-center gap-1 font-mono">
                       {fmtNum(availableStockForSale)} <ArrowRight className="h-3 w-3 text-slate-400" />
                       <span className={cn("font-black", transactionType === "Purchase" ? "text-emerald-600" : "text-rose-600")}>
@@ -1142,11 +1143,11 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
             </div>
             <div className="grid grid-cols-2 gap-2 border-b pb-2">
               <div><span className="text-slate-400 font-medium">{tr("money_exchange.detail_txn_type", "Transaction Type:")}</span><div className="font-black text-slate-900 dark:text-slate-100">{viewEntry.transaction_type}</div></div>
-              <div><span className="text-slate-400 font-medium">{tr("money_exchange.detail_final", "Final Amount:")}</span><div className="font-mono font-black text-sm text-emerald-600">{fmtNum(viewEntry.final_amount || 0)} {viewEntry.ex_currency}</div></div>
+              <div><span className="text-slate-400 font-medium">{tr("money_exchange.detail_final", "Final Amount:")}</span><div className="font-mono font-black text-sm text-emerald-600">{fmtNum(viewEntry.final_amount || 0)} <CurrencyName code={viewEntry.ex_currency} /></div></div>
             </div>
             <div className="border-b pb-2">
               <span className="text-slate-400 font-medium">{tr("money_exchange.detail_formula", "Formula:")}</span>
-              <div className="font-bold text-slate-800 dark:text-slate-200">{viewEntry.quantity} {viewEntry.qty_currency} {viewEntry.operation === "divide" ? "÷" : "×"} {viewEntry.rate} = {viewEntry.final_amount} {viewEntry.ex_currency}</div>
+              <div className="font-bold text-slate-800 dark:text-slate-200">{viewEntry.quantity} <CurrencyName code={viewEntry.qty_currency} /> {viewEntry.operation === "divide" ? "÷" : "×"} {viewEntry.rate} = {viewEntry.final_amount} <CurrencyName code={viewEntry.ex_currency} /></div>
             </div>
             {(viewEntry.purchase_account_code || viewEntry.sales_account_code) && (
               <div className="border-b pb-2">
