@@ -63,6 +63,9 @@ export interface AvailableLot {
   totalWeight?: number;
   soldQty?: number;
   remainingQty?: number;
+  /** KG of ONE unit (carton / bag …) of this stock, when the stock record knows it — the Local Sales form fills weights from it. */
+  grossPerUnit?: number;
+  netPerUnit?: number;
 }
 
 const n = (v: unknown) => {
@@ -175,7 +178,7 @@ export async function listAvailableLots(
     const fetchLocalLots = async () => {
       const rows = (await sql`
         SELECT lp.id, lp.goods_id, lp.goods_name, lp.brand, lp.size, lp.quantity_name, lp.numbers, lp.net_weight,
-               lp.empty_kgs, lp.quantity_kgs, lp.purchase_rate, lp.purchase_currency, lp.exchange_rate,
+               lp.empty_kgs, lp.quantity_kgs, lp.purchase_rate, lp.purchase_currency, lp.exchange_rate, lp.total_gross_weight,
                lp.warehouse_name, lp.lot_no, lp.manual_bill_no, lp.status, lp.origin_country_name,
                lp.city_branch_id, lp.country_id, lp.purchase_account_no, lp.supplier_name,
                cb.name as branch_name
@@ -204,6 +207,8 @@ export async function listAvailableLots(
           qtyKgs: n(r.quantity_kgs),
           emptyKgs: n(r.empty_kgs),
           netWeight: n(r.net_weight),
+          netPerUnit: n(r.numbers) > 0 ? n(r.net_weight) / n(r.numbers) : 0,
+          grossPerUnit: n(r.numbers) > 0 ? (n(r.total_gross_weight) || n(r.net_weight)) / n(r.numbers) : 0,
           location: r.warehouse_name || "Local Purchase Stock",
           branchName: r.branch_name || "Local Branch",
           branchId: r.city_branch_id ?? null,
@@ -359,6 +364,7 @@ export async function listAvailableLots(
         SELECT l.id AS lot_id, l.lot_ref, l.goods_id, l.goods_name, l.brand, l.size, l.origin, l.unit_name, l.net_weight_kg, l.qty_purchased,
                l.original_cost, l.unit_cost, l.currency_code, l.country_id, l.city_branch_id, l.local_purchase_id,
                s.warehouse_id, s.location_label, s.rack_bin, s.qty, lp.purchase_account_no, lp.supplier_name,
+               lp.total_gross_weight AS lp_gross, lp.numbers AS lp_numbers,
                w.warehouse_name, w.warehouse_code, cb.name AS branch_name, g.chs_code
         FROM public.purchase_lots l
         JOIN public.lot_stock s ON s.lot_id = l.id AND s.state = 'available' AND s.qty > 0
@@ -390,6 +396,8 @@ export async function listAvailableLots(
           qtyKgs: n(r.net_weight_kg) / qty,
           emptyKgs: 0,
           netWeight: (n(r.net_weight_kg) / qty) * n(r.qty),
+          netPerUnit: n(r.net_weight_kg) / qty,
+          grossPerUnit: n(r.lp_gross) > 0 && n(r.lp_numbers) > 0 ? n(r.lp_gross) / n(r.lp_numbers) : n(r.net_weight_kg) / qty,
           location: whLabel + (r.rack_bin ? ` / ${r.rack_bin}` : ""),
           branchName: r.branch_name || "",
           branchId: r.city_branch_id ?? null,
