@@ -1,5 +1,6 @@
 "use client";
 
+import { documentShareMessage } from "@/lib/whatsapp/share-messages";
 import { renderPaginatedPdf } from "@/lib/reports/pdf-paginate";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useEffect, useRef, useState, useMemo } from "react";
@@ -438,7 +439,7 @@ export function PdfPreviewModal() {
       // Continue to messaging window
     }
     // 2. Open WhatsApp Web / app with clear professional handover message
-    const msg = encodeURIComponent(`Official ERP Document: ${title}\n\nPlease find the downloaded PDF statement / profile attached above.\nGenerated via Digital Dock ERP.`);
+    const msg = encodeURIComponent(documentShareMessage(previewLang || lang, { title }));
     window.open(`https://wa.me/?text=${msg}`, '_blank');
   };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { profileShareMessage } from "@/lib/whatsapp/share-messages";
 import { accountSectionsFor, isPersonalSubType } from "@/lib/accounts/account-type-sections";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { AccountCategoryPicker } from "./account-category-picker";
@@ -4253,7 +4254,7 @@ export function NewAccountSetup({
               window.location.href = `mailto:?subject=${subject}&body=${body}`;
             }}
             onWhatsApp={() => {
-              const text = encodeURIComponent(`Account Profile: ${accountName} (${accountPreview})`);
+              const text = encodeURIComponent(profileShareMessage(lang, { kind: "account", name: accountName, code: accountPreview }));
               window.open(`https://wa.me/?text=${text}`, "_blank");
             }}
             onEditStep={(step) => {
