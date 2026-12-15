@@ -1,3 +1,4 @@
+import { canAccessScopedMailbox } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
@@ -51,11 +52,7 @@ export async function POST(
       return NextResponse.json({ error: "Account not found or credentials not configured" }, { status: 404 });
     }
 
-    const canAccess =
-      session.isSuperAdmin ||
-      (account.countryId && session.countryIds?.includes(account.countryId)) ||
-      (account.countryBranchId && session.countryBranchIds?.includes(account.countryBranchId)) ||
-      (account.cityBranchId && session.cityBranchIds?.includes(account.cityBranchId));
+    const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
