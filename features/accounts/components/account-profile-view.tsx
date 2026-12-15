@@ -1,5 +1,6 @@
 "use client";
 
+import { profileCertificateShareMessage } from "@/lib/whatsapp/share-messages";
 import { KycLinkButton } from "@/features/accounts/components/kyc-link-button";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useEffect, useState, useMemo } from "react";
@@ -393,16 +394,18 @@ export function AccountProfileView({
   function whatsAppReport() {
     if (!selectedRow) return;
     const text = encodeURIComponent(
-      `*OFFICIAL CUSTOMER PROFILE CERTIFICATE*\n` +
-      `----------------------------------------\n` +
-      `*Account Code:* ${selectedRow.accountCode}\n` +
-      `*Full Name:* ${selectedRow.accountName}\n` +
-      `*Owner:* ${selectedRow.customerName || selectedRow.companyOwner || "-"}\n` +
-      `*Branch:* ${selectedRow.branchName} (${selectedRow.branchCode})\n` +
-      `*Country:* ${selectedRow.countryName}\n` +
-      `*Status:* ${selectedRow.status.toUpperCase()}\n` +
-      `*Balance:* ${fmtNumber(selectedRow.currentBalance)} ${selectedRow.currency}\n\n` +
-      `*Link:* ${typeof window !== "undefined" ? window.location.href : ""}`
+      profileCertificateShareMessage(lang, {
+        accountCode: selectedRow.accountCode,
+        accountName: selectedRow.accountName,
+        owner: selectedRow.customerName || selectedRow.companyOwner || "-",
+        branchName: selectedRow.branchName,
+        branchCode: selectedRow.branchCode,
+        countryName: selectedRow.countryName,
+        status: selectedRow.status.toUpperCase(),
+        balance: fmtNumber(selectedRow.currentBalance),
+        currency: selectedRow.currency,
+        link: typeof window !== "undefined" ? window.location.href : "",
+      })
     );
     if (typeof window !== "undefined") window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
   }
