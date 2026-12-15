@@ -15,7 +15,7 @@ import {
   totalsByCurrency,
   type CenterDomain
 } from "@/lib/reports/center-totals";
-import { assertDomainAllowed, defaultDomain, loadCenterFilterOptions, loadCenterRows, localizeCenterRows } from "@/lib/reports/center-register";
+import { CENTER_TEXT_PARAMS, type CenterTextParam, assertDomainAllowed, defaultDomain, loadCenterFilterOptions, loadCenterRows, localizeCenterRows } from "@/lib/reports/center-register";
 import { assertCenterRead, reportScopeLevel, sessionReportDomains } from "@/lib/reports/report-access";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +28,8 @@ export const dynamic = "force-dynamic";
  * saved record; a value the record does not carry is empty - there are no placeholder names, rates or amounts in this report.
  * (The path is kept for old clients; the previous implementation shipped sample figures and fabricated supplier names.)
  */
+const textParams = Object.fromEntries(CENTER_TEXT_PARAMS.map((k) => [k, z.string().trim().max(80).optional()])) as Record<CenterTextParam, z.ZodOptional<z.ZodString>>;
+
 const querySchema = z.object({
   domain: z.enum(["business", "shipping"]).optional(),
   search: z.string().trim().max(120).optional(),
@@ -39,6 +41,12 @@ const querySchema = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   status: z.string().trim().max(40).optional(),
   currency: z.string().trim().max(8).optional(),
+  paymentMode: z.string().trim().max(40).optional(),
+  amountMin: z.coerce.number().finite().optional(),
+  amountMax: z.coerce.number().finite().optional(),
+  ...textParams,
+  // the complete filtered register for Print / Excel, not just the visible page
+  all: z.enum(["1", "0"]).default("0"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(5).max(200).default(25),
   options: z.enum(["1", "0"]).default("1")
@@ -63,6 +71,11 @@ export async function GET(request: NextRequest) {
       to: blankToUndefined(sp.get("to")),
       status: blankToUndefined(sp.get("status")),
       currency: blankToUndefined(sp.get("currency")),
+      paymentMode: blankToUndefined(sp.get("paymentMode")),
+      amountMin: blankToUndefined(sp.get("amountMin")),
+      amountMax: blankToUndefined(sp.get("amountMax")),
+      ...Object.fromEntries(CENTER_TEXT_PARAMS.map((k) => [k, sp.get(k)?.trim() || undefined])),
+      all: sp.get("all") ?? undefined,
       page: sp.get("page") ?? undefined,
       pageSize: sp.get("pageSize") ?? undefined,
       options: sp.get("options") ?? undefined
@@ -75,9 +88,14 @@ export async function GET(request: NextRequest) {
       return apiOk({ rows: [], total: 0, totals: [], grand: [], countsByType: {}, truncated: false });
     }
 
-    const { rows, truncated, statuses, currencies } = await loadCenterRows(session, { domain, search: q.search, type: q.type, countryId: q.countryId, branchId: q.branchId, userId: q.userId, from: q.from, to: q.to, status: q.status, currency: q.currency });
+    const text = Object.fromEntries(CENTER_TEXT_PARAMS.map((k) => [k, q[k]]));
+    const { rows, truncated, statuses, currencies, paymentModes } = await loadCenterRows(session, {
+      domain, search: q.search, type: q.type, countryId: q.countryId, branchId: q.branchId, userId: q.userId, from: q.from, to: q.to,
+      status: q.status, currency: q.currency, paymentMode: q.paymentMode, amountMin: q.amountMin, amountMax: q.amountMax, ...text
+    });
     const total = rows.length;
     const start = (q.page - 1) * q.pageSize;
+    const shown = q.all === "1" ? rows : rows.slice(start, start + q.pageSize);
 
     const [options, assigned] = await Promise.all([
       q.options === "1" ? loadCenterFilterOptions(session, domain) : Promise.resolve(null),
@@ -93,7 +111,7 @@ export async function GET(request: NextRequest) {
     return apiOk({
       domain,
       // country / branch names are shown in the viewer's language (the saved originals with ?raw=1); numbers, references and party names stay as saved
-      rows: raw ? rows.slice(start, start + q.pageSize) : await localizeCenterRows(rows.slice(start, start + q.pageSize), lang),
+      rows: raw ? shown : await localizeCenterRows(shown, lang),
       total,
       page: q.page,
       pageSize: q.pageSize,
@@ -104,6 +122,7 @@ export async function GET(request: NextRequest) {
       truncated,
       statuses,
       currencies,
+      paymentModes,
       types: centerTypesOf(domain),
       options,
       viewer: {

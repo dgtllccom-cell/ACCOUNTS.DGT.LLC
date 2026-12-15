@@ -1,5 +1,6 @@
 "use client";
 
+import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Globe,
@@ -251,14 +252,14 @@ export function SuperAdminReportView({
   };
 
   const handlePrint = () => {
-    window.print();
+    if (!printDomFragmentViaModal("super-admin-report-shell", t(lang, "rc.report.global", "Super Admin Full Report"), { lang, orientation: "landscape" })) window.print();
     setActionsOpen(false);
   };
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen w-full bg-[#f4f7fb] dark:bg-slate-950 font-sans text-slate-850 dark:text-slate-100 flex flex-col">
       {/* Top Main Content Container */}
-      <div className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
+      <div id="super-admin-report-shell" className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
 
         {/* 1. Hero Banner */}
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#071329] via-[#0c1f42] to-[#08152e] border border-blue-900/40 shadow-xl text-white p-6 sm:p-8">

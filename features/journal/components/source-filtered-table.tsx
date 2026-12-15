@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useState } from "react";
 import { RemainingBookingTable } from "./remaining-booking-table";
 import { remainingBookingRow } from "@/lib/journal/remaining-booking-table";
@@ -1747,7 +1748,7 @@ export function SourceFilteredTable({
                         <td className="py-3 px-2 text-center text-slate-500">{localizeUom(lang, unit)}</td>
                         <td className="py-3 px-2 text-right font-mono">{grossKg == null ? "—" : fmtQty(grossKg)}</td>
                         <td className="py-3 px-2 text-right font-mono">{netKg == null ? "—" : fmtQty(netKg)}</td>
-                        <td className="py-3 px-2 text-center font-bold text-indigo-600">{ccy}</td>
+                        <td className="py-3 px-2 text-center font-bold text-indigo-600"><CurrencyName code={ccy} /></td>
                         <td className="py-3 px-2.5 text-right font-mono font-black">{fmt(total)}</td>
                         <td className="py-3 px-2 text-right font-mono font-bold text-emerald-600">{fmt(paid)}</td>
                         <td className="py-3 px-2 text-right font-mono font-bold text-rose-600">{fmt(bal)}</td>
@@ -1832,7 +1833,7 @@ export function SourceFilteredTable({
                         <td className="py-2.5 px-3 bg-slate-50/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 align-top">
                           <LoadingReceivingCell row={r} loadingRecords={loadingRecords} lang={lang} />
                         </td>
-                        <td className="py-3 px-2 text-center font-bold text-indigo-600">{ccy}</td>
+                        <td className="py-3 px-2 text-center font-bold text-indigo-600"><CurrencyName code={ccy} /></td>
                         <td className="py-3 px-2 text-center font-mono">{exRate}</td>
                         <td className="py-3 px-2.5 text-right font-mono font-black">{fmt(total)}</td>
                         <td className="py-3 px-2 text-right font-mono font-bold text-emerald-600">{fmt(paid)}</td>
@@ -1899,9 +1900,9 @@ export function SourceFilteredTable({
                         <td className="py-2.5 px-3 bg-slate-50/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 align-top">
                           <LoadingReceivingCell row={r} loadingRecords={loadingRecords} lang={lang} />
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-black">{fmt(total)} {ccy}</td>
-                        <td className="py-3 px-2.5 text-right font-mono font-bold text-emerald-600">{fmt(paid)} {ccy}</td>
-                        <td className="py-3 px-2.5 text-right font-mono font-bold text-rose-600">{fmt(bal)} {ccy}</td>
+                        <td className="py-3 px-3 text-right font-mono font-black">{fmt(total)} <CurrencyName code={ccy} /></td>
+                        <td className="py-3 px-2.5 text-right font-mono font-bold text-emerald-600">{fmt(paid)} <CurrencyName code={ccy} /></td>
+                        <td className="py-3 px-2.5 text-right font-mono font-bold text-rose-600">{fmt(bal)} <CurrencyName code={ccy} /></td>
                         <td className="py-3 px-3 text-center">
                           <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
                         </td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyText } from "@/components/i18n/currency-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, RefreshCw, Route, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -139,7 +140,7 @@ export function RouteBorderInsuranceReportView({ lang }: { lang?: string }) {
                   <td className="px-3 py-2">{r.customs_point_text ?? "—"}</td>
                   <td className="px-3 py-2">{r.clearance_type ? clearanceLabel(r.clearance_type) : "—"}</td>
                   <td className="px-3 py-2">{customsLabel(r.customs_status)}</td>
-                  <td className="px-3 py-2 tabular-nums" dir="ltr">{r.duty_amount != null ? `${r.duty_currency ?? ""} ${Number(r.duty_amount).toLocaleString()}` : "—"}</td>
+                  <td className="px-3 py-2 tabular-nums" dir="ltr"><CurrencyText text={r.duty_amount != null ? `${r.duty_currency ?? ""} ${Number(r.duty_amount).toLocaleString()}` : "—"} /></td>
                   <td className="px-3 py-2">
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${INSURANCE_TONE[r.insurance_status] ?? INSURANCE_TONE.not_required}`}>
                       {r.insurance_status === "missing" ? <ShieldAlert className="h-3 w-3" /> : r.insurance_status === "covered" ? <ShieldCheck className="h-3 w-3" /> : null}

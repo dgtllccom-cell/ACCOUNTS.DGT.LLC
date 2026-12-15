@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import type { ReactNode } from "react";
 import { BookOpen, Coins, FileText, Layers, MapPin, Pencil, Phone, CreditCard, Plus, RotateCcw, Save, Search, Target, User, X } from "lucide-react";
 import { TransferDetailsSection, type BankItem } from "./transfer-details-section";
@@ -174,7 +175,7 @@ export function LinkedSalesRoznamchaForm(p: Props) {
               <strong className="font-mono text-xl text-sky-700 dark:text-sky-300" dir="ltr">{posting}</strong>
             </div>
             {foreign && p.postingAmount !== null && <div className="font-mono text-xs text-slate-600 dark:text-slate-300 sm:col-span-3" dir="ltr">
-              {p.amount} {p.receiptInputCurrency} {foreign.operator === "*" ? "×" : "÷"} {foreign.rate} = {posting}
+              {p.amount} <CurrencyName code={p.receiptInputCurrency} /> {foreign.operator === "*" ? "×" : "÷"} {foreign.rate} = {posting}
             </div>}
             {p.advanceLimit !== null && <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 sm:col-span-3">
               {h("Advance Amount Due")}: <bdi>{financial(p.advanceLimit, p.currency)}</bdi>

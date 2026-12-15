@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -1180,7 +1181,7 @@ export function RoznamchaTypeReportView({
                           <span title={line?.description || row.narration || ""}>{line?.description || row.narration || "-"}</span>
                         </ReportTd>
                         <ReportTd className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 text-[11px]">
-                          {line?.currency ?? row.countries?.currency_code ?? "-"}
+                          <CurrencyName code={line?.currency ?? row.countries?.currency_code ?? "-"} />
                         </ReportTd>
                         <ReportTd className="text-end font-mono font-bold text-emerald-600 text-[11px]">{credit ? fmtNumber(credit) : "-"}</ReportTd>
                         <ReportTd className="text-end font-mono font-bold text-rose-600 text-[11px]">{debit ? fmtNumber(debit) : "-"}</ReportTd>

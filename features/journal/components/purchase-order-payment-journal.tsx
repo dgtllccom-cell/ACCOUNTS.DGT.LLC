@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { billDividesByRate, billToLocalFactor } from "@/lib/purchases/bill-fx";
 import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
@@ -1317,7 +1318,7 @@ function NestedPaymentHistory({
 
           {/* Currency Bridge Pill */}
           <span className="hidden items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-200 sm:inline-flex whitespace-nowrap">
-            {purchaseCurrency} ➔ {calcs.finalCurr} @ {statementRate.toFixed(4)}
+            <CurrencyName code={purchaseCurrency} /> ➔ {calcs.finalCurr} @ {statementRate.toFixed(4)}
           </span>
         </div>
 
@@ -1534,9 +1535,9 @@ function NestedPaymentHistory({
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 dark:border-slate-800">{translateHeader(currentLanguage, "General Serial / Date")}</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 dark:border-slate-800">{translateHeader(currentLanguage, "Reference / User")}</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 dark:border-slate-800">{translateHeader(currentLanguage, "Debit & Credit Ledger Account")}</Th>
-                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Target ({purchaseCurrency})</Th>
-                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Paid ({purchaseCurrency})</Th>
-                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Balance ({purchaseCurrency})</Th>
+                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Target (<CurrencyName code={purchaseCurrency} />)</Th>
+                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Paid (<CurrencyName code={purchaseCurrency} />)</Th>
+                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Balance (<CurrencyName code={purchaseCurrency} />)</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 text-center dark:border-slate-800">{translateHeader(currentLanguage, "Exchange Rate")}</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Target ({calcs.finalCurr})</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Paid ({calcs.finalCurr})</Th>
@@ -1988,7 +1989,7 @@ function DashboardSummaryHeaderBody({
               })}
               {/* Grand Totals */}
               <tr className="bg-blue-50/40 dark:bg-blue-950/20 font-black text-slate-900 dark:text-slate-100 border-t-2 border-slate-200 dark:border-slate-700 text-[11px]">
-                <td colSpan={2} className={cn("px-2.5 py-3 uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400", dir === "rtl" ? "text-left" : "text-right")}>{t("total_summary", lang)} ({summary.localCurrency})</td>
+                <td colSpan={2} className={cn("px-2.5 py-3 uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400", dir === "rtl" ? "text-left" : "text-right")}>{t("total_summary", lang)} (<CurrencyName code={summary.localCurrency} />)</td>
                 <td className={cn("px-2.5 py-3 font-sans tabular-nums text-slate-900 dark:text-slate-100", dir === "rtl" ? "text-left" : "text-right")}>{grandTotals.finalTotal.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
               </tr>
             </tbody>
@@ -2089,15 +2090,15 @@ function DashboardSummaryHeaderBody({
     const body = (
       <div className="flex flex-col gap-4 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
         <div className="flex justify-between items-center">
-          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-emerald-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.55" y="0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div> Total Amount ({summary.localCurrency}):</span>
+          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-emerald-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.55" y="0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div> Total Amount (<CurrencyName code={summary.localCurrency} />):</span>
           <span className="font-black text-slate-800 dark:text-slate-200 font-mono">{summary.totalPurchaseLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
         </div>
         <div className="flex justify-between items-center mt-4">
-          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-emerald-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></div> Invoice / Advance ({summary.localCurrency}):</span>
+          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-emerald-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></div> Invoice / Advance (<CurrencyName code={summary.localCurrency} />):</span>
           <span className="font-black text-slate-800 dark:text-slate-200 font-mono">{summary.advancePaidLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
         </div>
         <div className="flex justify-between items-center pt-2 mt-auto border-t border-dashed border-slate-100 dark:border-slate-800">
-          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-rose-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></div> Not Transferred ({summary.localCurrency}):</span>
+          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-rose-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></div> Not Transferred (<CurrencyName code={summary.localCurrency} />):</span>
           <span className="font-black text-rose-600 dark:text-rose-400 font-mono">{summary.remainingBalanceLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
         </div>
         <div className="flex justify-between items-center">
@@ -2115,7 +2116,7 @@ function DashboardSummaryHeaderBody({
           <div className="bg-emerald-600 p-1 rounded-full text-white">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
           </div>
-          <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-455 bg-emerald-50 dark:bg-emerald-900/10">3. FINAL OFFICE CURRENCY SUMMARY ({summary.localCurrency})</h4>
+          <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-455 bg-emerald-50 dark:bg-emerald-900/10">3. FINAL OFFICE CURRENCY SUMMARY (<CurrencyName code={summary.localCurrency} />)</h4>
         </div>
         <div className="p-4 flex-1">
           {body}
@@ -2137,7 +2138,7 @@ function DashboardSummaryHeaderBody({
         </div>
         <div className="flex justify-between items-center">
           <span>{t("info_final_currency", lang)}</span>
-          <span className="font-bold text-slate-800 dark:text-slate-200">{summary.localCurrency}</span>
+          <span className="font-bold text-slate-800 dark:text-slate-200"><CurrencyName code={summary.localCurrency} /></span>
         </div>
         <div className="flex justify-between items-center">
           <span>{t("info_exchange_rate_type", lang)}</span>
@@ -2199,7 +2200,7 @@ function DashboardSummaryHeaderBody({
               <span className="font-extrabold text-slate-850 dark:text-slate-200 font-sans tabular-nums">{summary.totalAllFC.totalPurchase.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span>{t("total_purchase_lc", lang)} ({summary.localCurrency}):</span>
+              <span>{t("total_purchase_lc", lang)} (<CurrencyName code={summary.localCurrency} />):</span>
               <span className="font-extrabold text-slate-850 dark:text-slate-200 font-sans tabular-nums">{summary.totalPurchaseLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
@@ -2221,7 +2222,7 @@ function DashboardSummaryHeaderBody({
               <span className="font-extrabold text-slate-850 dark:text-slate-200 font-sans tabular-nums">{summary.totalAllFC.advancePaid.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span>{t("total_purchase_lc", lang).replace("Purchase", "Advance")} ({summary.localCurrency}):</span>
+              <span>{t("total_purchase_lc", lang).replace("Purchase", "Advance")} (<CurrencyName code={summary.localCurrency} />):</span>
               <span className="font-extrabold text-slate-850 dark:text-slate-200 font-sans tabular-nums">{summary.advancePaidLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
@@ -2243,7 +2244,7 @@ function DashboardSummaryHeaderBody({
               <span className="font-extrabold text-emerald-600 dark:text-emerald-455 font-sans tabular-nums">{summary.totalAllFC.advancePaid.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span>{t("paid_advance", lang)} ({summary.localCurrency}):</span>
+              <span>{t("paid_advance", lang)} (<CurrencyName code={summary.localCurrency} />):</span>
               <span className="font-extrabold text-emerald-600 dark:text-emerald-455 font-sans tabular-nums">{summary.advancePaidLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
@@ -2265,7 +2266,7 @@ function DashboardSummaryHeaderBody({
               <span className="font-extrabold text-rose-600 dark:text-rose-400 font-sans tabular-nums">{summary.totalAllFC.remainingBalance.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span>{t("remaining_advance", lang)} ({summary.localCurrency}):</span>
+              <span>{t("remaining_advance", lang)} (<CurrencyName code={summary.localCurrency} />):</span>
               <span className="font-extrabold text-rose-600 dark:text-rose-400 font-sans tabular-nums">{summary.remainingBalanceLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
@@ -2542,7 +2543,7 @@ function DashboardSummaryHeaderBody({
                 <DollarSign className="h-4 w-4" />
               </div>
               <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                {th("GLOBAL FINANCIAL SUMMARY")} ({summary.localCurrency || "AED"})
+                {th("GLOBAL FINANCIAL SUMMARY")} (<CurrencyName code={summary.localCurrency || "AED"} />)
               </h4>
             </div>
 
@@ -2718,7 +2719,7 @@ function DashboardSummaryHeaderBody({
                     <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-900/40 transition">
                       <td className="py-1 px-1.5 font-bold font-mono">{b.branchCode}</td>
                       <td className="py-1 px-1.5 font-bold">{b.countryCode}</td>
-                      <td className="py-1 px-1.5 font-mono">{b.finalCurrency}</td>
+                      <td className="py-1 px-1.5 font-mono"><CurrencyName code={b.finalCurrency} /></td>
                       <td className="py-1 px-1.5 text-center font-mono">{b.totalEntries}</td>
                       <td className="py-1 px-1.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
                         {b.finalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -2744,7 +2745,7 @@ function DashboardSummaryHeaderBody({
           </div>
 
           <div className="mt-2 pt-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-            {th("Note: Final amounts are converted into branch final currency")} ({summary.localCurrency || "AED"}).
+            {th("Note: Final amounts are converted into branch final currency")} (<CurrencyName code={summary.localCurrency || "AED"} />).
           </div>
         </div>
       </div>
@@ -2766,7 +2767,7 @@ function DashboardSummaryHeaderBody({
                 <div className="p-3 space-y-2 text-xs">
                   <div className="flex justify-between">
                     <span className="text-slate-500">{th("Currency")}</span>
-                    <span className="font-bold">{r.currency}</span>
+                    <span className="font-bold"><CurrencyName code={r.currency} /></span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">{th("Total Purchase")}</span>
@@ -6081,9 +6082,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                             <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-700">
                               <span>Loaded Quantity: <b>{Number(entry.quantity || 0).toLocaleString()}</b></span>
                               <span>Net KG: <b>{entry.netWeightKg == null ? "—" : Number(entry.netWeightKg).toLocaleString()}</b></span>
-                              <span>Loaded Value: <b>{Number(entry.value || 0).toLocaleString()} {displayCcy}</b></span>
-                              <span>Allocated Advance: <b>{Number(entry.advanceAllocated || 0).toLocaleString()} {displayCcy}</b></span>
-                              <span className="col-span-2 text-rose-700">Remaining Payable: <b>{Number(entry.outstanding || 0).toLocaleString()} {displayCcy}</b></span>
+                              <span>Loaded Value: <b>{Number(entry.value || 0).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
+                              <span>Allocated Advance: <b>{Number(entry.advanceAllocated || 0).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
+                              <span className="col-span-2 text-rose-700">Remaining Payable: <b>{Number(entry.outstanding || 0).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
                             </div>
                           </button>
                         );
@@ -6196,7 +6197,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                           <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "TOTAL")}</Th>
                           <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "PRICE")}</Th>
                           <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "AMOUNT")}</Th>
-                          <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "FINAL")} (${baseCurrency})`}</Th>
+                          <Th className="px-3 py-2 text-right"><CurrencyText text={`${translateHeader(currentLanguage, "FINAL")} (${baseCurrency})`} /></Th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
@@ -6223,7 +6224,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               <td className="px-3 py-2 text-right font-mono">{itemNet.toLocaleString()}</td>
                               <td className="px-3 py-2 text-center font-mono">{itemPrice} {g.priceType || "P/TON"}</td>
                               <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">{itemAmount.toLocaleString()} {poCurrencyHeader}</td>
-                              <td className="px-3 py-2 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">{itemFinalAED.toLocaleString(undefined, { maximumFractionDigits: 2 })} {baseCurrency}</td>
+                              <td className="px-3 py-2 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">{itemFinalAED.toLocaleString(undefined, { maximumFractionDigits: 2 })} <CurrencyName code={baseCurrency} /></td>
                             </tr>
                           );
                         })}
@@ -6257,7 +6258,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Supplier A/c (CR)")}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Roznamcha Serial")}</Th>
                               <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Credit Amount")} (${poCurrencyHeader})`}</Th>
-                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Credit Amount")} (${baseCurrency})`}</Th>
+                              <Th className="px-3 py-2 text-right"><CurrencyText text={`${translateHeader(currentLanguage, "Credit Amount")} (${baseCurrency})`} /></Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Transfer Serial")}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Status")}</Th>
                             </tr>
@@ -6284,7 +6285,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                                 {poCurrencyHeader} {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                               </td>
                               <td className="px-3 py-2 text-right font-mono font-black text-slate-900 dark:text-white">
-                                {baseCurrency} {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                <CurrencyName code={baseCurrency} /> {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                               </td>
                               <td className="px-3 py-2 text-center font-mono font-bold text-slate-600 dark:text-slate-400">
                                 {selected.super_admin_serial_number || _sel.super_admin_serial_number || `TRF-${String(selected.purchase_order_no || "").replace(/[^0-9]/g, "").slice(-4)}`}
@@ -6320,11 +6321,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Payment Date")}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Payment Serial")}</Th>
                               <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Amount Paid")} (${poCurrencyHeader})`}</Th>
-                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Amount Paid")} (${baseCurrency})`}</Th>
+                              <Th className="px-3 py-2 text-right"><CurrencyText text={`${translateHeader(currentLanguage, "Amount Paid")} (${baseCurrency})`} /></Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Payment Account")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "DR / CR")}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Roznamcha Serial")}</Th>
-                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Remaining Balance")} (${baseCurrency})`}</Th>
+                              <Th className="px-3 py-2 text-right"><CurrencyText text={`${translateHeader(currentLanguage, "Remaining Balance")} (${baseCurrency})`} /></Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Action")}</Th>
                             </tr>
                           </thead>
@@ -6932,7 +6933,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                           <FieldBlock label={`${t("final_local_amount", currentLanguage)} (${baseCurrency})`} required>
                             <div className="relative">
                               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">
-                                {baseCurrency}
+                                <CurrencyName code={baseCurrency} />
                               </span>
                               <Input
                                 className="h-8 pl-12 text-right text-xs font-black font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100"

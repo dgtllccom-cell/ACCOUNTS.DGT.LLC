@@ -1,5 +1,6 @@
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { printStore } from "@/lib/store/print-store";
+import type { PrintTemplateStyle } from "@/lib/reports/print-template-style";
 import {
   escapeHtml,
   formatDate,
@@ -237,13 +238,13 @@ export function downloadGenericErpReportHtml(input: Parameters<typeof buildGener
   URL.revokeObjectURL(url);
 }
 
-export function openGenericErpReport(input: Parameters<typeof buildGenericErpReportHtml>[0]) {
+export function openGenericErpReport(input: Parameters<typeof buildGenericErpReportHtml>[0] & { templateKey?: string; defaultTemplate?: PrintTemplateStyle }) {
   if (typeof window === "undefined") return;
 
   const { html, title } = buildGenericErpReportHtml(input);
 
   try {
-    printStore.openPrint(html, title);
+    printStore.openPrint(html, title, { lang: input.lang, templateKey: input.templateKey, defaultTemplate: input.defaultTemplate });
     return;
   } catch (e) {
     console.warn("Could not open in printStore, falling back to window.open", e);

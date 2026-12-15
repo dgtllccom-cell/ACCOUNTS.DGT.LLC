@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { pl } from "@/lib/reports/print-label";
 import React, { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -385,13 +386,13 @@ export function SettlementDashboardView() {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right font-medium">
-                        {txn.local_currency} {Number(txn.local_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        <CurrencyName code={txn.local_currency} /> {Number(txn.local_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="py-3 px-4 text-right font-medium text-slate-600 dark:text-slate-300">
                         ${Number(txn.original_usd_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-white">
-                        {txn.local_currency} {Number(txn.remaining_local).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        <CurrencyName code={txn.local_currency} /> {Number(txn.remaining_local).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${statusColors[txn.settlement_status] || "bg-slate-100 text-slate-700"}`}>

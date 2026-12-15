@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -106,7 +107,7 @@ function SectionCard({
   );
 }
 
-function InfoRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function InfoRow({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="flex justify-between border-b border-slate-100 py-1.5 last:border-b-0 text-xs">
       <span className="font-semibold text-slate-500 min-w-[140px]">{label}</span>
@@ -546,8 +547,8 @@ function getCurrencySymbol(c: string) {
                     <td className="px-3 py-2.5 text-right font-semibold">{g.qtyName || "Units"}</td>
                     <td className="px-3 py-2.5 text-right font-mono">{money(g.grossWeight)}</td>
                     <td className="px-3 py-2.5 text-right font-mono">{money(g.netWeight)}</td>
-                    <td className="px-3 py-2.5 text-right font-mono">{money(g.coursePrice || g.rate, 3)} {currency}</td>
-                    <td className="px-3 py-2.5 text-right font-mono font-black text-slate-900">{money(g.totalAmount)} {currency}</td>
+                    <td className="px-3 py-2.5 text-right font-mono">{money(g.coursePrice || g.rate, 3)} <CurrencyName code={currency} /></td>
+                    <td className="px-3 py-2.5 text-right font-mono font-black text-slate-900">{money(g.totalAmount)} <CurrencyName code={currency} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -555,7 +556,7 @@ function getCurrencySymbol(c: string) {
                 <tr className="bg-slate-50 font-black text-[11px]">
                   <td colSpan={7} className="px-3 py-2.5 text-right text-slate-600 uppercase tracking-wider">{t(lang, "report.builder_grand_total", "Grand Total")}</td>
                   <td className="px-3 py-2.5 text-right text-[#0f2942] font-black text-sm font-mono">
-                    {money(totalSalesAmountUsd)} {currency}
+                    {money(totalSalesAmountUsd)} <CurrencyName code={currency} />
                   </td>
                 </tr>
               </tfoot>
@@ -592,10 +593,10 @@ function getCurrencySymbol(c: string) {
             <SectionCard lang={lang} icon={<CreditCard className="h-4 w-4" />} title={t(lang, "pter.sec_payment_info", "Payment Information")} badge={bookingPostingState.label}>
               <div className="grid sm:grid-cols-2 gap-x-8">
                 <div>
-                  <InfoRow label={t(lang, "pb_register.total_purchase_amount", "Total Purchase Amount")} value={`${money(totalSalesAmountUsd)} ${currencySymbol} / ${money(totalSalesAmountPkr)} ${localCurrencySymbol}`} mono />
+                  <InfoRow label={t(lang, "pb_register.total_purchase_amount", "Total Purchase Amount")} value={<CurrencyText text={`${money(totalSalesAmountUsd)} ${currencySymbol} / ${money(totalSalesAmountPkr)} ${localCurrencySymbol}`} />} mono />
                   <InfoRow label={t(lang, "sales.ster_advance_percentage", "Advance Percentage")} value={`${form.advancePercent || 0}%`} mono />
-                  <InfoRow label={t(lang, "sed.f_advance_paid", "Advance Paid")} value={`${money(displayAdvanceUsd)} ${currencySymbol} / ${money(displayAdvancePkr)} ${localCurrencySymbol}`} mono />
-                  <InfoRow label={t(lang, "purchase.pmw_remaining_balance", "Remaining Balance")} value={`${money(displayRemainingUsd)} ${currencySymbol} / ${money(displayRemainingPkr)} ${localCurrencySymbol}`} mono />
+                  <InfoRow label={t(lang, "sed.f_advance_paid", "Advance Paid")} value={<CurrencyText text={`${money(displayAdvanceUsd)} ${currencySymbol} / ${money(displayAdvancePkr)} ${localCurrencySymbol}`} />} mono />
+                  <InfoRow label={t(lang, "purchase.pmw_remaining_balance", "Remaining Balance")} value={<CurrencyText text={`${money(displayRemainingUsd)} ${currencySymbol} / ${money(displayRemainingPkr)} ${localCurrencySymbol}`} />} mono />
                 </div>
                 <div>
                   <InfoRow label={t(lang, "hr.p_payment_status", "Payment Status")} value={statusLabel(bookingPostingState.label === "BLACK" ? "completed" : d.payment_status || d.status || "-", lang)} />
@@ -632,7 +633,7 @@ function getCurrencySymbol(c: string) {
               <InfoRow label={tr("Business Roznamcha Reference")} value={recordedProof?.journalNo || "—"} mono />
               <InfoRow label={tr("Business Ledger Reference")} value={recordedProof?.voucherNo || "—"} mono />
               <InfoRow label={tr("Final Transfer Amount")} value={displayMoney(recordedSettlement?.finalAmount, recordedSettlement?.finalCurrency)} mono />
-              <InfoRow label={tr("Exchange Rate")} value={recordedSettlement?.rate == null ? "—" : `${recordedSettlement.originalCurrency || "—"} ${recordedSettlement.operator === "/" ? "÷" : "×"} ${recordedSettlement.rate}`} mono />
+              <InfoRow label={tr("Exchange Rate")} value={<CurrencyText text={recordedSettlement?.rate == null ? "—" : `${recordedSettlement.originalCurrency || "—"} ${recordedSettlement.operator === "/" ? "÷" : "×"} ${recordedSettlement.rate}`} />} mono />
               <InfoRow label={tr("Advance Payment Received")} value={displayMoney(recordedSettlement?.advance, recordedSettlement?.finalCurrency)} mono />
               <InfoRow label={tr("Total Payment Received")} value={displayMoney(recordedSettlement?.received, recordedSettlement?.finalCurrency)} mono />
               <InfoRow label={tr("Remaining Receivable Balance")} value={displayMoney(recordedSettlement?.remaining, recordedSettlement?.finalCurrency)} mono />

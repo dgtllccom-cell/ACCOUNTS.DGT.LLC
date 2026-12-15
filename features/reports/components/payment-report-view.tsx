@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Wallet,
@@ -37,6 +38,9 @@ import {
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { ColumnCustomizerButton } from "./column-customizer-button";
+import { currencyLabel } from "@/lib/i18n/currency-label";
+import { ReportPagination } from "./report-pagination";
+import { EMPTY_REPORT_PARAMS, ReportParamFields, type ReportParams } from "./report-param-fields";
 import { useReportColumnPrefs } from "@/features/reports/hooks/use-report-column-prefs";
 import { openPaymentVoucherPrintReport } from "@/lib/reports/open-payment-voucher-print";
 
@@ -74,6 +78,9 @@ type PaymentPayload = {
   page: number;
   pageSize: number;
   summary: Record<string, number>;
+  byCurrency?: Record<string, Array<{ currency: string; amount: number }>>;
+  currencies?: string[];
+  kinds?: string[];
   entriesSummary: Record<string, number>;
   geo: Record<string, number>;
 };
@@ -87,6 +94,9 @@ const EMPTY_FILTERS: ReportFilterState = {
   branchId: "",
   status: "",
 };
+
+type MoreParams = ReportParams & { q: string; flow: string; kind: string };
+const EMPTY_MORE: MoreParams = { ...EMPTY_REPORT_PARAMS, q: "", flow: "", kind: "" };
 
 function money(n: number) {
   return (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -105,20 +115,37 @@ export function PaymentReportView({
   const [selectedReport, setSelectedReport] = useState("payment-report");
   const [filters, setFilters] = useState<ReportFilterState>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<ReportFilterState>(EMPTY_FILTERS);
+  const [more, setMore] = useState<MoreParams>(EMPTY_MORE);
+  const [appliedMore, setAppliedMore] = useState<MoreParams>(EMPTY_MORE);
   const [data, setData] = useState<PaymentPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [selectedModalRow, setSelectedModalRow] = useState<PaymentRow | null>(null);
+
+  const buildQuery = useCallback(() => {
+    const qs = new URLSearchParams();
+    const put = (key: string, value: string) => { if (value.trim()) qs.set(key, value.trim()); };
+    put("fromDate", applied.dateFrom);
+    put("toDate", applied.dateTo);
+    put("countryId", applied.countryId);
+    put("cityBranchId", applied.branchId);
+    put("status", applied.status);
+    put("q", appliedMore.q);
+    put("flow", appliedMore.flow);
+    put("kind", appliedMore.kind);
+    put("currency", appliedMore.currency);
+    put("amountMin", appliedMore.amountMin);
+    put("amountMax", appliedMore.amountMax);
+    return qs;
+  }, [applied, appliedMore]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const qs = new URLSearchParams({ page: String(page), pageSize: "25" });
-      if (applied.dateFrom) qs.set("fromDate", applied.dateFrom);
-      if (applied.dateTo) qs.set("toDate", applied.dateTo);
-      if (applied.countryId) qs.set("countryId", applied.countryId);
-      if (applied.branchId) qs.set("cityBranchId", applied.branchId);
-      if (applied.status) qs.set("status", applied.status);
+      const qs = buildQuery();
+      qs.set("page", String(page));
+      qs.set("pageSize", String(pageSize));
       const res = await apiGet<PaymentPayload>(`/api/erp/reports/payments?${qs.toString()}`);
       setData(res);
     } catch {
@@ -126,13 +153,18 @@ export function PaymentReportView({
     } finally {
       setLoading(false);
     }
-  }, [applied, page]);
+  }, [buildQuery, page, pageSize]);
 
   useEffect(() => { void load(); }, [load]);
 
   const sum = data?.summary ?? {};
   const ent = data?.entriesSummary ?? {};
   const geo = data?.geo ?? {};
+  /** one figure per currency, e.g. "1,000.00 USD · 500.00 AED" in the viewer's language */
+  const perCurrency = (key: string) => {
+    const list = data?.byCurrency?.[key] ?? [];
+    return list.length ? list.map((x) => `${money(x.amount)} ${currencyLabel(x.currency, s.lang)}`).join(" · ") : money(0);
+  };
 
   const cards: [ReportCard, ReportCard, ReportCard] = useMemo(() => [
     {
@@ -143,13 +175,13 @@ export function PaymentReportView({
       accent: "emerald",
       rows: [
         { label: s.t("f_total_records", "Total Payment Records"), value: sum.totalRecords ?? 0, mono: true },
-        { label: s.t("f_total_debit", "Total Debit (Paid Out)"), value: money(sum.totalDebit ?? 0), tone: "negative", mono: true },
-        { label: s.t("f_total_credit", "Total Credit (Received)"), value: money(sum.totalCredit ?? 0), tone: "positive", mono: true },
-        { label: s.t("f_paid", "Paid Amount"), value: money(sum.paidAmount ?? 0), mono: true },
-        { label: s.t("f_received", "Received Amount"), value: money(sum.receivedAmount ?? 0), mono: true },
-        { label: s.t("f_pending", "Pending Amount"), value: money(sum.pendingAmount ?? 0), tone: "muted", mono: true },
+        { label: s.t("f_total_debit", "Total Debit (Paid Out)"), value: perCurrency("totalDebit"), tone: "negative", mono: true },
+        { label: s.t("f_total_credit", "Total Credit (Received)"), value: perCurrency("totalCredit"), tone: "positive", mono: true },
+        { label: s.t("f_paid", "Paid Amount"), value: perCurrency("paidAmount"), mono: true },
+        { label: s.t("f_received", "Received Amount"), value: perCurrency("receivedAmount"), mono: true },
+        { label: s.t("f_pending", "Pending Amount"), value: perCurrency("pendingAmount"), tone: "muted", mono: true },
       ],
-      footer: { label: s.t("f_remaining", "Remaining Balance"), value: money(sum.remainingBalance ?? 0), tone: "strong" },
+      footer: { label: s.t("f_remaining", "Remaining Balance"), value: perCurrency("remainingBalance"), tone: "strong" },
     },
     {
       key: "entries",
@@ -180,9 +212,10 @@ export function PaymentReportView({
         { label: s.t("g_users", "Users"), value: geo.users ?? 0, mono: true },
         { label: s.t("g_parties", "Parties"), value: geo.parties ?? 0, mono: true },
       ],
-      footer: { label: s.t("g_scoped_total", "Scoped Payment Total"), value: money(geo.scopedPaymentTotal ?? 0), tone: "strong" },
+      footer: { label: s.t("g_scoped_total", "Scoped Payment Total"), value: perCurrency("scopedPaymentTotal"), tone: "strong" },
     },
-  ], [s, sum, ent, geo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [s, data]);
 
   const statusLabel = (st: string) => {
     const map: Record<string, string> = {
@@ -378,7 +411,7 @@ export function PaymentReportView({
         const row = r as unknown as PaymentRow;
         return (
           <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300 whitespace-nowrap">
-            {row.currency}
+            <CurrencyName code={row.currency} />
           </span>
         );
       },
@@ -497,20 +530,36 @@ export function PaymentReportView({
     );
   };
 
-  const exportRows = () => (data?.rows ?? []).map((r) => ({
+  const exportRows = (source: PaymentRow[]) => source.map((r) => ({
       ...r,
       moduleLabel: flowLabel(r.flow),
       kindLabel: kindLabel(r.paymentKind),
       statusLabel: statusLabel(r.status),
     }));
 
-  const buildPrintInput = () => {
+  /** Print and Excel take every filtered payment, not just the 25 on the screen. */
+  const allRows = async () => {
+    const qs = buildQuery();
+    qs.set("all", "1");
+    return (await apiGet<PaymentPayload>(`/api/erp/reports/payments?${qs.toString()}`)).rows;
+  };
+  const print = async () => {
+    try { openUniversalReport(buildPrintInput(await allRows())); } catch { window.alert(s.t("load_failed", "Failed to load")); }
+  };
+
+  const buildPrintInput = (source: PaymentRow[]) => {
     const pdfCols = printColumns();
     const appliedFilters = [
       applied.dateFrom || applied.dateTo ? { label: s.tGlobal("urs.f_date_range", "Date Range"), value: `${applied.dateFrom || "…"} → ${applied.dateTo || "…"}` } : null,
       applied.countryId ? { label: s.tGlobal("urs.f_country", "Country"), value: countries.find((c) => c.id === applied.countryId)?.name ?? applied.countryId } : null,
       applied.branchId ? { label: s.tGlobal("urs.f_branch", "Branch"), value: branches.find((b) => b.id === applied.branchId)?.name ?? applied.branchId } : null,
       applied.status ? { label: s.tGlobal("urs.f_status", "Status"), value: statusLabel(applied.status) } : null,
+      appliedMore.q ? { label: s.tGlobal("rc.f.search", "Search"), value: appliedMore.q } : null,
+      appliedMore.flow ? { label: s.t("col_module", "Category"), value: flowLabel(appliedMore.flow) } : null,
+      appliedMore.kind ? { label: s.t("col_kind", "Payment Nature"), value: kindLabel(appliedMore.kind) } : null,
+      appliedMore.currency ? { label: s.t("col_currency", "Currency"), value: currencyLabel(appliedMore.currency, s.lang) } : null,
+      appliedMore.amountMin ? { label: s.tGlobal("rc.f.amount_min", "Amount from"), value: appliedMore.amountMin } : null,
+      appliedMore.amountMax ? { label: s.tGlobal("rc.f.amount_max", "Amount to"), value: appliedMore.amountMax } : null,
     ].filter(Boolean) as Array<{ label: string; value: string }>;
 
     return {
@@ -534,9 +583,10 @@ export function PaymentReportView({
       table: {
         title: s.t("table_title", "Payment Entries"),
         columns: pdfCols,
-        rows: exportRows(),
-        totals: pdfCols.some((column) => column.key === "amount")
-          ? { amount: (data?.rows ?? []).reduce((a, r) => a + (Number(r.amount) || 0), 0) }
+        rows: exportRows(source),
+        // a total only when every row is in one currency
+        totals: pdfCols.some((column) => column.key === "amount") && new Set(source.map((r) => r.currency)).size === 1
+          ? { amount: source.reduce((a, r) => a + (Number(r.amount) || 0), 0) }
           : undefined,
       },
       labels: {
@@ -554,7 +604,9 @@ export function PaymentReportView({
     };
   };
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
+    let source: PaymentRow[];
+    try { source = await allRows(); } catch { window.alert(s.t("load_failed", "Failed to load")); return; }
     const columns = printColumns();
     const quote = (value: unknown) => {
       const text = String(value ?? "");
@@ -562,8 +614,8 @@ export function PaymentReportView({
       return '"' + safe.replace(/"/g, '""') + '"';
     };
     const header = columns.map((column) => quote(column.label)).join(",");
-    const lines = exportRows().map((row) => columns.map(({ key }) =>
-      quote(row[key as keyof typeof row])
+    const lines = exportRows(source).map((row) => columns.map(({ key }) =>
+      quote(key === "currency" ? currencyLabel(row.currency, s.lang) : row[key as keyof typeof row])
     ).join(","));
     const blob = new Blob(["\ufeff" + [header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
@@ -607,8 +659,25 @@ export function PaymentReportView({
         onSelectReport={setSelectedReport}
         filters={filters}
         onFiltersChange={setFilters}
-        onApplyFilters={() => { setPage(1); setApplied(filters); }}
+        onApplyFilters={() => { setPage(1); setApplied(filters); setAppliedMore(more); }}
         filterOptions={filterOptions}
+        onResetFilters={() => setMore(EMPTY_MORE)}
+        moreFilters={
+          <div className="space-y-2">
+            <input type="search" dir="auto" value={more.q} onChange={(e) => setMore({ ...more, q: e.target.value })} aria-label={s.tGlobal("rc.f.search", "Search")} placeholder={s.tGlobal("rc.f.search", "Search")} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900" />
+            <div className="grid grid-cols-2 gap-2">
+              <select aria-label={s.t("col_module", "Category")} value={more.flow} onChange={(e) => setMore({ ...more, flow: e.target.value })} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">
+                <option value="">{s.t("col_module", "Category")}</option>
+                {["supplier_payment", "customer_receipt"].map((f) => <option key={f} value={f}>{flowLabel(f)}</option>)}
+              </select>
+              <select aria-label={s.t("col_kind", "Payment Nature")} value={more.kind} onChange={(e) => setMore({ ...more, kind: e.target.value })} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900">
+                <option value="">{s.t("col_kind", "Payment Nature")}</option>
+                {[...new Set([...(data?.kinds ?? []), more.kind].filter(Boolean))].map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
+              </select>
+            </div>
+            <ReportParamFields lang={s.lang} showDates={false} value={more} onChange={(next) => setMore({ ...more, ...next })} currencies={data?.currencies ?? []} />
+          </div>
+        }
         showFilters={{ stateId: false, cityId: false }}
         branchUser={{
           country: context.country, state: context.state, city: context.city,
@@ -628,10 +697,11 @@ export function PaymentReportView({
         }}
         loading={loading}
         onRefresh={() => void load()}
-        onExportPdf={() => openUniversalReport(buildPrintInput())}
-        onPreviewPdf={() => openUniversalReport(buildPrintInput())}
-        onPrint={() => openUniversalReport(buildPrintInput())}
-        onExportCsv={exportCsv}
+        onExportPdf={() => void print()}
+        onPreviewPdf={() => void print()}
+        onPrint={() => void print()}
+        onExportCsv={() => void exportCsv()}
+        belowTable={data && data.total > 10 ? <ReportPagination page={page} pageSize={pageSize} onPageSizeChange={(size) => { setPage(1); setPageSize(size); }} totalCount={data.total} onPageChange={setPage} /> : null}
       />
 
       {/* ── Rich Payment Details Modal ── */}
@@ -676,7 +746,7 @@ export function PaymentReportView({
                     {s.t("lbl_voucher_amount", "Voucher Amount")}
                   </div>
                   <div className="font-mono text-2xl font-black text-emerald-400 sm:text-3xl">
-                    {money(m.amount)} <span className="text-sm text-slate-200">{m.currency}</span>
+                    {money(m.amount)} <span className="text-sm text-slate-200"><CurrencyName code={m.currency} /></span>
                   </div>
                   {m.exchangeRate && m.exchangeRate !== 1 ? (
                     <div className="text-[11px] font-medium text-slate-400">

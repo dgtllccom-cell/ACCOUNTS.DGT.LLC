@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { localizeGoods, localizeName } from "@/lib/i18n/transliteration";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -801,7 +802,7 @@ export function UnifiedDetailedLedgerView() {
               <span>{tr("Customer / Account Details")}</span>
             </h5>
             <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-              {header?.ledgerCurrency || "—"}
+              <CurrencyName code={header?.ledgerCurrency || "—"} />
             </span>
           </div>
           <div className="text-xs">
@@ -873,7 +874,7 @@ export function UnifiedDetailedLedgerView() {
             <div className={`font-mono font-black text-2xl leading-tight ${
               calculatedTotals.running < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-slate-100"
             }`}>
-              <bdi dir="ltr">{header?.ledgerCurrency || ""} {fmt(calculatedTotals.running)}</bdi>
+              <bdi dir="ltr"><CurrencyName code={header?.ledgerCurrency || ""} /> {fmt(calculatedTotals.running)}</bdi>
             </div>
             {/* 3-col totals */}
             <div className="mt-2.5 grid grid-cols-3 gap-2">
@@ -922,7 +923,7 @@ export function UnifiedDetailedLedgerView() {
             </h3>
             {header && (
               <span className="text-xs text-slate-400 font-medium hidden md:inline">
-                ({header.ledgerCode} • {header.ledgerCurrency})
+                ({header.ledgerCode} • <CurrencyName code={header.ledgerCurrency} />)
               </span>
             )}
           </div>

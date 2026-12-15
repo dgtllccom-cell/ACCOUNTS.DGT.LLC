@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { pl } from "@/lib/reports/print-label";
 import { openLoadingRecordsPrintReport } from "@/lib/reports/open-loading-records-print-report";
@@ -1130,7 +1131,7 @@ function AccountsPopover({
           </div>
           <div className="flex items-center justify-between font-mono text-[10px] text-slate-600 dark:text-slate-400">
             <span>{purchaseAccCode}</span>
-            <span className="font-bold text-blue-700 dark:text-blue-300" dir="ltr">{currency} {formatMoney(totalAmtFc)}</span>
+            <span className="font-bold text-blue-700 dark:text-blue-300" dir="ltr"><CurrencyName code={currency} /> {formatMoney(totalAmtFc)}</span>
           </div>
         </div>
 
@@ -1148,7 +1149,7 @@ function AccountsPopover({
           </div>
           <div className="flex items-center justify-between font-mono text-[10px] text-slate-600 dark:text-slate-400">
             <span>{salesAccCode}</span>
-            <span className="font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">{currency} {formatMoney(totalAmtFc)}</span>
+            <span className="font-bold text-emerald-700 dark:text-emerald-300" dir="ltr"><CurrencyName code={currency} /> {formatMoney(totalAmtFc)}</span>
           </div>
         </div>
 
@@ -2794,7 +2795,7 @@ export function PurchaseBookingJournalReportView({
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             <div className="flex justify-between">
               <span>{t(activeLang, "pb_register.currency", "Currency")}</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100">{apiSummary?.quickInfo?.currency ?? "—"}</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100"><CurrencyName code={apiSummary?.quickInfo?.currency ?? "—"} /></span>
             </div>
             <div className="flex justify-between">
               <span>{t(activeLang, "pb_register.exchange_rate_avg", "Exchange Rate (Avg.)")}</span>
@@ -3229,13 +3230,13 @@ export function PurchaseBookingJournalReportView({
 
                     {/* 10. RATE / PRICE */}
                     <Td right className={cn("font-mono text-[11px]", rowTextColor)}>
-                      <span className="font-bold">{report.currency || "USD"} {formatMoney(report.purchaseRate || 0)}</span>
+                      <span className="font-bold"><CurrencyName code={report.currency || "USD"} /> {formatMoney(report.purchaseRate || 0)}</span>
                     </Td>
 
                     {/* 11. TOTAL / FINAL AMOUNT */}
                     <Td right className={cn("font-mono text-[11px]", rowTextColor)}>
                       <div className="flex flex-col items-end">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">{report.currency || "USD"} {formatMoney(totalAmtFc)}</span>
+                        <span className="font-semibold text-slate-600 dark:text-slate-400"><CurrencyName code={report.currency || "USD"} /> {formatMoney(totalAmtFc)}</span>
                         <span className="font-black text-emerald-600 dark:text-emerald-400">{finalCur} {formatMoney(totalAmtLc)}</span>
                       </div>
                     </Td>
@@ -3752,7 +3753,7 @@ export function PurchaseBookingJournalReportView({
                           <Th className="p-1 border-r border-slate-200 text-right w-[8%]">GROSS WT</Th>
                           <Th className="p-1 border-r border-slate-200 text-right w-[8%]">NET WT</Th>
                           <Th className="p-1 border-r border-slate-200 text-right w-[8%]">RATE / KG</Th>
-                          <Th className="p-1 border-r border-slate-200 text-right w-[10%]">AMOUNT ({purchaseCurrency})</Th>
+                          <Th className="p-1 border-r border-slate-200 text-right w-[10%]">AMOUNT (<CurrencyName code={purchaseCurrency} />)</Th>
                           <Th className="p-1 border-r border-slate-200 text-right w-[6%]">EX. RATE</Th>
                           <Th className="p-1 text-right w-[10%]">FINAL AMOUNT</Th>
                         </tr>
@@ -3858,9 +3859,9 @@ export function PurchaseBookingJournalReportView({
                         <tbody>
                           <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Payment Condition:")}</td><td className="px-2 py-1 text-slate-800 font-bold">{paymentConditionText}</td></tr>
                           <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Advance Percent / Due:")}</td><td className="px-2 py-1 text-slate-800">{advancePercent}% / <span className="font-bold text-blue-700">{advanceDueDateText}</span></td></tr>
-                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Advance Amount:")}</td><td className="px-2 py-1 font-bold text-emerald-600 font-mono">{purchaseCurrencySymbol}{advanceAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} {purchaseCurrency !== displayCurrency && `/ ${displayCurrencySymbol}${advanceAmountFinal.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}</td></tr>
+                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Advance Amount:")}</td><td className="px-2 py-1 font-bold text-emerald-600 font-mono">{purchaseCurrencySymbol}{advanceAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} <CurrencyText text={purchaseCurrency !== displayCurrency && `/ ${displayCurrencySymbol}${advanceAmountFinal.toLocaleString(undefined, { minimumFractionDigits: 2 })}`} /></td></tr>
                           <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Remaining Balance / Due:")}</td><td className="px-2 py-1 text-slate-800">{remainingPercent}% / <span className="font-bold text-rose-600">{finalPaymentDueDateText}</span></td></tr>
-                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Remaining Amount:")}</td><td className="px-2 py-1 text-slate-800 font-mono">{purchaseCurrencySymbol}{remainingAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} {purchaseCurrency !== displayCurrency && `/ ${displayCurrencySymbol}${remainingAmountFinal.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}</td></tr>
+                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Remaining Amount:")}</td><td className="px-2 py-1 text-slate-800 font-mono">{purchaseCurrencySymbol}{remainingAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} <CurrencyText text={purchaseCurrency !== displayCurrency && `/ ${displayCurrencySymbol}${remainingAmountFinal.toLocaleString(undefined, { minimumFractionDigits: 2 })}`} /></td></tr>
                           <tr>
                             <td className="px-2 py-1 text-slate-400">{trUi("Payment Status:")}</td>
                             <td className="px-2 py-1">
@@ -3895,11 +3896,11 @@ export function PurchaseBookingJournalReportView({
                           <tr className="border-b border-slate-100">
                             <td className="px-2 py-1 text-slate-400">{trUi("Debit Amount:")}</td>
                             <td className="px-2 py-1 text-slate-800 font-mono font-bold text-emerald-600">
-                              {totalUSDVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} {purchaseCurrency} 
+                              {totalUSDVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} <CurrencyName code={purchaseCurrency} /> 
                               <span className="text-slate-400 font-medium px-1.5">@</span> 
                               <span className="text-blue-600">{exRate}</span> 
                               <span className="text-slate-400 font-medium px-1.5">=</span> 
-                              {totalPKRVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} {displayCurrency}
+                              {totalPKRVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} <CurrencyName code={displayCurrency} />
                             </td>
                           </tr>
                           <tr className="border-b border-slate-100">
@@ -3914,11 +3915,11 @@ export function PurchaseBookingJournalReportView({
                           <tr className="border-b border-slate-100">
                             <td className="px-2 py-1 text-slate-400">{trUi("Credit Amount:")}</td>
                             <td className="px-2 py-1 text-slate-800 font-mono font-bold text-emerald-600">
-                              {totalUSDVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} {purchaseCurrency} 
+                              {totalUSDVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} <CurrencyName code={purchaseCurrency} /> 
                               <span className="text-slate-400 font-medium px-1.5">@</span> 
                               <span className="text-blue-600">{exRate}</span> 
                               <span className="text-slate-400 font-medium px-1.5">=</span> 
-                              {totalPKRVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} {displayCurrency}
+                              {totalPKRVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} <CurrencyName code={displayCurrency} />
                             </td>
                           </tr>
                           <tr className="border-b border-slate-100">

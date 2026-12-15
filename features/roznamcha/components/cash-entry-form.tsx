@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { ReportViewModal } from "@/features/reports/components/report-view-modal";
 import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { cashDirectionRate } from "@/lib/currency/exact-daily-rate";
@@ -4661,7 +4662,7 @@ export function CashEntryForm({
                   </div>
                   {!isLocalCurrency && (
                     <span className="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                      {normalizedCurrency} → {targetAccountCurrency.toUpperCase()}
+                      <CurrencyName code={normalizedCurrency} /> → {targetAccountCurrency.toUpperCase()}
                       {exchangeRateSource === "approved" ? " · Daily Board" : " · Manual"}
                     </span>
                   )}
@@ -4743,7 +4744,7 @@ export function CashEntryForm({
 
                     {!isLocalCurrency && (
                       <div className="rounded-md bg-slate-50 px-2 py-1 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-900 dark:text-slate-300" dir="ltr">
-                        {fmtAmount(Number(String(calcAmount || "0").replace(/,/g, "")) || 0)} {normalizedCurrency} {calcOp === "mul" ? "×" : "÷"} {exchangeRate || "—"} = {calcFinal !== null ? fmtAmount(calcFinal) : "—"} {targetAccountCurrency.toUpperCase()}
+                        {fmtAmount(Number(String(calcAmount || "0").replace(/,/g, "")) || 0)} <CurrencyName code={normalizedCurrency} /> {calcOp === "mul" ? "×" : "÷"} {exchangeRate || "—"} = {calcFinal !== null ? fmtAmount(calcFinal) : "—"} {targetAccountCurrency.toUpperCase()}
                         <span className="ml-1 text-slate-400">· {paymentMode === "CREDIT" ? "CR" : "DR"} {targetAccountCurrency.toUpperCase()} {calcFinal !== null ? fmtAmount(calcFinal) : "0.00"}</span>
                       </div>
                     )}
@@ -4888,25 +4889,25 @@ export function CashEntryForm({
                   <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-slate-500 font-medium">{tr("bankroz.opening_balance", "Opening Balance")}</span>
                     <span className="font-mono font-bold text-slate-800 dark:text-slate-200" dir="ltr">
-                      {branchCurrency || "AED"} {fmtAmount(accountSnapshot.oldBalance)}
+                      <CurrencyName code={branchCurrency || "AED"} /> {fmtAmount(accountSnapshot.oldBalance)}
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-slate-500 font-medium">{tr("bankroz.total_debit", "Total Debit")}</span>
                     <span className="font-mono font-bold text-slate-800 dark:text-slate-200" dir="ltr">
-                      {branchCurrency || "AED"} {fmtAmount(accountSnapshot.totalDebit)}
+                      <CurrencyName code={branchCurrency || "AED"} /> {fmtAmount(accountSnapshot.totalDebit)}
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-slate-500 font-medium">{tr("bankroz.total_credit", "Total Credit")}</span>
                     <span className="font-mono font-bold text-slate-800 dark:text-slate-200" dir="ltr">
-                      {branchCurrency || "AED"} {fmtAmount(accountSnapshot.totalCredit)}
+                      <CurrencyName code={branchCurrency || "AED"} /> {fmtAmount(accountSnapshot.totalCredit)}
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-1">
                     <span className="text-slate-900 dark:text-white font-extrabold">{tr("roz.current_balance", "Current Balance")}</span>
                     <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm" dir="ltr">
-                      {branchCurrency || "AED"} {fmtAmount(accountSnapshot.currentBalance)}
+                      <CurrencyName code={branchCurrency || "AED"} /> {fmtAmount(accountSnapshot.currentBalance)}
                     </span>
                   </div>
                 </div>
@@ -5145,7 +5146,7 @@ export function CashEntryForm({
                             </span>
                           </td>
                           <td className="py-2 px-2 font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            {pos.currencyCode}
+                            <CurrencyName code={pos.currencyCode} />
                           </td>
                           <td className="py-2 px-2 text-right font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
                             {fmtAmount(pos.totalCredit)}
@@ -5332,7 +5333,7 @@ export function CashEntryForm({
                         <div className="min-w-0 flex flex-col">
                           <div className="flex items-center gap-1.5">
                             <span className="font-extrabold text-slate-900 dark:text-white">
-                              {item.currencyCode}
+                              <CurrencyName code={item.currencyCode} />
                             </span>
                             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[110px]" title={item.countryName}>
                               {item.countryName}
@@ -5397,10 +5398,10 @@ export function CashEntryForm({
           {/* Country Position (own currency) */}
           <div className="xl:col-span-1 flex flex-col rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
             <div className="flex items-center gap-3 mb-3.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400">{branchCurrency}</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400"><CurrencyName code={branchCurrency} /></span>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.country_position", "Country Position")}{selectedCountry?.name ? ` – ${selectedCountry.name}` : ""}</h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.all_branches_in_country", "All branches in your country")} · {branchCurrency}</p>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.all_branches_in_country", "All branches in your country")} · <CurrencyName code={branchCurrency} /></p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2.5 flex-1 items-stretch">
@@ -5408,19 +5409,19 @@ export function CashEntryForm({
                 <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100/80 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-400"><ArrowUp className="h-3.5 w-3.5 stroke-[2.5]" /></span>
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("cj.totalCredit", "Total Credit")}</span>
                 <span className="mt-1 font-mono text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit)}</span>
-                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400"><CurrencyName code={branchCurrency} /></span>
               </div>
               <div className="flex flex-col items-center justify-center rounded-xl border border-rose-100 bg-rose-50/60 px-2 py-3.5 text-center dark:border-rose-900/50 dark:bg-rose-950/25">
                 <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-100/80 text-rose-600 dark:bg-rose-900/60 dark:text-rose-400"><ArrowDown className="h-3.5 w-3.5 stroke-[2.5]" /></span>
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("cj.totalDebit", "Total Debit")}</span>
                 <span className="mt-1 font-mono text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalDebit)}</span>
-                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400"><CurrencyName code={branchCurrency} /></span>
               </div>
               <div className="flex flex-col items-center justify-center rounded-xl border border-blue-100 bg-blue-50/60 px-2 py-3.5 text-center dark:border-blue-900/50 dark:bg-blue-950/25">
                 <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-400"><Equal className="h-3.5 w-3.5 stroke-[2.5]" /></span>
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("lgr.balance", "Balance")}</span>
                 <span className="mt-1 font-mono text-sm sm:text-base font-black text-blue-600 dark:text-blue-400 tracking-tight" dir="ltr">{fmtAmount(recentEntriesSummary.totalCredit - recentEntriesSummary.totalDebit)}</span>
-                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">{branchCurrency}</span>
+                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400"><CurrencyName code={branchCurrency} /></span>
               </div>
             </div>
           </div>
@@ -5430,7 +5431,7 @@ export function CashEntryForm({
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100/90 text-purple-600 shrink-0 dark:bg-purple-950 dark:text-purple-400"><Globe2 className="h-5 w-5" /></span>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.branch_wise_position", "Branch-Wise Position")}</h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.credit_debit_balance_per_branch", "Credit / Debit / Balance per branch")} · {branchCurrency}</p>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.credit_debit_balance_per_branch", "Credit / Debit / Balance per branch")} · <CurrencyName code={branchCurrency} /></p>
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -5483,10 +5484,10 @@ export function CashEntryForm({
           {/* Branch Position */}
           <div className="flex flex-col rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
             <div className="flex items-center gap-3 mb-3.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400">{branchCurrency}</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400"><CurrencyName code={branchCurrency} /></span>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.branch_position", "Branch Position – Today")}</h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{entryDate} · {branchCurrency}</p>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{entryDate} · <CurrencyName code={branchCurrency} /></p>
               </div>
             </div>
             <div className="flex flex-col gap-2.5 flex-1">
@@ -5520,7 +5521,7 @@ export function CashEntryForm({
               {((selectedCityBranch as any)?.city_name) ? (
                 <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.city", "City")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end"><bdi dir="auto">{(selectedCityBranch as any).city_name}</bdi></span></div>
               ) : null}
-              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_currency", "Branch Currency")}</span><span className="font-bold text-slate-700 dark:text-slate-300">{branchCurrency}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_currency", "Branch Currency")}</span><span className="font-bold text-slate-700 dark:text-slate-300"><CurrencyName code={branchCurrency} /></span></div>
               {((selectedCityBranch as any)?.address) ? (
                 <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800"><span className="text-slate-400 font-medium shrink-0">{t(lang, "roz2.address", "Address")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] truncate">{(selectedCityBranch as any).address}</span></div>
               ) : null}
@@ -5616,7 +5617,7 @@ export function CashEntryForm({
               <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400">{t(lang, "hr.f_currency", "Currency")}</span>
               <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-850 dark:text-slate-150 text-xs">
                 <CircleDollarSign className="h-3 w-3 text-slate-400" />
-                {selectedCounterLedger.ledgerCurrency || "-"}
+                <CurrencyName code={selectedCounterLedger.ledgerCurrency || "-"} />
                 {selectedCounterLedger.ledgerCurrency && CURRENCY_FULL_NAMES[selectedCounterLedger.ledgerCurrency] && (
                   <span className="font-medium text-slate-400">— {CURRENCY_FULL_NAMES[selectedCounterLedger.ledgerCurrency]}</span>
                 )}
@@ -5976,7 +5977,7 @@ export function CashEntryForm({
                                     <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5">
                                       <span>🏢 {acc.owningBranchName} ({acc.owningBranchCode})</span>
                                       {acc.cityName && <span>• {acc.cityName}</span>}
-                                      {acc.currency && <span className="font-mono font-bold">• {acc.currency}</span>}
+                                      {acc.currency && <span className="font-mono font-bold">• <CurrencyName code={acc.currency} /></span>}
                                     </div>
                                   </div>
                                   <span className="shrink-0 text-[9px] font-black uppercase px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200">
@@ -6326,7 +6327,7 @@ export function CashEntryForm({
                             {tr("cj.mStep5", "Transaction Conversion (Local Calculation)")}
                           </h4>
                           <p className="text-[10px] text-slate-400 font-medium">
-                            {tr("cj.mStep5Sub", "Enter amount and conversion rate")} (1 {currency || "—"} = {exchangeRate || "—"})
+                            {tr("cj.mStep5Sub", "Enter amount and conversion rate")} (1 <CurrencyName code={currency || "—"} /> = {exchangeRate || "—"})
                           </p>
                         </div>
                       </div>
@@ -6351,7 +6352,7 @@ export function CashEntryForm({
                           <>
                             <div className="sm:col-span-3 space-y-1">
                               <Label className="text-[10px] font-bold text-slate-500 uppercase">
-                                {tr("cj.mRate", "Transaction Rate")} ({branchCurrency || "—"}) <span className="text-red-500">*</span>
+                                {tr("cj.mRate", "Transaction Rate")} (<CurrencyName code={branchCurrency || "—"} />) <span className="text-red-500">*</span>
                               </Label>
                               <Input
                                 value={exchangeRate}
@@ -6379,7 +6380,7 @@ export function CashEntryForm({
                               {isLocalCurrency ? tr("cj.mFinalAmount", "Final Amount") : tr("cj.mConverted", "Converted Amount")}
                             </span>
                             <span className="font-mono font-black text-sm text-emerald-700 dark:text-emerald-300">
-                              {calcFinal !== null ? fmtAmount(calcFinal) : (finalPayment ? fmtAmount(Number(finalPayment)) : fmtAmount(0))} {branchCurrency || "AED"}
+                              {calcFinal !== null ? fmtAmount(calcFinal) : (finalPayment ? fmtAmount(Number(finalPayment)) : fmtAmount(0))} <CurrencyName code={branchCurrency || "AED"} />
                             </span>
                           </div>
                         </div>
@@ -6442,7 +6443,7 @@ export function CashEntryForm({
                         <div className="sm:col-span-5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                           <span className="text-[10px] font-bold text-slate-500 uppercase">{tr("cj.mFinalAmount", "Final Amount")}</span>
                           <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
-                            {branchCurrency || "AED"} {calcFinal !== null ? fmtAmount(calcFinal) : (finalPayment ? fmtAmount(Number(finalPayment)) : fmtAmount(0))}
+                            <CurrencyName code={branchCurrency || "AED"} /> {calcFinal !== null ? fmtAmount(calcFinal) : (finalPayment ? fmtAmount(Number(finalPayment)) : fmtAmount(0))}
                           </span>
                         </div>
                       </div>
@@ -6799,19 +6800,19 @@ export function CashEntryForm({
                           <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                             <span className="text-[9px] font-bold text-slate-400 uppercase block">{tr("cj.colCredit", "Credit")}</span>
                             <span className="text-xs font-black text-emerald-600 font-mono">
-                              {drilldownBranch?.currency} {fmtAmount(drilldownBranch?.totalCredit || 0)}
+                              <CurrencyName code={drilldownBranch?.currency} /> {fmtAmount(drilldownBranch?.totalCredit || 0)}
                             </span>
                           </div>
                           <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                             <span className="text-[9px] font-bold text-slate-400 uppercase block">{tr("cj.colDebit", "Debit")}</span>
                             <span className="text-xs font-black text-rose-600 font-mono">
-                              {drilldownBranch?.currency} {fmtAmount(drilldownBranch?.totalDebit || 0)}
+                              <CurrencyName code={drilldownBranch?.currency} /> {fmtAmount(drilldownBranch?.totalDebit || 0)}
                             </span>
                           </div>
                           <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                             <span className="text-[9px] font-bold text-slate-400 uppercase block">{tr("cj.colNetBalance", "Net Balance")}</span>
                             <span className="text-xs font-black text-slate-900 dark:text-white font-mono">
-                              {drilldownBranch?.currency} {fmtAmount(drilldownBranch?.balance || 0)} ({drilldownBranch?.balanceType || "—"})
+                              <CurrencyName code={drilldownBranch?.currency} /> {fmtAmount(drilldownBranch?.balance || 0)} ({drilldownBranch?.balanceType || "—"})
                             </span>
                           </div>
                           <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
