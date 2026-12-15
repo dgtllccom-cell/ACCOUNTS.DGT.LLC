@@ -85,8 +85,19 @@ export async function correctPostedLocalPurchase(tx: Tx, { session, purchaseId, 
   const purchaseLedger = await resolveLedger(tx, input.purchaseAccountNo);
   const creditLedger = await resolveLedger(tx, creditTerm);
   if (!purchaseLedger || !creditLedger) throw conflict("The selected account has no ledger. Set it up on Account Setup first.", "LP_LEDGER");
-  assertLedgerMatchesPurchase(purchaseLedger, before);
-  assertLedgerMatchesPurchase(creditLedger, before);
+  // a ledger from another country / branch is refused with a clear 409 (not a 500), so the screen can show why
+  for (const ledger of [purchaseLedger, creditLedger]) {
+    try { assertLedgerMatchesPurchase(ledger, before); } catch (e) {
+      throw conflict(e instanceof Error ? e.message : "The selected account belongs to another branch.", "LP_LEDGER_SCOPE");
+    }
+  }
+  const inactive = await tx`
+    select ea.account_number, ea.code, ea.status from public.enterprise_accounts ea
+    where ea.id = any(${[purchaseLedger.enterprise_account_id, creditLedger.enterprise_account_id].filter(Boolean)}::uuid[])
+      and ea.status is distinct from 'active'`;
+  if (inactive.length) {
+    throw conflict(`The account ${inactive[0].account_number || inactive[0].code || ""} is not active (${inactive[0].status}). Activate it first.`, "LP_ACCOUNT_INACTIVE");
+  }
   if (purchaseLedger.id === creditLedger.id) throw conflict("Purchase and Sales accounts must be different.", "LP_LEDGER");
 
   const [paid] = await tx`

@@ -126,6 +126,7 @@ export async function GET(request: NextRequest) {
       try {
         rows = await sql`
           select lp.*,
+            (select count(*)::int from public.audit_logs al where al.entity_table = 'local_purchases' and al.entity_id = lp.id and al.action = 'local_purchase.correct_posted') as correction_count,
                  c.name as country_name,
                  c.iso3 as country_code,
                  cb.name as branch_name,
@@ -221,6 +222,7 @@ export async function GET(request: NextRequest) {
         console.warn("[GET /api/erp/purchases/local-purchase] lateral query fallback:", pgErr);
         rows = await sql`
           select lp.*,
+            (select count(*)::int from public.audit_logs al where al.entity_table = 'local_purchases' and al.entity_id = lp.id and al.action = 'local_purchase.correct_posted') as correction_count,
                  c.name as country_name,
                  c.iso3 as country_code,
                  cb.name as branch_name,
