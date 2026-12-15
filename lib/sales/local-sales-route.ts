@@ -19,7 +19,9 @@ export function isSavedLocalSale(formData: unknown): boolean {
 export function localSalesRedirect(opts: { source?: string | null; mode?: string | null; orderId?: string | null; orderIsLocal?: boolean }): string | null {
   const wantsLocal = String(opts.source || "").toLowerCase() === "local" || opts.orderIsLocal === true;
   if (!wantsLocal) return null;
-  if (opts.orderId) return `${LOCAL_SALES_PATH}?salesOrderId=${encodeURIComponent(opts.orderId)}`;
-  if (opts.mode === "new") return `${LOCAL_SALES_PATH}?mode=new`;
+  // returnTo: the page's Back / ✕ go back to the Local Sales register, not the dashboard
+  const back = `returnTo=${encodeURIComponent(LOCAL_SALES_PATH)}`;
+  if (opts.orderId) return `${LOCAL_SALES_PATH}?salesOrderId=${encodeURIComponent(opts.orderId)}&${back}`;
+  if (opts.mode === "new") return `${LOCAL_SALES_PATH}?mode=new&${back}`;
   return LOCAL_SALES_PATH;
 }

@@ -311,8 +311,34 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       ? tt("ls.role_country", "Country Admin")
       : tt("ls.role_branch", "Branch Admin");
 
-  const customerAcc = useMemo(() => accounts.find((a) => a.id === customerAccId) || null, [accounts, customerAccId]);
-  const salesAcc = useMemo(() => accounts.find((a) => a.id === salesAccId) || null, [accounts, salesAccId]);
+  // Full party details for the cards and the bill: the account's address / contact and its linked company (name, TRN, address).
+  const [profiles, setProfiles] = useState<Record<string, Partial<AccountRow> & { companyTrn?: string; companyAddress?: string }>>({});
+  useEffect(() => {
+    const ids = [customerAccId, salesAccId].filter((x) => x && !profiles[x]);
+    if (!ids.length) return;
+    let active = true;
+    apiGet<any>(`/api/erp/accounting/account-profile?ids=${ids.map(encodeURIComponent).join(",")}&lang=${encodeURIComponent(lang)}`)
+      .then((res) => {
+        const list = (res?.profiles ?? res?.data?.profiles ?? []) as any[];
+        if (active && list.length) setProfiles((prev) => ({ ...prev, ...Object.fromEntries(list.map((p) => [p.id, p])) }));
+      })
+      .catch(() => { /* cards keep the account list values */ });
+    return () => { active = false; };
+  }, [customerAccId, salesAccId, profiles]);
+  const withProfile = useCallback((a: AccountRow | undefined | null): AccountRow | null => {
+    if (!a) return null;
+    const p = (a.id && profiles[a.id]) || {};
+    return {
+      ...a,
+      companyName: a.companyName || p.companyName || "",
+      trn: a.trn || p.companyTrn || "",
+      address: a.address || p.address || p.companyAddress || "",
+      mobile: a.mobile || p.mobile || "",
+      email: a.email || p.email || "",
+    };
+  }, [profiles]);
+  const customerAcc = useMemo(() => withProfile(accounts.find((a) => a.id === customerAccId)), [accounts, customerAccId, withProfile]);
+  const salesAcc = useMemo(() => withProfile(accounts.find((a) => a.id === salesAccId)), [accounts, salesAccId, withProfile]);
   const brokerAcc = useMemo(() => accounts.find((a) => a.id === brokerAccId) || null, [accounts, brokerAccId]);
 
   const branchCurrency = "AED"; // local branch currency; server scopes the real one per branch
@@ -545,6 +571,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const [savingDraft, setSavingDraft] = useState(false);
   const [postError, setPostError] = useState("");
   const [draftSavedNo, setDraftSavedNo] = useState("");
+  const [justSaved, setJustSaved] = useState(false);
   const [posted, setPosted] = useState<PostedResult | null>(null);
   const [savedOrderId, setSavedOrderId] = useState<string | null>(null);
   const [invoiceRecord, setInvoiceRecord] = useState<Record<string, any> | null>(null);
@@ -624,16 +651,26 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
   async function saveDraft() {
     if (!customerAcc || !salesAcc || items.length === 0) { setPostError(tt("ls.err_incomplete", "Select customer, sales account and at least one item first.")); return; }
-    setSavingDraft(true); setPostError(""); setDraftSavedNo("");
+    setSavingDraft(true); setPostError(""); setJustSaved(false);
     try {
       if (savedOrderId) {
         // Editing an existing Local Sale: update it in place (same number), never create a second booking.
         await apiPatch<any>(`/api/erp/sales/orders/${encodeURIComponent(savedOrderId)}`, buildOrderPayload(false));
-        setDraftSavedNo((prev) => prev || tt("ls.saved", "Saved"));
+        setJustSaved(true);
       } else {
         const res = await apiPost<any>("/api/erp/sales/orders", buildOrderPayload(false));
-        setSavedOrderId(res?.salesOrderId || res?.data?.salesOrderId || null);
-        setDraftSavedNo(res?.salesOrderNo || res?.data?.salesOrderNo || tt("ls.saved", "Saved"));
+        const newId = res?.salesOrderId || res?.data?.salesOrderId || null;
+        setSavedOrderId(newId);
+        setDraftSavedNo(res?.salesOrderNo || res?.data?.salesOrderNo || "");
+        setJustSaved(true);
+        // the saved bill keeps its own address: a refresh / Back returns to this bill and then the register
+        if (newId && typeof window !== "undefined") {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("mode");
+          url.searchParams.set("salesOrderId", newId);
+          if (!url.searchParams.get("returnTo")) url.searchParams.set("returnTo", "/dashboard/sales/local-sales");
+          window.history.replaceState(window.history.state, "", url.toString());
+        }
       }
     } catch (e: any) {
       setPostError(e?.message || tt("ls.err_save", "Could not save the draft."));
@@ -677,6 +714,30 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
   const AUTO = tt("ls.auto_on_save", "Auto on save");
 
+  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setTopBarSlot(document.getElementById("erp-page-actions-slot")); }, []);
+  const headerActions = (
+    <div className="flex flex-wrap items-center gap-1.5" data-testid="ls-header-actions">
+      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
+      <Button variant="outline" size="sm" className="h-8 gap-1.5" data-testid="ls-save-top" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted) || editLocked}>
+        {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{tt("ls.save_draft", "Save draft")}
+      </Button>
+      <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" data-testid="ls-print-top" onClick={() => {
+        // open the print window inside the click (pop-up blockers allow it), then fill it once the A4 bill is on screen
+        const win = window.open("", "_blank", "width=900,height=1100");
+        if (step !== 4) setStep(4);
+        setTimeout(() => printA4(win), 120);
+      }}>
+        <Printer className="h-3.5 w-3.5" />{tt("ls.print_a4", "Print / PDF (A4)")}
+      </Button>
+      <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5"
+        onClick={openInvoiceTemplates} disabled={!savedOrderId || invoiceBusy} title={!savedOrderId ? tt("ls.save_first", "Save the bill first") : undefined}>
+        <FileText className="h-3.5 w-3.5" />{tt("invtpl.invoice_templates", "Invoice Templates")}
+      </Button>
+      {invoiceError && <span role="alert" className="text-xs text-rose-700">{tt("tdoc.preview_failed", "Could not build this document. Please try again.")}</span>}
+    </div>
+  );
+
   // Step 3 → keep the written texts in the shared Bill Report Details library (Settings).
   function keepReports() {
     void keepBillReportText("final", billReport);
@@ -687,10 +748,10 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
   // Step 4 → print the A4 bill exactly as previewed (same stylesheets, A4 page).
   const a4Ref = useRef<HTMLDivElement | null>(null);
-  function printA4() {
+  function printA4(opened?: Window | null) {
     const el = a4Ref.current;
-    if (!el) return;
-    const win = window.open("", "_blank", "width=900,height=1100");
+    if (!el) { opened?.close(); return; }
+    const win = opened || window.open("", "_blank", "width=900,height=1100");
     if (!win) { window.print(); return; }
     const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((n) => n.outerHTML).join("");
     win.document.write(`<!doctype html><html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${(posted?.salesOrderNo || draftSavedNo || "Local Sale").replace(/[<>&"]/g, "")}</title>${styles}<style>@page{size:A4;margin:8mm}html,body{background:#fff!important;margin:0}.ls-a4{box-shadow:none!important;margin:0 auto!important;width:100%!important;min-height:auto!important}</style></head><body>${el.outerHTML}</body></html>`);
@@ -718,10 +779,9 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-3 min-w-0">
-          <Button variant="outline" size="sm" className="h-8 gap-1.5"><ArrowLeft className="h-3.5 w-3.5" />{tt("ls.register", "Register")}</Button>
           <div className="min-w-0">
-            <h1 className="text-base font-black text-slate-900 dark:text-white truncate">{tt("ls.title", "Local Sales · Sales Booking Order")}</h1>
-            <p className="text-[11px] font-medium text-slate-400">{orderId && draftSavedNo ? <>{tt("ls.editing", "Editing")} <bdi className="font-mono font-bold text-blue-700">{draftSavedNo}</bdi></> : AUTO} · {branchName}</p>
+            <h1 className="text-base font-black text-slate-900 dark:text-white truncate">{tt("ls.title", "Local Sales · Sales Booking Order")}{draftSavedNo && <> · <bdi data-testid="ls-bill-no" className="font-mono text-blue-700">{draftSavedNo}</bdi></>}</h1>
+            <p className="text-[11px] font-medium text-slate-400">{draftSavedNo ? <>{tt("ls.editing", "Editing")} <bdi className="font-mono font-bold text-blue-700">{draftSavedNo}</bdi></> : AUTO} · {branchName}</p>
             {editError && <p role="alert" className="text-[11px] font-semibold text-rose-600">{editError}</p>}
             {editLocked && <p role="status" data-testid="ls-edit-locked" className="text-[11px] font-semibold text-amber-700">{tt("sreg.edit_locked", "Transferred bookings are locked")}</p>}
           </div>
@@ -729,17 +789,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
             ? <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{tt("ls.posted", "Posted")}</span>
             : <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-black uppercase text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">{tt("ls.draft", "Draft")}</span>}
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted) || editLocked}>
-            {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{tt("ls.save_draft", "Save draft")}
-          </Button>
-          <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5"
-            onClick={openInvoiceTemplates} disabled={!savedOrderId || invoiceBusy}>
-            <Printer className="h-3.5 w-3.5" />{tt("invtpl.invoice_templates", "Invoice Templates")}
-          </Button>
-          {invoiceError && <span role="alert" className="text-xs text-rose-700">{tt("tdoc.preview_failed", "Could not build this document. Please try again.")}</span>}
-        </div>
+        {/* Save / Print / Invoice Templates live in the page's top bar (Back … ✕); shown here only when there is no top bar */}
+        {topBarSlot ? createPortal(headerActions, topBarSlot) : headerActions}
       </div>
 
       {/* Stepper */}
@@ -1010,7 +1061,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
                 <KV k={tt("ls.items_qty", "Items · qty")} v={`${items.length} · ${fmt(totals.qty)}`} />
                 <KV k={tt("ls.grand_total", "Total")} v={`${branchCurrency} ${fmt(totals.grand)}`} />
               </div>
-              <Button type="button" variant="outline" onClick={printA4} className="w-full gap-1.5" data-testid="ls-print-a4">
+              <Button type="button" variant="outline" onClick={() => printA4()} className="w-full gap-1.5" data-testid="ls-print-a4">
                 <Printer className="h-4 w-4" />{tt("ls.print_a4", "Print / PDF (A4)")}
               </Button>
               <Button type="button" data-testid="ls-transfer" onClick={postTransfer} disabled={postDisabled} className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">
@@ -1021,7 +1072,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
                 <p className="text-[10px] text-amber-600">{tt("ls.post_disabled", "Posting is enabled once goods, accounts and the bill report are complete.")}</p>
               )}
               {postError && <p className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{postError}</p>}
-              {draftSavedNo && !posted && <p className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" />{tt("ls.draft_saved", "Draft saved")}: {draftSavedNo}</p>}
+              {justSaved && !posted && <p data-testid="ls-saved-msg" className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" />{tt("ls.draft_saved", "Draft saved")}: <bdi className="font-mono">{draftSavedNo || "—"}</bdi></p>}
               {posted && (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
                   <div className="flex items-center gap-1.5 font-black"><CheckCircle2 className="h-4 w-4" />{tt("ls.posted_title", "Posted — Dr customer / Cr sales")}</div>
@@ -1074,7 +1125,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Bill details */}
             <Card color="blue" title={tt("ls.bill_details", "Bill details")}>
-              <KV k={tt("ls.booking_no", "Booking no.")} v={posted?.salesOrderNo || AUTO} />
+              <KV k={tt("ls.booking_no", "Booking no.")} v={posted?.salesOrderNo || draftSavedNo || AUTO} />
               <KV k={tt("ls.booking_date", "Booking date")} v={bookingDate} />
               <KV k={tt("ls.delivery_date", "Delivery date")} v={deliveryDate} />
               <KV k={tt("ls.delivery_type", "Delivery type")} v={tt(`ls.dt_${deliveryType === "warehouse_transfer" ? "warehouse" : deliveryType}`, deliveryType)} />
@@ -1371,13 +1422,16 @@ const LocalSaleA4Bill = forwardRef<HTMLDivElement, A4Props>(function LocalSaleA4
   { tt, dir, currency, branchName, bookingNo, bookingDate, voucherNo, customer, seller, items, totals, rows, reports }, ref
 ) {
   const party = (title: string, acc: AccountRow | null, accent: string) => (
-    <div className="rounded-md border border-slate-300 p-2.5">
-      <div className={`mb-1 text-[10px] font-black uppercase tracking-wider ${accent}`}>{title}</div>
-      <div className="text-[12px] font-bold text-slate-900">{acc?.companyName || acc?.accountName || "—"}</div>
-      <div className="text-[10.5px] text-slate-600">{acc ? `${acc.accountCode} · ${acc.accountName}` : "—"}</div>
-      {acc?.trn && <div className="text-[10.5px] text-slate-600">{tt("ls.trn", "TRN / tax no.")}: {acc.trn}</div>}
-      {acc?.address && <div className="text-[10.5px] text-slate-600">{acc.address}</div>}
-      {(acc?.mobile || acc?.email) && <div className="text-[10.5px] text-slate-600">{[acc?.mobile, acc?.email].filter(Boolean).join(" · ")}</div>}
+    <div className="overflow-hidden rounded-md border border-slate-300">
+      <div className={`px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white ${accent}`}>{title}</div>
+      <div className="space-y-0.5 p-2.5">
+        <div className="text-[13px] font-black leading-tight text-slate-900">{acc?.companyName || acc?.accountName || "—"}</div>
+        {acc?.companyName && <div className="text-[11px] font-bold text-slate-700">{acc.accountName}</div>}
+        <div className="font-mono text-[10.5px] text-slate-600"><bdi>{acc?.accountCode || "—"}</bdi></div>
+        {acc?.trn && <div className="text-[10.5px] text-slate-600"><span className="font-semibold">{tt("ls.trn", "TRN / tax no.")}:</span> <bdi>{acc.trn}</bdi></div>}
+        {acc?.address && <div className="text-[10.5px] leading-snug text-slate-600">{acc.address}</div>}
+        {(acc?.mobile || acc?.email) && <div className="text-[10.5px] text-slate-600"><bdi>{[acc?.mobile, acc?.email].filter(Boolean).join(" · ")}</bdi></div>}
+      </div>
     </div>
   );
   const written = reports.filter(([, text]) => text && text.trim());
@@ -1400,8 +1454,8 @@ const LocalSaleA4Bill = forwardRef<HTMLDivElement, A4Props>(function LocalSaleA4
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-3">
-        {party(tt("ls.sales_account_cr", "Sales account (Cr)"), seller, "text-emerald-700")}
-        {party(tt("ls.customer_account_dr", "Customer account (Dr)"), customer, "text-violet-700")}
+        {party(tt("ls.sales_account_cr", "Sales account (Cr)"), seller, "bg-emerald-700")}
+        {party(tt("ls.customer_account_dr", "Customer account (Dr)"), customer, "bg-blue-900")}
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-x-4 gap-y-1 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-[10.5px]">
