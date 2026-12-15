@@ -72,8 +72,8 @@ export default function DgtMailManagementOverviewPage() {
     fetchStats();
   }, []);
 
-  const usedGB = stats ? (stats.overview.totalUsedBytes / (1024 * 1024 * 1024)).toFixed(2) : "0.24";
-  const quotaGB = stats ? (stats.overview.totalQuotaBytes / (1024 * 1024 * 1024)).toFixed(2) : "10.00";
+  const usedGB = stats ? (stats.overview.totalUsedBytes / (1024 * 1024 * 1024)).toFixed(2) : "0.00";
+  const quotaGB = stats ? (stats.overview.totalQuotaBytes / (1024 * 1024 * 1024)).toFixed(2) : "0.00";
   const storagePercent =
     stats && stats.overview.totalQuotaBytes > 0
       ? Math.round((stats.overview.totalUsedBytes / stats.overview.totalQuotaBytes) * 100)
@@ -120,13 +120,17 @@ export default function DgtMailManagementOverviewPage() {
             </div>
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white">
-            {stats?.overview?.activeUsers ?? 3}
+            {stats?.overview?.activeUsers ?? 0}
             <span className="text-xs text-slate-400 font-normal ml-1">
-              / {stats?.overview?.totalUsers ?? 3} active
+              / {stats?.overview?.totalUsers ?? 0} active
             </span>
           </div>
           <div className="flex items-center gap-2 mt-3">
-            <MailStatusBadge status="active" label="100% Active" size="sm" />
+            <MailStatusBadge
+              status={(stats?.overview?.totalUsers ?? 0) > 0 && stats?.overview?.activeUsers === stats?.overview?.totalUsers ? "active" : "pending"}
+              label={`${stats?.overview?.totalUsers ? Math.round(((stats?.overview?.activeUsers ?? 0) / stats.overview.totalUsers) * 100) : 0}% Active`}
+              size="sm"
+            />
             <span className="text-[11px] text-slate-400">@dgt.llc</span>
           </div>
         </div>

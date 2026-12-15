@@ -60,11 +60,11 @@ export default function DgtMailMonitoringPage() {
       const res = await fetch("/api/erp/mail-management/stats");
       if (res.ok) {
         const data = await res.json();
-        const used = data.overview?.totalUsedBytes ? (data.overview.totalUsedBytes / (1024 * 1024 * 1024)).toFixed(2) : "0.24";
-        const quota = data.overview?.totalQuotaBytes ? (data.overview.totalQuotaBytes / (1024 * 1024 * 1024)).toFixed(2) : "10.00";
+        const used = data.overview?.totalUsedBytes ? (data.overview.totalUsedBytes / (1024 * 1024 * 1024)).toFixed(2) : "0.00";
+        const quota = data.overview?.totalQuotaBytes ? (data.overview.totalQuotaBytes / (1024 * 1024 * 1024)).toFixed(2) : "0.00";
         const pct = data.overview?.totalQuotaBytes > 0
           ? Math.round((data.overview.totalUsedBytes / data.overview.totalQuotaBytes) * 100)
-          : 2;
+          : 0;
 
         setServerStats({
           online: data.server?.online ?? false,
@@ -193,10 +193,10 @@ export default function DgtMailMonitoringPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <MailStatusBadge status="healthy" label="Healthy" size="sm" />
+              <MailStatusBadge status={serverStats.online ? "healthy" : "offline"} label={serverStats.online ? "Healthy" : "Offline"} size="sm" />
             </div>
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 mt-2">
-              4/4 Ports Online
+              {serverStats.online ? "4/4 Ports Online" : "0/4 Ports Online"}
             </p>
             <p className="text-[11px] text-slate-400 font-mono mt-0.5">
               {serverStats.hostname}
@@ -313,7 +313,7 @@ export default function DgtMailMonitoringPage() {
               </p>
             </div>
           </div>
-          <MailStatusBadge status="healthy" label="4/4 Ports Online" size="sm" />
+          <MailStatusBadge status={serverStats.online ? "healthy" : "offline"} label={serverStats.online ? "4/4 Ports Online" : "0/4 Ports Online"} size="sm" />
         </div>
 
         <div className="overflow-x-auto">
@@ -339,7 +339,7 @@ export default function DgtMailMonitoringPage() {
                     {p.purpose}
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    <MailStatusBadge status={p.status} label="Online" size="sm" />
+                    <MailStatusBadge status={p.status} label={p.status === "online" ? "Online" : "Offline"} size="sm" />
                   </td>
                 </tr>
               ))}
