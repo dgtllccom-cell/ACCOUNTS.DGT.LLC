@@ -1413,6 +1413,12 @@ export function LocalPurchaseGlobalRegisterView({
                         >
                           {billNo}
                         </button>
+                        {Number(r.correction_count) > 0 ? (
+                          <span data-testid="lp-edit-count" title={t(lang, "lpw.s5_edited", "Bill edited")}
+                            className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                            ✎ +<bdi dir="ltr">{Number(r.correction_count)}</bdi>
+                          </span>
+                        ) : null}
                         <div className="flex items-center gap-1 text-[10px] text-slate-500 font-medium mt-0.5">
                           <Calendar className="h-3 w-3 opacity-60" />
                           <span>{billDate}</span>

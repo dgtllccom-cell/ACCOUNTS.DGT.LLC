@@ -4135,7 +4135,9 @@ export function LocalPurchaseView({
           setCurrentStep(1);
         }}
         onEditPurchase={(p) => {
-          loadRowIntoForm(p);
+          // "Edit Purchase" on a posted bill opens it straight in Edit mode for an admin (same Roznamcha entry is updated on
+          // Transfer & Post); others still open the posted record read-only.
+          if (postingStage(p) === "posted" && canCorrect) startCorrection(p); else loadRowIntoForm(p);
         }}
         onViewVoucher={(p) => {
           setSelectedRowForVoucher(p);

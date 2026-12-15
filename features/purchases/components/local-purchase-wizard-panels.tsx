@@ -416,7 +416,9 @@ type History = {
   loading: { shippingMode: string | null; loadingStatus: string | null; warehouseTransferStatus: string | null; exportStatus: string | null };
   createdAt?: string | null; createdBy?: string | null;
   voucherLines?: Array<{ side: "debit" | "credit"; serial: string | null; accountCode: string | null; accountName: string | null; narration: string | null; debit: number; credit: number; currency: string | null }>;
+  corrections?: Array<{ no: number; at: string; by: string | null; reason: string | null; before: CorrectionSide; after: CorrectionSide }>;
 };
+type CorrectionSide = { purchaseAccountNo: string | null; salesAccountNo: string | null; amount: number | null };
 
 function fmtDateTime(v: string | null | undefined): string | null {
   if (!v) return null;
@@ -569,6 +571,17 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
     { key: "posted", label: t(lang, "lpw.s5_posted_roz", "Posted to Business Roznamcha"), sub: [fmtDateTime(data?.postedAt), data?.postedBy, [data?.roznamcha?.debitSerial, data?.roznamcha?.creditSerial].filter(Boolean).join(" / ")].filter(Boolean).join(" · ") || null, done: posted },
     { key: "pay", label: t(lang, "lpw.s5_payment", "Payment"), sub: `${t(lang, "lpw.s5_paid", "Paid")} ${paidText}`, done: !payOpen && !otherCurrencyPaid },
     { key: "load", label: t(lang, "lpw.s5_loading", "Loading"), sub: loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading"), done: !loadOpen },
+    // every admin correction of the posted bill, in order (Edited 1, Edited 2, …)
+    ...(data?.corrections ?? []).map((c) => ({
+      key: `edit-${c.no}`,
+      label: `${t(lang, "lpw.s5_edited", "Bill edited")} ${c.no}`,
+      sub: [fmtDateTime(c.at), c.by, c.reason,
+        c.before.purchaseAccountNo !== c.after.purchaseAccountNo ? `DR ${c.before.purchaseAccountNo || "—"} → ${c.after.purchaseAccountNo || "—"}` : null,
+        c.before.salesAccountNo !== c.after.salesAccountNo ? `CR ${c.before.salesAccountNo || "—"} → ${c.after.salesAccountNo || "—"}` : null,
+        c.before.amount !== c.after.amount ? `${money(c.before.amount ?? 0)} → ${money(c.after.amount ?? 0)}` : null,
+      ].filter(Boolean).join(" · ") || null,
+      done: true,
+    })),
   ];
   const btn = "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-extrabold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
@@ -613,7 +626,8 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
 
       {/* Design B — Posting Record: bill history + the Business Roznamcha voucher exactly as posted */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <PanelCard testId="lpw-step5-history" accent="blue" icon={<Clock className="h-3.5 w-3.5" />} title={t(lang, "lpw.s5_bill_history", "Bill History")}>
+        <PanelCard testId="lpw-step5-history" accent="blue" icon={<Clock className="h-3.5 w-3.5" />} title={t(lang, "lpw.s5_bill_history", "Bill History")}
+          right={data?.corrections?.length ? <span data-testid="lpw-edit-count" className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">✎ +{data.corrections.length}</span> : undefined}>
           <ol className="space-y-2.5 pt-1">
             {historyItems.map((h) => (
               <li key={h.key} className="flex gap-2" data-done={h.done ? "1" : "0"}>

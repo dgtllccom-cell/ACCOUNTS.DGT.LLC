@@ -44,7 +44,7 @@ describe("correcting a posted local purchase", () => {
         journal_serial_no text, country_id uuid, country_branch_id uuid, city_branch_id uuid, warehouse_id uuid, updated_at timestamptz default now(), deleted_at timestamptz, ${money});
       create table ledgers(id uuid primary key, code text, name text, account_id uuid, enterprise_account_id uuid, country_id uuid, country_branch_id uuid, city_branch_id uuid, debit_total numeric default 0, credit_total numeric default 0, current_balance numeric default 0, deleted_at timestamptz, updated_at timestamptz);
       create table city_branches(id uuid, country_id uuid, country_branch_id uuid); create table country_branches(id uuid, country_id uuid);
-      create table accounts(id uuid, code text, deleted_at timestamptz); create table enterprise_accounts(id uuid, code text, name text, current_balance numeric, deleted_at timestamptz, updated_at timestamptz);
+      create table accounts(id uuid, code text, deleted_at timestamptz); create table enterprise_accounts(id uuid, code text, account_number text, name text, status text default 'active', current_balance numeric, deleted_at timestamptz, updated_at timestamptz);
       create table roznamcha_entries(id uuid primary key, type text, status text, country_id uuid, country_branch_id uuid, city_branch_id uuid, entry_date date, narration text, base_currency_amount numeric, deleted_at timestamptz, updated_at timestamptz);
       create table roznamcha_lines(id uuid primary key default gen_random_uuid(), roznamcha_entry_id uuid, ledger_id uuid, account_id uuid, enterprise_account_id uuid, description text, debit numeric, credit numeric, usd_rate numeric, usd_amount numeric);
       create table roznamcha_reversals(original_roznamcha_entry_id uuid);
@@ -101,6 +101,15 @@ describe("correcting a posted local purchase", () => {
     const branchUser = { userId: admin, isSuperAdmin: false, roles: ["branch_user"], countryIds: [country], countryBranchIds: [branch], cityBranchIds: [id(5)] } as never;
     await expect(db.transaction((t) => correctPostedLocalPurchase(txOf(t), { session: branchUser, purchaseId: bill, input: input(), reason: "no", expectedUpdatedAt: "2026-01-01" })))
       .rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("refuses an account that is not active with a clear reason, and changes nothing", async () => {
+    const before = await balances();
+    await db.exec(`insert into enterprise_accounts(id,code,account_number,name,status) values ('${id(77)}','DEAD','DEAD','Closed account','blocked');
+      insert into ledgers(id,code,country_id,enterprise_account_id) values ('${id(78)}','DEAD','${country}','${id(77)}');`);
+    await expect(correct({ ...line(120, 1500), salesAccountNo: "DEAD" })).rejects.toMatchObject({ code: "LP_ACCOUNT_INACTIVE" });
+    await db.exec(`delete from ledgers where id = '${id(78)}'`);
+    expect(await balances()).toEqual(before);
   });
 
   it("still forbids a quantity change outside a correction", async () => {
