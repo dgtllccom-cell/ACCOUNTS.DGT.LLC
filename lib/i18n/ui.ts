@@ -11497,6 +11497,7 @@ export type UiKey =
   | "react.risk_medium"
   | "react.risk_low"
   | "email_system.to_followup"
+  | "mail_management.keep_password"
   | "mail_activity.title"
   | "mail_activity.description"
   | "mail_activity.sent_box"
@@ -39561,6 +39562,7 @@ const en: Dict = {
   "react.risk_medium": "medium risk",
   "react.risk_low": "low risk",
   "email_system.to_followup": "Create follow-up / task",
+  "mail_management.keep_password": "Leave empty to keep the current password",
   "mail_activity.title": "Mail Activity",
   "mail_activity.description": "Every mail sent or received by any branch mailbox — who, and when. Only the Super Admin can see and delete emails.",
   "mail_activity.sent_box": "Sent box",
@@ -69403,6 +69405,7 @@ const ur: Dict = {
   "react.risk_medium": "درمیانہ خطرہ",
   "react.risk_low": "کم خطرہ",
   "email_system.to_followup": "فالو اپ / ٹاسک بنائیں",
+  "mail_management.keep_password": "موجودہ پاس ورڈ رکھنے کے لیے خالی چھوڑیں",
   "mail_activity.title": "نقل و حرکتِ ای میل",
   "mail_activity.description": "کسی بھی برانچ کی میل باکس سے بھیجی یا موصول ہونے والی ہر ای میل — کس نے اور کب۔ ای میل صرف سپر ایڈمن دیکھ اور ڈیلیٹ کر سکتا ہے۔",
   "mail_activity.sent_box": "بھیجی گئی ای میلیں",
@@ -99471,6 +99474,7 @@ const ar: Dict = {
   "react.risk_medium": "خطر متوسط",
   "react.risk_low": "خطر منخفض",
   "email_system.to_followup": "إنشاء متابعة / مهمة",
+  "mail_management.keep_password": "اتركه فارغًا للإبقاء على كلمة المرور الحالية",
   "mail_activity.title": "نشاط البريد",
   "mail_activity.description": "كل بريد مرسل أو مستلم في أي صندوق فرع — من ومتى. يمكن للمشرف العام فقط عرض الرسائل وحذفها.",
   "mail_activity.sent_box": "الصادر",
@@ -129538,6 +129542,7 @@ const fa: Dict = {
   "react.risk_medium": "ریسک متوسط",
   "react.risk_low": "ریسک پایین",
   "email_system.to_followup": "ایجاد پیگیری / وظیفه",
+  "mail_management.keep_password": "برای حفظ گذرواژه فعلی خالی بگذارید",
   "mail_activity.title": "فعالیت ایمیل",
   "mail_activity.description": "هر ایمیل ارسالی یا دریافتی در صندوق هر شعبه — چه کسی و چه زمانی. فقط مدیر ارشد می‌تواند ایمیل‌ها را ببیند و حذف کند.",
   "mail_activity.sent_box": "ایمیل‌های ارسالی",
@@ -159610,6 +159615,7 @@ const ps: Dict = {
   "react.risk_medium": "منځنی خطر",
   "react.risk_low": "ټیټ خطر",
   "email_system.to_followup": "تعقیب / دنده جوړه کړئ",
+  "mail_management.keep_password": "اوسنی پټنوم ساتلو لپاره خالي پریږدئ",
   "mail_activity.title": "د ای میل فعالیت",
   "mail_activity.description": "د هر څانګې له بکس څخه لیږل شوی یا ترلاسه شوی هر ایمیل — چا او کله. یوازې سوپر اډمین کولی شي ایمیلونه وګوري او ړنګ کړي.",
   "mail_activity.sent_box": "لیږل شوي ایمیلونه",

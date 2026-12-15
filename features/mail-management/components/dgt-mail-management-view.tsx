@@ -44,6 +44,16 @@ interface Mailbox {
   last_connection_test: string;
   assigned_user_id: string | null;
   assigned_branch_id: string | null;
+  country_id?: string | null;
+  country_branch_id?: string | null;
+  city_branch_id?: string | null;
+  imap_host?: string | null;
+}
+
+interface ScopeOptions {
+  countries: { id: string; name: string }[];
+  countryBranches: { id: string; name: string; country_id: string | null }[];
+  cityBranches: { id: string; name: string; city_name?: string | null; country_id: string | null; country_branch_id: string | null }[];
 }
 
 export function DgtMailManagementView() {
@@ -56,6 +66,7 @@ export function DgtMailManagementView() {
   const [showPassword, setShowPassword] = useState<{ [key: string]: boolean }>({});
   const [search, setSearch] = useState('');
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [scopeOptions, setScopeOptions] = useState<ScopeOptions>({ countries: [], countryBranches: [], cityBranches: [] });
 
   const [formData, setFormData] = useState({
     emailAddress: '',
@@ -94,6 +105,7 @@ export function DgtMailManagementView() {
       if (!res.ok) throw new Error('Failed to fetch mailboxes');
       const data = await res.json();
       setMailboxes(data.data?.mailboxes || []);
+      if (data.data?.scopeOptions) setScopeOptions(data.data.scopeOptions);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -109,16 +121,16 @@ export function DgtMailManagementView() {
     setFormData({
       emailAddress: mailbox.email_address,
       displayName: mailbox.display_name,
-      provider: 'titan',
+      provider: /gmail|google/i.test(mailbox.imap_host || '') ? 'gmail' : 'titan',
       imapHost: 'imap.titan.email',
       imapPort: 993,
       imapPassword: '',
       smtpHost: 'smtp.titan.email',
       smtpPort: 587,
       smtpPassword: '',
-      countryId: '',
-      branchId: '',
-      cityBranchId: '',
+      countryId: mailbox.country_id || '',
+      branchId: mailbox.country_branch_id || '',
+      cityBranchId: mailbox.city_branch_id || '',
       storageQuotaMb: mailbox.storage_quota_mb,
       planType: mailbox.plan_type,
     });
@@ -159,7 +171,7 @@ export function DgtMailManagementView() {
     if (!formData.emailAddress) {
       newErrors.emailAddress = 'Email address is required';
     }
-    if (!formData.imapPassword) {
+    if (!formData.imapPassword && !editingId) {
       newErrors.imapPassword = 'Password is required';
     }
 
@@ -345,8 +357,9 @@ export function DgtMailManagementView() {
                     className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer"
                   >
                     <option value="">Select Country...</option>
-                    <option value="ae">United Arab Emirates</option>
-                    <option value="pk">Pakistan</option>
+                    {scopeOptions.countries.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -358,17 +371,31 @@ export function DgtMailManagementView() {
                     className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer disabled:opacity-50"
                   >
                     <option value="">Select Branch...</option>
+                    {scopeOptions.countryBranches
+                      .filter(b => !formData.countryId || b.country_id === formData.countryId)
+                      .map(b => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">City Branch</label>
                   <select
-                    disabled={!formData.branchId}
+                    disabled={!formData.countryId}
                     value={formData.cityBranchId}
                     onChange={(e) => setFormData({ ...formData, cityBranchId: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer disabled:opacity-50"
                   >
                     <option value="">Select City Branch...</option>
+                    {scopeOptions.cityBranches
+                      .filter(cb =>
+                        formData.branchId
+                          ? cb.country_branch_id === formData.branchId
+                          : !formData.countryId || cb.country_id === formData.countryId
+                      )
+                      .map(cb => (
+                        <option key={cb.id} value={cb.id}>{cb.name}</option>
+                      ))}
                   </select>
                 </div>
               </div>
@@ -434,7 +461,7 @@ export function DgtMailManagementView() {
                           setFormErrors(newErrors);
                         }
                       }}
-                      placeholder={s.t("auth.password", "Password")}
+                      placeholder={editingId ? s.t("mail_management.keep_password", "Leave empty to keep the current password") : s.t("auth.password", "Password")}
                       className={`w-full pl-3.5 pr-10 py-2.5 rounded-lg bg-white dark:bg-slate-900 border text-xs font-mono outline-none focus:ring-2 ${
                         formErrors.imapPassword
                           ? 'border-red-400 focus:ring-red-600'
@@ -577,9 +604,9 @@ export function DgtMailManagementView() {
             <div className="flex items-center gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="submit"
-                disabled={testingConnection || !formData.emailAddress || !formData.imapPassword}
+                disabled={testingConnection || !formData.emailAddress || (!formData.imapPassword && !editingId)}
                 className={`px-5 py-2.5 text-white rounded-lg text-xs font-bold shadow-md active:scale-95 transition-all flex items-center gap-2 cursor-pointer ${
-                  testingConnection || !formData.emailAddress || !formData.imapPassword
+                  testingConnection || !formData.emailAddress || (!formData.imapPassword && !editingId)
                     ? 'bg-slate-400 dark:bg-slate-600 opacity-50 cursor-not-allowed'
                     : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
                 }`}
