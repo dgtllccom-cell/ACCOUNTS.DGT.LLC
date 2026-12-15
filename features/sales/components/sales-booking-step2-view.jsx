@@ -1,5 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { basisDivisor, billedQty } from "@/lib/sales/local-sale-line";
 import { AlertTriangle, Calculator, FileText, Layers, Package, Plus, Search } from "lucide-react";
 import { createPortal } from "react-dom";
 import { convertedSalesAmount, getBookingCurrencies } from "@/lib/sales/booking-currencies";
@@ -58,6 +59,10 @@ export function SalesBookingStep2({
   const calculatedNet = Math.max(0, calculatedGross - qtyNo * emptyKgs);
   const unitPrice = Number(form.coursePrice || 0);
   const freightIca = Number(form.freightIca || 0);
+  // Price per unit (bag / carton…), per KG, per Ton or per a custom KG pack: total net KG ÷ that KG = the divided total.
+  const priceBasis = form.priceBasis || "unit";
+  const divisor = Number(form.divideKgs || 0);
+  const billed = billedQty({ qty: qtyNo, netKg: calculatedNet, priceBasis, divisor });
   const itemType = form.itemType || "";
   const stackWeight = form.stackWeight || "";
   const packType = form.packType || "";
@@ -176,7 +181,11 @@ export function SalesBookingStep2({
       return;
     }
 
-    const calculatedAmount = qtyNo * unitPrice;
+    if (priceBasis !== "unit" && !(billed > 0)) {
+      setStockError(tUi(lang, "ls.err_basis", "Enter the net weight and the KG to divide by."));
+      return;
+    }
+    const calculatedAmount = billed * unitPrice;
     const finalAmt = convertedSalesAmount(calculatedAmount, currencies.rate);
     if (finalAmt === null && currencies.sales && currencies.final) {
       setStockError(tUi(lang, "purchase.exchange_rate", "Exchange Rate"));
@@ -206,6 +215,9 @@ export function SalesBookingStep2({
       stackWeight: stackWeight,
       packType: packType,
       totalBoxes: totalBoxes,
+      priceBasis,
+      divideKgs: basisDivisor(priceBasis, divisor),
+      billedQty: billed,
       totalAmount: calculatedAmount,
       finalAmount: finalAmt ?? calculatedAmount,
       exchangeRate: currencies.rate.ok ? currencies.rate.rate : 1,
@@ -275,6 +287,8 @@ export function SalesBookingStep2({
       qtyName: item.qtyName || item.unit,
       qtyNo: item.qtyNo || item.quantity,
       coursePrice: item.coursePrice || item.unitPrice,
+      priceBasis: item.priceBasis || "unit",
+      divideKgs: item.priceBasis === "custom" ? item.divideKgs || 0 : 0,
       freightIca: item.freightIca,
       itemType: item.itemType,
       stackWeight: item.stackWeight,
@@ -371,6 +385,20 @@ export function SalesBookingStep2({
         </SbkField>
         <SbkField label={s("sbk.total_net_weight")}><input readOnly dir="ltr" value={`${number(calculatedNet)} kg`} className={sbkInput} aria-label={s("sbk.total_net_weight")} /></SbkField>
         <SbkField label={s("sbk.total_gross_weight")}><input readOnly dir="ltr" value={`${number(calculatedGross)} kg`} className={sbkInput} aria-label={s("sbk.total_gross_weight")} /></SbkField>
+        <SbkField label={tUi(lang, "ls.price_basis", "Price per")} htmlFor="sbk-price-basis">
+          <select id="sbk-price-basis" data-testid="sbk-price-basis" value={priceBasis} onChange={(e) => setForm((p) => ({ ...p, priceBasis: e.target.value }))} className={sbkInput}>
+            <option value="unit">{tUi(lang, "ls.basis_unit", "Per unit")}{qtyName ? ` (${qtyName})` : ""}</option>
+            <option value="kg">{tUi(lang, "ls.basis_kg", "Per KG")}</option>
+            <option value="ton">{tUi(lang, "ls.basis_ton", "Per Ton (1,000 kg)")}</option>
+            <option value="custom">{tUi(lang, "ls.basis_custom", "Per custom KG")}</option>
+          </select>
+        </SbkField>
+        <SbkField label={tUi(lang, "ls.divide_by", "Divide by (kg)")} htmlFor="sbk-divide">
+          {priceBasis === "custom"
+            ? <input id="sbk-divide" data-testid="sbk-divide" type="number" inputMode="decimal" min="0" step="any" dir="ltr" value={divisor || ""} placeholder="0"
+                onChange={(e) => setForm((p) => ({ ...p, divideKgs: Number(e.target.value) }))} className={sbkInput} />
+            : <input readOnly dir="ltr" value={priceBasis === "unit" ? "—" : String(basisDivisor(priceBasis, divisor))} className={sbkInput} aria-label={tUi(lang, "ls.divide_by", "Divide by (kg)")} />}
+        </SbkField>
         <SbkField label={s("sbk.unit_price")} required htmlFor="sbk-price">
           <input id="sbk-price" data-testid="sbk-price" type="number" inputMode="decimal" step="0.01" min="0" dir="ltr" value={unitPrice || ""} placeholder="0.00"
             onChange={(e) => setForm((p) => ({ ...p, coursePrice: Number(e.target.value) }))} className={sbkInput} />
@@ -379,6 +407,14 @@ export function SalesBookingStep2({
           <input id="sbk-freight" type="number" inputMode="decimal" step="0.01" min="0" dir="ltr" value={freightIca || ""} placeholder="0.00"
             onChange={(e) => setForm((p) => ({ ...p, freightIca: Number(e.target.value) }))} className={sbkInput} />
         </SbkField>
+        <div data-testid="sbk-line-calc" className="col-span-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+          {priceBasis !== "unit" && (
+            <div className="flex justify-between gap-2"><span className="font-bold">{tUi(lang, "ls.divided_total", "Divided total")}</span>
+              <bdi dir="ltr" className="tabular-nums" data-testid="sbk-divided">{number(calculatedNet)} kg ÷ {number(basisDivisor(priceBasis, divisor))} = <b>{number(billed)}</b></bdi></div>
+          )}
+          <div className="flex justify-between gap-2"><span className="font-bold">{tUi(lang, "ls.line_amount", "Amount")}</span>
+            <bdi dir="ltr" className="tabular-nums" data-testid="sbk-amount">{number(billed)} × {number(unitPrice)} = <b className="text-[13px]">{currencies.sales || ""} {number(billed * unitPrice)}</b></bdi></div>
+        </div>
         <SbkField label={s("sbk.item_type")} htmlFor="sbk-itemtype"><SbkSelect lang={lang} list="itemtype" id="sbk-itemtype" value={itemType} onChange={(v) => setForm((p) => ({ ...p, itemType: v }))} /></SbkField>
         <SbkField label={s("sbk.stack_weight_cbm")} htmlFor="sbk-stack"><input id="sbk-stack" dir="ltr" value={stackWeight} placeholder={s("sbk.stack_ph")} onChange={(e) => setForm((p) => ({ ...p, stackWeight: e.target.value }))} className={sbkInput} /></SbkField>
         <SbkField label={s("sbk.pack_type")} htmlFor="sbk-pack"><SbkSelect lang={lang} list="pack" id="sbk-pack" value={packType} onChange={(v) => setForm((p) => ({ ...p, packType: v }))} /></SbkField>

@@ -1,6 +1,6 @@
 "use client";
 import React, { useRef, useState } from "react";
-import { CreditCard, Ship, Truck } from "lucide-react";
+import { CreditCard, Plus, Ship, Trash2, Truck } from "lucide-react";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import {
   SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkStepNav, sbkInput, sbkTotals, useSbk, useSbkTopActionsSlot,
@@ -9,6 +9,11 @@ import {
 const SHIPPING_LINES = ["MSC", "Maersk", "CMA CGM", "Hapag-Lloyd", "COSCO", "ONE", "Evergreen", "PIL", "Emirates Shipping Line"];
 
 /** Fields Step 3 requires before it can move on (local sales keep their simple form: no route / branch). */
+/** Transit legs between loading and receiving (e.g. By Road to the port, then By Sea): one row per stop. */
+export function salesTransitStops(form) {
+  return Array.isArray(form?.transitStops) ? form.transitStops : [];
+}
+
 export function salesBookingStep3Missing(form, isLocalSale = false) {
   // Sales / final currency and the exchange rate are chosen (and validated) in Step 1 only.
   const missing = [];
@@ -20,6 +25,7 @@ export function salesBookingStep3Missing(form, isLocalSale = false) {
     if (!(form.loadingPort || form.loadingBorder || form.airportName)) missing.push("sbk.loading_port");
     if (!(form.receivedCountry || form.receivingCountry)) missing.push("sbk.receiving_country");
     if (!(form.receivedPort || form.receivingPort)) missing.push("sbk.receiving_port");
+    if (salesTransitStops(form).some((t) => !t.mode || !t.countryName)) missing.push("sbk.transit_stage");
   }
   if (!form.paymentCondition) missing.push("sbk.payment_condition");
   if (!form.paymentQtyType) missing.push("sbk.quantity_type");
@@ -45,6 +51,16 @@ export function SalesBookingStep3({
   const credit = isCreditCondition(form.paymentCondition);
   const missing = salesBookingStep3Missing(form, isLocalSale);
   const mode = form.shippingMode || "";
+  const stops = salesTransitStops(form);
+  const writeStops = (list) => setForm((p) => ({
+    ...p, transitStops: list, hasTransit: list.length > 0,
+    // flat keys kept for older readers (first stop)
+    transitCountry: list[0]?.countryName || "", transitCountryId: list[0]?.countryId || "",
+    transitPort: list[0]?.locationName || "", transitLocationId: list[0]?.locationId || "", transitMode: list[0]?.mode || "",
+  }));
+  const addStop = () => writeStops([...stops, { mode: mode === "By Road" ? "By Sea" : "By Road", countryId: "", countryName: "", locationId: "", locationName: "", date: "" }]);
+  const removeStop = (i) => writeStops(stops.filter((_, j) => j !== i));
+  const setStop = (i, patch) => writeStops(stops.map((t, j) => (j === i ? { ...t, ...patch } : t)));
 
   const setAdvancePercent = (value) => {
     const pct = value === "" ? "" : Number(value);
@@ -101,6 +117,37 @@ export function SalesBookingStep3({
                 ...(m === "By Road" ? { loadingBorder: leg.locationName } : {}),
               };
             })} />
+          <div data-testid="sbk-transit" className="space-y-2 rounded-lg border border-violet-200 bg-violet-50/50 p-2 dark:border-violet-900 dark:bg-violet-950/20">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wide text-violet-800 dark:text-violet-200">{s("sbk.transit_stage")}</span>
+              <button type="button" data-testid="sbk-transit-add" onClick={addStop}
+                className="inline-flex items-center gap-1 rounded-md border border-violet-300 bg-white px-2 py-1 text-[11px] font-bold text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-slate-900 dark:text-violet-200">
+                <Plus className="h-3 w-3" aria-hidden="true" />{s("sbk.transit_add")}
+              </button>
+            </div>
+            {stops.length === 0 && <p className="text-[11px] text-violet-700/80 dark:text-violet-300/80">{s("sbk.transit_none")}</p>}
+            {stops.map((stop, i) => (
+              <div key={i} data-testid={`sbk-transit-${i}`} className="space-y-1.5 rounded-md border border-violet-200 bg-white p-2 dark:border-violet-900 dark:bg-slate-950">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">{s("sbk.transit_stop")} {i + 1}</span>
+                  <button type="button" data-testid={`sbk-transit-remove-${i}`} onClick={() => removeStop(i)} aria-label={s("sbk.transit_remove")}
+                    className="rounded p-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <SbkField label={s("sbk.transit_mode")} required htmlFor={`sbk-transit-mode-${i}`}>
+                    <SbkSelect lang={lang} list="leg" id={`sbk-transit-mode-${i}`} testId={`sbk-transit-mode-${i}`} value={stop.mode} onChange={(v) => setStop(i, { mode: v, locationId: "", locationName: "" })} />
+                  </SbkField>
+                  <SbkField label={s("sbk.transit_date")} htmlFor={`sbk-transit-date-${i}`}>
+                    <input id={`sbk-transit-date-${i}`} type="date" value={stop.date || ""} onChange={(e) => setStop(i, { date: e.target.value })} className={sbkInput} />
+                  </SbkField>
+                </div>
+                <BookingRouteFields side="loading" testId={`sbk-transit-route-${i}`} className="grid grid-cols-2 gap-2"
+                  shippingMode={stop.mode || "By Sea"} countryLabel={`${s("sbk.transit_country")} *`} locationLabel={s("sbk.transit_port")} autoPickLocation
+                  value={{ countryId: stop.countryId || "", countryName: stop.countryName || "", locationId: stop.locationId || "", locationName: stop.locationName || "" }}
+                  onChange={(leg) => setStop(i, { countryId: leg.countryId, countryName: leg.countryName, locationId: leg.locationId, locationName: leg.locationName })} />
+              </div>
+            ))}
+          </div>
           <BookingRouteFields side="receiving" testId="sales-booking-receiving-route" className="grid grid-cols-2 gap-2"
             shippingMode={mode || "By Sea"} countryLabel={`${s("sbk.receiving_country")} *`} autoPickLocation
             value={{ countryId: form.receivedCountryId || "", countryName: form.receivedCountry || form.destinationCountry || "",
