@@ -210,7 +210,12 @@ export function DgtMailManagementView() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save mailbox');
 
-      setTestResult(`✅ Mailbox ${formData.emailAddress} saved! IMAP/SMTP connection verified.`);
+      const conn = data?.data?.connectionStatus;
+      if (conn && conn.smtp === false) {
+        setError(`${formData.emailAddress}: ${conn.error || 'SMTP (sending) login failed'}`);
+      } else {
+        setTestResult(`✅ Mailbox ${formData.emailAddress} saved! IMAP/SMTP connection verified.`);
+      }
       handleCloseForm();
       await fetchMailboxes();
     } catch (err: any) {
@@ -741,7 +746,7 @@ export function DgtMailManagementView() {
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded-md whitespace-nowrap">
                               {s.t("mail_imap_status_untested", "IMAP: Not Tested")}
                             </span>
-                          ) : mb.last_connection_status === 'success' ? (
+                          ) : mb.last_connection_status === 'success' || mb.last_connection_status === 'smtp_failed' ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded-md whitespace-nowrap">
                               {s.t("mail_imap_status_ok", "IMAP: OK")}
                             </span>
