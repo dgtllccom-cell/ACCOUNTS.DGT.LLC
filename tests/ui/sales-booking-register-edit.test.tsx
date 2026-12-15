@@ -53,3 +53,13 @@ it("a draft Local Sale shows its Transfer disabled with the reason and an Open /
   fireEvent.click(screen.getByTestId("sbtr-edit"));
   expect(push).toHaveBeenCalledWith(expect.stringContaining(`salesOrderId=${openId}`));
 });
+
+it("shows how many times a bill was edited and edits straight into a chosen step", async () => {
+  apiGet.mockImplementation(async (url: string) => (url.includes("booking-journal")
+    ? { reports: [{ ...rows[0], editCount: 2 }, rows[1]], nextCursor: null } : {}));
+  render(<SalesBookingGlobalRegisterView session={{ isSuperAdmin: true, canViewFinancials: true, permissions: ["*:*"] }} lang="en" />);
+  expect((await screen.findByTestId("sbr-edit-count")).textContent).toBe("✎ +2");
+  fireEvent.click(await screen.findByRole("button", { name: "Actions SO-00000002" }));
+  fireEvent.click(screen.getByTestId("sales-row-edit-step-3"));
+  expect(push).toHaveBeenCalledWith(`/dashboard/sales/new-sales-booking-order?salesOrderId=${openId}&step=3`);
+});

@@ -14854,6 +14854,7 @@ export type UiKey =
   | "sbk.transit_date"
   | "sbk.transit_country"
   | "sbk.transit_port"
+  | "sbr.edited_times"
   | "sbk.receiving_date"
   | "sbk.container_type"
   | "sbk.container_size"
@@ -16029,6 +16030,7 @@ const en: Dict = {
   "sbk.transit_date": "Transit date",
   "sbk.transit_country": "Transit country",
   "sbk.transit_port": "Transit port / border",
+  "sbr.edited_times": "Edited (times)",
   "sbk.receiving_date": "Receiving Date",
   "sbk.container_type": "Container Type",
   "sbk.container_size": "Container Size",
@@ -46245,6 +46247,7 @@ const ur: Dict = {
   "sbk.transit_date": "ٹرانزٹ تاریخ",
   "sbk.transit_country": "ٹرانزٹ ملک",
   "sbk.transit_port": "ٹرانزٹ پورٹ / بارڈر",
+  "sbr.edited_times": "ایڈٹ ہوا (بار)",
   "sbk.receiving_date": "وصولی کی تاریخ",
   "sbk.container_type": "کنٹینر کی قسم",
   "sbk.container_size": "کنٹینر کا سائز",
@@ -76428,6 +76431,7 @@ const ar: Dict = {
   "sbk.transit_date": "تاريخ العبور",
   "sbk.transit_country": "دولة العبور",
   "sbk.transit_port": "ميناء / منفذ العبور",
+  "sbr.edited_times": "عُدِّل (مرات)",
   "sbk.receiving_date": "تاريخ الاستلام",
   "sbk.container_type": "نوع الحاوية",
   "sbk.container_size": "حجم الحاوية",
@@ -106612,6 +106616,7 @@ const fa: Dict = {
   "sbk.transit_date": "تاریخ ترانزیت",
   "sbk.transit_country": "کشور ترانزیت",
   "sbk.transit_port": "بندر / مرز ترانزیت",
+  "sbr.edited_times": "ویرایش شده (بار)",
   "sbk.receiving_date": "تاریخ دریافت",
   "sbk.container_type": "نوع کانتینر",
   "sbk.container_size": "اندازه کانتینر",
@@ -136795,6 +136800,7 @@ const ps: Dict = {
   "sbk.transit_date": "د ترانزیټ نېټه",
   "sbk.transit_country": "د ترانزیټ هېواد",
   "sbk.transit_port": "د ترانزیټ بندر / پوله",
+  "sbr.edited_times": "سمون شوی (ځله)",
   "sbk.receiving_date": "د ترلاسه کولو نېټه",
   "sbk.container_type": "د کانټینر ډول",
   "sbk.container_size": "د کانټینر کچه",

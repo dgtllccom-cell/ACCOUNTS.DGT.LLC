@@ -445,14 +445,14 @@ export function SalesBookingGlobalRegisterView({
     router.push(nextUrl as any);
   };
 
-  const openEditOrder = (orderId: string) => {
+  const openEditOrder = (orderId: string, step?: number) => {
     // On the Local Sales page an existing Local Sale is edited in its own Local Sales form, never in Sales Booking.
     // A Local Sale listed in the Sales Booking register also opens in its own Local Sales form.
     const row = reports.find((x) => x?.id === orderId);
     const localRow = useLocalSalesPage || (row && isSavedLocalSale(row.form_data));
     const nextUrl = localRow
       ? `${localPath}?salesOrderId=${encodeURIComponent(orderId)}&returnTo=${encodeURIComponent(localPath)}`
-      : `/dashboard/sales/new-sales-booking-order?salesOrderId=${encodeURIComponent(orderId)}`;
+      : `/dashboard/sales/new-sales-booking-order?salesOrderId=${encodeURIComponent(orderId)}${step ? `&step=${step}` : ""}`;
     if (localRow && !useLocalSalesPage) { router.push(nextUrl as any); return; }
     setIsFormMode(true);
     router.push(nextUrl as any);
@@ -1119,7 +1119,7 @@ export function SalesBookingGlobalRegisterView({
                       <tr key={rowKey} className="text-[11px] leading-tight hover:bg-blue-50/50 dark:hover:bg-slate-800/50">
                         <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[0])}>{rowNum}</td>
                         <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[1])}>
-                          {stacked(<button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => openEditOrder(r.id)}>{billNo}</button>, formatDashDate(r.salesDate || r.bookingDate || r.createdAt))}
+                          {stacked(<span className="inline-flex items-center gap-1"><button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => openEditOrder(r.id)}>{billNo}</button>{Number(r.editCount) > 0 && <span data-testid="sbr-edit-count" title={t(lang, "sbr.edited_times", "Edited (times)")} className="rounded bg-violet-100 px-1 text-[9px] font-black text-violet-800 dark:bg-violet-950 dark:text-violet-200">✎ +{r.editCount}</span>}</span>, formatDashDate(r.salesDate || r.bookingDate || r.createdAt))}
                         </td>
                         <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[2])}>{stacked(form.mainBranchName || r.countryName, r.branchName || form.branchName)}</td>
                         <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[3])}>{form.transferAudit?.userName || r.postedByName || r.createdByName || form.createdByName || "—"}</td>
@@ -1162,6 +1162,16 @@ export function SalesBookingGlobalRegisterView({
                                   onClick={() => { close(); openEditOrder(r.id); }}>
                                   <Pencil className="h-4 w-4" />{t(lang as any, "sreg.edit" as any, "Edit")}
                                 </button>
+                                {/* Edit straight into one step of the 5-step booking */}
+                                {!(form.transferAudit || r.form_data?.workflow?.transferStatus === "transferred") && (
+                                  <div className="grid grid-cols-5 gap-1 px-2 pb-1" data-testid={`sales-row-edit-steps-${r.id}`}>
+                                    {([[1, "sbk.step_booking", "Booking"], [2, "sbk.step_goods", "Goods"], [3, "sbk.step_shipping", "Shipping & Payment"], [4, "sbk.step_reports", "Reports"], [5, "sbk.step_verify", "Verify"]] as const).map(([n, key, fb]) => (
+                                      <button key={n} type="button" data-testid={`sales-row-edit-step-${n}`} title={t(lang as any, key as any, fb)}
+                                        className="rounded border border-amber-200 bg-amber-50 py-1 text-[11px] font-black text-amber-800 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                                        onClick={() => { close(); openEditOrder(r.id, n); }}>{n}</button>
+                                    ))}
+                                  </div>
+                                )}
                               </>
                             )}
                           </ViewportActionMenu>
@@ -1196,6 +1206,9 @@ export function SalesBookingGlobalRegisterView({
                               <span className="rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-black text-amber-800">
                                 LOCAL
                               </span>
+                            )}
+                            {Number(r.editCount) > 0 && (
+                              <span data-testid="sbr-edit-count" title={t(lang, "sbr.edited_times", "Edited (times)")} className="rounded bg-violet-100 px-1.5 text-[9px] font-black text-violet-800 dark:bg-violet-950 dark:text-violet-200">✎ +{r.editCount}</span>
                             )}
                           </button>
 
