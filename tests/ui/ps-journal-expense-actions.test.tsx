@@ -43,7 +43,7 @@ it("routes only on confirmation, uses the returned existing bill link, and disab
   expect(state.post).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   await waitFor(() => expect(state.post).toHaveBeenCalledWith("/api/erp/purchases/lane", { action: "route_bill_expenses", laneId: "lane-1" }));
-  expect((await screen.findByRole("link", { name: "Open in Destination Module" })).getAttribute("href")).toBe("/dashboard/bill-cost-profit/bill/bill-expense-existing");
+  expect((await screen.findByRole("link", { name: "Open in Destination Module" })).getAttribute("href")).toBe("/dashboard/expenses/sales?open=bill-expense-existing");
   const pop = await menu();
   for (const name of ["Transfer to General Expenses", "Transfer to Bill Expenses"]) {
     expect((within(pop).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
