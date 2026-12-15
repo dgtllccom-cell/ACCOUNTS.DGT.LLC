@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useState } from "react";
 import Link from "next/link";
 import { t } from "@/lib/i18n/ui";
@@ -70,7 +71,7 @@ export function BillTypeChip({ row, lang }: { row: any; lang: SupportedLanguage 
           </div>
           <div className="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
             <div className="text-[10px] font-bold uppercase text-slate-400">{local ? tt("comv.bill_total_label", "Bill Total") : tt("lpw.col_amount", "Amount")}</div>
-            <bdi dir="ltr" className="font-mono text-base font-black text-slate-900 dark:text-white">{currency} {money(purchase?.final_cost ?? posted)}</bdi>
+            <bdi dir="ltr" className="font-mono text-base font-black text-slate-900 dark:text-white"><CurrencyName code={currency} /> {money(purchase?.final_cost ?? posted)}</bdi>
           </div>
           <dl className="space-y-1 px-3 py-2 text-[11px]">
             {facts.filter(([, value]) => value).map(([label, value]) => (

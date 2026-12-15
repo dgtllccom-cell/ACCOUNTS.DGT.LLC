@@ -1,4 +1,5 @@
 "use client";
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { t } from "@/lib/i18n/ui";
 
 /**
@@ -243,10 +244,10 @@ function PaymentCell({ r, t }: { r: StockJournalRow; t: (k: string, fb: string) 
     <div className="min-w-[170px] space-y-0.5 py-0.5 text-[11px]" dir="ltr" title={tip} data-testid="payment-cell">
       <div className="font-bold text-slate-800 dark:text-slate-200">
         {line.scope === "loading" ? t("pay_paid", "Paid") : t("pay_advance", "Advance")}:{" "}
-        <span className="font-black tabular-nums">{fmtNum(line.paid)}</span> / <span className="tabular-nums">{fmtNum(line.of)}</span> {line.ccy}
+        <span className="font-black tabular-nums">{fmtNum(line.paid)}</span> / <span className="tabular-nums">{fmtNum(line.of)}</span> <CurrencyName code={line.ccy} />
       </div>
       <div className={`font-black tabular-nums ${line.complete ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
-        {t("pay_balance", "Balance")}: {fmtNum(line.balance)} {line.ccy}
+        {t("pay_balance", "Balance")}: {fmtNum(line.balance)} <CurrencyName code={line.ccy} />
       </div>
       {r.paymentHold && (
         <div className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800" data-testid="payment-hold">
@@ -2157,7 +2158,7 @@ export function JournalBookingStockDashboard({
                 <div className="flex items-baseline gap-2" dir="ltr">
                   <span className="text-[20px] font-black tabular-nums">{fmtNum(r.quantity)}</span>
                   <span className="text-[13px] text-slate-500">{unitLabel(r.unit || "")}</span>
-                  {r.currencyCode && <span className="text-[12px] text-slate-500">· {r.currencyCode}</span>}
+                  {r.currencyCode && <span className="text-[12px] text-slate-500">· <CurrencyName code={r.currencyCode} /></span>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-[12px] text-slate-600 dark:text-slate-300">

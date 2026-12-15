@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyText } from "@/components/i18n/currency-name";
 import React, { useState, useEffect } from "react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -107,7 +108,7 @@ export function SettlementAuditView() {
                     </td>
                     <td className="py-3 px-4 font-medium">{row.source_reference_no || row.party_name || "Link Match"}</td>
                     <td className="py-3 px-4 text-right font-medium">
-                      {row.currency ? `${row.currency} ` : ""}{row.amount_involved ? Number(row.amount_involved).toLocaleString() : "—"}
+                      <CurrencyText text={row.currency ? `${row.currency} ` : ""} />{row.amount_involved ? Number(row.amount_involved).toLocaleString() : "—"}
                     </td>
                     <td className="py-3 px-4 text-[11px]">
                       {row.previous_status ? `${row.previous_status} → ${row.new_status}` : row.new_status || "—"}

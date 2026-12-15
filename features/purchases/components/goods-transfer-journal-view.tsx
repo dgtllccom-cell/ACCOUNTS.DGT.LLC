@@ -9,6 +9,7 @@
  * Five-language / RTL via useErpScreen("gtj") — page strings use "lptv"; all strings live in lib/i18n/ui.ts.
  */
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import Link from "next/link";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
 import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
@@ -750,7 +751,7 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
             <div>
               <div className="font-black text-amber-900">{s.t("trade_linked", "Linked Inter-Country Trade")} {trade.trade_ref}</div>
               <div className="text-amber-900/80">
-                {trade.source_country_name} → {trade.dest_country_name} · <bdi>{qtyFmt(trade.qty)} · {trade.dest_currency} {fmt(trade.sale_amount_dest)}</bdi> · {s.t(`status_${trade.status}`, trade.status)}
+                {trade.source_country_name} → {trade.dest_country_name} · <bdi>{qtyFmt(trade.qty)} · <CurrencyName code={trade.dest_currency} /> {fmt(trade.sale_amount_dest)}</bdi> · {s.t(`status_${trade.status}`, trade.status)}
               </div>
             </div>
             {trade.status === "in_transit" ? (
@@ -1410,7 +1411,7 @@ function TransferForm({
                 {s.t("cost_basis", "Cost / landed cost per unit")}
               </dt>
               <dd className="font-semibold">
-                {lot.currency_code} {fmt(Number(lot.original_cost) / Number(lot.qty_purchased))} / {fmt(lot.unit_cost)}
+                <CurrencyName code={lot.currency_code} /> {fmt(Number(lot.original_cost) / Number(lot.qty_purchased))} / {fmt(lot.unit_cost)}
               </dd>
             </div>
           </dl>
@@ -1748,25 +1749,25 @@ function TransferForm({
                   <tr>
                     <td>{s.t("dr_recv", "DR  Inter-country receivable")}</td>
                     <td className={`font-mono ${s.textEnd}`}>
-                      {lot.currency_code} {fmt(sourceAmt)}
+                      <CurrencyName code={lot.currency_code} /> {fmt(sourceAmt)}
                     </td>
                   </tr>
                   <tr>
                     <td>{s.t("cr_sales", "CR  Export sales")}</td>
                     <td className={`font-mono ${s.textEnd}`}>
-                      {lot.currency_code} {fmt(sourceAmt)}
+                      <CurrencyName code={lot.currency_code} /> {fmt(sourceAmt)}
                     </td>
                   </tr>
                   <tr>
                     <td>{s.t("dr_cogs", "DR  Cost of sales")}</td>
                     <td className={`font-mono ${s.textEnd}`}>
-                      {lot.currency_code} {fmt(costAmt)}
+                      <CurrencyName code={lot.currency_code} /> {fmt(costAmt)}
                     </td>
                   </tr>
                   <tr>
                     <td>{s.t("dr_dest_inv", "DR  Destination Inventory")}</td>
                     <td className={`font-mono ${s.textEnd}`}>
-                      {tb?.local_currency} {fmt(destAmt)}
+                      <CurrencyName code={tb?.local_currency} /> {fmt(destAmt)}
                     </td>
                   </tr>
                 </tbody>

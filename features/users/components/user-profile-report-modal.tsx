@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo } from "react";
 import { 
   User, 
@@ -245,7 +246,7 @@ export function UserProfileReportModal({
                 <div className="flex justify-between"><span className="text-slate-400">{th("Main Branch")}:</span><span className="font-semibold">{user.mainBranchName || "Corporate Main"}</span></div>
                 <div className="flex justify-between"><span className="text-slate-400">{th("City Branch")}:</span><span className="font-semibold">{user.cityBranchName || "Central Office"}</span></div>
                 <div className="flex justify-between"><span className="text-slate-400">{th("Branch Code")}:</span><span className="font-mono font-bold text-emerald-600">{user.cityBranchCode || user.mainBranchCode || "HQ-001"}</span></div>
-                <div className="flex justify-between"><span className="text-slate-400">{th("Local Currency")}:</span><span className="font-mono font-bold">{user.localCurrency || "USD"}</span></div>
+                <div className="flex justify-between"><span className="text-slate-400">{th("Local Currency")}:</span><span className="font-mono font-bold"><CurrencyName code={user.localCurrency || "USD"} /></span></div>
                 <div className="flex justify-between"><span className="text-slate-400">{th("Scope Level")}:</span><span className="font-semibold text-blue-600">{rbacSummary.scopeDescription}</span></div>
               </div>
             </div>

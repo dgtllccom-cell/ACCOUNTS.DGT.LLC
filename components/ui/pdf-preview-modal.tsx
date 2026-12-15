@@ -2,7 +2,7 @@
 
 import { renderPaginatedPdf } from "@/lib/reports/pdf-paginate";
 import { translateHeader } from "@/lib/i18n/table-headers";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { usePrintStore } from "@/lib/store/print-store";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/reports/print-paginate";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import { localizeDocumentCurrencies } from "@/lib/i18n/currency-label";
 import { applyPrintTemplateStyle, isPrintTemplateStyle, type PrintTemplateStyle } from "@/lib/reports/print-template-style";
 
 const DOC_LANGS: Array<{ code: string; label: string }> = [
@@ -51,7 +52,10 @@ export function PdfPreviewModal() {
     try { saved = localStorage.getItem(templateStorageKey); } catch { /* browser storage may be unavailable */ }
     setPrintTemplate(isPrintTemplateStyle(saved) ? saved : defaultTemplate ?? "original");
   }, [isOpen, templateStorageKey, defaultTemplate]);
-  const htmlContent = applyPrintTemplateStyle(sourceHtml, usePrintTemplates ? printTemplate : "original");
+  // a report reads in one language, its currencies included; an invoice keeps the ISO codes its parties and bank need
+  const documentLang = /<html\b[^>]*\blang=["']?([a-z]{2})/i.exec(sourceHtml ?? "")?.[1] ?? docLang ?? lang;
+  const reportHtml = useMemo(() => (documentKind === "invoice" ? sourceHtml : localizeDocumentCurrencies(sourceHtml, documentLang)), [sourceHtml, documentKind, documentLang]);
+  const htmlContent = applyPrintTemplateStyle(reportHtml, usePrintTemplates ? printTemplate : "original");
   const firstPath = useRef(pathname);
   useEffect(() => {
     if (pathname !== firstPath.current) {

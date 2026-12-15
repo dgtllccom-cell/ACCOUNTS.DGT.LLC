@@ -1,5 +1,7 @@
 "use client";
 
+import { translateCountry } from "@/lib/i18n/table-values";
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Printer, FileSpreadsheet, Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,6 +57,14 @@ export function FinancialStatementsView({ lang: langProp }: { lang?: string }) {
 
   const [statement, setStatement] = useState<Statement>("profit_loss");
   const [from, setFrom] = useState(yearStartIso());
+  // a login that is not locked to a country may narrow the statement to one
+  const [countryId, setCountryId] = useState("");
+  const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
+  const canPickCountry = !scope.loading && !scope.lockedCountryId;
+  useEffect(() => {
+    if (!canPickCountry) return;
+    fetch("/api/erp/locations/countries").then((r) => r.json()).then((j) => setCountries(j?.data?.countries ?? j?.countries ?? [])).catch(() => setCountries([]));
+  }, [canPickCountry]);
   const [to, setTo] = useState(todayIso());
 
   const [data, setData] = useState<any>(null);
@@ -71,7 +81,8 @@ export function FinancialStatementsView({ lang: langProp }: { lang?: string }) {
     setLoading(true);
     setError(null);
     try {
-      const qs = new URLSearchParams({ scope: scopeParam });
+      const qs = new URLSearchParams({ scope: canPickCountry && countryId ? "country" : scopeParam });
+      if (canPickCountry && countryId) qs.set("countryId", countryId);
       if (scope.lockedCountryId) qs.set("countryId", scope.lockedCountryId);
       if (scope.lockedCountryBranchId) qs.set("countryBranchId", scope.lockedCountryBranchId);
       if (scope.lockedCityBranchId) qs.set("cityBranchId", scope.lockedCityBranchId);
@@ -96,7 +107,7 @@ export function FinancialStatementsView({ lang: langProp }: { lang?: string }) {
     } finally {
       setLoading(false);
     }
-  }, [statement, from, to, scope.loading, scope.lockedCountryId, scope.lockedCountryBranchId, scope.lockedCityBranchId, scopeParam]);
+  }, [statement, from, to, canPickCountry, countryId, scope.loading, scope.lockedCountryId, scope.lockedCountryBranchId, scope.lockedCityBranchId, scopeParam]);
 
   useEffect(() => {
     void load();
@@ -249,6 +260,14 @@ export function FinancialStatementsView({ lang: langProp }: { lang?: string }) {
               />
             </div>
           )}
+          {canPickCountry && countries.length ? (
+            <label className="text-[11px] font-semibold text-slate-500">{s.tGlobal("rc.f.country", "Country")}
+              <select value={countryId} onChange={(e) => setCountryId(e.target.value)} className="mt-0.5 block h-9 min-w-[10rem] rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                <option value="">{s.tGlobal("rc.f.all_countries", "All countries")}</option>
+                {countries.map((c) => <option key={c.id} value={c.id}>{translateCountry(c.name, s.lang)}</option>)}
+              </select>
+            </label>
+          ) : null}
           <Button size="sm" onClick={() => void load()} disabled={loading}>{s.t("apply", "Apply")}</Button>
         </CardContent>
       </Card>
@@ -298,7 +317,7 @@ export function FinancialStatementsView({ lang: langProp }: { lang?: string }) {
                           <tr key={r.ledger_id || r.code} className="border-b border-slate-100 dark:border-slate-800">
                             <td className="py-1.5 font-mono">{r.code || "—"}</td>
                             <td className="py-1.5">{r.name || "—"}</td>
-                            <td className="py-1.5 text-center">{r.currency || "—"}</td>
+                            <td className="py-1.5 text-center"><CurrencyName code={r.currency || "—"} /></td>
                             <td className={s.textEnd + " py-1.5 tabular-nums"}>{fmtMoney(rowAmount(r))}</td>
                           </tr>
                         ))}

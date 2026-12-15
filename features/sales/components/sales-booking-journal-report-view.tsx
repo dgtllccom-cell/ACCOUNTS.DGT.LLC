@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Mail, MoreVertical, Printer, RefreshCcw, Search, SlidersHorizontal } from "lucide-react";
@@ -10,6 +11,7 @@ import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { apiGet } from "@/lib/api/client";
 import { UnifiedErpRegisterBar, UnifiedRegisterKpiData } from "@/components/reports/unified-erp-register-bar";
+import { EMPTY_REPORT_PARAMS, ReportParamFields, matchesReportParams, type ReportParams } from "@/features/reports/components/report-param-fields";
 import { ReportPagination } from "@/features/reports/components/report-pagination";
 import { ReportStatusLegend } from "@/features/reports/components/report-status-legend";
 import { Th } from "@/components/ui/translated-th";
@@ -54,7 +56,8 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
   const router = useRouter();
   const activeLang = useActiveLanguage();
   const erpScope = useErpScope();
-  const [reports, setReports] = useState<SalesReport[]>([]);
+  const [allReports, setReports] = useState<SalesReport[]>([]);
+  const [params, setParams] = useState<ReportParams>(EMPTY_REPORT_PARAMS);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -102,11 +105,12 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
     setLoading(true);
     setError("");
     try {
-      const qp = new URLSearchParams({ limit: "100" });
+      const qp = new URLSearchParams({ limit: "500" });
       if (searchQuery.trim()) qp.set("q", searchQuery.trim());
       if (countryId) qp.set("countryId", countryId);
       if (branchId) qp.set("countryBranchId", branchId);
-      if (status) qp.set("q", status); // Status filter fallback in queries
+      if (params.from) qp.set("dateFrom", params.from);
+      if (params.to) qp.set("dateTo", params.to);
 
       const res = await apiGet<{ reports: SalesReport[] }>(`/api/erp/sales/booking-journal-report?${qp.toString()}`);
       setReports(res.reports || []);
@@ -120,7 +124,15 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
   useEffect(() => {
     loadReports(query).catch(() => null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countryId, branchId, status]);
+  }, [countryId, branchId, params.from, params.to]);
+
+  // the register, its counts and its print all use the same filtered rows
+  const reports = useMemo(() => {
+    const statuses: Record<string, string[]> = { Draft: ["draft", "open"], Accepted: ["accepted", "confirmed"], Transferred: ["transferred", "posted"], Completed: ["completed", "finalized"] };
+    return allReports.filter((r) =>
+      (!status || (statuses[status] ?? [status.toLowerCase()]).includes((r.status || "").toLowerCase())) &&
+      matchesReportParams({ date: r.salesDate || r.bookingDate || r.createdAt, currency: r.currency, amount: Number(r.totalSalesAmount || 0) }, params));
+  }, [allReports, params, status]);
 
   const summary = useMemo(() => {
     return {
@@ -298,6 +310,7 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
           setBranchId("");
           setStatus("");
           setQuery("");
+          setParams(EMPTY_REPORT_PARAMS);
           void loadReports("");
         }}
         primaryAction={{
@@ -313,6 +326,8 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
         kpiSummary={kpiSummary}
         recordTypeName="Sales Orders"
       />
+
+      <ReportParamFields lang={activeLang} value={params} onChange={setParams} currencies={allReports.map((r) => r.currency)} />
 
       {/* Report Table */}
       <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
@@ -415,7 +430,7 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
                   <td className="px-6 py-4 text-foreground font-medium">{r.quantity?.toLocaleString()} {r.unit}</td>
                   <td className="px-6 py-4 text-foreground font-medium">{r.totalWeight?.toLocaleString()} KG</td>
                   <td className="px-6 py-4 font-mono font-bold text-primary">{r.containerCount}</td>
-                  <td className="px-6 py-4 font-extrabold text-foreground">{r.totalSalesAmount?.toLocaleString()} {r.currency}</td>
+                  <td className="px-6 py-4 font-extrabold text-foreground">{r.totalSalesAmount?.toLocaleString()} <CurrencyName code={r.currency} /></td>
                   <td className="px-6 py-4">
                     <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                       r.status === "Finalized" || r.status === "Confirmed"

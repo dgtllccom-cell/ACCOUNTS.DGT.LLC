@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useRef, useState } from "react";
 import { printLoadingRecord } from "@/lib/reports/print-loading-record";
 import {
@@ -802,7 +803,7 @@ export function PurchaseLoadingPaymentStatement({
             ) : (
               Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
                 <div key={ccy} className="flex items-center justify-between border-b border-slate-100 pb-1 last:border-0 dark:border-slate-800">
-                  <span className="font-black text-slate-700 dark:text-slate-300">{ccy}</span>
+                  <span className="font-black text-slate-700 dark:text-slate-300"><CurrencyName code={ccy} /></span>
                   <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
                     Bal: {fmt(val.remaining, 0)}
                   </span>
@@ -1206,13 +1207,13 @@ export function PurchaseLoadingPaymentStatement({
                     </span>
                   </div>
                   <div className="space-y-1 text-[11px]">
-                    <div className="flex justify-between"><span className="text-slate-400">Purchase Total:</span><span className="font-bold">{fmt(viewModalRecord.purchaseTotal)} {viewModalRecord.purchaseCurrency}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Purchase Paid:</span><span className="font-bold text-emerald-600">{fmt(viewModalRecord.purchasePaid)} {viewModalRecord.purchaseCurrency}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Purchase Rem.:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.purchaseRemaining)} {viewModalRecord.purchaseCurrency}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-400">Purchase Total:</span><span className="font-bold">{fmt(viewModalRecord.purchaseTotal)} <CurrencyName code={viewModalRecord.purchaseCurrency} /></span></div>
+                    <div className="flex justify-between"><span className="text-slate-400">Purchase Paid:</span><span className="font-bold text-emerald-600">{fmt(viewModalRecord.purchasePaid)} <CurrencyName code={viewModalRecord.purchaseCurrency} /></span></div>
+                    <div className="flex justify-between"><span className="text-slate-400">Purchase Rem.:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.purchaseRemaining)} <CurrencyName code={viewModalRecord.purchaseCurrency} /></span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Ex. Rate:</span><span className="font-mono">{viewModalRecord.exRate}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Finance Total:</span><span className="font-semibold">{fmt(viewModalRecord.financeTotal)} {viewModalRecord.financeCurrency}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Finance Paid:</span><span className="font-semibold text-emerald-600">{fmt(viewModalRecord.financePaid)} {viewModalRecord.financeCurrency}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Finance Rem.:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.financeRemaining)} {viewModalRecord.financeCurrency}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-400">Finance Total:</span><span className="font-semibold">{fmt(viewModalRecord.financeTotal)} <CurrencyName code={viewModalRecord.financeCurrency} /></span></div>
+                    <div className="flex justify-between"><span className="text-slate-400">Finance Paid:</span><span className="font-semibold text-emerald-600">{fmt(viewModalRecord.financePaid)} <CurrencyName code={viewModalRecord.financeCurrency} /></span></div>
+                    <div className="flex justify-between"><span className="text-slate-400">Finance Rem.:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.financeRemaining)} <CurrencyName code={viewModalRecord.financeCurrency} /></span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Pay Status:</span><span className="font-bold uppercase text-blue-600">{viewModalRecord.purchaseRemaining <= 0.05 ? "Fully Paid" : viewModalRecord.purchasePaid > 0 ? "Partially Paid" : "Unpaid"}</span></div>
                   </div>
                 </div>
@@ -1253,7 +1254,7 @@ export function PurchaseLoadingPaymentStatement({
                     <div className="flex justify-between"><span className="text-slate-400">Branch:</span><span>{viewModalRecord.mainBranch}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Address:</span><span className="truncate max-w-[140px]">{notRecorded(viewModalRecord.form.supplierAddress || viewModalRecord.form.companyAddress)}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Contact:</span><span>{notRecorded(viewModalRecord.form.supplierPhone || viewModalRecord.form.contactPhone)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Currency:</span><span className="font-bold">{viewModalRecord.purchaseCurrency}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-400">Currency:</span><span className="font-bold"><CurrencyName code={viewModalRecord.purchaseCurrency} /></span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Bill Total:</span><span>{fmt(viewModalRecord.purchaseTotal)}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Outstanding:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.purchaseRemaining)}</span></div>
                   </div>
@@ -1274,7 +1275,7 @@ export function PurchaseLoadingPaymentStatement({
                     <div className="flex justify-between"><span className="text-slate-400">Branch:</span><span>{viewModalRecord.cityBranch}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Address:</span><span className="truncate max-w-[140px]">{notRecorded(viewModalRecord.form.buyerAddress)}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Contact:</span><span>{notRecorded(viewModalRecord.form.buyerPhone)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Currency:</span><span className="font-bold">{viewModalRecord.financeCurrency}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-400">Currency:</span><span className="font-bold"><CurrencyName code={viewModalRecord.financeCurrency} /></span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Finance Total:</span><span>{fmt(viewModalRecord.financeTotal)}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400">Outstanding:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.financeRemaining)}</span></div>
                   </div>
@@ -1344,8 +1345,8 @@ export function PurchaseLoadingPaymentStatement({
                               <td className="py-2.5 px-3 text-right font-mono">{fmt(recGross, 0)}</td>
                               <td className="py-2.5 px-3 text-right font-mono">{fmt(recTare, 0)}</td>
                               <td className="py-2.5 px-3 text-right font-mono font-bold">{fmt(recNet, 0)}</td>
-                              <td className="py-2.5 px-2 text-center font-mono font-bold text-indigo-600">{viewModalRecord.purchaseCurrency}</td>
-                              <td className="py-2.5 px-2 text-center font-mono font-bold text-indigo-600">{viewModalRecord.financeCurrency}</td>
+                              <td className="py-2.5 px-2 text-center font-mono font-bold text-indigo-600"><CurrencyName code={viewModalRecord.purchaseCurrency} /></td>
+                              <td className="py-2.5 px-2 text-center font-mono font-bold text-indigo-600"><CurrencyName code={viewModalRecord.financeCurrency} /></td>
                               <td className="py-2.5 px-3 font-mono">{recLoadDate}</td>
                               <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">{notRecorded(rec.receiving_location || recPayload.warehouse || "Transit Yard")}</td>
                               <td className="py-2.5 px-3 text-center">
@@ -1373,7 +1374,7 @@ export function PurchaseLoadingPaymentStatement({
                   </div>
 
                   <div className="flex items-center gap-4">
-                    <span>Purchase: <b className="font-mono">{fmt(viewModalRecord.purchaseTotal)}</b> | Paid: <b className="font-mono text-emerald-600">{fmt(viewModalRecord.purchasePaid)}</b> | Bal: <b className="font-mono text-rose-600">{fmt(viewModalRecord.purchaseRemaining)} {viewModalRecord.purchaseCurrency}</b></span>
+                    <span>Purchase: <b className="font-mono">{fmt(viewModalRecord.purchaseTotal)}</b> | Paid: <b className="font-mono text-emerald-600">{fmt(viewModalRecord.purchasePaid)}</b> | Bal: <b className="font-mono text-rose-600">{fmt(viewModalRecord.purchaseRemaining)} <CurrencyName code={viewModalRecord.purchaseCurrency} /></b></span>
                   </div>
 
                   <div className="flex items-center gap-4">

@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import React, { useMemo, useState, useEffect, Fragment } from "react";
 import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
@@ -461,7 +462,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
             </CardHeader>
             <CardContent className="p-4 space-y-3 text-xs">
               <div className="space-y-1.5 font-semibold">
-                <div className="flex justify-between"><span className="text-slate-400">CURRENCY:</span> <span className="font-mono font-black text-slate-800 dark:text-slate-200">{cg.currency}</span></div>
+                <div className="flex justify-between"><span className="text-slate-400">CURRENCY:</span> <span className="font-mono font-black text-slate-800 dark:text-slate-200"><CurrencyName code={cg.currency} /></span></div>
                 <div className="flex justify-between"><span className="text-slate-400">{th("TOTAL PURCHASE")}:</span> <span className="font-mono font-black text-slate-900 dark:text-slate-100">{cg.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
                 <div className="flex justify-between"><span className="text-slate-400">{th("TOTAL TRANSFERRED")}:</span> <span className="font-mono font-black text-emerald-600">{cg.totalPosted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
                 <div className="flex justify-between border-t border-slate-100 dark:border-slate-800 pt-1.5"><span className="text-slate-400">{th("REMAINING BALANCE")}:</span> <span className="font-mono font-bold text-slate-800 dark:text-slate-200">0.00</span></div>
@@ -553,7 +554,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                           <div className="flex items-center justify-between">
                             <span>{cg.countryName} ({cg.records.length} RECORDS)</span>
                             <span className="font-mono text-emerald-600 dark:text-emerald-400">
-                              TOTAL: {cg.currency} {cg.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              TOTAL: <CurrencyName code={cg.currency} /> {cg.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
                           </div>
                         </td>
@@ -931,7 +932,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                             <p className="mb-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">{tt("lpjr.inv_supplier_details","Supplier Details")}</p>
                             <p className="text-sm font-black text-slate-900">{supplierName}</p>
                             <p className="mt-1 text-slate-500">{th("COUNTRY")}: United Arab Emirates</p>
-                            <p className="text-slate-500">{tt("lpjr.inv_invoice_currency","Invoice Currency")}: <span className="font-bold text-slate-800">{rowCurrency}</span></p>
+                            <p className="text-slate-500">{tt("lpjr.inv_invoice_currency","Invoice Currency")}: <span className="font-bold text-slate-800"><CurrencyName code={rowCurrency} /></span></p>
                           </div>
                           <div className="rounded-xl border border-slate-200 bg-white p-3">
                             <p className="mb-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">{tt("lpjr.inv_delivery_wh","Delivery / Warehouse")}</p>
@@ -981,7 +982,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                                 <td className="border border-slate-200 p-2 text-right font-mono">{rowSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                 <td className="border border-slate-200 p-2 text-right font-mono">{rowVatPercent}%</td>
                                 <td className="border border-slate-200 p-2 text-right font-mono text-red-650">{rowTaxAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                                <td className="border border-slate-200 p-2 text-right font-mono font-black text-emerald-700">{rowCurrency} {rowFinalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                <td className="border border-slate-200 p-2 text-right font-mono font-black text-emerald-700"><CurrencyName code={rowCurrency} /> {rowFinalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                               </tr>
                             </tbody>
                           </table>
@@ -1005,9 +1006,9 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                             <div className="overflow-hidden rounded-xl border border-slate-300 text-[11px]">
                               <div className="bg-slate-100 px-3 py-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-700">{tt("lpjr.inv_summary","Summary")}</div>
                               <div className="space-y-2 p-3">
-                                <div className="flex justify-between"><span>{tt("lpjr.inv_sub_total","Sub Total")}</span><span className="font-mono font-bold">{rowCurrency} {rowSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-                                <div className="flex justify-between text-red-650"><span>{tt("lpjr.inv_vat_total","VAT Total")}</span><span className="font-mono font-bold">{rowCurrency} {rowTaxAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-                                <div className="flex justify-between border-t border-slate-300 pt-2 text-sm font-black text-emerald-700"><span>{tt("lpjr.inv_grand_total","Grand Total")}</span><span className="font-mono">{rowCurrency} {rowGrandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                                <div className="flex justify-between"><span>{tt("lpjr.inv_sub_total","Sub Total")}</span><span className="font-mono font-bold"><CurrencyName code={rowCurrency} /> {rowSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                                <div className="flex justify-between text-red-650"><span>{tt("lpjr.inv_vat_total","VAT Total")}</span><span className="font-mono font-bold"><CurrencyName code={rowCurrency} /> {rowTaxAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                                <div className="flex justify-between border-t border-slate-300 pt-2 text-sm font-black text-emerald-700"><span>{tt("lpjr.inv_grand_total","Grand Total")}</span><span className="font-mono"><CurrencyName code={rowCurrency} /> {rowGrandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
                               </div>
                             </div>
                           </div>
@@ -1064,7 +1065,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                         </span>
                         {selectedRowForVoucher.paymentMode === "Advance" && (
                           <div className="text-[11px] text-red-500 font-bold uppercase mt-1 font-mono">
-                            {tt("lpjr.vchr_remaining_bal","Remaining Bal")}: {rowCurrency} {Number(selectedRowForVoucher.remainingBalance || selectedRowForVoucher.remaining_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {tt("lpjr.vchr_remaining_bal","Remaining Bal")}: <CurrencyName code={rowCurrency} /> {Number(selectedRowForVoucher.remainingBalance || selectedRowForVoucher.remaining_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
                         )}
                       </div>
@@ -1116,7 +1117,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                               ${rowUnitPrice.toLocaleString()}
                             </td>
                             <td className="p-2 text-right font-mono font-black text-emerald-650">
-                              {rowCurrency} {rowFinalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              <CurrencyName code={rowCurrency} /> {rowFinalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </td>
                           </tr>
                         </tbody>
@@ -1126,7 +1127,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                     <div className="bg-slate-900 text-white rounded-lg p-3 flex justify-between items-center text-xs">
                       <span className="font-bold text-slate-350 uppercase">{tt("lptp.total_bill_amount", "Total Bill Amount:")}</span>
                       <span className="font-mono text-base font-black text-emerald-400">
-                        {rowCurrency} {rowFinalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <CurrencyName code={rowCurrency} /> {rowFinalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
                   </div>

@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   Building2,
@@ -1376,7 +1377,7 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
                 <div>
                   <span className="text-muted-foreground block text-[11px]">{tt("bankroz.amount", "Amount")}</span>
                   <span className="font-mono font-bold text-blue-600">
-                    {fmtNumber(actionModalRow.debit || actionModalRow.credit)} {actionModalRow.currency}
+                    {fmtNumber(actionModalRow.debit || actionModalRow.credit)} <CurrencyName code={actionModalRow.currency} />
                   </span>
                 </div>
               </div>

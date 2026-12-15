@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Printer, BarChart3, Loader2, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -345,7 +346,7 @@ export function BillCostReportsView({ lang: langProp }: { lang?: string }) {
                       const t = data.totals?.[c.key];
                       return (
                         <td key={c.key} className={`py-1.5 ${c.align === "right" ? s.textEnd + " tabular-nums" : s.textStart}`}>
-                          {idx === 0 ? s.t("rc_total_row", "Total") : t == null ? "" : c.kind === "money" ? `${data.functionalCurrency} ${fmtMoney(t)}` : fmtQty(t)}
+                          <CurrencyText text={idx === 0 ? s.t("rc_total_row", "Total") : t == null ? "" : c.kind === "money" ? `${data.functionalCurrency} ${fmtMoney(t)}` : fmtQty(t)} />
                         </td>
                       );
                     })}
@@ -353,7 +354,7 @@ export function BillCostReportsView({ lang: langProp }: { lang?: string }) {
                 </tbody>
               </table>
               <p className="mt-3 text-[11px] text-slate-400">
-                {data.mixedCurrencyScope ? `${s.t("rc_mixed_note", "Several currencies exist in this scope. Figures are shown for one currency at a time — different currencies are never added together.")} ` : ""}{s.t("rc_footnote", "All functional-currency figures are read as posted — no exchange rate is recomputed.")} · {data.functionalCurrency} · {data.rowCount} {s.t("rc_rows", "rows")}
+                <CurrencyText text={data.mixedCurrencyScope ? `${s.t("rc_mixed_note", "Several currencies exist in this scope. Figures are shown for one currency at a time — different currencies are never added together.")} ` : ""} />{s.t("rc_footnote", "All functional-currency figures are read as posted — no exchange rate is recomputed.")} · <CurrencyName code={data.functionalCurrency} /> · {data.rowCount} {s.t("rc_rows", "rows")}
               </p>
             </div>
           )}

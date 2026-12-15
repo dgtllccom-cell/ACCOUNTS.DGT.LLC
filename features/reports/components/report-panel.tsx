@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -1120,7 +1121,7 @@ export function ReportPanel({ lang: initialLang, initialScopeLevel = "global", v
               {_("report.branch_label", "Branch")}: <strong className="text-slate-900 dark:text-white">{applied.branch || applied.mainBranch || th("ALL BRANCHES")}</strong>
             </span>
             <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              {_("report.currency_label", "Currency")}: <strong className="text-slate-900 dark:text-white">{applied.currency ?? _("common.all", "All")}</strong>
+              {_("report.currency_label", "Currency")}: <strong className="text-slate-900 dark:text-white"><CurrencyName code={applied.currency ?? _("common.all", "All")} /></strong>
             </span>
           </div>
           <div className="flex items-center gap-2">

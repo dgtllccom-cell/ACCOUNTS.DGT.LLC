@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useState, useMemo, useEffect } from "react";
 import { Search, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { t, type UiKey } from "@/lib/i18n/ui";
@@ -80,7 +81,7 @@ function formatCell(value: any, format?: string, currency?: string): React.React
         "font-mono text-sm font-bold tabular-nums",
         isNeg ? "text-rose-600 dark:text-rose-400" : "text-slate-800 dark:text-slate-200"
       )}>
-        {currency && <span className="text-xs text-slate-400 mr-0.5">{currency}</span>}
+        {currency && <span className="text-xs text-slate-400 mr-0.5"><CurrencyName code={currency} /></span>}
         {formatted}
       </span>
     );

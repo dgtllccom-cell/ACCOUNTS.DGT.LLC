@@ -7,6 +7,7 @@
  * the central dictionary (sbr.*) so the whole screen follows EN / UR / AR / FA / PS with RTL; the numbers never change with the language.
  */
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -263,7 +264,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
                 <td className={num}>{nf(r.totals.purchased.qty)}</td>
                 <td className={num}>{nf(r.totals.sold.qty)}</td>
                 <td className={`${num} font-black`}>{nf(r.totals.remaining.qty)}</td>
-                <td className={cell}>{money ? <span className="whitespace-nowrap">{r.paid != null ? nf(r.paid) : "—"} / {r.amount != null ? nf(r.amount) : "—"} {r.currency}</span> : s.t("not_shown", "Not Shown")}</td>
+                <td className={cell}>{money ? <span className="whitespace-nowrap">{r.paid != null ? nf(r.paid) : "—"} / {r.amount != null ? nf(r.amount) : "—"} <CurrencyName code={r.currency} /></span> : s.t("not_shown", "Not Shown")}</td>
                 <td className={cell}><button type="button" data-testid="sbr-view-journal" onClick={() => openBill(r.type, r.id)} className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[12px] font-bold text-white hover:bg-blue-700"><Eye className="h-3.5 w-3.5" />{s.t("view_journal", "View Full Journal")}</button></td>
               </tr>
             ))}
@@ -295,7 +296,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
                 <td className={num}>{nf(r.qty)} {U(r.unit)}</td>
                 <td className={num}>{kg(r.gross)}</td>
                 <td className={num}>{kg(r.net)}</td>
-                {money && <td className={num}>{r.amount != null ? `${nf(r.amount)} ${r.currency}` : "—"}</td>}
+                {money && <td className={num}><CurrencyText text={r.amount != null ? `${nf(r.amount)} ${r.currency}` : "—"} /></td>}
                 <td className={cell}>{saleStatus(r.status)}</td>
                 <td className={cell}><button type="button" onClick={() => void printSalesBill(r.salesBillNo)} title={s.t("print_sales_bill", "Print this sales bill report")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border hover:bg-slate-50"><Printer className="h-3.5 w-3.5" /></button></td>
               </tr>
@@ -373,7 +374,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className={cell}><BillLink type={r.billType} id={r.billId} no={r.billNo} /></td><td className={cell}>{r.supplierAccount || "—"}</td>
-                <td className={num}>{money && r.purchaseAmount != null ? nf(r.purchaseAmount) : money ? "—" : s.t("not_shown", "Not Shown")}</td><td className={cell}>{r.billCurrency}</td><td className={num}>{r.billExchangeRate != null ? nf(r.billExchangeRate, 4) : "—"}</td>
+                <td className={num}>{money && r.purchaseAmount != null ? nf(r.purchaseAmount) : money ? "—" : s.t("not_shown", "Not Shown")}</td><td className={cell}><CurrencyName code={r.billCurrency} /></td><td className={num}>{r.billExchangeRate != null ? nf(r.billExchangeRate, 4) : "—"}</td>
                 <td className={num}>{money && r.paidTotal != null ? nf(r.paidTotal) : "—"}</td><td className={num}>{money && r.remainingPayable != null ? nf(r.remainingPayable) : "—"}</td>
                 <td className={cell} dir="ltr">{dt(r.date)}</td><td className={cell}>{[r.kind, r.method].filter(Boolean).join(" · ") || "—"}</td><td className={num}>{money && r.status !== "none" ? nf(r.amount) : "—"}</td>
                 <td className={cell}>{payStatus(r.status === "none" ? r.billPaymentStatus || "none" : r.status)}</td>

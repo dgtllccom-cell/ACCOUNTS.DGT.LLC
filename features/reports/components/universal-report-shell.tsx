@@ -119,6 +119,9 @@ export type UniversalReportShellProps = {
     statuses: Array<{ value: string; label: string }>;
   };
   /** Which filter controls to show (some reports have no branch/status axis). */
+  /** more parameters of this report, shown inside the filter panel */
+  moreFilters?: React.ReactNode;
+  onResetFilters?: () => void;
   showFilters?: Partial<Record<keyof ReportFilterState, boolean>>;
 
   branchUser: BranchUserDetails;
@@ -415,10 +418,11 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
                     </div>
                   ) : null}
                 </div>
+                {props.moreFilters ? <div className="mt-3">{props.moreFilters}</div> : null}
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => { props.onFiltersChange({ dateFrom: "", dateTo: "", countryId: "", stateId: "", cityId: "", branchId: "", status: "" }); }}
+                    onClick={() => { props.onResetFilters?.(); props.onFiltersChange({ dateFrom: "", dateTo: "", countryId: "", stateId: "", cityId: "", branchId: "", status: "" }); }}
                     className="text-[11px] font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                   >
                     {s.t("f_reset", "Reset")}
