@@ -48,6 +48,14 @@ interface Mailbox {
   country_branch_id?: string | null;
   city_branch_id?: string | null;
   imap_host?: string | null;
+  has_password?: boolean;
+  sent_count?: number;
+  received_count?: number;
+  last_sent_at?: string | null;
+  last_received_at?: string | null;
+  country_name?: string | null;
+  branch_name?: string | null;
+  city_branch_name?: string | null;
 }
 
 interface ScopeOptions {
@@ -262,7 +270,7 @@ export function DgtMailManagementView() {
   });
 
   return (
-    <div dir={s.dir} className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+    <div dir={s.dir} className="p-4 sm:p-6 lg:p-8 space-y-6 w-full max-w-none">
       {/* 1. Standard Page Header */}
       <MailPageHeader
         title="Mailbox Management & Credentials"
@@ -645,6 +653,22 @@ export function DgtMailManagementView() {
         </div>
       </div>
 
+      {/* Live status of every mailbox: which one works, how much went out and came in */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3" data-testid="mailbox-stats">
+        {[
+          { label: s.t('stat_total', 'Mailboxes'), value: mailboxes.length, tone: 'text-slate-900 dark:text-white' },
+          { label: s.t('stat_working', 'Working'), value: mailboxes.filter(m => m.has_password && m.last_connection_status === 'success').length, tone: 'text-emerald-600' },
+          { label: s.t('stat_no_password', 'Password not set'), value: mailboxes.filter(m => !m.has_password).length, tone: 'text-amber-600' },
+          { label: s.t('stat_sent', 'Mails sent'), value: mailboxes.reduce((n, m) => n + (m.sent_count || 0), 0), tone: 'text-blue-600' },
+          { label: s.t('stat_received', 'Mails received'), value: mailboxes.reduce((n, m) => n + (m.received_count || 0), 0), tone: 'text-indigo-600' },
+        ].map(card => (
+          <div key={card.label} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{card.label}</div>
+            <div className={`mt-1 text-3xl font-black ${card.tone}`}>{card.value}</div>
+          </div>
+        ))}
+      </div>
+
       {/* ================================================== */}
       {/* 7. MAILBOX CARDS & LIST */}
       {/* ================================================== */}
@@ -657,6 +681,8 @@ export function DgtMailManagementView() {
                 <Th className="px-5 py-3.5">Display Name</Th>
                 <Th className="px-5 py-3.5">Country / Branch</Th>
                 <Th className="px-5 py-3.5">IMAP / SMTP</Th>
+                <Th className="px-5 py-3.5">{s.t('col_sent', 'Sent')}</Th>
+                <Th className="px-5 py-3.5">{s.t('col_received', 'Received')}</Th>
                 <Th className="px-5 py-3.5">Storage Used</Th>
                 <Th className="px-5 py-3.5">Status</Th>
                 <Th className="px-5 py-3.5">Last Test</Th>
@@ -666,7 +692,7 @@ export function DgtMailManagementView() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
+                  <td colSpan={10} className="px-5 py-12 text-center text-slate-400">
                     <div className="flex items-center justify-center gap-2">
                       <RefreshCw className="h-4 w-4 animate-spin text-blue-600" />
                       <span>Loading mailboxes...</span>
@@ -675,7 +701,7 @@ export function DgtMailManagementView() {
                 </tr>
               ) : filteredMailboxes.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
+                  <td colSpan={10} className="px-5 py-12 text-center text-slate-400">
                     No mailboxes configured yet. Click &quot;Add Mailbox&quot; to connect a new account.
                   </td>
                 </tr>
@@ -705,7 +731,7 @@ export function DgtMailManagementView() {
 
                       {/* Country / Branch */}
                       <td className="px-5 py-3.5 text-slate-600 dark:text-slate-400">
-                        UAE / Dubai HQ
+                        {[mb.country_name, mb.branch_name, mb.city_branch_name].filter(Boolean).join(' / ') || s.t('super_admin_scope', 'Super Admin (all branches)')}
                       </td>
 
                       {/* IMAP / SMTP Status - REAL FROM DATABASE */}
@@ -740,6 +766,16 @@ export function DgtMailManagementView() {
                         </div>
                       </td>
 
+                      {/* Sent / Received */}
+                      <td className="px-5 py-3.5 font-bold text-blue-700 dark:text-blue-300">
+                        {mb.sent_count ?? 0}
+                        {mb.last_sent_at && <div className="text-[10px] font-normal text-slate-400">{new Date(mb.last_sent_at).toLocaleDateString('en-GB')}</div>}
+                      </td>
+                      <td className="px-5 py-3.5 font-bold text-indigo-700 dark:text-indigo-300">
+                        {mb.received_count ?? 0}
+                        {mb.last_received_at && <div className="text-[10px] font-normal text-slate-400">{new Date(mb.last_received_at).toLocaleDateString('en-GB')}</div>}
+                      </td>
+
                       {/* Storage Used */}
                       <td className="px-5 py-3.5 min-w-[130px]">
                         <div className="flex items-center justify-between text-[11px] mb-1">
@@ -757,8 +793,16 @@ export function DgtMailManagementView() {
                       {/* Status */}
                       <td className="px-5 py-3.5">
                         <MailStatusBadge
-                          status={mb.is_active ? 'active' : 'suspended'}
-                          label={mb.is_active ? 'ACTIVE' : 'SUSPENDED'}
+                          status={!mb.is_active ? 'suspended' : mb.has_password && mb.last_connection_status === 'success' ? 'active' : 'pending'}
+                          label={
+                            !mb.is_active
+                              ? 'SUSPENDED'
+                              : !mb.has_password
+                                ? s.t('status_no_password', 'PASSWORD NOT SET')
+                                : mb.last_connection_status === 'success'
+                                  ? s.t('status_working', 'WORKING')
+                                  : s.t('status_untested', 'NOT TESTED')
+                          }
                           size="sm"
                         />
                       </td>
@@ -767,7 +811,7 @@ export function DgtMailManagementView() {
                       <td className="px-5 py-3.5 text-slate-400 text-[11px] font-mono whitespace-nowrap">
                         {mb.last_connection_test
                           ? new Date(mb.last_connection_test).toLocaleDateString()
-                          : 'Online'}
+                          : '—'}
                       </td>
 
                       {/* Actions Menu */}

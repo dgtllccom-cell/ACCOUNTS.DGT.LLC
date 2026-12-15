@@ -68,7 +68,7 @@ export function MailActivityView() {
     'rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm';
 
   return (
-    <div dir={s.dir} className="mx-auto max-w-[1400px] space-y-5 p-4 md:p-6">
+    <div dir={s.dir} className="w-full max-w-none space-y-5 p-4 md:p-6">
       <MailPageHeader
         title={s.t('title', 'Mail Activity')}
         description={s.t('description', 'Every mail sent or received by any branch mailbox — who, and when. Only the Super Admin can see and delete emails.')}
