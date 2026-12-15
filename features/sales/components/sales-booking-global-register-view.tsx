@@ -440,7 +440,7 @@ export function SalesBookingGlobalRegisterView({
   const baseRegisterUrl = useLocalSalesPage ? localPath : "/dashboard/sales/new-sales-booking-order";
 
   const openNewEntry = () => {
-    const nextUrl = useLocalSalesPage ? `${localPath}?mode=new` : "/dashboard/sales/new-sales-booking-order?mode=new";
+    const nextUrl = useLocalSalesPage ? `${localPath}?mode=new&returnTo=${encodeURIComponent(localPath)}` : "/dashboard/sales/new-sales-booking-order?mode=new";
     setIsFormMode(true);
     router.push(nextUrl as any);
   };
@@ -451,7 +451,7 @@ export function SalesBookingGlobalRegisterView({
     const row = reports.find((x) => x?.id === orderId);
     const localRow = useLocalSalesPage || (row && isSavedLocalSale(row.form_data));
     const nextUrl = localRow
-      ? `${localPath}?salesOrderId=${encodeURIComponent(orderId)}`
+      ? `${localPath}?salesOrderId=${encodeURIComponent(orderId)}&returnTo=${encodeURIComponent(localPath)}`
       : `/dashboard/sales/new-sales-booking-order?salesOrderId=${encodeURIComponent(orderId)}`;
     if (localRow && !useLocalSalesPage) { router.push(nextUrl as any); return; }
     setIsFormMode(true);
@@ -612,7 +612,8 @@ export function SalesBookingGlobalRegisterView({
   if (isFormMode) {
     return (
       <div dir={isRtl ? "rtl" : "ltr"} className="w-full max-w-[1920px] mx-auto px-2 sm:px-4 py-3 space-y-3">
-        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        {/* The Local Sales form uses the page's own top bar (Back … ✕) — no second Back strip here */}
+        <div className={cn("hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900", useLocalSalesPage && localSalesForm && !lotParam ? "" : "sm:flex")}>
           <div className="flex items-center gap-3">
             <button
               type="button"
