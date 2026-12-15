@@ -3379,15 +3379,15 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 isLocal={isLocalSale}
                 busy={savingOrder}
                 onLoadBooking={(no) => router.push(`/dashboard/sales/new-sales-booking-order?${isLocalSale ? "source=local&" : ""}salesOrderNo=${encodeURIComponent(no)}`)}
-                onRegister={() => router.push(isLocalSale ? "/dashboard/sales/new-sales-booking-order?source=local" : "/dashboard/sales/new-sales-booking-order")}
+                onRegister={() => router.push(isLocalSale ? "/dashboard/sales/local-sales" : "/dashboard/sales/new-sales-booking-order")}
                 onNew={() => {
                   handleReset();
                   setActiveTab("booking");
-                  router.push(isLocalSale ? "/dashboard/sales/new-sales-booking-order?source=local&mode=new" : "/dashboard/sales/new-sales-booking-order?mode=new");
+                  router.push(isLocalSale ? "/dashboard/sales/local-sales?mode=new" : "/dashboard/sales/new-sales-booking-order?mode=new");
                 }}
                 onReport={() => handleOpenA4Report(false)}
                 onHandover={() => setHandoverModalOpen(true)}
-                onClose={() => router.push(isLocalSale ? "/dashboard/sales/new-sales-booking-order?source=local" : "/dashboard/sales/new-sales-booking-order")}
+                onClose={() => router.push(isLocalSale ? "/dashboard/sales/local-sales" : "/dashboard/sales/new-sales-booking-order")}
                 stepNav={<SbkStepHeader variant="bar" lang={lang} step={stepOfTab(activeTab)} savedSteps={savedBookingSteps}
                   canOpen={canOpenBookingStep} onOpen={openBookingStep} />}
                 actions={[
