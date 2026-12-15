@@ -27,7 +27,7 @@ import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { Th } from "@/components/ui/translated-th";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { VoiceFormFill } from "@/components/voice-form-fill";
-import { Sparkles } from "lucide-react";
+import { Sparkles, ArrowLeft, X } from "lucide-react";
 import { calculateExpenseLine, ExpenseCalcError, type TaxMode } from "@/lib/finance/expense-line-calculator";
 
 type TaxCodeRow = {
@@ -1090,6 +1090,21 @@ export function ExpensesBillEntryForm({
       </div>
 
       <div className="print:hidden">
+      {/* Linked bill opens full screen over the page header, so it carries its own Back and ✕ (owner 15-Dec-2026):
+          both return to the screen it was opened from (Bill Expenses / P/S Journal transfer form). */}
+      {linkedBill && (
+        <div className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95" data-testid="linked-bill-topbar">
+          <button type="button" onClick={() => onLinkedClose?.()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /> {tt("common.back", "Back")}
+          </button>
+          <div className="min-w-0 flex-1 truncate text-center text-[13px] font-black text-slate-800 dark:text-slate-100">
+            {tt("ebl.title", "Expenses Bill")} — {tt(`ebl.kind_${linkedBill.kind}`, linkedBill.kind)} · <bdi className="font-mono">{linkedBill.billNo}</bdi>
+          </div>
+          <button type="button" aria-label={tt("common.close", "Close")} onClick={() => onLinkedClose?.()} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {/* Page Header Portal */}
       {portalNode && createPortal(
         <div className="flex items-center gap-3">

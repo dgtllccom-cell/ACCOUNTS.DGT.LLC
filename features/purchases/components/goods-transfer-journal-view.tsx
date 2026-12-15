@@ -962,8 +962,11 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
                       const t = h.e.kind === "other" ? (data.transfers as Json[]).find((x) => x.id === h.e.transferId) : null;
                       return (
                         <tr key={h.key} className={h.e === last ? "bg-[#f3fbf6]" : ""}>
-                          <td className={td}>{i + 1}</td>
-                          <td className={td}>{h.no || "—"}</td><td className={td}>{dateFmt(h.e.date)}</td><td className={td}>{h.from}</td><td className={td}>{h.to}</td>
+                          {/* each row is ONE transfer: Transfer 1 = Local Purchase → Loading, Transfer 2 = Loading → Warehouse … (owner 15-Dec-2026) */}
+                          <td className={td}><span className="inline-flex min-w-[4.5rem] justify-center whitespace-nowrap rounded-full bg-[#e8f0ff] px-2 py-0.5 text-[11px] font-extrabold text-[#0b3fa8]">{v.t("hist_step", "Transfer")} {i + 1}</span></td>
+                          <td className={`${td} whitespace-nowrap font-mono font-bold text-[#0b3fa8]`} dir="ltr">{h.no || "—"}</td><td className={`${td} whitespace-nowrap`}>{dateFmt(h.e.date)}</td>
+                          <td className={td}><span className="inline-block rounded-md bg-slate-100 px-1.5 py-0.5 font-semibold">{h.from}</span></td>
+                          <td className={td}><span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800"><span aria-hidden="true" className="rtl:rotate-180">→</span>{h.to}</span></td>
                           <td className={td}>{qtyFmt(h.e.qty)}</td><td className={td}>{wtFmt(h.e.gross)}</td><td className={td}>{wtFmt(h.e.net)}</td>
                           <td className={td}>
                             <span className={`inline-block whitespace-nowrap rounded-xl px-2 py-0.5 text-[11px] font-bold ${h.tone}`}>{h.status}</span>

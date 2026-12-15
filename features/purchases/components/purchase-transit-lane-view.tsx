@@ -431,10 +431,14 @@ export function PurchaseTransitLaneView({
         action: "route_bill_expenses", laneId: billExpenseTarget.id,
       });
       if (!result.billExpenseId) throw new Error(unknownExpenseDestinationLabel);
+      const isSales = billExpenseTarget.source_type === "sales_booking" || billExpenseTarget.source_type === "local_sales";
+      // Confirm opens the bill straight away in Purchase / Sales Expenses (full screen); Back returns here (owner 15-Dec-2026).
+      const url = `/dashboard/expenses/${isSales ? "sales" : "purchase"}?open=${encodeURIComponent(result.billExpenseId)}`;
       setBillExpenseTarget(null);
-      setRoutedUrl(`/dashboard/bill-cost-profit/bill/${encodeURIComponent(result.billExpenseId)}`);
+      setRoutedUrl(url);
       setNotice(`${T("done_transferred", "Transferred")} · ${billExpensesLabel}`);
       await load();
+      if (typeof window !== "undefined") window.location.assign(`${url}&returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     } catch (e) {
       setBillExpenseError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -1018,11 +1022,30 @@ export function PurchaseTransitLaneView({
 
       {billExpenseTarget && <SimpleModal title={transferBillExpensesLabel}
         onClose={() => { if (!billExpenseBusy) setBillExpenseTarget(null); }}>
-        <div dir={s.dir} className="space-y-3">
-          <p><bdi>{billExpenseTarget.purchase_ref_no || billExpenseTarget.loading_record_no || "—"}</bdi></p>
-          {billExpenseError && <p role="alert" className="text-sm text-rose-700">{billExpenseError}</p>}
-          <button type="button" disabled={billExpenseBusy} className={`${btnCls} min-h-11 bg-indigo-600 text-white`}
-            onClick={() => void confirmBillExpenseRouting()}>{s.tGlobal("common.confirm", "Confirm")}</button>
+        <div dir={s.dir} className="space-y-3 text-[12px]" data-testid="bill-expenses-confirm">
+          {/* What is being transferred: this bill / load only goes to Bill Expenses, where its expense bills are added. */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/40">
+            <span className="text-slate-500">{HL("col_bill_no", "Bill No.")}</span>
+            <b className="text-end font-mono" dir="ltr">{billExpenseTarget.purchase_ref_no || billExpenseTarget.loading_record_no || "—"}</b>
+            <span className="text-slate-500">{HL("col_source", "Source")}</span>
+            <b className="text-end">{billTypeLabel(String(billExpenseTarget.source_type || ""))}</b>
+            <span className="text-slate-500">{HL("col_goods", "Goods")}</span>
+            <b className="text-end" dir="auto">{billExpenseTarget.goods_name || "—"}</b>
+            <span className="text-slate-500">{HL("col_qty", "Loaded Qty")}</span>
+            <b className="text-end tabular-nums" dir="ltr">{Number(billExpenseTarget.loaded_quantity || 0).toLocaleString()} {billExpenseTarget.unit || ""}</b>
+            <span className="text-slate-500">{HL("col_branch", "Branch")}</span>
+            <b className="text-end" dir="auto">{billExpenseTarget.branch_name || billExpenseTarget.city_branch_name || "—"}</b>
+          </div>
+          <p className="rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
+            {T("bexp_confirm_hint", "Confirm opens this bill in Expenses. Add its Clearing Agent, Truck, Customs or Other bills there, one by one.")}
+          </p>
+          {billExpenseError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{billExpenseError}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" disabled={billExpenseBusy} className={`${btnCls} min-h-11 border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200`}
+              onClick={() => setBillExpenseTarget(null)}>{s.tGlobal("common.cancel", "Cancel")}</button>
+            <button type="button" disabled={billExpenseBusy} className={`${btnCls} min-h-11 bg-indigo-600 px-5 text-white`}
+              onClick={() => void confirmBillExpenseRouting()}>{billExpenseBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}{s.tGlobal("common.confirm", "Confirm")}</button>
+          </div>
         </div>
       </SimpleModal>}
 
@@ -1838,36 +1861,7 @@ function DetailDialog({
     }
   };
 
-  // expenses
-  const [exType, setExType] = useState("customs");
-  const [exAmount, setExAmount] = useState("");
-  const [exCur, setExCur] = useState("USD");
-  const [exDesc, setExDesc] = useState("");
-  const [exPayee, setExPayee] = useState("external_agent");
-  const [exName, setExName] = useState("");
 
-  const addExpense = async () => {
-    setLocal(true);
-    setError(null);
-    try {
-      await apiPost(`/api/erp/purchases/lane/${l.id}/expenses`, {
-        expenseType: exType,
-        amount: Number(exAmount),
-        currency: exCur,
-        description: exDesc || null,
-        payeeType: exPayee,
-        payeeName: exName || null,
-      });
-      setExAmount("");
-      setExDesc("");
-      setNotice(T("done_expense_added", "Expense added as a draft."));
-      await onChanged();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLocal(false);
-    }
-  };
 
   const advance = async (expenseId: string, action: "review" | "confirm" | "cancel") => {
     setLocal(true);
@@ -1911,7 +1905,6 @@ function DetailDialog({
     continue_transit: T("disp_continue", "Continue Transit"),
     hold: T("disp_hold", "Hold at Current Location"),
   };
-  const exTypes = ["transport", "port", "customs", "clearing", "detention", "handling", "other"];
 
   return createPortal(
     <div
@@ -2206,81 +2199,10 @@ function DetailDialog({
                 ))}
               </ul>
             )}
-            {detail.canAct && l.lane_status !== "completed" && (
-              <div
-                className="mt-2 grid grid-cols-2 gap-2 rounded-lg border border-dashed border-slate-300 p-2 dark:border-slate-700"
-                data-testid="expense-form"
-              >
-                <select
-                  value={exType}
-                  onChange={(e) => setExType(e.target.value)}
-                  className={inputCls}
-                  data-testid="ex-type"
-                >
-                  {exTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {T("ex_" + t, t)}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={exPayee}
-                  onChange={(e) => setExPayee(e.target.value)}
-                  className={inputCls}
-                  data-testid="ex-payee"
-                >
-                  <option value="external_agent">
-                    {T("tt_external_agent", "External clearing agent / logistics partner")}
-                  </option>
-                  <option value="internal_agent">{T("tt_internal_agent", "Internal clearing agent")}</option>
-                  <option value="internal_branch">
-                    {T("payee_branch", "Internal branch (inter-branch settlement)")}
-                  </option>
-                  <option value="other">{T("payee_other", "Other")}</option>
-                </select>
-                <input
-                  value={exAmount}
-                  onChange={(e) => setExAmount(e.target.value)}
-                  inputMode="decimal"
-                  placeholder={T("amount", "Amount")}
-                  className={inputCls}
-                  data-testid="ex-amount"
-                  dir="ltr"
-                />
-                <input
-                  value={exCur}
-                  onChange={(e) => setExCur(e.target.value.toUpperCase().slice(0, 3))}
-                  placeholder="USD"
-                  className={inputCls}
-                  data-testid="ex-cur"
-                  dir="ltr"
-                />
-                <input
-                  value={exName}
-                  onChange={(e) => setExName(e.target.value)}
-                  placeholder={T("payee_name", "Payee name")}
-                  className={inputCls}
-                  data-testid="ex-name"
-                  dir="auto"
-                />
-                <input
-                  value={exDesc}
-                  onChange={(e) => setExDesc(e.target.value)}
-                  placeholder={T("description", "Description")}
-                  className={inputCls}
-                  dir="auto"
-                />
-                <button
-                  type="button"
-                  disabled={local || !exAmount}
-                  onClick={() => void addExpense()}
-                  className={`${btnCls} col-span-2 justify-center bg-blue-600 text-white`}
-                  data-testid="ex-add"
-                >
-                  {T("add_expense", "Add expense (draft)")}
-                </button>
-              </div>
-            )}
+            {/* Amounts are entered only in Expenses → Purchase / Sales Expenses (owner 15-Dec-2026): this load shows where it went. */}
+            <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300">
+              {T("expenses_where", "Expense bills for this load are added in Expenses → Purchase / Sales Expenses (use Transfer to Bill Expenses).")}
+            </p>
           </div>
 
           {/* Audit History */}
