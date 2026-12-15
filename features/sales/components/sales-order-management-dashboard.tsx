@@ -459,7 +459,7 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
         orientation="landscape"
       />
       <Button
-        onClick={() => router.push(localTransfer ? "/dashboard/sales/new-sales-booking-order?source=local&mode=new" : "/dashboard/sales/new-sales-booking-order")}
+        onClick={() => router.push(localTransfer ? "/dashboard/sales/local-sales?mode=new" : "/dashboard/sales/new-sales-booking-order")}
         className="h-9 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-4 rounded-lg shadow-md shadow-blue-100"
       >
         + {t(activeLang, "sales.sodash_create_booking", "Create Booking")}

@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { apiFetch, apiGet } from "@/lib/api/client";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
+import { isSavedLocalSale, LOCAL_SALES_PATH } from "@/lib/sales/local-sales-route";
 import { t } from "@/lib/i18n/ui";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { EntryMethodSelector } from "@/features/document-intelligence/components/entry-method-selector";
@@ -431,30 +432,26 @@ export function SalesBookingGlobalRegisterView({
   };
 
   // On the dedicated Local Sales page the register and its + New form live at that page's own URL.
-  const useLocalSalesPage = isLocalSalesPage && Boolean(localSalesPath);
-  const baseRegisterUrl = useLocalSalesPage
-    ? String(localSalesPath)
-    : isLocalSalesPage
-    ? "/dashboard/sales/new-sales-booking-order?source=local"
-    : "/dashboard/sales/new-sales-booking-order";
+  // Local Sales and Sales Booking are separate screens: every Local Sale opens on the Local Sales page.
+  const useLocalSalesPage = isLocalSalesPage;
+  const localPath = localSalesPath || LOCAL_SALES_PATH;
+  const baseRegisterUrl = useLocalSalesPage ? localPath : "/dashboard/sales/new-sales-booking-order";
 
   const openNewEntry = () => {
-    const nextUrl = useLocalSalesPage
-      ? `${localSalesPath}?mode=new`
-      : isLocalSalesPage
-      ? "/dashboard/sales/new-sales-booking-order?source=local&mode=new"
-      : "/dashboard/sales/new-sales-booking-order?mode=new";
+    const nextUrl = useLocalSalesPage ? `${localPath}?mode=new` : "/dashboard/sales/new-sales-booking-order?mode=new";
     setIsFormMode(true);
     router.push(nextUrl as any);
   };
 
   const openEditOrder = (orderId: string) => {
     // On the Local Sales page an existing Local Sale is edited in its own Local Sales form, never in Sales Booking.
-    const nextUrl = useLocalSalesPage
-      ? `${localSalesPath}?salesOrderId=${encodeURIComponent(orderId)}`
-      : isLocalSalesPage
-      ? `/dashboard/sales/new-sales-booking-order?source=local&salesOrderId=${encodeURIComponent(orderId)}`
+    // A Local Sale listed in the Sales Booking register also opens in its own Local Sales form.
+    const row = reports.find((x) => x?.id === orderId);
+    const localRow = useLocalSalesPage || (row && isSavedLocalSale(row.form_data));
+    const nextUrl = localRow
+      ? `${localPath}?salesOrderId=${encodeURIComponent(orderId)}`
       : `/dashboard/sales/new-sales-booking-order?salesOrderId=${encodeURIComponent(orderId)}`;
+    if (localRow && !useLocalSalesPage) { router.push(nextUrl as any); return; }
     setIsFormMode(true);
     router.push(nextUrl as any);
   };
