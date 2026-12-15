@@ -1,5 +1,6 @@
 "use client";
 
+import { reportShareMessage } from "@/lib/whatsapp/share-messages";
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -564,7 +565,12 @@ export function ReportPanel({ lang: initialLang, initialScopeLevel = "global", v
 
   const handleWhatsAppShare = () => {
     const text = encodeURIComponent(
-      `*${panelTitle} — ${appliedReportType}*\n📊 ${_("report.filter_scope")}: ${reportResult?.scope?.label ?? scope?.scopeLabel ?? ""}\n📅 ${_("report.generated_at")}: ${reportResult?.generatedAt ? new Date(reportResult.generatedAt).toLocaleString() : new Date().toLocaleString()}\n💡 ${_("report.kpi_total_records")}: ${reportData.length}`
+      reportShareMessage(lang, {
+        title: `${panelTitle} — ${appliedReportType}`,
+        scope: reportResult?.scope?.label ?? scope?.scopeLabel ?? "",
+        generatedAt: reportResult?.generatedAt ?? new Date(),
+        records: reportData.length,
+      })
     );
     window.open(`https://wa.me/?text=${text}`, "_blank");
   };

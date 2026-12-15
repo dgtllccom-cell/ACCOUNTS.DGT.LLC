@@ -1,5 +1,6 @@
 "use client";
 
+import { profileShareMessage, userJournalShareMessage } from "@/lib/whatsapp/share-messages";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 /* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any */
 
@@ -598,7 +599,7 @@ export function UserJournalReport() {
   }
 
   function whatsappReport() {
-    const text = encodeURIComponent(`User Journal Report - ${filteredRows.length} rows`);
+    const text = encodeURIComponent(userJournalShareMessage(lang, { rows: filteredRows.length }));
     window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
   }
 
@@ -1011,7 +1012,7 @@ export function UserJournalReport() {
                 window.location.href = `mailto:?subject=${subject}&body=${body}`;
               }}
               onWhatsApp={() => {
-                const text = encodeURIComponent(`User Profile: ${viewUser.fullName} (${viewUser.userCode})`);
+                const text = encodeURIComponent(profileShareMessage(lang, { kind: "user", name: viewUser.fullName, code: viewUser.userCode }));
                 window.open(`https://wa.me/?text=${text}`, "_blank");
               }}
             />
