@@ -97,6 +97,9 @@ export async function resolveMailboxAccount(accountId: string): Promise<Resolved
   }
 
   // 4. Resolve host/port: mailbox-level overrides → provider → hardcoded Titan defaults
+  // Accounts saved through the older Email Accounts form keep their server in settings.
+  const legacy = (account.settings ?? {}) as Record<string, any>;
+
   const imapHost =
     account.imap_host ||                              // per-mailbox override (migration 20260918)
     account.erp_email_providers?.imap_host ||         // provider-level
@@ -109,12 +112,14 @@ export async function resolveMailboxAccount(accountId: string): Promise<Resolved
 
   const smtpHost =
     account.smtp_host ||                              // per-mailbox override
+    legacy.smtpHost ||                                // older form
     account.erp_email_providers?.smtp_host ||         // provider-level
     "smtp.titan.email";                               // Titan fallback
 
   // Titan uses port 465 + SSL (NOT 587/STARTTLS)
   const smtpPort =
     account.smtp_port ||
+    Number(legacy.smtpPort) ||
     account.erp_email_providers?.smtp_port ||
     465;
 
@@ -133,7 +138,8 @@ export async function resolveMailboxAccount(accountId: string): Promise<Resolved
     imapHost,
     imapPort,
     imapUser: emailAddress,
-    imapPass: imapPass || "",
+    // Titan and Gmail use one password for sending and receiving.
+    imapPass: imapPass || smtpPass || "",
     countryId: account.country_id,
     countryBranchId: account.country_branch_id,
     cityBranchId: account.city_branch_id,
