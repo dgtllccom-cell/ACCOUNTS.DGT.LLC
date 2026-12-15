@@ -287,6 +287,31 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   }, [emails, selectedEmailId, filteredEmails]);
 
 
+  // Only the Super Admin may delete mail (trash); everyone with access may archive.
+  const canDeleteMail = session?.isSuperAdmin === true;
+
+  const moveActiveEmail = async (action: 'archive' | 'trash') => {
+    if (!activeEmail || !selectedMailboxId) return;
+    if (action === 'trash' && !window.confirm(s.t('confirm_delete', 'Move this email to Trash?'))) return;
+    try {
+      const res = await fetch(`/api/erp/email/${selectedMailboxId}/${encodeURIComponent(activeEmail.id)}/move`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fromFolder: activeFolder, toFolder: action === 'trash' ? 'Trash' : 'Archive', action })
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setEmailError(j?.error || `Server error (${res.status})`);
+        return;
+      }
+      setEmails(prev => prev.filter(item => item.id !== activeEmail.id));
+      setSelectedEmailId(null);
+    } catch {
+      setEmailError('Could not move the email');
+    }
+  };
+
   // Toggle Star handler
   const handleToggleStar = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -856,14 +881,26 @@ ${activeEmail.body}`,
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => void moveActiveEmail('archive')}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
                     <Archive className="w-3.5 h-3.5" />
                     <span>{s.t('archive', 'Archive')}</span>
                   </button>
-                  <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors">
-                    <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                    <span>{s.t('delete', 'Delete')}</span>
-                  </button>
+                  {/* Delete is reserved for the Super Admin (the server enforces this too). */}
+                  {canDeleteMail && (
+                    <button
+                      type="button"
+                      data-testid="email-delete"
+                      onClick={() => void moveActiveEmail('trash')}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                      <span>{s.t('delete', 'Delete')}</span>
+                    </button>
+                  )}
                   <button className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <MoreHorizontal className="w-4 h-4" />
                   </button>
