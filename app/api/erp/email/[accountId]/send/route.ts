@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
 import nodemailer from "nodemailer";
 import { ImapFlow } from "imapflow";
-import { resolveMailboxAccount } from "@/lib/email/resolve-mailbox-account";
+import { resolveMailboxAccount, mailboxUnavailableReason, MAILBOX_NO_PASSWORD_MESSAGE } from "@/lib/email/resolve-mailbox-account";
 import { logMailActivity } from "@/lib/email/log-mail-activity";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +48,10 @@ export async function POST(
     const account = await resolveMailboxAccount(accountId);
 
     if (!account) {
-      return NextResponse.json({ error: "Account not found or credentials not configured" }, { status: 404 });
+      const reason = await mailboxUnavailableReason(accountId);
+      return reason === "no_password"
+        ? NextResponse.json({ error: MAILBOX_NO_PASSWORD_MESSAGE, code: "no_password" }, { status: 400 })
+        : NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
     const canAccess =
