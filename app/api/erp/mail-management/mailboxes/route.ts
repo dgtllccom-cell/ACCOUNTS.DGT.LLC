@@ -102,6 +102,12 @@ export async function POST(request: NextRequest) {
       imapPort = 993;
       smtpHost = "smtp.titan.email";
       smtpPort = 465;  // 465 SSL (not 587 STARTTLS)
+    } else if (providerName === "gmail") {
+      // Gmail / Google Workspace: needs an App Password (2-step verification), not the normal password.
+      imapHost = "imap.gmail.com";
+      imapPort = 993;
+      smtpHost = "smtp.gmail.com";
+      smtpPort = 465;
     } else if (providerName === "custom") {
       if (!customImapHost || !customSmtpHost) {
         return NextResponse.json(
@@ -134,6 +140,11 @@ export async function POST(request: NextRequest) {
         );
       }
     }
+
+    // Mailboxes on another server (Gmail / custom) keep their own host and port.
+    const hostColumns = providerName === "gmail" || providerName === "custom"
+      ? { imap_host: imapHost, imap_port: imapPort, smtp_host: smtpHost, smtp_port: smtpPort }
+      : {};
 
     // Encrypt passwords
     const imapEncrypted = encrypt(imapPassword);
@@ -173,6 +184,7 @@ export async function POST(request: NextRequest) {
           is_active: true,
           imap_password_encrypted: imapEncrypted,
           smtp_password_encrypted: smtpEncrypted,
+          ...hostColumns,
           storage_quota_mb: storageQuotaMb || 5000,
           plan_type: planType || "free",
           assigned_user_id: assignedUserId,
@@ -196,6 +208,7 @@ export async function POST(request: NextRequest) {
           is_active: true,
           imap_password_encrypted: imapEncrypted,
           smtp_password_encrypted: smtpEncrypted,
+          ...hostColumns,
           storage_quota_mb: storageQuotaMb || 5000,
           plan_type: planType || "free",
           assigned_user_id: assignedUserId,
