@@ -317,7 +317,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
     const ids = [customerAccId, salesAccId].filter((x) => x && !profiles[x]);
     if (!ids.length) return;
     let active = true;
-    apiGet<any>(`/api/erp/accounting/account-profile?ids=${ids.map(encodeURIComponent).join(",")}`)
+    apiGet<any>(`/api/erp/accounting/account-profile?ids=${ids.map(encodeURIComponent).join(",")}&lang=${encodeURIComponent(lang)}`)
       .then((res) => {
         const list = (res?.profiles ?? res?.data?.profiles ?? []) as any[];
         if (active && list.length) setProfiles((prev) => ({ ...prev, ...Object.fromEntries(list.map((p) => [p.id, p])) }));
