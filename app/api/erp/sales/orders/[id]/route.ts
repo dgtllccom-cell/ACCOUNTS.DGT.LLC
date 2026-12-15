@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { releaseForOrder, reserveForOrder } from "@/lib/sales/managed-lot-sales";
 import { changesSalesBookingContent, isSalesBookingEditLocked } from "@/lib/sales/booking-edit-state";
+import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
+import { changedFields } from "@/lib/audit/edit-history-service";
 import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
@@ -353,6 +355,19 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         .single();
       if (error) throw error;
       updated = data;
+    }
+
+    // Every content edit of a saved booking (Sales Booking or Local Sales) goes to the Edit History ("journal edit") with
+    // before / after, so the register can show how many times this bill was edited.
+    const IGNORED = new Set(["updated_at", "updated_by", "last_modified_at", "translation_status", "search_vector"]);
+    const editedFields = changedFields(before, updated).filter((k) => !IGNORED.has(k));
+    if (changesSalesBookingContent(body as Record<string, unknown>) && editedFields.length > 0) {
+      await writeRecordChangeHistory({
+        recordTable: "sales_orders", recordId: params.id, action: "update", actorId: session.userId,
+        countryId: (updated as any)?.country_id ?? (before as any).country_id ?? null,
+        cityBranchId: (updated as any)?.city_branch_id ?? (before as any).city_branch_id ?? null,
+        beforeData: before, afterData: updated,
+      });
     }
 
     if (body.formData !== undefined || body.customerName !== undefined || body.productSummary !== undefined) {
