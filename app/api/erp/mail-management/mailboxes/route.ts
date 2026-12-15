@@ -221,7 +221,9 @@ export async function POST(request: NextRequest) {
         smtpUsername || emailAddress,
         effectiveSmtpPassword
       );
-      if (!testResult.success) {
+      // Inbox (IMAP) must work. If only SMTP is rejected we still save, so the inbox and the
+      // Received box work, and report the sending problem clearly instead of losing the password.
+      if (!testResult.imap) {
         return NextResponse.json(
           { error: `Connection test failed: ${testResult.error}` },
           { status: 400 }
@@ -239,7 +241,13 @@ export async function POST(request: NextRequest) {
     const smtpEncrypted = keepPasswords ? null : encrypt(effectiveSmtpPassword);
     const passwordColumns = keepPasswords
       ? {}
-      : { imap_password_encrypted: imapEncrypted, smtp_password_encrypted: smtpEncrypted, last_connection_test: new Date(), last_connection_status: "success" };
+      : {
+          imap_password_encrypted: imapEncrypted,
+          smtp_password_encrypted: smtpEncrypted,
+          last_connection_test: new Date(),
+          last_connection_status: testResult.smtp === false ? "smtp_failed" : "success",
+          last_connection_error: testResult.smtp === false ? testResult.error ?? null : null
+        };
 
     // Get or create provider
     const { data: provider } = await admin
@@ -351,9 +359,14 @@ async function testConnection(
   smtpPort: number,
   smtpUser: string,
   smtpPass: string
-): Promise<{ success: boolean; error?: string; imap?: boolean; smtp?: boolean }> {
+): Promise<{ success: boolean; error?: string; imap?: boolean; smtp?: boolean; imapError?: string; smtpError?: string }> {
+  let imapOk = false;
+  let smtpOk = false;
+  let imapError: string | undefined;
+  let smtpError: string | undefined;
+
+  // Test IMAP (always SSL on 993)
   try {
-    // Test IMAP (always SSL on 993)
     const imap = new ImapFlow({
       host: imapHost,
       port: imapPort,
@@ -362,24 +375,34 @@ async function testConnection(
       logger: false,
       tls: { rejectUnauthorized: false }
     });
-
     await imap.connect();
     await imap.logout();
+    imapOk = true;
+  } catch (err: any) {
+    imapError = err?.responseText || err?.message || "IMAP login failed";
+  }
 
-    // Test SMTP — STARTTLS for 587, SSL for 465
-    const smtpSecure = smtpPort === 465;
+  // Test SMTP — STARTTLS for 587, SSL for 465 (tested separately so we know which one failed)
+  try {
     const transporter = nodemailer.createTransport({
       host: smtpHost,
       port: smtpPort,
-      secure: smtpSecure,
+      secure: smtpPort === 465,
       auth: { user: smtpUser, pass: smtpPass },
       tls: { rejectUnauthorized: false }
     });
-
     await transporter.verify();
-
-    return { success: true, imap: true, smtp: true };
+    smtpOk = true;
   } catch (err: any) {
-    return { success: false, error: err.message };
+    smtpError = err?.message || "SMTP login failed";
   }
+
+  return {
+    success: imapOk && smtpOk,
+    imap: imapOk,
+    smtp: smtpOk,
+    imapError,
+    smtpError,
+    error: !imapOk ? `IMAP (inbox) login failed: ${imapError}` : !smtpOk ? `SMTP (sending) login failed: ${smtpError}` : undefined
+  };
 }
