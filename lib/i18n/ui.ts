@@ -968,6 +968,23 @@ export type UiKey =
   | "ls.check_stock"
   | "ls.view_item"
   | "ls.avail_in_lot"
+  | "ls.lot_total"
+  | "ls.lot_sold"
+  | "ls.lot_balance"
+  | "ls.gross_net_kg"
+  | "ls.gross_per_unit"
+  | "ls.net_per_unit"
+  | "ls.total_gross"
+  | "ls.total_net"
+  | "ls.price_basis"
+  | "ls.basis_unit"
+  | "ls.basis_kg"
+  | "ls.basis_ton"
+  | "ls.basis_custom"
+  | "ls.divide_by"
+  | "ls.divided_total"
+  | "ls.line_amount"
+  | "ls.err_basis"
   | "ls.this_line"
   | "ls.after_sale"
   | "isb.a4_2pages"
@@ -22355,6 +22372,23 @@ const en: Dict = {
   "ls.check_stock": "Check stock",
   "ls.view_item": "Item details",
   "ls.avail_in_lot": "Available in lot",
+  "ls.lot_total": "Total in lot",
+  "ls.lot_sold": "Already sold",
+  "ls.lot_balance": "Balance",
+  "ls.gross_net_kg": "Gross / net",
+  "ls.gross_per_unit": "Gross per unit (kg)",
+  "ls.net_per_unit": "Net per unit (kg)",
+  "ls.total_gross": "Total gross (kg)",
+  "ls.total_net": "Total net (kg)",
+  "ls.price_basis": "Price per",
+  "ls.basis_unit": "Per unit",
+  "ls.basis_kg": "Per KG",
+  "ls.basis_ton": "Per Ton (1,000 kg)",
+  "ls.basis_custom": "Per custom KG",
+  "ls.divide_by": "Divide by (kg)",
+  "ls.divided_total": "Divided total",
+  "ls.line_amount": "Amount",
+  "ls.err_basis": "Enter the net weight and the KG to divide by.",
   "ls.this_line": "This line",
   "ls.after_sale": "Remaining after sale",
   "isb.a4_2pages": "A4 · 2 pages",
@@ -52768,6 +52802,23 @@ const ur: Dict = {
   "ls.check_stock": "اسٹاک چیک کریں",
   "ls.view_item": "آئٹم کی تفصیل",
   "ls.avail_in_lot": "لاٹ میں دستیاب",
+  "ls.lot_total": "لاٹ میں کل",
+  "ls.lot_sold": "پہلے فروخت ہو چکا",
+  "ls.lot_balance": "باقی بیلنس",
+  "ls.gross_net_kg": "گراس / نیٹ",
+  "ls.gross_per_unit": "فی یونٹ گراس وزن (کلو)",
+  "ls.net_per_unit": "فی یونٹ نیٹ وزن (کلو)",
+  "ls.total_gross": "کل گراس وزن (کلو)",
+  "ls.total_net": "کل نیٹ وزن (کلو)",
+  "ls.price_basis": "قیمت فی",
+  "ls.basis_unit": "فی یونٹ",
+  "ls.basis_kg": "فی کلو",
+  "ls.basis_ton": "فی ٹن (1,000 کلو)",
+  "ls.basis_custom": "اپنی مرضی کے کلو پر",
+  "ls.divide_by": "تقسیم کریں (کلو)",
+  "ls.divided_total": "تقسیم کے بعد کل",
+  "ls.line_amount": "رقم",
+  "ls.err_basis": "نیٹ وزن اور تقسیم کے کلو درج کریں۔",
   "ls.this_line": "یہ لائن",
   "ls.after_sale": "فروخت کے بعد باقی",
   "isb.gross_kg": "مجموعی وزن (خودکار، کلو)",
@@ -82855,6 +82906,23 @@ const ar: Dict = {
   "ls.check_stock": "تحقق من المخزون",
   "ls.view_item": "تفاصيل الصنف",
   "ls.avail_in_lot": "المتاح في اللوط",
+  "ls.lot_total": "الإجمالي في اللوط",
+  "ls.lot_sold": "تم بيعه سابقاً",
+  "ls.lot_balance": "الرصيد المتبقي",
+  "ls.gross_net_kg": "القائم / الصافي",
+  "ls.gross_per_unit": "الوزن القائم للوحدة (كغ)",
+  "ls.net_per_unit": "الوزن الصافي للوحدة (كغ)",
+  "ls.total_gross": "إجمالي الوزن القائم (كغ)",
+  "ls.total_net": "إجمالي الوزن الصافي (كغ)",
+  "ls.price_basis": "السعر لكل",
+  "ls.basis_unit": "لكل وحدة",
+  "ls.basis_kg": "لكل كيلوغرام",
+  "ls.basis_ton": "لكل طن (1,000 كغ)",
+  "ls.basis_custom": "لكل وزن مخصص بالكيلو",
+  "ls.divide_by": "القسمة على (كغ)",
+  "ls.divided_total": "الإجمالي بعد القسمة",
+  "ls.line_amount": "المبلغ",
+  "ls.err_basis": "أدخل الوزن الصافي والكيلوغرامات للقسمة عليها.",
   "ls.this_line": "هذا السطر",
   "ls.after_sale": "المتبقي بعد البيع",
   "isb.gross_kg": "الوزن الإجمالي (تلقائي، كجم)",
@@ -112932,6 +113000,23 @@ const fa: Dict = {
   "ls.check_stock": "بررسی موجودی",
   "ls.view_item": "جزئیات قلم",
   "ls.avail_in_lot": "موجود در لات",
+  "ls.lot_total": "کل در لات",
+  "ls.lot_sold": "قبلاً فروخته شده",
+  "ls.lot_balance": "مانده",
+  "ls.gross_net_kg": "ناخالص / خالص",
+  "ls.gross_per_unit": "وزن ناخالص هر واحد (کیلو)",
+  "ls.net_per_unit": "وزن خالص هر واحد (کیلو)",
+  "ls.total_gross": "کل وزن ناخالص (کیلو)",
+  "ls.total_net": "کل وزن خالص (کیلو)",
+  "ls.price_basis": "قیمت به ازای",
+  "ls.basis_unit": "هر واحد",
+  "ls.basis_kg": "هر کیلو",
+  "ls.basis_ton": "هر تن (1,000 کیلو)",
+  "ls.basis_custom": "به ازای کیلوی دلخواه",
+  "ls.divide_by": "تقسیم بر (کیلو)",
+  "ls.divided_total": "جمع پس از تقسیم",
+  "ls.line_amount": "مبلغ",
+  "ls.err_basis": "وزن خالص و کیلوی تقسیم را وارد کنید.",
   "ls.this_line": "این سطر",
   "ls.after_sale": "باقی‌مانده پس از فروش",
   "isb.gross_kg": "وزن ناخالص (خودکار، کیلوگرم)",
@@ -143047,6 +143132,23 @@ const ps: Dict = {
   "ls.check_stock": "سټاک وګورئ",
   "ls.view_item": "د توکي تفصیل",
   "ls.avail_in_lot": "په لاټ کې شته",
+  "ls.lot_total": "په لاټ کې ټول",
+  "ls.lot_sold": "مخکې پلورل شوی",
+  "ls.lot_balance": "پاتې بیلانس",
+  "ls.gross_net_kg": "ناخالص / خالص وزن",
+  "ls.gross_per_unit": "د هر واحد ناخالص وزن (کیلو)",
+  "ls.net_per_unit": "د هر واحد خالص وزن (کیلو)",
+  "ls.total_gross": "ټول ناخالص وزن (کیلو)",
+  "ls.total_net": "ټول خالص وزن (کیلو)",
+  "ls.price_basis": "بیه د هر",
+  "ls.basis_unit": "هر واحد",
+  "ls.basis_kg": "هر کیلو",
+  "ls.basis_ton": "هر ټن (1,000 کیلو)",
+  "ls.basis_custom": "د خوښې کیلو په اساس",
+  "ls.divide_by": "ویشل په (کیلو)",
+  "ls.divided_total": "له ویش وروسته ټول",
+  "ls.line_amount": "اندازه پیسې",
+  "ls.err_basis": "خالص وزن او د ویش کیلو ولیکئ.",
   "ls.this_line": "دا کرښه",
   "ls.after_sale": "له پلور وروسته پاتې",
   "isb.gross_kg": "ناخالص وزن (اتومات، کیلو)",
