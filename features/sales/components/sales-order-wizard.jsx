@@ -1771,7 +1771,11 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
           // drafts resume at Verify, and posted orders keep their existing view.
           const bookingTabs = ["booking", "goods", "shipping", "reports_tab", "report"];
           const nextTab = bookingTabs.find((tab) => !completedSteps.includes(SALES_BOOKING_STEPS[tab]));
-          setActiveTab(isPosted ? "report" : nextTab ?? "report");
+          // Edit → a chosen step (?step=1..5 from the register's Edit menu) opens straight on that step.
+          const requestedStep = Number(searchParams.get("step") || 0);
+          const requestedTab = requestedStep >= 1 && requestedStep <= 5 ? bookingTabs[requestedStep - 1] : null;
+          setActiveTab(isPosted ? "report" : requestedTab ?? nextTab ?? "report");
+          if (requestedTab && !isPosted) setSavedBookingSteps((prev) => Array.from(new Set([...(prev || []), ...completedSteps])));
           setSaveMessage(t(lang, "sales.order_loaded_success", "Sales order loaded successfully."));
         } else {
           setSaveMessage(`Sales order not found.`);
