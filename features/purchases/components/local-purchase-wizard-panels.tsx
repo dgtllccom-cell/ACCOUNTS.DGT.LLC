@@ -624,6 +624,24 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
         ))}
       </ol>
 
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="lpw-step5-tiles">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_paid", "Paid")}</div>
+          <div dir="ltr" className="text-[18px] font-black tabular-nums text-slate-900 dark:text-white">{paidText}</div>
+          <div className="text-[10.5px] text-slate-500"><span dir="ltr">/ {money(payable)}</span></div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_remaining", "Remaining")}</div>
+          <div dir="ltr" className={cn("text-[18px] font-black tabular-nums", payOpen ? "text-rose-600" : "text-emerald-700")}>{otherCurrencyPaid ? "—" : money(Math.max(0, payable - paid))}</div>
+          <div className="text-[10.5px] text-slate-500">{conditionLabel}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_loading", "Loading")}</div>
+          <div className="text-[15px] font-black text-slate-900 dark:text-white">{loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading")}</div>
+          <div className="text-[10.5px] text-slate-500">{loadingLabel}</div>
+        </div>
+      </div>
+
       {/* Design B — Posting Record: bill history + the Business Roznamcha voucher exactly as posted */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
         <PanelCard testId="lpw-step5-history" accent="blue" icon={<Clock className="h-3.5 w-3.5" />} title={t(lang, "lpw.s5_bill_history", "Bill History")}
@@ -693,24 +711,6 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
             </table>
           </div>
         </section>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="lpw-step5-tiles">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_paid", "Paid")}</div>
-          <div dir="ltr" className="text-[18px] font-black tabular-nums text-slate-900 dark:text-white">{paidText}</div>
-          <div className="text-[10.5px] text-slate-500"><span dir="ltr">/ {money(payable)}</span></div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_remaining", "Remaining")}</div>
-          <div dir="ltr" className={cn("text-[18px] font-black tabular-nums", payOpen ? "text-rose-600" : "text-emerald-700")}>{otherCurrencyPaid ? "—" : money(Math.max(0, payable - paid))}</div>
-          <div className="text-[10.5px] text-slate-500">{conditionLabel}</div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_loading", "Loading")}</div>
-          <div className="text-[15px] font-black text-slate-900 dark:text-white">{loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading")}</div>
-          <div className="text-[10.5px] text-slate-500">{loadingLabel}</div>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
