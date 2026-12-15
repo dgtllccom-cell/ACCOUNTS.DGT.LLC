@@ -46,6 +46,20 @@ export async function POST(req: Request) {
     }
 
     const supabase = createSupabaseAdminClient();
+
+    // The same country / name / percentage must not exist twice.
+    const { data: same } = await supabase
+      .from("tax_codes")
+      .select("id")
+      .eq("country_name", String(body.countryName))
+      .eq("tax_name", String(body.taxName).trim())
+      .eq("tax_pct", Number(body.taxPct))
+      .eq("is_active", true)
+      .limit(1);
+    if (same && same.length > 0) {
+      return NextResponse.json({ error: "This tax already exists for this country" }, { status: 409 });
+    }
+
     const { data, error } = await supabase
       .from("tax_codes")
       .insert({
