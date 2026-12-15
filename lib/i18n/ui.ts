@@ -12335,6 +12335,8 @@ export type UiKey =
   | "plane.st_remaining"
   | "plane.st_transferred"
   | "plane.title_journal"
+  | "plane.expenses_where"
+  | "plane.bexp_confirm_hint"
   | "plane.exb_title"
   | "plane.exb_saved"
   | "plane.exb_kind"
@@ -40471,6 +40473,8 @@ const en: Dict = {
   "plane.st_remaining": "Remaining",
   "plane.st_transferred": "Transferred",
   "plane.title_journal": "P/S General Transfer Journal",
+  "plane.expenses_where": "Expense bills for this load are added in Expenses → Purchase / Sales Expenses (use Transfer to Bill Expenses).",
+  "plane.bexp_confirm_hint": "Confirm opens this bill in Expenses. Add its Clearing Agent, Truck, Customs or Other bills there, one by one.",
   "plane.exb_title": "Expense bills",
   "plane.exb_saved": "saved",
   "plane.exb_kind": "Expense bill type",
@@ -41790,6 +41794,7 @@ const en: Dict = {
   "lptv.card_terms": "Terms & Conditions",
   "lptv.card_remarks": "Remarks",
   "lptv.hist_title": "Transfer History",
+  "lptv.hist_step": "Transfer",
   "lptv.hist_hint": "Every transfer of this bill is saved here — nothing is lost when the bill is reopened.",
   "lptv.hist_none": "No transfer yet.",
   "lptv.panel_status": "Transfer Status",
@@ -70385,6 +70390,8 @@ const ur: Dict = {
   "plane.st_remaining": "بقایا",
   "plane.st_transferred": "منتقل شدہ",
   "plane.title_journal": "خرید/فروخت جنرل ٹرانسفر جرنل",
+  "plane.expenses_where": "اس لوڈ کے اخراجات کے بل Expenses → Purchase / Sales Expenses میں بنتے ہیں (Transfer to Bill Expenses استعمال کریں)۔",
+  "plane.bexp_confirm_hint": "Confirm دبانے پر یہ بل Expenses میں کھلے گا۔ وہاں اس کے کلیئرنگ ایجنٹ، ٹرک، کسٹمز یا دیگر بل ایک ایک کر کے بنائیں۔",
   "plane.exb_title": "اخراجات کے بل",
   "plane.exb_saved": "محفوظ",
   "plane.exb_kind": "اخراجات بل کی قسم",
@@ -71704,6 +71711,7 @@ const ur: Dict = {
   "lptv.card_terms": "شرائط و ضوابط",
   "lptv.card_remarks": "ریمارکس",
   "lptv.hist_title": "ٹرانسفر ہسٹری",
+  "lptv.hist_step": "ٹرانسفر",
   "lptv.hist_hint": "اس بل کا ہر ٹرانسفر یہاں محفوظ ہے، بل دوبارہ کھولنے پر کچھ ضائع نہیں ہوتا۔",
   "lptv.hist_none": "ابھی کوئی ٹرانسفر نہیں۔",
   "lptv.panel_status": "ٹرانسفر کی حالت",
@@ -100525,6 +100533,8 @@ const ar: Dict = {
   "plane.st_remaining": "متبقٍ",
   "plane.st_transferred": "تم التحويل",
   "plane.title_journal": "دفتر التحويل العام للمشتريات/المبيعات",
+  "plane.expenses_where": "تُضاف فواتير مصروفات هذه الحمولة في المصروفات ← مصروفات المشتريات / المبيعات (استخدم التحويل إلى مصروفات الفاتورة).",
+  "plane.bexp_confirm_hint": "يفتح التأكيد هذه الفاتورة في المصروفات. أضف هناك فواتير المخلّص أو الشاحنة أو الجمارك أو غيرها واحدة تلو الأخرى.",
   "plane.exb_title": "فواتير المصروفات",
   "plane.exb_saved": "محفوظة",
   "plane.exb_kind": "نوع فاتورة المصروف",
@@ -101844,6 +101854,7 @@ const ar: Dict = {
   "lptv.card_terms": "الشروط والأحكام",
   "lptv.card_remarks": "ملاحظات",
   "lptv.hist_title": "سجل النقل",
+  "lptv.hist_step": "تحويل",
   "lptv.hist_hint": "كل نقل لهذه الفاتورة محفوظ هنا، ولا يضيع شيء عند فتحها مجدداً.",
   "lptv.hist_none": "لا يوجد نقل بعد.",
   "lptv.panel_status": "حالة النقل",
@@ -130664,6 +130675,8 @@ const fa: Dict = {
   "plane.st_remaining": "مانده",
   "plane.st_transferred": "انتقال‌یافته",
   "plane.title_journal": "دفتر انتقال عمومی خرید/فروش",
+  "plane.expenses_where": "صورت‌حساب‌های هزینه این بار در هزینه‌ها ← هزینه‌های خرید / فروش اضافه می‌شوند (از انتقال به هزینه‌های صورت‌حساب استفاده کنید).",
+  "plane.bexp_confirm_hint": "تأیید این صورت‌حساب را در هزینه‌ها باز می‌کند. صورت‌حساب‌های ترخیص‌کار، کامیون، گمرک یا سایر را آنجا یکی‌یکی اضافه کنید.",
   "plane.exb_title": "صورت‌حساب‌های هزینه",
   "plane.exb_saved": "ذخیره‌شده",
   "plane.exb_kind": "نوع صورت‌حساب هزینه",
@@ -131983,6 +131996,7 @@ const fa: Dict = {
   "lptv.card_terms": "شرایط و ضوابط",
   "lptv.card_remarks": "ملاحظات",
   "lptv.hist_title": "تاریخچه انتقال",
+  "lptv.hist_step": "انتقال",
   "lptv.hist_hint": "هر انتقال این بل اینجا ذخیره است و با باز کردن دوباره چیزی از بین نمی‌رود.",
   "lptv.hist_none": "هنوز انتقالی نیست.",
   "lptv.panel_status": "وضعیت انتقال",
@@ -160808,6 +160822,8 @@ const ps: Dict = {
   "plane.st_remaining": "پاتې",
   "plane.st_transferred": "لېږدول شوی",
   "plane.title_journal": "د پیرود/پلور عمومي لېږد ژورنال",
+  "plane.expenses_where": "د دې بار د لګښت بلونه په لګښتونه ← د پېرود / پلور لګښتونو کې اضافه کیږي (د بل لګښتونو ته لېږد وکاروئ).",
+  "plane.bexp_confirm_hint": "تایید دا بل په لګښتونو کې پرانیزي. هلته د کلیرنګ اجنټ، ټرک، ګمرک یا نورو بلونه یو په یو اضافه کړئ.",
   "plane.exb_title": "د لګښتونو بلونه",
   "plane.exb_saved": "خوندي شوي",
   "plane.exb_kind": "د لګښت بل ډول",
@@ -162127,6 +162143,7 @@ const ps: Dict = {
   "lptv.card_terms": "شرایط او ضوابط",
   "lptv.card_remarks": "څرګندونې",
   "lptv.hist_title": "د لېږد تاریخچه",
+  "lptv.hist_step": "لېږد",
   "lptv.hist_hint": "د دې بل هر لېږد دلته خوندي دی، د بیا خلاصولو پر مهال هېڅ نه ورکېږي.",
   "lptv.hist_none": "لا لېږد نشته.",
   "lptv.panel_status": "د لېږد حالت",
