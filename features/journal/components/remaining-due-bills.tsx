@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -152,13 +153,13 @@ export function RemainingDueBills({
                       <td className={cn(td, "text-end tabular-nums")} dir="ltr">{qf(b.totalQuantity)}</td>
                       <td className={cn(td, "text-end tabular-nums font-bold")} dir="ltr" data-testid={`rdue-loaded-${b.billNo}`}>{qf(b.loadedQuantity)}</td>
                       <td className={cn(td, "text-end tabular-nums")} dir="ltr">{qf(b.balanceQuantity)}</td>
-                      <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(b.billTotal)} {b.currency}</td>
-                      <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(b.advancePaid)} {s.t("of", "of")} {nf(b.advanceRequired)} {b.currency}</td>
-                      <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(b.totalPaid)} {b.currency}</td>
-                      <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(b.outstanding)} {b.currency}</td>
+                      <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(b.billTotal)} <CurrencyName code={b.currency} /></td>
+                      <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(b.advancePaid)} {s.t("of", "of")} {nf(b.advanceRequired)} <CurrencyName code={b.currency} /></td>
+                      <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(b.totalPaid)} <CurrencyName code={b.currency} /></td>
+                      <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(b.outstanding)} <CurrencyName code={b.currency} /></td>
                       <td className={cn(td, "text-end tabular-nums font-black text-emerald-700 dark:text-emerald-400")} dir="ltr" data-testid={`rdue-payable-${b.billNo}`}>
-                        {nf(b.payableNow)} {b.currency}
-                        {local != null ? <div className="text-[10px] font-semibold text-slate-500">≈ {nf(local)} {b.localCurrency}</div> : null}
+                        {nf(b.payableNow)} <CurrencyName code={b.currency} />
+                        {local != null ? <div className="text-[10px] font-semibold text-slate-500">≈ {nf(local)} <CurrencyName code={b.localCurrency} /></div> : null}
                       </td>
                       <td className={td}>
                         <button type="button" onClick={() => onPay(b.id)} data-testid={`rdue-pay-${b.billNo}`} className="inline-flex h-8 items-center rounded-md bg-blue-600 px-3 text-[11px] font-black text-white hover:bg-blue-700">
@@ -191,11 +192,11 @@ export function RemainingDueBills({
                                   <td className={td} dir="ltr">{l.container || "—"}</td>
                                   <td className={cn(td, "text-end tabular-nums")} dir="ltr">{qf(l.quantity)}</td>
                                   <td className={cn(td, "text-end tabular-nums")} dir="ltr">{qf(l.netWeightKg)}</td>
-                                  <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(l.value)} {b.currency}</td>
-                                  <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(l.advanceAllocated)} {b.currency}</td>
-                                  <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(l.paid)} {b.currency}</td>
+                                  <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(l.value)} <CurrencyName code={b.currency} /></td>
+                                  <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(l.advanceAllocated)} <CurrencyName code={b.currency} /></td>
+                                  <td className={cn(td, "text-end tabular-nums")} dir="ltr">{nf(l.paid)} <CurrencyName code={b.currency} /></td>
                                   <td className={cn(td, "text-end tabular-nums font-black", l.complete ? "text-slate-500" : "text-emerald-700 dark:text-emerald-400")} dir="ltr">
-                                    {l.complete ? s.t("status_paid", "Paid in full") : `${nf(l.outstanding)} ${b.currency}`}
+                                    <CurrencyText text={l.complete ? s.t("status_paid", "Paid in full") : `${nf(l.outstanding)} ${b.currency}`} />
                                   </td>
                                   <td className={td}>
                                     {!l.complete && (

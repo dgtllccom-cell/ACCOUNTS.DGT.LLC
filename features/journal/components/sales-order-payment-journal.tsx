@@ -1,5 +1,6 @@
 "use client";
  
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { TableCellLabeler } from "@/components/layout/table-cell-labeler";
 import { PaymentSummaryStrip } from "@/features/journal/components/payment-summary-strip";
 import { LoadingPayableBanner } from "@/features/sales/components/loading-payable-banner";
@@ -1075,7 +1076,7 @@ function NestedPaymentHistory({
 
           {/* Currency Bridge Pill */}
           <span className="hidden items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-200 sm:inline-flex whitespace-nowrap">
-            {purchaseCurrency} ➔ {calcs.finalCurr} @ {statementRate.toFixed(4)}
+            <CurrencyName code={purchaseCurrency} /> ➔ {calcs.finalCurr} @ {statementRate.toFixed(4)}
           </span>
         </div>
 
@@ -1292,9 +1293,9 @@ function NestedPaymentHistory({
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 dark:border-slate-800">{translateHeader(currentLanguage, "General Serial / Date")}</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 dark:border-slate-800">{translateHeader(currentLanguage, "Reference / User")}</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 dark:border-slate-800">{translateHeader(currentLanguage, "Debit & Credit Ledger Account")}</Th>
-                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Target ({purchaseCurrency})</Th>
-                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Paid ({purchaseCurrency})</Th>
-                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Balance ({purchaseCurrency})</Th>
+                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Target (<CurrencyName code={purchaseCurrency} />)</Th>
+                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Paid (<CurrencyName code={purchaseCurrency} />)</Th>
+                <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Balance (<CurrencyName code={purchaseCurrency} />)</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 text-center dark:border-slate-800">{translateHeader(currentLanguage, "Exchange Rate")}</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Target ({calcs.finalCurr})</Th>
                 <Th className="border-r border-slate-200 px-2.5 py-1.5 text-right dark:border-slate-800">Paid ({calcs.finalCurr})</Th>
@@ -1750,7 +1751,7 @@ function DashboardSummaryHeaderBody({
               })}
               {/* Grand Totals */}
               <tr className="bg-blue-50/40 dark:bg-blue-950/20 font-black text-slate-900 dark:text-slate-100 border-t-2 border-slate-200 dark:border-slate-700 text-[11px]">
-                <td colSpan={2} className={cn("px-2.5 py-3 uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400", dir === "rtl" ? "text-left" : "text-right")}>{t("total_summary", lang)} ({summary.localCurrency})</td>
+                <td colSpan={2} className={cn("px-2.5 py-3 uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400", dir === "rtl" ? "text-left" : "text-right")}>{t("total_summary", lang)} (<CurrencyName code={summary.localCurrency} />)</td>
                 <td className={cn("px-2.5 py-3 font-sans tabular-nums text-slate-900 dark:text-slate-100", dir === "rtl" ? "text-left" : "text-right")}>{grandTotals.finalTotal.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
               </tr>
             </tbody>
@@ -1851,15 +1852,15 @@ function DashboardSummaryHeaderBody({
     const body = (
       <div className="flex flex-col gap-4 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
         <div className="flex justify-between items-center">
-          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-emerald-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.55" y="0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div> Total Amount ({summary.localCurrency}):</span>
+          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-emerald-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.55" y="0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div> Total Amount (<CurrencyName code={summary.localCurrency} />):</span>
           <span className="font-black text-slate-800 dark:text-slate-200 font-mono">{summary.totalPurchaseLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
         </div>
         <div className="flex justify-between items-center mt-4">
-          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-emerald-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></div> Invoice / Advance ({summary.localCurrency}):</span>
+          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-emerald-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></div> Invoice / Advance (<CurrencyName code={summary.localCurrency} />):</span>
           <span className="font-black text-slate-800 dark:text-slate-200 font-mono">{summary.advancePaidLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
         </div>
         <div className="flex justify-between items-center pt-2 mt-auto border-t border-dashed border-slate-100 dark:border-slate-800">
-          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-rose-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></div> Not Transferred ({summary.localCurrency}):</span>
+          <span className="flex items-center gap-2"><div className="w-4 flex justify-center text-rose-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></div> Not Transferred (<CurrencyName code={summary.localCurrency} />):</span>
           <span className="font-black text-rose-600 dark:text-rose-400 font-mono">{summary.remainingBalanceLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
         </div>
         <div className="flex justify-between items-center">
@@ -1877,7 +1878,7 @@ function DashboardSummaryHeaderBody({
           <div className="bg-emerald-600 p-1 rounded-full text-white">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
           </div>
-          <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-455 bg-emerald-50 dark:bg-emerald-900/10">3. FINAL OFFICE CURRENCY SUMMARY ({summary.localCurrency})</h4>
+          <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-455 bg-emerald-50 dark:bg-emerald-900/10">3. FINAL OFFICE CURRENCY SUMMARY (<CurrencyName code={summary.localCurrency} />)</h4>
         </div>
         <div className="p-4 flex-1">
           {body}
@@ -1899,7 +1900,7 @@ function DashboardSummaryHeaderBody({
         </div>
         <div className="flex justify-between items-center">
           <span>{t("info_final_currency", lang)}</span>
-          <span className="font-bold text-slate-800 dark:text-slate-200">{summary.localCurrency}</span>
+          <span className="font-bold text-slate-800 dark:text-slate-200"><CurrencyName code={summary.localCurrency} /></span>
         </div>
         <div className="flex justify-between items-center">
           <span>{t("info_exchange_rate_type", lang)}</span>
@@ -1961,7 +1962,7 @@ function DashboardSummaryHeaderBody({
               <span className="font-extrabold text-slate-850 dark:text-slate-200 font-sans tabular-nums">{summary.totalAllFC.totalPurchase.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span>{t("total_purchase_lc", lang)} ({summary.localCurrency}):</span>
+              <span>{t("total_purchase_lc", lang)} (<CurrencyName code={summary.localCurrency} />):</span>
               <span className="font-extrabold text-slate-850 dark:text-slate-200 font-sans tabular-nums">{summary.totalPurchaseLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
@@ -1983,7 +1984,7 @@ function DashboardSummaryHeaderBody({
               <span className="font-extrabold text-slate-850 dark:text-slate-200 font-sans tabular-nums">{summary.totalAllFC.advancePaid.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span>{t("total_purchase_lc", lang).replace("Purchase", "Advance")} ({summary.localCurrency}):</span>
+              <span>{t("total_purchase_lc", lang).replace("Purchase", "Advance")} (<CurrencyName code={summary.localCurrency} />):</span>
               <span className="font-extrabold text-slate-850 dark:text-slate-200 font-sans tabular-nums">{summary.advancePaidLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
@@ -2005,7 +2006,7 @@ function DashboardSummaryHeaderBody({
               <span className="font-extrabold text-emerald-600 dark:text-emerald-455 font-sans tabular-nums">{summary.totalAllFC.advancePaid.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span>{t("paid_advance", lang)} ({summary.localCurrency}):</span>
+              <span>{t("paid_advance", lang)} (<CurrencyName code={summary.localCurrency} />):</span>
               <span className="font-extrabold text-emerald-600 dark:text-emerald-455 font-sans tabular-nums">{summary.advancePaidLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
@@ -2027,7 +2028,7 @@ function DashboardSummaryHeaderBody({
               <span className="font-extrabold text-rose-600 dark:text-rose-400 font-sans tabular-nums">{summary.totalAllFC.remainingBalance.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span>{t("remaining_advance", lang)} ({summary.localCurrency}):</span>
+              <span>{t("remaining_advance", lang)} (<CurrencyName code={summary.localCurrency} />):</span>
               <span className="font-extrabold text-rose-600 dark:text-rose-400 font-sans tabular-nums">{summary.remainingBalanceLC.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
             </div>
             <div className="flex justify-between items-center">
@@ -2303,7 +2304,7 @@ function DashboardSummaryHeaderBody({
                 <DollarSign className="h-4 w-4" />
               </div>
               <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                {th("GLOBAL FINANCIAL SUMMARY")} ({summary.localCurrency || "AED"})
+                {th("GLOBAL FINANCIAL SUMMARY")} (<CurrencyName code={summary.localCurrency || "AED"} />)
               </h4>
             </div>
 
@@ -2479,7 +2480,7 @@ function DashboardSummaryHeaderBody({
                     <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-900/40 transition">
                       <td className="py-1 px-1.5 font-bold font-mono">{b.branchCode}</td>
                       <td className="py-1 px-1.5 font-bold">{b.countryCode}</td>
-                      <td className="py-1 px-1.5 font-mono">{b.finalCurrency}</td>
+                      <td className="py-1 px-1.5 font-mono"><CurrencyName code={b.finalCurrency} /></td>
                       <td className="py-1 px-1.5 text-center font-mono">{b.totalEntries}</td>
                       <td className="py-1 px-1.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
                         {b.finalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -2505,7 +2506,7 @@ function DashboardSummaryHeaderBody({
           </div>
 
           <div className="mt-2 pt-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-            {th("Note: Final amounts are converted into branch final currency")} ({summary.localCurrency || "AED"}).
+            {th("Note: Final amounts are converted into branch final currency")} (<CurrencyName code={summary.localCurrency || "AED"} />).
           </div>
         </div>
       </div>
@@ -2527,7 +2528,7 @@ function DashboardSummaryHeaderBody({
                 <div className="p-3 space-y-2 text-xs">
                   <div className="flex justify-between">
                     <span className="text-slate-500">{th("Currency")}</span>
-                    <span className="font-bold">{r.currency}</span>
+                    <span className="font-bold"><CurrencyName code={r.currency} /></span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">{th("Total Sales")}</span>
@@ -5016,7 +5017,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-black uppercase text-blue-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300">{poCurrencyHeader} / {baseCurrency}</span>
+                        <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-black uppercase text-blue-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300">{poCurrencyHeader} / <CurrencyName code={baseCurrency} /></span>
                         <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-black uppercase text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{statusHeader}</span>
                         <button
                           type="button"
@@ -5043,7 +5044,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                       <div className="mt-1 text-lg font-black text-slate-900 dark:text-slate-50">{selected.sales_order_no}</div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-wider">
-                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-blue-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300">{poCurrencyHeader} / {baseCurrency}</span>
+                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-blue-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300">{poCurrencyHeader} / <CurrencyName code={baseCurrency} /></span>
                       <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{statusHeader}</span>
                       <button
                         type="button"
@@ -5423,11 +5424,11 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                         </div>
                         <div className="space-y-1 text-xs w-full">
                           <div>
-                            <span className="text-[11px] font-semibold text-slate-400 block">Total Final Amount ({baseCurrency})</span>
+                            <span className="text-[11px] font-semibold text-slate-400 block">Total Final Amount (<CurrencyName code={baseCurrency} />)</span>
                             <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-xs">{money(loadingPurchaseAmount * exRate, baseCurrency)}</span>
                           </div>
                           <div className="pt-0.5">
-                            <span className="text-[11px] font-semibold text-slate-400 block">Remaining Balance ({baseCurrency})</span>
+                            <span className="text-[11px] font-semibold text-slate-400 block">Remaining Balance (<CurrencyName code={baseCurrency} />)</span>
                             <span className="font-mono font-black text-slate-900 dark:text-slate-100">{money(outstandingBalance * exRate, baseCurrency)}</span>
                           </div>
                           <div className="grid grid-cols-2 gap-1 pt-0.5 text-[11px]">
@@ -5437,7 +5438,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                             </div>
                             <div>
                               <span className="text-[11px] font-semibold text-slate-400 block">{translateHeader(currentLanguage, "Payment Currency")}</span>
-                              <span className="font-mono font-extrabold">{baseCurrency}</span>
+                              <span className="font-mono font-extrabold"><CurrencyName code={baseCurrency} /></span>
                             </div>
                           </div>
                         </div>
@@ -5483,7 +5484,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                   {/* Exchange Rate & Recorded Payments Pill Footer */}
                   <div className="flex items-center justify-between px-5 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20">
                     <div className="text-[11px] font-semibold text-slate-500">
-                      {translateHeader(currentLanguage, "Exchange Rate")}: <span className="font-mono font-black text-slate-700 dark:text-slate-300">1 {poCurrency} = {Number(exRate).toFixed(2)} {baseCurrency}</span>
+                      {translateHeader(currentLanguage, "Exchange Rate")}: <span className="font-mono font-black text-slate-700 dark:text-slate-300">1 <CurrencyName code={poCurrency} /> = {Number(exRate).toFixed(2)} <CurrencyName code={baseCurrency} /></span>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-900 whitespace-nowrap">
@@ -5761,7 +5762,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                             <div key={panel.title} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-950">
                               <div className="mb-2 flex items-center justify-between gap-2">
                                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">{panel.title}</span>
-                                <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-black text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 whitespace-nowrap">{panel.currency}</span>
+                                <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-black text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 whitespace-nowrap"><CurrencyName code={panel.currency} /></span>
                               </div>
                               <div className="space-y-1 text-[11px]">
                                 <div className="flex justify-between gap-2"><span className="text-slate-400">{translateHeader(currentLanguage, "Account")}</span><span className="text-right font-black text-slate-800 dark:text-slate-100">{panel.name}</span></div>
@@ -5828,13 +5829,13 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "General Serial / Date")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Reference / User")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Debit & Credit Ledger Accounts")}</Th>
-                              <Th className="px-3 py-2 text-right">Advance Required ({poCurrency})</Th>
-                              <Th className="px-3 py-2 text-right">Received ({poCurrency})</Th>
-                              <Th className="px-3 py-2 text-right">Balance ({poCurrency})</Th>
+                              <Th className="px-3 py-2 text-right">Advance Required (<CurrencyName code={poCurrency} />)</Th>
+                              <Th className="px-3 py-2 text-right">Received (<CurrencyName code={poCurrency} />)</Th>
+                              <Th className="px-3 py-2 text-right">Balance (<CurrencyName code={poCurrency} />)</Th>
                               <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Exchange Rate")}</Th>
-                              <Th className="px-3 py-2 text-right">Advance Required ({baseCurrency})</Th>
-                              <Th className="px-3 py-2 text-right">Received ({baseCurrency})</Th>
-                              <Th className="px-3 py-2 text-right">Balance ({baseCurrency})</Th>
+                              <Th className="px-3 py-2 text-right">Advance Required (<CurrencyName code={baseCurrency} />)</Th>
+                              <Th className="px-3 py-2 text-right">Received (<CurrencyName code={baseCurrency} />)</Th>
+                              <Th className="px-3 py-2 text-right">Balance (<CurrencyName code={baseCurrency} />)</Th>
                               <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Total Received")}</Th>
                               <Th className="px-3 py-2 text-center w-12">{translateHeader(currentLanguage, "Actions")}</Th>
                             </tr>
@@ -5933,8 +5934,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                                 <tr>
                                   <Th className="px-3 py-2">{translateHeader(currentLanguage, "Serial / Date")}</Th>
                                   <Th className="px-3 py-2">{translateHeader(currentLanguage, "Debit Account")}</Th>
-                                  <Th className="px-3 py-2 text-right">Amount ({poCurrency})</Th>
-                                  <Th className="px-3 py-2 text-right">Amount ({baseCurrency})</Th>
+                                  <Th className="px-3 py-2 text-right">Amount (<CurrencyName code={poCurrency} />)</Th>
+                                  <Th className="px-3 py-2 text-right">Amount (<CurrencyName code={baseCurrency} />)</Th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -5976,8 +5977,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                                 <tr>
                                   <Th className="px-3 py-2">{translateHeader(currentLanguage, "Serial / Date")}</Th>
                                   <Th className="px-3 py-2">{translateHeader(currentLanguage, "Credit Account")}</Th>
-                                  <Th className="px-3 py-2 text-right">Amount ({poCurrency})</Th>
-                                  <Th className="px-3 py-2 text-right">Amount ({baseCurrency})</Th>
+                                  <Th className="px-3 py-2 text-right">Amount (<CurrencyName code={poCurrency} />)</Th>
+                                  <Th className="px-3 py-2 text-right">Amount (<CurrencyName code={baseCurrency} />)</Th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -6040,15 +6041,15 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                         </div>
                         <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                           <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.total_payment_amount", "Total Payment Amount")}</span>
-                          <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{sTrack.currency} {sTrack.totalPaymentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          <span className="font-mono font-bold text-slate-900 dark:text-slate-100"><CurrencyName code={sTrack.currency} /> {sTrack.totalPaymentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </div>
                         <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                           <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.amount_paid_received", "Amount Received")}</span>
-                          <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{sTrack.currency} {sTrack.amountPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          <span className="font-mono font-bold text-slate-700 dark:text-slate-300"><CurrencyName code={sTrack.currency} /> {sTrack.amountPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </div>
                         <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                           <span className="text-[11px] text-emerald-600 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.outstanding_balance", "Outstanding Balance")}</span>
-                          <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">{sTrack.currency} {sTrack.outstandingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          <span className="font-mono font-black text-emerald-600 dark:text-emerald-400"><CurrencyName code={sTrack.currency} /> {sTrack.outstandingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </div>
                       </div>
 
@@ -6168,7 +6169,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                         {t("purchase_currency", currentLanguage)}
                       </div>
                       <div className="font-mono text-xs font-black text-slate-900 dark:text-slate-100">
-                        {poCurrency}
+                        <CurrencyName code={poCurrency} />
                       </div>
                     </div>
                     {/* 3. Exchange Rate */}
@@ -6177,7 +6178,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                         {t("exchange_rate_label", currentLanguage)}
                       </div>
                       <div className="font-mono text-[11px] font-black text-slate-900 dark:text-slate-100">
-                        1 {poCurrency} = {Number(exchangeRate || 1).toFixed(4)} {baseCurrency}
+                        1 <CurrencyName code={poCurrency} /> = {Number(exchangeRate || 1).toFixed(4)} <CurrencyName code={baseCurrency} />
                       </div>
                     </div>
                     {/* 4. Final Converted Amount */}
@@ -6255,8 +6256,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                       <tr className="bg-muted/60 border-b border-border text-[11px] uppercase font-black tracking-wider text-muted-foreground">
                         <Th className="px-3 py-2.5 text-left w-16">{translateHeader(currentLanguage, "DR / CR")}</Th>
                         <Th className="px-3 py-2.5 text-left">{t("account_label", currentLanguage)}</Th>
-                        <Th className="px-3 py-2.5 text-right">{t("amount_label", currentLanguage)} ({poCurrency})</Th>
-                        <Th className="px-3 py-2.5 text-right">{t("amount_label", currentLanguage)} ({baseCurrency})</Th>
+                        <Th className="px-3 py-2.5 text-right">{t("amount_label", currentLanguage)} (<CurrencyName code={poCurrency} />)</Th>
+                        <Th className="px-3 py-2.5 text-right">{t("amount_label", currentLanguage)} (<CurrencyName code={baseCurrency} />)</Th>
                         <Th className="px-2 py-2.5 text-center">â</Th>
                       </tr>
                     </thead>

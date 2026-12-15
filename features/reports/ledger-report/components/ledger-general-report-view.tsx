@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { localizeName } from "@/lib/i18n/transliteration";
 import { SavedText } from "@/components/i18n/saved-text";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
@@ -1607,7 +1608,7 @@ export function LedgerReportView({
                 align: "right",
                 render: (r) => (
                   <span className={cn("font-medium whitespace-nowrap", r.credit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
-                    {r.ledgerCurrency} {fmtNumber(r.credit)}
+                    <CurrencyName code={r.ledgerCurrency} /> {fmtNumber(r.credit)}
                   </span>
                 )
               },
@@ -1617,7 +1618,7 @@ export function LedgerReportView({
                 align: "right",
                 render: (r) => (
                   <span className={cn("font-medium whitespace-nowrap", r.debit > 0 ? "text-rose-500" : "")}>
-                    {r.ledgerCurrency} {fmtNumber(r.debit)}
+                    <CurrencyName code={r.ledgerCurrency} /> {fmtNumber(r.debit)}
                   </span>
                 )
               },
@@ -1627,7 +1628,7 @@ export function LedgerReportView({
                 align: "right",
                 render: (r) => (
                   <span className={cn("font-bold whitespace-nowrap", r.balance !== 0 ? "text-blue-600 dark:text-blue-400" : "")}>
-                    {r.ledgerCurrency} {fmtNumber(r.balance)}
+                    <CurrencyName code={r.ledgerCurrency} /> {fmtNumber(r.balance)}
                   </span>
                 )
               },
@@ -1886,7 +1887,7 @@ export function LedgerReportView({
                           <td className="px-3 py-2 whitespace-nowrap">{line.entryDate}</td>
                           <td className="px-3 py-2 font-mono whitespace-nowrap">{line.referenceNo || line.sourceId.slice(0, 8)}</td>
                           <td className="px-3 py-2 max-w-[200px] truncate" title={line.description ?? undefined}>{line.description || "-"}</td>
-                          {canViewConversionColumns ? <td className="px-3 py-2 text-center font-mono">{line.currency || selectedLedger?.ledgerCurrency || "-"}</td> : null}
+                          {canViewConversionColumns ? <td className="px-3 py-2 text-center font-mono"><CurrencyName code={line.currency || selectedLedger?.ledgerCurrency || "-"} /></td> : null}
                           <td className="px-3 py-2 text-right font-mono">{line.debit ? fmtNumber(line.debit) : "-"}</td>
                           <td className="px-3 py-2 text-right font-mono">{line.credit ? fmtNumber(line.credit) : "-"}</td>
                           {canViewConversionColumns ? <td className="px-3 py-2 text-right font-mono">{lineRate ? fmtRate(lineRate) : "-"}</td> : null}
@@ -1909,16 +1910,16 @@ export function LedgerReportView({
             <div className="grid grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border dark:bg-slate-900/30 dark:border-slate-800">
               <div>
                 <span className="text-[11px] font-bold text-muted-foreground uppercase">{t(lang, "ledger.lgrv_debit_total", "Debit Total")}</span>
-                <div className="text-sm font-extrabold text-rose-600 mt-0.5">{selectedLedger?.ledgerCurrency} {fmtNumber(displayedLines.reduce((sum, r) => sum + r.debit, 0))}</div>
+                <div className="text-sm font-extrabold text-rose-600 mt-0.5"><CurrencyName code={selectedLedger?.ledgerCurrency} /> {fmtNumber(displayedLines.reduce((sum, r) => sum + r.debit, 0))}</div>
               </div>
               <div>
                 <span className="text-[11px] font-bold text-muted-foreground uppercase">{t(lang, "ledger.lgrv_credit_total", "Credit Total")}</span>
-                <div className="text-sm font-extrabold text-emerald-600 mt-0.5">{selectedLedger?.ledgerCurrency} {fmtNumber(displayedLines.reduce((sum, r) => sum + r.credit, 0))}</div>
+                <div className="text-sm font-extrabold text-emerald-600 mt-0.5"><CurrencyName code={selectedLedger?.ledgerCurrency} /> {fmtNumber(displayedLines.reduce((sum, r) => sum + r.credit, 0))}</div>
               </div>
               <div>
                 <span className="text-[11px] font-bold text-muted-foreground uppercase">{t(lang, "bankroz.closing_balance", "Closing Balance")}</span>
                 <div className={cn("text-sm font-extrabold mt-0.5", fmtBalance(displayedLines.length ? displayedLines[displayedLines.length - 1]!.runningBalance : 0, selectedLedger?.normalBalance).color)}>
-                  {selectedLedger?.ledgerCurrency} {fmtBalance(displayedLines.length ? displayedLines[displayedLines.length - 1]!.runningBalance : 0, selectedLedger?.normalBalance).text}
+                  <CurrencyName code={selectedLedger?.ledgerCurrency} /> {fmtBalance(displayedLines.length ? displayedLines[displayedLines.length - 1]!.runningBalance : 0, selectedLedger?.normalBalance).text}
                 </div>
               </div>
             </div>

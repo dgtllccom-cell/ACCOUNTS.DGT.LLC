@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useRef, useEffect } from "react";
 import {
   Landmark,
@@ -254,7 +255,7 @@ export function PaymentJournalV2Header({
                 <Globe className="h-4 w-4" />
               </div>
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                {translateHeader(lang, "GLOBAL FINANCIAL SUMMARY")} ({currency})
+                {translateHeader(lang, "GLOBAL FINANCIAL SUMMARY")} (<CurrencyName code={currency} />)
               </span>
             </div>
 

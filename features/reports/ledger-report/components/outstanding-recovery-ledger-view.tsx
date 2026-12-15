@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { SavedText } from "@/components/i18n/saved-text";
 import { HoverCellsArea } from "@/components/ui/hover-cells-area";
 import { useEffect, useMemo, useState } from "react";
@@ -672,11 +673,11 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
             </div>
             <div className="flex justify-between items-center">
               <span>{tr("TOTAL RECEIVABLE:")}</span>
-              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{ccy} {fmt(summary?.totalReceivable ?? 0)}</span>
+              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400"><CurrencyName code={ccy} /> {fmt(summary?.totalReceivable ?? 0)}</span>
             </div>
             <div className="flex justify-between items-center">
               <span>{tr("TOTAL PAYABLE:")}</span>
-              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">{ccy} {fmt(summary?.totalPayable ?? 0)}</span>
+              <span className="font-mono font-bold text-amber-600 dark:text-amber-400"><CurrencyName code={ccy} /> {fmt(summary?.totalPayable ?? 0)}</span>
             </div>
             <div className="flex justify-between items-center">
               <span>{tr("OVERDUE ACCOUNTS:")}</span>
@@ -685,7 +686,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
             <div className="flex justify-between items-center mt-auto border-t border-slate-100 dark:border-slate-800 pt-2">
               <span className="font-bold text-slate-700 dark:text-slate-300">{t(lang, "ledger.orlv_net_outstanding_colon", "NET OUTSTANDING:")}</span>
               <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-xs">
-                {ccy} {fmt(summary?.netOutstanding ?? ((summary?.totalReceivable ?? 0) - (summary?.totalPayable ?? 0)))}
+                <CurrencyName code={ccy} /> {fmt(summary?.netOutstanding ?? ((summary?.totalReceivable ?? 0) - (summary?.totalPayable ?? 0)))}
               </span>
             </div>
           </div>
@@ -716,7 +717,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
             </div>
             <div className="flex justify-between items-center">
               <span>{tr("OVERDUE AMOUNT:")}</span>
-              <span className="font-mono font-bold text-rose-600 dark:text-rose-400">{ccy} {fmt(summary?.overdueAmounts ?? 0)}</span>
+              <span className="font-mono font-bold text-rose-600 dark:text-rose-400"><CurrencyName code={ccy} /> {fmt(summary?.overdueAmounts ?? 0)}</span>
             </div>
             <div className="flex justify-between items-center mt-auto border-t border-slate-100 dark:border-slate-800 pt-2">
               <span className="font-bold text-slate-700 dark:text-slate-300">{t(lang, "rozrep.system_status", "SYSTEM STATUS:")}</span>
@@ -755,7 +756,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
             </div>
             <div className="flex justify-between items-center">
               <span>{tr("ACTIVE CURRENCY:")}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">{ccy || "—"}</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200"><CurrencyName code={ccy || "—"} /></span>
             </div>
             <div className="flex justify-between items-center mt-auto border-t border-slate-100 dark:border-slate-800 pt-2">
               <span className="font-bold text-slate-700 dark:text-slate-300">{t(lang, "ledger.orlv_coverage_colon", "COVERAGE:")}</span>
@@ -778,7 +779,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 (summary?.currency || currencyChoice) === c.currency ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               )}
             >
-              {c.currency} <span className="opacity-70">({c.accounts})</span>
+              <CurrencyName code={c.currency} /> <span className="opacity-70">({c.accounts})</span>
             </button>
           ))}
           {currencyNotice?.applied ? (
@@ -812,7 +813,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                   </span>
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-blue-600 dark:text-blue-400 text-xs">
-                      {ccy} {fmt(c.net)}
+                      <CurrencyName code={ccy} /> {fmt(c.net)}
                     </span>
                     <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180 text-slate-400" />
                   </div>
@@ -836,7 +837,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                     {Array.from(c.branchData.values()).map((b) => (
                       <div key={b.name} className="flex items-center justify-between rounded px-2 py-1 bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300">
                         <span className="font-semibold">{b.name} ({b.accounts} accs)</span>
-                        <span className="font-mono text-[11px] font-bold text-slate-900 dark:text-slate-100">{ccy} {fmt(b.net)}</span>
+                        <span className="font-mono text-[11px] font-bold text-slate-900 dark:text-slate-100"><CurrencyName code={ccy} /> {fmt(b.net)}</span>
                       </div>
                     ))}
                   </div>
@@ -953,13 +954,13 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("BRANCH")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("TYPE")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("STATUS")}</Th>
-                <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-emerald-600">{tr("TOTAL CREDIT")} ({ccy})</Th>
-                <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-rose-600">{tr("TOTAL DEBIT")} ({ccy})</Th>
+                <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-emerald-600">{tr("TOTAL CREDIT")} (<CurrencyName code={ccy} />)</Th>
+                <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-rose-600">{tr("TOTAL DEBIT")} (<CurrencyName code={ccy} />)</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("CURR")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("LAST DATE")}</Th>
                 <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider">{tr("DAYS")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("DR / CR")}</Th>
-                <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-blue-600">{tr("FINAL BALANCE")} ({ccy})</Th>
+                <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-blue-600">{tr("FINAL BALANCE")} (<CurrencyName code={ccy} />)</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("CONTACT")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("ACTIONS")}</Th>
               </tr>
@@ -1042,7 +1043,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                         {fmt(x.debitTotal)}
                       </td>
                       <td className="px-2.5 py-2 text-center font-mono text-xs text-slate-600 dark:text-slate-400">
-                        {x.currency || ccy}
+                        <CurrencyName code={x.currency || ccy} />
                       </td>
                       <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         {formatDateSlash(x.lastMovementDate)}
@@ -1170,7 +1171,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                   </h3>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  {selectedLedgerAccount.branchName || scopeBranch} ({selectedLedgerAccount.countryName || scopeCountry}) &bull; {tr("Currency")}: {selectedLedgerAccount.currency || "AED"} &bull; {tr("Type")}: {selectedLedgerAccount.accountType}
+                  {selectedLedgerAccount.branchName || scopeBranch} ({selectedLedgerAccount.countryName || scopeCountry}) &bull; {tr("Currency")}: <CurrencyName code={selectedLedgerAccount.currency || "AED"} /> &bull; {tr("Type")}: {selectedLedgerAccount.accountType}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1209,25 +1210,25 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                       <div className="text-[11px] font-bold uppercase text-slate-500">Opening Balance</div>
                       <div className="mt-1 font-mono text-sm font-black text-slate-800 dark:text-slate-200">
-                        {selectedLedgerAccount.currency || ccy} {fmt(Number(statementData?.totals?.openingBalance ?? statementData?.openingBalance ?? 0))}
+                        <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.openingBalance ?? statementData?.openingBalance ?? 0))}
                       </div>
                     </div>
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
                       <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Total Credit</div>
                       <div className="mt-1 font-mono text-sm font-black text-emerald-600 dark:text-emerald-400">
-                        {selectedLedgerAccount.currency || ccy} {fmt(Number(statementData?.totals?.credit ?? selectedLedgerAccount.creditTotal ?? 0))}
+                        <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.credit ?? selectedLedgerAccount.creditTotal ?? 0))}
                       </div>
                     </div>
                     <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/40 dark:bg-rose-950/20">
                       <div className="text-[11px] font-bold uppercase text-rose-700 dark:text-rose-400">Total Debit</div>
                       <div className="mt-1 font-mono text-sm font-black text-rose-600 dark:text-rose-400">
-                        {selectedLedgerAccount.currency || ccy} {fmt(Number(statementData?.totals?.debit ?? selectedLedgerAccount.debitTotal ?? 0))}
+                        <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.debit ?? selectedLedgerAccount.debitTotal ?? 0))}
                       </div>
                     </div>
                     <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-900/40 dark:bg-blue-950/20">
                       <div className="text-[11px] font-bold uppercase text-blue-700 dark:text-blue-400">Final Balance</div>
                       <div className="mt-1 flex items-baseline gap-1 font-mono text-sm font-black text-blue-600 dark:text-blue-400">
-                        <span>{selectedLedgerAccount.currency || ccy} {fmt(Number(statementData?.totals?.balance ?? selectedLedgerAccount.finalBalance ?? 0))}</span>
+                        <span><CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.balance ?? selectedLedgerAccount.finalBalance ?? 0))}</span>
                         <span className="text-[11px] font-extrabold">{selectedLedgerAccount.balanceDirection}</span>
                       </div>
                     </div>

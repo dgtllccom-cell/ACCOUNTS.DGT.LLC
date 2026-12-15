@@ -15,6 +15,7 @@
  * payment voucher; Download PDF still opens the parent order report.
  */
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { useEffect, useMemo, useState } from "react";
 import {
   Home,
@@ -513,7 +514,7 @@ export function PurchasePaymentJournalRemainingView({
             <tr>
               <Th className="px-3 py-2 text-start">{tt("status", "Status")}</Th>
               <Th className="px-3 py-2 text-end">{tt("total_payments", "Count")}</Th>
-              <Th className="px-3 py-2 text-end">{tt("amount", "Amount")} ({baseCurrency})</Th>
+              <Th className="px-3 py-2 text-end">{tt("amount", "Amount")} (<CurrencyName code={baseCurrency} />)</Th>
               <Th className="px-3 py-2 text-start">{tt("col_branch", "Branch")}</Th>
               <Th className="px-3 py-2 text-start">{tt("col_country", "Country")}</Th>
             </tr>
@@ -643,7 +644,7 @@ export function PurchasePaymentJournalRemainingView({
               <Th className="px-2.5 py-2 text-start">{tt("payment_date", "Payment Date")}</Th>
               <Th className="px-2.5 py-2 text-start">{tt("purchase_order_no", "Purchase Order No.")}</Th>
               <Th className="px-2.5 py-2 text-start">{tt("vendor", "Vendor")}</Th>
-              <Th className="px-2.5 py-2 text-end">{tt("amount", "Amount")} ({baseCurrency})</Th>
+              <Th className="px-2.5 py-2 text-end">{tt("amount", "Amount")} (<CurrencyName code={baseCurrency} />)</Th>
               <Th className="px-2.5 py-2 text-start">{tt("payment_method", "Payment Method")}</Th>
               <Th className="px-2.5 py-2 text-start">{tt("status", "Status")}</Th>
               <Th className="px-2.5 py-2 text-start">{tt("reference", "Reference")}</Th>
@@ -751,17 +752,17 @@ export function PurchasePaymentJournalRemainingView({
             </div>
             <div>
               <div className="text-slate-500 dark:text-slate-400 font-semibold">{tt("po_amount", "PO Amount")}</div>
-              <div className="font-mono font-bold text-slate-900 dark:text-white">{money(checkedOrder.order_total)} {checked.po_currency_code || baseCurrency}</div>
+              <div className="font-mono font-bold text-slate-900 dark:text-white">{money(checkedOrder.order_total)} <CurrencyName code={checked.po_currency_code || baseCurrency} /></div>
             </div>
             <div>
               <div className="text-slate-500 dark:text-slate-400 font-semibold">{tt("paid_amount", "Paid Amount")}</div>
               <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                {money(Number(checkedOrder.advance_paid || 0) + Number(checkedOrder.remaining_paid || 0))} {checked.po_currency_code || baseCurrency}
+                {money(Number(checkedOrder.advance_paid || 0) + Number(checkedOrder.remaining_paid || 0))} <CurrencyName code={checked.po_currency_code || baseCurrency} />
               </div>
             </div>
             <div>
               <div className="text-slate-500 dark:text-slate-400 font-semibold">{tt("balance_amount", "Balance Amount")}</div>
-              <div className="font-mono font-bold text-rose-600 dark:text-rose-400">{money(checkedOrder.remaining_due)} {checked.po_currency_code || baseCurrency}</div>
+              <div className="font-mono font-bold text-rose-600 dark:text-rose-400">{money(checkedOrder.remaining_due)} <CurrencyName code={checked.po_currency_code || baseCurrency} /></div>
             </div>
           </div>
         </div>
@@ -806,7 +807,7 @@ export function PurchasePaymentJournalRemainingView({
           <DetailSection icon={<Wallet className="h-3.5 w-3.5 text-blue-600" />} title={tt("payment_overview", "Payment Overview")}>
             <DetailRow label={tt("payment_no", "Payment No.")} value={checked.super_admin_serial || checked.entry_serial} />
             <DetailRow label={tt("payment_date", "Payment Date")} value={fmtDate(checked.entry_date || checked.created_at)} />
-            <DetailRow label={tt("amount", "Amount")} value={`${money(checked.amount)} ${checked.currency_code || baseCurrency}`} />
+            <DetailRow label={tt("amount", "Amount")} value={<CurrencyText text={`${money(checked.amount)} ${checked.currency_code || baseCurrency}`} />} />
             <DetailRow label={tt("payment_method", "Payment Method")} value={checked.payment_method_name} />
             <DetailRow label={tt("status", "Status")} value={statusLabel(checked.status, lang)} />
             <DetailRow label={tt("reference_no", "Reference No.")} value={checked.reference_no} />
@@ -837,9 +838,9 @@ export function PurchasePaymentJournalRemainingView({
                 {checked.vendor_name || "—"}
               </button>
             </div>
-            <DetailRow label={tt("po_amount", "PO Amount")} value={checkedOrder ? `${money(checkedOrder.order_total)} ${checked.po_currency_code || baseCurrency}` : undefined} />
-            <DetailRow label={tt("paid_amount", "Paid Amount")} value={checkedOrder ? `${money(Number(checkedOrder.advance_paid || 0) + Number(checkedOrder.remaining_paid || 0))} ${checked.po_currency_code || baseCurrency}` : undefined} />
-            <DetailRow label={tt("balance_amount", "Balance Amount")} value={checkedOrder ? `${money(checkedOrder.remaining_due)} ${checked.po_currency_code || baseCurrency}` : undefined} />
+            <DetailRow label={tt("po_amount", "PO Amount")} value={<CurrencyText text={checkedOrder ? `${money(checkedOrder.order_total)} ${checked.po_currency_code || baseCurrency}` : undefined} />} />
+            <DetailRow label={tt("paid_amount", "Paid Amount")} value={<CurrencyText text={checkedOrder ? `${money(Number(checkedOrder.advance_paid || 0) + Number(checkedOrder.remaining_paid || 0))} ${checked.po_currency_code || baseCurrency}` : undefined} />} />
+            <DetailRow label={tt("balance_amount", "Balance Amount")} value={<CurrencyText text={checkedOrder ? `${money(checkedOrder.remaining_due)} ${checked.po_currency_code || baseCurrency}` : undefined} />} />
           </DetailSection>
 
           <DetailSection icon={<BookOpen className="h-3.5 w-3.5 text-blue-600" />} title={tt("ledger_posting", "Ledger Posting")}>
@@ -847,7 +848,7 @@ export function PurchasePaymentJournalRemainingView({
             <DetailRow label={tt("posting_date", "Posting Date")} value={fmtDate(checked.journal_posted_at)} />
             <DetailRow label={tt("debit_account", "Debit Account")} value={checked.debit_ledger_name} />
             <DetailRow label={tt("credit_account", "Credit Account")} value={checked.credit_ledger_name} />
-            <DetailRow label={tt("amount", "Amount")} value={`${money(checked.amount)} ${checked.currency_code || baseCurrency}`} />
+            <DetailRow label={tt("amount", "Amount")} value={<CurrencyText text={`${money(checked.amount)} ${checked.currency_code || baseCurrency}`} />} />
             <DetailRow label={tt("narration", "Narration")} value={checked.narration} />
           </DetailSection>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { openRoznamchaVoucherPrintReport } from "@/lib/reports/open-roznamcha-voucher-print-report";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
@@ -31,6 +32,7 @@ import {
   type RoznamchaLineRow,
   type RoznamchaType
 } from "@/features/roznamcha/roznamcha-api";
+import { EMPTY_REPORT_PARAMS, ReportParamFields, matchesReportParams, type ReportParams } from "@/features/reports/components/report-param-fields";
 import { parseNarration } from "@/lib/accounting/narration-parser";
 import { openA4ReportWindow } from "@/lib/reports/open-a4-report-window";
 import { Th } from "@/components/ui/translated-th";
@@ -145,6 +147,7 @@ export function RoznamchaReportView({
   const [countryId, setCountryId] = useState<string>("all");
   const [branchId, setBranchId] = useState<string>("all");
   const [q, setQ] = useState("");
+  const [params, setParams] = useState<ReportParams>(EMPTY_REPORT_PARAMS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -236,6 +239,8 @@ export function RoznamchaReportView({
         if (branchId !== "all" && entryBranchId(row) !== branchId) return false;
         if (from && row.entry_date < from) return false;
         if (to && row.entry_date > to) return false;
+        const line = row.roznamcha_lines?.[0];
+        if (!matchesReportParams({ currency: row.countries?.currency_code, amount: line ? Number(line.debit || line.credit || 0) : null }, params)) return false;
         if (!needle) return true;
         const hay = normalizeQuery(
           [
@@ -253,7 +258,7 @@ export function RoznamchaReportView({
         return hay.includes(needle);
       })
       .sort((a, b) => (a.entry_date === b.entry_date ? a.voucher_no.localeCompare(b.voucher_no) : b.entry_date.localeCompare(a.entry_date)));
-  }, [branchId, countryId, entries, fromDate, q, toDate, typeFilter]);
+  }, [branchId, countryId, entries, fromDate, params, q, toDate, typeFilter]);
 
   const summary = useMemo(() => {
     const countries = new Set(filteredEntries.map((row) => row.country_id ?? entryCountryName(row)));
@@ -294,6 +299,7 @@ export function RoznamchaReportView({
     setCountryId(sessionInfo?.scopes.isSuperAdmin ? "all" : sessionInfo?.scopes.countryIds[0] ?? "all");
     setBranchId(sessionInfo?.scopes.isSuperAdmin ? "all" : sessionInfo?.scopes.cityBranchIds[0] ?? sessionInfo?.scopes.countryBranchIds[0] ?? "all");
     setQ("");
+    setParams(EMPTY_REPORT_PARAMS);
   }
 
   async function selectEntry(id: string) {
@@ -642,6 +648,7 @@ export function RoznamchaReportView({
                 </Button>
               </div>
             </div>
+            <div className="mt-3"><ReportParamFields lang={effectiveLang} showDates={false} value={params} onChange={setParams} currencies={entries.map((e) => e.countries?.currency_code ?? "")} /></div>
           </CardContent>
         </Card>
       ) : null}
@@ -791,10 +798,10 @@ export function RoznamchaReportView({
                           )}
                         </td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums text-rose-600">
-                          {line.debit ? `${selectedHeader.countries?.currency_code || "—"} ${fmtNumber(Number(line.debit))}` : "-"}
+                          <CurrencyText text={line.debit ? `${selectedHeader.countries?.currency_code || "—"} ${fmtNumber(Number(line.debit))}` : "-"} />
                         </td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums text-emerald-600">
-                          {line.credit ? `${selectedHeader.countries?.currency_code || "—"} ${fmtNumber(Number(line.credit))}` : "-"}
+                          <CurrencyText text={line.credit ? `${selectedHeader.countries?.currency_code || "—"} ${fmtNumber(Number(line.credit))}` : "-"} />
                         </td>
                         {canViewUsd && (
                           <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">
@@ -812,11 +819,11 @@ export function RoznamchaReportView({
               <div className="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border dark:bg-slate-900/30 dark:border-slate-800">
                 <div>
                   <span className="text-[11px] font-bold text-muted-foreground uppercase">{th("Debit Total")}</span>
-                  <div className="text-sm font-extrabold text-rose-600 mt-0.5">{selectedHeader.countries?.currency_code || "—"} {fmtNumber(selectedTotals.debit)}</div>
+                  <div className="text-sm font-extrabold text-rose-600 mt-0.5"><CurrencyName code={selectedHeader.countries?.currency_code || "—"} /> {fmtNumber(selectedTotals.debit)}</div>
                 </div>
                 <div>
                   <span className="text-[11px] font-bold text-muted-foreground uppercase">{th("Credit Total")}</span>
-                  <div className="text-sm font-extrabold text-emerald-600 mt-0.5">{selectedHeader.countries?.currency_code || "—"} {fmtNumber(selectedTotals.credit)}</div>
+                  <div className="text-sm font-extrabold text-emerald-600 mt-0.5"><CurrencyName code={selectedHeader.countries?.currency_code || "—"} /> {fmtNumber(selectedTotals.credit)}</div>
                 </div>
               </div>
             )}

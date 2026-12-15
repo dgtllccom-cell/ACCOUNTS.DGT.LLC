@@ -3,7 +3,7 @@ import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate"
 import { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
-import { getScopeFromSearchParams } from "@/lib/api/scope-middleware";
+import { getScopeFromSearchParams, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { authorize, resolveReportScope } from "@/lib/permissions/middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -21,7 +21,7 @@ export const revalidate = 0;
  * detailed rows + the exact aggregates the four report cards need.
  *
  * Query: fromDate, toDate, countryId, countryBranchId, cityBranchId,
- *        status (posted|cancelled|pending|partial), q, page, pageSize
+ *        status (posted|cancelled|pending|partial), q, flow, kind, currency, amountMin, amountMax, page, pageSize, all=1 (print / export)
  */
 export async function GET(request: NextRequest) {
   try {
@@ -36,21 +36,18 @@ export async function GET(request: NextRequest) {
     const toDate = p.get("toDate")?.trim() || null;
     const status = p.get("status")?.trim() || null;
     const q = p.get("q")?.trim() || null;
+    const flow = p.get("flow")?.trim() || null;
+    const kind = p.get("kind")?.trim() || null;
+    const currency = p.get("currency")?.trim().toUpperCase() || null;
+    const bound = (key: string) => { const raw = p.get(key)?.trim(); const n = raw ? Number(raw) : NaN; return Number.isFinite(n) ? n : null; };
+    const amountMin = bound("amountMin");
+    const amountMax = bound("amountMax");
+    const everything = p.get("all") === "1"; // the complete filtered list for Print / Excel
     const page = Math.max(1, Number(p.get("page")) || 1);
     const pageSize = Math.min(200, Math.max(1, Number(p.get("pageSize")) || 25));
 
     const result = await withLocalPg(async (sql) => {
-      // ── scope: super admin sees all; others clamped to their assignments ──
-      const countryIds: string[] = [];
-      const countryBranchIds: string[] = [];
-      const cityBranchIds: string[] = [];
-      if (!session.isSuperAdmin) {
-        for (const a of session.assignments) {
-          if (a.countryId) countryIds.push(a.countryId);
-          if (a.countryBranchId) countryBranchIds.push(a.countryBranchId);
-          if (a.cityBranchId) cityBranchIds.push(a.cityBranchId);
-        }
-      }
+      // ── scope: the one shared rule (Super Admin all, country roles their country, branch roles their own branch only) ──
       const filterCountry = scope.countryId || null;
       const filterCountryBranch = scope.countryBranchId || null;
       const filterCityBranch = scope.cityBranchId || null;
@@ -135,25 +132,26 @@ export async function GET(request: NextRequest) {
         left join public.country_branches cb on cb.id = u.country_branch_id
         left join public.city_branches ccb on ccb.id = u.city_branch_id
         where 1=1
-          ${session.isSuperAdmin ? sql`` : sql`and (
-            u.country_id = any(${countryIds}::uuid[])
-            or u.country_branch_id = any(${countryBranchIds}::uuid[])
-            or u.city_branch_id = any(${cityBranchIds}::uuid[])
-          )`}
+          and ${sqlScopeCondition(sql, sessionSqlScope(session), "u")}
           ${filterCountry ? sql`and u.country_id = ${filterCountry}::uuid` : sql``}
           ${filterCountryBranch ? sql`and u.country_branch_id = ${filterCountryBranch}::uuid` : sql``}
           ${filterCityBranch ? sql`and u.city_branch_id = ${filterCityBranch}::uuid` : sql``}
           ${fromDate ? sql`and u.txn_date >= ${fromDate}::date` : sql``}
           ${toDate ? sql`and u.txn_date <= ${toDate}::date` : sql``}
           ${status ? sql`and u.status = ${status}` : sql``}
-          ${q ? sql`and (u.ref_no ilike ${"%" + q + "%"} or u.order_no ilike ${"%" + q + "%"} or u.party ilike ${"%" + q + "%"})` : sql``}
+          ${q ? sql`and (u.ref_no ilike ${"%" + q + "%"} or u.order_no ilike ${"%" + q + "%"} or u.party ilike ${"%" + q + "%"} or u.contract_no ilike ${"%" + q + "%"} or u.manual_bill_no ilike ${"%" + q + "%"} or u.narration ilike ${"%" + q + "%"})` : sql``}
+          ${flow ? sql`and u.flow = ${flow}` : sql``}
+          ${kind ? sql`and lower(u.payment_kind) = ${kind.toLowerCase()}` : sql``}
+          ${currency ? sql`and upper(u.currency) = ${currency}` : sql``}
+          ${amountMin != null ? sql`and u.amount >= ${amountMin}` : sql``}
+          ${amountMax != null ? sql`and u.amount <= ${amountMax}` : sql``}
         order by u.txn_date desc nulls last, u.ref_no desc
       `;
 
       const all = rows as any[];
       const total = all.length;
       const lang = await getRequestLanguage(p.get("lang"));
-      let pageRows: any[] = all.slice((page - 1) * pageSize, page * pageSize);
+      let pageRows: any[] = everything ? all : all.slice((page - 1) * pageSize, page * pageSize);
       try {
         pageRows = await localizeJoinedNames<any>(pageRows, lang, [
           { idField: "country_id", nameField: "country_name", table: "countries" },
@@ -182,6 +180,25 @@ export async function GET(request: NextRequest) {
         cancelledAmount: sumAmt(byStatus("cancelled")),
         remainingBalance: sumAmt(supplierRows) - sumAmt(byStatus("posted").filter((r) => r.flow === "supplier_payment")),
       };
+
+      // the same figures per currency: different currencies are never added together
+      const perCurrency = (arr: any[]) => {
+        const m = new Map<string, number>();
+        for (const r of arr) m.set(String(r.currency || "").toUpperCase(), (m.get(String(r.currency || "").toUpperCase()) ?? 0) + num(r.amount));
+        return [...m].sort(([a], [b]) => a.localeCompare(b)).map(([code, amount]) => ({ currency: code, amount }));
+      };
+      const isPosted = (r: any) => r.status === "posted";
+      const byCurrency = {
+        totalDebit: perCurrency(supplierRows),
+        totalCredit: perCurrency(receiptRows),
+        paidAmount: perCurrency(supplierRows.filter(isPosted)),
+        receivedAmount: perCurrency(receiptRows.filter(isPosted)),
+        pendingAmount: perCurrency(all.filter((r) => ["pending", "partial", "draft"].includes(r.status))),
+        remainingBalance: perCurrency(supplierRows.filter((r) => !isPosted(r))),
+        scopedPaymentTotal: perCurrency(all),
+      };
+      const currencies = [...new Set(all.map((r) => String(r.currency || "").toUpperCase()).filter(Boolean))].sort();
+      const kinds = [...new Set(all.map((r) => String(r.payment_kind || "").toLowerCase()).filter(Boolean))].sort();
 
       const entriesSummary = {
         totalEntries: total,
@@ -235,6 +252,9 @@ export async function GET(request: NextRequest) {
         page,
         pageSize,
         summary,
+        byCurrency,
+        currencies,
+        kinds,
         entriesSummary,
         geo,
       };

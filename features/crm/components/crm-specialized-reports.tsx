@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -257,7 +258,7 @@ export function CrmSpecializedReportView({ reportType }: SpecializedReportProps)
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 rounded-2xl p-4 shadow-xs">
           <div className="text-xs font-bold text-slate-500 mb-1">{tUi(lang, "crm360.receivableDue", "Receivable Due")}</div>
-          <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{kpis.receivableDueCurrency} {Number(kpis.receivableDue).toLocaleString()}</div>
+          <div className="text-2xl font-black text-slate-900 dark:text-slate-100"><CurrencyName code={kpis.receivableDueCurrency} /> {Number(kpis.receivableDue).toLocaleString()}</div>
           <p className="text-[11px] text-rose-600 font-semibold mt-1">{(kpis as any).receivableDueTrend || "—"}</p>
         </div>
 
@@ -408,7 +409,7 @@ export function CrmSpecializedReportView({ reportType }: SpecializedReportProps)
                     <div className="flex items-center gap-2 font-bold text-slate-800">
                       <span>{row.country}</span>
                     </div>
-                    <div className="text-xl font-black text-slate-900">{row.currency} {row.amount.toLocaleString()}</div>
+                    <div className="text-xl font-black text-slate-900"><CurrencyName code={row.currency} /> {row.amount.toLocaleString()}</div>
                     <p className="text-xs text-slate-500">{tUi(lang, "crm.open_receivable_balance", "Open receivable balance")}</p>
                   </div>
                 ))}

@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { PaymentSummaryStrip } from "@/features/journal/components/payment-summary-strip";
 import { PurchaseInvoiceSummaryPanel } from "./purchase-invoice-summary";
 import type { PurchaseInvoiceSummary } from "@/lib/journal/purchase-invoice-summary";
@@ -335,9 +336,9 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
         <InfoCard tone="orange" icon={<UserRound className="h-4 w-4" />} title={tt("card_supplier", "Account Details")}>
           <Row label={tt("f_account", "Account")}><span dir="ltr" className="font-bold">{dash(p.supplier.accountNo)}</span></Row>
           <Row label={tt("f_supplier_label", "Supplier")}>{dash(p.supplier.name)}</Row>
-          <Row label={tt("f_credit_liability", "Credit Liability")}><span dir="ltr" className={num}>{fmt(totalAmtLocal)} {p.baseCurrency}</span></Row>
-          <Row label={tt("f_paid_amount", "Paid Amount")}><span dir="ltr" className={num}>{fmt(advancePaidLocal)} {p.baseCurrency}</span></Row>
-          <Row label={tt("f_remaining_bal", "Remaining Bal.")} tone="green"><span dir="ltr" className={cn(num, "font-bold")}>{fmt(remainingLocal)} {p.baseCurrency}</span></Row>
+          <Row label={tt("f_credit_liability", "Credit Liability")}><span dir="ltr" className={num}>{fmt(totalAmtLocal)} <CurrencyName code={p.baseCurrency} /></span></Row>
+          <Row label={tt("f_paid_amount", "Paid Amount")}><span dir="ltr" className={num}>{fmt(advancePaidLocal)} <CurrencyName code={p.baseCurrency} /></span></Row>
+          <Row label={tt("f_remaining_bal", "Remaining Bal.")} tone="green"><span dir="ltr" className={cn(num, "font-bold")}>{fmt(remainingLocal)} <CurrencyName code={p.baseCurrency} /></span></Row>
         </InfoCard>
 
         {/* Goods & Loading */}
@@ -351,9 +352,9 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
 
         {/* Amount Summary */}
         <InfoCard tone="green" icon={<Wallet className="h-4 w-4" />} title={tt("card_amount_summary", "Amount Summary")}>
-          <Row label={tt("f_total_amount", "Total Amount")}><span dir="ltr" className={num}>{fmt(totalAmtLocal)} {p.baseCurrency}</span></Row>
-          <Row label={p.mode === "advance" ? tt("f_advance_paid_card", "Advance Paid") : tt("f_paid_amount", "Paid Amount")}><span dir="ltr" className={num}>{fmt(advancePaidLocal)} {p.baseCurrency}</span></Row>
-          <Row label={tt("f_remaining_card", "Remaining")} tone="green" strong><span dir="ltr" className={cn(num, "text-base")}>{fmt(remainingLocal)} {p.baseCurrency}</span></Row>
+          <Row label={tt("f_total_amount", "Total Amount")}><span dir="ltr" className={num}>{fmt(totalAmtLocal)} <CurrencyName code={p.baseCurrency} /></span></Row>
+          <Row label={p.mode === "advance" ? tt("f_advance_paid_card", "Advance Paid") : tt("f_paid_amount", "Paid Amount")}><span dir="ltr" className={num}>{fmt(advancePaidLocal)} <CurrencyName code={p.baseCurrency} /></span></Row>
+          <Row label={tt("f_remaining_card", "Remaining")} tone="green" strong><span dir="ltr" className={cn(num, "text-base")}>{fmt(remainingLocal)} <CurrencyName code={p.baseCurrency} /></span></Row>
           <div className="py-1.5">
             <div className="mb-1 flex items-center justify-between text-[10px] text-slate-500">
               <span>{tt("f_paid_pct", "Paid %")}</span>
@@ -380,12 +381,12 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
         >
           {p.limit.over || m.balance <= 0.01 ? <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> : <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />}
           <span>
-            {tt("limit_max", "Maximum payable now")}: <strong dir="ltr" className={num}>{fmt(p.limit.maxPayable)} {p.purchaseCurrency}</strong>
+            {tt("limit_max", "Maximum payable now")}: <strong dir="ltr" className={num}>{fmt(p.limit.maxPayable)} <CurrencyName code={p.purchaseCurrency} /></strong>
             {m.goodsTotals.amount > 0 && <span className="text-slate-500"> ({fmt(m.goodsTotals.amount > 0 ? (p.limit.maxPayable / m.goodsTotals.amount) * 100 : 0, 1)}% {tt("limit_of_contract", "of the contract")})</span>}
           </span>
           <span>{tt("paid_of_contract", "Paid so far")}: <strong dir="ltr" className={num}>{fmt(m.paidPercent, 1)}%</strong></span>
           {p.endorsementOrder && m.stillRequired > 0.01 && (
-            <span>{tt("still_required", "Still required")} ({tt("required_endorsement", "Required endorsement")}): <strong dir="ltr" className={num}>{fmt(m.stillRequired)} {p.purchaseCurrency}</strong></span>
+            <span>{tt("still_required", "Still required")} ({tt("required_endorsement", "Required endorsement")}): <strong dir="ltr" className={num}>{fmt(m.stillRequired)} <CurrencyName code={p.purchaseCurrency} /></strong></span>
           )}
           {m.balance <= 0.01 ? (
             <strong>{tt("limit_fully_paid", "This order is fully paid — no further payment can be recorded.")}</strong>
@@ -402,9 +403,9 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
             <span className="font-extrabold text-blue-800 dark:text-blue-200">{translateHeader(p.lang, "Loading No")}: <b dir="ltr">{p.batch.loadingNo}</b></span>
             <span>{translateHeader(p.lang, "Total Quantity")}: <b dir="ltr">{fmt(p.batch.quantity, 0)}</b></span>
             <span>{translateHeader(p.lang, "Net Weight")}: <b dir="ltr">{p.batch.netKg == null ? "—" : fmt(p.batch.netKg, 0)} KG</b></span>
-            <span>{translateHeader(p.lang, "Bill Total")}: <b dir="ltr">{fmt(p.batch.value)} {p.purchaseCurrency}</b></span>
-            <span>{translateHeader(p.lang, "Advance Amount")}: <b dir="ltr">{fmt(p.batch.advanceAllocated)} {p.purchaseCurrency}</b></span>
-            <span className="font-extrabold text-rose-700 dark:text-rose-300">{translateHeader(p.lang, "Remaining Balance")}: <b dir="ltr">{fmt(p.batch.outstanding)} {p.purchaseCurrency}</b></span>
+            <span>{translateHeader(p.lang, "Bill Total")}: <b dir="ltr">{fmt(p.batch.value)} <CurrencyName code={p.purchaseCurrency} /></b></span>
+            <span>{translateHeader(p.lang, "Advance Amount")}: <b dir="ltr">{fmt(p.batch.advanceAllocated)} <CurrencyName code={p.purchaseCurrency} /></b></span>
+            <span className="font-extrabold text-rose-700 dark:text-rose-300">{translateHeader(p.lang, "Remaining Balance")}: <b dir="ltr">{fmt(p.batch.outstanding)} <CurrencyName code={p.purchaseCurrency} /></b></span>
           </div>
         </section>
       )}
@@ -454,7 +455,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
             <Row label={tt("f_contract_date", "Contract Date")}><span dir="ltr">{day(p.contract.date)}</span></Row>
             <Row label={tt("f_goods", "Goods")}>{dash(p.contract.goods)}</Row>
             <Row label={tt("f_origin", "Origin")}>{dash(p.contract.origin)}</Row>
-            <Row label={tt("f_currency", "Currency")}>{p.purchaseCurrency}</Row>
+            <Row label={tt("f_currency", "Currency")}><CurrencyName code={p.purchaseCurrency} /></Row>
             <Row label={tt("f_exchange_rate", "Exchange Rate")}><span dir="ltr" className={num}>{fmt(p.rate, 4)}</span></Row>
           </InfoCard>
         </div>
@@ -485,9 +486,9 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                   <th scope="col" className={th}>{tt("col_qty", "Qty")}<span className="block text-[10px] font-semibold text-slate-500">CTAN</span></th>
                   <th scope="col" className={th}>{tt("col_gross_wt", "Gross Wt. (KG)")}</th>
                   <th scope="col" className={th}>{tt("col_net_weight", "Net Wt. (KG)")}</th>
-                  <th scope="col" className={th}>{tt("col_unit_price", "Unit Price")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.purchaseCurrency})</span></th>
+                  <th scope="col" className={th}>{tt("col_unit_price", "Unit Price")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">(<CurrencyName code={p.purchaseCurrency} />)</span></th>
                   <th scope="col" className={th}>{tt("col_exchange_rate", "Exchange Rate")}</th>
-                  <th scope="col" className={th}>{tt("col_final_amount", "Amount")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
+                  <th scope="col" className={th}>{tt("col_final_amount", "Amount")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">(<CurrencyName code={p.baseCurrency} />)</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -558,9 +559,9 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                   <th scope="col" className={cn(th, "text-start")}>{tt("col_details", "Details")}</th>
                   <th scope="col" className={th}>{tt("col_currency", "Currency")}</th>
                   <th scope="col" className={th}>{tt("col_exchange_rate", "Exchange Rate")}</th>
-                  <th scope="col" className={th}>{t(p.lang, "lgr.credit", "Credit")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
-                  <th scope="col" className={th}>{t(p.lang, "lgr.debit", "Debit")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
-                  <th scope="col" className={th}>{tt("col_balance", "Balance")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
+                  <th scope="col" className={th}>{t(p.lang, "lgr.credit", "Credit")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">(<CurrencyName code={p.baseCurrency} />)</span></th>
+                  <th scope="col" className={th}>{t(p.lang, "lgr.debit", "Debit")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">(<CurrencyName code={p.baseCurrency} />)</span></th>
+                  <th scope="col" className={th}>{tt("col_balance", "Balance")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">(<CurrencyName code={p.baseCurrency} />)</span></th>
                   <th scope="col" className={th}>{tt("col_action", "Action")}</th>
                 </tr>
               </thead>
@@ -574,10 +575,10 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                   <th scope="col" className={th}>{tt("col_entry_no", "Entry No.")}</th>
                   <th scope="col" className={th}>{tt("col_user", "User")}</th>
                   <th scope="col" className={cn(th, "text-start")}>{tt("col_details", "Details")}</th>
-                  <th scope="col" className={th}>{tt("col_dr_amount", "DR Amount")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.purchaseCurrency})</span></th>
+                  <th scope="col" className={th}>{tt("col_dr_amount", "DR Amount")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">(<CurrencyName code={p.purchaseCurrency} />)</span></th>
                   <th scope="col" className={th}>{tt("col_exchange_rate", "Exchange Rate")}</th>
-                  <th scope="col" className={th}>{tt("col_final_payment", "Final Payment")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
-                  <th scope="col" className={th}>{tt("col_balance", "Balance")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">({p.baseCurrency})</span></th>
+                  <th scope="col" className={th}>{tt("col_final_payment", "Final Payment")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">(<CurrencyName code={p.baseCurrency} />)</span></th>
+                  <th scope="col" className={th}>{tt("col_balance", "Balance")}<span className="block text-[10px] font-semibold text-slate-500" dir="ltr">(<CurrencyName code={p.baseCurrency} />)</span></th>
                   <th scope="col" className={th}>{tt("col_action", "Action")}</th>
                 </tr>
               </thead>
@@ -591,7 +592,7 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                     <td className={td}>{tt("opening_type", "Purchase Booking")}</td>
                     <td className={td}><span dir="ltr" className="font-bold">{dash(p.orderNo)}</span></td>
                     <td className={cn(td, "text-start")}>{tt("opening_details", "Purchase invoice — total payable")}</td>
-                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary?.purchaseCurrency || p.purchaseCurrency} {fmt(openingPurchase)}</td>
+                    <td className={cn(td, num)} dir="ltr"><CurrencyName code={p.invoiceSummary?.purchaseCurrency || p.purchaseCurrency} /> {fmt(openingPurchase)}</td>
                     <td className={cn(td, num)} dir="ltr">{fmt(openingRate, 4)}</td>
                     <td className={cn(td, num, "text-slate-400")} dir="ltr">—</td>
                     <td className={cn(td, num, "font-bold text-rose-700 dark:text-rose-300")} dir="ltr">{fmt(openingFinal)}</td>
@@ -665,20 +666,20 @@ export function PurchasePaymentEntryDocument(p: PaymentEntryDocumentProps) {
                   {flat ? (
                   <tr className="bg-rose-50 font-extrabold text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
                     <td className={td} colSpan={6}>{tt("col_total", "Total")}</td>
-                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.purchase) : fmt(shownTotals.po)} <span className="text-[10px] font-semibold">{p.purchaseCurrency}</span></td>
+                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.purchase) : fmt(shownTotals.po)} <span className="text-[10px] font-semibold"><CurrencyName code={p.purchaseCurrency} /></span></td>
                     <td className={td}>—</td>
-                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.final) : fmt(shownTotals.local)} <span className="text-[10px] font-semibold">{p.invoiceSummary?.finalCurrency || p.baseCurrency}</span></td>
+                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.final) : fmt(shownTotals.local)} <span className="text-[10px] font-semibold"><CurrencyName code={p.invoiceSummary?.finalCurrency || p.baseCurrency} /></span></td>
                     <td className={td}>—</td>
-                    <td className={cn(td, num)} dir="ltr">{fmt(remainingLocal)} <span className="text-[10px] font-semibold">{p.baseCurrency}</span></td>
+                    <td className={cn(td, num)} dir="ltr">{fmt(remainingLocal)} <span className="text-[10px] font-semibold"><CurrencyName code={p.baseCurrency} /></span></td>
                     <td className={td} />
                   </tr>
                   ) : (
                   <tr className="bg-rose-50 font-extrabold text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
                     <td className={td} colSpan={7}>{tt("col_total", "Total")}</td>
-                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.purchase) : fmt(shownTotals.po)} <span className="text-[10px] font-semibold">{p.purchaseCurrency}</span></td>
+                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.purchase) : fmt(shownTotals.po)} <span className="text-[10px] font-semibold"><CurrencyName code={p.purchaseCurrency} /></span></td>
                     <td className={td}>—</td>
-                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.final) : fmt(shownTotals.local)} <span className="text-[10px] font-semibold">{p.invoiceSummary?.finalCurrency || p.baseCurrency}</span></td>
-                    <td className={cn(td, num)} dir="ltr">{fmt(remainingLocal)} <span className="text-[10px] font-semibold">{p.baseCurrency}</span></td>
+                    <td className={cn(td, num)} dir="ltr">{p.invoiceSummary ? invoiceFmt(p.invoiceSummary.paid.final) : fmt(shownTotals.local)} <span className="text-[10px] font-semibold"><CurrencyName code={p.invoiceSummary?.finalCurrency || p.baseCurrency} /></span></td>
+                    <td className={cn(td, num)} dir="ltr">{fmt(remainingLocal)} <span className="text-[10px] font-semibold"><CurrencyName code={p.baseCurrency} /></span></td>
                     <td className={td} />
                   </tr>
                   )}

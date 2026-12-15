@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import { pl } from "@/lib/reports/print-label";
 import { openRoznamchaVoucherPrintReport } from "@/lib/reports/open-roznamcha-voucher-print-report";
@@ -1133,7 +1134,7 @@ function SuperAdminRoznamchaSummaryBody({
                     <div className="p-4 space-y-3 bg-white dark:bg-slate-950">
                       <div className="flex justify-between items-end border-b border-slate-100 dark:border-slate-800 pb-2">
                         <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{th("Currency")}</span>
-                        <span className="text-base font-black text-slate-800 dark:text-slate-200">{item.currency}</span>
+                        <span className="text-base font-black text-slate-800 dark:text-slate-200"><CurrencyName code={item.currency} /></span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-xs font-bold text-slate-500">{th("Total Debit")}</span>
@@ -2277,7 +2278,7 @@ function SuperAdminRoznamchaReportViewContent({
           ) },
           { key: "countryCurrency", header: th("Currency"), align: "center", width: "65px", render: (r) => (
             <span className="font-bold text-slate-700 dark:text-slate-300 text-xs">
-              {r.countryCurrency || "AED"}
+              <CurrencyName code={r.countryCurrency || "AED"} />
             </span>
           ) },
           { key: "usdRate", header: th("Exchange Rate"), align: "center", width: "100px", render: (r: SuperAdminRoznamchaRow) => (
@@ -2489,10 +2490,10 @@ function SuperAdminRoznamchaReportViewContent({
                             )}
                           </td>
                           <td className="px-3 py-2 text-right font-mono tabular-nums text-rose-600">
-                            {line.debit ? `${activeDrawerEntry.countryCurrency || "PKR"} ${fmtNumber(Number(line.debit))}` : "-"}
+                            <CurrencyText text={line.debit ? `${activeDrawerEntry.countryCurrency || "PKR"} ${fmtNumber(Number(line.debit))}` : "-"} />
                           </td>
                           <td className="px-3 py-2 text-right font-mono tabular-nums text-emerald-600">
-                            {line.credit ? `${activeDrawerEntry.countryCurrency || "PKR"} ${fmtNumber(Number(line.credit))}` : "-"}
+                            <CurrencyText text={line.credit ? `${activeDrawerEntry.countryCurrency || "PKR"} ${fmtNumber(Number(line.credit))}` : "-"} />
                           </td>
                           <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">
                             {line.usd_amount ? `$${fmtNumber(Number(line.usd_amount))}` : line.debit ? `$${fmtNumber(Number(line.debit) / lineRate)}` : line.credit ? `$${fmtNumber(Number(line.credit) / lineRate)}` : "-"}
@@ -2509,13 +2510,13 @@ function SuperAdminRoznamchaReportViewContent({
               <div>
                 <span className="text-[11px] font-bold text-muted-foreground uppercase">{th("Debit Total")}</span>
                 <div className="text-sm font-extrabold text-rose-600 mt-0.5">
-                  {activeDrawerEntry.countryCurrency || "PKR"} {fmtNumber(activeDrawerEntry.debit)}
+                  <CurrencyName code={activeDrawerEntry.countryCurrency || "PKR"} /> {fmtNumber(activeDrawerEntry.debit)}
                 </div>
               </div>
               <div>
                 <span className="text-[11px] font-bold text-muted-foreground uppercase">{th("Credit Total")}</span>
                 <div className="text-sm font-extrabold text-emerald-600 mt-0.5">
-                  {activeDrawerEntry.countryCurrency || "PKR"} {fmtNumber(activeDrawerEntry.credit)}
+                  <CurrencyName code={activeDrawerEntry.countryCurrency || "PKR"} /> {fmtNumber(activeDrawerEntry.credit)}
                 </div>
               </div>
             </div>

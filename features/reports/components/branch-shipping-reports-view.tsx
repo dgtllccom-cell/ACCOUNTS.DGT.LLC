@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
@@ -546,10 +547,10 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
                         <td className="p-3.5 font-semibold uppercase text-foreground">{r.type}</td>
                         <td className="p-3.5 text-muted-foreground">{r.remarks || "-"}</td>
                         <td className="p-3.5 font-mono font-bold text-emerald-600 dark:text-emerald-400 text-end">
-                          {r.debit > 0 ? `${branch.currency} ${r.debit.toLocaleString()}` : "-"}
+                          <CurrencyText text={r.debit > 0 ? `${branch.currency} ${r.debit.toLocaleString()}` : "-"} />
                         </td>
                         <td className="p-3.5 font-mono font-bold text-rose-600 dark:text-rose-400 text-end">
-                          {r.credit > 0 ? `${branch.currency} ${r.credit.toLocaleString()}` : "-"}
+                          <CurrencyText text={r.credit > 0 ? `${branch.currency} ${r.credit.toLocaleString()}` : "-"} />
                         </td>
                         <td className="p-3.5 text-end">
                           <span className="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 whitespace-nowrap">
@@ -589,7 +590,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
                         <td className="p-3.5 font-semibold text-foreground">{e.category}</td>
                         <td className="p-3.5 text-muted-foreground">{e.remarks || "-"}</td>
                         <td className="p-3.5 font-mono font-bold text-foreground text-end">
-                          {e.currency} {e.amount.toLocaleString()}
+                          <CurrencyName code={e.currency} /> {e.amount.toLocaleString()}
                         </td>
                       </tr>
                     ))
@@ -620,7 +621,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
                       <tr key={l.id} className="hover:bg-muted/40 transition-colors">
                         <td className="p-3.5 font-mono font-bold text-foreground">{l.accountCode}</td>
                         <td className="p-3.5 font-semibold text-foreground">{l.accountTitle}</td>
-                        <td className="p-3.5 font-mono text-muted-foreground">{l.currency}</td>
+                        <td className="p-3.5 font-mono text-muted-foreground"><CurrencyName code={l.currency} /></td>
                         <td
                           className={`p-3.5 font-mono font-bold text-end ${
                             l.currentBalance >= 0
@@ -628,7 +629,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
                               : "text-rose-600 dark:text-rose-400"
                           }`}
                         >
-                          {l.currency} {l.currentBalance.toLocaleString()}
+                          <CurrencyName code={l.currency} /> {l.currentBalance.toLocaleString()}
                         </td>
                       </tr>
                     ))
@@ -661,7 +662,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
                         <td className="p-3.5 font-mono font-bold text-foreground">{l.accountCode}</td>
                         <td className="p-3.5 font-semibold text-foreground">{l.accountTitle}</td>
                         <td className="p-3.5 uppercase text-[11px] text-muted-foreground font-bold">{l.type}</td>
-                        <td className="p-3.5 font-mono text-muted-foreground">{l.currency}</td>
+                        <td className="p-3.5 font-mono text-muted-foreground"><CurrencyName code={l.currency} /></td>
                         <td
                           className={`p-3.5 font-mono font-bold text-end ${
                             l.currentBalance >= 0
@@ -669,7 +670,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
                               : "text-rose-600 dark:text-rose-400"
                           }`}
                         >
-                          {l.currency} {l.currentBalance.toLocaleString()}
+                          <CurrencyName code={l.currency} /> {l.currentBalance.toLocaleString()}
                         </td>
                       </tr>
                     ))

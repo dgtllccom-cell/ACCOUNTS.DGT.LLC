@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState } from "react";
 
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -38,7 +39,7 @@ export function RemainingBookingTable({ rows, loadingRecords, dueBills = [], lan
             {routeKeys.map(key => <td key={key} className={`${cell} min-w-24`}>
               {bill.routes.map(route => <div key={route.id} className="min-h-6 whitespace-pre-wrap break-words" dir="auto">{key === "loadingDate" || key === "receivedDate" ? date(route[key]) : route[key] || "—"}</div>)}
             </td>)}
-            <td className={`${cell} font-bold`}>{bill.currency}</td>
+            <td className={`${cell} font-bold`}><CurrencyName code={bill.currency} /></td>
             <td className={numeric}>{format(bill.exchangeRate, 4)}</td>
             <td className={numeric}>{format(bill.total)}</td>
             <td className={`${numeric} text-emerald-700 dark:text-emerald-400`}>{format(bill.paid)}</td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useState } from "react";
 import { Printer, Search, Loader2, FileBarChart } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
@@ -126,19 +127,19 @@ export function CustomerStatementView({ lang: langProp }: { lang: SupportedLangu
               <div>
                 <span className="block text-[11px] text-slate-500 uppercase">{tt("total_debit", "Total Debit")}</span>
                 <span className="font-mono font-bold text-white">
-                  {report.currency} {report.totalDebit.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  <CurrencyName code={report.currency} /> {report.totalDebit.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                 </span>
               </div>
               <div>
                 <span className="block text-[11px] text-slate-500 uppercase">{tt("total_credit", "Total Credit")}</span>
                 <span className="font-mono font-bold text-white">
-                  {report.currency} {report.totalCredit.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  <CurrencyName code={report.currency} /> {report.totalCredit.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                 </span>
               </div>
               <div>
                 <span className="block text-[11px] text-slate-500 uppercase">{tt("closing_balance", "Closing Balance")}</span>
                 <span className={`font-mono font-bold ${report.closingDcType === "Dr" ? "text-amber-400" : "text-emerald-400"}`}>
-                  {report.currency} {report.closingBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })} {report.closingDcType}
+                  <CurrencyName code={report.currency} /> {report.closingBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })} {report.closingDcType}
                 </span>
               </div>
             </div>

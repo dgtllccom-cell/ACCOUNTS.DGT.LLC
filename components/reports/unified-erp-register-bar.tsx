@@ -1,4 +1,5 @@
 "use client";
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 import React, { useEffect, useState } from "react";
@@ -317,7 +318,7 @@ export function UnifiedErpRegisterBar({
           <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <BadgeDollarSign className="h-4 w-4 text-emerald-600" />
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-              {t(activeLang, "pb_register.card_total_amounts", "TOTAL AMOUNTS")} ({kpiSummary.currency || "AED"})
+              {t(activeLang, "pb_register.card_total_amounts", "TOTAL AMOUNTS")} (<CurrencyName code={kpiSummary.currency || "AED"} />)
             </span>
           </div>
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold">
@@ -386,7 +387,7 @@ export function UnifiedErpRegisterBar({
               <span className="font-bold text-slate-900 dark:text-slate-100">{kpiSummary.thisMonthCreated}</span>
             </div>
             <div className="flex justify-between text-slate-600 dark:text-slate-400">
-              <span>{t(activeLang, "pb_register.amount_label", "Amount")} ({kpiSummary.currency || "AED"})</span>
+              <span>{t(activeLang, "pb_register.amount_label", "Amount")} (<CurrencyName code={kpiSummary.currency || "AED"} />)</span>
               <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
                 {formatMoney(kpiSummary.thisMonthAmount)}
               </span>
@@ -413,7 +414,7 @@ export function UnifiedErpRegisterBar({
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold">
             <div className="flex justify-between text-slate-600 dark:text-slate-400">
               <span>{t(activeLang, "pb_register.currency", "Currency")}</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100">{kpiSummary.quickInfo?.currency || kpiSummary.currency || "AED"}</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100"><CurrencyName code={kpiSummary.quickInfo?.currency || kpiSummary.currency || "AED"} /></span>
             </div>
             <div className="flex justify-between text-slate-500">
               <span>{t(activeLang, "pb_register.exchange_rate_avg", "Exchange Rate (Avg.)")}</span>

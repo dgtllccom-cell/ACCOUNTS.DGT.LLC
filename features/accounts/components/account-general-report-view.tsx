@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -2066,7 +2067,7 @@ export function AccountGeneralReportView({
                     </span>
                     <div className="flex items-center gap-3">
                       <span className={cn("font-mono text-xs font-bold", c.netBalance < 0 ? "text-rose-600" : "text-blue-600")}>
-                        {c.currency} {fmtNumber(c.netBalance)}
+                        <CurrencyName code={c.currency} /> {fmtNumber(c.netBalance)}
                       </span>
                       <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180 text-slate-400" />
                     </div>
@@ -2344,7 +2345,7 @@ export function AccountGeneralReportView({
                                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                                     <span className="text-slate-400">{tr("BALANCE") || "Balance"}:</span>
                                     <span className={cn("font-bold font-mono", row.currentBalance < 0 ? "text-rose-600" : "text-emerald-600")}>
-                                      {row.currency} {fmtNumber(row.currentBalance)}
+                                      <CurrencyName code={row.currency} /> {fmtNumber(row.currentBalance)}
                                     </span>
                                   </div>
                                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
@@ -2476,7 +2477,7 @@ export function AccountGeneralReportView({
                                     )}
                                     <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
                                       <span className="text-slate-400">{tr("CURRENCY")}:</span>
-                                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{row.currency}</span>
+                                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200"><CurrencyName code={row.currency} /></span>
                                     </div>
                                   </div>
                                   <div className="mt-2 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-emerald-600 font-bold">
@@ -2533,7 +2534,7 @@ export function AccountGeneralReportView({
                           {/* 12. Currency */}
                           <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
                             <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-black text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                              {row.currency}
+                              <CurrencyName code={row.currency} />
                             </span>
                           </td>
 
@@ -2646,19 +2647,19 @@ export function AccountGeneralReportView({
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between items-center border-b border-blue-100 dark:border-blue-900/30 pb-1">
                           <span className="text-slate-500 font-bold uppercase text-[11px]">{t(lang, "bankroz.opening_balance", "Opening Balance")}</span>
-                          <span className="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300">{fmtNumber(selectedRow.openingBalance)} {selectedRow.currency}</span>
+                          <span className="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300">{fmtNumber(selectedRow.openingBalance)} <CurrencyName code={selectedRow.currency} /></span>
                         </div>
                         <div className="flex justify-between items-center border-b border-blue-100 dark:border-blue-900/30 pb-1">
                           <span className="text-rose-600 font-bold uppercase text-[11px]">{tr("TOTAL DEBIT")}</span>
-                          <span className="font-mono font-bold text-[11px] text-rose-700 dark:text-rose-400">{fmtNumber(selectedRow.debitTotal)} {selectedRow.currency}</span>
+                          <span className="font-mono font-bold text-[11px] text-rose-700 dark:text-rose-400">{fmtNumber(selectedRow.debitTotal)} <CurrencyName code={selectedRow.currency} /></span>
                         </div>
                         <div className="flex justify-between items-center border-b border-blue-100 dark:border-blue-900/30 pb-1">
                           <span className="text-emerald-600 font-bold uppercase text-[11px]">{tr("TOTAL CREDIT")}</span>
-                          <span className="font-mono font-bold text-[11px] text-emerald-700 dark:text-emerald-400">{fmtNumber(selectedRow.creditTotal)} {selectedRow.currency}</span>
+                          <span className="font-mono font-bold text-[11px] text-emerald-700 dark:text-emerald-400">{fmtNumber(selectedRow.creditTotal)} <CurrencyName code={selectedRow.currency} /></span>
                         </div>
                         <div className="flex justify-between items-center pt-1">
                           <span className="text-blue-700 dark:text-blue-400 font-black uppercase text-[11px]">{t(lang, "acct.current_balance", "Current Balance")}</span>
-                          <span className={cn("font-mono font-black text-sm", rowTone(selectedRow.currentBalance))}>{fmtNumber(selectedRow.currentBalance)} {selectedRow.currency}</span>
+                          <span className={cn("font-mono font-black text-sm", rowTone(selectedRow.currentBalance))}>{fmtNumber(selectedRow.currentBalance)} <CurrencyName code={selectedRow.currency} /></span>
                         </div>
                       </div>
                     </div>
@@ -2879,7 +2880,7 @@ export function AccountGeneralReportView({
             <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="h-9 w-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                  {detailModalAccount.currency || "AED"}
+                  <CurrencyName code={detailModalAccount.currency || "AED"} />
                 </div>
                 <div>
                   <h4 className="font-black text-sm text-slate-900 dark:text-white">{detailModalAccount.accountName}</h4>
@@ -2940,7 +2941,7 @@ export function AccountGeneralReportView({
                 <div className="space-y-1 text-[11px]">
                   <div className="flex justify-between">
                     <span className="text-slate-400">{t(lang, "acct.opening_balance", "Opening Balance")}:</span>
-                    <span className="font-mono font-bold">{detailModalAccount.currency} {fmtNumber(detailModalAccount.openingBalance)}</span>
+                    <span className="font-mono font-bold"><CurrencyName code={detailModalAccount.currency} /> {fmtNumber(detailModalAccount.openingBalance)}</span>
                   </div>
                   <div className="flex justify-between text-rose-600">
                     <span>{tr("DR:") || "Debit"}:</span>
@@ -2953,7 +2954,7 @@ export function AccountGeneralReportView({
                   <div className="flex justify-between pt-1 border-t border-slate-100 dark:border-slate-800 font-bold">
                     <span>{tr("CURRENT BALANCE") || "Current Balance"}:</span>
                     <span className={cn("font-mono text-sm", detailModalAccount.currentBalance < 0 ? "text-rose-600" : "text-blue-600")}>
-                      {detailModalAccount.currency} {fmtNumber(detailModalAccount.currentBalance)}
+                      <CurrencyName code={detailModalAccount.currency} /> {fmtNumber(detailModalAccount.currentBalance)}
                     </span>
                   </div>
                 </div>
@@ -3068,7 +3069,7 @@ export function AccountGeneralReportView({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">{tr("CURRENCY")}:</span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{detailModalCompany.currency}</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200"><CurrencyName code={detailModalCompany.currency} /></span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">{tr("STATUS")}:</span>

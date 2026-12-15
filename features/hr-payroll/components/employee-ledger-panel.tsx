@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useState } from "react";
 import { apiGet } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
@@ -69,10 +70,10 @@ export function EmployeeLedgerPanel({ employeeId }: EmployeeLedgerPanelProps) {
                 salaries.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-900/40">
                     <td className="px-6 py-4 font-bold text-white">{s.salary_month}</td>
-                    <td className="px-6 py-4">{s.basic_salary?.toLocaleString()} {s.currency}</td>
+                    <td className="px-6 py-4">{s.basic_salary?.toLocaleString()} <CurrencyName code={s.currency} /></td>
                     <td className="px-6 py-4">+{s.allowances?.toLocaleString()}</td>
                     <td className="px-6 py-4 text-red-400">-{((s.advance_recovery || 0) + (s.loan_recovery || 0))?.toLocaleString()}</td>
-                    <td className="px-6 py-4 font-black text-emerald-400">{s.net_salary?.toLocaleString()} {s.currency}</td>
+                    <td className="px-6 py-4 font-black text-emerald-400">{s.net_salary?.toLocaleString()} <CurrencyName code={s.currency} /></td>
                     <td className="px-6 py-4">
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                         s.status === "Paid" 
@@ -122,9 +123,9 @@ export function EmployeeLedgerPanel({ employeeId }: EmployeeLedgerPanelProps) {
                   <tr key={l.id} className="hover:bg-slate-900/40">
                     <td className="px-6 py-4 font-bold text-white">{l.type}</td>
                     <td className="px-6 py-4 text-slate-400">{l.payment_date}</td>
-                    <td className="px-6 py-4 font-semibold">{l.amount?.toLocaleString()} {l.currency}</td>
+                    <td className="px-6 py-4 font-semibold">{l.amount?.toLocaleString()} <CurrencyName code={l.currency} /></td>
                     <td className="px-6 py-4 text-red-400">-{l.monthly_deduction?.toLocaleString()} /mo</td>
-                    <td className="px-6 py-4 font-black text-indigo-400">{l.remaining_balance?.toLocaleString()} {l.currency}</td>
+                    <td className="px-6 py-4 font-black text-indigo-400">{l.remaining_balance?.toLocaleString()} <CurrencyName code={l.currency} /></td>
                     <td className="px-6 py-4">{l.start_month || "-"}</td>
                     <td className="px-6 py-4">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${

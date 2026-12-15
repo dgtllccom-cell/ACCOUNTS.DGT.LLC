@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import Link from "next/link";
 import { Fragment, ReactNode, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -1550,7 +1551,7 @@ export function BranchGeneralReportView({
                           <td className="p-2.5 border-r border-slate-200">{branch.companyName}</td>
                           <td className="p-2.5 border-r border-slate-200 font-medium">{branch.ownerName || "-"}</td>
                           <td className="p-2.5 border-r border-slate-200">{data?.summary?.totalCountries || 0} Country</td>
-                          <td className="p-2.5 border-r border-slate-200 font-semibold">{branch.currency}</td>
+                          <td className="p-2.5 border-r border-slate-200 font-semibold"><CurrencyName code={branch.currency} /></td>
                           <td className="p-2.5 border-r border-slate-200 font-semibold text-slate-500">SA-1000</td>
                           <td className="p-2.5 border-r border-slate-200 tabular-nums">{data?.summary?.totalCountries || 0}</td>
                           <td className="p-2.5 border-r border-slate-200 tabular-nums">{data?.summary?.totalCityBranches || 0}</td>
@@ -1740,7 +1741,7 @@ export function BranchGeneralReportView({
                           </td>
                           <td className="p-2 border-r border-slate-200 font-medium">{mainBranch?.companyName || "—"}</td>
                           <td className="p-2 border-r border-slate-200">{mainBranch?.ownerName || "—"}</td>
-                          <td className="p-2 border-r border-slate-200 font-bold text-slate-800">{country.currency || mainBranch?.localCurrency || "—"}</td>
+                          <td className="p-2 border-r border-slate-200 font-bold text-slate-800"><CurrencyName code={country.currency || mainBranch?.localCurrency || "—"} /></td>
                           <td className="p-2 border-r border-slate-200 font-semibold text-slate-500">{mainBranch?.accountCode || "—"}</td>
                           <td className="p-2 border-r border-slate-200 tabular-nums font-semibold">{country.totalCityBranches ?? 0}</td>
                           <td className="p-2 border-r border-slate-200 tabular-nums font-semibold">
@@ -1960,7 +1961,7 @@ export function BranchGeneralReportView({
                                                 </Link>
                                               </td>
                                               <td className="p-2 border-r border-slate-200 text-left font-mono font-bold text-slate-900">{cityBranch.code}</td>
-                                              <td className="p-2 border-r border-slate-200 text-center font-bold text-slate-600">{cityBranch.localCurrency}</td>
+                                              <td className="p-2 border-r border-slate-200 text-center font-bold text-slate-600"><CurrencyName code={cityBranch.localCurrency} /></td>
                                               <td className="p-2 border-r border-slate-200 text-left">
                                                 {countryAdminUser ? (
                                                   <div>

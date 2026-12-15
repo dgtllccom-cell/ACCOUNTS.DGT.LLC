@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
@@ -81,7 +82,7 @@ export function MobileLedgerView({ langProp }: { langProp?: SupportedLanguage })
           </div>
           <div className="mt-1 flex justify-between text-xs text-slate-500">
             <span>{s.t("balance", "Balance")}</span>
-            <span className="font-mono font-bold">{fmt(selected.current_balance)} {selected.currency}</span>
+            <span className="font-mono font-bold">{fmt(selected.current_balance)} <CurrencyName code={selected.currency} /></span>
           </div>
         </div>
 
@@ -151,7 +152,7 @@ export function MobileLedgerView({ langProp }: { langProp?: SupportedLanguage })
                   <span className="block truncate text-sm font-bold">{l.name || l.code}</span>
                   <span className="block font-mono text-[11px] text-slate-400">{l.code}</span>
                 </span>
-                <span className="shrink-0 font-mono text-xs font-bold">{fmt(l.current_balance)} {l.currency}</span>
+                <span className="shrink-0 font-mono text-xs font-bold">{fmt(l.current_balance)} <CurrencyName code={l.currency} /></span>
               </button>
             </li>
           ))}

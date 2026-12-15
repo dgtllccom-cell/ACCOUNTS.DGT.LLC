@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useMemo, useState } from "react";
 import { apiGet } from "@/lib/api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -385,9 +386,9 @@ export function ComprehensiveDailyReportView() {
                     <>
                       <Th className="px-4 py-3 font-black uppercase text-slate-500">Date</Th>
                       <Th className="px-4 py-3 font-black uppercase text-slate-500">Transactions</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Debit ({targetCurrency})</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Credit ({targetCurrency})</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Net Balance ({targetCurrency})</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Debit (<CurrencyName code={targetCurrency} />)</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Credit (<CurrencyName code={targetCurrency} />)</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Net Balance (<CurrencyName code={targetCurrency} />)</Th>
                     </>
                   )}
                   {activeTab === "branch" && (
@@ -396,18 +397,18 @@ export function ComprehensiveDailyReportView() {
                       <Th className="px-4 py-3 font-black uppercase text-slate-500">Branch Code</Th>
                       <Th className="px-4 py-3 font-black uppercase text-slate-500">Country</Th>
                       <Th className="px-4 py-3 font-black uppercase text-slate-500">Transactions</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Debit ({targetCurrency})</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Credit ({targetCurrency})</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Net Balance ({targetCurrency})</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Debit (<CurrencyName code={targetCurrency} />)</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Credit (<CurrencyName code={targetCurrency} />)</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Net Balance (<CurrencyName code={targetCurrency} />)</Th>
                     </>
                   )}
                   {activeTab === "user" && (
                     <>
                       <Th className="px-4 py-3 font-black uppercase text-slate-500">User Name</Th>
                       <Th className="px-4 py-3 font-black uppercase text-slate-500">Transactions Created</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Debit ({targetCurrency})</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Credit ({targetCurrency})</Th>
-                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Net Balance ({targetCurrency})</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Debit (<CurrencyName code={targetCurrency} />)</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Total Credit (<CurrencyName code={targetCurrency} />)</Th>
+                      <Th className="px-4 py-3 font-black uppercase text-slate-500 text-right">Net Balance (<CurrencyName code={targetCurrency} />)</Th>
                     </>
                   )}
                 </tr>

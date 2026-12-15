@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Th } from "@/components/ui/translated-th";
@@ -690,7 +691,7 @@ export default function JournalReport({
 
                   <div className="grid grid-cols-2 gap-3 text-[11px] font-bold bg-slate-50/50 dark:bg-slate-950 p-3 rounded-xl border border-slate-150 dark:border-slate-850">
                     <div className="space-y-1.5">
-                      <div className="flex justify-between"><span className="text-slate-400">{t(lang, "jr.jr_currency_colon", "CURRENCY:")}</span><span className="text-slate-900 dark:text-white font-mono">{c.currency}</span></div>
+                      <div className="flex justify-between"><span className="text-slate-400">{t(lang, "jr.jr_currency_colon", "CURRENCY:")}</span><span className="text-slate-900 dark:text-white font-mono"><CurrencyName code={c.currency} /></span></div>
                       <div className="flex justify-between"><span className="text-slate-400">{t(lang, "jr.jr_total_purchase_colon", "TOTAL PURCHASE:")}</span><span className="text-rose-600 dark:text-rose-450 font-mono">{fmtNum(c.purchase, 2)}</span></div>
                     </div>
                     <div className="space-y-1.5 pl-3 border-l border-slate-200 dark:border-slate-800">
@@ -875,10 +876,10 @@ export default function JournalReport({
                             {r.netWeight ? `${r.netWeight} Kgs` : "-"}
                           </td>
                           <td className="py-3 px-4 text-right font-black text-slate-800 dark:text-slate-200 font-mono whitespace-nowrap">
-                            {r.purchaseCurrency || "USD"} {fmtNum(r.goods?.reduce((sum, g) => sum + g.amount, 0) || 0, 2)}
+                            <CurrencyName code={r.purchaseCurrency || "USD"} /> {fmtNum(r.goods?.reduce((sum, g) => sum + g.amount, 0) || 0, 2)}
                           </td>
                           <td className="py-3 px-4 text-right font-black text-slate-800 dark:text-slate-200 font-mono whitespace-nowrap">
-                            {r.paymentCurrency || (r.branchCode?.includes("UAE") || r.journey?.[0]?.branch?.includes("UAE") ? "AED" : "PKR")} {fmtNum(r.amount, 2)}
+                            <CurrencyName code={r.paymentCurrency || (r.branchCode?.includes("UAE") || r.journey?.[0]?.branch?.includes("UAE") ? "AED" : "PKR")} /> {fmtNum(r.amount, 2)}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
                             <span className="inline-flex items-center gap-1 font-bold text-slate-500 dark:text-slate-450">
@@ -1228,7 +1229,7 @@ export default function JournalReport({
                                   <td className="py-2 px-2 text-right font-mono">1.00</td>
                                   <td className="py-2 px-2 text-right font-mono">10,000.00</td>
                                   <td className="py-2 px-2 text-right font-mono">277.5000</td>
-                                  <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                                  <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                                   <td className="py-2 px-2 text-right font-mono font-black text-emerald-600">{fmtNum(selectedRecord.amount || 0, 2)}</td>
                                 </tr>
                               </tbody>
@@ -1238,7 +1239,7 @@ export default function JournalReport({
                           {/* IN WORDS (PKR) Bar */}
                           <div className="bg-slate-50 dark:bg-slate-850 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-bold">
                             <span className="text-slate-400 uppercase">{t(lang, "jr.jr_in_words_pkr", "IN WORDS (PKR):")}</span>
-                            <span className="text-slate-800 dark:text-white font-extrabold uppercase">{numberToWords(Math.round(selectedRecord.amount || 0))} {selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "PKR"}</span>
+                            <span className="text-slate-800 dark:text-white font-extrabold uppercase">{numberToWords(Math.round(selectedRecord.amount || 0))} <CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "PKR"} /></span>
                           </div>
                         </div>
 
@@ -1255,7 +1256,7 @@ export default function JournalReport({
                           <div className="border border-slate-200 dark:border-slate-800 rounded-b-xl p-2.5 space-y-1.5 text-[11px] bg-slate-50/20 dark:bg-slate-900/10 font-bold leading-tight">
                             <div className="flex justify-between text-slate-400"><span>{t(lang, "jr.jr_total_debit_pkr_colon", "Total Debit (PKR):")}</span><span className="text-slate-800 dark:text-white">PKR {fmtNum(selectedRecord.amount, 2)}</span></div>
                             <div className="flex justify-between text-slate-400"><span>{t(lang, "jr.jr_total_credit_pkr_colon", "Total Credit (PKR):")}</span><span className="text-slate-800 dark:text-white">PKR {fmtNum(selectedRecord.amount, 2)}</span></div>
-                            <div className="flex justify-between text-slate-400"><span>{t(lang, "jr.jr_net_balance_pkr_colon", "Net Balance (PKR):")}</span><span className="text-emerald-600 dark:text-emerald-450 font-bold">{(selectedRecord.purchaseCurrency || "")} {fmtNum(0, 2)}</span></div>
+                            <div className="flex justify-between text-slate-400"><span>{t(lang, "jr.jr_net_balance_pkr_colon", "Net Balance (PKR):")}</span><span className="text-emerald-600 dark:text-emerald-450 font-bold"><CurrencyName code={(selectedRecord.purchaseCurrency || "")} /> {fmtNum(0, 2)}</span></div>
                           </div>
                         </div>
 
@@ -1441,7 +1442,7 @@ export default function JournalReport({
                               </td>
                               <td className="py-2 px-2 font-mono text-[11px]">{selectedRecord.purchaseAccount || "—"}</td>
                               <td className="py-2 px-2 uppercase font-bold text-blue-600 dark:text-blue-400">{selectedRecord.purchaseAccount || "—"}</td>
-                              <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                              <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                               <td className="py-2 px-2 text-right font-mono font-extrabold text-blue-900 dark:text-blue-400">{fmtNum(selectedRecord.amount || 0, 2)}</td>
                               <td className="py-2 px-2 text-right text-slate-400">-</td>
                               <td className="py-2 px-2 text-right font-mono font-bold">{fmtNum(selectedRecord.amount || 0, 2)}</td>
@@ -1469,7 +1470,7 @@ export default function JournalReport({
                               </td>
                               <td className="py-2 px-2 font-mono text-[11px]">—</td>
                               <td className="py-2 px-2 uppercase font-bold text-emerald-600 dark:text-emerald-450">{selectedRecord.salesAccount || "—"}</td>
-                              <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                              <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                               <td className="py-2 px-2 text-right text-slate-400">-</td>
                               <td className="py-2 px-2 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400">{fmtNum(selectedRecord.amount || 0, 2)}</td>
                               <td className="py-2 px-2 text-right font-mono font-bold">{fmtNum(selectedRecord.amount || 0, 2)}</td>
@@ -1496,7 +1497,7 @@ export default function JournalReport({
                                 <td className="py-2 px-2.5 font-normal text-slate-500">{indRow.details}</td>
                                 <td className="py-2 px-2 font-mono text-[11px]">—</td>
                                 <td className="py-2 px-2 uppercase font-bold text-slate-800 dark:text-white">{selectedRecord.salesAccount || "—"}</td>
-                                <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                                <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                                 <td className="py-2 px-2 text-right text-slate-400">-</td>
                                 <td className="py-2 px-2 text-right font-mono font-bold text-slate-800 dark:text-white">{fmtNum(indRow.amount, 2)}</td>
                                 <td className="py-2 px-2 text-right font-mono font-bold">{fmtNum(indRow.amount, 2)}</td>
@@ -1523,7 +1524,7 @@ export default function JournalReport({
                               <td className="py-2 px-2.5 font-normal text-slate-500">{t(lang, "jr.narr_remaining_balance_after_endorsement", "Remaining Balance After Endorsement to Bank")}</td>
                               <td className="py-2 px-2 font-mono text-[11px]">—</td>
                               <td className="py-2 px-2 uppercase font-bold text-purple-650 dark:text-purple-400">{selectedRecord.salesAccount || "—"}</td>
-                              <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                              <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                               <td className="py-2 px-2 text-right text-slate-400">-</td>
                               <td className="py-2 px-2 text-right text-slate-400">-</td>
                               <td className="py-2 px-2 text-right font-mono font-extrabold text-emerald-600">0.00</td>
@@ -1543,19 +1544,19 @@ export default function JournalReport({
                       <div className="grid grid-cols-5 border border-slate-200 dark:border-slate-800 rounded-xl text-center divide-x divide-slate-200 dark:divide-slate-800 font-bold bg-[#1e3a8a] text-white overflow-hidden">
                         <div className="p-2">
                           <p className="text-slate-350 uppercase text-[11px]">{t(lang, "jr.jr_total_debit_pkr_caps", "TOTAL DEBIT (PKR)")}</p>
-                          <p className="font-mono font-extrabold text-[11px] mt-0.5">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "PKR"} {fmtNum(selectedRecord.amount || 0, 2)}</p>
+                          <p className="font-mono font-extrabold text-[11px] mt-0.5"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "PKR"} /> {fmtNum(selectedRecord.amount || 0, 2)}</p>
                         </div>
                         <div className="p-2">
                           <p className="text-slate-350 uppercase text-[11px]">{t(lang, "jr.jr_total_credit_pkr_caps", "TOTAL CREDIT (PKR)")}</p>
-                          <p className="font-mono font-extrabold text-[11px] mt-0.5">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "PKR"} {fmtNum(selectedRecord.amount || 0, 2)}</p>
+                          <p className="font-mono font-extrabold text-[11px] mt-0.5"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "PKR"} /> {fmtNum(selectedRecord.amount || 0, 2)}</p>
                         </div>
                         <div className="p-2">
                           <p className="text-slate-350 uppercase text-[11px]">{t(lang, "jr.jr_total_indorese_pkr_caps", "TOTAL INDORESE (PKR)")}</p>
-                          <p className="font-mono font-extrabold text-[11px] mt-0.5">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "PKR"} {fmtNum(selectedRecord.amount || 0, 2)}</p>
+                          <p className="font-mono font-extrabold text-[11px] mt-0.5"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "PKR"} /> {fmtNum(selectedRecord.amount || 0, 2)}</p>
                         </div>
                         <div className="p-2">
                           <p className="text-slate-350 uppercase text-[11px]">{t(lang, "jr.jr_total_remaining_pkr_caps", "TOTAL REMAINING (PKR)")}</p>
-                          <p className="font-mono font-extrabold text-[11px] mt-0.5">{(selectedRecord.purchaseCurrency || "")} {fmtNum(0, 2)}</p>
+                          <p className="font-mono font-extrabold text-[11px] mt-0.5"><CurrencyName code={(selectedRecord.purchaseCurrency || "")} /> {fmtNum(0, 2)}</p>
                         </div>
                         <div className="p-2 bg-emerald-600">
                           <p className="text-emerald-100 uppercase text-[11px]">{t(lang, "jr.jr_net_balance_pkr_caps", "NET BALANCE (PKR)")}</p>
@@ -1702,7 +1703,7 @@ export default function JournalReport({
                   <div className="flex justify-between text-slate-500"><span>{t(lang, "jr.jr_total_credit_pkr_colon", "Total Credit (PKR):")}</span><span className="text-slate-900">PKR {fmtNum(selectedRecord.amount, 2)}</span></div>
                   <div className="flex justify-between text-slate-500"><span>{t(lang, "jr.jr_total_indorese_pkr_colon", "Total Indorese (PKR):")}</span><span className="text-slate-900">PKR {fmtNum(selectedRecord.paidAmount || 0, 2)}</span></div>
                   <div className="flex justify-between text-slate-500"><span>{t(lang, "jr.jr_total_remaining_pkr_colon", "Total Remaining (PKR):")}</span><span className="text-emerald-700">PKR {fmtNum(selectedRecord.remainingAmount || 0, 2)}</span></div>
-                  <div className="flex justify-between text-slate-500"><span>{t(lang, "jr.jr_net_balance_pkr_colon", "Net Balance (PKR):")}</span><span className="text-emerald-700">{(selectedRecord.purchaseCurrency || "")} {fmtNum(0, 2)}</span></div>
+                  <div className="flex justify-between text-slate-500"><span>{t(lang, "jr.jr_net_balance_pkr_colon", "Net Balance (PKR):")}</span><span className="text-emerald-700"><CurrencyName code={(selectedRecord.purchaseCurrency || "")} /> {fmtNum(0, 2)}</span></div>
                 </div>
               </div>
 
@@ -1817,7 +1818,7 @@ export default function JournalReport({
                       </td>
                       <td className="py-2 px-2 font-mono text-[11px]">{selectedRecord.purchaseAccount || "—"}</td>
                       <td className="py-2 px-2 uppercase font-bold text-blue-800">{selectedRecord.purchaseAccount || "—"}</td>
-                      <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                      <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                       <td className="py-2 px-2 text-right font-mono font-extrabold text-blue-900 bg-slate-50/50">PKR {fmtNum(selectedRecord.amount, 2)}</td>
                       <td className="py-2 px-2 text-right text-slate-450">-</td>
                       <td className="py-2 px-2 text-right font-mono font-bold">PKR {fmtNum(selectedRecord.amount, 2)}</td>
@@ -1849,7 +1850,7 @@ export default function JournalReport({
                       </td>
                       <td className="py-2 px-2 font-mono text-[11px]">—</td>
                       <td className="py-2 px-2 uppercase font-bold text-emerald-700">{selectedRecord.salesAccount || "—"}</td>
-                      <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                      <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                       <td className="py-2 px-2 text-right text-slate-450">-</td>
                       <td className="py-2 px-2 text-right font-mono font-extrabold text-emerald-750 bg-slate-50/50">PKR {fmtNum(selectedRecord.amount, 2)}</td>
                       <td className="py-2 px-2 text-right font-mono font-bold">PKR {fmtNum(selectedRecord.amount, 2)}</td>
@@ -1881,7 +1882,7 @@ export default function JournalReport({
                           <td className="py-2 px-2.5 font-normal text-slate-500 max-w-[200px] truncate">{t(lang, "jr.narr_endorsement_to_bank_part", "Endorsement to Bank - Part")} {idx + 1} ({p.method})</td>
                           <td className="py-2 px-2 font-mono text-[11px]">—</td>
                           <td className="py-2 px-2 uppercase font-bold text-slate-800">{selectedRecord.salesAccount || "—"}</td>
-                          <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                          <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                           <td className="py-2 px-2 text-right text-slate-450">-</td>
                           <td className="py-2 px-2 text-right font-mono font-bold text-slate-800">PKR {fmtNum(p.localAmount, 2)}</td>
                           <td className="py-2 px-2 text-right font-mono font-bold">PKR {fmtNum(p.localAmount, 2)}</td>
@@ -1899,7 +1900,7 @@ export default function JournalReport({
                           <td className="py-2 px-2.5 font-normal text-slate-500">{t(lang, "jr.narr_endorsement_initial_payment", "Endorsement to Bank - Initial Payment")}</td>
                           <td className="py-2 px-2 font-mono text-[11px]">—</td>
                           <td className="py-2 px-2 uppercase font-bold text-slate-800">{selectedRecord.salesAccount || "—"}</td>
-                          <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                          <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                           <td className="py-2 px-2 text-right text-slate-450">-</td>
                           <td className="py-2 px-2 text-right font-mono font-bold text-slate-800">PKR {fmtNum(selectedRecord.paidAmount, 2)}</td>
                           <td className="py-2 px-2 text-right font-mono font-bold">PKR {fmtNum(selectedRecord.paidAmount, 2)}</td>
@@ -1939,7 +1940,7 @@ export default function JournalReport({
                       <td className="py-2 px-2.5 font-normal text-slate-500 leading-normal max-w-[200px] truncate">{t(lang, "jr.narr_remaining_balance_after_endorsement", "Remaining Balance After Endorsement to Bank")}</td>
                       <td className="py-2 px-2 font-mono text-[11px]">—</td>
                       <td className="py-2 px-2 uppercase font-bold text-purple-700">{selectedRecord.salesAccount || "—"}</td>
-                      <td className="py-2 px-2 text-center font-bold">{selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"}</td>
+                      <td className="py-2 px-2 text-center font-bold"><CurrencyName code={selectedRecord.purchaseCurrency || selectedRecord.paymentCurrency || "—"} /></td>
                       <td className="py-2 px-2 text-right text-slate-450">-</td>
                       <td className="py-2 px-2 text-right text-slate-450">-</td>
                       <td className="py-2 px-2 text-right font-mono font-extrabold text-rose-600 bg-slate-50/50">PKR {fmtNum(selectedRecord.remainingAmount || 0, 2)}</td>
