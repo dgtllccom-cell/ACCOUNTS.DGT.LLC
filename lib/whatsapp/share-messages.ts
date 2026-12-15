@@ -73,7 +73,7 @@ export function shareStamp(lang: string, value?: string | number | Date | null):
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
   try {
-    return date.toLocaleString(`${LOCALE[l]}-u-nu-latn`, { dateStyle: "medium", timeStyle: "short" });
+    return date.toLocaleString(`${LOCALE[l]}-u-ca-gregory-nu-latn`, { dateStyle: "medium", timeStyle: "short" });
   } catch {
     return date.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
   }
