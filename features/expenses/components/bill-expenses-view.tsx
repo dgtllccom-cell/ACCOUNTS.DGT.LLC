@@ -830,7 +830,13 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           s={s}
           focusForm={openFocusForm}
           openLinkedId={openLinkedId}
-          onClose={() => { setOpenId(null); setOpenLinkedId(null); }}
+          onClose={() => {
+            setOpenId(null); setOpenLinkedId(null);
+            // opened from another screen (P/S Journal transfer): closing returns there
+            const qp = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+            const rt = qp?.get("returnTo");
+            if (qp?.get("open") === openId && rt && rt.startsWith("/dashboard") && !rt.startsWith("//")) window.location.assign(rt);
+          }}
           onChanged={load}
         />
       )}
@@ -1377,7 +1383,8 @@ function BillExpenseDetailModal({
     <SimpleModal
       onClose={onClose}
       title={`${s.t("title", "Bill Expenses")} — ${be?.billNo ?? ""}`.trim()}
-      className="max-w-[1100px] w-[95vw]"
+      // full screen (owner 15-Dec-2026): the bill, where it came from and its expense bills all visible at once
+      className="w-full max-w-none h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-2rem)]"
     >
       <div dir={s.dir} className="flex flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-slate-50 p-4 dark:bg-slate-950">
