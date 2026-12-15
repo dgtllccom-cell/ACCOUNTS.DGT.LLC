@@ -11497,6 +11497,17 @@ export type UiKey =
   | "react.risk_medium"
   | "react.risk_low"
   | "email_system.to_followup"
+  | "mail_management.stat_total"
+  | "mail_management.stat_working"
+  | "mail_management.stat_no_password"
+  | "mail_management.stat_sent"
+  | "mail_management.stat_received"
+  | "mail_management.col_sent"
+  | "mail_management.col_received"
+  | "mail_management.super_admin_scope"
+  | "mail_management.status_no_password"
+  | "mail_management.status_working"
+  | "mail_management.status_untested"
   | "mail_management.keep_password"
   | "mail_activity.title"
   | "mail_activity.description"
@@ -39636,6 +39647,17 @@ const en: Dict = {
   "react.risk_medium": "medium risk",
   "react.risk_low": "low risk",
   "email_system.to_followup": "Create follow-up / task",
+  "mail_management.stat_total": "Mailboxes",
+  "mail_management.stat_working": "Working",
+  "mail_management.stat_no_password": "Password not set",
+  "mail_management.stat_sent": "Mails sent",
+  "mail_management.stat_received": "Mails received",
+  "mail_management.col_sent": "Sent",
+  "mail_management.col_received": "Received",
+  "mail_management.super_admin_scope": "Super Admin (all branches)",
+  "mail_management.status_no_password": "PASSWORD NOT SET",
+  "mail_management.status_working": "WORKING",
+  "mail_management.status_untested": "NOT TESTED",
   "mail_management.keep_password": "Leave empty to keep the current password",
   "mail_activity.title": "Mail Activity",
   "mail_activity.description": "Every mail sent or received by any branch mailbox — who, and when. Only the Super Admin can see and delete emails.",
@@ -69553,6 +69575,17 @@ const ur: Dict = {
   "react.risk_medium": "درمیانہ خطرہ",
   "react.risk_low": "کم خطرہ",
   "email_system.to_followup": "فالو اپ / ٹاسک بنائیں",
+  "mail_management.stat_total": "میل باکس",
+  "mail_management.stat_working": "چل رہے ہیں",
+  "mail_management.stat_no_password": "پاس ورڈ نہیں لگا",
+  "mail_management.stat_sent": "بھیجی گئی ای میلیں",
+  "mail_management.stat_received": "موصول شدہ ای میلیں",
+  "mail_management.col_sent": "بھیجی گئی",
+  "mail_management.col_received": "موصول",
+  "mail_management.super_admin_scope": "سپر ایڈمن (تمام برانچیں)",
+  "mail_management.status_no_password": "پاس ورڈ نہیں لگا",
+  "mail_management.status_working": "چل رہا ہے",
+  "mail_management.status_untested": "جانچ نہیں ہوئی",
   "mail_management.keep_password": "موجودہ پاس ورڈ رکھنے کے لیے خالی چھوڑیں",
   "mail_activity.title": "نقل و حرکتِ ای میل",
   "mail_activity.description": "کسی بھی برانچ کی میل باکس سے بھیجی یا موصول ہونے والی ہر ای میل — کس نے اور کب۔ ای میل صرف سپر ایڈمن دیکھ اور ڈیلیٹ کر سکتا ہے۔",
@@ -99696,6 +99729,17 @@ const ar: Dict = {
   "react.risk_medium": "خطر متوسط",
   "react.risk_low": "خطر منخفض",
   "email_system.to_followup": "إنشاء متابعة / مهمة",
+  "mail_management.stat_total": "صناديق البريد",
+  "mail_management.stat_working": "تعمل",
+  "mail_management.stat_no_password": "كلمة المرور غير محددة",
+  "mail_management.stat_sent": "الرسائل المرسلة",
+  "mail_management.stat_received": "الرسائل المستلمة",
+  "mail_management.col_sent": "مرسلة",
+  "mail_management.col_received": "مستلمة",
+  "mail_management.super_admin_scope": "المشرف العام (كل الفروع)",
+  "mail_management.status_no_password": "كلمة المرور غير محددة",
+  "mail_management.status_working": "يعمل",
+  "mail_management.status_untested": "لم يُختبر",
   "mail_management.keep_password": "اتركه فارغًا للإبقاء على كلمة المرور الحالية",
   "mail_activity.title": "نشاط البريد",
   "mail_activity.description": "كل بريد مرسل أو مستلم في أي صندوق فرع — من ومتى. يمكن للمشرف العام فقط عرض الرسائل وحذفها.",
@@ -129838,6 +129882,17 @@ const fa: Dict = {
   "react.risk_medium": "ریسک متوسط",
   "react.risk_low": "ریسک پایین",
   "email_system.to_followup": "ایجاد پیگیری / وظیفه",
+  "mail_management.stat_total": "صندوق‌های ایمیل",
+  "mail_management.stat_working": "فعال و سالم",
+  "mail_management.stat_no_password": "گذرواژه تنظیم نشده",
+  "mail_management.stat_sent": "ایمیل‌های ارسالی",
+  "mail_management.stat_received": "ایمیل‌های دریافتی",
+  "mail_management.col_sent": "ارسالی",
+  "mail_management.col_received": "دریافتی",
+  "mail_management.super_admin_scope": "مدیر ارشد (همه شعبه‌ها)",
+  "mail_management.status_no_password": "گذرواژه تنظیم نشده",
+  "mail_management.status_working": "فعال",
+  "mail_management.status_untested": "آزمایش نشده",
   "mail_management.keep_password": "برای حفظ گذرواژه فعلی خالی بگذارید",
   "mail_activity.title": "فعالیت ایمیل",
   "mail_activity.description": "هر ایمیل ارسالی یا دریافتی در صندوق هر شعبه — چه کسی و چه زمانی. فقط مدیر ارشد می‌تواند ایمیل‌ها را ببیند و حذف کند.",
@@ -159985,6 +160040,17 @@ const ps: Dict = {
   "react.risk_medium": "منځنی خطر",
   "react.risk_low": "ټیټ خطر",
   "email_system.to_followup": "تعقیب / دنده جوړه کړئ",
+  "mail_management.stat_total": "د ایمیل بکسونه",
+  "mail_management.stat_working": "کار کوي",
+  "mail_management.stat_no_password": "پټنوم نه دی ټاکل شوی",
+  "mail_management.stat_sent": "لیږل شوي ایمیلونه",
+  "mail_management.stat_received": "ترلاسه شوي ایمیلونه",
+  "mail_management.col_sent": "لیږل شوي",
+  "mail_management.col_received": "ترلاسه شوي",
+  "mail_management.super_admin_scope": "سوپر اډمین (ټولې څانګې)",
+  "mail_management.status_no_password": "پټنوم نه دی ټاکل شوی",
+  "mail_management.status_working": "کار کوي",
+  "mail_management.status_untested": "ازموینه نه ده شوې",
   "mail_management.keep_password": "اوسنی پټنوم ساتلو لپاره خالي پریږدئ",
   "mail_activity.title": "د ای میل فعالیت",
   "mail_activity.description": "د هر څانګې له بکس څخه لیږل شوی یا ترلاسه شوی هر ایمیل — چا او کله. یوازې سوپر اډمین کولی شي ایمیلونه وګوري او ړنګ کړي.",

@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
         assigned_user_id, assigned_branch_id, suspended_at, suspended_reason,
         last_connection_test, last_connection_status, last_connection_error,
         scope, country_id, country_branch_id, city_branch_id, imap_host,
+        imap_password_encrypted, smtp_password_encrypted,
         created_at, updated_at
       `)
       .is("deleted_at", null)
@@ -50,11 +51,46 @@ export async function GET(request: NextRequest) {
       cityBranches: citiesRes.data ?? []
     };
 
-    // SECURITY: Filter to never include encrypted passwords in response
+    // Mail volume per mailbox (from the mail activity log)
+    const { data: activityRows } = await admin
+      .from("erp_email_messages")
+      .select("email_account_id, direction, created_at")
+      .in("direction", ["outgoing", "incoming"])
+      .is("deleted_at", null)
+      .not("email_account_id", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(20000);
+    const volume = new Map<string, { sent: number; received: number; lastSent: string | null; lastReceived: string | null }>();
+    for (const row of activityRows ?? []) {
+      const v = volume.get(row.email_account_id) ?? { sent: 0, received: 0, lastSent: null, lastReceived: null };
+      if (row.direction === "outgoing") {
+        v.sent += 1;
+        v.lastSent = v.lastSent ?? row.created_at;
+      } else {
+        v.received += 1;
+        v.lastReceived = v.lastReceived ?? row.created_at;
+      }
+      volume.set(row.email_account_id, v);
+    }
+    const nameOf = (list: any[], id: string | null) => (id ? list.find((x: any) => x.id === id)?.name ?? null : null);
+
+    // SECURITY: never send encrypted passwords to the browser, only whether one is saved
     const safe = mailboxes.map((mb: any) => {
+      const hasPassword = Boolean(mb.imap_password_encrypted && mb.smtp_password_encrypted);
       delete mb.imap_password_encrypted;
       delete mb.smtp_password_encrypted;
-      return mb;
+      const v = volume.get(mb.id);
+      return {
+        ...mb,
+        has_password: hasPassword,
+        sent_count: v?.sent ?? 0,
+        received_count: v?.received ?? 0,
+        last_sent_at: v?.lastSent ?? null,
+        last_received_at: v?.lastReceived ?? null,
+        country_name: nameOf(scopeOptions.countries, mb.country_id),
+        branch_name: nameOf(scopeOptions.countryBranches, mb.country_branch_id),
+        city_branch_name: nameOf(scopeOptions.cityBranches, mb.city_branch_id)
+      };
     });
 
     return NextResponse.json({ data: { mailboxes: safe, scopeOptions }, ok: true });
