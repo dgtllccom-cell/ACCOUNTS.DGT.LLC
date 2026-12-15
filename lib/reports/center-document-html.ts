@@ -8,6 +8,9 @@
  */
 
 import type { RecordDoc } from "@/lib/reports/center-record";
+import { currencyLabel } from "@/lib/i18n/currency-label";
+import { translateCountry } from "@/lib/i18n/table-values";
+import { localizeGoods, localizeName } from "@/lib/i18n/transliteration";
 
 export type DocLabeler = (key: string, fallback: string) => string;
 
@@ -26,18 +29,27 @@ export function buildRecordDocumentHtml(input: {
 }): string {
   const { doc, tr, lang, rtl, generatedAt } = input;
   const word = input.word ?? ((v: string) => v);
+  // an amount's currency and the people / places / goods read in the document's language; references and figures stay as saved
+  const money = (v: string) => String(v).replace(/(^|[\d)\s])([A-Z]{3})(?=$|\s)/g, (_m, before: string, code: string) => before + currencyLabel(code, lang));
+  const NAME_FIELDS = new Set(["rcd.f.name", "rcd.f.user", "rcd.f.branch", "rcd.f.consignee", "rcd.f.exporter", "rcd.f.importer", "rcd.f.port", "rcd.f.loading", "rcd.f.receiving", "rc.f.vessel"]);
+  const fieldValue = (key: string, v: string) =>
+    key === "rcd.f.status" || key === "rcd.f.stage" || key === "rcd.f.method" ? word(v)
+    : key === "rcd.f.country" ? translateCountry(v, lang)
+    : key === "rcd.f.currency" ? currencyLabel(v, lang)
+    : key === "rcd.f.goods" ? localizeGoods(v, lang)
+    : NAME_FIELDS.has(key) ? localizeName(v, lang) : v;
   const dir = rtl ? "rtl" : "ltr";
   const orient = input.orientation ?? "portrait";
   const title = `${tr(doc.typeKey, doc.typeLabel)} — ${doc.entryNo}`;
 
   const fields = (list: typeof doc.general, cols = 2) =>
     `<div class="grid c${cols}">${list
-      .map((f) => `<div class="kv"><span class="k">${esc(tr(f.key, f.label))}</span><span class="v${f.strong ? " strong" : ""}" dir="auto">${esc(f.key === "rcd.f.status" ? word(f.value) : f.value)}</span></div>`)
+      .map((f) => `<div class="kv"><span class="k">${esc(tr(f.key, f.label))}</span><span class="v${f.strong ? " strong" : ""}" dir="auto">${esc(fieldValue(f.key, f.value))}</span></div>`)
       .join("")}</div>`;
 
   const amounts = doc.amounts.length
     ? `<h3>${esc(tr("rcd.sec.amounts", "Amounts"))}</h3><div class="grid c3">${doc.amounts
-        .map((a) => `<div class="amt${a.strong ? " strong" : ""}"><span class="k">${esc(tr(a.key, a.label))}</span><span class="num" dir="ltr">${esc(a.value)}</span></div>`)
+        .map((a) => `<div class="amt${a.strong ? " strong" : ""}"><span class="k">${esc(tr(a.key, a.label))}</span><span class="num" dir="auto">${esc(money(a.value))}</span></div>`)
         .join("")}</div>`
     : "";
 
@@ -52,14 +64,14 @@ export function buildRecordDocumentHtml(input: {
             `<tr>${t.columns
               .map((c) => {
                 const raw = r[c.key] ?? "";
-                const shown = c.key === "status" || c.key === "kind" ? word(raw) : raw;
+                const shown = c.key === "status" || c.key === "kind" ? word(raw) : c.key === "goods" ? localizeGoods(raw, lang) : c.num ? money(raw) : raw;
                 return `<td class="${c.num ? "r num" : ""}"${c.num ? ' dir="ltr"' : ' dir="auto"'}>${esc(shown)}</td>`;
               })
               .join("")}</tr>`
         )
         .join("");
       const foot = t.totals
-        ? `<tfoot><tr>${t.columns.map((c, i) => `<td class="${c.num ? "r num" : ""}"${c.num ? ' dir="ltr"' : ""}>${i === 0 ? esc(tr("rcd.total", "Total")) : esc(t.totals?.[c.key] ?? "")}</td>`).join("")}</tr></tfoot>`
+        ? `<tfoot><tr>${t.columns.map((c, i) => `<td class="${c.num ? "r num" : ""}"${c.num ? ' dir="ltr"' : ""}>${i === 0 ? esc(tr("rcd.total", "Total")) : esc(money(t.totals?.[c.key] ?? ""))}</td>`).join("")}</tr></tfoot>`
         : "";
       return `<h3>${esc(tr(t.titleKey, t.title))}</h3><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}</table>`;
     })
@@ -67,7 +79,7 @@ export function buildRecordDocumentHtml(input: {
 
   const audit = doc.audit.length
     ? `<h3>${esc(tr("rcd.sec.audit", "Audit trail"))}</h3><table><thead><tr><th>${esc(tr("rcd.col.date", "Date"))}</th><th>${esc(tr("rcd.col.user", "User"))}</th><th>${esc(tr("rcd.col.action", "Action"))}</th></tr></thead><tbody>${doc.audit
-        .map((a) => `<tr><td dir="ltr">${esc(String(a.at).replace("T", " ").slice(0, 16))}</td><td dir="auto">${esc(a.actor)}</td><td dir="auto">${esc(a.action)}</td></tr>`)
+        .map((a) => `<tr><td dir="ltr">${esc(String(a.at).replace("T", " ").slice(0, 16))}</td><td dir="auto">${esc(localizeName(a.actor, lang))}</td><td dir="auto">${esc(a.action)}</td></tr>`)
         .join("")}</tbody></table>`
     : "";
 

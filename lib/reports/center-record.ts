@@ -16,6 +16,7 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { canAccessOrder } from "@/lib/services/clearing-customer-order-scope";
 import { paymentInPurchaseCurrency } from "@/lib/purchases/loaded-payable";
+import { shippingLineBinding } from "@/lib/reports/center-register";
 import { reportScopeLevel, sessionReportDomains } from "@/lib/reports/report-access";
 import { type CenterDomain, purchaseTotalInOrderCurrency } from "@/lib/reports/center-totals";
 
@@ -40,10 +41,10 @@ export type RecordDoc = {
 
 export const RECORD_TABLES = [
   "purchase_orders", "local_purchases", "sales_orders", "purchase_order_payments", "sales_order_payments", "roznamcha_entries", "ledger_posting_batches",
-  "clearing_customer_orders", "clearing_payment_bills", "clearing_bill_customer_charges", "customer_receipts"
+  "clearing_customer_orders", "clearing_payment_bills", "clearing_bill_customer_charges", "customer_receipts", "shipping_bl_records"
 ] as const;
 export type RecordTable = (typeof RECORD_TABLES)[number];
-const SHIPPING_TABLES: readonly string[] = ["clearing_customer_orders", "clearing_payment_bills", "clearing_bill_customer_charges", "customer_receipts"];
+const SHIPPING_TABLES: readonly string[] = ["clearing_customer_orders", "clearing_payment_bills", "clearing_bill_customer_charges", "customer_receipts", "shipping_bl_records"];
 
 const s = (v: unknown) => (v == null ? "" : String(v).trim());
 const num = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
@@ -96,6 +97,11 @@ async function scopedHead(session: ErpSession, sql: any, table: RecordTable, id:
       rows = await sql`select b.created_by::text created_by from clearing_payment_bills b where b.id = ${id}::uuid and b.deleted_at is null and ${sqlScopeCondition(sql, scope, "b")} ${own("b")}`; break;
     case "clearing_bill_customer_charges":
       rows = await sql`select c.created_by::text created_by from clearing_bill_customer_charges c join clearing_customer_orders o on o.id = c.order_id where c.id = ${id}::uuid and c.deleted_at is null and ${sqlScopeCondition(sql, scope, "o")} ${assignedOnly ? sql`and (c.created_by = ${session.userId}::uuid or o.created_by = ${session.userId}::uuid)` : sql``}`; break;
+    case "shipping_bl_records": {
+      // the same rule as the register: a shipping-line login opens only its own line's BLs
+      const bound = shippingLineBinding(session);
+      rows = await sql`select sb.created_by::text created_by from shipping_bl_records sb where sb.id = ${id}::uuid and sb.deleted_at is null and ${sqlScopeCondition(sql, scope, "sb")} ${bound ? sql`and sb.shipping_line_id = any(${bound}::uuid[])` : own("sb")}`; break;
+    }
     case "customer_receipts":
       rows = await sql`select r.created_by::text created_by from customer_receipts r where r.id = ${id}::uuid and r.deleted_at is null and ${sqlScopeCondition(sql, scope, "r")} ${own("r")}`; break;
   }
@@ -121,6 +127,7 @@ export async function loadCenterRecord(session: ErpSession, table: RecordTable, 
       case "clearing_payment_bills": return clearingBillDoc(sql, id);
       case "clearing_bill_customer_charges": return customerBillDoc(sql, id);
       case "customer_receipts": return receiptDoc(sql, id);
+      case "shipping_bl_records": return shippingBlDoc(sql, id);
     }
     return null;
   });
@@ -471,6 +478,24 @@ async function shippingOrderDoc(sql: any, id: string): Promise<RecordDoc | null>
       rows: bills.map((b) => ({ bill: s(b.bill_no), bl: s(b.bl_number), gd: s(b.gd_number), total: withCcy(b.total_amount, s(b.currency_code).toUpperCase()), balance: withCcy(b.remaining_balance, s(b.currency_code).toUpperCase()), status: s(b.st) }))
     }] : [],
     audit: await auditOf(sql, "clearing_customer_orders", id)
+  };
+}
+
+async function shippingBlDoc(sql: any, id: string): Promise<RecordDoc | null> {
+  const [b] = await sql`
+    select sb.*, co.name country_name, coalesce(cib.name, cb.name) branch_name, pr.full_name user_name
+    from shipping_bl_records sb left join countries co on co.id = sb.country_id left join city_branches cib on cib.id = sb.city_branch_id left join country_branches cb on cb.id = sb.country_branch_id left join profiles pr on pr.id = sb.created_by
+    where sb.id = ${id}::uuid and sb.deleted_at is null`;
+  if (!b) return null;
+  return {
+    table: "shipping_bl_records", id, domain: "shipping", typeKey: "rc.type.shipping_bl", typeLabel: "Bill of Lading", entryNo: s(b.bl_number), status: s(b.shipment_status), currency: "",
+    general: [
+      fld("rcd.f.bl", "BL No.", b.bl_number, true), fld("rcd.f.date", "Date", day(b.created_at)), fld("rcd.f.country", "Country", b.country_name), fld("rcd.f.branch", "Branch", b.branch_name), fld("rcd.f.user", "Created by", b.user_name), fld("rcd.f.status", "Status", b.shipment_status),
+      fld("rcd.f.container", "Container", b.container_number), fld("rc.f.vessel", "Vessel", [s(b.vessel_name), s(b.voyage_number)].filter(Boolean).join(" / ")),
+      fld("rcd.f.loading", "Loading", b.loading_port), fld("rcd.f.receiving", "Receiving", b.discharge_port)
+    ],
+    party: s(b.shipping_line_name) ? { titleKey: "rc.shipping_line", title: "Shipping line", fields: [fld("rcd.f.name", "Name", b.shipping_line_name, true)] } : null,
+    amounts: [], tables: [], audit: await auditOf(sql, "shipping_bl_records", id)
   };
 }
 
