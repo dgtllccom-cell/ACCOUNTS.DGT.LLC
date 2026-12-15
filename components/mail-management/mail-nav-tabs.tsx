@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   KeyRound,
   Inbox,
+  Eye,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,11 @@ export const MAIL_NAV_TABS = [
     label: "Mailbox Credentials",
     href: "/dashboard/dgt-mail-management",
     icon: KeyRound,
+  },
+  {
+    label: "Mail Activity", // translated by the screen-words table (import there)
+    href: "/dashboard/dgt-mail-management/activity",
+    icon: Eye,
   },
   {
     label: "Server Health & DNS",

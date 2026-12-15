@@ -33,6 +33,11 @@ export async function PATCH(
       );
     }
 
+    // Deleting (moving to Trash) is reserved for the Super Admin.
+    if (validation.data.action === "trash" && !session.isSuperAdmin) {
+      return NextResponse.json({ error: "Only the Super Admin can delete emails" }, { status: 403 });
+    }
+
     const account = await resolveMailboxAccount(accountId);
 
     if (!account) {

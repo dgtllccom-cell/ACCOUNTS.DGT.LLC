@@ -11497,6 +11497,25 @@ export type UiKey =
   | "react.risk_medium"
   | "react.risk_low"
   | "email_system.to_followup"
+  | "mail_activity.title"
+  | "mail_activity.description"
+  | "mail_activity.sent_box"
+  | "mail_activity.received_box"
+  | "mail_activity.refresh"
+  | "mail_activity.mailbox"
+  | "mail_activity.all_mailboxes"
+  | "mail_activity.search"
+  | "mail_activity.date_from"
+  | "mail_activity.date_to"
+  | "mail_activity.col_time"
+  | "mail_activity.col_mailbox"
+  | "mail_activity.col_branch"
+  | "mail_activity.col_user"
+  | "mail_activity.col_from"
+  | "mail_activity.col_to"
+  | "mail_activity.col_subject"
+  | "mail_activity.empty"
+  | "email_system.confirm_delete"
   | "com.shipment_type_fcl"
   | "com.shipment_type_lcl"
   | "com.shipment_type_loose"
@@ -39616,6 +39635,25 @@ const en: Dict = {
   "react.risk_medium": "medium risk",
   "react.risk_low": "low risk",
   "email_system.to_followup": "Create follow-up / task",
+  "mail_activity.title": "Mail Activity",
+  "mail_activity.description": "Every mail sent or received by any branch mailbox — who, and when. Only the Super Admin can see and delete emails.",
+  "mail_activity.sent_box": "Sent box",
+  "mail_activity.received_box": "Received box",
+  "mail_activity.refresh": "Refresh",
+  "mail_activity.mailbox": "Mailbox",
+  "mail_activity.all_mailboxes": "All mailboxes",
+  "mail_activity.search": "Search subject or address",
+  "mail_activity.date_from": "From date",
+  "mail_activity.date_to": "To date",
+  "mail_activity.col_time": "Date & time",
+  "mail_activity.col_mailbox": "Mailbox",
+  "mail_activity.col_branch": "Branch / Country",
+  "mail_activity.col_user": "Sent by",
+  "mail_activity.col_from": "From",
+  "mail_activity.col_to": "To",
+  "mail_activity.col_subject": "Subject",
+  "mail_activity.empty": "No mail activity yet.",
+  "email_system.confirm_delete": "Move this email to Trash?",
   "com.shipment_type_fcl": "FCL — Full Container Load",
   "com.shipment_type_lcl": "LCL — Less than Container Load",
   "com.shipment_type_loose": "Loose Cargo / General Freight",
@@ -69513,6 +69551,25 @@ const ur: Dict = {
   "react.risk_medium": "درمیانہ خطرہ",
   "react.risk_low": "کم خطرہ",
   "email_system.to_followup": "فالو اپ / ٹاسک بنائیں",
+  "mail_activity.title": "نقل و حرکتِ ای میل",
+  "mail_activity.description": "کسی بھی برانچ کی میل باکس سے بھیجی یا موصول ہونے والی ہر ای میل — کس نے اور کب۔ ای میل صرف سپر ایڈمن دیکھ اور ڈیلیٹ کر سکتا ہے۔",
+  "mail_activity.sent_box": "بھیجی گئی ای میلیں",
+  "mail_activity.received_box": "موصول شدہ ای میلیں",
+  "mail_activity.refresh": "تازہ کریں",
+  "mail_activity.mailbox": "میل باکس",
+  "mail_activity.all_mailboxes": "تمام میل باکس",
+  "mail_activity.search": "موضوع یا پتہ تلاش کریں",
+  "mail_activity.date_from": "تاریخ سے",
+  "mail_activity.date_to": "تاریخ تک",
+  "mail_activity.col_time": "تاریخ اور وقت",
+  "mail_activity.col_mailbox": "میل باکس",
+  "mail_activity.col_branch": "برانچ / ملک",
+  "mail_activity.col_user": "بھیجنے والا",
+  "mail_activity.col_from": "منجانب",
+  "mail_activity.col_to": "بنام",
+  "mail_activity.col_subject": "موضوع",
+  "mail_activity.empty": "ابھی کوئی ای میل ریکارڈ نہیں۔",
+  "email_system.confirm_delete": "کیا یہ ای میل ٹریش میں ڈالیں؟",
   "com.shipment_type_fcl": "FCL — مکمل کنٹینر لوڈ",
   "com.shipment_type_lcl": "LCL — جزوی کنٹینر لوڈ",
   "com.shipment_type_loose": "کھلا سامان / عام مال برداری",
@@ -99636,6 +99693,25 @@ const ar: Dict = {
   "react.risk_medium": "خطر متوسط",
   "react.risk_low": "خطر منخفض",
   "email_system.to_followup": "إنشاء متابعة / مهمة",
+  "mail_activity.title": "نشاط البريد",
+  "mail_activity.description": "كل بريد مرسل أو مستلم في أي صندوق فرع — من ومتى. يمكن للمشرف العام فقط عرض الرسائل وحذفها.",
+  "mail_activity.sent_box": "الصادر",
+  "mail_activity.received_box": "الوارد",
+  "mail_activity.refresh": "تحديث",
+  "mail_activity.mailbox": "صندوق البريد",
+  "mail_activity.all_mailboxes": "كل الصناديق",
+  "mail_activity.search": "ابحث بالموضوع أو العنوان",
+  "mail_activity.date_from": "من تاريخ",
+  "mail_activity.date_to": "إلى تاريخ",
+  "mail_activity.col_time": "التاريخ والوقت",
+  "mail_activity.col_mailbox": "صندوق البريد",
+  "mail_activity.col_branch": "الفرع / البلد",
+  "mail_activity.col_user": "المرسل",
+  "mail_activity.col_from": "من",
+  "mail_activity.col_to": "إلى",
+  "mail_activity.col_subject": "الموضوع",
+  "mail_activity.empty": "لا يوجد نشاط بريد بعد.",
+  "email_system.confirm_delete": "نقل هذه الرسالة إلى سلة المهملات؟",
   "com.shipment_type_fcl": "FCL — حمولة حاوية كاملة",
   "com.shipment_type_lcl": "LCL — أقل من حمولة حاوية",
   "com.shipment_type_loose": "بضائع سائبة / شحن عام",
@@ -129758,6 +129834,25 @@ const fa: Dict = {
   "react.risk_medium": "ریسک متوسط",
   "react.risk_low": "ریسک پایین",
   "email_system.to_followup": "ایجاد پیگیری / وظیفه",
+  "mail_activity.title": "فعالیت ایمیل",
+  "mail_activity.description": "هر ایمیل ارسالی یا دریافتی در صندوق هر شعبه — چه کسی و چه زمانی. فقط مدیر ارشد می‌تواند ایمیل‌ها را ببیند و حذف کند.",
+  "mail_activity.sent_box": "ایمیل‌های ارسالی",
+  "mail_activity.received_box": "ایمیل‌های دریافتی",
+  "mail_activity.refresh": "تازه‌سازی",
+  "mail_activity.mailbox": "صندوق ایمیل",
+  "mail_activity.all_mailboxes": "همه صندوق‌ها",
+  "mail_activity.search": "جستجوی موضوع یا نشانی",
+  "mail_activity.date_from": "از تاریخ",
+  "mail_activity.date_to": "تا تاریخ",
+  "mail_activity.col_time": "تاریخ و ساعت",
+  "mail_activity.col_mailbox": "صندوق ایمیل",
+  "mail_activity.col_branch": "شعبه / کشور",
+  "mail_activity.col_user": "فرستنده",
+  "mail_activity.col_from": "از",
+  "mail_activity.col_to": "به",
+  "mail_activity.col_subject": "موضوع",
+  "mail_activity.empty": "هنوز فعالیتی ثبت نشده است.",
+  "email_system.confirm_delete": "این ایمیل به سطل زباله منتقل شود؟",
   "com.shipment_type_fcl": "FCL — بار کانتینر کامل",
   "com.shipment_type_lcl": "LCL — کمتر از بار کانتینر",
   "com.shipment_type_loose": "بار فله / باربری عمومی",
@@ -159885,6 +159980,25 @@ const ps: Dict = {
   "react.risk_medium": "منځنی خطر",
   "react.risk_low": "ټیټ خطر",
   "email_system.to_followup": "تعقیب / دنده جوړه کړئ",
+  "mail_activity.title": "د ای میل فعالیت",
+  "mail_activity.description": "د هر څانګې له بکس څخه لیږل شوی یا ترلاسه شوی هر ایمیل — چا او کله. یوازې سوپر اډمین کولی شي ایمیلونه وګوري او ړنګ کړي.",
+  "mail_activity.sent_box": "لیږل شوي ایمیلونه",
+  "mail_activity.received_box": "ترلاسه شوي ایمیلونه",
+  "mail_activity.refresh": "تازه کړئ",
+  "mail_activity.mailbox": "د ایمیل بکس",
+  "mail_activity.all_mailboxes": "ټول بکسونه",
+  "mail_activity.search": "د موضوع یا پتې لټون",
+  "mail_activity.date_from": "له نېټې",
+  "mail_activity.date_to": "تر نېټې",
+  "mail_activity.col_time": "نېټه او وخت",
+  "mail_activity.col_mailbox": "د ایمیل بکس",
+  "mail_activity.col_branch": "څانګه / هیواد",
+  "mail_activity.col_user": "لیږونکی",
+  "mail_activity.col_from": "له",
+  "mail_activity.col_to": "ته",
+  "mail_activity.col_subject": "موضوع",
+  "mail_activity.empty": "تر اوسه هیڅ ایمیل فعالیت نشته.",
+  "email_system.confirm_delete": "دا ایمیل ټراش ته واچوو؟",
   "com.shipment_type_fcl": "FCL — د بشپړ کانټینر بار",
   "com.shipment_type_lcl": "LCL — د کانټینر څخه کم بار",
   "com.shipment_type_loose": "خوشې بار / عمومي بار وړل",
