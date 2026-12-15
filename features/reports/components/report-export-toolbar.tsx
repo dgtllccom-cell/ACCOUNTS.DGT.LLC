@@ -1,5 +1,6 @@
 "use client";
 
+import { reportShareMessage } from "@/lib/whatsapp/share-messages";
 import { useMemo, useState } from "react";
 import { Download, FileText, Table2, Printer, Share2, RefreshCw, Clock, Search, Columns3, Rows3, ArrowUp, ArrowDown } from "lucide-react";
 import { t, type UiKey } from "@/lib/i18n/ui";
@@ -156,7 +157,7 @@ export function ReportExportToolbar({
 
   const handleWhatsApp = () => {
     const text = encodeURIComponent(
-      `*${reportTitle}*\n📊 ${scopeLabel}\n📅 ${generatedAt ? new Date(generatedAt).toLocaleString() : "Now"}\n💡 ${data.length} records`
+      reportShareMessage(lang, { title: reportTitle, scope: scopeLabel, generatedAt, records: data.length })
     );
     window.open(`https://wa.me/?text=${text}`, "_blank");
   };

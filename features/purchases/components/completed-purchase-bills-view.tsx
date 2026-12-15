@@ -1,5 +1,6 @@
 "use client";
 
+import { completedBillShareMessage } from "@/lib/whatsapp/share-messages";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   CheckCircle2, Search, Printer, Mail, Share2, Eye,
@@ -203,19 +204,20 @@ export function CompletedPurchaseBillsView({ sessionInfo }: { sessionInfo?: { us
 
   function handleShareWhatsApp(row: any) {
     const details = getBillDetails(row);
-    const message = `*COMPLETED PURCHASE BILL ARCHIVE*\n` +
-      `------------------------------------\n` +
-      `Bill No: ${row.purchase_order_no}\n` +
-      `Manual Bill: ${details.manualBillNo}\n` +
-      `Supplier: ${details.supplierName}\n` +
-      `BL No: ${details.blNumbers}\n` +
-      `Contract Qty: ${details.contractQty.toLocaleString()} ${details.unitLabel}\n` +
-      `Loaded Qty: ${details.loadedQty.toLocaleString()} ${details.unitLabel}\n` +
-      `Purchase Amount: $${details.purchaseAmountFC.toLocaleString(undefined, { minimumFractionDigits: 2 })}\n` +
-      `Total Paid: ${details.totalPaidLC.toLocaleString(undefined, { minimumFractionDigits: 2 })} ${details.localCurrency}\n` +
-      `Remaining Balance: 0.00 ${details.localCurrency} (FULLY PAID)\n` +
-      `Completed Date: ${details.completedAt}\n` +
-      `Completed By: ${details.completedBy}`;
+    const message = completedBillShareMessage(lang, {
+      billNo: String(row.purchase_order_no ?? ""),
+      manualBillNo: String(details.manualBillNo ?? ""),
+      supplier: String(details.supplierName ?? ""),
+      blNumbers: String(details.blNumbers ?? ""),
+      contractQty: details.contractQty.toLocaleString(),
+      loadedQty: details.loadedQty.toLocaleString(),
+      unit: String(details.unitLabel ?? ""),
+      purchaseAmount: `$${details.purchaseAmountFC.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+      totalPaid: details.totalPaidLC.toLocaleString(undefined, { minimumFractionDigits: 2 }),
+      currency: String(details.localCurrency ?? ""),
+      completedAt: String(details.completedAt ?? ""),
+      completedBy: String(details.completedBy ?? ""),
+    });
 
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank");

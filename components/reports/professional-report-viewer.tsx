@@ -1,5 +1,6 @@
 "use client";
 
+import { simpleReportShareMessage } from "@/lib/whatsapp/share-messages";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { 
   Printer, Download, FileSpreadsheet, FileText, 
@@ -123,7 +124,7 @@ export function ProfessionalReportViewer<T>({
   };
 
   const handleWhatsApp = () => {
-    const text = `Report: ${title}\nTransactions: ${data.length}\nGenerated on: ${new Date().toLocaleString()}`;
+    const text = simpleReportShareMessage(lang, { title, transactions: data.length });
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   };
 
