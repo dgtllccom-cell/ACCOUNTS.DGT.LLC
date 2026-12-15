@@ -14845,6 +14845,15 @@ export type UiKey =
   | "sbk.loading_date"
   | "sbk.receiving_country"
   | "sbk.receiving_port"
+  | "sbk.transit_stage"
+  | "sbk.transit_add"
+  | "sbk.transit_none"
+  | "sbk.transit_stop"
+  | "sbk.transit_remove"
+  | "sbk.transit_mode"
+  | "sbk.transit_date"
+  | "sbk.transit_country"
+  | "sbk.transit_port"
   | "sbk.receiving_date"
   | "sbk.container_type"
   | "sbk.container_size"
@@ -16011,6 +16020,15 @@ const en: Dict = {
   "sbk.loading_date": "Loading Date",
   "sbk.receiving_country": "Receiving Country",
   "sbk.receiving_port": "Receiving Port",
+  "sbk.transit_stage": "Transit",
+  "sbk.transit_add": "Add transit",
+  "sbk.transit_none": "No transit — goods go straight from loading to receiving.",
+  "sbk.transit_stop": "Transit stop",
+  "sbk.transit_remove": "Remove transit stop",
+  "sbk.transit_mode": "Transit by",
+  "sbk.transit_date": "Transit date",
+  "sbk.transit_country": "Transit country",
+  "sbk.transit_port": "Transit port / border",
   "sbk.receiving_date": "Receiving Date",
   "sbk.container_type": "Container Type",
   "sbk.container_size": "Container Size",
@@ -46218,6 +46236,15 @@ const ur: Dict = {
   "sbk.loading_date": "لوڈنگ کی تاریخ",
   "sbk.receiving_country": "وصولی ملک",
   "sbk.receiving_port": "وصولی پورٹ",
+  "sbk.transit_stage": "ٹرانزٹ",
+  "sbk.transit_add": "ٹرانزٹ شامل کریں",
+  "sbk.transit_none": "کوئی ٹرانزٹ نہیں — مال لوڈنگ سے سیدھا وصولی پر جاتا ہے۔",
+  "sbk.transit_stop": "ٹرانزٹ اسٹاپ",
+  "sbk.transit_remove": "ٹرانزٹ اسٹاپ ہٹائیں",
+  "sbk.transit_mode": "ٹرانزٹ ذریعہ",
+  "sbk.transit_date": "ٹرانزٹ تاریخ",
+  "sbk.transit_country": "ٹرانزٹ ملک",
+  "sbk.transit_port": "ٹرانزٹ پورٹ / بارڈر",
   "sbk.receiving_date": "وصولی کی تاریخ",
   "sbk.container_type": "کنٹینر کی قسم",
   "sbk.container_size": "کنٹینر کا سائز",
@@ -76392,6 +76419,15 @@ const ar: Dict = {
   "sbk.loading_date": "تاريخ التحميل",
   "sbk.receiving_country": "بلد الاستلام",
   "sbk.receiving_port": "ميناء الاستلام",
+  "sbk.transit_stage": "العبور (الترانزيت)",
+  "sbk.transit_add": "إضافة عبور",
+  "sbk.transit_none": "لا يوجد عبور — تنتقل البضاعة مباشرة من التحميل إلى الاستلام.",
+  "sbk.transit_stop": "محطة العبور",
+  "sbk.transit_remove": "إزالة محطة العبور",
+  "sbk.transit_mode": "العبور عن طريق",
+  "sbk.transit_date": "تاريخ العبور",
+  "sbk.transit_country": "دولة العبور",
+  "sbk.transit_port": "ميناء / منفذ العبور",
   "sbk.receiving_date": "تاريخ الاستلام",
   "sbk.container_type": "نوع الحاوية",
   "sbk.container_size": "حجم الحاوية",
@@ -106567,6 +106603,15 @@ const fa: Dict = {
   "sbk.loading_date": "تاریخ بارگیری",
   "sbk.receiving_country": "کشور دریافت",
   "sbk.receiving_port": "بندر دریافت",
+  "sbk.transit_stage": "ترانزیت",
+  "sbk.transit_add": "افزودن ترانزیت",
+  "sbk.transit_none": "بدون ترانزیت — کالا مستقیم از بارگیری به تحویل می‌رود.",
+  "sbk.transit_stop": "توقف ترانزیت",
+  "sbk.transit_remove": "حذف توقف ترانزیت",
+  "sbk.transit_mode": "ترانزیت از طریق",
+  "sbk.transit_date": "تاریخ ترانزیت",
+  "sbk.transit_country": "کشور ترانزیت",
+  "sbk.transit_port": "بندر / مرز ترانزیت",
   "sbk.receiving_date": "تاریخ دریافت",
   "sbk.container_type": "نوع کانتینر",
   "sbk.container_size": "اندازه کانتینر",
@@ -136741,6 +136786,15 @@ const ps: Dict = {
   "sbk.loading_date": "د بارولو نېټه",
   "sbk.receiving_country": "د ترلاسه کولو هېواد",
   "sbk.receiving_port": "د ترلاسه کولو بندر",
+  "sbk.transit_stage": "ترانزیټ",
+  "sbk.transit_add": "ترانزیټ ورزیات کړئ",
+  "sbk.transit_none": "ترانزیټ نشته — مال له بارولو څخه مستقیم ترلاسه کولو ته ځي.",
+  "sbk.transit_stop": "د ترانزیټ تمځای",
+  "sbk.transit_remove": "د ترانزیټ تمځای لرې کړئ",
+  "sbk.transit_mode": "ترانزیټ د لارې",
+  "sbk.transit_date": "د ترانزیټ نېټه",
+  "sbk.transit_country": "د ترانزیټ هېواد",
+  "sbk.transit_port": "د ترانزیټ بندر / پوله",
   "sbk.receiving_date": "د ترلاسه کولو نېټه",
   "sbk.container_type": "د کانټینر ډول",
   "sbk.container_size": "د کانټینر کچه",

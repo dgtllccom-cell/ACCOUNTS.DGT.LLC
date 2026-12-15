@@ -568,6 +568,10 @@ export function SbkBottomCards({ form, goodsEntries = [], lang, reports = null }
           [s("sbk.loading_country"), form.loadingCountry],
           [s("sbk.loading_port"), form.loadingPort || form.loadingBorder || form.airportName],
           [s("sbk.loading_date"), form.loadingDate],
+          ...(Array.isArray(form.transitStops) ? form.transitStops : []).map((t, i) => [
+            `${s("sbk.transit_stop")} ${i + 1}`,
+            [t.mode ? optionLabel(lang, "leg", t.mode) : "", t.countryName, t.locationName, t.date].filter(Boolean).join(" · ") || null,
+          ]),
           [s("sbk.receiving_country"), form.receivedCountry || form.receivingCountry],
           [s("sbk.receiving_port"), form.receivedPort || form.receivingPort],
           [s("sbk.receiving_date"), form.receivedDate || form.receivingDate],
@@ -624,6 +628,7 @@ export function SbkRightSide({ form, goodsEntries, lang, onEdit, onDelete, repor
 export const SBK_OPTIONS = {
   pay: [["Invoice", "sbk.opt_pay_invoice"], ["Advance Payment", "sbk.opt_pay_advance"], ["Cash", "sbk.opt_pay_cash"], ["Credit", "sbk.opt_pay_credit"],
     ["Account Transfer", "sbk.opt_pay_account_transfer"], ["Bank Transfer", "sbk.opt_pay_bank_transfer"], ["Letter of Credit", "sbk.opt_pay_lc"], ["Cheque", "sbk.opt_pay_cheque"]],
+  leg: [["By Road", "sbk.opt_ship_road"], ["By Sea", "sbk.opt_ship_sea"], ["By Air", "sbk.opt_ship_air"], ["By Train", "sbk.opt_ship_train"]],
   ship: [["By Sea", "sbk.opt_ship_sea"], ["By Road", "sbk.opt_ship_road"], ["By Air", "sbk.opt_ship_air"], ["By Train", "sbk.opt_ship_train"], ["Transit", "sbk.opt_ship_transit"]],
   status: [["Draft", "sbk.opt_status_draft"], ["Pending", "sbk.opt_status_pending"], ["Approved", "sbk.opt_status_approved"], ["In Transit", "sbk.opt_status_transit"], ["Delivered", "sbk.opt_status_delivered"]],
   cond: [["Advance Payment", "sbk.opt_cond_advance"], ["Partial Advance", "sbk.opt_cond_partial"], ["Cash Against Documents", "sbk.opt_cond_cad"],

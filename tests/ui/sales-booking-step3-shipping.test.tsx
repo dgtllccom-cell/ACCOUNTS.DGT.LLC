@@ -82,3 +82,25 @@ it("puts Shipping Line first, drops Destination Branch / currency fields, and as
   expect(screen.getByTestId("sbk-final-date")).toBeTruthy();
   expect(screen.getByText("Credit Payment Date")).toBeTruthy();
 });
+
+it("adds a transit leg (e.g. By Road to the port, then By Sea) between loading and receiving", () => {
+  let latest: any = {};
+  function Step() {
+    const [form, setForm] = React.useState<any>({ shippingMode: "By Road", salesCurrency: "USD", secondaryCurrency: "AED", exchangeRate: 3.673, operator: "*" });
+    latest = form;
+    return <SalesBookingStep3 lang="en" form={form} setForm={setForm} goodsEntries={goods} onNext={() => {}} onBack={() => {}} />;
+  }
+  render(<Step />);
+  fireEvent.click(screen.getByTestId("sbk-transit-add"));
+  expect(latest.transitStops).toHaveLength(1);
+  expect(latest.transitStops[0].mode).toBe("By Sea");
+  expect(latest.hasTransit).toBe(true);
+  // a transit leg without its country is reported as missing
+  const complete = { shippingMode: "By Road", loadingDate: "2026-12-01", receivedDate: "2026-12-20", loadingCountry: "Afghanistan", loadingBorder: "Torkham",
+    receivedCountry: "United Arab Emirates", receivedPort: "Jebel Ali Port", paymentCondition: "Credit Terms", paymentQtyType: "Full" };
+  expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "" }] })).toEqual(["sbk.transit_stage"]);
+  expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "Pakistan" }] })).toEqual([]);
+  fireEvent.click(screen.getByTestId("sbk-transit-remove-0"));
+  expect(latest.transitStops).toHaveLength(0);
+  expect(latest.hasTransit).toBe(false);
+});
