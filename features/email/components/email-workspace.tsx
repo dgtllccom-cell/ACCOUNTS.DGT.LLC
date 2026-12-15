@@ -1,7 +1,7 @@
 'use client';
 import { translateHeader } from "@/lib/i18n/table-headers";
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Mail,
   Send,
@@ -46,6 +46,7 @@ interface MailboxAccount {
   displayName: string;
   countryName: string | null;
   cityBranchName: string | null;
+  countryBranchName: string | null;
   scope: string;
   isActive: boolean;
   emailStatus: string;
@@ -79,8 +80,8 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   // Super Admin: sees all mailboxes across all countries & branches
   // Country Admin: scoped to their specific country branches
   // City Branch: locked strictly to their assigned single branch
-  const isSuperAdmin = session?.isSuperAdmin ?? true;
-  const isCountryAdmin = !isSuperAdmin && (session?.roles?.some(r => r.includes('country')) ?? false);
+  const isSuperAdmin = session?.isSuperAdmin === true;
+  const isCountryAdmin = !isSuperAdmin && (session?.roles?.includes('country_admin') ?? false);
   const isBranchUser = !isSuperAdmin && !isCountryAdmin;
 
   // Load accounts from API
@@ -105,18 +106,18 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
     fetchAccounts();
   }, []);
 
-  // Filter allowed mailboxes based on role
-  const availableMailboxes = useMemo(() => {
-    if (allMailboxes.length === 0) return [];
-    if (isSuperAdmin) {
-      return allMailboxes.filter(m => m.isActive);
+  // The API is authoritative; display only its active, already-scoped rows.
+  const availableMailboxes = useMemo(() => allMailboxes.filter(m => m.isActive), [allMailboxes]);
+  const mailboxGroups = useMemo(() => {
+    const groups = new Map<string, MailboxAccount[]>();
+    for (const mb of availableMailboxes) {
+      const label = [mb.countryName, mb.countryBranchName, mb.cityBranchName].filter(Boolean).join(" / ") || mb.displayName;
+      const group = groups.get(label) ?? [];
+      group.push(mb);
+      groups.set(label, group);
     }
-    if (isCountryAdmin) {
-      return allMailboxes.filter(m => m.isActive && (m.countryName === 'Pakistan' || m.scope === 'super_admin'));
-    }
-    // Branch user: strict single branch - filter by assigned city branch
-    return allMailboxes.filter(m => m.isActive && m.scope === 'city_branch');
-  }, [allMailboxes, isSuperAdmin, isCountryAdmin]);
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [availableMailboxes]);
 
   // Selected Mailbox state - default to first available
   const [selectedMailboxId, setSelectedMailboxId] = useState<string>('');
@@ -134,9 +135,13 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   const [loadingEmails, setLoadingEmails] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
 
+  const mailLoad = useRef(0);
+
   // Load real emails from IMAP when mailbox or folder changes
   const fetchRealEmails = useCallback(async () => {
+    const loadId = ++mailLoad.current;
     if (!selectedMailboxId) {
+      setLoadingEmails(false);
       setEmails([]);
       setSelectedEmailId(null);
       return;
@@ -158,6 +163,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         { credentials: 'include' }
       );
 
+      if (loadId !== mailLoad.current) return;
       if (!response.ok) {
         if (response.status === 403) {
           setEmailError('Access denied to this mailbox');
@@ -173,6 +179,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
       const data = await response.json();
 
+      if (loadId !== mailLoad.current) return;
       if (!data.messages || !Array.isArray(data.messages)) {
         setEmails([]);
         setSelectedEmailId(null);
@@ -220,17 +227,22 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
       setEmails(transformed);
       setSelectedEmailId(transformed[0]?.id || null);
     } catch (err) {
+      if (loadId !== mailLoad.current) return;
       console.error('Failed to load emails:', err);
       setEmailError(err instanceof Error ? err.message : 'Failed to connect to mailbox');
       setEmails([]);
       setSelectedEmailId(null);
     } finally {
-      setLoadingEmails(false);
+      if (loadId === mailLoad.current) setLoadingEmails(false);
     }
-  }, [selectedMailboxId, activeFolder]);
+  }, [selectedMailboxId, activeFolder, availableMailboxes]);
 
   useEffect(() => {
-    fetchRealEmails();
+    setEmails([]);
+    setSelectedEmailId(null);
+    setSelectedEmailIds([]);
+    void fetchRealEmails();
+    return () => { mailLoad.current += 1; };
   }, [fetchRealEmails]);
 
   // Compose Modal State
@@ -256,11 +268,11 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
   // Sync selected mailbox with available list and set default on load
   useEffect(() => {
-    if (availableMailboxes.length > 0 && !selectedMailboxId) {
-      setSelectedMailboxId(availableMailboxes[0]?.id || '');
-    } else if (availableMailboxes.length > 0 && !availableMailboxes.some(m => m.id === selectedMailboxId)) {
-      setSelectedMailboxId(availableMailboxes[0]?.id || '');
-    }
+    const requestedId = new URLSearchParams(window.location.search).get("mailbox");
+    setSelectedMailboxId((current) => {
+      if (availableMailboxes.some((mb) => mb.id === current)) return current;
+      return availableMailboxes.find((mb) => mb.id === requestedId)?.id ?? availableMailboxes[0]?.id ?? '';
+    });
   }, [availableMailboxes]);
 
   // Filtered emails based on search query
@@ -448,23 +460,25 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
           {/* Select Mailbox / Branch Dropdown */}
           <div className="flex items-center gap-2">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              Mailbox:
+              {s.t('mailboxes', 'Mailboxes')}
             </label>
             <div className="relative">
               <select
                 value={selectedMailboxId}
                 onChange={e => setSelectedMailboxId(e.target.value)}
-                disabled={isBranchUser}
-                className="w-64 sm:w-72 pl-9 pr-8 py-2 text-xs md:text-sm font-bold border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs hover:border-slate-300 focus:border-red-500 focus:ring-2 focus:ring-red-500/20 appearance-none cursor-pointer transition-all"
+                disabled={availableMailboxes.length <= 1}
+                className="w-[min(62vw,18rem)] ps-9 pe-8 py-2 text-xs md:text-sm font-bold border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs hover:border-slate-300 focus:border-red-500 focus:ring-2 focus:ring-red-500/20 appearance-none cursor-pointer transition-all"
               >
-                {availableMailboxes.map(mb => (
-                  <option key={mb.id} value={mb.id}>
-                    {mb.displayName} ({mb.emailAddress})
-                  </option>
+                {mailboxGroups.map(([label, mailboxes]) => (
+                  <optgroup key={label} label={label}>
+                    {mailboxes.map(mb => (
+                      <option key={mb.id} value={mb.id}>{mb.displayName} ({mb.emailAddress})</option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
-              <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" />
+              <Building2 className="w-4 h-4 text-slate-400 absolute start-3 top-2.5 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-slate-400 absolute end-3 top-2.5 pointer-events-none" />
             </div>
           </div>
         </div>
@@ -1098,7 +1112,7 @@ ${activeEmail.body}`,
                 <select
                   value={composeFrom}
                   onChange={e => setComposeFrom(e.target.value)}
-                  disabled={isBranchUser}
+                  disabled={availableMailboxes.length <= 1}
                   className="flex-1 px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 font-semibold"
                 >
                   {availableMailboxes.map(mb => (

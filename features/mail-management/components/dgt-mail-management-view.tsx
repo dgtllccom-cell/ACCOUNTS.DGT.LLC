@@ -48,6 +48,9 @@ interface Mailbox {
   country_branch_id?: string | null;
   city_branch_id?: string | null;
   imap_host?: string | null;
+  imap_port?: number | null;
+  smtp_host?: string | null;
+  smtp_port?: number | null;
   has_password?: boolean;
   sent_count?: number;
   received_count?: number;
@@ -64,7 +67,7 @@ interface ScopeOptions {
   cityBranches: { id: string; name: string; city_name?: string | null; country_id: string | null; country_branch_id: string | null }[];
 }
 
-export function DgtMailManagementView() {
+export function DgtMailManagementView({ canManage = false }: { canManage?: boolean }) {
   const s = useErpScreen('mail_management');
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,16 +128,18 @@ export function DgtMailManagementView() {
   function handleEditMailbox(mailbox: Mailbox) {
     setEditingId(mailbox.id);
     setFormErrors({});
-    setShowAdvanced(false);
+    const hosts = [mailbox.imap_host, mailbox.smtp_host].filter(Boolean).join(" ");
+    const provider = /gmail|google/i.test(hosts) ? 'gmail' : hosts && !/titan\.email/i.test(hosts) ? 'custom' : 'titan';
+    setShowAdvanced(provider === 'custom');
     setFormData({
       emailAddress: mailbox.email_address,
       displayName: mailbox.display_name,
-      provider: /gmail|google/i.test(mailbox.imap_host || '') ? 'gmail' : 'titan',
-      imapHost: 'imap.titan.email',
-      imapPort: 993,
+      provider,
+      imapHost: mailbox.imap_host || 'imap.titan.email',
+      imapPort: mailbox.imap_port || 993,
       imapPassword: '',
-      smtpHost: 'smtp.titan.email',
-      smtpPort: 587,
+      smtpHost: mailbox.smtp_host || 'smtp.titan.email',
+      smtpPort: mailbox.smtp_port || 587,
       smtpPassword: '',
       countryId: mailbox.country_id || '',
       branchId: mailbox.country_branch_id || '',
@@ -292,7 +297,7 @@ export function DgtMailManagementView() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         }
-        mainAction={
+        mainAction={canManage ? (
           <button
             onClick={() => {
               if (showForm) {
@@ -306,7 +311,7 @@ export function DgtMailManagementView() {
             <Plus className="h-3.5 w-3.5" />
             <span>{showForm ? 'Cancel' : 'Add Mailbox'}</span>
           </button>
-        }
+        ) : undefined}
       />
 
       {/* Error Banner */}
@@ -815,7 +820,7 @@ export function DgtMailManagementView() {
                       {/* Last Test */}
                       <td className="px-5 py-3.5 text-slate-400 text-[11px] font-mono whitespace-nowrap">
                         {mb.last_connection_test
-                          ? new Date(mb.last_connection_test).toLocaleDateString()
+                          ? new Date(mb.last_connection_test).toLocaleString()
                           : '—'}
                       </td>
 
@@ -823,6 +828,7 @@ export function DgtMailManagementView() {
                       <td className="px-5 py-3.5 text-right relative">
                         <div className="inline-block text-left">
                           <button
+                            hidden={!canManage}
                             onClick={() => setOpenMenuId(isMenuOpen ? null : mb.id)}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
                             title="Actions"
@@ -830,7 +836,7 @@ export function DgtMailManagementView() {
                             <MoreVertical className="h-4 w-4" />
                           </button>
 
-                          {isMenuOpen && (
+                          {isMenuOpen && canManage && (
                             <div className="absolute right-5 mt-1.5 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-30 py-1.5 text-xs text-slate-700 dark:text-slate-200 divide-y divide-slate-100 dark:divide-slate-800">
                               <div className="py-1">
                                 <button
@@ -850,7 +856,7 @@ export function DgtMailManagementView() {
                                 </button>
 
                                 <Link
-                                  href="/dashboard/messages/email"
+                                  href={`/dashboard/messages/email?mailbox=${encodeURIComponent(mb.id)}`}
                                   className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
                                 >
                                   <Mail className="h-3.5 w-3.5 text-blue-600" />

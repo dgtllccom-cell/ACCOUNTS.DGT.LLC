@@ -1,5 +1,6 @@
+import { canAccessScopedMailbox, mailboxOrganization } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
-import { recordInHierarchyScope, orgRowInSessionScope } from "@/lib/api/scope-middleware";
+import { orgRowInSessionScope } from "@/lib/api/scope-middleware";
 import { z } from "zod";
 import { apiOk, apiCreated, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
@@ -102,7 +103,7 @@ export async function GET(_request: NextRequest) {
 
     // One scope rule (hierarchy form): own branch mailbox + shared main-branch / country mailboxes,
     // never a sibling branch's (the old OR on the parent country matched every branch).
-    const filteredAccounts = (accounts || []).filter((acc: any) => recordInHierarchyScope(session, acc));
+    const filteredAccounts = (accounts || []).filter((acc: any) => canAccessScopedMailbox(session, mailboxOrganization(acc)));
 
     const rows = (filteredAccounts || []).map((acc: any) => {
       const settings = acc.settings || {};
