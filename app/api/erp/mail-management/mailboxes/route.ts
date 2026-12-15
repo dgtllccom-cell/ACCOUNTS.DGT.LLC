@@ -176,7 +176,7 @@ export async function POST(request: NextRequest) {
       .limit(1)
       .maybeSingle();
     const keepPasswords = !imapPassword && Boolean(existingEarly?.imap_password_encrypted);
-    if (!keepPasswords && !imapPassword) {
+    if (!keepPasswords && !imapPassword && body.registerOnly !== true) {
       return NextResponse.json({ error: "Password is required" }, { status: 400 });
     }
     const effectiveSmtpPassword = smtpPassword || imapPassword;
@@ -205,6 +205,31 @@ export async function POST(request: NextRequest) {
         country_branch_id: bId,
         city_branch_id: cityId
       };
+    }
+
+    // Register only: create the mailbox record (name + where it belongs) without a password.
+    // The password is added later by editing the mailbox; nothing is tested or sent now.
+    if (body.registerOnly === true) {
+      if (existingEarly) {
+        return NextResponse.json({ error: "This mailbox already exists" }, { status: 409 });
+      }
+      const { data: regProvider } = await admin.from("erp_email_providers").select("id").eq("domain", "dgt.llc").limit(1).maybeSingle();
+      const { data: registered, error: regError } = await admin
+        .from("erp_email_accounts")
+        .insert({
+          provider_id: regProvider?.id ?? null,
+          email_address: String(emailAddress).toLowerCase(),
+          display_name: displayName || emailAddress,
+          is_active: true,
+          scope: "super_admin",
+          ...scopeColumns,
+          storage_quota_mb: storageQuotaMb || 5000,
+          plan_type: planType || "free"
+        })
+        .select("id, email_address")
+        .single();
+      if (regError) throw new Error(regError.message);
+      return NextResponse.json({ data: { mailbox: registered, registered: true }, ok: true }, { status: 201 });
     }
 
     // Test credentials before saving (optional: skip with skipConnectionTest flag)
