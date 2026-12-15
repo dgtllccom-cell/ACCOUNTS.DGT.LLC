@@ -31,12 +31,24 @@ export async function GET(request: NextRequest) {
         storage_quota_mb, storage_used_mb, plan_type,
         assigned_user_id, assigned_branch_id, suspended_at, suspended_reason,
         last_connection_test, last_connection_status, last_connection_error,
+        scope, country_id, country_branch_id, city_branch_id, imap_host,
         created_at, updated_at
       `)
       .is("deleted_at", null)
       .order("created_at");
 
     if (error) throw new Error(error.message);
+
+    const [countriesRes, branchesRes, citiesRes] = await Promise.all([
+      admin.from("countries").select("id, name").is("deleted_at", null).order("name"),
+      admin.from("country_branches").select("id, name, country_id").is("deleted_at", null).order("name"),
+      admin.from("city_branches").select("id, name, city_name, country_id, country_branch_id").is("deleted_at", null).order("name")
+    ]);
+    const scopeOptions = {
+      countries: countriesRes.data ?? [],
+      countryBranches: branchesRes.data ?? [],
+      cityBranches: citiesRes.data ?? []
+    };
 
     // SECURITY: Filter to never include encrypted passwords in response
     const safe = mailboxes.map((mb: any) => {
@@ -45,7 +57,7 @@ export async function GET(request: NextRequest) {
       return mb;
     });
 
-    return NextResponse.json({ data: { mailboxes: safe }, ok: true });
+    return NextResponse.json({ data: { mailboxes: safe, scopeOptions }, ok: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
@@ -82,13 +94,13 @@ export async function POST(request: NextRequest) {
       planType,
       assignedUserId,
       assignedBranchId,
+      countryId,
+      branchId,
+      cityBranchId,
     } = body;
 
-    if (!emailAddress || !imapPassword || !smtpPassword) {
-      return NextResponse.json(
-        { error: "emailAddress, imapPassword, smtpPassword required" },
-        { status: 400 }
-      );
+    if (!emailAddress) {
+      return NextResponse.json({ error: "emailAddress required" }, { status: 400 });
     }
 
     // Auto-fill server settings from provider
@@ -119,10 +131,50 @@ export async function POST(request: NextRequest) {
 
     const admin = createSupabaseAdminClient() as any;
 
+    // Editing an existing mailbox: the password may be left empty to keep the saved one.
+    const { data: existingEarly } = await admin
+      .from("erp_email_accounts")
+      .select("id, imap_password_encrypted, smtp_password_encrypted")
+      .eq("email_address", String(emailAddress).toLowerCase())
+      .is("deleted_at", null)
+      .limit(1)
+      .maybeSingle();
+    const keepPasswords = !imapPassword && Boolean(existingEarly?.imap_password_encrypted);
+    if (!keepPasswords && !imapPassword) {
+      return NextResponse.json({ error: "Password is required" }, { status: 400 });
+    }
+    const effectiveSmtpPassword = smtpPassword || imapPassword;
+
+    // Scope (where this mailbox belongs): resolved from the chosen city branch / branch / country.
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const asId = (v: unknown) => (typeof v === "string" && UUID_RE.test(v) ? v : null);
+    let scopeColumns: Record<string, unknown> = {};
+    if ("countryId" in body || "branchId" in body || "cityBranchId" in body) {
+      let cId = asId(countryId);
+      let bId = asId(branchId);
+      const cityId = asId(cityBranchId);
+      if (cityId) {
+        const { data: city } = await admin.from("city_branches").select("country_id, country_branch_id").eq("id", cityId).maybeSingle();
+        if (!city) return NextResponse.json({ error: "City branch not found" }, { status: 400 });
+        cId = city.country_id ?? cId;
+        bId = city.country_branch_id ?? bId;
+      } else if (bId) {
+        const { data: br } = await admin.from("country_branches").select("country_id").eq("id", bId).maybeSingle();
+        if (!br) return NextResponse.json({ error: "Branch not found" }, { status: 400 });
+        cId = br.country_id ?? cId;
+      }
+      scopeColumns = {
+        scope: cityId ? "city_branch" : bId ? "country_branch" : cId ? "country" : "super_admin",
+        country_id: cId,
+        country_branch_id: bId,
+        city_branch_id: cityId
+      };
+    }
+
     // Test credentials before saving (optional: skip with skipConnectionTest flag)
     let testResult: any = { success: true, imap: true, smtp: true };
 
-    if (body.skipConnectionTest !== true) {
+    if (body.skipConnectionTest !== true && !keepPasswords) {
       testResult = await testConnection(
         imapHost,
         imapPort,
@@ -131,7 +183,7 @@ export async function POST(request: NextRequest) {
         smtpHost,
         smtpPort,
         smtpUsername || emailAddress,
-        smtpPassword
+        effectiveSmtpPassword
       );
       if (!testResult.success) {
         return NextResponse.json(
@@ -144,11 +196,14 @@ export async function POST(request: NextRequest) {
     // Mailboxes on another server (Gmail / custom) keep their own host and port.
     const hostColumns = providerName === "gmail" || providerName === "custom"
       ? { imap_host: imapHost, imap_port: imapPort, smtp_host: smtpHost, smtp_port: smtpPort }
-      : {};
+      : { imap_host: null, imap_port: null, smtp_host: null, smtp_port: null };
 
     // Encrypt passwords
-    const imapEncrypted = encrypt(imapPassword);
-    const smtpEncrypted = encrypt(smtpPassword);
+    const imapEncrypted = keepPasswords ? null : encrypt(imapPassword);
+    const smtpEncrypted = keepPasswords ? null : encrypt(effectiveSmtpPassword);
+    const passwordColumns = keepPasswords
+      ? {}
+      : { imap_password_encrypted: imapEncrypted, smtp_password_encrypted: smtpEncrypted, last_connection_test: new Date(), last_connection_status: "success" };
 
     // Get or create provider
     const { data: provider } = await admin
@@ -182,15 +237,13 @@ export async function POST(request: NextRequest) {
           provider_id: provider.id,
           display_name: displayName || emailAddress,
           is_active: true,
-          imap_password_encrypted: imapEncrypted,
-          smtp_password_encrypted: smtpEncrypted,
+          ...passwordColumns,
           ...hostColumns,
+          ...scopeColumns,
           storage_quota_mb: storageQuotaMb || 5000,
           plan_type: planType || "free",
           assigned_user_id: assignedUserId,
           assigned_branch_id: assignedBranchId,
-          last_connection_test: new Date(),
-          last_connection_status: "success",
         })
         .eq("id", existing.id)
         .select("id, email_address")
@@ -206,15 +259,14 @@ export async function POST(request: NextRequest) {
           email_address: normalizedEmail,
           display_name: displayName || emailAddress,
           is_active: true,
-          imap_password_encrypted: imapEncrypted,
-          smtp_password_encrypted: smtpEncrypted,
+          scope: "super_admin",
+          ...passwordColumns,
           ...hostColumns,
+          ...scopeColumns,
           storage_quota_mb: storageQuotaMb || 5000,
           plan_type: planType || "free",
           assigned_user_id: assignedUserId,
           assigned_branch_id: assignedBranchId,
-          last_connection_test: new Date(),
-          last_connection_status: "success",
         })
         .select("id, email_address")
         .single();
