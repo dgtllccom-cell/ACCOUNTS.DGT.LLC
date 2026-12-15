@@ -480,6 +480,7 @@ export function DgtMailManagementView() {
                 className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer"
               >
                 <option value="titan">Titan / Hostinger (Auto-configured)</option>
+                <option value="gmail">Gmail / Google Workspace (App Password)</option>
                 <option value="custom">Custom Mail Server</option>
               </select>
             </div>
