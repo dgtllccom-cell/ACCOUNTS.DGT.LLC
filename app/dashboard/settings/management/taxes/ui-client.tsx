@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Trash2, Save, FileText, Anchor, Settings2 } from "lucide-react";
+import { Plus, Trash2, Pencil, Save, FileText, Anchor, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ export type TaxCodeRow = {
   countryName: string;
 };
 
-import { apiGet, apiPost, apiDelete } from "@/lib/api/client";
+import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -28,6 +28,7 @@ export default function TaxesManagementClient({ session }: { session: any }) {
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
     taxName: "",
     taxPct: "",
@@ -55,17 +56,28 @@ export default function TaxesManagementClient({ session }: { session: any }) {
     }
     
     try {
-      await apiPost("/api/erp/master-data/taxes", {
-        taxName: form.taxName,
-        taxPct: form.taxPct,
-        countryName: form.countryName
-      });
+      const payload = { taxName: form.taxName, taxPct: form.taxPct, countryName: form.countryName };
+      if (editingId) await apiPatch(`/api/erp/master-data/taxes/${editingId}`, payload);
+      else await apiPost("/api/erp/master-data/taxes", payload);
       await fetchTaxes();
       setIsModalOpen(false);
+      setEditingId(null);
       setForm({ taxName: "", taxPct: "", countryName: "" });
     } catch (err: any) {
       alert(err.message || "Failed to add tax");
     }
+  };
+
+  const openEdit = (tax: TaxCodeRow) => {
+    setEditingId(tax.id);
+    setForm({ taxName: tax.taxName, taxPct: String(tax.taxPct), countryName: tax.countryName });
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditingId(null);
+    setForm({ taxName: "", taxPct: "", countryName: "" });
   };
 
   const handleDelete = async (id: string) => {
@@ -88,7 +100,7 @@ export default function TaxesManagementClient({ session }: { session: any }) {
             {tt("taxmgmt.subtitle", "Define global tax codes by country. These will appear in dropdowns across the ERP (e.g. Expenses Bill).")}
           </p>
         </div>
-        <Button onClick={() => setIsModalOpen(true)} className="gap-2 shadow-sm font-semibold">
+        <Button onClick={() => { setEditingId(null); setIsModalOpen(true); }} className="gap-2 shadow-sm font-semibold">
           <Plus className="h-4 w-4" /> {tt("taxmgmt.add_short", "Add Tax Code")}
         </Button>
       </div>
@@ -101,7 +113,7 @@ export default function TaxesManagementClient({ session }: { session: any }) {
                 <Th className="px-4 py-3 font-semibold text-slate-600">Country</Th>
                 <Th className="px-4 py-3 font-semibold text-slate-600">Tax Name</Th>
                 <Th className="px-4 py-3 font-semibold text-right text-slate-600">Percentage</Th>
-                <Th className="px-4 py-3 w-[60px]"></Th>
+                <Th className="px-4 py-3 w-[100px]"></Th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -118,6 +130,9 @@ export default function TaxesManagementClient({ session }: { session: any }) {
                     <td className="px-4 py-3 text-slate-600 font-semibold">{tax.taxName}</td>
                     <td className="px-4 py-3 text-right font-mono text-primary bg-primary/5">{tax.taxPct}%</td>
                     <td className="px-4 py-3 text-right">
+                      <Button variant="ghost" size="icon" aria-label={tt("common.edit", "Edit")} title={tt("common.edit", "Edit")} className="h-8 w-8 text-blue-500 hover:text-blue-700 hover:bg-blue-50" onClick={() => openEdit(tax)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-red-400 hover:text-red-600 hover:bg-red-50" onClick={() => handleDelete(tax.id)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -131,7 +146,7 @@ export default function TaxesManagementClient({ session }: { session: any }) {
       </Card>
 
       {isModalOpen && (
-      <SimpleModal onClose={() => setIsModalOpen(false)} title={tt("taxmgmt.add_new", "Add New Tax Code")}>
+      <SimpleModal onClose={closeModal} title={editingId ? tt("common.edit", "Edit") : tt("taxmgmt.add_new", "Add New Tax Code")}>
         <div className="space-y-4 pt-4">
           <div className="space-y-1.5">
             <Label className="text-xs text-slate-500 font-bold">{tt("common.country", "Country")}</Label>
@@ -154,7 +169,7 @@ export default function TaxesManagementClient({ session }: { session: any }) {
           </div>
           
           <div className="pt-4 flex justify-end gap-2 border-t mt-6">
-            <Button variant="outline" onClick={() => setIsModalOpen(false)}>{tt("common.cancel", "Cancel")}</Button>
+            <Button variant="outline" onClick={closeModal}>{tt("common.cancel", "Cancel")}</Button>
             <Button onClick={handleAddTax} className="font-bold">{tt("taxmgmt.save", "Save Tax Code")}</Button>
           </div>
         </div>
