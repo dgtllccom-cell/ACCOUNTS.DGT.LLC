@@ -1,5 +1,6 @@
 "use client";
 
+import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import type { Route } from "next";
@@ -216,7 +217,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
   );
 
   const handlePrint = () => {
-    window.print();
+    if (!printDomFragmentViaModal("branch-shipping-report-shell", tr("Shipping Line Branch Reports"), { lang, orientation: "landscape" })) window.print();
   };
 
   const handleExportCsv = () => {
@@ -261,7 +262,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
   };
 
   return (
-    <div className="space-y-6 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
+    <div id="branch-shipping-report-shell" className="space-y-6 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
       {/* 1. Header Bar: Title + Department Links */}
       <section className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/80 pb-4">
         <div className="flex items-center gap-3">

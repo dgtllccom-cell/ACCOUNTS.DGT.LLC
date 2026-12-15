@@ -20,6 +20,9 @@ import type { ErpSession } from "@/lib/auth/session";
 import { enforceScopeFilter } from "@/lib/api/scope-middleware";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import { searchRecordIdsByTranslation } from "@/lib/i18n/localize-records";
+import { loadCenterRows } from "@/lib/reports/center-register";
+import { CENTER_TYPES } from "@/lib/reports/center-totals";
+import { assertCenterRead, sessionReportDomains } from "@/lib/reports/report-access";
 
 export type SearchResultItem = {
   entityType: string;
@@ -29,6 +32,8 @@ export type SearchResultItem = {
   matchedField: string;
   matchedValue: string;
   link: string;
+  /** dictionary key of the entity's label, so the screen shows it in the viewer's language */
+  labelKey?: string;
   meta?: Record<string, string>;
 };
 
@@ -125,7 +130,7 @@ async function searchPurchaseOrders(
           subtitle: `${searchFields["Supplier"] || "Unknown Supplier"} • ${searchFields["Product"] || ""}`.trim(),
           matchedField: field,
           matchedValue: value,
-          link: `/dashboard/purchases/orders?id=${row.id}`,
+          link: `/dashboard/purchase/purchase-booking-journal-report?id=${row.id}`,
           meta: {
             status: row.payment_status || "",
             date: row.created_at || "",
@@ -139,6 +144,29 @@ async function searchPurchaseOrders(
   }
 
   return results.slice(0, limit);
+}
+
+/**
+ * Saved Business and Shipping records through the Reports Center register: orders, local purchases, sales, payments, vouchers, BLs, shipping orders
+ * and bills, by number, party, goods, lot, BL, container, truck, vessel, port or GD number. The register applies the login's own country / branch /
+ * shipping-line scope and domain, so the search can never show more than the reports do. A result opens that record's document.
+ */
+async function searchReportRecords(session: ErpSession, needle: string, limit: number): Promise<SearchResultItem[]> {
+  const domains = sessionReportDomains(session);
+  const found = await Promise.all(
+    (["business", "shipping"] as const).filter((d) => domains[d]).map(async (domain) => {
+      try { assertCenterRead(session, domain); } catch { return []; } // no report permission: nothing from this domain
+      return (await loadCenterRows(session, { domain, search: needle, limit })).rows.slice(0, limit);
+    })
+  );
+  return found.flat().map((r) => {
+    const type = CENTER_TYPES.find((t) => t.key === r.type);
+    return {
+      entityType: r.type, entityId: r.source.id, labelKey: type?.labelKey, title: r.entryNo || r.referenceNo || "—",
+      subtitle: [r.party, r.blNumber !== r.entryNo ? r.blNumber : "", r.container, r.truck, r.date].filter(Boolean).join(" • "),
+      matchedField: "", matchedValue: "", link: `/dashboard/reports?view=${r.source.table}:${r.source.id}`, meta: { status: r.status, date: r.date }
+    };
+  });
 }
 
 async function searchAccounts(
@@ -255,7 +283,7 @@ async function searchShipping(
     subtitle: `${row.vessel_name || ""} • ${row.container_number || ""}`.trim(),
     matchedField: matchesNeedle(row.bl_number, needle) ? "BL Number" : matchesNeedle(row.container_number, needle) ? "Container" : "Vessel",
     matchedValue: matchesNeedle(row.bl_number, needle) ? row.bl_number : matchesNeedle(row.container_number, needle) ? row.container_number : row.vessel_name,
-    link: `/dashboard/shipping?id=${row.id}`,
+    link: `/dashboard/shipping-line/shipment-report?id=${row.id}`,
   }));
 }
 
@@ -411,6 +439,7 @@ const MODULE_MAP: Record<string, string> = {
   city_branch: "City Branches",
   product: "Products / Goods",
   roznamcha: "Roznamcha / Cash",
+  records: "Orders, Bills & Shipments",
 };
 
 export async function globalSearch(
@@ -435,8 +464,16 @@ export async function globalSearch(
   // A module the login holds no permission for contributes nothing — not even a title (search must not outrun the menu).
   const can = (resource: string) => hasRolePermission(session, resource, "read");
 
-  if (selectedModules.includes("purchase_order") && can("purchases")) {
+  const readsReports = (domain: "business" | "shipping") => {
+    if (!selectedModules.includes("records") || !sessionReportDomains(session)[domain]) return false;
+    try { assertCenterRead(session, domain); return true; } catch { return false; }
+  };
+  // the register already covers purchase orders and BLs; the narrower searches serve a login without report access
+  if (selectedModules.includes("purchase_order") && can("purchases") && !readsReports("business")) {
     searchPromises.push(searchPurchaseOrders(supabase, needle, scope, perModuleLimit));
+  }
+  if (selectedModules.includes("records")) {
+    searchPromises.push(searchReportRecords(session, needle, perModuleLimit));
   }
   if (selectedModules.includes("account") && can("accounts")) {
     searchPromises.push(searchAccounts(supabase, needle, scope, perModuleLimit));
@@ -444,7 +481,7 @@ export async function globalSearch(
   if (selectedModules.includes("customer") && can("customers")) {
     searchPromises.push(searchCustomers(supabase, needle, scope, perModuleLimit));
   }
-  if (selectedModules.includes("shipping") && can("shipping_records")) {
+  if (selectedModules.includes("shipping") && can("shipping_records") && !readsReports("shipping")) {
     searchPromises.push(searchShipping(supabase, needle, scope, perModuleLimit));
   }
   if ((selectedModules.includes("country") || selectedModules.includes("country_branch") || selectedModules.includes("city_branch")) && (can("countries") || can("country_branches") || can("city_branches"))) {

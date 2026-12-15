@@ -302,9 +302,9 @@ export function EnterpriseAuditMonitoringDashboard() {
             </div>
 
             <div className="text-xs font-bold text-slate-800 dark:text-slate-200 space-y-0.5">
-              <div className="text-slate-900 dark:text-white font-extrabold">Integrity</div>
-              <div className="text-slate-700 dark:text-slate-300">Transparency</div>
-              <div className="text-blue-600 dark:text-blue-400 font-black">Accountability</div>
+              <div className="text-slate-900 dark:text-white font-extrabold">{t(lang, "audm.integrity", "Integrity")}</div>
+              <div className="text-slate-700 dark:text-slate-300">{t(lang, "audm.transparency", "Transparency")}</div>
+              <div className="text-blue-600 dark:text-blue-400 font-black">{t(lang, "audm.accountability", "Accountability")}</div>
               <div className="h-0.5 w-10 bg-blue-600 rounded-full mt-1"></div>
             </div>
           </div>
@@ -335,7 +335,7 @@ export function EnterpriseAuditMonitoringDashboard() {
             className="h-9 px-3 gap-1.5 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs"
           >
             <Filter className="h-3.5 w-3.5 text-slate-500" />
-            <span>Filters</span>
+            <span>{t(lang, "audm.filters", "Filters")}</span>
           </Button>
         </div>
 
@@ -349,7 +349,7 @@ export function EnterpriseAuditMonitoringDashboard() {
             className="h-9 px-3.5 gap-1.5 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs"
           >
             <Download className="h-3.5 w-3.5 text-slate-500" />
-            <span>Export Report</span>
+            <span>{t(lang, "audm.export_report", "Export Report")}</span>
           </Button>
 
           <Button

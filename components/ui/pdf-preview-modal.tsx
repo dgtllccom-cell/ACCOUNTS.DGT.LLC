@@ -21,7 +21,7 @@ import {
 } from "@/lib/reports/print-paginate";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
-import { applyPrintTemplateStyle, type PrintTemplateStyle } from "@/lib/reports/print-template-style";
+import { applyPrintTemplateStyle, isPrintTemplateStyle, type PrintTemplateStyle } from "@/lib/reports/print-template-style";
 
 const DOC_LANGS: Array<{ code: string; label: string }> = [
   { code: "en", label: "English" }, { code: "ur", label: "اردو" }, { code: "ps", label: "پښتو" },
@@ -29,7 +29,7 @@ const DOC_LANGS: Array<{ code: string; label: string }> = [
 ];
 
 export function PdfPreviewModal() {
-  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, closePrint, updateHtml } = usePrintStore();
+  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, closePrint, updateHtml } = usePrintStore();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
@@ -49,8 +49,8 @@ export function PdfPreviewModal() {
     if (!isOpen) return;
     let saved: string | null = null;
     try { saved = localStorage.getItem(templateStorageKey); } catch { /* browser storage may be unavailable */ }
-    setPrintTemplate(saved === "compact" || saved === "high_contrast" ? saved : "original");
-  }, [isOpen, templateStorageKey]);
+    setPrintTemplate(isPrintTemplateStyle(saved) ? saved : defaultTemplate ?? "original");
+  }, [isOpen, templateStorageKey, defaultTemplate]);
   const htmlContent = applyPrintTemplateStyle(sourceHtml, usePrintTemplates ? printTemplate : "original");
   const firstPath = useRef(pathname);
   useEffect(() => {
@@ -620,6 +620,9 @@ export function PdfPreviewModal() {
               className="max-w-[9rem] rounded bg-slate-800 px-2 py-1 text-xs text-slate-200"
             >
               <option value="original">{tt("report.reset_default", "Reset to Default")}</option>
+              <option value="modern">{tt("invtpl.style_modern", "Modern")}</option>
+              <option value="professional">{tt("invtpl.style_professional", "Professional")}</option>
+              <option value="shipping">{tt("invtpl.style_shipping", "Shipping")}</option>
               <option value="compact">{tt("report.density_compact", "Compact")}</option>
               <option value="high_contrast">{tt("invtpl.high_contrast", "High Contrast")}</option>
             </select>

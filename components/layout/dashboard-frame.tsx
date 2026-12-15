@@ -986,7 +986,7 @@ export function DashboardFrame({
               {dbResults.map((item, idx) => (
                 <CommandItem
                   key={`db-${idx}`}
-                  value={item.title + " " + item.subtitle}
+                  value={`${searchQuery} ${item.title} ${item.subtitle} ${item.entityId ?? idx}`}
                   onSelect={() => onSelectLink(item.link)}
                   className="flex items-center justify-between py-3 px-3.5 cursor-pointer rounded-xl hover:bg-blue-50/50 dark:hover:bg-blue-950/20 mb-1 transition-all"
                 >
@@ -997,12 +997,12 @@ export function DashboardFrame({
                     <div className="min-w-0">
                       <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{item.title}</p>
                       <p className="text-xs text-muted-foreground truncate">
-                        {item.subtitle} {item.matchedField ? `(Matched: ${item.matchedField})` : ""}
+                        {item.subtitle} {item.matchedField ? `(${t(lang, "rc.search.matched", "Matched")}: ${translateHeader(lang, item.matchedField)})` : ""}
                       </p>
                     </div>
                   </div>
                   <span className="shrink-0 ms-3 rounded-lg bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 text-[11px] font-extrabold uppercase text-blue-700 dark:text-blue-300 ring-1 ring-blue-200 dark:ring-blue-800 whitespace-nowrap">
-                    {item.entityType}
+                    {item.labelKey ? t(lang, item.labelKey, item.entityType) : translateHeader(lang, String(item.entityType).replace(/_/g, " "))}
                   </span>
                 </CommandItem>
               ))}

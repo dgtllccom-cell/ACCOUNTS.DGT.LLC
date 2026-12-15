@@ -17,6 +17,7 @@ import {
   openGenericErpReport,
   type GenericReportColumn,
 } from "@/lib/reports/open-generic-erp-report";
+import type { PrintTemplateStyle } from "@/lib/reports/print-template-style";
 import type { ERPCompanyInfo } from "@/lib/reports/erp-report-template-builder";
 
 export type ScopedReportInput = {
@@ -40,6 +41,8 @@ export type ScopedReportInput = {
   currency?: string | null;
   printedBy?: string | null;
   reportPeriod?: string | null;
+  templateKey?: string;
+  defaultTemplate?: PrintTemplateStyle;
 };
 
 function real(v: unknown): string | undefined {
@@ -96,6 +99,8 @@ export async function openScopedGenericReport(input: ScopedReportInput): Promise
     companyInfo,
     orientation: input.orientation,
     footerNotesHtml: input.footerNotesHtml,
+    templateKey: input.templateKey,
+    defaultTemplate: input.defaultTemplate,
   });
 }
 
