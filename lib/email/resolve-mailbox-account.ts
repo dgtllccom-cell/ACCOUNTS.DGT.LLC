@@ -146,3 +146,21 @@ export async function resolveMailboxAccount(accountId: string): Promise<Resolved
     scope: account.scope || "city_branch"
   };
 }
+
+
+/**
+ * Why a mailbox could not be used: "no_mailbox" (unknown / deleted) or "no_password"
+ * (the mailbox exists but its password has not been saved yet).
+ */
+export async function mailboxUnavailableReason(accountId: string): Promise<"no_mailbox" | "no_password"> {
+  const admin = createSupabaseAdminClient() as any;
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId);
+  const q = admin.from("erp_email_accounts").select("id").is("deleted_at", null);
+  const { data } = isUuid
+    ? await q.eq("id", accountId).maybeSingle()
+    : await q.ilike("email_address", accountId.includes("@") ? accountId : `${accountId}@dgt.llc`).maybeSingle();
+  return data ? "no_password" : "no_mailbox";
+}
+
+export const MAILBOX_NO_PASSWORD_MESSAGE =
+  "This mailbox has no saved password yet. The Super Admin must save it in Mail Management > Mailbox Credentials.";
