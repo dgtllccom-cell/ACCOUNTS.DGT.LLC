@@ -267,6 +267,8 @@ export function SalesBookingGlobalRegisterView({
     return reports.filter((r, index) => {
       if (!isLocalSalesPage && !matchesRegisterSearch(searchRows[index], advancedFilters)) return false;
       if (isLocalSalesPage && !isRowLocalSale(r)) return false;
+      // A Local Sales bill belongs to the Local Sales register only — never listed under Sales Booking (owner 15-Dec-2026, SO-00000003).
+      if (!isLocalSalesPage && isRowLocalSale(r)) return false;
       if (filterCountry !== "all" && r.countryName !== filterCountry) return false;
       if (filterStatus !== "all") {
         const transferred = isRowTransferred(r);
