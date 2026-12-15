@@ -3129,6 +3129,11 @@ export function CashEntryForm({
       router.push(`/dashboard/purchase/new-purchase-booking-order?purchaseOrderNo=${encodeURIComponent(h.source_reference_no)}` as any);
       return;
     }
+    // A sales receipt belongs to its sales bill; the Sales Payment Journal corrects both together.
+    if (h.source_module === "sales" && h.source_transaction_type === "sales_payment") {
+      router.push("/dashboard/journal/sales-order-payment/history" as any);
+      return;
+    }
     if (sourceId && h.source_transaction_type === "sales_transfer_to_payment") {
       router.push(`/dashboard/sales/new-sales-booking-order?id=${sourceId}` as any);
       return;
