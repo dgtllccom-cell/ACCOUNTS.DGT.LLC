@@ -210,16 +210,27 @@ export async function POST(request: NextRequest) {
     // Test credentials before saving (optional: skip with skipConnectionTest flag)
     let testResult: any = { success: true, imap: true, smtp: true };
 
-    if (body.skipConnectionTest !== true && !keepPasswords) {
+    if (body.skipConnectionTest !== true) {
+      // Editing without typing a password re-tests the saved one (so a fixed Titan account can be re-checked)
+      let testImapPass = imapPassword;
+      let testSmtpPass = effectiveSmtpPassword;
+      if (keepPasswords) {
+        try {
+          testImapPass = decrypt(existingEarly.imap_password_encrypted);
+          testSmtpPass = existingEarly.smtp_password_encrypted ? decrypt(existingEarly.smtp_password_encrypted) : testImapPass;
+        } catch {
+          return NextResponse.json({ error: "Saved password could not be read; please type the password again" }, { status: 400 });
+        }
+      }
       testResult = await testConnection(
         imapHost,
         imapPort,
         imapUsername || emailAddress,
-        imapPassword,
+        testImapPass,
         smtpHost,
         smtpPort,
         smtpUsername || emailAddress,
-        effectiveSmtpPassword
+        testSmtpPass
       );
       // Inbox (IMAP) must work. If only SMTP is rejected we still save, so the inbox and the
       // Received box work, and report the sending problem clearly instead of losing the password.
@@ -234,13 +245,20 @@ export async function POST(request: NextRequest) {
     // Mailboxes on another server (Gmail / custom) keep their own host and port.
     const hostColumns = providerName === "gmail" || providerName === "custom"
       ? { imap_host: imapHost, imap_port: imapPort, smtp_host: smtpHost, smtp_port: smtpPort }
-      : { imap_host: null, imap_port: null, smtp_host: null, smtp_port: null };
+      : { imap_host: null, imap_port: null, smtp_host: null, smtp_port: testResult.smtp && testResult.smtpPortUsed && testResult.smtpPortUsed !== 465 ? testResult.smtpPortUsed : null };
+    if ((providerName === "gmail" || providerName === "custom") && testResult.smtp && testResult.smtpPortUsed) {
+      (hostColumns as any).smtp_port = testResult.smtpPortUsed;
+    }
 
     // Encrypt passwords
     const imapEncrypted = keepPasswords ? null : encrypt(imapPassword);
     const smtpEncrypted = keepPasswords ? null : encrypt(effectiveSmtpPassword);
     const passwordColumns = keepPasswords
-      ? {}
+      ? {
+          last_connection_test: new Date(),
+          last_connection_status: testResult.smtp === false ? "smtp_failed" : "success",
+          last_connection_error: testResult.smtp === false ? testResult.error ?? null : null
+        }
       : {
           imap_password_encrypted: imapEncrypted,
           smtp_password_encrypted: smtpEncrypted,
@@ -359,7 +377,7 @@ async function testConnection(
   smtpPort: number,
   smtpUser: string,
   smtpPass: string
-): Promise<{ success: boolean; error?: string; imap?: boolean; smtp?: boolean; imapError?: string; smtpError?: string }> {
+): Promise<{ success: boolean; error?: string; imap?: boolean; smtp?: boolean; imapError?: string; smtpError?: string; smtpPortUsed?: number }> {
   let imapOk = false;
   let smtpOk = false;
   let imapError: string | undefined;
@@ -382,25 +400,35 @@ async function testConnection(
     imapError = err?.responseText || err?.message || "IMAP login failed";
   }
 
-  // Test SMTP — STARTTLS for 587, SSL for 465 (tested separately so we know which one failed)
-  try {
-    const transporter = nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpPort === 465,
-      auth: { user: smtpUser, pass: smtpPass },
-      tls: { rejectUnauthorized: false }
-    });
-    await transporter.verify();
-    smtpOk = true;
-  } catch (err: any) {
-    smtpError = err?.message || "SMTP login failed";
+  // Test SMTP — SSL on 465, STARTTLS on 587. Try the configured port first, then the other one,
+  // and remember which port worked (some providers only accept one of them for a mailbox).
+  let smtpPortUsed: number | undefined;
+  const smtpAttempts = Array.from(new Set([smtpPort, smtpPort === 465 ? 587 : 465]));
+  const smtpErrors: string[] = [];
+  for (const port of smtpAttempts) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port,
+        secure: port === 465,
+        auth: { user: smtpUser, pass: smtpPass },
+        tls: { rejectUnauthorized: false }
+      });
+      await transporter.verify();
+      smtpOk = true;
+      smtpPortUsed = port;
+      break;
+    } catch (err: any) {
+      smtpErrors.push(`port ${port}: ${err?.message || "SMTP login failed"}`);
+    }
   }
+  if (!smtpOk) smtpError = smtpErrors.join(" | ");
 
   return {
     success: imapOk && smtpOk,
     imap: imapOk,
     smtp: smtpOk,
+    smtpPortUsed,
     imapError,
     smtpError,
     error: !imapOk ? `IMAP (inbox) login failed: ${imapError}` : !smtpOk ? `SMTP (sending) login failed: ${smtpError}` : undefined
