@@ -4,6 +4,9 @@ import { requireErpSession } from "@/lib/auth/session";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { withReadPg } from "@/lib/db/local-postgres";
+import { getRequestLanguage } from "@/lib/i18n/server";
+import { localizeRecordNames } from "@/lib/i18n/localize-records";
+import type { SupportedLanguage } from "@/lib/i18n/languages";
 
 /**
  * Account profile for bills (Local Sales A4 / account cards): the account's address and contact, and its linked companies
@@ -22,6 +25,7 @@ export async function GET(req: NextRequest) {
       (req.nextUrl.searchParams.get("ids") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     );
     const scope = sessionSqlScope(session);
+    const lang = (await getRequestLanguage(z.enum(["en", "ur", "ar", "fa", "ps"]).optional().catch(undefined).parse(req.nextUrl.searchParams.get("lang") ?? undefined))) as SupportedLanguage;
     const profiles = await withReadPg(async (sql) => {
       if (!ids.length) return [];
       const accounts = await sql`
@@ -30,7 +34,7 @@ export async function GET(req: NextRequest) {
         left join public.customers cu on cu.id = ea.customer_id
         where ea.id = any(${ids}::uuid[]) and ea.deleted_at is null and (${sqlScopeCondition(sql, scope, "ea")})`;
       const companies = await sql`
-        select x.account_id::text as account_id, coalesce(c.legal_name, c.name) as name, coalesce(c.tax_number, '') as tax_number,
+        select x.account_id::text as account_id, c.id::text as id, coalesce(c.legal_name, c.name) as name, coalesce(c.tax_number, '') as tax_number,
                c.address, coalesce(c.city_name, '') as city, coalesce(c.country_name, '') as country
         from (
           select ac.account_id, ac.company_id, ac.created_at from public.account_companies ac where ac.account_id = any(${ids}::uuid[])
@@ -38,8 +42,10 @@ export async function GET(req: NextRequest) {
           select ea.id, ea.company_id, ea.created_at from public.enterprise_accounts ea where ea.id = any(${ids}::uuid[]) and ea.company_id is not null
         ) x join public.companies c on c.id = x.company_id and c.deleted_at is null
         order by x.created_at nulls last`;
+      // company names in the viewer's language (business data keeps its stored value when no translation exists)
+      const named = await localizeRecordNames((companies as any[]).map((c) => ({ ...c, name: String(c.name ?? "") })), "companies", "name", lang);
       return (accounts as any[]).map((a) => {
-        const list = (companies as any[]).filter((c) => c.account_id === a.id);
+        const list = named.filter((c: any) => c.account_id === a.id);
         const first = list[0];
         return {
           id: a.id,
