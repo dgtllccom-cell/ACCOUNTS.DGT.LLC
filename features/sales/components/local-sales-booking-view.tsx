@@ -20,6 +20,7 @@ import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } 
 import { createPortal } from "react-dom";
 import { SalesStockPanel } from "@/features/sales/components/sales-stock-panel";
 import type { AvailableLot } from "@/lib/sales/available-lots";
+import { basisDivisor, billedQty, lineWeights, perUnit, type PriceBasis } from "@/lib/sales/local-sale-line";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
@@ -83,6 +84,11 @@ type GoodsItem = {
   origin?: string;
   purchaseAccountNo?: string;
   purchaseAccountName?: string;
+  /** weights of ONE unit (from the lot) and how the price is counted — per unit, per KG, per Ton or per custom KG */
+  grossPerUnit?: number;
+  netPerUnit?: number;
+  priceBasis?: PriceBasis;
+  divisor?: number;
 };
 
 /** A sellable stock lot (local purchase or warehouse balance) offered in Step 2. */
@@ -106,6 +112,10 @@ type StockLot = {
   netWeight?: number;
   purchaseAccountNo?: string;
   purchaseAccountName?: string;
+  totalQty?: number;
+  soldQty?: number;
+  grossPerUnit?: number;
+  netPerUnit?: number;
 };
 
 /** Server posting result — voucher / Rojnamcha / serials generated on transfer. */
@@ -134,7 +144,7 @@ const fmt = (n: number) =>
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 function lineSubtotal(it: GoodsItem) {
-  return it.qty * it.unitPrice + (it.freight || 0);
+  return billedQty(it) * it.unitPrice + (it.freight || 0);
 }
 function lineTax(it: GoodsItem) {
   return (lineSubtotal(it) * (it.taxPct || 0)) / 100;
@@ -159,6 +169,9 @@ export function goodsItemFromSaved(g: any, i: number): GoodsItem {
     lotNo: g?.stockLotNo || g?.lotNo || "", lotId: g?.selectedLotId ?? null,
     stockSource: g?.stockSource || g?.saleSource || "", warehouseId: g?.warehouseId ?? null,
     origin: g?.origin || "",
+    grossPerUnit: n(g?.grossPerUnit), netPerUnit: n(g?.netPerUnit),
+    priceBasis: (["unit", "kg", "ton", "custom"].includes(g?.priceBasis) ? g.priceBasis : "unit") as PriceBasis,
+    divisor: n(g?.divideKgs),
   };
 }
 
@@ -198,7 +211,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
   // Step 2 state
   const [items, setItems] = useState<GoodsItem[]>([]);
-  const [draft, setDraft] = useState<Partial<GoodsItem>>({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, unitPrice: 0, freight: 0, taxPct: 0 });
+  const [draft, setDraft] = useState<Partial<GoodsItem>>({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, grossPerUnit: 0, netPerUnit: 0, priceBasis: "unit", divisor: 0, unitPrice: 0, freight: 0, taxPct: 0 });
   const [taxOn, setTaxOn] = useState(false);
   const [rowDetail, setRowDetail] = useState<{ it: GoodsItem; mode: "view" | "check" } | null>(null);
 
@@ -263,6 +276,10 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           netWeight: Number(l.netWeight ?? 0) || 0,
           purchaseAccountNo: l.purchaseAccountNo || "",
           purchaseAccountName: l.purchaseAccountName || "",
+          totalQty: Number(l.totalQty ?? 0) || 0,
+          soldQty: Number(l.soldQty ?? 0) || 0,
+          grossPerUnit: Number(l.grossPerUnit ?? 0) || 0,
+          netPerUnit: Number(l.netPerUnit ?? 0) || perUnit(l.netWeight, l.availableQty ?? l.remainingQty),
         });
         // local purchases, the Goods Transfer Journal warehouse stock (the same stock Sales Booking sells) and the
         // older warehouse balances — one lot is listed once.
@@ -377,6 +394,15 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const advanceAmount = useMemo(() => (totals.grand * (advancePct || 0)) / 100, [totals.grand, advancePct]);
   const remainingAmount = useMemo(() => totals.grand - advanceAmount, [totals.grand, advanceAmount]);
 
+  /** Quantity × per-unit KG → the line's total gross / net KG. */
+  function withWeights(d: Partial<GoodsItem>): Partial<GoodsItem> {
+    const w = lineWeights(Number(d.qty) || 0, Number(d.grossPerUnit) || 0, Number(d.netPerUnit) || 0);
+    return { ...d, grossKg: w.grossKg, netKg: w.netKg };
+  }
+  const draftLot = useMemo(() => goods.find((x) => x.id === draft.goodsId) || null, [goods, draft.goodsId]);
+  const draftBilled = billedQty({ qty: Number(draft.qty) || 0, netKg: Number(draft.netKg) || 0, priceBasis: draft.priceBasis, divisor: draft.divisor });
+  const draftAmount = draftBilled * (Number(draft.unitPrice) || 0);
+
   function addItem() {
     if (!draft.goodsId || !draft.name) return;
     const lot = goods.find((x) => x.id === draft.goodsId) || null;
@@ -397,9 +423,12 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       lotNo: draft.lotNo, lotId: draft.lotId ?? null, stockSource: draft.stockSource,
       availableQty: draft.availableQty, warehouseId: draft.warehouseId ?? null, countryId: draft.countryId ?? null,
       origin: draft.origin, purchaseAccountNo: draft.purchaseAccountNo, purchaseAccountName: draft.purchaseAccountName,
+      grossPerUnit: Number(draft.grossPerUnit) || 0, netPerUnit: Number(draft.netPerUnit) || 0,
+      priceBasis: draft.priceBasis || "unit", divisor: Number(draft.divisor) || 0,
     };
+    if (it.priceBasis !== "unit" && !(billedQty(it) > 0)) { setItemError(tt("ls.err_basis", "Enter the net weight and the KG to divide by.")); return; }
     setItems((prev) => [...prev, it]);
-    setDraft({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, unitPrice: 0, freight: 0, taxPct: 0 });
+    setDraft({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, grossPerUnit: 0, netPerUnit: 0, priceBasis: "unit", divisor: 0, unitPrice: 0, freight: 0, taxPct: 0 });
     setTaxOn(false);
   }
 
@@ -412,6 +441,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       unitPrice: it.unitPrice, freight: it.freight, taxName: it.taxName, taxPct: it.taxPct,
       lotNo: it.lotNo, lotId: it.lotId ?? null, stockSource: it.stockSource,
       availableQty: it.availableQty, warehouseId: it.warehouseId ?? null, countryId: it.countryId ?? null,
+      grossPerUnit: it.grossPerUnit || (it.qty ? it.grossKg / it.qty : 0), netPerUnit: it.netPerUnit || (it.qty ? it.netKg / it.qty : 0),
+      priceBasis: it.priceBasis || "unit", divisor: it.divisor || 0,
     });
     setTaxOn((it.taxPct || 0) > 0);
     setStep(2);
@@ -429,7 +460,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       lotNo: g.lotNo, lotId: g.lotId, stockSource: g.source,
       availableQty: g.available, warehouseId: g.warehouseId, countryId: g.countryId,
       origin: g.origin, purchaseAccountNo: g.purchaseAccountNo, purchaseAccountName: g.purchaseAccountName,
-      netKg: d.netKg || 0,
+      grossPerUnit: g.grossPerUnit || 0, netPerUnit: g.netPerUnit || 0, ...lineWeights(Number(d.qty) || 0, g.grossPerUnit || 0, g.netPerUnit || 0),
     }));
   }
 
@@ -443,6 +474,9 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       available: Number(l.remainingQty ?? l.availableQty ?? 0) || 0, unit: l.qtyName || "kg", coursePrice: Number(l.coursePrice ?? 0) || 0,
       origin: l.origin || "", netWeight: Number(l.netWeight ?? 0) || 0,
       purchaseAccountNo: l.purchaseAccountNo || "", purchaseAccountName: l.purchaseAccountName || "",
+      totalQty: Number(l.totalQty ?? 0) || 0, soldQty: Number(l.soldQty ?? 0) || 0,
+      grossPerUnit: Number(l.grossPerUnit ?? 0) || 0,
+      netPerUnit: Number(l.netPerUnit ?? 0) || perUnit(l.netWeight, l.availableQty ?? l.remainingQty),
     };
     setGoods((prev) => (prev.some((x) => x.id === lot.id) ? prev : [lot, ...prev]));
     setItemError("");
@@ -452,6 +486,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       lotNo: lot.lotNo, lotId: lot.lotId, stockSource: lot.source, availableQty: lot.available,
       warehouseId: lot.warehouseId, countryId: lot.countryId, origin: lot.origin,
       purchaseAccountNo: lot.purchaseAccountNo, purchaseAccountName: lot.purchaseAccountName,
+      grossPerUnit: lot.grossPerUnit || 0, netPerUnit: lot.netPerUnit || 0, ...lineWeights(Number(d.qty) || 0, lot.grossPerUnit || 0, lot.netPerUnit || 0),
     }));
     setStockPanelOpen(false);
   }
@@ -540,7 +575,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       rowNo: i + 1, goodsId: it.goodsId, goodsName: it.name, productName: it.name,
       brand: it.brand || "", size: it.size || "", hsCode: it.hsCode || "",
       qtyNo: it.qty, quantity: it.qty, qtyName: it.unit, unit: it.unit,
-      grossWeight: it.grossKg, netWeight: it.netKg,
+      grossWeight: it.grossKg, netWeight: it.netKg, grossPerUnit: it.grossPerUnit || 0, netPerUnit: it.netPerUnit || 0,
+      priceBasis: it.priceBasis || "unit", divideKgs: basisDivisor(it.priceBasis, it.divisor), billedQty: billedQty(it),
       coursePrice: it.unitPrice, rateLocal: it.unitPrice, rateOriginal: it.unitPrice, freight: it.freight,
       totalAmount: lineSubtotal(it), totalOriginal: lineSubtotal(it), totalLocal: lineFinal(it), finalAmount: lineFinal(it),
       isTaxable: (it.taxPct || 0) > 0, vatRate: it.taxPct || 0, taxName: it.taxName || "",
@@ -868,18 +904,67 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
                     <KV k={tt("ls.size", "Size")} v={draft.size || "—"} />
                     <KV k={tt("ls.origin", "Origin")} v={draft.origin || "—"} />
                     <KV k={tt("ls.warehouse", "Warehouse")} v={draft.warehouse || "—"} />
-                    <KV k={tt("ls.avail_in_lot", "Available in lot")} v={`${fmt(draft.availableQty ?? 0)} ${draft.unit || ""}`} />
                     <KV k={tt("ls.purchase_account", "Purchase account")} v={[draft.purchaseAccountNo, draft.purchaseAccountName].filter(Boolean).join(" · ") || "—"} />
                   </div>
+                  {(() => {
+                    // whole lot → already sold → balance, each with its KG (per-unit KG × quantity)
+                    const bal = draftLot?.available ?? draft.availableQty ?? 0;
+                    const sold = draftLot?.soldQty ?? 0;
+                    const total = draftLot?.totalQty || bal + sold;
+                    const g1 = Number(draft.grossPerUnit) || 0, n1 = Number(draft.netPerUnit) || 0;
+                    const u = draft.unit || "";
+                    const kg = (q: number) => (g1 || n1 ? `${fmt(q * g1)} / ${fmt(q * n1)} kg` : "—");
+                    const cell = (testId: string, label: string, q: number, tone: string) => (
+                      <div data-testid={testId} className={`rounded-lg border px-2 py-1.5 ${tone}`}>
+                        <div className="text-[9.5px] font-black uppercase tracking-wide opacity-80">{label}</div>
+                        <div className="text-[13px] font-black tabular-nums"><bdi>{fmt(q)} {u}</bdi></div>
+                        <div className="text-[10px] tabular-nums opacity-80"><bdi>{tt("ls.gross_net_kg", "Gross / net")}: {kg(q)}</bdi></div>
+                      </div>
+                    );
+                    return (
+                      <div className="grid grid-cols-3 gap-1.5 border-t border-blue-100 p-2 dark:border-blue-900">
+                        {cell("ls-lot-total", tt("ls.lot_total", "Total in lot"), total, "border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100")}
+                        {cell("ls-lot-sold", tt("ls.lot_sold", "Already sold"), sold, "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100")}
+                        {cell("ls-lot-balance", tt("ls.lot_balance", "Balance"), bal, "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100")}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
+              <div className="grid grid-cols-2 gap-2" data-testid="ls-line-form">
+                <Field label={tt("ls.qty", "Quantity")}><Input type="number" data-testid="ls-qty" value={draft.qty ?? 0} onChange={(e) => setDraft((d) => withWeights({ ...d, qty: Number(e.target.value) }))} className="h-9" /></Field>
+                <Field label={tt("ls.unit", "Unit")}>
+                  {draft.goodsId
+                    ? <div data-testid="ls-unit" className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{draft.unit || "—"}</div>
+                    : <Input value={draft.unit ?? "kg"} onChange={(e) => setDraft((d) => ({ ...d, unit: e.target.value }))} className="h-9" />}
+                </Field>
+                <Field label={`${tt("ls.gross_per_unit", "Gross per unit (kg)")}${draft.unit ? ` · 1 ${draft.unit}` : ""}`}><Input type="number" data-testid="ls-gross-unit" value={draft.grossPerUnit ?? 0} onChange={(e) => setDraft((d) => withWeights({ ...d, grossPerUnit: Number(e.target.value) }))} className="h-9" /></Field>
+                <Field label={`${tt("ls.net_per_unit", "Net per unit (kg)")}${draft.unit ? ` · 1 ${draft.unit}` : ""}`}><Input type="number" data-testid="ls-net-unit" value={draft.netPerUnit ?? 0} onChange={(e) => setDraft((d) => withWeights({ ...d, netPerUnit: Number(e.target.value) }))} className="h-9" /></Field>
+              </div>
+              <div className="grid grid-cols-2 gap-2 rounded-lg border border-blue-100 bg-blue-50/60 p-2 text-[11px] dark:border-blue-900 dark:bg-blue-950/30" data-testid="ls-line-weights">
+                <div><div className="font-bold uppercase text-slate-500">{tt("ls.total_gross", "Total gross (kg)")}</div><div className="text-[14px] font-black tabular-nums" data-testid="ls-total-gross"><bdi>{fmt(Number(draft.grossKg) || 0)}</bdi></div></div>
+                <div><div className="font-bold uppercase text-slate-500">{tt("ls.total_net", "Total net (kg)")}</div><div className="text-[14px] font-black tabular-nums" data-testid="ls-total-net"><bdi>{fmt(Number(draft.netKg) || 0)}</bdi></div></div>
+              </div>
               <div className="grid grid-cols-2 gap-2">
-                <Field label={tt("ls.qty", "Quantity")}><Input type="number" value={draft.qty ?? 0} onChange={(e) => setDraft((d) => ({ ...d, qty: Number(e.target.value) }))} className="h-9" /></Field>
-                <Field label={tt("ls.unit", "Unit")}><Input value={draft.unit ?? "kg"} onChange={(e) => setDraft((d) => ({ ...d, unit: e.target.value }))} className="h-9" /></Field>
-                <Field label={tt("ls.gross_kg", "Gross (kg)")}><Input type="number" value={draft.grossKg ?? 0} onChange={(e) => setDraft((d) => ({ ...d, grossKg: Number(e.target.value) }))} className="h-9" /></Field>
-                <Field label={tt("ls.net_kg", "Net (kg)")}><Input type="number" value={draft.netKg ?? 0} onChange={(e) => setDraft((d) => ({ ...d, netKg: Number(e.target.value) }))} className="h-9" /></Field>
-                <Field label={tt("ls.unit_price", "Unit price")}><Input type="number" value={draft.unitPrice ?? 0} onChange={(e) => setDraft((d) => ({ ...d, unitPrice: Number(e.target.value) }))} className="h-9" /></Field>
+                <Field label={tt("ls.price_basis", "Price per")}>
+                  <Select value={draft.priceBasis || "unit"} onChange={(v) => setDraft((d) => ({ ...d, priceBasis: v as PriceBasis }))}
+                    options={[["unit", `${tt("ls.basis_unit", "Per unit")}${draft.unit ? ` (${draft.unit})` : ""}`], ["kg", tt("ls.basis_kg", "Per KG")], ["ton", tt("ls.basis_ton", "Per Ton (1,000 kg)")], ["custom", tt("ls.basis_custom", "Per custom KG")]] as [string, string][]} />
+                </Field>
+                <Field label={tt("ls.divide_by", "Divide by (kg)")}>
+                  {draft.priceBasis === "custom"
+                    ? <Input type="number" data-testid="ls-divisor" value={draft.divisor ?? 0} onChange={(e) => setDraft((d) => ({ ...d, divisor: Number(e.target.value) }))} className="h-9" />
+                    : <div className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><bdi>{(draft.priceBasis || "unit") === "unit" ? "—" : fmt(basisDivisor(draft.priceBasis, draft.divisor))}</bdi></div>}
+                </Field>
+                <Field label={tt("ls.unit_price", "Unit price")}><Input type="number" data-testid="ls-price" value={draft.unitPrice ?? 0} onChange={(e) => setDraft((d) => ({ ...d, unitPrice: Number(e.target.value) }))} className="h-9" /></Field>
                 <Field label={tt("ls.freight", "Freight")}><Input type="number" value={draft.freight ?? 0} onChange={(e) => setDraft((d) => ({ ...d, freight: Number(e.target.value) }))} className="h-9" /></Field>
+              </div>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100" data-testid="ls-line-calc">
+                {(draft.priceBasis || "unit") !== "unit" && (
+                  <div className="flex justify-between gap-2"><span className="font-bold">{tt("ls.divided_total", "Divided total")}</span>
+                    <bdi className="tabular-nums" data-testid="ls-divided">{fmt(Number(draft.netKg) || 0)} kg ÷ {fmt(basisDivisor(draft.priceBasis, draft.divisor))} = <b>{fmt(draftBilled)}</b></bdi></div>
+                )}
+                <div className="flex justify-between gap-2"><span className="font-bold">{tt("ls.line_amount", "Amount")}</span>
+                  <bdi className="tabular-nums" data-testid="ls-amount">{fmt(draftBilled)} × {fmt(Number(draft.unitPrice) || 0)} = <b className="text-[13px]">{branchCurrency} {fmt(draftAmount)}</b></bdi></div>
               </div>
               <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={taxOn} onChange={(e) => setTaxOn(e.target.checked)} />{tt("ls.tax_q", "Tax?")}</label>
               {taxOn && (
@@ -1054,7 +1139,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
                       <td className="py-1.5"><div className="font-bold text-slate-800 dark:text-slate-200">{it.name}</div><div className="text-[10px] text-slate-400">{[it.brand, it.size].filter(Boolean).join(" · ")}{it.hsCode ? ` · HS ${it.hsCode}` : ""}{it.lot ? ` · ${it.lot}` : ""}{it.warehouse ? ` · ${it.warehouse}` : ""}</div></td>
                       <td className="py-1.5 text-end">{it.qty} {it.unit}</td>
                       <td className="py-1.5 text-end">{fmt(it.grossKg)} / {fmt(it.netKg)}</td>
-                      <td className="py-1.5 text-end">{fmt(it.unitPrice)} / {fmt(it.freight)}</td>
+                      <td className="py-1.5 text-end">{fmt(it.unitPrice)} / {fmt(it.freight)}{(it.priceBasis || "unit") !== "unit" && <div className="text-[10px] text-slate-500"><bdi>{fmt(it.netKg)} kg ÷ {fmt(basisDivisor(it.priceBasis, it.divisor))} = {fmt(billedQty(it))}</bdi></div>}</td>
                       <td className="py-1.5 text-end">{fmt(lineSubtotal(it))}</td>
                       <td className="py-1.5 text-end">{it.taxPct ? `${it.taxPct}% · ${fmt(lineTax(it))}` : "—"}</td>
                       <td className="py-1.5 text-end font-black text-slate-900 dark:text-slate-100">{branchCurrency} {fmt(lineFinal(it))}</td>
