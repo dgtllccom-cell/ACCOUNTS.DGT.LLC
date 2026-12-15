@@ -366,6 +366,83 @@ export async function POST(request: NextRequest) {
 }
 
 /**
+ * DELETE ?id=<mailbox id> - Super Admin only. Soft delete: the row is hidden (deleted_at) and switched off,
+ * the old messages in the mail log stay for the audit trail.
+ */
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await getErpSessionForApi();
+    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session.isSuperAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const id = new URL(request.url).searchParams.get("id") || "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      return NextResponse.json({ error: "Valid mailbox id required" }, { status: 400 });
+    }
+
+    const admin = createSupabaseAdminClient() as any;
+    const { data: existing } = await admin.from("erp_email_accounts").select("id, email_address").eq("id", id).is("deleted_at", null).maybeSingle();
+    if (!existing) return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
+
+    const { error } = await admin
+      .from("erp_email_accounts")
+      .update({ deleted_at: new Date().toISOString(), is_active: false })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+
+    // Best-effort audit record (never blocks the delete)
+    try {
+      await admin.from("erp_email_account_audit").insert({
+        account_id: id,
+        action: "deleted",
+        action_by: session.userId,
+        notes: `Mailbox ${existing.email_address} deleted by Super Admin`,
+        old_values: { email_address: existing.email_address },
+        new_values: null
+      });
+    } catch {
+      /* audit table may restrict action values */
+    }
+
+    return NextResponse.json({ ok: true, data: { id, email_address: existing.email_address } });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+/**
+ * PATCH ?id=<mailbox id>&action=toggle_suspend  body { isActive: boolean } - Super Admin only.
+ */
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await getErpSessionForApi();
+    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session.isSuperAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const sp = new URL(request.url).searchParams;
+    const id = sp.get("id") || "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || sp.get("action") !== "toggle_suspend") {
+      return NextResponse.json({ error: "Valid mailbox id and action required" }, { status: 400 });
+    }
+    const { isActive } = await request.json();
+    const admin = createSupabaseAdminClient() as any;
+    const { error } = await admin
+      .from("erp_email_accounts")
+      .update({
+        is_active: Boolean(isActive),
+        suspended_at: isActive ? null : new Date().toISOString(),
+        suspended_reason: isActive ? null : "Suspended by Super Admin"
+      })
+      .eq("id", id)
+      .is("deleted_at", null);
+    if (error) throw new Error(error.message);
+    return NextResponse.json({ ok: true });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+/**
  * Test IMAP and SMTP connection with configurable servers
  * Titan: IMAP=993/SSL, SMTP=587/STARTTLS
  */
