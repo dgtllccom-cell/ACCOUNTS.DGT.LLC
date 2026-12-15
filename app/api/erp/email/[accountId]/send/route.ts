@@ -4,6 +4,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import nodemailer from "nodemailer";
 import { ImapFlow } from "imapflow";
 import { resolveMailboxAccount } from "@/lib/email/resolve-mailbox-account";
+import { logMailActivity } from "@/lib/email/log-mail-activity";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +104,23 @@ export async function POST(
     }
 
     await transporter.sendMail(mailOptions);
+
+    // Record who sent what and when, so the Super Admin can see every branch's outgoing mail.
+    await logMailActivity({
+      direction: "outgoing",
+      account,
+      senderUserId: session.userId,
+      senderName: session.fullName || account.displayName,
+      senderEmail: account.emailAddress,
+      to: validation.data.to,
+      cc: validation.data.cc || "",
+      bcc: validation.data.bcc || "",
+      subject: validation.data.subject,
+      body: emailBody,
+      externalMessageId: messageId,
+      actorUserId: session.userId,
+      actorName: session.fullName || session.email || null
+    });
 
     // ── Sent Sync: append to Sent folder via IMAP ──────────────
     if (account.imapPass) {

@@ -184,7 +184,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [goods, setGoods] = useState<StockLot[]>([]);
-  const [taxes, setTaxes] = useState<Array<{ id: string; name: string; pct: number }>>([]);
+  const [taxes, setTaxes] = useState<Array<{ id: string; name: string; pct: number; country: string }>>([]);
 
   const [step, setStep] = useState(1);
 
@@ -298,7 +298,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       try {
         const res = await apiGet<any>("/api/erp/master-data/taxes?limit=200");
         const rows = (res?.taxes ?? res?.data?.taxes ?? res?.data ?? []) as any[];
-        if (active) setTaxes(rows.map((x) => ({ id: x.id, name: x.name || x.tax_name || "", pct: Number(x.rate ?? x.percentage ?? x.pct ?? 0) || 0 })));
+        if (active) setTaxes(rows.map((x) => ({ id: x.id, name: x.taxName || x.name || x.tax_name || "", pct: Number(x.taxPct ?? x.rate ?? x.percentage ?? x.pct ?? 0) || 0, country: x.countryName || "" })));
       } catch { /* ignore */ }
     })();
     return () => { active = false; };
@@ -970,8 +970,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
               {taxOn && (
                 <div className="grid grid-cols-2 gap-2">
                   <Field label={tt("ls.tax_type", "Tax type")}>
-                    <Select value={draft.taxName || ""} onChange={(v) => { const tx = taxes.find((x) => x.name === v); setDraft((d) => ({ ...d, taxName: v, taxPct: tx?.pct ?? d.taxPct ?? 0 })); }}
-                      options={taxes.map((x) => [x.name, `${x.name} (${x.pct}%)`] as [string, string])} />
+                    <Select value={taxes.find((x) => x.name === draft.taxName && x.pct === Number(draft.taxPct))?.id || ""} onChange={(v) => { const tx = taxes.find((x) => x.id === v); setDraft((d) => ({ ...d, taxName: tx?.name ?? v, taxPct: tx?.pct ?? d.taxPct ?? 0 })); }}
+                      options={taxes.map((x) => [x.id, `${x.name} (${x.pct}%)${x.country ? " · " + x.country : ""}`] as [string, string])} />
                   </Field>
                   <Field label={tt("ls.tax_pct", "Tax %")}><Input type="number" value={draft.taxPct ?? 0} onChange={(e) => setDraft((d) => ({ ...d, taxPct: Number(e.target.value) }))} className="h-9" /></Field>
                 </div>

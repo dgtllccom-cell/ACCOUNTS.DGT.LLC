@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { ImapFlow } from "imapflow";
 import { resolveMailboxAccount } from "@/lib/email/resolve-mailbox-account";
+import { logIncomingMail } from "@/lib/email/log-mail-activity";
 
 export const dynamic = "force-dynamic";
 
@@ -143,6 +144,22 @@ export async function GET(
     }
 
     await client.logout();
+
+    // Received box for the Super Admin: remember every inbox message we have seen (once).
+    if (folder === "inbox" && messages.length) {
+      await logIncomingMail(
+        account,
+        messages.map(m => ({
+          externalId: m.id,
+          from: m.from,
+          fromName: m.fromName,
+          to: m.to,
+          subject: m.subject,
+          body: m.preview,
+          date: m.date
+        }))
+      );
+    }
 
     return NextResponse.json({ messages });
   } catch (error) {
