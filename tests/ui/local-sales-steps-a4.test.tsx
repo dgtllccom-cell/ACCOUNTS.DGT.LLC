@@ -63,11 +63,13 @@ it("opens an existing Local Sale in its own form for editing — accounts, goods
     return base(url, init);
   }));
   render(<LocalSalesBookingView lang="en" orderId="o1" />);
-  expect(await screen.findByText("SO-00000002")).toBeTruthy();
+  expect((await screen.findByTestId("ls-bill-no")).textContent).toBe("SO-00000002");
   fireEvent.click(screen.getByRole("button", { name: /^4\s*Bill/ }));
   expect(screen.getByTestId("ls-a4-bill").textContent).toContain("Walnut Kernel");
   expect(screen.getByTestId("ls-a4-bill").textContent).toContain("bill text");
   fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
   await waitFor(() => expect(calls.some(([u, m]) => u.includes("/sales/orders/o1") && m === "PATCH")).toBe(true));
+  // after saving, the bill keeps its number (it never turns into a bare "Saved")
+  expect((await screen.findByTestId("ls-saved-msg")).textContent).toContain("SO-00000002");
   expect(calls.some(([u, m]) => u.endsWith("/api/erp/sales/orders") && m === "POST")).toBe(false);
 });
