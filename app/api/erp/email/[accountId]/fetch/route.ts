@@ -1,3 +1,4 @@
+import { canAccessScopedMailbox } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { ImapFlow } from "imapflow";
@@ -38,11 +39,7 @@ export async function GET(
     }
 
     // Check RBAC - user must have access to this mailbox
-    const canAccess =
-      session.isSuperAdmin ||
-      (account.countryId && session.countryIds?.includes(account.countryId)) ||
-      (account.countryBranchId && session.countryBranchIds?.includes(account.countryBranchId)) ||
-      (account.cityBranchId && session.cityBranchIds?.includes(account.cityBranchId));
+    const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
@@ -76,6 +73,10 @@ export async function GET(
     };
 
     const candidates = folderMap[folder] || ["INBOX"];
+    if (folder === "sent") {
+      const providerSent = await client.list().then((list) => list.find((mb) => mb.specialUse === "\\Sent")?.path).catch(() => undefined);
+      if (providerSent) candidates.unshift(providerSent);
+    }
 
     let opened = false;
     for (const candidate of candidates) {
@@ -88,7 +89,8 @@ export async function GET(
       }
     }
     if (!opened) {
-      await client.mailboxOpen("INBOX");
+      await client.logout();
+      return NextResponse.json({ messages: [] });
     }
 
     // Fetch recent messages

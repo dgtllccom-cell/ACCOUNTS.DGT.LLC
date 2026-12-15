@@ -1,3 +1,4 @@
+import { canAccessScopedMailbox, canViewMailboxDirectory, mailboxOrganization } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { getErpSessionForApi } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.log("[mailbox-api] Session found:", !!session, "SuperAdmin:", session.isSuperAdmin);
-    if (!session.isSuperAdmin) {
+    if (!canViewMailboxDirectory(session)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
         storage_quota_mb, storage_used_mb, plan_type,
         assigned_user_id, assigned_branch_id, suspended_at, suspended_reason,
         last_connection_test, last_connection_status, last_connection_error,
-        scope, country_id, country_branch_id, city_branch_id, imap_host,
+        scope, country_id, country_branch_id, city_branch_id, imap_host, imap_port, smtp_host, smtp_port,
         imap_password_encrypted, smtp_password_encrypted,
         created_at, updated_at
       `)
@@ -45,6 +46,7 @@ export async function GET(request: NextRequest) {
       admin.from("country_branches").select("id, name, country_id").is("deleted_at", null).order("name"),
       admin.from("city_branches").select("id, name, city_name, country_id, country_branch_id").is("deleted_at", null).order("name")
     ]);
+    const allowed = (mailboxes ?? []).filter((mb: any) => canAccessScopedMailbox(session, mailboxOrganization(mb)));
     const scopeOptions = {
       countries: countriesRes.data ?? [],
       countryBranches: branchesRes.data ?? [],
@@ -52,14 +54,14 @@ export async function GET(request: NextRequest) {
     };
 
     // Mail volume per mailbox (from the mail activity log)
-    const { data: activityRows } = await admin
+    const { data: activityRows } = allowed.length ? await admin
       .from("erp_email_messages")
       .select("email_account_id, direction, created_at")
       .in("direction", ["outgoing", "incoming"])
       .is("deleted_at", null)
-      .not("email_account_id", "is", null)
+      .in("email_account_id", allowed.map((mb: { id: string }) => mb.id))
       .order("created_at", { ascending: false })
-      .limit(20000);
+      .limit(20000) : { data: [] };
     const volume = new Map<string, { sent: number; received: number; lastSent: string | null; lastReceived: string | null }>();
     for (const row of activityRows ?? []) {
       const v = volume.get(row.email_account_id) ?? { sent: 0, received: 0, lastSent: null, lastReceived: null };
@@ -75,10 +77,11 @@ export async function GET(request: NextRequest) {
     const nameOf = (list: any[], id: string | null) => (id ? list.find((x: any) => x.id === id)?.name ?? null : null);
 
     // SECURITY: never send encrypted passwords to the browser, only whether one is saved
-    const safe = mailboxes.map((mb: any) => {
+    const safe = allowed.map((mb: any) => {
       const hasPassword = Boolean(mb.imap_password_encrypted && mb.smtp_password_encrypted);
       delete mb.imap_password_encrypted;
       delete mb.smtp_password_encrypted;
+      if (!session.isSuperAdmin) delete mb.last_connection_error;
       const v = volume.get(mb.id);
       return {
         ...mb,
@@ -93,7 +96,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    return NextResponse.json({ data: { mailboxes: safe, scopeOptions }, ok: true });
+    return NextResponse.json({ data: { mailboxes: safe, scopeOptions: session.isSuperAdmin ? scopeOptions : undefined }, ok: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
