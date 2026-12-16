@@ -35,7 +35,7 @@ export async function GET(
 
     const account = await resolveMailboxAccount(accountId);
     if (!account) {
-      const reason = await mailboxUnavailableReason(accountId);
+      const reason = await mailboxUnavailableReason(accountId, session);
       return reason === "no_password"
         ? NextResponse.json({ error: MAILBOX_NO_PASSWORD_MESSAGE, code: "no_password" }, { status: 400 })
         : NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
@@ -45,7 +45,7 @@ export async function GET(
     const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      return NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
     // Connect to IMAP (Titan: 993/SSL)
@@ -75,7 +75,11 @@ export async function GET(
       starred:  ["INBOX"]
     };
 
-    const candidates = folderMap[folder] || ["INBOX"];
+    if (!folderMap[folder]) {
+      await client.logout();
+      return NextResponse.json({ error: "Unknown folder" }, { status: 400 });
+    }
+    const candidates = [...folderMap[folder]];
     if (folder === "sent") {
       const providerSent = await client.list().then((list) => list.find((mb) => mb.specialUse === "\\Sent")?.path).catch(() => undefined);
       if (providerSent) candidates.unshift(providerSent);

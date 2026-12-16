@@ -50,7 +50,7 @@ export async function POST(
     const account = await resolveMailboxAccount(accountId);
 
     if (!account) {
-      const reason = await mailboxUnavailableReason(accountId);
+      const reason = await mailboxUnavailableReason(accountId, session);
       return reason === "no_password"
         ? NextResponse.json({ error: MAILBOX_NO_PASSWORD_MESSAGE, code: "no_password" }, { status: 400 })
         : NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
@@ -59,7 +59,7 @@ export async function POST(
     const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      return NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
     if (!account.smtpPass) {
@@ -88,7 +88,7 @@ export async function POST(
     const emailBody = validation.data.body || validation.data.text || "";
 
     const mailOptions: nodemailer.SendMailOptions = {
-      from: `${account.displayName} <${account.emailAddress}>`,
+      from: { name: account.displayName, address: account.emailAddress },
       to: validation.data.to,
       cc: validation.data.cc || undefined,
       bcc: validation.data.bcc || undefined,

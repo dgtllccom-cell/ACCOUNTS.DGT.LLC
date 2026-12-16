@@ -129,7 +129,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
     setEditingId(mailbox.id);
     setFormErrors({});
     const hosts = [mailbox.imap_host, mailbox.smtp_host].filter(Boolean).join(" ");
-    const provider = /gmail|google/i.test(hosts) ? 'gmail' : hosts && !/titan\.email/i.test(hosts) ? 'custom' : 'titan';
+    const provider = /gmail|google/i.test(hosts) || /@(gmail|googlemail)\.com$/i.test(mailbox.email_address) ? 'gmail' : hosts && !/titan\.email/i.test(hosts) ? 'custom' : 'titan';
     setShowAdvanced(provider === 'custom');
     setFormData({
       emailAddress: mailbox.email_address,
