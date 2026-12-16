@@ -123,8 +123,8 @@ export function PdfTool({ renderer = drawPages, onSave = download }: { renderer?
                 <button type="button" className={s.b} onClick={() => setStamp(null)}><Trash2 aria-hidden="true" />{w("remove")}</button></>}
             </div>
             <div className={s.seg}>
-              <button type="button" className={`${s.b} ${s.main}`} disabled={busy} onClick={() => save(items, "DGT-document.pdf")}><Download aria-hidden="true" />{busy ? w("working") : `${w("save_all")} (${items.length})`}</button>
-              <button type="button" className={s.b} disabled={busy || !picked.length} onClick={() => save(picked, "DGT-pages.pdf")}><Download aria-hidden="true" />{w("save_selected")} ({picked.length})</button>
+              <button type="button" className={`${s.b} ${s.main}`} disabled={busy} onClick={() => save(items, "document.pdf")}><Download aria-hidden="true" />{busy ? w("working") : `${w("save_all")} (${items.length})`}</button>
+              <button type="button" className={s.b} disabled={busy || !picked.length} onClick={() => save(picked, "pages.pdf")}><Download aria-hidden="true" />{w("save_selected")} ({picked.length})</button>
             </div>
           </div>
           <ol className={s.pages}>

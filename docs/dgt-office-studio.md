@@ -10,6 +10,12 @@ Inside the ERP: `/dashboard/office-studio`. Menu: DGT Office Studio. Access: `do
 
 No database table, migration or API route is added. Nothing is written to accounts, stock, payments or email.
 
+## Whose name is printed
+
+No company name is built into the program. Order: what the user typed under My company (kept on the device), then the login's own branch from the ERP branding records, then nothing. An ERP record passed as `document` always prints its own company.
+
+Words: `ostudio.*` (screens) and `printdoc.*` (paper) in `lib/i18n/ui.ts`.
+
 ## Print an ERP record with a template
 
 ```tsx
@@ -23,7 +29,7 @@ No database table, migration or API route is added. Nothing is written to accoun
 
 Pass text that the ERP has already formatted. The print code never calculates or rounds.
 
-- Add a document: one line in `lib/print-templates/documents.ts`. Add a design: one entry in `designs.ts`. Add a paper: one entry in `paper.ts`.
+- Add a document: one line in `lib/print-templates/documents.ts` and `printdoc.t_<id>` in the dictionary. Add a design: one entry in `designs.ts` and `printdoc.d_<id>`. Add a paper: one entry in `paper.ts`.
 - Sample content always prints with a SAMPLE mark.
 - "Keep these settings" is stored on the device, not in the database.
 

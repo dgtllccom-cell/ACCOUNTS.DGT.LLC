@@ -1,107 +1,26 @@
 /**
  * Words printed on documents, in the language chosen for the print (which can differ from the screen language).
- * Every line: English | Urdu | Arabic | Persian | Pashto.
+ * The words themselves are in the central dictionary, lib/i18n/ui.ts, under printdoc.*
+ * (w_ = a label, t_ = a document title, c_ = a group of documents, d_ = a design, s_ = sample content).
  */
+import { t } from "@/lib/i18n/ui";
 import type { PrintLang } from "@/lib/print-templates/types";
 
 export const PRINT_LANGS: readonly PrintLang[] = ["en", "ur", "ar", "fa", "ps"];
-export type Words5 = readonly [string, string, string, string, string];
 
-export const pick5 = (words: Words5, lang: PrintLang): string => words[Math.max(0, PRINT_LANGS.indexOf(lang))];
+export const PRINT_WORD_KEYS = [
+  "number", "date", "due_date", "valid_until", "from", "to", "customer", "supplier", "shipper", "consignee", "notify", "received_from", "paid_to",
+  "employee", "first_party", "second_party", "name", "address", "phone", "tax_no", "reference", "sn", "code", "description", "goods", "hs_code",
+  "lot", "unit", "qty", "price", "amount", "cartons", "net_weight", "gross_weight", "volume", "ordered", "received", "difference", "debit", "credit",
+  "balance", "opening", "closing", "stock_in", "stock_out", "account", "subtotal", "discount", "tax", "total", "paid", "in_words", "terms", "bank",
+  "bank_name", "account_title", "payment_method", "purpose", "vessel", "container", "seal", "truck", "driver", "port_loading", "port_discharge",
+  "origin", "destination", "incoterm", "designation", "department", "id_number", "nationality", "joining_date", "period", "status", "remarks",
+  "earnings", "deductions", "basic_salary", "allowance", "net_pay", "check_in", "check_out", "prepared_by", "checked_by", "approved_by",
+  "received_by", "authorised", "witness", "page_of", "subject",
+] as const;
 
-export const PRINT_WORDS = {
-  number: ["No.", "نمبر", "الرقم", "شماره", "شمېره"],
-  date: ["Date", "تاریخ", "التاريخ", "تاریخ", "نېټه"],
-  due_date: ["Due date", "آخری تاریخ", "تاريخ الاستحقاق", "سررسید", "وروستۍ نېټه"],
-  valid_until: ["Valid until", "تاریخِ اختتام", "صالح حتى", "معتبر تا", "د اعتبار نېټه"],
-  from: ["From", "منجانب", "من", "از", "له"],
-  to: ["To", "بنام", "إلى", "به", "ته"],
-  customer: ["Customer", "گاہک", "العميل", "مشتری", "پېرودونکی"],
-  supplier: ["Supplier", "سپلائر", "المورد", "تأمین‌کننده", "عرضه کوونکی"],
-  shipper: ["Shipper", "بھیجنے والا", "الشاحن", "فرستنده", "لېږونکی"],
-  consignee: ["Consignee", "وصول کنندہ", "المرسل إليه", "گیرنده", "ترلاسه کوونکی"],
-  notify: ["Notify party", "اطلاع پانے والا", "جهة الإخطار", "طرف اطلاع", "د خبرتیا لوری"],
-  received_from: ["Received from", "وصول از", "استلمنا من", "دریافت از", "ترلاسه شوي له"],
-  paid_to: ["Paid to", "ادا بنام", "دفعنا إلى", "پرداخت به", "ورکړل شوي"],
-  employee: ["Employee", "ملازم", "الموظف", "کارمند", "کارکوونکی"],
-  first_party: ["First party", "فریق اول", "الطرف الأول", "طرف اول", "لومړی لوری"],
-  second_party: ["Second party", "فریق دوم", "الطرف الثاني", "طرف دوم", "دویم لوری"],
-  name: ["Name", "نام", "الاسم", "نام", "نوم"],
-  address: ["Address", "پتہ", "العنوان", "نشانی", "پته"],
-  phone: ["Phone", "فون", "الهاتف", "تلفن", "ټیلیفون"],
-  tax_no: ["Tax No.", "ٹیکس نمبر", "الرقم الضريبي", "شماره مالیاتی", "د مالیې شمېره"],
-  reference: ["Reference", "حوالہ", "المرجع", "مرجع", "حواله"],
-  sn: ["S.No.", "نمبر شمار", "م", "ردیف", "ګڼه"],
-  code: ["Code", "کوڈ", "الرمز", "کد", "کوډ"],
-  description: ["Description", "تفصیل", "الوصف", "شرح", "تفصیل"],
-  goods: ["Goods", "مال", "البضاعة", "کالا", "مالونه"],
-  hs_code: ["HS code", "ایچ ایس کوڈ", "رمز النظام المنسق", "کد تعرفه", "د HS کوډ"],
-  lot: ["Lot No.", "لاٹ نمبر", "رقم الدفعة", "شماره محموله", "د لاټ شمېره"],
-  unit: ["Unit", "اکائی", "الوحدة", "واحد", "واحد"],
-  qty: ["Quantity", "مقدار", "الكمية", "مقدار", "مقدار"],
-  price: ["Rate", "ریٹ", "السعر", "نرخ", "نرخ"],
-  amount: ["Amount", "رقم", "المبلغ", "مبلغ", "اندازه"],
-  cartons: ["Cartons", "کارٹن", "الكراتين", "کارتن", "کارتنونه"],
-  net_weight: ["Net weight", "خالص وزن", "الوزن الصافي", "وزن خالص", "خالص وزن"],
-  gross_weight: ["Gross weight", "کل وزن", "الوزن الإجمالي", "وزن ناخالص", "ټول وزن"],
-  volume: ["Volume", "حجم", "الحجم", "حجم", "حجم"],
-  ordered: ["Ordered", "آرڈر", "المطلوب", "سفارش", "فرمایش شوی"],
-  received: ["Received", "وصول", "المستلم", "دریافت", "ترلاسه شوی"],
-  difference: ["Difference", "فرق", "الفرق", "تفاوت", "توپیر"],
-  debit: ["Debit", "بنام", "مدين", "بدهکار", "ډېبېټ"],
-  credit: ["Credit", "جمع", "دائن", "بستانکار", "کرېډېټ"],
-  balance: ["Balance", "بقایا", "الرصيد", "مانده", "پاتې"],
-  opening: ["Opening", "ابتدائی", "الافتتاحي", "اول دوره", "لومړنی"],
-  closing: ["Closing", "اختتامی", "الختامي", "پایان دوره", "وروستی"],
-  stock_in: ["In", "آمد", "وارد", "ورود", "راغلی"],
-  stock_out: ["Out", "روانگی", "صادر", "خروج", "وتلی"],
-  account: ["Account", "کھاتہ", "الحساب", "حساب", "حساب"],
-  subtotal: ["Subtotal", "ذیلی مجموعہ", "المجموع الفرعي", "جمع جزء", "فرعي مجموعه"],
-  discount: ["Discount", "رعایت", "الخصم", "تخفیف", "تخفیف"],
-  tax: ["Tax", "ٹیکس", "الضريبة", "مالیات", "مالیه"],
-  total: ["Total", "کل", "الإجمالي", "جمع کل", "ټول"],
-  paid: ["Paid", "ادا شدہ", "المدفوع", "پرداخت‌شده", "ورکړل شوي"],
-  in_words: ["Amount in words", "رقم الفاظ میں", "المبلغ كتابة", "مبلغ به حروف", "اندازه په ټکو"],
-  terms: ["Terms and conditions", "شرائط و ضوابط", "الشروط والأحكام", "شرایط و ضوابط", "شرطونه"],
-  bank: ["Bank details", "بینک تفصیل", "تفاصيل البنك", "مشخصات بانکی", "د بانک معلومات"],
-  bank_name: ["Bank", "بینک", "البنك", "بانک", "بانک"],
-  account_title: ["Account title", "کھاتے کا نام", "اسم الحساب", "نام حساب", "د حساب نوم"],
-  payment_method: ["Payment method", "ادائیگی کا طریقہ", "طريقة الدفع", "روش پرداخت", "د تادیې طریقه"],
-  purpose: ["Purpose", "مقصد", "الغرض", "بابت", "موخه"],
-  vessel: ["Vessel and voyage", "جہاز اور سفر", "السفينة والرحلة", "کشتی و سفر", "بېړۍ او سفر"],
-  container: ["Container No.", "کنٹینر نمبر", "رقم الحاوية", "شماره کانتینر", "د کانټینر شمېره"],
-  seal: ["Seal No.", "سیل نمبر", "رقم الختم", "شماره پلمب", "د مهر شمېره"],
-  truck: ["Truck No.", "ٹرک نمبر", "رقم الشاحنة", "شماره کامیون", "د لارۍ شمېره"],
-  driver: ["Driver", "ڈرائیور", "السائق", "راننده", "چلوونکی"],
-  port_loading: ["Port of loading", "لوڈنگ کی بندرگاہ", "ميناء التحميل", "بندر بارگیری", "د بارولو بندر"],
-  port_discharge: ["Port of discharge", "اترائی کی بندرگاہ", "ميناء التفريغ", "بندر تخلیه", "د تشولو بندر"],
-  origin: ["Country of origin", "ملکِ پیداوار", "بلد المنشأ", "کشور مبدأ", "د اصل هېواد"],
-  destination: ["Destination", "منزل", "الوجهة", "مقصد", "منزل"],
-  incoterm: ["Delivery terms", "ترسیل کی شرائط", "شروط التسليم", "شرایط تحویل", "د سپارلو شرطونه"],
-  designation: ["Designation", "عہدہ", "المسمى الوظيفي", "سمت", "دنده"],
-  department: ["Department", "شعبہ", "القسم", "بخش", "څانګه"],
-  id_number: ["ID number", "شناختی نمبر", "رقم الهوية", "شماره شناسایی", "د پېژند شمېره"],
-  nationality: ["Nationality", "قومیت", "الجنسية", "ملیت", "تابعیت"],
-  joining_date: ["Joining date", "شمولیت کی تاریخ", "تاريخ الالتحاق", "تاریخ شروع", "د پیل نېټه"],
-  period: ["Period", "مدت", "الفترة", "دوره", "موده"],
-  status: ["Status", "حالت", "الحالة", "وضعیت", "حالت"],
-  remarks: ["Remarks", "کیفیت", "ملاحظات", "ملاحظات", "یادښت"],
-  earnings: ["Earnings", "آمدنی", "المستحقات", "مزایا", "عاید"],
-  deductions: ["Deductions", "کٹوتی", "الخصومات", "کسورات", "کمښت"],
-  basic_salary: ["Basic salary", "بنیادی تنخواہ", "الراتب الأساسي", "حقوق پایه", "بنسټیز معاش"],
-  allowance: ["Allowance", "الاؤنس", "البدل", "کمک‌هزینه", "امتیاز"],
-  net_pay: ["Net pay", "خالص تنخواہ", "صافي الراتب", "خالص پرداختی", "خالص معاش"],
-  check_in: ["In time", "آمد کا وقت", "وقت الحضور", "ساعت ورود", "د راتګ وخت"],
-  check_out: ["Out time", "جانے کا وقت", "وقت الانصراف", "ساعت خروج", "د تګ وخت"],
-  prepared_by: ["Prepared by", "تیار کنندہ", "أعدّه", "تهیه‌کننده", "چمتو کوونکی"],
-  checked_by: ["Checked by", "جانچ کنندہ", "دققه", "بررسی‌کننده", "کتونکی"],
-  approved_by: ["Approved by", "منظور کنندہ", "اعتمده", "تأییدکننده", "منظوروونکی"],
-  received_by: ["Received by", "وصول کنندہ", "استلمه", "دریافت‌کننده", "ترلاسه کوونکی"],
-  authorised: ["Authorised signature", "مجاز دستخط", "التوقيع المعتمد", "امضای مجاز", "واکمن لاسلیک"],
-  witness: ["Witness", "گواہ", "الشاهد", "شاهد", "شاهد"],
-  page_of: ["Page {n} of {m}", "صفحہ {n} از {m}", "صفحة {n} من {m}", "صفحه {n} از {m}", "{n} مخ له {m} څخه"],
-  subject: ["Subject", "موضوع", "الموضوع", "موضوع", "موضوع"],
-} as const satisfies Record<string, Words5>;
+export type PrintWordKey = (typeof PRINT_WORD_KEYS)[number];
+export const printWord = (key: PrintWordKey, lang: PrintLang): string => t(lang, `printdoc.w_${key}`);
 
-export type PrintWordKey = keyof typeof PRINT_WORDS;
-export const printWord = (key: PrintWordKey, lang: PrintLang): string => pick5(PRINT_WORDS[key], lang);
+/** Ids are written with hyphens in code and underscores in the dictionary. */
+export const printName = (group: "t" | "c" | "d" | "s", id: string, lang: PrintLang): string => t(lang, `printdoc.${group}_${id.replace(/-/g, "_")}`);

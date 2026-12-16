@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { PRINT_DOCUMENTS } from "@/lib/print-templates/documents";
+import { PRINT_CATEGORIES, PRINT_DOCUMENTS } from "@/lib/print-templates/documents";
 import { PRINT_DESIGNS, textOn } from "@/lib/print-templates/designs";
 import { PAPERS, labelGrid, sheetSize } from "@/lib/print-templates/paper";
 import { defaultOptions, renderLabelDocuments, renderPrintDocument, safeImageUrl, safeSvg } from "@/lib/print-templates/render";
 import { paginateSheets } from "@/lib/print-templates/paginate";
 import { blankDocument, sampleDocument } from "@/lib/print-templates/samples";
-import { PRINT_LANGS, PRINT_WORDS } from "@/lib/i18n/print-documents";
-import { STUDIO_WORDS } from "@/lib/i18n/office-studio";
+import { PRINT_LANGS, PRINT_WORD_KEYS, printName, printWord } from "@/lib/i18n/print-documents";
+import { STUDIO_KEYS, studioWord } from "@/lib/i18n/office-studio";
 
 const company = { name: "Test Company", address: "Dubai", logoUrl: "/logo.png" };
 
@@ -38,10 +38,23 @@ describe("every document, design and language", () => {
     }
   });
   it("has all five languages for every word", () => {
-    for (const words of [...Object.values(PRINT_WORDS), ...Object.values(STUDIO_WORDS), ...PRINT_DOCUMENTS.map((d) => d.title), ...PRINT_DESIGNS.map((d) => d.name)]) {
-      expect(words).toHaveLength(5);
-      for (const word of words) expect(word.trim()).not.toBe("");
+    for (const lang of PRINT_LANGS) {
+      const words = [
+        ...PRINT_WORD_KEYS.map((k) => printWord(k, lang)), ...STUDIO_KEYS.map((k) => studioWord(k, lang)), ...PRINT_CATEGORIES.map((c) => printName("c", c, lang)),
+        ...PRINT_DOCUMENTS.map((d) => printName("t", d.id, lang)), ...PRINT_DESIGNS.map((d) => printName("d", d.id, lang)), ...["goods", "person", "place", "any", "text1", "text2"].map((k) => printName("s", k, lang)),
+      ];
+      // a missing dictionary entry comes back as its key
+      for (const word of words) { expect(word.trim()).not.toBe(""); expect(word).not.toMatch(/^(printdoc|ostudio)\./); }
     }
+  });
+  it("never prints a company nobody entered", () => {
+    for (const d of PRINT_DOCUMENTS) {
+      const own = renderPrintDocument(blankDocument(d.id, "en", { name: "" }), defaultOptions(d.id));
+      const sample = renderPrintDocument(sampleDocument(d.id, "en", { name: "" }), defaultOptions(d.id));
+      expect(own + sample).not.toMatch(/damaan|dgt/i);
+      expect(own).not.toContain("Your company name");
+    }
+    expect(renderPrintDocument(sampleDocument("tax-invoice", "en", { name: "" }), defaultOptions("tax-invoice"))).toContain("Your company name");
   });
   it("sets the page size the printer receives", () => {
     const doc = sampleDocument("tax-invoice", "en", company);
