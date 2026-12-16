@@ -7367,6 +7367,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           isOpen={Boolean(viewingRow)}
           onClose={() => setViewingRow(null)}
           order={viewingRow}
+          purchaseBooking={!isLocalRow(viewingRow as any)}
           payments={viewingRowPayments}
           lang={currentLanguage}
           onOpenPaymentEntry={(ord) => {
