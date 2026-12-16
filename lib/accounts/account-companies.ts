@@ -1,7 +1,8 @@
 /**
  * Account → linked companies. ONE place for "which companies belong to this account", used by Sales Loading (bill
  * parties) and Purchase Loading (DR / CR company, Notify Party, Importer, Exporter). A company belongs to an account
- * through public.account_companies or as the account's own company (enterprise_accounts.company_id). Read only.
+ * through public.account_companies, as the account's own company (enterprise_accounts.company_id), or as one of the companies linked on
+ * Account Setup (enterprise_accounts.linked_companies, which is where that screen saves them). Read only.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,7 +25,7 @@ export async function accountByNumber(sql: Sql, no: string): Promise<LinkedAccou
   return a ? { id: a.id, no, name: a.name, branch: a.branch, companyId: a.company_id } : null;
 }
 
-/** Companies linked to each account id (account_companies + the account's own company), de-duplicated. */
+/** Companies linked to each account id (account_companies + own company + Account Setup links), de-duplicated. */
 export async function accountCompanies(sql: Sql, accountIds: string[]): Promise<Record<string, CompanyLite[]>> {
   if (!accountIds.length) return {};
   const rows = await sql`
@@ -34,6 +35,13 @@ export async function accountCompanies(sql: Sql, accountIds: string[]): Promise<
       select ac.account_id, ac.company_id, ac.created_at from public.account_companies ac where ac.account_id = any(${accountIds}::uuid[])
       union
       select ea.id, ea.company_id, ea.created_at from public.enterprise_accounts ea where ea.id = any(${accountIds}::uuid[]) and ea.company_id is not null
+      union
+      select k.id, k.company_id::uuid, k.created_at from (
+        select ea.id, ea.created_at, coalesce(nullif(l.item->>'id', ''), l.item->>'companyId') as company_id
+        from public.enterprise_accounts ea
+        cross join lateral jsonb_array_elements(case when jsonb_typeof(ea.linked_companies) = 'array' then ea.linked_companies else '[]'::jsonb end) as l(item)
+        where ea.id = any(${accountIds}::uuid[])
+      ) k where k.company_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     ) x join public.companies c on c.id = x.company_id and c.deleted_at is null
     order by x.created_at nulls last, name`;
   const out: Record<string, CompanyLite[]> = {};

@@ -9,7 +9,7 @@
  * template chosen in Invoice Templates (default or per scope) and Print / PDF work as for every invoice.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText } from "lucide-react";
 import { InvoiceDocumentView, type InvoiceSource } from "@/components/invoices/invoice-document-view";
@@ -17,7 +17,7 @@ import { apiGet } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
-import { LOADING_DOCUMENTS, type LoadingDocOverride, type LoadingDocType } from "@/lib/reports/trade-documents/loading-documents";
+import { LOADING_DOCUMENTS, type LoadingDocOverride, type LoadingDocParties, type LoadingDocType } from "@/lib/reports/trade-documents/loading-documents";
 
 export type LoadingDocRequest = {
   source: InvoiceSource;
@@ -122,6 +122,24 @@ export function LoadingDocumentsDialog({ request, onClose }: { request: LoadingD
     return () => { alive = false; };
   }, [request]);
 
+  // address, phone and tax number of the chosen companies; without them the document still prints their names
+  const [parties, setParties] = useState<LoadingDocParties | null>(null);
+  const [partiesReady, setPartiesReady] = useState(false);
+  useEffect(() => {
+    const chosen = request?.loading?.parties ?? null;
+    setParties(chosen);
+    if (!chosen) { setPartiesReady(true); return; }
+    let alive = true;
+    setPartiesReady(false);
+    void Promise.all((Object.keys(chosen) as Array<keyof LoadingDocParties>).map(async (role) => {
+      const x = chosen[role]!;
+      const c = x.companyId ? await apiGet<any>(`/api/erp/companies/${x.companyId}/profile?lang=${lang}`).then((r) => r?.profile ?? r?.data?.profile ?? null).catch(() => null) : null;
+      return [role, c ? { ...x, name: c.legal_name || c.name || x.name, address: c.address ?? null, phone: c.phone ?? c.mobile ?? null, email: c.email ?? null, taxId: c.trn ?? c.tax_number ?? c.vat_number ?? null, country: c.country_name ?? null } : x] as const;
+    })).then((rows) => { if (alive) { setParties(Object.fromEntries(rows)); setPartiesReady(true); } });
+    return () => { alive = false; };
+  }, [request, lang]);
+  const loading = useMemo(() => (request?.loading ? { ...request.loading, parties } : null), [request, parties]);
+
   if (!request) return null;
   const entry = LOADING_DOCUMENTS.find((d) => d.docType === request.docType);
   const title = `${t(lang, (entry?.labelKey ?? "ldoc.menu") as never)} — ${request.billNo ?? ""}${request.loading?.loadingNo ? ` / ${request.loading.loadingNo}` : ""}`;
@@ -135,7 +153,7 @@ export function LoadingDocumentsDialog({ request, onClose }: { request: LoadingD
       </div>
     );
   }
-  if (!record) return null;
+  if (!record || !partiesReady) return null;
 
   const form = record.form_data?.form ?? record.form_data ?? {};
   const scope = {
@@ -155,7 +173,7 @@ export function LoadingDocumentsDialog({ request, onClose }: { request: LoadingD
       scope={scope}
       companyId={pick(form.purchaseCompanyId, form.salesCompanyId, form.companyId, record.company_id)}
       docType={request.docType}
-      loading={request.loading ?? null}
+      loading={loading}
     />
   );
 }

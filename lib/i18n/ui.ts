@@ -15114,6 +15114,9 @@ export type UiKey =
   | "btr.sign_prepared"
   | "btr.type"
   | "btr.you_opened"
+  | "plr.add_goods"
+  | "plr.goods_total"
+  | "plr.err_goods_first"
   | "sbr.edited_times"
   | "sbr.title_short"
   | "sbr.search"
@@ -43919,6 +43922,9 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "plr.add_goods": "Add more goods to this loading",
+  "plr.goods_total": "Total in this loading",
+  "plr.err_goods_first": "Select the goods and enter its quantity first.",
   "btr.account_number": "Account no.",
   "btr.action": "Action",
   "btr.address": "Address",
@@ -74450,6 +74456,9 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "plr.add_goods": "اس لوڈنگ میں اور مال ڈالیں",
+  "plr.goods_total": "اس لوڈنگ کا ٹوٹل",
+  "plr.err_goods_first": "پہلے مال چنیں اور اس کی تعداد لکھیں۔",
   "btr.account_number": "اکاؤنٹ نمبر",
   "btr.action": "کارروائی",
   "btr.address": "پتہ",
@@ -105207,6 +105216,9 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "plr.add_goods": "أضف بضاعة أخرى إلى هذا التحميل",
+  "plr.goods_total": "الإجمالي في هذا التحميل",
+  "plr.err_goods_first": "اختر البضاعة وأدخل كميتها أولاً.",
   "btr.account_number": "رقم الحساب",
   "btr.action": "إجراء",
   "btr.address": "العنوان",
@@ -135963,6 +135975,9 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "plr.add_goods": "افزودن کالای دیگر به این بارگیری",
+  "plr.goods_total": "جمع این بارگیری",
+  "plr.err_goods_first": "ابتدا کالا را انتخاب و تعداد آن را وارد کنید.",
   "btr.account_number": "شماره حساب",
   "btr.action": "اقدام",
   "btr.address": "نشانی",
@@ -166724,6 +166739,9 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "plr.add_goods": "په دې بارولو کې نور توکي اضافه کړئ",
+  "plr.goods_total": "د دې بارولو ټولټال",
+  "plr.err_goods_first": "لومړی توکی وټاکئ او شمېر یې ولیکئ.",
   "btr.account_number": "د حساب شمېره",
   "btr.action": "کړنه",
   "btr.address": "پته",
