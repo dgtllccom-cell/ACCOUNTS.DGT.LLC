@@ -4,9 +4,9 @@ import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { PRINT_DESIGNS, findDesign } from "@/lib/print-templates/designs";
 import { CUSTOM_PAPER } from "@/lib/print-templates/paper";
-import { ALL_FORMS, FORM_PAPERS, ORIGINAL_DESIGN } from "@/lib/print-templates/form-design";
+import { ALL_FORMS, FORM_PAPERS, MAX_ADDED_COLUMNS, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign } from "@/lib/print-templates/form-design";
 import type { PrintOrientation } from "@/lib/print-templates/types";
-import { printName } from "@/lib/i18n/print-documents";
+import { sameHeading, printName } from "@/lib/i18n/print-documents";
 import { useStudioWords } from "../use-studio";
 import type { useFormDesign } from "../use-form-design";
 import { DesignSketch } from "./design-sketch";
@@ -15,15 +15,61 @@ const field = "flex min-w-0 flex-col gap-1 text-sm font-semibold text-slate-200"
 const input = "min-h-11 w-full rounded border border-slate-600 bg-slate-800 px-2 text-base font-normal text-slate-100";
 const button = "inline-flex min-h-11 items-center justify-center rounded border border-slate-600 bg-slate-800 px-3 text-sm font-semibold text-slate-100 hover:border-blue-400 disabled:opacity-50 aria-pressed:border-blue-400 aria-pressed:bg-blue-600 aria-pressed:text-white";
 
-type Props = { form: ReturnType<typeof useFormDesign>; formKey: string; orientation: PrintOrientation; onOrientation: (o: PrintOrientation) => void; onClose: () => void; /** false: this document's pages are fixed by rule */ canDesign: boolean; children?: ReactNode };
+type Props = { form: ReturnType<typeof useFormDesign>; formKey: string; orientation: PrintOrientation; onOrientation: (o: PrintOrientation) => void; onClose: () => void; /** false: this document's pages are fixed by rule */ canDesign: boolean; /** table headings found in the document */ headings?: string[]; /** false: the document has no look of its own */ hasOriginal?: boolean; children?: ReactNode };
+
+/** The ten designs as small drawings, dark on the print preview and light on a normal screen. */
+export function DesignPicker({ form, hasOriginal = true, light = false }: { form: Pick<ReturnType<typeof useFormDesign>, "design" | "change">; hasOriginal?: boolean; light?: boolean }) {
+  const { lang, w } = useStudioWords();
+  const now = !hasOriginal && form.design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : form.design.design;
+  return (
+    <div role="group" aria-label={w("design")} className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
+      {[...(hasOriginal ? [null] : []), ...PRINT_DESIGNS].map((d) => (
+        <button key={d?.id ?? ORIGINAL_DESIGN} type="button" aria-pressed={now === (d?.id ?? ORIGINAL_DESIGN)} onClick={() => form.change({ design: d?.id ?? ORIGINAL_DESIGN, accent: undefined })}
+          className={`flex flex-col items-center gap-1 rounded border p-2 text-xs hover:border-blue-400 aria-pressed:border-blue-400 aria-pressed:ring-2 aria-pressed:ring-blue-500 [&_svg]:h-[60px] [&_svg]:w-[45px] [&_svg]:bg-white ${light ? "border-border bg-card text-foreground" : "border-slate-600 bg-slate-800 text-slate-100"}`}>
+          {d ? <DesignSketch design={d} /> : <svg viewBox="0 0 54 72" aria-hidden="true">{[10, 16, 28, 35, 42, 49, 56].map((y) => <rect key={y} x="9" y={y} width={y === 10 ? 20 : 36} height="1.4" fill="#9ca3af" />)}</svg>}
+          {d ? printName("d", d.id, lang) : w("original")}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Which table columns are printed, and empty columns of the user's own. */
+function ColumnChoice({ headings, design, onChange }: { headings: string[]; design: FormDesign; onChange: (patch: Partial<FormDesign>) => void }) {
+  const { w } = useStudioWords();
+  const [title, setTitle] = useState("");
+  const hidden = design.hideColumns ?? [], added = design.addColumns ?? [];
+  if (!headings.length) return null;
+  const isOff = (h: string) => hidden.some((x) => sameHeading(x, h));
+  const toggle = (h: string) => onChange({ hideColumns: isOff(h) ? hidden.filter((x) => !sameHeading(x, h)) : [...hidden, h] });
+  const add = () => { const t = title.trim(); if (t && !added.includes(t)) onChange({ addColumns: [...added, t] }); setTitle(""); };
+  return (
+    <fieldset className="flex flex-col gap-1 border-0 p-0">
+      <legend className="mb-1 text-sm font-semibold text-slate-200">{w("columns")}</legend>
+      {headings.map((h) => <label key={h} className="flex min-h-9 items-center gap-2 text-sm text-slate-100"><input type="checkbox" className="h-5 w-5 shrink-0 accent-blue-500" checked={!isOff(h)} onChange={() => toggle(h)} /><bdi>{h}</bdi></label>)}
+      {added.map((h) => (
+        <div key={h} className="flex min-h-11 items-center justify-between gap-2 rounded bg-slate-800 ps-3 text-sm text-slate-100"><bdi>{h}</bdi>
+          <button type="button" aria-label={`${w("col_remove")} ${h}`} onClick={() => onChange({ addColumns: added.filter((x) => x !== h) })} className="grid h-11 w-11 place-items-center text-slate-300 hover:text-white"><X className="h-4 w-4" aria-hidden="true" /></button>
+        </div>
+      ))}
+      {added.length < MAX_ADDED_COLUMNS && (
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <input className={input} aria-label={w("col_new")} placeholder={w("col_new")} maxLength={40} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <button type="submit" disabled={!title.trim()} className={`${button} shrink-0`}>{w("col_add")}</button>
+        </form>
+      )}
+      <p className="text-xs leading-relaxed text-slate-300">{w("col_note")}</p>
+    </fieldset>
+  );
+}
 
 /** Design, paper and direction of one ERP form, inside the print preview. */
-export function FormDesignPanel({ form, formKey, orientation, onOrientation, onClose, canDesign, children }: Props) {
-  const { lang, dir, w } = useStudioWords();
+export function FormDesignPanel({ form, formKey, orientation, onOrientation, onClose, canDesign, headings = [], hasOriginal = true, children }: Props) {
+  const { dir, w } = useStudioWords();
   const { design, change } = form;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const own = design.design !== ORIGINAL_DESIGN;
+  const own = !hasOriginal || design.design !== ORIGINAL_DESIGN;
   const run = async (work: () => void | Promise<void>, done: string, failed: string) => {
     setBusy(true); setMessage("");
     try { await work(); setMessage(done); } catch { setMessage(failed); } finally { setBusy(false); }
@@ -37,15 +83,7 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
       </div>
       {!canDesign ? <p className="text-sm text-slate-300">{w("fixed_form")}</p> : (
         <>
-          <div role="group" aria-label={w("design")} className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
-            {[null, ...PRINT_DESIGNS].map((d) => (
-              <button key={d?.id ?? ORIGINAL_DESIGN} type="button" aria-pressed={design.design === (d?.id ?? ORIGINAL_DESIGN)} onClick={() => change({ design: d?.id ?? ORIGINAL_DESIGN, accent: undefined })}
-                className="flex flex-col items-center gap-1 rounded border border-slate-600 bg-slate-800 p-2 text-xs text-slate-100 hover:border-blue-400 aria-pressed:border-blue-400 aria-pressed:ring-2 aria-pressed:ring-blue-500 [&_svg]:h-[60px] [&_svg]:w-[45px] [&_svg]:bg-white">
-                {d ? <DesignSketch design={d} /> : <svg viewBox="0 0 54 72" aria-hidden="true">{[10, 16, 28, 35, 42, 49, 56].map((y) => <rect key={y} x="9" y={y} width={y === 10 ? 20 : 36} height="1.4" fill="#9ca3af" />)}</svg>}
-                {d ? printName("d", d.id, lang) : w("original")}
-              </button>
-            ))}
-          </div>
+          <DesignPicker form={form} hasOriginal={hasOriginal} />
           <div role="group" aria-label={w("direction")} className="grid grid-cols-2 gap-2">
             {(["portrait", "landscape"] as const).map((o) => <button key={o} type="button" className={button} aria-pressed={orientation === o} onClick={() => onOrientation(o)}>{w(o)}</button>)}
           </div>
@@ -62,9 +100,10 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
               ))}
             </div>
           )}
-          {own && <label className={field}>{w("colour")}<input className={`${input} p-1`} type="color" value={design.accent ?? findDesign(design.design).accent} onChange={(e) => change({ accent: e.target.value })} /></label>}
+          {own && <label className={field}>{w("colour")}<input className={`${input} p-1`} type="color" value={design.accent ?? findDesign(design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : design.design).accent} onChange={(e) => change({ accent: e.target.value })} /></label>}
           <label className={field}><span>{w("text_size")}: <bdi>{design.textSize}%</bdi></span><input className="min-h-8 w-full" type="range" min={70} max={140} step={5} value={design.textSize} onChange={(e) => change({ textSize: Number(e.target.value) })} /></label>
           <label className={field}><span>{w("margin")}: <bdi>{design.marginMm}</bdi></span><input className="min-h-8 w-full" type="range" min={3} max={30} value={design.marginMm} onChange={(e) => change({ marginMm: Number(e.target.value) })} /></label>
+          <ColumnChoice headings={headings} design={design} onChange={change} />
           <label className={field}>{w("watermark")}<input className={input} maxLength={40} defaultValue={design.watermark ?? ""} onBlur={(e) => change({ watermark: e.target.value.trim() || undefined })} /></label>
         </>
       )}

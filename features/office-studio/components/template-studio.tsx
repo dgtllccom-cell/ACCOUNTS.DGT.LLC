@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Printer, Save, Trash2 } from "lucide-react";
-import { PRINT_CATEGORIES, PRINT_DOCUMENTS, documentTitle, findDocumentKind } from "@/lib/print-templates/documents";
+import { PRINT_CATEGORIES, PRINT_DOCUMENTS, columnsFor, documentTitle, findDocumentKind } from "@/lib/print-templates/documents";
 import { PRINT_DESIGNS } from "@/lib/print-templates/designs";
 import { CUSTOM_PAPER, PAPERS, sheetSize } from "@/lib/print-templates/paper";
-import { defaultOptions, renderPrintDocument } from "@/lib/print-templates/render";
+import { chosenColumns, defaultOptions, renderPrintDocument } from "@/lib/print-templates/render";
 import { blankDocument, sampleDocument } from "@/lib/print-templates/samples";
 import type { PaginateReport } from "@/lib/print-templates/paginate";
 import type { PrintDocument, PrintLang, PrintOptions } from "@/lib/print-templates/types";
@@ -23,6 +23,8 @@ const LANG_NAMES: Record<PrintLang, string> = { en: "English", ur: "اردو", a
 const SHOW: ReadonlyArray<[keyof PrintOptions, StudioWordKey]> = [["showHeader", "s_header"], ["showLogo", "s_logo"], ["showStamp", "s_stamp"], ["showQr", "s_qr"], ["showSignatures", "s_sign"], ["showPageNumbers", "s_pages"], ["showCutMarks", "s_cut"]];
 const storeKey = (kind: string) => `erp-print-template:${kind}`;
 
+const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length <= 40).slice(0, 30) : undefined);
+
 function savedOptions(kind: string, lang: PrintLang): PrintOptions {
   const base = defaultOptions(kind, lang);
   try {
@@ -31,7 +33,7 @@ function savedOptions(kind: string, lang: PrintLang): PrintOptions {
     if (!saved || typeof saved !== "object") return base;
     // only keys we know, only with the type they should have
     const entries = Object.entries(base).map(([key, value]) => { const v = (saved as Record<string, unknown>)[key]; return [key, typeof v === typeof value ? v : value]; });
-    return { ...(Object.fromEntries(entries) as unknown as PrintOptions), customWidthMm: Number(saved.customWidthMm) || undefined, customHeightMm: Number(saved.customHeightMm) || undefined, lang };
+    return { ...(Object.fromEntries(entries) as unknown as PrintOptions), customWidthMm: Number(saved.customWidthMm) || undefined, customHeightMm: Number(saved.customHeightMm) || undefined, hideColumns: texts(saved.hideColumns), addColumns: texts(saved.addColumns), lang };
   } catch { return base; }
 }
 
@@ -66,6 +68,10 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
   // sample figures can never leave the printer looking like a real document
   const html = useMemo(() => renderPrintDocument(shown, own ? options : { ...options, watermark: studioWord("sample", options.lang) }), [shown, own, options]);
   const size = sheetSize(options);
+  const base = shown.columns ?? columnsFor(kind, options.lang);
+  const [newColumn, setNewColumn] = useState("");
+  const addColumn = () => { const t = newColumn.trim(); if (t && !options.addColumns?.includes(t)) set({ addColumns: [...(options.addColumns ?? []), t] }); setNewColumn(""); };
+  const written = chosenColumns(own?.columns ?? [], { addColumns: options.addColumns });
   const many = kind.family === "label" || kind.family === "card";
 
   const save = () => {
@@ -137,6 +143,15 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
               <fieldset className={s.f} style={{ border: 0, margin: 0, padding: 0 }}><legend>{w("show")}</legend>
                 <div className={s.checks}>{SHOW.filter(([key]) => key !== "showCutMarks" || many).map(([key, word]) => <label key={key} className={s.ck} style={{ fontWeight: 400 }}><input type="checkbox" checked={!!options[key]} onChange={(e) => set({ [key]: e.target.checked })} />{w(word)}</label>)}</div>
               </fieldset>
+              {base.length > 0 && (
+                <fieldset className={s.f} style={{ border: 0, margin: 0, padding: 0 }}><legend>{w("columns")}</legend>
+                  <div className={s.checks}>
+                    {base.map((c) => <label key={c.key} className={s.ck} style={{ fontWeight: 400 }}><input type="checkbox" checked={!options.hideColumns?.includes(c.key)} onChange={(e) => set({ hideColumns: e.target.checked ? options.hideColumns?.filter((k) => k !== c.key) : [...(options.hideColumns ?? []), c.key] })} />{c.label}</label>)}
+                  </div>
+                  {options.addColumns?.map((c) => <div key={c} className={s.pt}><bdi>{c}</bdi><button type="button" className={s.ib} aria-label={`${w("col_remove")} ${c}`} onClick={() => set({ addColumns: options.addColumns?.filter((x) => x !== c) })}><Trash2 aria-hidden="true" /></button></div>)}
+                  {(options.addColumns?.length ?? 0) < 4 && <form className={s.seg} onSubmit={(e) => { e.preventDefault(); addColumn(); }}><input style={{ flex: 1 }} maxLength={40} aria-label={w("col_new")} placeholder={w("col_new")} value={newColumn} onChange={(e) => setNewColumn(e.target.value)} /><button type="submit" className={s.b} disabled={!newColumn.trim()}><Plus aria-hidden="true" />{w("col_add")}</button></form>}
+                </fieldset>
+              )}
               {own && <label className={s.f}>{w("watermark")}<input value={options.watermark ?? ""} maxLength={40} onChange={(e) => set({ watermark: e.target.value })} /></label>}
             </>
           ) : !own ? (
@@ -157,8 +172,8 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
               {own.amount !== null && own.amount !== undefined && <><label className={s.f}>{w("amount")}<input value={own.amount} onChange={(e) => edit({ amount: e.target.value })} /></label><label className={s.f}>{w("amount_words")}<input value={own.amountWords ?? ""} onChange={(e) => edit({ amountWords: e.target.value })} /></label></>}
               {!!own.columns?.length && (
                 <div className={s.f}>{w("rows")}
-                  <div className={s.grid}><table><thead><tr>{own.columns.map((c) => <th key={c.key} scope="col">{c.label}</th>)}<th /></tr></thead>
-                    <tbody>{own.rows?.map((r, i) => <tr key={i}>{own.columns!.map((c) => <td key={c.key}><input className={s.cell} aria-label={`${c.label} ${i + 1}`} value={r[c.key] ?? ""} onChange={(e) => edit({ rows: at(own.rows, i, { ...r, [c.key]: e.target.value }) })} /></td>)}
+                  <div className={s.grid}><table><thead><tr>{written.map((c) => <th key={c.key} scope="col">{c.label}</th>)}<th /></tr></thead>
+                    <tbody>{own.rows?.map((r, i) => <tr key={i}>{written.map((c) => <td key={c.key}><input className={s.cell} aria-label={`${c.label} ${i + 1}`} value={r[c.key] ?? ""} onChange={(e) => edit({ rows: at(own.rows, i, { ...r, [c.key]: e.target.value }) })} /></td>)}
                       <td><button type="button" className={s.ib} aria-label={`${w("remove_row")} ${i + 1}`} onClick={() => edit({ rows: own.rows?.filter((_, n) => n !== i) })}><Trash2 aria-hidden="true" /></button></td></tr>)}</tbody></table></div>
                   <button type="button" className={s.b} onClick={() => edit({ rows: [...(own.rows ?? []), Object.fromEntries(own.columns!.map((c) => [c.key, c.key === "sn" ? String((own.rows?.length ?? 0) + 1) : ""]))] })}><Plus aria-hidden="true" />{w("add_row")}</button>
                 </div>

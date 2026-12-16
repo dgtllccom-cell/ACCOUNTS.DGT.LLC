@@ -16084,6 +16084,12 @@ export type UiKey =
   | "ostudio.forget_form"
   | "ostudio.shared"
   | "ostudio.share_failed"
+  | "ostudio.columns"
+  | "ostudio.col_new"
+  | "ostudio.col_add"
+  | "ostudio.col_remove"
+  | "ostudio.col_note"
+  | "ostudio.hidden_design"
   | "printdoc.w_number"
   | "printdoc.w_date"
   | "printdoc.w_due_date"
@@ -46714,6 +46720,12 @@ const en: Dict = {
   "ostudio.forget_form": "Remove my design for this form",
   "ostudio.shared": "Saved for everyone",
   "ostudio.share_failed": "It could not be saved for everyone. Try again.",
+  "ostudio.columns": "Table columns",
+  "ostudio.col_new": "Name of the new column",
+  "ostudio.col_add": "Add",
+  "ostudio.col_remove": "Remove column",
+  "ostudio.col_note": "Only the print changes, never the bill. A new column is empty, for writing by hand.",
+  "ostudio.hidden_design": "Choose the design, paper and columns in the preview with the Design button.",
   "printdoc.w_number": "No.",
   "printdoc.w_date": "Date",
   "printdoc.w_due_date": "Due date",
@@ -77310,6 +77322,12 @@ const ur: Dict = {
   "ostudio.forget_form": "اس فارم کا میرا ڈیزائن ہٹائیں",
   "ostudio.shared": "سب کے لیے محفوظ ہو گیا",
   "ostudio.share_failed": "سب کے لیے محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "ostudio.columns": "ٹیبل کے کالم",
+  "ostudio.col_new": "نئے کالم کا نام",
+  "ostudio.col_add": "شامل کریں",
+  "ostudio.col_remove": "کالم ہٹائیں",
+  "ostudio.col_note": "صرف پرنٹ بدلتا ہے، بل نہیں۔ نیا کالم خالی ہوتا ہے، ہاتھ سے لکھنے کے لیے۔",
+  "ostudio.hidden_design": "ڈیزائن، کاغذ اور کالم پیش نظارے میں ڈیزائن کے بٹن سے چنیں۔",
   "printdoc.w_number": "نمبر",
   "printdoc.w_date": "تاریخ",
   "printdoc.w_due_date": "آخری تاریخ",
@@ -107907,6 +107925,12 @@ const ar: Dict = {
   "ostudio.forget_form": "أزل تصميمي لهذا النموذج",
   "ostudio.shared": "تم الحفظ للجميع",
   "ostudio.share_failed": "تعذر الحفظ للجميع. حاول مرة أخرى.",
+  "ostudio.columns": "أعمدة الجدول",
+  "ostudio.col_new": "اسم العمود الجديد",
+  "ostudio.col_add": "إضافة",
+  "ostudio.col_remove": "إزالة العمود",
+  "ostudio.col_note": "تتغير الطباعة فقط، لا الفاتورة. العمود الجديد فارغ للكتابة بخط اليد.",
+  "ostudio.hidden_design": "اختر التصميم والورق والأعمدة في المعاينة من زر التصميم.",
   "printdoc.w_number": "الرقم",
   "printdoc.w_date": "التاريخ",
   "printdoc.w_due_date": "تاريخ الاستحقاق",
@@ -138503,6 +138527,12 @@ const fa: Dict = {
   "ostudio.forget_form": "طرح من برای این فرم را بردار",
   "ostudio.shared": "برای همه ذخیره شد",
   "ostudio.share_failed": "برای همه ذخیره نشد. دوباره تلاش کنید.",
+  "ostudio.columns": "ستون‌های جدول",
+  "ostudio.col_new": "نام ستون تازه",
+  "ostudio.col_add": "افزودن",
+  "ostudio.col_remove": "حذف ستون",
+  "ostudio.col_note": "فقط چاپ تغییر می‌کند، نه صورت‌حساب. ستون تازه خالی است تا با دست نوشته شود.",
+  "ostudio.hidden_design": "طرح، کاغذ و ستون‌ها را در پیش‌نمایش با دکمهٔ طرح برگزینید.",
   "printdoc.w_number": "شماره",
   "printdoc.w_date": "تاریخ",
   "printdoc.w_due_date": "سررسید",
@@ -169106,6 +169136,12 @@ const ps: Dict = {
   "ostudio.forget_form": "د دې فورم زما ډیزاین لرې کړئ",
   "ostudio.shared": "د ټولو لپاره وساتل شو",
   "ostudio.share_failed": "د ټولو لپاره ونه ساتل شو. بیا هڅه وکړئ.",
+  "ostudio.columns": "د جدول ستنې",
+  "ostudio.col_new": "د نوې ستنې نوم",
+  "ostudio.col_add": "زیاتول",
+  "ostudio.col_remove": "ستنه لرې کول",
+  "ostudio.col_note": "یوازې چاپ بدلېږي، بل نه. نوې ستنه خالي وي، چې په لاس ولیکل شي.",
+  "ostudio.hidden_design": "ډیزاین، کاغذ او ستنې په مخکتنه کې د ډیزاین په تڼۍ وټاکئ.",
   "printdoc.w_number": "شمېره",
   "printdoc.w_date": "نېټه",
   "printdoc.w_due_date": "وروستۍ نېټه",

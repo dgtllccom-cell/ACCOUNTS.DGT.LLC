@@ -25,7 +25,8 @@ import { t } from "@/lib/i18n/ui";
 import { localizeDocumentCurrencies } from "@/lib/i18n/currency-label";
 import { applyFormDesign, canChangeDesign, markTitles, designMargin, formKeyOf, formNameOf, formSheetMm, isRedesigned } from "@/lib/print-templates/form-design";
 import { PAPERS } from "@/lib/print-templates/paper";
-import { englishTitle } from "@/lib/i18n/print-documents";
+import { applyColumns, columnHeadings } from "@/lib/print-templates/form-columns";
+import { englishTitle, sameHeading } from "@/lib/i18n/print-documents";
 import { studioWord } from "@/lib/i18n/office-studio";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
 import { FormDesignPanel } from "@/features/office-studio/components/form-design-panel";
@@ -37,14 +38,11 @@ const DOC_LANGS: Array<{ code: string; label: string }> = [
 ];
 
 export function PdfPreviewModal() {
-  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, closePrint, updateHtml } = usePrintStore();
+  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, formKey: givenKey, drawsDesign, closePrint, updateHtml } = usePrintStore();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
-
-  const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
-  const [previewLang, setPreviewLang] = useState<string>(docLang || "en");
 
   // The print store is a module singleton — its open state survives client-side
   // navigation. Close the preview whenever the route changes so a report preview
@@ -63,17 +61,24 @@ export function PdfPreviewModal() {
   const documentLang = /<html\b[^>]*\blang=["']?([a-z]{2})/i.exec(sourceHtml ?? "")?.[1] ?? docLang ?? lang;
   const reportHtml = useMemo(() => (documentKind === "invoice" ? sourceHtml : localizeDocumentCurrencies(sourceHtml, documentLang)), [sourceHtml, documentKind, documentLang]);
   // Every form keeps its own design (DGT Office Studio). Without one the document is shown exactly as the form made it.
-  const formKey = useMemo(() => formKeyOf({ pathname, title: englishTitle(formNameOf(title)), templateKey, documentKind }), [pathname, title, templateKey, documentKind]);
+  const formKey = useMemo(() => givenKey ?? formKeyOf({ pathname, title: englishTitle(formNameOf(title)), templateKey, documentKind }), [givenKey, pathname, title, templateKey, documentKind]);
   const form = useFormDesign(formKey, isOpen);
   const canDesign = useMemo(() => canChangeDesign(sourceHtml ?? ""), [sourceHtml]);
   const design = form.design;
-  const redesigned = canDesign && isRedesigned(design);
+  const redesigned = canDesign && (drawsDesign === true || isRedesigned(design));
+  const [headings, setHeadings] = useState<string[]>([]);
+  useEffect(() => { setHeadings([]); }, [isOpen, title]);
   const [designOpen, setDesignOpen] = useState(false);
   useEffect(() => { setDesignOpen(false); }, [isOpen]);
+  const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
+  const [previewLang, setPreviewLang] = useState<string>(docLang || "en");
   const htmlContent = useMemo(() => {
+    if (drawsDesign && rebuild) {
+      try { return rebuild({ lang: previewLang, orientation, design }); } catch { return reportHtml; }
+    }
     const styled = applyPrintTemplateStyle(reportHtml, usePrintTemplates && design.design === "original" ? printTemplate : "original");
     return canDesign ? applyFormDesign(styled, design) : styled;
-  }, [reportHtml, usePrintTemplates, printTemplate, canDesign, design]);
+  }, [reportHtml, usePrintTemplates, printTemplate, canDesign, design, drawsDesign, rebuild, previewLang, orientation]);
   const firstPath = useRef(pathname);
   useEffect(() => {
     if (pathname !== firstPath.current) {
@@ -126,7 +131,9 @@ export function PdfPreviewModal() {
   const [manualScale, setManualScale] = useState(1);
   const sheetMm = redesigned && design.paper !== "a4" ? formSheetMm(design, orientation) : null;
   const layout = { orientation, sheet: sheetMm, marginMm: redesigned ? designMargin(design) : undefined, textScale: redesigned ? design.textSize / 100 : undefined };
-  const layoutKey = `${orientation}-${sheetMm ? `${sheetMm.w}x${sheetMm.h}` : "a4"}-${layout.marginMm ?? ""}-${layout.textScale ?? ""}`;
+  const layoutKey = `${orientation}-${sheetMm ? `${sheetMm.w}x${sheetMm.h}` : "a4"}-${layout.marginMm ?? ""}-${layout.textScale ?? ""}-${redesigned ? [...(design.hideColumns ?? []), "+", ...(design.addColumns ?? [])].join("|") : ""}`;
+  const designRef = useRef(design);
+  designRef.current = design;
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const layoutKeyRef = useRef(layoutKey);
@@ -171,7 +178,10 @@ export function PdfPreviewModal() {
     style.setAttribute("data-erp-sheet-css", "true");
     style.textContent = paginatedSheetCss(o, { rtl, scope: root.id ? `#${root.id}` : "body", sheet, marginMm });
     doc.head.appendChild(style);
-    if (marginMm !== undefined) markTitles(doc);
+    setHeadings(columnHeadings(doc));
+    const { hideColumns, addColumns } = designRef.current;
+    if (marginMm !== undefined) applyColumns(doc, hideColumns, addColumns, sameHeading);
+    if (marginMm !== undefined && !drawsDesign) markTitles(doc);
     const res = paginateDocument(doc, {
       orientation: o,
       sheet,
@@ -259,11 +269,12 @@ export function PdfPreviewModal() {
       // `@page { size: A4 landscape }`. Opening them in the modal's default
       // portrait crushes 20+ columns into per-character wrapping. Detect and
       // default to the document's own orientation (user can still toggle).
-      const wantsLandscape = /@page[^}]*\blandscape\b/i.test(htmlContent)
-        || /size\s*:\s*landscape/i.test(htmlContent);
+      const openedHtml = drawsDesign ? sourceHtml : htmlContent;
+      const wantsLandscape = /@page[^}]*\blandscape\b/i.test(openedHtml)
+        || /size\s*:\s*landscape/i.test(openedHtml);
       setOrientation(canDesign && design.orientation ? design.orientation : wantsLandscape ? "landscape" : "portrait");
     }
-  }, [isOpen, htmlContent, canDesign, design.orientation]);
+  }, [isOpen, htmlContent, sourceHtml, drawsDesign, canDesign, design.orientation]);
 
   useEffect(() => {
     if (isOpen) {
@@ -613,7 +624,7 @@ export function PdfPreviewModal() {
   `;
 
   const designPanel = designOpen && (
-    <FormDesignPanel form={form} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
+    <FormDesignPanel form={form} headings={headings} hasOriginal={!drawsDesign} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
           {usePrintTemplates && design.design === "original" && (
             <select
               value={printTemplate}
@@ -905,6 +916,7 @@ export function PdfPreviewModal() {
                <iframe
                   ref={iframeRef}
                   srcDoc={injectedHtml}
+                  onLoad={() => { const doc = iframeRef.current?.contentDocument; if (doc?.body) setHeadings(columnHeadings(doc)); }}
                   scrolling={scrollPreview ? "auto" : "no"}
                   className="w-full h-full border-none block"
                   style={{

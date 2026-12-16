@@ -8,10 +8,10 @@
  * The live preview and print action use the same booking, settings and renderer.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
 import type { TradeParty } from "@/lib/reports/trade-documents/types";
-import { FileText, Package, FileSpreadsheet, Loader2, Star, CheckCircle2, Eye } from "lucide-react";
+import { FileText, Package, FileSpreadsheet, Loader2, Eye } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { Button } from "@/components/ui/button";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -28,14 +28,12 @@ import {
   type BeneficiaryBank,
   type MapOptions,
 } from "@/lib/reports/trade-documents";
-import {
-  INVOICE_TEMPLATES,
-  DEFAULT_TEMPLATE_FLAGS,
-  openInvoiceDocument,
-  resolveInvoiceTemplateDefault,
-  saveInvoiceTemplateDefault,
-  type InvoiceTemplateId,
-} from "@/lib/reports/invoice-templates";
+import { DEFAULT_TEMPLATE_FLAGS, openInvoiceDocument } from "@/lib/reports/invoice-templates";
+
+import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
+import { DesignPicker } from "@/features/office-studio/components/form-design-panel";
+import { useFormDesign } from "@/features/office-studio/use-form-design";
+import { studioWord } from "@/lib/i18n/office-studio";
 
 type Source = "purchase_order" | "sales_order" | "local_purchase";
 
@@ -70,14 +68,6 @@ const LANGS: Array<{ code: "en" | "ur" | "ps" | "fa" | "ar"; nativeName: string 
   { code: "en", nativeName: "English" }, { code: "ur", nativeName: "اردو" }, { code: "ps", nativeName: "پښتو" },
   { code: "fa", nativeName: "فارسی" }, { code: "ar", nativeName: "العربية" },
 ];
-
-export const DEFAULT_SAVABLE_DOC_TYPES: ReadonlyArray<TradeDocType> = [
-  "commercial_invoice", "export_invoice", "packing_list", "proforma_invoice", "contract",
-];
-
-export function canSaveDefaultFor(docType: TradeDocType): boolean {
-  return DEFAULT_SAVABLE_DOC_TYPES.includes(docType);
-}
 
 export function resolveTradeSource(input: {
   source?: Source;
@@ -136,81 +126,18 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   const [buyerSnapshot, setBuyerSnapshot] = useState<{ orderId: string; details: TradeParty | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [templateId, setTemplateId] = useState<InvoiceTemplateId>("classic");
+  const form = useFormDesign(invoiceFormKey(docType), open);
   const [showLogo, setShowLogo] = useState(true);
   const [showBankDetails, setShowBankDetails] = useState(true);
   const [showTerms, setShowTerms] = useState(true);
-  const [matchedScope, setMatchedScope] = useState<string | null>(null);
-  const [savingDefault, setSavingDefault] = useState(false);
-  const [defaultSavedMsg, setDefaultSavedMsg] = useState<string | null>(null);
-  const [resolvingDefault, setResolvingDefault] = useState(true);
-  const [defaultLoadFailed, setDefaultLoadFailed] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const templateChosenRef = useRef(false);
 
   useEffect(() => { setLang(activeLang as never); }, [activeLang, open]);
 
   useEffect(() => {
     if (!open) return;
-    templateChosenRef.current = false;
     setPreviewError(null);
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    setResolvingDefault(true);
-    (async () => {
-      try {
-        const resolved = await resolveInvoiceTemplateDefault({
-          documentType: docType,
-          companyId,
-          countryId: scope?.countryId,
-          countryBranchId: scope?.countryBranchId,
-          cityBranchId: scope?.cityBranchId,
-        });
-        if (!alive) return;
-        setDefaultLoadFailed(Boolean(resolved.loadFailed));
-        setDefaultSavedMsg(null);
-        if (templateChosenRef.current) return;
-        setTemplateId("tax_invoice");
-        setShowLogo(resolved.showLogo);
-        setShowBankDetails(resolved.showBankDetails);
-        setShowTerms(resolved.showTerms);
-        setMatchedScope(resolved.matchedScope);
-      } finally {
-        if (alive) setResolvingDefault(false);
-      }
-    })();
-    return () => { alive = false; };
-  }, [open, docType, companyId, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  function markTemplateChosen() {
-    templateChosenRef.current = true;
-    setMatchedScope(null);
-  }
-
-  async function handleSetDefault() {
-    if (!canSaveDefaultFor(docType) || resolvingDefault || defaultLoadFailed) return;
-    setSavingDefault(true);
-    setDefaultSavedMsg(null);
-    try {
-      const scopeType = scope?.cityBranchId ? "city_branch"
-        : scope?.countryBranchId ? "country_branch"
-        : scope?.countryId ? "country"
-        : "global";
-      const scopeId = scope?.cityBranchId || scope?.countryBranchId || scope?.countryId || null;
-      await saveInvoiceTemplateDefault({
-        scopeType, scopeId, documentType: docType,
-        templateId, showLogo, showBankDetails, showTerms,
-      });
-      setDefaultSavedMsg(tt("invtpl.default_saved", "Default template saved"));
-    } catch {
-      setDefaultSavedMsg(tt("invtpl.default_save_failed", "Could not save default template"));
-    } finally {
-      setSavingDefault(false);
-    }
-  }
 
   useEffect(() => {
     if (!open) { setBanks([]); setBranding(null); setBuyerSnapshot(null); return; }
@@ -244,7 +171,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   }, [open, bankCompanyId, scopeKey, lang, buyerOrderId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const invoice = useMemo(() => {
-    if (!open || loading || resolvingDefault || !branding || (buyerOrderId && buyerSnapshot?.orderId !== buyerOrderId)) return null;
+    if (!open || loading || !branding || (buyerOrderId && buyerSnapshot?.orderId !== buyerOrderId)) return null;
     try {
       const opts: MapOptions = {
         docType, lang, branding, orientation, autoPrint: false,
@@ -254,14 +181,13 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
       const input = source === "sales_order" ? salesOrderToTradeInput(record, opts)
         : source === "local_purchase" ? localPurchaseToTradeInput(record, opts)
         : purchaseOrderToTradeInput(record, opts);
-      const flags = { ...DEFAULT_TEMPLATE_FLAGS, showLogo, showBankDetails, showTerms };
-      const colorId = typeof window === "undefined" ? null : window.localStorage.getItem("erp_color");
-      return { input, flags, html: renderInvoiceHtml(input, templateId, flags, colorId) };
+      const flags = { ...DEFAULT_TEMPLATE_FLAGS, showLogo, showBankDetails, showTerms, design: form.design };
+      return { input, flags, html: renderInvoiceHtml(input, OFFICE_TEMPLATE_ID, { ...flags, finalColumns: true }) };
     } catch {
       return null;
     }
-  }, [open, loading, resolvingDefault, branding, docType, lang, orientation, bankIdx, banks,
-    source, record, buyerOrderId, buyerSnapshot, templateId, showLogo, showBankDetails, showTerms]);
+  }, [open, loading, branding, docType, lang, orientation, bankIdx, banks,
+    source, record, buyerOrderId, buyerSnapshot, form.design, showLogo, showBankDetails, showTerms]);
   const previewHtml = invoice?.html;
 
   async function handlePreview() {
@@ -269,7 +195,8 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
     setBusy(true);
     setPreviewError(null);
     try {
-      await openInvoiceDocument(invoice.input, templateId, invoice.flags);
+      if (form.isChanged) form.keep();
+      await openInvoiceDocument(invoice.input, OFFICE_TEMPLATE_ID, invoice.flags);
       onClose();
     } catch {
       setPreviewError(tt("tdoc.preview_failed", "Could not build this document. Please try again."));
@@ -305,7 +232,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
               />
             ) : (
               <div className="grid min-h-44 place-items-center p-4 text-center text-sm text-slate-600" role="status">
-                {loading || resolvingDefault
+                {loading
                   ? <Loader2 aria-label={tt("common.loading", "Loading")} className="h-5 w-5 animate-spin" />
                   : tt("tdoc.preview_failed", "Could not build this document. Please try again.")}
               </div>
@@ -408,43 +335,9 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
 
           {/* Template Picker */}
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <SectionLabel>{tt("invtpl.choose_template", "Choose Template")}</SectionLabel>
-              {matchedScope && (
-                <span className="text-[10px] text-slate-400 truncate ms-2">
-                  {tt("invtpl.matched_scope_hint", "Using the default set for")}: {matchedScope}
-                </span>
-              )}
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {INVOICE_TEMPLATES.map((def) => {
-                const on = templateId === def.id;
-                return (
-                  <button
-                    key={def.id}
-                    type="button"
-                    onClick={() => { markTemplateChosen(); setTemplateId(def.id); }}
-                    title={tt(def.descKey, def.descFallback)}
-                    className={`relative flex flex-col items-center gap-1 rounded-xl border p-1.5 transition-all ${
-                      on
-                        ? "border-blue-500 ring-2 ring-blue-200 dark:ring-blue-900 bg-blue-50 dark:bg-blue-950/30"
-                        : "border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                    }`}
-                  >
-                    {on && (
-                      <CheckCircle2 className="absolute -top-1.5 -end-1.5 h-4 w-4 text-blue-600 bg-white dark:bg-slate-900 rounded-full" />
-                    )}
-                    <span
-                      className="w-full aspect-[3/4] rounded overflow-hidden border border-slate-100 dark:border-slate-800"
-                      dangerouslySetInnerHTML={{ __html: def.thumbnail }}
-                    />
-                    <span className={`text-[10px] font-bold ${on ? "text-blue-700 dark:text-blue-300" : "text-slate-600 dark:text-slate-300"}`}>
-                      {tt(def.nameKey, def.nameFallback)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <SectionLabel>{studioWord("design", activeLang)}</SectionLabel>
+            <DesignPicker form={form} hasOriginal={false} light />
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{studioWord("hidden_design", activeLang)}</p>
           </div>
 
           <Divider />
@@ -457,7 +350,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
                 <input
                   type="checkbox"
                   checked={showLogo}
-                  onChange={(e) => { markTemplateChosen(); setShowLogo(e.target.checked); }}
+                  onChange={(e) => setShowLogo(e.target.checked)}
                   className="h-4 w-4 rounded accent-blue-600"
                 />
                 {tt("invtpl.show_logo", "Logo")}
@@ -467,7 +360,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
                   <input
                     type="checkbox"
                     checked={showBankDetails}
-                    onChange={(e) => { markTemplateChosen(); setShowBankDetails(e.target.checked); }}
+                    onChange={(e) => setShowBankDetails(e.target.checked)}
                     className="h-4 w-4 rounded accent-blue-600"
                   />
                   {tt("invtpl.show_bank", "Bank Details")}
@@ -477,43 +370,12 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
                 <input
                   type="checkbox"
                   checked={showTerms}
-                  onChange={(e) => { markTemplateChosen(); setShowTerms(e.target.checked); }}
+                  onChange={(e) => setShowTerms(e.target.checked)}
                   className="h-4 w-4 rounded accent-blue-600"
                 />
                 {tt("invtpl.show_terms", "Terms")}
               </label>
             </div>
-          </div>
-
-          {/* Warnings */}
-          {defaultLoadFailed && (
-            <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-400">
-              {tt("invtpl.default_load_failed", "The saved default could not be loaded, so Classic is shown. Reopen this window to try again.")}
-            </div>
-          )}
-          {!canSaveDefaultFor(docType) && (
-            <p className="text-[11px] text-slate-400 dark:text-slate-500">
-              {tt("invtpl.default_unsupported_doc", "Default templates are not available for this document type yet.")}
-            </p>
-          )}
-
-          {/* Set Default + saved msg */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleSetDefault}
-              disabled={savingDefault || resolvingDefault || defaultLoadFailed || !canSaveDefaultFor(docType)}
-              className="text-xs h-8"
-            >
-              {savingDefault
-                ? <Loader2 className="h-3.5 w-3.5 animate-spin me-1.5" />
-                : <Star className="h-3.5 w-3.5 me-1.5" />}
-              {tt("invtpl.set_default", "Set Default")}
-            </Button>
-            {defaultSavedMsg && (
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">{defaultSavedMsg}</span>
-            )}
           </div>
 
           {/* Error */}

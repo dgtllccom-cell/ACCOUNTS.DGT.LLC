@@ -7,6 +7,8 @@ import { CUSTOM_PAPER, PAPERS, sheetSize } from "./paper";
 import type { PrintOrientation } from "./types";
 
 export const ORIGINAL_DESIGN = "original";
+/** The look of purchase and sales documents until one is chosen: they have no look of their own. */
+export const OFFICE_DEFAULT_DESIGN = "classic";
 
 export type FormDesign = {
   design: string;
@@ -19,8 +21,13 @@ export type FormDesign = {
   textSize: number;
   marginMm: number;
   watermark?: string;
+  /** headings of table columns left out of the print */
+  hideColumns?: string[];
+  /** headings of empty columns added at the end of the main table */
+  addColumns?: string[];
 };
 
+export const MAX_ADDED_COLUMNS = 4;
 export const DEFAULT_FORM_DESIGN: FormDesign = { design: ORIGINAL_DESIGN, paper: "a4", textSize: 100, marginMm: 8 };
 
 /** Papers a full form can be printed on (no labels, cards or till rolls). */
@@ -44,6 +51,10 @@ export function cleanFormDesign(value: unknown): FormDesign | null {
   if (paper === CUSTOM_PAPER) { out.customWidthMm = within(v.customWidthMm, 90, 1200, 210); out.customHeightMm = within(v.customHeightMm, 90, 1200, 297); }
   if (isHexColour(v.accent)) out.accent = v.accent;
   if (typeof v.watermark === "string" && v.watermark.trim()) out.watermark = v.watermark.trim().slice(0, 40);
+  const list = (x: unknown, max: number, length: number) => (Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === "string" && !!s.trim()).map((s) => s.trim().slice(0, length)))].slice(0, max) : []);
+  const hide = list(v.hideColumns, 60, 80), add = list(v.addColumns, MAX_ADDED_COLUMNS, 40);
+  if (hide.length) out.hideColumns = hide;
+  if (add.length) out.addColumns = add;
   return out;
 }
 
@@ -67,7 +78,7 @@ export function canChangeDesign(html: string): boolean {
 
 /** True when the document must be laid out again on our sheets instead of the form's own. */
 export function isRedesigned(d: FormDesign): boolean {
-  return d.design !== ORIGINAL_DESIGN || d.paper !== "a4" || d.textSize !== 100 || d.marginMm !== DEFAULT_FORM_DESIGN.marginMm || !!d.watermark;
+  return d.design !== ORIGINAL_DESIGN || d.paper !== "a4" || d.textSize !== 100 || d.marginMm !== DEFAULT_FORM_DESIGN.marginMm || !!d.watermark || !!d.hideColumns?.length || !!d.addColumns?.length;
 }
 
 export const formSheetMm = (d: FormDesign, orientation: PrintOrientation) => {
@@ -77,6 +88,25 @@ export const formSheetMm = (d: FormDesign, orientation: PrintOrientation) => {
 
 type TableLook = "solid" | "tint" | "line" | "grid";
 const TABLES: Record<string, TableLook> = { modern: "solid", "black-gold": "solid", boxed: "grid", strip: "tint", corporate: "tint", compact: "tint", classic: "line", minimal: "line", elegant: "line", "ink-saver": "line" };
+
+function edgeCss(d: FormDesign): string {
+  const design = findDesign(d.design);
+  const gold = design.id === "black-gold";
+  const accent = isHexColour(d.accent) ? d.accent : design.accent;
+  const head = gold && !d.accent ? "#211d1a" : accent;
+  return {
+    band: `.erp-pages>.erp-page::before{content:"";position:absolute;inset:0 0 auto 0;height:4mm;background:${head};${gold ? "border-bottom:1mm solid #d9a441;" : ""}z-index:1}`,
+    strip: `.erp-pages>.erp-page::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:4mm;background:${accent};z-index:1}`,
+    boxed: `.erp-pages>.erp-page::before{content:"";position:absolute;inset:3mm;border:.5mm solid ${accent};pointer-events:none;z-index:1}`,
+    center: `.erp-pages>.erp-page::before{content:"";position:absolute;inset:3mm;border:.25mm solid ${accent};outline:.25mm solid ${accent};outline-offset:-1.2mm;pointer-events:none;z-index:1}`,
+    split: design.id === "modern" ? `.erp-pages>.erp-page::before{content:"";position:absolute;inset:0 0 auto 0;height:1.6mm;background:${accent};z-index:1}` : "",
+  }[design.head];
+}
+
+const watermarkCss = (d: FormDesign) => (d.watermark ? `.erp-pages>.erp-page::after{content:"${d.watermark.replace(/["\\\n<>]/g, "")}";position:absolute;inset:0;display:grid;place-items:center;font:700 22mm/1.2 'Noto Naskh Arabic',Arial,sans-serif;color:#111827;opacity:.08;transform:rotate(-30deg);pointer-events:none;z-index:2;text-align:center}` : "");
+
+/** What a design draws on every sheet around the content, for documents that are already made in that design. */
+export const frameCss = (d: FormDesign): string => edgeCss(d) + watermarkCss(d);
 
 function designCss(d: FormDesign): string {
   const design = findDesign(d.design);
@@ -97,15 +127,8 @@ function designCss(d: FormDesign): string {
     grid: `${t}{border:1.5px solid ${accent}!important}${t} :is(th,td){border:1px solid #6b7280!important}${th}{background:#eef0f2!important;color:#111827!important}`,
   }[look];
   const titles = `${r} [data-erp-title]{color:${design.id === "ink-saver" ? "#000" : accent}!important}`;
-  const edge = {
-    band: `.erp-pages>.erp-page::before{content:"";position:absolute;inset:0 0 auto 0;height:4mm;background:${head};${gold ? "border-bottom:1mm solid #d9a441;" : ""}z-index:1}`,
-    strip: `.erp-pages>.erp-page::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:4mm;background:${accent};z-index:1}`,
-    boxed: `.erp-pages>.erp-page::before{content:"";position:absolute;inset:3mm;border:.5mm solid ${accent};pointer-events:none;z-index:1}`,
-    center: `.erp-pages>.erp-page::before{content:"";position:absolute;inset:3mm;border:.25mm solid ${accent};outline:.25mm solid ${accent};outline-offset:-1.2mm;pointer-events:none;z-index:1}`,
-    split: design.id === "modern" ? `.erp-pages>.erp-page::before{content:"";position:absolute;inset:0 0 auto 0;height:1.6mm;background:${accent};z-index:1}` : "",
-  }[design.head];
   const extra = design.id === "compact" ? `${t} :is(th,td){padding-block:1.5px!important;line-height:1.25!important}` : design.id === "ink-saver" ? ".erp-page-inner{filter:grayscale(1)}" : "";
-  return tables + titles + edge + extra;
+  return tables + titles + edgeCss(d) + extra;
 }
 
 /** The smallest margin at which a design's edge decoration stays clear of the text. */
@@ -145,7 +168,7 @@ export function applyFormDesign(html: string, d: FormDesign): string {
 .no-print-toolbar,.screen-only{display:none!important}
 html,body{background:#fff!important;min-height:0!important;height:auto!important}body{display:block!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 ${d.design === ORIGINAL_DESIGN ? "" : designCss(d)}
-${d.watermark ? `.erp-pages>.erp-page::after{content:"${d.watermark.replace(/["\\\n<>]/g, "")}";position:absolute;inset:0;display:grid;place-items:center;font:700 22mm/1.2 'Noto Naskh Arabic',Arial,sans-serif;color:#111827;opacity:.08;transform:rotate(-30deg);pointer-events:none;z-index:2;text-align:center}` : ""}`;
+${watermarkCss(d)}`;
   const style = `<style data-erp-form-design="${esc(d.design)}">${css}</style>`;
   const marked = html
     .replace(/<html\b([^>]*)>/i, (_m, attrs: string) => `<html${attrs.replace(/\sdata-erp-paginate=(["'])[^"']*\1/i, "")} data-erp-paginate="true">`);

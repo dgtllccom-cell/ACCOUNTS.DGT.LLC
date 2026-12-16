@@ -268,7 +268,7 @@ export function logicalColumnCount(table: HTMLTableElement): number {
   return max;
 }
 
-function cellAtLogicalColumn(row: HTMLTableRowElement, col: number): HTMLTableCellElement | null {
+export function cellAtLogicalColumn(row: HTMLTableRowElement, col: number): HTMLTableCellElement | null {
   let pos = 0;
   for (const cell of Array.from(row.cells)) {
     const span = Math.max(1, cell.colSpan || 1);

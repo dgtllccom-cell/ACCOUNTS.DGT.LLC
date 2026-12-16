@@ -10,7 +10,7 @@
  * normal invoice pipeline (openInvoiceDocument), exactly as the Document Center does.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Printer } from "lucide-react";
 import { A4DocumentViewer, A4_PAGE_WIDTH_PX } from "@/components/ui/a4-document-viewer";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -27,11 +27,10 @@ import type { BeneficiaryBank, TradeDocType, TradeDocumentInput } from "@/lib/re
 import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
-import { toStudioData } from "@/lib/reports/invoice-templates/studio-data";
-import { listTemplatesForDocType } from "@/lib/reports/invoice-templates/registry";
+import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
+import { useFormDesign } from "@/features/office-studio/use-form-design";
 import { resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "@/lib/reports/invoice-templates/types";
-import { normalizeTemplateColor } from "@/lib/ui/template-colors";
 import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
 import { apiGet } from "@/lib/api/client";
 import { billAccounts, purchaseSupplierName, type BillAccounts } from "@/lib/purchases/bill-accounts";
@@ -61,13 +60,9 @@ export interface InvoiceDocumentViewProps {
   actions?: React.ReactNode;
   /** print for ONE loading: the bill narrowed to what that loading carried (loading documents) */
   loading?: LoadingDocOverride | null;
-  /** open with this template instead of the saved default (the "Invoice Template" menu item opens with "studio") */
-  initialTemplateId?: string | null;
-  /** open the full Invoice Template Studio (settings, design, print) on this bill instead of the plain document */
-  studio?: boolean;
 }
 
-type Built = { input: TradeDocumentInput; html: string; templateId: string; flags: InvoiceTemplateFlags; accounts: BillAccounts };
+type Built = { input: TradeDocumentInput; flags: InvoiceTemplateFlags; accounts: BillAccounts };
 
 /** fill a missing account name from the account master (read only); the code stays as saved */
 async function withAccountNames(accounts: BillAccounts): Promise<BillAccounts> {
@@ -86,25 +81,14 @@ async function withAccountNames(accounts: BillAccounts): Promise<BillAccounts> {
   return { debit, credit };
 }
 
-export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading, initialTemplateId, studio }: InvoiceDocumentViewProps) {
+export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading }: InvoiceDocumentViewProps) {
   const lang = useActiveLanguage() as SupportedLanguage;
   const [built, setBuilt] = useState<Built | null>(null);
   const [error, setError] = useState(false);
   const [height, setHeight] = useState(1123);
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const studioRef = useRef<HTMLIFrameElement>(null);
-  const studioInput = built?.input ?? null;
-  useEffect(() => {
-    if (!studio || !isOpen || !studioInput) return;
-    const send = () => studioRef.current?.contentWindow?.postMessage({ type: "dgt-studio-data", data: toStudioData(studioInput) }, window.location.origin);
-    const onMsg = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === "dgt-studio-ready") send(); };
-    window.addEventListener("message", onMsg);
-    send();
-    return () => window.removeEventListener("message", onMsg);
-  }, [studio, isOpen, studioInput]);
   const type = docType ?? defaultDocTypeFor(source);
-  const [pick, setPick] = useState<string | null>(initialTemplateId ?? null);
-  useEffect(() => { if (isOpen) setPick(initialTemplateId ?? null); }, [isOpen, initialTemplateId]);
+  const { design } = useFormDesign(invoiceFormKey(type), isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -173,20 +157,20 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
           input.seller.name = accounts.credit.name || undefined;
         }
         const flags: InvoiceTemplateFlags = { ...DEFAULT_TEMPLATE_FLAGS, showLogo: def.showLogo, showBankDetails: def.showBankDetails, showTerms: def.showTerms };
-        let colorId: string | null = null;
-        try { colorId = normalizeTemplateColor(window.localStorage.getItem("erp_color")); } catch { /* default colour */ }
-        // phones must not enlarge the invoice's text inside the frame (text autosizing breaks the A4 table layout)
-        const noAutosize = "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style>";
-        const templateId = pick || def.templateId;
-        const raw = renderInvoiceHtml(input, templateId, flags, colorId);
-        const html = raw.includes("</head>") ? raw.replace("</head>", noAutosize + "</head>") : noAutosize + raw;
-        if (alive) setBuilt({ input, html, templateId, flags, accounts });
+        if (alive) setBuilt({ input, flags, accounts });
       } catch {
         if (alive) setError(true);
       }
     })();
     return () => { alive = false; };
-  }, [isOpen, source, record, scope, companyId, type, lang, loading, pick]);
+  }, [isOpen, source, record, scope, companyId, type, lang, loading]);
+
+  const html = useMemo(() => {
+    if (!built) return "";
+    // phones must not enlarge the invoice's text inside the frame (text autosizing breaks the A4 table layout)
+    const noAutosize = "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style>";
+    return renderInvoiceHtml(built.input, OFFICE_TEMPLATE_ID, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
+  }, [built, design]);
 
   // the iframe grows to the document's own height, so the viewer scrolls the whole A4 page (no inner scrollbar)
   // (re-measured whenever the document resizes: web fonts and Urdu / Arabic text settle after the load event)
@@ -206,27 +190,6 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   };
   useEffect(() => () => observerRef.current?.disconnect(), []);
 
-  if (studio && isOpen) {
-    return (
-      <div className="fixed inset-0 z-[100] bg-white" data-testid="invoice-studio">
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute end-3 top-2 z-10 inline-flex h-8 items-center rounded-lg bg-slate-800 px-3 text-xs font-bold text-white hover:bg-slate-900"
-        >
-          {t(lang, "common.close", "Close")}
-        </button>
-        {error ? (
-          <p className="p-8 text-center text-sm font-semibold text-rose-600">{t(lang, "tdoc.preview_failed", "Could not build this document. Please try again.")}</p>
-        ) : !built ? (
-          <div className="flex h-full items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "common.loading", "Loading...")}</div>
-        ) : (
-          <iframe ref={studioRef} title="Invoice Template Studio" src="/invoice-studio/index.html" className="h-full w-full border-0" onLoad={() => studioRef.current?.contentWindow?.postMessage({ type: "dgt-studio-data", data: toStudioData(built.input) }, window.location.origin)} />
-        )}
-      </div>
-    );
-  }
-
   return (
     <A4DocumentViewer
       isOpen={isOpen}
@@ -238,20 +201,10 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
       actions={
         <>
           {actions}
-          <select
-            aria-label={t(lang, "invtpl.picker_label", "Invoice Template")}
-            value={built?.templateId ?? pick ?? ""}
-            onChange={(e) => setPick(e.target.value)}
-            className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700"
-          >
-            {listTemplatesForDocType(type).map((d) => (
-              <option key={d.id} value={d.id}>{t(lang, d.nameKey as never, d.nameFallback)}</option>
-            ))}
-          </select>
           <button
             type="button"
             disabled={!built}
-            onClick={() => { if (built) void openInvoiceDocument(built.input, built.templateId, built.flags); }}
+            onClick={() => { if (built) void openInvoiceDocument(built.input, OFFICE_TEMPLATE_ID, built.flags); }}
             className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
           >
             <Printer className="h-3.5 w-3.5" /> {t(lang, "common.print", "Print")}
@@ -287,7 +240,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
         <iframe
           ref={frameRef}
           title={typeof title === "string" ? title : "invoice"}
-          srcDoc={built.html}
+          srcDoc={html}
           sandbox="allow-same-origin"
           onLoad={fitHeight}
           className="block w-full border-0 bg-white"
