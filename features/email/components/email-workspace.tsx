@@ -247,7 +247,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
   // Compose Modal State
   const [showCompose, setShowCompose] = useState(false);
-  const [composeFrom, setComposeFrom] = useState('');
+  const [composeFromId, setComposeFromId] = useState('');
   const [composeTo, setComposeTo] = useState('');
   const [composeSubject, setComposeSubject] = useState('');
   const [composeBody, setComposeBody] = useState('');
@@ -255,11 +255,13 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   const [composeSuccess, setComposeSuccess] = useState(false);
   const [composeError, setComposeError] = useState<string | null>(null);
 
-  // Keep composeFrom in sync with selected mailbox
+  // Compose opens on the selected mailbox; the From list can pick another one, and that one sends.
   useEffect(() => {
-    const mb = availableMailboxes.find(m => m.id === selectedMailboxId);
-    if (mb) setComposeFrom(mb.emailAddress);
-  }, [selectedMailboxId, availableMailboxes]);
+    setComposeFromId(selectedMailboxId);
+    setComposeError(null);
+  }, [selectedMailboxId, showCompose]);
+  const composeMailbox = availableMailboxes.find(m => m.id === composeFromId)
+    ?? availableMailboxes.find(m => m.id === selectedMailboxId);
 
   // Inline Quick Reply state
   const [replyText, setReplyText] = useState('');
@@ -357,7 +359,8 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
     setIsSending(true);
     setComposeError(null);
     try {
-      const response = await fetch(`/api/erp/email/${selectedMailboxId}/send`, {
+      if (!composeMailbox) return;
+      const response = await fetch(`/api/erp/email/${composeMailbox.id}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1080,7 +1083,7 @@ ${activeEmail.body}`,
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-red-600" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  New Message — {currentMailbox?.displayName || 'No Mailbox'}
+                  New Message — {composeMailbox?.displayName || 'No Mailbox'}
                 </h3>
               </div>
               <button
@@ -1096,7 +1099,7 @@ ${activeEmail.body}`,
               {composeSuccess && (
                 <div className="p-3 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-xl flex items-center gap-2">
                   <CheckCheck className="w-4 h-4" />
-                  <span>{s.t('email_sent_success', 'Email sent successfully via')} {composeFrom}!</span>
+                  <span>{s.t('email_sent_success', 'Email sent successfully via')} {composeMailbox?.emailAddress}!</span>
                 </div>
               )}
               {composeError && (
@@ -1110,13 +1113,13 @@ ${activeEmail.body}`,
               <div className="flex items-center gap-3">
                 <label className="text-xs font-bold text-slate-500 w-12 text-right">From:</label>
                 <select
-                  value={composeFrom}
-                  onChange={e => setComposeFrom(e.target.value)}
+                  value={composeMailbox?.id ?? ''}
+                  onChange={e => { setComposeFromId(e.target.value); setComposeError(null); }}
                   disabled={availableMailboxes.length <= 1}
                   className="flex-1 px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 font-semibold"
                 >
                   {availableMailboxes.map(mb => (
-                      <option key={mb.id} value={mb.emailAddress}>
+                      <option key={mb.id} value={mb.id}>
                         {mb.displayName} &lt;{mb.emailAddress}&gt;
                       </option>
                     ))}
