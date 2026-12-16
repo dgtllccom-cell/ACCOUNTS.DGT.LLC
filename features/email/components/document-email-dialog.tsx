@@ -6,7 +6,7 @@ import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 
 export type EmailDocument = { blob: Blob; filename: string; title: string };
 
-type Mailbox = { id: string; emailAddress: string; displayName: string; isActive: boolean };
+type Mailbox = { id: string; emailAddress: string; displayName: string; isActive: boolean; hasPassword?: boolean };
 type Recipient = { id: string; name: string; email: string };
 
 const toBase64 = (blob: Blob) =>
@@ -39,7 +39,8 @@ export function DocumentEmailDialog({ doc, onClose }: { doc: EmailDocument; onCl
   useEffect(() => {
     const read = (path: string) => fetch(path, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     void read('/api/erp/email/accounts').then((json) => {
-      const list: Mailbox[] = (json?.data?.accounts ?? []).filter((m: Mailbox) => m.isActive);
+      // only mailboxes that can actually send: active and with a saved password
+      const list: Mailbox[] = (json?.data?.accounts ?? []).filter((m: Mailbox) => m.isActive && m.hasPassword);
       setMailboxes(list);
       setFromId((current) => current || list[0]?.id || '');
     });

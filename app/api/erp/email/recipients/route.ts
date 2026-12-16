@@ -21,14 +21,6 @@ export async function GET() {
     if (profilesRes.error) throw new Error(profilesRes.error.message);
     if (assignmentsRes.error) throw new Error(assignmentsRes.error.message);
 
-    const emails = new Map<string, string>();
-    for (let page = 1; page <= 20; page += 1) {
-      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-      if (error) throw new Error(error.message);
-      for (const user of data?.users ?? []) if (user.email) emails.set(user.id, user.email);
-      if ((data?.users?.length ?? 0) < 200) break;
-    }
-
     const assignments = new Map<string, RecipientAssignment[]>();
     for (const row of assignmentsRes.data ?? []) {
       const list = assignments.get(row.user_id) ?? [];
@@ -36,15 +28,23 @@ export async function GET() {
       assignments.set(row.user_id, list);
     }
 
+    const inScope = (profilesRes.data ?? []).filter((profile: any) => canEmailRecipient(session, assignments.get(profile.id) ?? []));
+
+    // One lookup per user in scope: the bulk auth user list fails on this project's auth data.
+    const emails = new Map<string, string>();
+    for (let start = 0; start < inScope.length; start += 10) {
+      await Promise.all(inScope.slice(start, start + 10).map(async (profile: any) => {
+        const { data } = await admin.auth.admin.getUserById(profile.id);
+        const email = data?.user?.email;
+        if (email && !email.endsWith(".local")) emails.set(profile.id, email);
+      }));
+    }
+
     // Names follow the viewer's language; email addresses stay as they are.
     const lang = await getRequestLanguage();
-    const profiles = await localizeRecordFields<any>(profilesRes.data ?? [], "profiles", ["full_name"], lang);
+    const profiles = await localizeRecordFields<any>(inScope.filter((p: any) => emails.has(p.id)), "profiles", ["full_name"], lang);
 
     const recipients = profiles
-      .filter((profile: any) => {
-        const email = emails.get(profile.id);
-        return Boolean(email) && !email!.endsWith(".local") && canEmailRecipient(session, assignments.get(profile.id) ?? []);
-      })
       .map((profile: any) => ({
         id: profile.id,
         name: profile.full_name,
