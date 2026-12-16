@@ -1145,6 +1145,9 @@ export type UiKey =
   | "ls.step_goods"
   | "ls.step_n_of_3"
   | "ls.step_n_of_4"
+  | "ls.local_sales"
+  | "ls.steps_hint"
+  | "ls.select_account"
   | "ls.step_reports"
   | "ls.step_bill_a4"
   | "ls.tax_pct"
@@ -23326,6 +23329,9 @@ const en: Dict = {
   "ls.step_goods": "Goods",
   "ls.step_n_of_3": "Step {n} of 3",
   "ls.step_n_of_4": "Step {n} of 4",
+  "ls.local_sales": "Local Sales",
+  "ls.steps_hint": "1 Choose accounts · 2 Add goods · 3 Check reports · 4 Print bill",
+  "ls.select_account": "Select account…",
   "ls.step_reports": "Reports",
   "ls.step_bill_a4": "Bill (A4)",
   "ls.tax_pct": "Tax %",
@@ -77136,6 +77142,9 @@ const ur: Dict = {
   "ls.step_goods": "مال",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
   "ls.step_n_of_4": "مرحلہ {n} از 4",
+  "ls.local_sales": "لوکل سیلز",
+  "ls.steps_hint": "1 اکاؤنٹ منتخب کریں · 2 مال شامل کریں · 3 رپورٹ دیکھیں · 4 بل پرنٹ کریں",
+  "ls.select_account": "اکاؤنٹ منتخب کریں…",
   "ls.step_reports": "ریپورتس",
   "ls.step_bill_a4": "بل (A4)",
   "ls.tax_pct": "ٹیکس %",
@@ -107961,6 +107970,9 @@ const ar: Dict = {
   "ls.step_goods": "البضائع",
   "ls.step_n_of_3": "ستیب {n} وف 3",
   "ls.step_n_of_4": "الخطوة {n} من 4",
+  "ls.local_sales": "المبيعات المحلية",
+  "ls.steps_hint": "1 اختر الحسابات · 2 أضف البضائع · 3 راجع التقارير · 4 اطبع الفاتورة",
+  "ls.select_account": "اختر الحساب…",
   "ls.step_reports": "ریبورتس",
   "ls.step_bill_a4": "الفاتورة (A4)",
   "ls.tax_pct": "الضريبة %",
@@ -138785,6 +138797,9 @@ const fa: Dict = {
   "ls.step_goods": "کالا",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
   "ls.step_n_of_4": "مرحله {n} از 4",
+  "ls.local_sales": "فروش محلی",
+  "ls.steps_hint": "1 حساب‌ها را انتخاب کنید · 2 کالا اضافه کنید · 3 گزارش‌ها را بررسی کنید · 4 صورتحساب را چاپ کنید",
+  "ls.select_account": "انتخاب حساب…",
   "ls.step_reports": "ریپورتس",
   "ls.step_bill_a4": "صورت‌حساب (A4)",
   "ls.tax_pct": "مالیات %",
@@ -169614,6 +169629,9 @@ const ps: Dict = {
   "ls.step_goods": "توکي",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
   "ls.step_n_of_4": "{n} ګام له 4 څخه",
+  "ls.local_sales": "ځایي پلور",
+  "ls.steps_hint": "1 حسابونه وټاکئ · 2 مال ورزیات کړئ · 3 راپورونه وګورئ · 4 بل چاپ کړئ",
+  "ls.select_account": "حساب وټاکئ…",
   "ls.step_reports": "ریپورتس",
   "ls.step_bill_a4": "بل (A4)",
   "ls.tax_pct": "مالیه %",
