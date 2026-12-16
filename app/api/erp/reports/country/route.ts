@@ -16,6 +16,7 @@ import {
   type CenterDomain
 } from "@/lib/reports/center-totals";
 import { CENTER_TEXT_PARAMS, type CenterTextParam, assertDomainAllowed, defaultDomain, loadCenterFilterOptions, loadCenterRows, localizeCenterRows } from "@/lib/reports/center-register";
+import { addRowDetails, centerDay } from "@/lib/reports/center-row-details";
 import { assertCenterRead, reportScopeLevel, sessionReportDomains } from "@/lib/reports/report-access";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,8 @@ const querySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   status: z.string().trim().max(40).optional(),
+  /** the viewer's own calendar day, for the daily entries card */
+  today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   currency: z.string().trim().max(8).optional(),
   paymentMode: z.string().trim().max(40).optional(),
   amountMin: z.coerce.number().finite().optional(),
@@ -70,6 +73,7 @@ export async function GET(request: NextRequest) {
       from: blankToUndefined(sp.get("from")),
       to: blankToUndefined(sp.get("to")),
       status: blankToUndefined(sp.get("status")),
+      today: blankToUndefined(sp.get("today")),
       currency: blankToUndefined(sp.get("currency")),
       paymentMode: blankToUndefined(sp.get("paymentMode")),
       amountMin: blankToUndefined(sp.get("amountMin")),
@@ -95,7 +99,10 @@ export async function GET(request: NextRequest) {
     });
     const total = rows.length;
     const start = (q.page - 1) * q.pageSize;
-    const shown = q.all === "1" ? rows : rows.slice(start, start + q.pageSize);
+    const picked = q.all === "1" ? rows : rows.slice(start, start + q.pageSize);
+    const shown = (await withLocalPg((sql) => addRowDetails(sql, picked)).catch(() => null)) ?? picked;
+    const day = centerDay(q.today ?? new Date().toISOString().slice(0, 10), q.to);
+    const dayRows = rows.filter((r) => r.date === day);
 
     const [options, assigned] = await Promise.all([
       q.options === "1" ? loadCenterFilterOptions(session, domain) : Promise.resolve(null),
@@ -119,6 +126,7 @@ export async function GET(request: NextRequest) {
       totals: totalsByCurrency(rows),
       grand: grandTotalsByCurrency(rows),
       countsByType: countsByType(rows),
+      daily: { day, total: dayRows.length, grand: grandTotalsByCurrency(dayRows), countsByType: countsByType(dayRows) },
       truncated,
       statuses,
       currencies,

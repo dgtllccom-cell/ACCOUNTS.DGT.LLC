@@ -22,8 +22,7 @@ export default async function ReportsPage() {
   const globalOverview = session.isSuperAdmin || session.roles.includes("super_admin_reports");
   return (
     <div className="w-full px-3 py-4 sm:px-6 lg:px-8">
-      <ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="center" />
-      <ReportsCenterPage
+      <ReportsCenterPage nav={<ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="center" />}
         lang={lang}
         initialDomain={defaultDomain(session)}
         extra={globalOverview ? <SuperAdminReportView viewerId={session.userId} viewerName={session.fullName || session.email || "SUPER ADMIN"} viewerRole={scope.level === "global" ? "GLOBAL" : "ADMIN"} /> : undefined}
