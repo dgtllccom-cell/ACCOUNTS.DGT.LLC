@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -1319,7 +1320,7 @@ export function LocalPurchaseTransferPaymentView({
                   onClick={() => {
                     setActionsOpen(false);
                     setPrintingBill(null);
-                    setTimeout(() => window.print(), 60);
+                    setTimeout(() => printScreen(tr("Local Purchase Transfer Payment")), 60);
                   }}
                   className="w-full px-3.5 py-2 text-left font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                 >
