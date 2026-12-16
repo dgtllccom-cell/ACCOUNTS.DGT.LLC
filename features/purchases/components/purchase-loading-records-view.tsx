@@ -1,5 +1,8 @@
 "use client";
 
+import { contractLines, loadingGoodsValue } from "@/lib/purchases/loading-value";
+import { goodsEntriesPayload, lineQuantity, linesQuantity, linesWeights, loadedByGoods, overloadedGoods, type LoadingGoodsLine } from "@/lib/purchases/loading-goods-lines";
+import { loadingGoodsOf, loadingPartiesOf } from "@/lib/reports/trade-documents/loading-documents";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
 import { BookingCompanySelect, LoadingPartyLinksFields, type BookingSide } from "@/features/purchases/components/loading-party-pickers";
@@ -185,6 +188,12 @@ function calcLoadingFinance(h: LoadingRecord, poRow: any = {}, form: any = {}) {
     amountUSD = proRataRatio * poTotal;
   }
 
+  // several goods in one loading: each line at its own contract price (same rule the server uses)
+  if (asRecordArray<any>(reportPayload.goodsEntries).length > 1) {
+    const own = loadingGoodsValue(contractLines(goods), { loaded_quantity: qty, net_weight: netWeight, report_payload: reportPayload });
+    if (own != null) amountUSD = own;
+  }
+
   const poCountryName = (poRow?.countryName || form.branchCountry || "").toLowerCase();
   const poLocalCurrency = form.branchCurrency || poRow?.countries?.currency || (poCountryName.includes("emirate") || poCountryName.includes("uae") ? "AED" : poCountryName.includes("afghanistan") ? "AFN" : poCountryName.includes("iran") ? "IRR" : poCountryName.includes("china") ? "CNY" : poCountryName.includes("india") ? "INR" : "PKR");
   const fallbackRate = getDefaultExRate(poLocalCurrency);
@@ -324,6 +333,8 @@ export function LoadDetailsModal({
   const [divideType, setDivideType] = useState("D/KGs");
   const [divideWeightValue, setDivideWeightValue] = useState("1");
   const [qualityReportRef, setQualityReportRef] = useState("");
+  /** goods already added to this loading; the form below them holds the line being typed */
+  const [goodsLines, setGoodsLines] = useState<LoadingGoodsLine[]>([]);
   // Loading is OPERATIONAL: no purchase currency, exchange rate, purchase rate or converted amount lives here.
   const [containerTypeInput, setContainerTypeInput] = useState(record.container_type || "40 FT");
   const [voyageNo, setVoyageNo] = useState("");
@@ -606,6 +617,7 @@ export function LoadDetailsModal({
     }
     setOriginCountry(h.report_payload?.originCountry || "");
     setGoodsName(h.report_payload?.goodsName || "");
+    setGoodsLines([]);
     setHsCode(h.report_payload?.hsCode || "0000");
     setAllotName(h.report_payload?.allotName || "ALT-4733");
     setBrand(h.report_payload?.brand || "");
@@ -617,6 +629,16 @@ export function LoadDetailsModal({
     setDivideType(h.report_payload?.divideType || "D/KGs");
     setDivideWeightValue(h.report_payload?.divideWeightValue || "1");
     setQualityReportRef(h.report_payload?.qualityReportRef || "");
+    {
+      // a loading with several goods: all but the last go to the list, the last one into the form
+      const saved = asRecordArray<any>(h.report_payload?.goodsEntries).filter((l) => lineQuantity(l) > 0);
+      if (saved.length > 1) {
+        const text = (v: unknown) => (v == null ? "" : String(v));
+        const lines: LoadingGoodsLine[] = saved.map((l) => ({ goodsName: text(l.goodsName), quantityNo: String(lineQuantity(l)), qtyName: text(l.qtyName), oneQtyKgs: text(l.oneQtyKgs), oneEmptyKgs: text(l.oneEmptyKgs), divideType: text(l.divideType), divideWeightValue: text(l.divideWeightValue), qualityReportRef: text(l.qualityReportRef), originCountry: text(l.originCountry), hsCode: text(l.hsCode), allotName: text(l.allotName), brand: text(l.brand), sizeSpec: text(l.sizeSpec) }));
+        setGoodsLines(lines.slice(0, -1));
+        showLine(lines[lines.length - 1]);
+      }
+    }
     setContainerTypeInput(h.container_type || record.container_type || "40 FT");
     setVoyageNo(h.voyage_no || "");
     setRailReference(h.rail_reference || "");
@@ -676,20 +698,7 @@ export function LoadDetailsModal({
     return () => { alive = false; };
   }, [useSharedPanel, showNewLoading, editingLoadingId, record.purchase_order_id, record.purchase_order_no]);
 
-  const itemLoadBalances = useMemo(() => {
-    const balances: Record<string, { loaded: number }> = {};
-    if (Array.isArray(history)) {
-      history.forEach(h => {
-        const gName = h.report_payload?.goodsName || h.report_payload?.item || "";
-        const qty = Number(h.report_payload?.quantityNo || h.loadedQuantity || 0);
-        if (gName) {
-          if (!balances[gName]) balances[gName] = { loaded: 0 };
-          balances[gName].loaded += qty;
-        }
-      });
-    }
-    return balances;
-  }, [history]);
+  const itemLoadBalances = useMemo(() => loadedByGoods(Array.isArray(history) ? history : []), [history]);
 
   // Lane state of every saved row: drives the Action column (Send to / Transfer / Track).
   const [laneStates, setLaneStates] = useState<Record<string, LaneState>>({});
@@ -753,7 +762,9 @@ export function LoadDetailsModal({
     }
   }
 
-  const newQuantity = Math.max(0, Number(newLoadingQuantity || 0));
+  const typedLine: LoadingGoodsLine = { goodsName, quantityNo: String(newLoadingQuantity || ""), qtyName, oneQtyKgs, oneEmptyKgs, divideType, divideWeightValue, qualityReportRef, originCountry, hsCode, allotName, brand, sizeSpec };
+  const allGoodsLines = lineQuantity(typedLine) > 0 ? [...goodsLines, typedLine] : goodsLines;
+  const newQuantity = linesQuantity(allGoodsLines);
   const previewLoadedQuantity = Math.min(totalQuantity || savedLoadedQuantity + newQuantity, savedLoadedQuantity + newQuantity);
   const previewBalanceQuantity = Math.max(0, totalQuantity - previewLoadedQuantity);
   const unitLabel = String(reportPayload.qtyName || form.qtyName || goods?.[0]?.qtyName || qtyName || "Bags");
@@ -811,7 +822,7 @@ export function LoadDetailsModal({
   const remainingNetWeight = Math.max(0, contractNetWeight - loadedNetWeight);
 
   const selectedWeightProfile = loadingWeightProfile(goods, form, goodsName);
-  const automaticWeights = loadingWeights(quantityNo, selectedWeightProfile, oneQtyKgs, oneEmptyKgs);
+  const automaticWeights = goodsLines.length ? linesWeights(allGoodsLines, goods, form) : loadingWeights(quantityNo, selectedWeightProfile, oneQtyKgs, oneEmptyKgs);
   const currentInputGrossKgs = automaticWeights.gross ?? 0;
   const currentInputNetKgs = automaticWeights.net ?? 0;
   const resetWeightOverrides = () => {
@@ -819,6 +830,33 @@ export function LoadDetailsModal({
     setTareWeightInput("");
     setNetWeightInput("");
   };
+  /** Put a goods line into the form (empty = a fresh line for the next goods). */
+  const showLine = (l: LoadingGoodsLine | null) => {
+    setGoodsName(l?.goodsName ?? ""); setQuantityNo(l?.quantityNo ?? ""); setNewLoadingQuantity(l?.quantityNo ?? "");
+    setQtyName(l?.qtyName || qtyName); setOneQtyKgs(l?.oneQtyKgs ?? ""); setOneEmptyKgs(l?.oneEmptyKgs ?? "");
+    setDivideType(l?.divideType || "D/KGs"); setDivideWeightValue(l?.divideWeightValue || "1"); setQualityReportRef(l?.qualityReportRef ?? "");
+    setOriginCountry(l?.originCountry ?? originCountry); setHsCode(l?.hsCode ?? ""); setAllotName(l?.allotName ?? allotName); setBrand(l?.brand ?? ""); setSizeSpec(l?.sizeSpec ?? "");
+  };
+  const goodsLineError = (lines: LoadingGoodsLine[]) => {
+    const over = overloadedGoods(lines, goods, loadedByGoods(history, editingLoadingId));
+    return over ? `${over.name}: ${tt("plr.err_exceeds_remaining", "Loading quantity is more than the quantity still to load.")} (${over.left.toLocaleString()} ${unitLabel})` : "";
+  };
+  const addGoodsLine = () => {
+    if (!goodsName.trim() || lineQuantity(typedLine) <= 0) { failLoading(tt("plr.err_goods_first", "Select the goods and enter its quantity first.")); return; }
+    const problem = goodsLineError(allGoodsLines);
+    if (problem) { failLoading(problem); return; }
+    setFailedMessage("");
+    setGoodsLines(allGoodsLines);
+    resetWeightOverrides();
+    showLine(null);
+  };
+  const editGoodsLine = (i: number) => {
+    const rest = goodsLines.filter((_, k) => k !== i);
+    setGoodsLines(goodsName.trim() && lineQuantity(typedLine) > 0 ? [...rest, typedLine] : rest);
+    resetWeightOverrides();
+    showLine(goodsLines[i]);
+  };
+
   async function downloadLoadDetails(kind: "json" | "pdf") {
     if (kind === "pdf") {
       const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
@@ -852,6 +890,9 @@ export function LoadDetailsModal({
       failLoading(tt("plr.enter_qty", "Enter loading quantity first."));
       return;
     }
+    const unnamed = goodsLines.length > 0 && allGoodsLines.some((l) => !l.goodsName.trim());
+    const lineProblem = unnamed ? tt("plr.err_goods_first", "Select the goods and enter its quantity first.") : goodsLineError(allGoodsLines);
+    if (lineProblem) { failLoading(lineProblem); return; }
     const replacedQty = editingLoadingId ? Number(history.find((x) => x.id === editingLoadingId)?.report_payload?.loadedQuantity || history.find((x) => x.id === editingLoadingId)?.loadedQuantity || 0) : 0;
     if (totalQuantity > 0 && newQuantity > remainingBeforeEntry + replacedQty + 0.0001) {
       failLoading(tt("plr.err_exceeds_remaining", "Loading quantity is more than the quantity still to load.") + ` (${(remainingBeforeEntry + replacedQty).toLocaleString()} ${unitLabel})`);
@@ -919,7 +960,7 @@ export function LoadDetailsModal({
             ...transitPayload(transitStops),
             sourceRecordId: record.id,
             sourceLoadingRecordNo: record.loading_record_no,
-            entryCount: 1,
+            entryCount: Math.max(1, allGoodsLines.length),
             totalContainerCount: Number(containerCount) || 1,
             loadedQuantity: newQuantity,
             loadingQuantity: newQuantity,
@@ -942,24 +983,11 @@ export function LoadDetailsModal({
             receivingDate: receivingDateState,
             vesselName,
             action: "new_loading_entry",
-            goodsEntries: [{
-              goodsName,
-              quantityNo: quantityNo,
-              qtyName,
-              oneQtyKgs,
-              oneEmptyKgs,
-              divideType,
-              divideWeightValue,
-              qualityReportRef,
-              originCountry,
-              hsCode,
-              allotName,
-              brand,
-              sizeSpec
-            }],
-            originCountry, goodsName, hsCode, allotName, brand, sizeSpec,
-            qtyName, quantityNo, oneQtyKgs, oneEmptyKgs, divideType, divideWeightValue,
-            qualityReportRef
+            goodsEntries: goodsEntriesPayload(allGoodsLines, goods),
+            // the flat keys older readers use: the first goods line, with the quantity of the whole loading
+            ...allGoodsLines[0],
+            goodsName: [...new Set(allGoodsLines.map((l) => l.goodsName.trim()))].join(", "),
+            quantityNo: allGoodsLines.length > 1 ? String(newQuantity) : allGoodsLines[0]?.quantityNo ?? quantityNo
           }
         })
       });
@@ -968,6 +996,7 @@ export function LoadDetailsModal({
       
       const totalContainers = Math.max(1, Number(containerCount) || 1);
       setEditingLoadingId(null);
+      setGoodsLines([]);
       // Only Edit Entry saves through this form now: back to the list. (A still-open "new" state would pop the New Loading panel.)
       setShowNewLoading(false);
       if (currentContainerIndex < totalContainers) {
@@ -1775,7 +1804,7 @@ export function LoadDetailsModal({
 
                       <div className="mt-4">
                         <p className="mb-1.5 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">{tt("plrf.tab_parties", "Parties")}</p>
-                        <LoadingPartyLinksFields lang={activeLang} value={partyLinks} onChange={(role, next) => setPartyLinks((prev) => ({ ...prev, [role]: next }))} />
+                        <LoadingPartyLinksFields lang={activeLang} bookingAccounts={[bookingSides.dr, bookingSides.cr]} value={partyLinks} onChange={(role, next) => setPartyLinks((prev) => ({ ...prev, [role]: next }))} />
                       </div>
 
                       <div className="mt-5">
@@ -1873,6 +1902,7 @@ export function LoadDetailsModal({
                         <label className="space-y-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 col-span-2">
                           {tt("plr.goods_name", "Goods Name")}
                           <select
+                            data-testid="ld-goods-select"
                             value={goodsName}
                             onChange={(e) => {
                               const selectedName = e.target.value;
@@ -1964,6 +1994,26 @@ export function LoadDetailsModal({
                         </label>
                       </div>
 
+                      <div className="mb-6 space-y-2" data-testid="ld-goods-lines">
+                        {goodsLines.length > 0 && (
+                          <ul className="divide-y divide-slate-100 rounded-lg border border-emerald-300 bg-white dark:divide-slate-800 dark:border-emerald-800 dark:bg-slate-950">
+                            {goodsLines.map((l, i) => {
+                              const w = linesWeights([l], goods, form);
+                              return (
+                                <li key={i} data-testid="ld-goods-line" className="flex items-center gap-2 px-3 py-2 text-[12px]">
+                                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">{i + 1}</span>
+                                  <span className="min-w-0 flex-1"><b className="block truncate" dir="auto">{l.goodsName}</b><span className="block text-[11px] text-slate-600 dark:text-slate-300"><bdi>{lineQuantity(l).toLocaleString()} {l.qtyName}</bdi>{w.gross != null && <> · {tt("plr.f_gross", "Gross:")} <bdi dir="ltr">{w.gross.toLocaleString()}</bdi></>}{w.net != null && <> · {tt("plr.f_net", "Net:")} <bdi dir="ltr">{w.net.toLocaleString()}</bdi></>}</span></span>
+                                  <button type="button" onClick={() => editGoodsLine(i)} aria-label={`${tt("plr.a_edit_entry", "Edit Entry")} ${i + 1}`} className="grid h-8 w-8 place-items-center rounded-md text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
+                                  <button type="button" onClick={() => { resetWeightOverrides(); setGoodsLines(goodsLines.filter((_, k) => k !== i)); }} aria-label={`${tt("plr.a_delete_entry", "Delete Entry")} ${i + 1}`} className="grid h-8 w-8 place-items-center rounded-md text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                                </li>
+                              );
+                            })}
+                            <li className="flex justify-between px-3 py-2 text-[12px] font-bold"><span>{tt("plr.goods_total", "Total in this loading")}</span><bdi>{newQuantity.toLocaleString()} {unitLabel}</bdi></li>
+                          </ul>
+                        )}
+                        <button type="button" data-testid="ld-add-goods" onClick={addGoodsLine} className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-dashed border-emerald-600 bg-white px-3 text-[12px] font-bold text-emerald-800 hover:bg-emerald-50 dark:bg-slate-950 dark:text-emerald-300"><Plus className="h-4 w-4" />{tt("plr.add_goods", "Add more goods to this loading")}</button>
+                      </div>
+
                       <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 mb-6 dark:border-emerald-900/30 dark:bg-emerald-950/20" data-testid="loading-container-panel">
                         <h4 className="text-[11px] font-black uppercase tracking-widest text-teal-700 dark:text-teal-400 mb-3">{tt("plr.container_section", "Container, Seal & Weights")}</h4>
 
@@ -2031,7 +2081,7 @@ export function LoadDetailsModal({
                               {goods.map((g: any, gIdx: number) => {
                                 const name = g.goodsName || g.item || "-";
                                 const poQty = Number(g.qtyNo || g.quantity || 0);
-                                const loaded = itemLoadBalances[name]?.loaded || 0;
+                                const loaded = itemLoadBalances[name] || 0;
                                 const bal = Math.max(0, poQty - loaded);
                                 return (
                                   <tr key={gIdx} className="text-slate-655 dark:text-slate-350 hover:bg-slate-50/50 dark:hover:bg-slate-900/50 transition">
@@ -2450,21 +2500,8 @@ export function LoadDetailsModal({
                               buttonClassName="grid h-9 w-9 place-items-center rounded-lg border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
                               trigger={<MoreVertical className="h-4 w-4" />}
                             >
-                              {(close) => (
-                                <div className="w-64 py-1" data-testid="row-actions-menu">
-                                  {ls && (
-                                    <a href={laneHref({ focus: ls.id })} data-testid="row-open-lane" onClick={() => close()} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 text-blue-700" title={tt("plane.act_open_lane", "Open in Purchase Lane")}>
-                                      <Route className="h-4 w-4" /> {tt("plane.act_open_lane", "Open in Purchase Lane")}
-                                    </a>
-                                  )}
-                                  <button type="button" onClick={() => { close(); handleEditHistory(h); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" title={tt("plr.a_edit_entry", "Edit Entry")}>
-                                    <Pencil className="h-4 w-4 text-blue-600" /> {tt("plr.a_edit_entry", "Edit Entry")}
-                                  </button>
-                                  <button type="button" onClick={() => { close(); window.open(`/dashboard/purchase/purchase-loading-records/${h.id}?print=true`, "_blank"); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" title={tt("plr.a_print", "Print")}>
-                                    <Printer className="h-4 w-4 text-slate-600" /> {tt("plr.a_print", "Print")}
-                                  </button>
-                                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                                  <LoadingDocumentsMenuItems itemClassName="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" onPick={(docType) => { close(); setDocReq({
+                              {(close) => {
+                                const openLoadingDocument = (docType: LoadingDocRequest["docType"]) => setDocReq({
                               source: "purchase_order", docType, billId: record.purchase_order_id || null, billNo: h.purchase_order_no || record.purchase_order_no || null,
                               loading: {
                                 loadingNo: h.report_payload?.loadingNo || h.loading_no || null,
@@ -2477,14 +2514,31 @@ export function LoadDetailsModal({
                                 containerSize: h.container_type || null,
                                 portOfLoading: h.report_payload?.loadingPort || h.loading_location || null,
                                 portOfDischarge: h.report_payload?.receivingPort || h.receiving_location || null,
+                                goods: loadingGoodsOf(h.report_payload), parties: loadingPartiesOf(h.report_payload),
                               },
-                            }); }} />
+                                });
+                                return (
+                                <div className="w-64 py-1" data-testid="row-actions-menu">
+                                  {ls && (
+                                    <a href={laneHref({ focus: ls.id })} data-testid="row-open-lane" onClick={() => close()} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 text-blue-700" title={tt("plane.act_open_lane", "Open in Purchase Lane")}>
+                                      <Route className="h-4 w-4" /> {tt("plane.act_open_lane", "Open in Purchase Lane")}
+                                    </a>
+                                  )}
+                                  <button type="button" onClick={() => { close(); handleEditHistory(h); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" title={tt("plr.a_edit_entry", "Edit Entry")}>
+                                    <Pencil className="h-4 w-4 text-blue-600" /> {tt("plr.a_edit_entry", "Edit Entry")}
+                                  </button>
+                                  <button type="button" data-testid="row-print" onClick={() => { close(); openLoadingDocument("loading_slip"); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" title={tt("plr.a_print", "Print")}>
+                                    <Printer className="h-4 w-4 text-slate-600" /> {tt("plr.a_print", "Print")}
+                                  </button>
+                                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                                  <LoadingDocumentsMenuItems itemClassName="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" onPick={(docType) => { close(); openLoadingDocument(docType); }} />
                                   <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                                   <button type="button" disabled={savingNewLoading} onClick={() => { close(); handleDeleteHistory(h); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 text-rose-600 disabled:opacity-50" title={tt("plr.a_delete_entry", "Delete Entry")}>
                                     <Trash2 className="h-4 w-4" /> {tt("plr.a_delete_entry", "Delete Entry")}
                                   </button>
                                 </div>
-                              )}
+                                );
+                              }}
                             </ViewportActionMenu>
                           </div>
                         </td>
