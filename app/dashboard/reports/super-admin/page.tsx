@@ -21,8 +21,7 @@ export default async function SuperAdminReportsPage() {
   const scope = resolveReportScope(session);
   return (
     <div className="w-full px-3 py-4 sm:px-6 lg:px-8">
-      <ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="super_admin" />
-      <ReportsCenterPage
+      <ReportsCenterPage nav={<ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="super_admin" />}
         lang={lang}
         initialDomain={defaultDomain(session)}
         defaultTab="extra"

@@ -14,7 +14,7 @@ export default async function HandoverReportPage() {
   // the operational handover report is for everyone with report access; the access register / credential references / system documentation are privileged
   return (
     <div className="w-full">
-      <div className="px-3 pt-3 sm:px-6"><ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="handover" /></div>
+      <div className="px-3 pt-3 sm:px-6"><div className="max-w-sm"><ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="handover" /></div></div>
       <HandoverReportView privileged={session.isSuperAdmin} />
     </div>
   );

@@ -20,8 +20,7 @@ export default async function ShippingReportsPage() {
   const domains = sessionReportDomains(session);
   return (
     <div className="w-full px-3 py-4 sm:px-6 lg:px-8">
-      <ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="shipping" />
-      <ReportsCenterPage
+      <ReportsCenterPage nav={<ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="shipping" />}
         lang={lang}
         initialDomain={domains.shipping ? "shipping" : undefined}
         titleKey="title_shipping"

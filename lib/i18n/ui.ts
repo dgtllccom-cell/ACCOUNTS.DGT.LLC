@@ -15163,6 +15163,16 @@ export type UiKey =
   | "fbill.r_summary"
   | "fbill.r_with_bill"
   | "fbill.r_statement"
+  | "rc.kpi.daily"
+  | "rc.kpi.day"
+  | "rc.kpi.all"
+  | "rc.f.filters"
+  | "rc.col.serials"
+  | "rc.col.branch_only"
+  | "rc.serial.global"
+  | "rc.serial.country"
+  | "rc.serial.branch"
+  | "rc.serial.entry"
   | "sbr.edited_times"
   | "sbr.title_short"
   | "sbr.search"
@@ -43949,6 +43959,16 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "rc.kpi.daily": "Daily entries",
+  "rc.kpi.day": "This day",
+  "rc.kpi.all": "All in this list",
+  "rc.f.filters": "Filters",
+  "rc.col.serials": "Serial no.",
+  "rc.col.branch_only": "Show only this branch",
+  "rc.serial.global": "Global serial",
+  "rc.serial.country": "Country serial",
+  "rc.serial.branch": "Branch serial",
+  "rc.serial.entry": "Entry serial",
   "fbill.receipt": "Receipt",
   "fbill.r_receipt": "Receipt only",
   "fbill.r_summary": "Receipt with total and balance",
@@ -74529,6 +74549,16 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "rc.kpi.daily": "روزانہ کی انٹریاں",
+  "rc.kpi.day": "اس دن",
+  "rc.kpi.all": "اس لسٹ کا ٹوٹل",
+  "rc.f.filters": "فلٹر",
+  "rc.col.serials": "سیریل نمبر",
+  "rc.col.branch_only": "صرف یہ برانچ دکھائیں",
+  "rc.serial.global": "گلوبل سیریل",
+  "rc.serial.country": "ملک کا سیریل",
+  "rc.serial.branch": "برانچ سیریل",
+  "rc.serial.entry": "انٹری سیریل",
   "fbill.receipt": "رسید",
   "fbill.r_receipt": "صرف رسید",
   "fbill.r_summary": "رسید، کل رقم اور بیلنس کے ساتھ",
@@ -105335,6 +105365,16 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "rc.kpi.daily": "القيود اليومية",
+  "rc.kpi.day": "هذا اليوم",
+  "rc.kpi.all": "إجمالي هذه القائمة",
+  "rc.f.filters": "عوامل التصفية",
+  "rc.col.serials": "الرقم التسلسلي",
+  "rc.col.branch_only": "عرض هذا الفرع فقط",
+  "rc.serial.global": "التسلسل العام",
+  "rc.serial.country": "تسلسل الدولة",
+  "rc.serial.branch": "تسلسل الفرع",
+  "rc.serial.entry": "تسلسل القيد",
   "fbill.receipt": "إيصال",
   "fbill.r_receipt": "الإيصال فقط",
   "fbill.r_summary": "إيصال مع الإجمالي والرصيد",
@@ -136140,6 +136180,16 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "rc.kpi.daily": "ثبت‌های روزانه",
+  "rc.kpi.day": "این روز",
+  "rc.kpi.all": "جمع این فهرست",
+  "rc.f.filters": "فیلترها",
+  "rc.col.serials": "شماره سریال",
+  "rc.col.branch_only": "نمایش فقط این شعبه",
+  "rc.serial.global": "سریال سراسری",
+  "rc.serial.country": "سریال کشور",
+  "rc.serial.branch": "سریال شعبه",
+  "rc.serial.entry": "سریال ثبت",
   "fbill.receipt": "رسید",
   "fbill.r_receipt": "فقط رسید",
   "fbill.r_summary": "رسید با جمع و مانده",
@@ -166950,6 +167000,16 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "rc.kpi.daily": "ورځنۍ انټرۍ",
+  "rc.kpi.day": "دا ورځ",
+  "rc.kpi.all": "د دې لېست ټولټال",
+  "rc.f.filters": "فلټرونه",
+  "rc.col.serials": "سریال شمېره",
+  "rc.col.branch_only": "یوازې دا څانګه وښایئ",
+  "rc.serial.global": "نړیوال سریال",
+  "rc.serial.country": "د هېواد سریال",
+  "rc.serial.branch": "د څانګې سریال",
+  "rc.serial.entry": "د انټرۍ سریال",
   "fbill.receipt": "رسید",
   "fbill.r_receipt": "یوازې رسید",
   "fbill.r_summary": "رسید د ټولټال او پاتې سره",

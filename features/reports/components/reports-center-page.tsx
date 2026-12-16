@@ -8,8 +8,10 @@ import { ReportsCenter } from "@/features/reports/components/reports-center";
 
 /** The Reports Center register, optionally with one extra tab holding an existing detailed report (kept as it was, never duplicated). */
 export function ReportsCenterPage({
-  lang, initialDomain, titleKey, titleFallback, extra, extraLabelKey, extraLabelFallback, defaultTab = "register"
+  nav, lang, initialDomain, titleKey, titleFallback, extra, extraLabelKey, extraLabelFallback, defaultTab = "register"
 }: {
+  /** the list of reports; it sits in the third card, or above a detailed report that has its own screen */
+  nav?: ReactNode;
   lang: string; initialDomain?: CenterDomain; titleKey?: string; titleFallback?: string;
   extra?: ReactNode; extraLabelKey?: string; extraLabelFallback?: string; defaultTab?: "register" | "extra";
 }) {
@@ -25,7 +27,8 @@ export function ReportsCenterPage({
           ))}
         </div>
       ) : null}
-      {tab === "register" ? <ReportsCenter lang={lang} initialDomain={initialDomain} titleKey={titleKey} titleFallback={titleFallback} /> : extra}
+      {tab !== "register" && nav ? <div className="mb-3 max-w-sm">{nav}</div> : null}
+      {tab === "register" ? <ReportsCenter nav={nav} lang={lang} initialDomain={initialDomain} titleKey={titleKey} titleFallback={titleFallback} /> : extra}
     </div>
   );
 }

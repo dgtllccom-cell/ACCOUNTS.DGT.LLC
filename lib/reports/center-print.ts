@@ -8,11 +8,11 @@ import { currencyLabel } from "@/lib/i18n/currency-label";
 import { translateCountry, translateValue } from "@/lib/i18n/table-values";
 import { localizeName } from "@/lib/i18n/transliteration";
 
-export type CenterColumn = "date" | "type" | "entry" | "reference" | "party" | "bl" | "container" | "truck" | "vessel" | "port" | "country" | "branch" | "currency" | "amount" | "balance" | "status";
+export type CenterColumn = "serials" | "user" | "date" | "type" | "entry" | "reference" | "party" | "bl" | "container" | "truck" | "vessel" | "port" | "country" | "branch" | "currency" | "amount" | "balance" | "status";
 
 export const PRINT_COLUMNS: Record<CenterDomain, readonly CenterColumn[]> = {
-  business: ["date", "type", "entry", "reference", "party", "country", "branch", "currency", "amount", "balance", "status"],
-  shipping: ["date", "type", "entry", "party", "bl", "container", "truck", "vessel", "port", "branch", "currency", "amount", "status"]
+  business: ["serials", "date", "type", "entry", "reference", "party", "branch", "user", "currency", "amount", "balance", "status"],
+  shipping: ["date", "type", "entry", "party", "bl", "container", "truck", "vessel", "port", "branch", "user", "currency", "amount", "status"]
 };
 
 const money = (v: number | null) => (v == null ? "" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -21,6 +21,8 @@ const money = (v: number | null) => (v == null ? "" : v.toLocaleString("en-US", 
 export function centerCell(row: CenterRow, column: CenterColumn, lang: string, typeLabel: (key: string) => string): string {
   switch (column) {
     case "date": return row.date;
+    case "serials": return row.serials ? row.serials.branch || row.serials.country || row.serials.global || row.serials.entry : "";
+    case "user": return localizeName(row.userName, lang);
     case "type": return typeLabel(row.type);
     case "entry": return row.entryNo;
     case "reference": return row.referenceNo;
