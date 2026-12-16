@@ -1,0 +1,38 @@
+# DGT Office Studio (Stage 1)
+
+Inside the ERP: `/dashboard/office-studio`. Menu: DGT Office Studio. Access: `documents:read` or `reports:read`.
+
+| Page | Code | Does |
+| --- | --- | --- |
+| `/templates` | `lib/print-templates/`, `features/office-studio/components/template-studio.tsx` | 53 documents, 21 paper sizes plus own size, upright or wide, 10 designs, 5 languages, real pages, print or save as PDF |
+| `/pdf` | `lib/pdf/pdf-tools.ts`, `pdf-tool.tsx` | Merge, take out pages, turn, reorder, remove, page numbers, stamp. Files stay on the device |
+| `/labels` | `lib/barcodes/barcode-types.ts`, `label-tool.tsx` | 11 code types with check digits, 1 to 24 labels on a sheet, serial numbers, cutting marks |
+
+No database table, migration or API route is added. Nothing is written to accounts, stock, payments or email.
+
+## Print an ERP record with a template
+
+```tsx
+<TemplateStudio document={{
+  kind: "sales-invoice", company, number: bill.billNo, date: bill.date,
+  parties: [{ role: "Customer", lines: [bill.customerName] }],
+  rows: bill.items.map((x, i) => ({ sn: String(i + 1), description: x.name, qty: x.qtyText, unit: x.unit, price: x.rateText, amount: x.amountText })),
+  totals: [{ label: "Total", value: bill.totalText, strong: true }],
+}} />
+```
+
+Pass text that the ERP has already formatted. The print code never calculates or rounds.
+
+- Add a document: one line in `lib/print-templates/documents.ts`. Add a design: one entry in `designs.ts`. Add a paper: one entry in `paper.ts`.
+- Sample content always prints with a SAMPLE mark.
+- "Keep these settings" is stored on the device, not in the database.
+
+## Changed behaviour
+
+`openBarcodeLabelPrint` now prints real EAN-13 and UPC-A codes. A product whose stored number is not a valid EAN or UPC gets no label, and the sheet says how many were left out.
+
+## Not built yet
+
+Existing ERP bills and reports still use their current print; they are not connected to these templates yet. Also open: templates saved for a whole branch, QR document verification, Word and spreadsheet editors, office scanners, customer licences.
+
+New packages: `bwip-js` (MIT), `pdf-lib` (MIT), `pdfjs-dist` (Apache 2.0, already installed through `pdf-parse`).
