@@ -47,3 +47,15 @@ export const qtyText = (n: number, unit?: string) => `${new Intl.NumberFormat("e
 export function totalsLine(t: BillTotals) {
   return { purchased: t.purchased, sold: t.sold, remaining: t.remaining, lots: t.lots, entries: t.entries };
 }
+
+/** Every word of the search must appear somewhere in the bill (numbers, account, origin, goods, brand, lot, sales bills) or the sale. */
+export function matchesSearch(x: BalanceBill | BalanceSale, search: string): boolean {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const sale = (v: BalanceSale) => [v.salesBillNo, v.goodsName, v.buyerAccount, v.sellerAccount, v.truckBillNo, v.lotNo];
+  const fields = "entries" in x
+    ? [x.billNo, x.manualBillNo, x.purchaseAccountName, x.originCountry, ...x.entries.flatMap((e) => [e.goodsName, e.brand, e.origin, e.lotNo, e.lotRef]), ...x.sales.flatMap(sale)]
+    : sale(x);
+  const text = fields.filter(Boolean).join("\n").toLowerCase();
+  return words.every((w) => text.includes(w));
+}

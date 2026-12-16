@@ -11,14 +11,16 @@ import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertCircle, BarChart3, Boxes, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Download, Eye, FileSpreadsheet, FileText, Filter, Layers, Loader2,
-  MoreVertical, Package, Plus, Printer, RefreshCw, Search, ShoppingCart, Truck, Wallet, X, XCircle, Stethoscope,
+  AlertCircle, ArrowLeft, BarChart3, Boxes, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Eye, FileSpreadsheet, FileText, LayoutGrid, List, Loader2,
+  MoreVertical, Plus, Printer, RefreshCw, Search, Truck, Wallet, X, XCircle, Stethoscope,
 } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { t, type UiKey } from "@/lib/i18n/ui";
 import { localizeUom } from "@/lib/i18n/uom";
 import { printStore } from "@/lib/store/print-store";
-import { useErpPageMenu } from "@/components/layout/erp-page-menu";
+import { useErpPageNav } from "@/components/layout/erp-page-actions";
+import { useViewMode } from "@/components/layout/view-mode-store";
 import { resolveDocumentBranding } from "@/lib/reports/resolve-document-branding";
 import { buildStockBalanceHtml, type ReportInput, type ReportKind } from "@/lib/reports/stock-balance/build-report-html";
 import type { BalanceBill, BalanceCards, BalanceSale, BalanceTreatment, Perms } from "@/lib/services/stock-balance-report-service";
@@ -28,14 +30,13 @@ import type { BillSummary, PaymentRow, StockRow } from "@/lib/stock-balance/view
 type TabKey = "bills" | "sales" | "stock" | "payments" | "treatments";
 type Opt = { id: string; name: string; country_id?: string | null; country_branch_id?: string | null; company_id?: string | null };
 type Options = { countries: Opt[]; branches: Opt[]; cities: Opt[]; companies: Opt[]; warehouses: Opt[]; perms: Perms };
-type Filters = { countryId: string; companyId: string; countryBranchId: string; cityBranchId: string; warehouseId: string; billNo: string; salesBillNo: string; lotNo: string; goodsName: string; dateFrom: string; dateTo: string; status: string; type: string };
+type Filters = { countryId: string; companyId: string; countryBranchId: string; cityBranchId: string; warehouseId: string; search: string; salesBillNo: string; lotNo: string; goodsName: string; dateFrom: string; dateTo: string; status: string; type: string };
 type ListData = { view: TabKey; cards: BalanceCards; perms: Perms; rows: any[]; unlinkedSalesCount: number; pagination: { page: number; limit: number; totalRecords: number; totalPages: number } };
 type BillData = { bill: BalanceBill; cards: BalanceCards; goodsWise: GoodsSummaryRow[]; perms: Perms };
 type LotData = { bill: any; lotNo: string; entries: BalanceEntry[]; sales: BalanceSale[]; treatments: BalanceTreatment[]; transfers: any[]; totals: any; perms: Perms };
 
-const EMPTY: Filters = { countryId: "", companyId: "", countryBranchId: "", cityBranchId: "", warehouseId: "", billNo: "", salesBillNo: "", lotNo: "", goodsName: "", dateFrom: "", dateTo: "", status: "", type: "" };
+const EMPTY: Filters = { countryId: "", companyId: "", countryBranchId: "", cityBranchId: "", warehouseId: "", search: "", salesBillNo: "", lotNo: "", goodsName: "", dateFrom: "", dateTo: "", status: "", type: "" };
 const LIMIT = 100;
-const LANGS: Array<{ code: string; label: string }> = [{ code: "en", label: new Intl.DisplayNames(["en"], { type: "language" }).of("en") ?? "en" }, { code: "ar", label: "العربية" }, { code: "ur", label: "اردو" }, { code: "fa", label: "فارسی" }, { code: "ps", label: "پښتو" }];
 const nf = (n: number | null | undefined, d = 2) => (n == null || !Number.isFinite(n) ? "—" : new Intl.NumberFormat("en-US", { maximumFractionDigits: d }).format(n));
 const kg = (n: number | null | undefined) => (n == null || !Number.isFinite(n) || n === 0 ? "—" : nf(n));
 const dt = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
@@ -55,13 +56,17 @@ async function api<T = any>(url: string, init?: RequestInit): Promise<{ ok: bool
 
 export function StockBalanceReport({ session, initialTab = "bills" }: { session?: { fullName?: string | null; email?: string | null } | null; initialTab?: TabKey }) {
   const s = useErpScreen("sbr");
+  const tr = (key: UiKey, en: string) => t(s.lang, key, en);
   const router = useRouter();
   const sp = useSearchParams();
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [f, setF] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [curtainOpen, setCurtainOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const nav = useErpPageNav();
+  const view = useViewMode();
   const [opts, setOpts] = useState<Options | null>(null);
   const [list, setList] = useState<ListData | null>(null);
   const [bill, setBill] = useState<BillData | null>(null);
@@ -118,19 +123,19 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const flash = (m: string) => { setBanner(m); window.setTimeout(() => setBanner(null), 6000); };
   const openBill = (type: string, id: string) => { setBill(null); setLoading(true); setBillRef({ type, id }); router.replace(`?bill=${type}:${id}`, { scroll: false }); };
   const closeBill = () => { setBillRef(null); setBill(null); router.replace("?", { scroll: false }); };
-  const goTab = (t: TabKey) => { if (billRef) closeBill(); setLoading(true); setTab(t); setPage(1); };
-  const apply = () => { setLoading(true); setApplied({ ...f }); setPage(1); setFiltersOpen(false); };
+  const goTab = (t: TabKey) => { setCurtainOpen(false); if (!billRef && t === tab) return; if (billRef) closeBill(); setLoading(true); setTab(t); setPage(1); };
+  const apply = () => { if (billRef) closeBill(); setLoading(true); setApplied({ ...f }); setPage(1); setCurtainOpen(false); };
   const reset = () => { setLoading(true); setF(EMPTY); setApplied(EMPTY); setPage(1); };
 
-  const switchLang = (code: string) => {
-    localStorage.setItem("erp_lang", code);
-    document.cookie = `erp_lang=${encodeURIComponent(code)}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`;
-    document.documentElement.lang = code;
-    document.documentElement.dir = ["ur", "ar", "fa", "ps"].includes(code) ? "rtl" : "ltr";
-    window.dispatchEvent(new StorageEvent("storage", { key: "erp_lang", newValue: code }));
-    window.dispatchEvent(new Event("erp_language_changed"));
-    router.refresh();
-  };
+  // the ⋮ menu closes on an outside click; Escape closes the menu first, then the curtain
+  useEffect(() => {
+    if (!menuOpen && !curtainOpen) return;
+    const down = (e: MouseEvent) => { if (menuOpen && !menuRef.current?.contains(e.target as Node)) setMenuOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (menuOpen) setMenuOpen(false); else setCurtainOpen(false); };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [menuOpen, curtainOpen]);
 
   // ── printing / PDF / Excel ──
   const scopeLabel = () => {
@@ -143,7 +148,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const filterLines = () => {
     const l: Array<{ label: string; value: string }> = [];
     if (applied.dateFrom || applied.dateTo) l.push({ label: s.t("f_date", "Date Range"), value: `${applied.dateFrom || "…"} → ${applied.dateTo || "…"}` });
-    for (const [k, label] of [["billNo", s.t("f_bill", "Purchase Bill Number")], ["salesBillNo", s.t("f_sales_bill", "Sales Bill Number")], ["lotNo", s.t("f_lot", "Lot Number")], ["goodsName", s.t("f_goods", "Goods Name")], ["status", s.t("f_status", "Stock Status")]] as const) if (applied[k]) l.push({ label, value: applied[k] });
+    for (const [k, label] of [["search", s.t("search", "Search")], ["salesBillNo", s.t("f_sales_bill", "Sales Bill Number")], ["lotNo", s.t("f_lot", "Lot Number")], ["goodsName", s.t("f_goods", "Goods Name")], ["status", s.t("f_status", "Stock Status")]] as const) if (applied[k]) l.push({ label, value: applied[k] });
     return l;
   };
   const openReport = async (kind: ReportKind, data: Partial<ReportInput>, titleText: string) => {
@@ -184,8 +189,6 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
 
   // ── pieces ──
   const cards = (billRef ? bill?.cards : list?.cards) ?? null;
-  const payTop = cards?.payment;
-  const topTxt = (x?: { unit: string; qty: number; more: number }) => (x ? `${nf(x.qty)} ${U(x.unit)}${x.more ? ` +${x.more}` : ""}` : "0");
   const colHead = "px-2.5 py-2 text-start text-[12px] font-extrabold text-slate-700 dark:text-slate-200 whitespace-nowrap bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700";
   const cell = "px-2.5 py-2 text-[13px] border border-slate-100 dark:border-slate-700 align-top";
   const num = `${cell} text-end tabular-nums whitespace-nowrap`;
@@ -200,27 +203,39 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const payStatus = (st: string) => ({ paid: s.t("pay_paid", "Paid"), completed: s.t("pay_paid", "Paid"), partial: s.t("pay_partial", "Part paid"), partially_paid: s.t("pay_partial", "Part paid"), unpaid: s.t("pay_unpaid", "Unpaid"), pending: s.t("pay_unpaid", "Unpaid"), posted: s.t("pay_posted", "Posted"), cancelled: s.t("sale_cancelled", "Cancelled"), none: s.t("pay_none", "No payment yet") } as Record<string, string>)[st] || st;
   const typeLabel = (t: string) => (t === "booking" ? s.t("type_booking", "Booking") : s.t("type_local", "Local"));
 
-  const Card = ({ id, tone, icon: Icon, title, big, a, b, onClick }: { id: string; tone: string; icon: React.ComponentType<any>; title: string; big: string; a: [string, string]; b: [string, string]; onClick: () => void }) => (
-    <button type="button" id={id} onClick={onClick} className={`flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white text-center shadow-xs transition hover:shadow-md dark:bg-slate-900 ${tone}`}>
-      <span className="flex items-center justify-center gap-2 px-3 pt-2.5"><Icon className="h-5 w-5 shrink-0" /><span className="truncate text-[12px] font-black uppercase tracking-wide">{title}</span></span>
-      <span className="px-3 py-1 text-[22px] font-black tabular-nums" dir="ltr">{big}</span>
-      <span className="grid grid-cols-2 border-t border-current/20 bg-black/[0.03] text-[12px]">
-        <span className="flex flex-col py-1.5"><b className="tabular-nums" dir="ltr">{a[0]}</b><span className="opacity-80">{a[1]}</span></span>
-        <span className="flex flex-col border-s border-current/20 py-1.5"><b className="tabular-nums" dir="ltr">{b[0]}</b><span className="opacity-80">{b[1]}</span></span>
-      </span>
+  // ONE strip of six totals. Amounts are never added across currencies: PKR is the large figure, then AED, USD and the rest under it.
+  const CUR_ORDER = ["PKR", "AED", "USD"];
+  const curRank = (c: string) => { const i = CUR_ORDER.indexOf(c); return i < 0 ? CUR_ORDER.length : i; };
+  const payLines = Object.entries(cards?.payment.byCurrency ?? {}).filter(([, v]) => v.total || v.paid).sort((a, b) => curRank(a[0]) - curRank(b[0]) || b[1].total - a[1].total);
+  const weights = (w: { gross: number; net: number }) => [`${s.t("col_gross_short", "Gross")} ${nf(w.gross)} ${U("KG")}`, `${s.t("col_net_short", "Net")} ${nf(w.net)} ${U("KG")}`];
+  const qtyBig = (top: { unit: string; qty: number; more: number }) => <><bdi>{nf(top.qty)} {U(top.unit)}</bdi>{top.more > 0 && <span className="ms-1.5 text-[11px] font-semibold text-slate-500"><bdi dir="ltr">+{top.more}</bdi></span>}</>;
+  const qtyTitle = (m: Record<string, { qty: number }>) => Object.entries(m).filter(([, w]) => w.qty).map(([u, w]) => `${nf(w.qty)} ${U(u)}`).join(" · ");
+
+  const Total = ({ id, tone, label, big, lines, hint, onClick }: { id: string; tone: string; label: string; big: React.ReactNode; lines: React.ReactNode[]; hint?: string; onClick: () => void }) => (
+    <button type="button" id={id} title={hint || undefined} onClick={onClick} className="flex min-w-0 flex-col !items-stretch !justify-start !rounded-none bg-white px-3.5 py-2 text-start transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:bg-slate-900 dark:hover:bg-slate-800">
+      <span className={`block truncate text-[12px] font-bold lowercase first-letter:uppercase ${tone}`}>{label}</span>
+      <span className="block text-[17px] font-extrabold leading-6 tabular-nums text-slate-900 dark:text-slate-50">{big}</span>
+      {lines.map((l, i) => <span key={i} className="block text-[12px] leading-[18px] tabular-nums text-slate-600 dark:text-slate-300">{l}</span>)}
     </button>
   );
 
-  const CardsRow = () => !cards ? null : (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6" data-testid="sbr-cards">
-      <Card id="sbr-card-purchase" tone="border-blue-600 text-blue-700" icon={ShoppingCart} title={s.t("card_purchase", "TOTAL PURCHASE")} big={topTxt(cards.purchase.top)} a={[`${nf(cards.purchase.gross)} ${U("KG")}`, s.t("gross", "Gross Weight")]} b={[`${nf(cards.purchase.net)} ${U("KG")}`, s.t("net", "Net Weight")]} onClick={() => goTab("bills")} />
-      <Card id="sbr-card-sales" tone="border-green-600 text-green-700" icon={Truck} title={s.t("card_sales", "TOTAL SALES")} big={topTxt(cards.sales.top)} a={[`${nf(cards.sales.gross)} ${U("KG")}`, s.t("gross", "Gross Weight")]} b={[`${nf(cards.sales.net)} ${U("KG")}`, s.t("net", "Net Weight")]} onClick={() => goTab("sales")} />
-      <Card id="sbr-card-remaining" tone="border-orange-600 text-orange-700" icon={Package} title={s.t("card_remaining", "REMAINING STOCK")} big={topTxt(cards.remaining.top)} a={[`${nf(cards.remaining.gross)} ${U("KG")}`, s.t("gross", "Gross Weight")]} b={[`${nf(cards.remaining.net)} ${U("KG")}`, s.t("net", "Net Weight")]} onClick={() => goTab("stock")} />
-      <Card id="sbr-card-payment" tone="border-purple-600 text-purple-700" icon={Wallet} title={s.t("card_payment", "TOTAL PAYMENT")} big={money && payTop?.total != null ? `${payTop.currency} ${nf(payTop.total)}${payTop.more ? ` +${payTop.more}` : ""}` : s.t("not_shown", "Not Shown")} a={[money && payTop?.paid != null ? nf(payTop.paid) : "—", s.t("paid", "Paid")]} b={[money && payTop?.pending != null ? nf(payTop.pending) : "—", s.t("pending", "Pending")]} onClick={() => goTab("payments")} />
-      <Card id="sbr-card-treatment" tone="border-teal-600 text-teal-700" icon={Stethoscope} title={s.t("card_treatment", "STOCK TREATMENT")} big={`${nf(cards.treatment.received)} ${cards.purchase.top.unit}`} a={[nf(cards.treatment.treated), s.t("treated", "Treated")]} b={[nf(cards.treatment.pending), s.t("pending", "Pending")]} onClick={() => goTab("treatments")} />
-      <Card id="sbr-card-lots" tone="border-slate-600 text-slate-700" icon={Layers} title={s.t("card_lots", "TOTAL LOTS")} big={`${cards.lots.lots} / ${cards.lots.entries}`} a={[String(cards.lots.bills), s.t("bills", "Purchase Bills")]} b={[String(cards.lots.entries), s.t("entries", "Goods Entries")]} onClick={() => goTab("stock")} />
-    </div>
-  );
+  const CardsRow = () => {
+    if (!cards) return null;
+    const [main, ...rest] = payLines;
+    return (
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-slate-200 dark:border-slate-700 dark:bg-slate-700 md:grid-cols-3 xl:grid-cols-6" data-testid="sbr-cards">
+        <Total id="sbr-card-purchase" tone="text-blue-700 dark:text-blue-300" label={s.t("card_purchase", "TOTAL PURCHASE")} big={qtyBig(cards.purchase.top)} hint={qtyTitle(cards.purchase.byUnit)} lines={weights(cards.purchase)} onClick={() => goTab("bills")} />
+        <Total id="sbr-card-sales" tone="text-green-700 dark:text-green-300" label={s.t("card_sales", "TOTAL SALES")} big={qtyBig(cards.sales.top)} hint={qtyTitle(cards.sales.byUnit)} lines={weights(cards.sales)} onClick={() => goTab("sales")} />
+        <Total id="sbr-card-remaining" tone="text-orange-700 dark:text-orange-300" label={s.t("card_remaining", "REMAINING STOCK")} big={qtyBig(cards.remaining.top)} hint={qtyTitle(cards.remaining.byUnit)} lines={weights(cards.remaining)} onClick={() => goTab("stock")} />
+        <Total id="sbr-card-payment" tone="text-purple-700 dark:text-purple-300" label={s.t("card_payment", "TOTAL PAYMENT")} onClick={() => goTab("payments")}
+          big={!money ? s.t("not_shown", "Not Shown") : main ? <bdi>{nf(main[1].total)} <CurrencyName code={main[0]} /></bdi> : "0"}
+          lines={!money || !main ? [] : [...(rest.length ? [rest.map(([c, v], i) => <React.Fragment key={c}>{i > 0 && " · "}<bdi>{nf(v.total)} <CurrencyName code={c} /></bdi></React.Fragment>)] : []), `${s.t("paid", "Paid")} ${nf(main[1].paid)} · ${s.t("pending", "Pending")} ${nf(main[1].pending)}`]}
+          hint={money ? payLines.map(([c, v]) => `${c}: ${s.t("total", "Total")} ${nf(v.total)}, ${s.t("paid", "Paid")} ${nf(v.paid)}, ${s.t("pending", "Pending")} ${nf(v.pending)}`).join("\n") : undefined} />
+        <Total id="sbr-card-treatment" tone="text-teal-700 dark:text-teal-300" label={s.t("card_treatment", "STOCK TREATMENT")} big={<bdi>{nf(cards.treatment.received)} {U(cards.purchase.top.unit)}</bdi>} lines={[`${s.t("treated", "Treated")} ${nf(cards.treatment.treated)}`, `${s.t("pending", "Pending")} ${nf(cards.treatment.pending)}`]} onClick={() => goTab("treatments")} />
+        <Total id="sbr-card-lots" tone="text-slate-700 dark:text-slate-200" label={s.t("card_lots", "TOTAL LOTS")} big={<span dir="ltr">{cards.lots.lots} / {cards.lots.entries}</span>} lines={[`${s.t("bills", "Purchase Bills")} ${cards.lots.bills}`, `${s.t("entries", "Goods Entries")} ${cards.lots.entries}`]} onClick={() => goTab("stock")} />
+      </div>
+    );
+  };
 
   const Pager = () => list && list.pagination.totalPages > 1 ? (
     <div className="mt-2 flex items-center justify-between rounded-xl border bg-white px-4 py-2.5 text-[13px] font-semibold dark:bg-slate-900">
@@ -237,7 +252,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
     <button type="button" data-testid="sbr-lot-link" onClick={() => setLotRef({ type, billId, lotNo })} className="font-bold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{label ?? (lotNo === "—" ? s.t("not_loaded_lot", "Not loaded") : lotNo)}</button>
   );
   const BillLink = ({ type, id, no }: { type: string; id: string; no: string }) => (
-    <button type="button" data-testid="sbr-bill-link" onClick={() => openBill(type, id)} className="font-black text-blue-700 underline-offset-2 hover:underline dark:text-blue-300" dir="ltr">{no}</button>
+    <button type="button" data-testid="sbr-bill-link" onClick={() => openBill(type, id)} className="whitespace-nowrap font-black text-blue-700 underline-offset-2 hover:underline dark:text-blue-300" dir="ltr">{no}</button>
   );
 
   // ── list views ──
@@ -246,14 +261,14 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
     return (
       <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
         <table className="w-full min-w-[1100px] border-collapse" data-testid="sbr-bills-table">
-          <thead><tr>{[s.t("col_sno", "S.No"), s.t("col_purchase_bill", "Purchase Bill"), s.t("col_date", "Date"), s.t("col_type", "Type"), s.t("col_account", "Purchase Account"), s.t("col_country", "Country"), s.t("col_branch", "Branch"), s.t("col_origin", "Origin Country"), s.t("col_lots", "Lots"), s.t("col_entries", "Entries"), s.t("grp_purchased", "Purchased"), s.t("grp_sold", "Sold"), s.t("grp_remaining", "Remaining"), s.t("col_payment", "Payment"), ""].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
+          <thead><tr>{[s.t("col_sno", "S.No"), s.t("col_purchase_bill", "Purchase Bill"), s.t("col_date", "Date"), s.t("col_type", "Type"), s.t("col_account", "Purchase Account"), s.t("col_country", "Country"), s.t("col_branch", "Branch"), s.t("col_origin", "Origin Country"), s.t("col_lots", "Lots"), s.t("col_entries", "Entries"), s.t("grp_purchased", "Purchased"), s.t("grp_sold", "Sold"), s.t("grp_remaining", "Remaining"), s.t("col_payment", "Payment"), s.t("col_journal", "Journal")].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.length === 0 && <Empty cols={15} />}
             {rows.map((r, i) => (
               <tr key={r.id} data-testid="sbr-bill-row" className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                 <td className={num}>{(page - 1) * LIMIT + i + 1}</td>
                 <td className={cell}><BillLink type={r.type} id={r.id} no={r.billNo} />{r.manualBillNo && <div className="text-[11px] text-slate-500" dir="ltr">{r.manualBillNo}</div>}</td>
-                <td className={cell} dir="ltr">{dt(r.date)}</td>
+                <td className={`${cell} whitespace-nowrap`} dir="ltr">{dt(r.date)}</td>
                 <td className={cell}><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${r.type === "booking" ? "bg-blue-100 text-blue-900" : "bg-emerald-100 text-emerald-900"}`}>{typeLabel(r.type)}</span></td>
                 <td className={cell}>{r.purchaseAccountName || "—"}</td>
                 <td className={cell}>{r.countryName}</td>
@@ -265,7 +280,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
                 <td className={num}>{nf(r.totals.sold.qty)}</td>
                 <td className={`${num} font-black`}>{nf(r.totals.remaining.qty)}</td>
                 <td className={cell}>{money ? <span className="whitespace-nowrap">{r.paid != null ? nf(r.paid) : "—"} / {r.amount != null ? nf(r.amount) : "—"} <CurrencyName code={r.currency} /></span> : s.t("not_shown", "Not Shown")}</td>
-                <td className={cell}><button type="button" data-testid="sbr-view-journal" onClick={() => openBill(r.type, r.id)} className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[12px] font-bold text-white hover:bg-blue-700"><Eye className="h-3.5 w-3.5" />{s.t("view_journal", "View Full Journal")}</button></td>
+                <td className={cell}><button type="button" data-testid="sbr-view-journal" title={s.t("view_journal", "View Full Journal")} onClick={() => openBill(r.type, r.id)} className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[12px] font-bold text-white hover:bg-blue-700"><Eye className="h-3.5 w-3.5" />{s.t("view", "View")}</button></td>
               </tr>
             ))}
           </tbody>
@@ -400,7 +415,6 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
     return (
       <div className="space-y-4" data-testid="sbr-bill-view">
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={closeBill} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border bg-white px-3 text-[13px] font-bold hover:bg-slate-50 dark:bg-slate-900">{s.isRtl ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}{s.t("back_to_list", "Back to all bills")}</button>
           <h2 className="text-[17px] font-black" dir="ltr">{b.billNo}</h2>
           <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${b.type === "booking" ? "bg-blue-100 text-blue-900" : "bg-emerald-100 text-emerald-900"}`}>{typeLabel(b.type)}</span>
         </div>
@@ -456,72 +470,71 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const cityOpts = (opts?.cities ?? []).filter((c) => (!f.countryBranchId || c.country_branch_id === f.countryBranchId) && (!f.companyId || c.company_id === f.companyId));
   const activeFilterCount = Object.values(applied).filter(Boolean).length;
   const reportDate = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  const kindMenu: Array<[string, string, boolean]> = [
-    ["journal", s.t("x_journal", "Complete Stock Journal — A4 Landscape PDF"), true], ["bill", s.t("x_bill", "Individual Purchase Bill Journal — PDF"), !!billRef],
-    ["stock", s.t("x_stock", "Country / Company / Branch Stock Report — PDF / Excel"), true], ["payments", s.t("x_payments", "Payment Report — PDF / Excel"), true], ["treatments", s.t("x_treatments", "Treatment Report — PDF / Excel"), true],
-  ];
-
-  // ONE ⋮ menu: the report kinds live in the global page-actions menu (no second menu inside the page). Print / PDF / Excel for the
-  // CURRENT view stay as the header buttons, so the generic Print / PDF / Edit / Refresh entries are hidden here.
-  useErpPageMenu(
-    kindMenu.filter(([, , on]) => on).flatMap(([k, label], idx) => [
-      { key: "pdf-" + k, label: label.split(" — ")[0] + " — PDF", icon: <FileText className="h-4 w-4" aria-hidden />, onSelect: () => void printCurrent(k), hidden: !perms.print, separatorBefore: idx === 0 },
-      { key: "xls-" + k, label: label.split(" — ")[0] + " — Excel", icon: <FileText className="h-4 w-4 text-green-700" aria-hidden />, onSelect: () => exportExcel(k), hidden: !perms.export }
-    ]),
-    { hideDefaults: ["print", "pdf", "edit", "refresh"] }
+  const current = tabs.find((t) => t.key === tab)!;
+  const goBack = () => { if (billRef) closeBill(); else nav.back(); };
+  const runMenu = (fn: () => void) => { setMenuOpen(false); fn(); };
+  const iconBtn = "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800";
+  const menuItem = (testId: string, icon: React.ReactNode, label: string, onSelect: () => void, opt: { disabled?: boolean; checked?: boolean } = {}) => (
+    <button type="button" role={opt.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={opt.checked} data-testid={testId} disabled={opt.disabled} onClick={() => runMenu(onSelect)} className={`flex min-h-[42px] w-full items-center gap-2.5 px-3.5 text-start text-[13px] font-bold hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800 ${opt.checked ? "text-blue-700 dark:text-blue-300" : ""}`}>{icon}<span className="flex-1">{label}</span>{opt.checked && <CheckCircle2 className="h-4 w-4" aria-hidden />}</button>
   );
 
   return (
     <div dir={s.dir} data-testid="stock-balance-report" className="mx-auto max-w-[1920px] space-y-3 p-3 sm:p-5">
-      {/* banner */}
-      <header className="flex flex-col gap-3 rounded-2xl border bg-white p-3 shadow-xs dark:bg-slate-900 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-700 text-[17px] font-black text-white">DGT</span><div className="leading-tight"><div className="text-[17px] font-black tracking-tight text-blue-900 dark:text-blue-200">DGT LLC</div><div className="text-[11px] font-bold tracking-widest text-slate-500">{s.t("tagline", "TRADING & LOGISTICS")}</div></div></div>
-        <div className="flex-1 rounded-lg bg-blue-800 px-4 py-2 text-center text-white lg:max-w-[560px]"><h1 className="text-[18px] font-black tracking-wide">{s.t("title", "GOODS MOVEMENT & STOCK REPORT")}</h1><p className="text-[11px] font-semibold tracking-[0.2em] opacity-90">{s.t("sub_line", "PURCHASE · SALES · REMAINING · PAYMENT · TREATMENT")}</p></div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="rounded-lg border px-3 py-1 text-[11px] leading-tight"><div className="text-slate-500">{s.t("report_date", "Report Date")}</div><b dir="ltr">{reportDate}</b><div className="text-slate-500">{s.t("generated_by", "Generated By")}: {session?.fullName || "ERP System"}</div></div>
-          {perms.print && <button type="button" data-testid="sbr-print" disabled={busyPrint} onClick={() => void printCurrent()} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-700 px-3 text-[13px] font-bold text-white hover:bg-blue-800"><Printer className="h-4 w-4" />{s.t("print", "Print")}</button>}
-          {perms.print && <button type="button" data-testid="sbr-pdf" disabled={busyPrint} onClick={() => void printCurrent()} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border-2 border-blue-700 px-3 text-[13px] font-bold text-blue-800 hover:bg-blue-50"><FileText className="h-4 w-4" />PDF</button>}
-          {perms.export && <button type="button" data-testid="sbr-excel" onClick={() => exportExcel(billRef ? "bill" : tab === "bills" ? "journal" : tab)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-green-700 px-3 text-[13px] font-bold text-white hover:bg-green-800"><FileSpreadsheet className="h-4 w-4" />Excel</button>}
+      {/* ONE top line. data-page-chrome: this page draws its own Back / ⋮ / Close, so the global page bar steps aside.
+          data-view-toggle-in-menu: list / card view lives in the ⋮ menu, so no second toggle is drawn. */}
+      <header data-page-chrome data-view-toggle-in-menu className="no-print flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2 shadow-xs dark:border-slate-700 dark:bg-slate-900 lg:flex-nowrap lg:px-3">
+        <button type="button" data-testid="sbr-back" onClick={goBack} title={billRef ? s.t("back_to_list", "Back to all bills") : undefined} className="order-1 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /><span className="max-sm:sr-only">{tr("pa.back", "Back")}</span></button>
+        <div className="order-2 flex min-w-0 flex-1 items-center gap-2.5 lg:flex-none">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-[13px] font-black text-white max-sm:hidden" dir="ltr" aria-hidden>DGT</span>
+          <div className="min-w-0 leading-tight"><div className="text-[12px] font-bold text-blue-800 dark:text-blue-300"><bdi>DGT LLC</bdi></div><h1 className="line-clamp-2 text-[13px] font-extrabold sm:text-[15px]">{s.t("title_short", "Goods movement and stock")}</h1></div>
         </div>
+        <form role="search" onSubmit={(e) => { e.preventDefault(); apply(); }} className="relative order-5 w-full min-w-0 lg:order-3 lg:w-auto lg:flex-1">
+          <button type="button" onClick={apply} aria-label={s.t("search", "Search")} className="absolute start-0 top-0 inline-flex h-10 w-10 items-center justify-center text-slate-500"><Search className="h-4 w-4" aria-hidden /></button>
+          <input data-testid="sbr-search" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} aria-label={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} placeholder={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} className={`${input} !ps-10 ${f.search || applied.search ? "!pe-10" : ""}`} />
+          {(f.search || applied.search) && <button type="button" data-testid="sbr-search-clear" aria-label={s.t("clear", "Clear")} onClick={() => { setF({ ...f, search: "" }); if (applied.search) { setLoading(true); setApplied({ ...applied, search: "" }); setPage(1); } }} className="absolute end-0 top-0 inline-flex h-10 w-10 items-center justify-center text-slate-500"><X className="h-4 w-4" aria-hidden /></button>}
+        </form>
+        <button type="button" data-testid="sbr-curtain-toggle" aria-expanded={curtainOpen} aria-controls="sbr-curtain" onClick={() => setCurtainOpen((v) => !v)} className="order-6 inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-blue-700 px-3.5 text-[13px] font-bold text-blue-800 hover:bg-blue-50 dark:text-blue-200 dark:hover:bg-slate-800 lg:order-4 lg:w-auto">{current.label}{activeFilterCount > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white" title={s.t("filters", "Filters")}>{activeFilterCount}</span>}<ChevronDown className={`h-4 w-4 transition-transform ${curtainOpen ? "rotate-180" : ""}`} aria-hidden /></button>
+        <div ref={menuRef} className="relative order-3 lg:order-5">
+          <button type="button" data-testid="sbr-menu" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={tr("pa.open_actions_menu", "Open page actions menu")} onClick={() => setMenuOpen((v) => !v)} className={iconBtn}>{busyPrint || loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <MoreVertical className="h-5 w-5" aria-hidden />}</button>
+          {menuOpen && (
+            <div role="menu" className="absolute end-0 top-full z-40 mt-1.5 w-64 overflow-hidden rounded-xl border bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              <div className="border-b px-3.5 py-2.5 text-[12px] leading-5 text-slate-600 dark:border-slate-700 dark:text-slate-300"><div>{s.t("report_date", "Report Date")}: <b dir="ltr">{reportDate}</b></div><div>{s.t("generated_by", "Generated By")}: <b dir="auto">{session?.fullName || "ERP System"}</b></div></div>
+              {perms.print && menuItem("sbr-print", <Printer className="h-4 w-4" aria-hidden />, s.t("print", "Print"), () => void printCurrent(), { disabled: busyPrint })}
+              {perms.print && menuItem("sbr-pdf", <FileText className="h-4 w-4" aria-hidden />, s.t("save_pdf", "Save as PDF"), () => void printCurrent(), { disabled: busyPrint })}
+              {perms.export && menuItem("sbr-excel", <FileSpreadsheet className="h-4 w-4" aria-hidden />, s.t("export_excel", "Export to Excel"), () => exportExcel(billRef ? "bill" : tab === "bills" ? "journal" : tab))}
+              {view.eligible && <div className="border-t dark:border-slate-700">{menuItem("sbr-view-list", <List className="h-4 w-4" aria-hidden />, tr("vm.list", "List view"), () => view.setMode("list"), { checked: view.mode === "list" })}{menuItem("sbr-view-cards", <LayoutGrid className="h-4 w-4" aria-hidden />, s.t("card_view", "Card view"), () => view.setMode("grid"), { checked: view.mode === "grid" })}</div>}
+              <div className="border-t dark:border-slate-700">{menuItem("sbr-refresh", <RefreshCw className="h-4 w-4" aria-hidden />, s.t("refresh", "Refresh"), () => void load(page))}</div>
+            </div>
+          )}
+        </div>
+        <button type="button" data-testid="sbr-close" aria-label={tr("pa.close_current_page", "Close current page")} title={tr("pa.close", "Close")} onClick={nav.close} className={`${iconBtn} order-4 text-red-700 lg:order-6 dark:text-red-400`}><X className="h-5 w-5" aria-hidden /></button>
       </header>
 
-      {/* tabs + language */}
-      <div className="flex flex-col gap-2 rounded-2xl border bg-white p-2 shadow-xs dark:bg-slate-900 2xl:flex-row 2xl:items-center 2xl:justify-between">
-        <div className="flex min-w-0 gap-1.5 overflow-x-auto" role="tablist">
-          {tabs.map((t) => { const Icon = t.icon; return <button key={t.key} role="tab" aria-selected={!billRef && tab === t.key} data-testid={`sbr-tab-${t.key}`} type="button" onClick={() => goTab(t.key)} className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-lg px-4 text-[14px] font-bold transition ${!billRef && tab === t.key ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100"}`}><Icon className="h-4 w-4" />{t.label}</button>; })}
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          {LANGS.map((l) => <button key={l.code} type="button" data-testid={`sbr-lang-${l.code}`} onClick={() => switchLang(l.code)} className={`min-h-[34px] rounded-lg border px-3 text-[12px] font-bold ${s.lang === l.code ? "border-green-600 bg-green-600 text-white" : "bg-white hover:bg-slate-50 dark:bg-slate-900"}`}>{l.label}</button>)}
-        </div>
-      </div>
-
-      {/* master filter */}
-      <div className="rounded-2xl border bg-white p-2.5 shadow-xs dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" data-testid="sbr-filter-toggle" onClick={() => setFiltersOpen((v) => !v)} className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 text-[13px] font-bold hover:bg-slate-50"><Filter className="h-4 w-4" />{s.t("filters", "Filters")}{activeFilterCount > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white">{activeFilterCount}</span>}<ChevronDown className={`h-4 w-4 transition ${filtersOpen ? "rotate-180" : ""}`} /></button>
-          <div className="relative min-w-[220px] flex-1"><Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input data-testid="sbr-search" value={f.billNo} onChange={(e) => setF({ ...f, billNo: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") apply(); }} placeholder={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} className={`${input} ps-9`} /></div>
-          <button type="button" onClick={() => void load(page)} className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 text-[13px] font-bold hover:bg-slate-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />{s.t("refresh", "Refresh")}</button>
-        </div>
-        {filtersOpen && (
-          <div className="mt-3 border-t pt-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* the curtain: the five reports and every filter, drawn down only when asked for */}
+      {curtainOpen && (
+        <section id="sbr-curtain" data-testid="sbr-curtain" aria-label={current.label} className="no-print rounded-xl border bg-white p-3 shadow-md dark:border-slate-700 dark:bg-slate-900">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5" role="tablist">
+            {tabs.map((t) => { const Icon = t.icon; const on = !billRef && tab === t.key; return <button key={t.key} role="tab" aria-selected={on} data-testid={`sbr-tab-${t.key}`} type="button" onClick={() => goTab(t.key)} className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-bold transition ${on ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100"}`}><Icon className="h-4 w-4" aria-hidden />{t.label}</button>; })}
+          </div>
+          <div onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) apply(); }} className="mt-3 border-t pt-3 dark:border-slate-700">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
               {lab(s.t("f_country", "Country"), <select value={f.countryId} onChange={(e) => setF({ ...f, countryId: e.target.value, countryBranchId: "", cityBranchId: "" })} className={input}><option value="">{s.t("all", "All")}</option>{opts?.countries.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
               {lab(s.t("f_company", "Company"), <select value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value, countryBranchId: "", cityBranchId: "" })} className={input}><option value="">{s.t("all", "All")}</option>{opts?.companies.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
               {lab(s.t("f_branch", "Branch"), <select value={f.countryBranchId} onChange={(e) => setF({ ...f, countryBranchId: e.target.value, cityBranchId: "" })} className={input}><option value="">{s.t("all", "All")}</option>{branchOpts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
               {lab(s.t("f_city", "City"), <select value={f.cityBranchId} onChange={(e) => setF({ ...f, cityBranchId: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option>{cityOpts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
               {lab(s.t("f_warehouse", "Warehouse"), <select value={f.warehouseId} onChange={(e) => setF({ ...f, warehouseId: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option>{opts?.warehouses.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
-              {lab(s.t("f_sales_bill", "Sales Bill Number"), <input value={f.salesBillNo} onChange={(e) => setF({ ...f, salesBillNo: e.target.value })} className={input} dir="ltr" />)}
+              {lab(s.t("f_type", "Purchase Type"), <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option><option value="booking">{s.t("type_booking", "Booking")}</option><option value="local">{s.t("type_local", "Local")}</option></select>)}
+              {lab(s.t("f_status", "Stock Status"), <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option>{["available", "in_transit", "not_loaded", "sold_out", "over_sold"].map((st) => <option key={st} value={st}>{({ available: s.t("st_available", "Available"), in_transit: s.t("st_in_transit", "In transit"), not_loaded: s.t("st_not_loaded", "Not loaded"), sold_out: s.t("st_sold_out", "Sold out"), over_sold: s.t("st_over_sold", "Over-sold") } as Record<string, string>)[st]}</option>)}</select>)}
               {lab(s.t("f_lot", "Lot Number"), <input value={f.lotNo} onChange={(e) => setF({ ...f, lotNo: e.target.value })} className={input} dir="ltr" />)}
               {lab(s.t("f_goods", "Goods Name"), <input value={f.goodsName} onChange={(e) => setF({ ...f, goodsName: e.target.value })} className={input} />)}
+              {lab(s.t("f_sales_bill", "Sales Bill Number"), <input value={f.salesBillNo} onChange={(e) => setF({ ...f, salesBillNo: e.target.value })} className={input} dir="ltr" />)}
               {lab(s.t("f_date_from", "From date"), <input type="date" value={f.dateFrom} onChange={(e) => setF({ ...f, dateFrom: e.target.value })} className={input} />)}
               {lab(s.t("f_date_to", "To date"), <input type="date" value={f.dateTo} onChange={(e) => setF({ ...f, dateTo: e.target.value })} className={input} />)}
-              {lab(s.t("f_status", "Stock Status"), <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option>{["available", "in_transit", "not_loaded", "sold_out", "over_sold"].map((st) => <option key={st} value={st}>{({ available: s.t("st_available", "Available"), in_transit: s.t("st_in_transit", "In transit"), not_loaded: s.t("st_not_loaded", "Not loaded"), sold_out: s.t("st_sold_out", "Sold out"), over_sold: s.t("st_over_sold", "Over-sold") } as Record<string, string>)[st]}</option>)}</select>)}
-              {lab(s.t("f_type", "Purchase Type"), <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option><option value="booking">{s.t("type_booking", "Booking")}</option><option value="local">{s.t("type_local", "Local")}</option></select>)}
             </div>
-            <div className="mt-3 flex gap-2"><button type="button" data-testid="sbr-apply" onClick={apply} className="min-h-[40px] rounded-lg bg-blue-700 px-4 text-[13px] font-bold text-white">{s.t("apply", "Apply filters")}</button><button type="button" onClick={reset} className="min-h-[40px] rounded-lg border px-4 text-[13px] font-bold">{s.t("reset", "Reset")}</button></div>
+            <div className="mt-3 flex justify-end gap-2"><button type="button" data-testid="sbr-reset" onClick={reset} className="min-h-[40px] rounded-lg border px-4 text-[13px] font-bold dark:border-slate-700">{s.t("clear", "Clear")}</button><button type="button" data-testid="sbr-apply" onClick={apply} className="min-h-[40px] rounded-lg bg-blue-700 px-4 text-[13px] font-bold text-white hover:bg-blue-800">{s.t("apply_close", "Apply and close")}</button></div>
           </div>
-        )}
-      </div>
+        </section>
+      )}
 
       {banner && <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-[13px] font-semibold text-emerald-900"><span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />{banner}</span><button type="button" onClick={() => setBanner(null)} aria-label={s.t("close", "Close")}><X className="h-4 w-4" /></button></div>}
       {error && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-[13px] font-semibold text-red-900"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span><button type="button" onClick={() => void load(page)} className="underline">{s.t("retry", "Try again")}</button></div>}

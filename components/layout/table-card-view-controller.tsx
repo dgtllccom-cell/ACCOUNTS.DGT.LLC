@@ -89,7 +89,7 @@ export function TableCardViewController() {
       // checking in the same tick showed a second (floating) toggle for a moment on every page that has its own.
       if (floatTimer) window.clearTimeout(floatTimer);
       if (tables.length === 0) setNeedFloating(false);
-      else floatTimer = window.setTimeout(() => setNeedFloating(!document.querySelector("[data-testid='view-mode-toggle']:not([data-floating] *)")), 400);
+      else floatTimer = window.setTimeout(() => setNeedFloating(!document.querySelector("[data-testid='view-mode-toggle']:not([data-floating] *), [data-view-toggle-in-menu]")), 400);
       const mode = viewModeStore.get().mode;
       main.setAttribute("data-view-mode", mode);
       if (mode === "grid") tables.forEach(annotate);
