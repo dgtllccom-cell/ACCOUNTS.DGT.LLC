@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Download, MoreVertical, RefreshCw, Search, X, Pencil, History, Printer } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -120,6 +121,9 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   const groupTitle = activeView === "super" ? s.t("panel2_country", "Country-wise bills") : activeView === "country" ? s.t("panel2_branch", "Branch-wise bills") : s.t("panel2_user", "User-wise bills");
   const groupCol = activeView === "super" ? s.t("col_country", "Country") : activeView === "country" ? s.t("col_branch", "Branch") : s.t("col_user", "User");
 
+  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setTopBarSlot(document.getElementById("erp-page-actions-slot")); }, []);
+
   const exportCsv = () => {
     const head = [s.t("h_booking", "Booking no"), s.t("h_bill", "Bill / Invoice"), s.t("h_date", "Date"), s.t("col_country", "Country"), s.t("col_branch", "Branch"), s.t("col_user", "User"),
       s.t("h_account", "Relevant account"), s.t("h_goods", "Goods"), s.t("qty", "Qty"), s.t("currency", "Currency"), s.t("bill_total", "Bill total"), s.t("total_paid", "Total paid"), s.t("remaining", "Remaining"),
@@ -159,38 +163,34 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
     { id: "paid", label: s.t("f_paid", "Fully paid") },
   ];
 
+  const btn = "inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
+  const actions = (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {classicHref && <Link href={classicHref as any} className={btn} data-testid="tpb-classic">{s.t("classic", "Classic view")}</Link>}
+      <button type="button" onClick={exportCsv} className={btn} data-testid="tpb-export"><Download className="h-3.5 w-3.5" />{s.t("export_csv", "Export CSV")}</button>
+      <button type="button" onClick={() => void load()} className={btn} data-testid="tpb-refresh"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />{s.t("refresh", "Refresh")}</button>
+    </div>
+  );
+
   return (
-    <section dir={s.dir} className="space-y-4" data-testid="transfer-payment-board">
-      {/* Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-900 p-4 text-white shadow-lg sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-200">{s.t("workflow", "Workflow · Transfer payment")}</div>
-            <h1 className="mt-1 text-xl font-black sm:text-2xl" data-testid="tpb-title">{s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])}</h1>
-            <div className="text-xs text-slate-300">{s.t(KIND_MODULE[kind][0], KIND_MODULE[kind][1])}</div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {classicHref && <Link href={classicHref as any} className="rounded-lg border border-white/20 px-3 py-2 text-xs font-bold hover:bg-white/10" data-testid="tpb-classic">{s.t("classic", "Classic view")}</Link>}
-            <button type="button" onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-2 text-xs font-bold hover:bg-white/10" data-testid="tpb-export">
-              <Download className="h-3.5 w-3.5" />{s.t("export_csv", "Export CSV")}
-            </button>
-            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-black text-slate-900 hover:bg-indigo-50" data-testid="tpb-refresh">
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />{s.t("refresh", "Refresh")}
-            </button>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="font-black uppercase tracking-widest text-slate-400">{s.t("view_as", "View as")}</span>
+    <section dir={s.dir} className="space-y-3" data-testid="transfer-payment-board">
+      {/* Compact top line: small title + role chips; actions go to the page's top bar when it has one */}
+      <div className="flex flex-wrap items-center justify-between gap-2" data-testid="tpb-topline">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-sm font-black text-slate-900 dark:text-white" data-testid="tpb-title">{s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])}</h1>
+          <span className="text-[11px] text-slate-400">· {s.t(KIND_MODULE[kind][0], KIND_MODULE[kind][1])}</span>
+          <span className="ms-2 text-[10px] font-black uppercase tracking-widest text-slate-400">{s.t("view_as", "View as")}</span>
           {(["super", "country", "branch"] as BoardViewer[]).map((v) => {
             const enabled = viewer === "super" || v === viewer;
             return (
-              <button key={v} type="button" disabled={!enabled} onClick={() => setViewAs(v)} data-testid={`tpb-view-${v}`}
-                className={`rounded-full px-3 py-1 font-bold transition ${activeView === v ? "bg-indigo-500 text-white" : enabled ? "bg-white/10 text-slate-200 hover:bg-white/20" : "cursor-not-allowed bg-white/5 text-slate-500"}`}>
+              <button key={v} type="button" disabled={!enabled || loading} onClick={() => setViewAs(v)} data-testid={`tpb-view-${v}`}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${!loading && activeView === v ? "bg-indigo-600 text-white" : enabled ? "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300" : "cursor-not-allowed bg-slate-50 text-slate-300 dark:bg-slate-900 dark:text-slate-600"}`}>
                 {roleLabel(v)}
               </button>
             );
           })}
         </div>
+        {topBarSlot ? createPortal(actions, topBarSlot) : actions}
       </div>
 
       {/* Three panels */}
