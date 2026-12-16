@@ -20,6 +20,7 @@ import { translateValue } from "@/lib/i18n/table-values";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import { assertRecordAccess } from "@/lib/services/stock-journal-service";
+import { matchesSearch } from "@/lib/stock-balance/views";
 import { allocateLoadings, extractPoGoodsLines, loadingFactFromRow, parseJsonish, receivingFacts, type LoadingFact } from "@/lib/stock-journal/model";
 import {
   EPS, add, entryLabel, maxTreatable, mergeUnitTotals, normalizeUnit, proportional, q4, remainingOf, statusOf, topUnit, totalsOf, treatmentFigures, treatmentSplit, zero,
@@ -47,6 +48,8 @@ export interface BalanceFilters {
   companyId?: string;
   warehouseId?: string;
   billNo?: string;
+  /** one search box: bill, goods, lot, brand, origin, account or sales bill, in the stored or the viewer's language */
+  search?: string;
   salesBillNo?: string;
   lotNo?: string;
   goodsName?: string;
@@ -685,8 +688,12 @@ export async function loadBalance(session: ErpSession, f: BalanceFilters) {
     };
   });
 
+  // names are matched as stored AND as the viewer reads them, so a search works in every language
+  const hit = f.search ? new Set([...out, ...unlinkedSales].filter((x) => matchesSearch(x, f.search!)).map((x) => x.id)) : null;
   await localizeBills(out, unlinkedSales, data.warehouses, f.lang);
-  return { bills: out, unlinkedSales, cards: cardsOf(out, perms.money), perms, warehouses: data.warehouses, companies: data.companies };
+  if (hit) out = out.filter((b) => hit.has(b.id) || matchesSearch(b, f.search!));
+  const looseSales = hit ? unlinkedSales.filter((x) => hit.has(x.id) || matchesSearch(x, f.search!)) : unlinkedSales;
+  return { bills: out, unlinkedSales: looseSales, cards: cardsOf(out, perms.money), perms, warehouses: data.warehouses, companies: data.companies };
 }
 
 /** Product, warehouse, account, brand, and origin names are localized in the viewer's language; stored text is never modified. */

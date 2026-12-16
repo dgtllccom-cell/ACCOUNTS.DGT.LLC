@@ -18,6 +18,7 @@ const querySchema = z.object({
   companyId: uuidSchema.optional(),
   warehouseId: uuidSchema.optional(),
   billNo: z.string().trim().max(140).optional(),
+  search: z.string().trim().max(140).optional(),
   salesBillNo: z.string().trim().max(140).optional(),
   lotNo: z.string().trim().max(140).optional(),
   goodsName: z.string().trim().max(140).optional(),

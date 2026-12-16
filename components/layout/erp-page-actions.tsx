@@ -144,6 +144,20 @@ function knownMenuHrefs() {
   return set;
 }
 
+/** True once the user has moved inside the app: "Back" is then the real previous page. Kept by the bar, which stays mounted on every page. */
+let navigatedInAppFlag = false;
+
+/** Back / Close for a page that draws its own header (data-page-chrome): exactly what the global bar's own buttons do. */
+export function useErpPageNav() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const parent = () => returnToFromUrl() || parentPathFor(pathname || "/dashboard");
+  return {
+    back: () => { if (!returnToFromUrl() && navigatedInAppFlag && window.history.length > 1) router.back(); else router.push(parent() as any); },
+    close: () => router.push(parent() as any)
+  };
+}
+
 type ErpPageActionsProps = {
   children?: ReactNode;
   backLink?: string;
@@ -164,7 +178,7 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
   const navigatedInApp = useRef(false);
   useEffect(() => {
     if (firstPath.current === null) { firstPath.current = pathname; return; }
-    if (pathname !== firstPath.current) navigatedInApp.current = true;
+    if (pathname !== firstPath.current) navigatedInApp.current = navigatedInAppFlag = true;
   }, [pathname]);
 
   // A page that draws its OWN complete header (Back + actions) marks it with data-page-chrome; the global bar then steps aside so the
