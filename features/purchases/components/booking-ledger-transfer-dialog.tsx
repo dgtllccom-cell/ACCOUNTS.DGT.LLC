@@ -1,86 +1,124 @@
 "use client";
 
 /**
- * Ledger Transfer for a purchase booking: shows the exact DR/CR posting first (read-only preview), and posts it only when
- * the user presses Confirm. It is a separate step from Booking Save and from Loading Transfer.
- * Transfer button: RED when canPost and not yet posted; BLACK when already posted (idempotent).
+ * Transfer screen of a purchase booking (owner design, 16-Dec-2026): the bill as one A4 page, and beside it the one button, the payment
+ * details in both currencies, the transfer history and where the bill is now.
+ *
+ * The button is the only thing here that writes. It shows the exact DR/CR posting first (the server's read-only preview) and posts it
+ * once, through the same API as before, when the user presses it: RED while it can be posted, GREEN when it is already posted.
+ * It is a separate step from Booking Save and from Loading Transfer.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertTriangle, ArrowLeftRight, Check, Clock, FileText, Loader2, Pencil, Printer, X } from "lucide-react";
+import { CurrencyName } from "@/components/i18n/currency-name";
+import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { localizeUom } from "@/lib/i18n/uom";
+import { toBaseAmount } from "@/lib/purchases/fx-operator";
+import { bookingMoney, bookingStages, type BookingTransferHistory, type StageKey, type StageState } from "@/lib/purchases/booking-position";
+import type { LedgerTransferPreview } from "@/lib/purchases/ledger-transfer-preview";
+import { resolveAgreedDueDate } from "@/lib/services/payment-due-tracking";
+import { billPlace, day, money, placeSentence, PURCHASE_BILL_FORM_KEY, renderPurchaseBill } from "@/lib/reports/purchase-bill/build-purchase-bill";
+import { useFormDesign } from "@/features/office-studio/use-form-design";
+import { printStore } from "@/lib/store/print-store";
+import { A4_PAGE_WIDTH_PX } from "@/components/ui/a4-document-viewer";
+import { resolveDocumentBranding, type DocumentBranding } from "@/lib/reports/resolve-document-branding";
 
-type LedgerRef = { id: string; code: string | null; name: string | null } | null;
-type Preview = {
-  billNo: string;
-  paymentType: string | null;
-  currency: string;
-  operator: "*" | "/";
-  rate: number;
-  originalAmount: number;
-  baseAmount: number;
-  savedBase: number | null;
-  debit: LedgerRef;
-  credit: LedgerRef;
-  alreadyPosted: boolean;
-  canPost: boolean;
-  blockers: string[];
-};
+type Preview = LedgerTransferPreview & { history?: BookingTransferHistory | null };
 
-const fmt = (n: number | null | undefined) =>
-  n == null || !Number.isFinite(Number(n))
-    ? "—"
-    : Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dayTime = (v: string | null) => (v ? `${day(v)}, ${new Date(v).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "—");
+
+/** The server's reasons arrive as English sentences; the known ones are shown in the reader's language, anything else as it came. */
+const BLOCKER_KEYS: Array<[string, string]> = [
+  ["already posted", "b_posted"], ["ledger is not linked", "b_no_ledger"], ["ledgers are the same", "b_same"], ["exchange rate is missing", "b_rate"], ["does not match the saved bill total", "b_total"],
+];
 
 export function BookingLedgerTransferDialog(props: {
   orderId: string;
+  /** the register row of the bill (its saved form, goods and paid figures) */
+  order: Record<string, any> | null;
+  finalCurrency: string;
   open: boolean;
   onClose: () => void;
   onPosted: () => void;
-  tr: (key: string) => string;
-  isRtl: boolean;
-  currentUser?: string;
+  onOpenPayment: (order: Record<string, any>) => void;
+  lang: string;
 }) {
-  const { orderId, open, onClose, onPosted, tr, isRtl, currentUser } = props;
+  const { orderId, order, finalCurrency, open, onClose, onPosted, onOpenPayment } = props;
+  const s = useErpScreen("btr", props.lang);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [branding, setBranding] = useState<DocumentBranding | null>(null);
   const [loading, setLoading] = useState(false);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nowStr, setNowStr] = useState<string>("");
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const seq = useRef(0);
 
-  useEffect(() => {
-    if (!open) return;
-    const d = new Date();
-    setNowStr(
-      `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-    );
-  }, [open]);
+  const load = useCallback(async () => {
+    const mine = ++seq.current;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/erp/purchases/orders/${encodeURIComponent(orderId)}/transfer?lang=${encodeURIComponent(s.lang)}`, { credentials: "include", cache: "no-store" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) throw new Error(body?.error?.message || "");
+      if (mine === seq.current) setPreview(body.data as Preview);
+    } catch (e) {
+      if (mine === seq.current) setError((e instanceof Error && e.message) || s.t("load_failed", "The transfer details could not be loaded."));
+    } finally {
+      if (mine === seq.current) setLoading(false);
+    }
+  }, [orderId, s]);
 
   useEffect(() => {
     if (!open || !orderId) return;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
     setPreview(null);
-    fetch(`/api/erp/purchases/orders/${encodeURIComponent(orderId)}/transfer`, {
-      credentials: "include",
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok || !body?.ok)
-          throw new Error(body?.error?.message || body?.error || "Could not load the ledger preview.");
-        if (!cancelled) setPreview(body.data as Preview);
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, orderId]);
+    setError(null);
+    void load();
+    return () => { seq.current++; };
+  }, [open, orderId, load]);
+
+  const form = useMemo<Record<string, any>>(() => order?.form_data?.form ?? {}, [order]);
+  useEffect(() => {
+    if (!open || !orderId) return;
+    let alive = true;
+    setBranding(null);
+    resolveDocumentBranding({ countryId: form.countryId || null, countryBranchId: form.countryBranchId || null, cityBranchId: form.cityBranchId || null }, s.lang).then((b) => { if (alive) setBranding(b); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one lookup per opened bill, not per refreshed row
+  }, [open, orderId, s.lang]);
+
+  useEffect(() => {
+    if (!open) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !posting) onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", onKey); };
+  }, [open, onClose, posting]);
+
+  // ── the document ──
+  const { design } = useFormDesign(PURCHASE_BILL_FORM_KEY, open);
+  const bill = useMemo(() => (preview ? bookingMoney(order ?? {}, preview.originalAmount) : null), [order, preview]);
+  const make = useCallback((o: { lang?: string; orientation?: "portrait" | "landscape"; design?: typeof design }) => (preview && bill ? renderPurchaseBill({ lang: (o.lang || s.lang) as never, order: order ?? {}, preview, history: preview.history ?? null, bill, finalCurrency, branding, orientation: o.orientation, design: o.design ?? design }) : ""), [preview, bill, order, finalCurrency, branding, design, s.lang]);
+  const html = useMemo(() => make({ orientation: "portrait" }).replace("</head>", "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style></head>"), [make]);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(1123);
+  const [zoom, setZoom] = useState(1);
+  const watch = useRef<ResizeObserver | null>(null);
+  const fit = () => {
+    const doc = frame.current?.contentDocument;
+    if (!doc?.body) return;
+    const measure = () => { setHeight(Math.max(1123, doc.documentElement.scrollHeight)); if (holder.current) setZoom(Math.min(1, holder.current.clientWidth / A4_PAGE_WIDTH_PX || 1)); };
+    measure();
+    watch.current?.disconnect();
+    if (typeof ResizeObserver !== "undefined") { watch.current = new ResizeObserver(measure); watch.current.observe(doc.body); if (holder.current) watch.current.observe(holder.current); }
+  };
+  useEffect(() => () => watch.current?.disconnect(), []);
 
   if (!open) return null;
+
+  const print = () => printStore.openPrint(make({}), `${s.t("doc_title", "Purchase bill")} — ${billNo}`, { lang: s.lang, formKey: PURCHASE_BILL_FORM_KEY, drawsDesign: true, rebuild: (o) => make(o as never) });
 
   const confirm = async () => {
     if (!preview?.canPost || posting) return;
@@ -97,10 +135,9 @@ export function BookingLedgerTransferDialog(props: {
         body: JSON.stringify({ paymentType: preview.paymentType }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body?.ok)
-        throw new Error(body?.error?.message || body?.error || "Ledger Transfer failed. Nothing was posted twice.");
+      if (!res.ok || !body?.ok) throw new Error(body?.error?.message || s.t("post_failed", "The transfer failed. Nothing was posted twice."));
       onPosted();
-      onClose();
+      await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -108,264 +145,109 @@ export function BookingLedgerTransferDialog(props: {
     }
   };
 
-  const isAlready = Boolean(preview?.alreadyPosted);
-  const canGo = Boolean(preview?.canPost) && !isAlready;
+  const posted = Boolean(preview?.alreadyPosted);
+  const canGo = Boolean(preview?.canPost) && !posted;
+  const h = preview?.history ?? null;
+  const unsure = posted && h?.evidence === "unverified";
+  const billNo = preview?.billNo || order?.purchaseBookingOrderNumber || order?.purchase_order_no || "";
 
-  return (
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
-      dir={isRtl ? "rtl" : "ltr"}
-    >
-      <div className="w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+  let body: ReactNode = null;
+  if (preview && bill) {
+    const row = order ?? {};
+    const m = bill!;
+    const base = (v: number) => toBaseAmount(v, preview.rate, preview.operator);
+    const rate = `${preview.operator === "/" ? "÷" : "×"} ${preview.rate}`;
+    const stages = bookingStages({ order: row, transferred: posted, money: m, history: h });
+    const cond = m.condition === "credit" ? s.t("credit", "Credit") : m.condition === "other" ? preview.paymentType || "—" : `${m.condition === "endorsement" ? s.t("endorsement", "Endorsement") : s.t("advance", "Advance")}${m.advancePercent ? ` ${m.advancePercent}%` : ""}`;
+    const advanceDue = resolveAgreedDueDate(row, "advance"), restDue = resolveAgreedDueDate(row, m.condition === "credit" ? "credit" : "remaining");
+    const payRows: Array<[string, string, number, "" | "red" | "green"]> = [
+      [s.t("total_bill", "Total bill"), "", m.total, ""],
+      ...(m.advancePercent ? [[s.t("advance", "Advance"), `${m.advancePercent}%`, m.advanceAgreed, ""] as [string, string, number, ""]] : []),
+      [s.t("paid_so_far", "Paid so far"), "", m.paid, m.paid > 0 ? "green" : ""],
+      [m.condition === "credit" ? s.t("credit_to_pay", "Credit to pay") : s.t("remaining", "Remaining"), "", m.remaining, m.remaining > 0 ? "red" : ""],
+    ];
+    const stageLabel: Record<StageKey, string> = { transfer: s.t("st_transfer", "Transfer"), advance: s.t("advance", "Advance"), remaining: m.condition === "credit" ? s.t("st_remaining_credit", "Remaining (credit)") : s.t("remaining", "Remaining"), loading: s.t("st_loading", "Loading"), final: s.t("st_final", "Final"), expenses: s.t("st_expenses", "Expenses") };
+    const stageState = (st: StageState, k: StageKey, count = 0) => ({ here: s.t("is_here", "Bill is here"), done: k === "loading" ? s.t("is_received", "Received") : k === "final" ? s.t("is_complete", "Complete") : s.t("is_paid", "Paid"), not_needed: s.t("is_not_needed", "Not needed"), in_progress: `${count} ${s.t("loadings", "loadings")}`, recorded: `${count} ${s.t("expense_bills", "expense bills")}`, waiting: k === "loading" || k === "expenses" ? s.t("not_started", "Not started") : s.t("is_waiting", "Waiting") } as Record<StageState, string>)[st];
+    const where = billPlace(row, m, h?.loadings ?? []);
+    const atPayment = stages.find((x) => x.state === "here" && x.key !== "transfer");
+    const card = "overflow-hidden rounded-lg bg-white";
+    const cardTitle = "flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 text-[14px] font-bold";
+    const event = (icon: ReactNode, tone: string, title: string, lines: ReactNode[], last = false) => (
+      <li className="flex gap-2.5">
+        <span className="flex flex-col items-center"><span className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full text-white ${tone}`}>{icon}</span>{!last && <span className="min-h-[8px] w-px flex-1 bg-slate-300" />}</span>
+        <span className={`min-w-0 text-[13px] leading-[18px] ${last ? "" : "pb-2"}`}><b className="block">{title}</b>{lines.filter(Boolean).map((l, i) => <span key={i} className="block break-words text-slate-600">{l}</span>)}</span>
+      </li>
+    );
+    const serials = h?.posting ? ([[s.t("serial_group", "Group"), h.posting.superAdminSerial], [s.t("serial_country", "Country"), h.posting.countrySerial], [s.t("serial_branch", "Branch"), h.posting.branchSerial]] as const).filter(([, v]) => v) : [];
 
-        {/* ── Header ── */}
-        <div className="bg-slate-900 dark:bg-slate-950 px-5 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-              <svg className="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-white/50">
-                {tr("BUSINESS ROZNAMCHA")}
-              </div>
-              <div className="text-sm font-black text-white leading-tight">
-                {tr("LEDGER TRANSFER")}
-                {preview?.billNo ? (
-                  <span className="ms-2 font-mono text-blue-300 text-xs font-bold">#{preview.billNo}</span>
-                ) : null}
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-7 w-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/60 hover:text-white transition-colors"
-          >
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+    body = (
+      <div className="mx-auto flex w-full max-w-[1170px] flex-col gap-3 px-2 pb-6 sm:px-4 lg:flex-row lg:items-start lg:justify-center">
+        {/* the bill: the same document Print sends, in the template chosen for it */}
+        <article data-testid="transfer-sheet" aria-label={s.t("bill", "Bill")} className="order-2 w-full min-w-0 max-w-[794px] overflow-hidden bg-white lg:order-1 lg:flex-1">
+          <div ref={holder}><iframe ref={frame} title={`${s.t("doc_title", "Purchase bill")} ${billNo}`} srcDoc={html} sandbox="allow-same-origin" onLoad={fit} data-testid="transfer-frame" className="block border-0 bg-white" style={{ width: A4_PAGE_WIDTH_PX, height, zoom }} /></div>
+        </article>
 
-        {/* ── Body ── */}
-        <div className="p-5 space-y-4">
-
-          {loading && (
-            <div className="flex items-center justify-center py-10 gap-2 text-sm text-slate-400">
-              <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              {tr("Loading preview...")}
-            </div>
+        {/* beside it: the button and three small boxes */}
+        <aside className="order-1 flex w-full min-w-0 flex-col gap-2.5 text-[13px] text-slate-900 lg:sticky lg:top-2 lg:order-2 lg:w-[360px] lg:shrink-0">
+          {posted ? (
+            <div role="status" data-testid="transfer-done" className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 text-center text-[15px] font-bold text-white ${unsure ? "bg-amber-700" : "bg-green-800"}`}>{unsure ? <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> : <Check className="h-4 w-4 shrink-0" aria-hidden />}{unsure ? s.t("posted_unverified", "Posted, but the entry needs checking") : s.t("transferred", "Transferred")}</div>
+          ) : (
+            <button type="button" data-testid="transfer-confirm" onClick={() => void confirm()} disabled={!canGo || posting} className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-red-700 px-3 text-[15px] font-bold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-slate-400">{posting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ArrowLeftRight className="h-4 w-4" aria-hidden />}{posting ? s.t("posting", "Posting…") : s.t("confirm", "Confirm transfer")}</button>
           )}
+          {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 font-semibold text-red-900">{error}</div>}
+          {!posted && preview.blockers.length > 0 && <ul data-testid="transfer-blockers" className="list-disc space-y-1 rounded-lg border border-amber-400 bg-amber-50 py-2 pe-3 ps-7 font-semibold text-amber-950">{preview.blockers.map((b) => { const k = BLOCKER_KEYS.find(([part]) => b.includes(part)); return <li key={b}>{k ? s.t(k[1], b) : b}</li>; })}</ul>}
 
-          {error && (
-            <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 p-3 text-xs text-red-700 dark:text-red-300">
-              {error}
-            </div>
-          )}
+          <section className={card} data-testid="transfer-payment">
+            <h2 className={cardTitle}>{s.t("payment_details", "Payment details")}<span className="rounded bg-blue-700 px-2 py-0.5 text-[12px] text-white">{cond}</span></h2>
+            <div className="grid grid-cols-3 divide-x divide-slate-200 border-b border-slate-200 rtl:divide-x-reverse">{([[s.t("purchase", "Purchase"), <CurrencyName key="p" code={preview.currency} />], [s.t("exchange", "Exchange"), <bdi key="x" dir="ltr">{rate}</bdi>], [s.t("st_final", "Final"), <CurrencyName key="f" code={finalCurrency} />]] as Array<[string, ReactNode]>).map(([k, v]) => <div key={k} className="px-3 py-1.5"><div className="text-[12px] text-slate-600">{k}</div><b>{v}</b></div>)}</div>
+            <table data-no-cards className="!table w-full border-collapse tabular-nums"><thead><tr className="bg-slate-100"><th className="px-3 py-1.5 text-start">{s.t("payment", "Payment")}</th><th className="px-2 py-1.5 !text-end"><CurrencyName code={preview.currency} /></th><th className="px-3 py-1.5 !text-end"><CurrencyName code={finalCurrency} /></th></tr></thead><tbody>
+              {payRows.map(([k, p, v, tone], i) => <tr key={i} className={`border-t border-slate-200 font-bold ${tone === "red" ? "bg-red-100 text-red-800" : tone === "green" ? "text-green-800" : ""}`}><td className="px-3 py-1.5">{k} {p && <span className="font-normal text-slate-600">{p}</span>}</td><td className="px-2 py-1.5 text-end">{money(v)}</td><td className="px-3 py-1.5 text-end">{money(base(v))}</td></tr>)}
+            </tbody></table>
+            <dl className="space-y-1 border-t border-slate-200 px-3 py-2">{([...(m.advancePercent ? [h?.lastAdvanceOn ? [s.t("advance_paid_on", "Advance paid on"), day(h.lastAdvanceOn)] : [s.t("advance_by", "Advance pay by"), advanceDue ? day(advanceDue) : null]] : []), [m.condition === "credit" ? s.t("credit_by", "Credit pay by") : s.t("remaining_by", "Remaining pay by"), restDue ? day(restDue) : null]] as Array<[string, string | null]>).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-slate-600">{k}</dt><dd className="font-bold">{v ? <bdi dir="ltr">{v}</bdi> : s.t("not_set", "Not set")}</dd></div>)}</dl>
+          </section>
 
-          {preview && (
-            <>
-              {/* ── Section 1: Bill info ── */}
-              <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3">
-                <InfoCell label={tr("BILL NO")} value={preview.billNo || "—"} mono />
-                <InfoCell label={tr("PAYMENT TYPE")} value={preview.paymentType || "—"} />
-                <InfoCell label={tr("CURRENCY")} value={preview.currency || "—"} />
-              </div>
-
-              {/* ── Section 2: DR / CR Accounts ── */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border-2 border-rose-200 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/20 p-3">
-                  <div className="flex items-center gap-1 mb-1.5">
-                    <span className="inline-flex h-4 w-4 rounded bg-rose-600 text-[9px] text-white font-black items-center justify-center leading-none">
-                      DR
-                    </span>
-                    <span className="text-[9px] font-black uppercase tracking-widest text-rose-600 dark:text-rose-400">
-                      {tr("DEBIT ACCOUNT")}
-                    </span>
-                  </div>
-                  {preview.debit ? (
-                    <>
-                      <div className="text-[10px] font-black text-rose-600 dark:text-rose-400 font-mono">
-                        {preview.debit.code || "—"}
-                      </div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug mt-0.5">
-                        {preview.debit.name || "—"}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="text-sm text-slate-400">—</span>
-                  )}
-                </div>
-
-                <div className="rounded-xl border-2 border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/20 p-3">
-                  <div className="flex items-center gap-1 mb-1.5">
-                    <span className="inline-flex h-4 w-4 rounded bg-emerald-600 text-[9px] text-white font-black items-center justify-center leading-none">
-                      CR
-                    </span>
-                    <span className="text-[9px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                      {tr("CREDIT ACCOUNT")}
-                    </span>
-                  </div>
-                  {preview.credit ? (
-                    <>
-                      <div className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                        {preview.credit.code || "—"}
-                      </div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug mt-0.5">
-                        {preview.credit.name || "—"}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="text-sm text-slate-400">—</span>
-                  )}
-                </div>
-              </div>
-
-              {/* ── Section 3: Amounts ── */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <AmountRow
-                  label={tr("ORIGINAL AMOUNT")}
-                  value={`${preview.currency} ${fmt(preview.originalAmount)}`}
-                />
-                <AmountRow
-                  label={tr("RATE")}
-                  value={`${preview.operator === "/" ? "÷" : "×"} ${preview.rate}`}
-                />
-                <AmountRow
-                  label={tr("BASE AMOUNT (LOCAL)")}
-                  value={fmt(preview.baseAmount)}
-                  highlight
-                />
-                {preview.savedBase != null && (
-                  <AmountRow label={tr("SAVED BASE AMOUNT")} value={fmt(preview.savedBase)} />
-                )}
-              </div>
-
-              {/* ── Section 4: Date / User ── */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3">
-                  <div className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
-                    {tr("POSTING DATE & TIME")}
-                  </div>
-                  <div className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
-                    {nowStr || "—"}
-                  </div>
-                </div>
-                <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3">
-                  <div className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
-                    {tr("INITIATED BY")}
-                  </div>
-                  <div className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200 truncate">
-                    {currentUser || "—"}
-                  </div>
-                </div>
-              </div>
-
-              {/* Already posted notice */}
-              {isAlready && (
-                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-center">
-                  <div className="text-xs font-black text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
-                    ✓ {tr("ALREADY POSTED TO LEDGER")}
-                  </div>
-                </div>
-              )}
-
-              {/* Blockers */}
-              {preview.blockers.length > 0 && (
-                <ul className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 text-xs text-amber-900 dark:text-amber-200 list-disc ps-5 space-y-0.5">
-                  {preview.blockers.map((b) => (
-                    <li key={b}>{b}</li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-
-          {/* ── Transfer Button ── */}
-          <button
-            type="button"
-            onClick={confirm}
-            disabled={!canGo || posting}
-            className={[
-              "w-full h-11 rounded-xl text-sm font-black uppercase tracking-wider transition-all",
-              "flex items-center justify-center gap-2 disabled:cursor-not-allowed",
-              isAlready
-                ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 opacity-80 cursor-default"
-                : canGo
-                  ? "bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-lg"
-                  : "bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500",
-            ].join(" ")}
-          >
-            {posting ? (
-              <>
-                <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-                {tr("POSTING…")}
-              </>
-            ) : isAlready ? (
-              <>✓ {tr("LEDGER POSTED")}</>
-            ) : (
-              tr("CONFIRM LEDGER TRANSFER")
+          <section className={card} data-testid="transfer-history">
+            <h2 className={cardTitle}>{s.t("history", "Transfer history")}</h2>
+            {!h ? <p className="px-3 py-2 text-slate-600">{s.t("history_failed", "The history could not be read.")}</p> : (
+              <ol className="px-3 py-2.5">
+                {event(<Pencil className="h-3 w-3" aria-hidden />, "bg-slate-700", s.t("ev_saved", "Booking saved"), [<><bdi>{h.createdBy || "—"}</bdi>, <bdi dir="ltr">{day(h.createdAt)}</bdi></>])}
+                {!posted ? event(<Clock className="h-3 w-3" aria-hidden />, "bg-amber-700", s.t("ev_waiting", "Waiting for transfer"), [s.t("ev_waiting_note", "Nothing is posted to the ledger yet")], true) : <>
+                  {event(<ArrowLeftRight className="h-3 w-3" aria-hidden />, "bg-blue-700", s.t("ev_posted", "Transferred to ledger"), [<><bdi>{h.posting?.postedBy || "—"}</bdi>, <bdi dir="ltr">{dayTime(h.posting?.postedAt ?? null)}</bdi></>, <bdi key="a" dir="ltr">DR {preview.debit?.code || "—"} · CR {preview.credit?.code || "—"}</bdi>])}
+                  {event(<FileText className="h-3 w-3" aria-hidden />, "bg-blue-700", s.t("ev_serials", "Serial numbers (DR and CR)"), serials.length ? serials.map(([k, v]) => <span key={k}>{k}: <bdi dir="ltr">{v}</bdi></span>) : ["—"])}
+                  {event(h.editedAfterTransfer ? <AlertTriangle className="h-3 w-3" aria-hidden /> : <Check className="h-3 w-3" aria-hidden />, h.editedAfterTransfer ? "bg-amber-700" : "bg-green-800", h.editedAfterTransfer ? s.t("ev_edited", "Edited after transfer") : s.t("is_complete", "Complete"), [h.editedAfterTransfer ? null : s.t("ev_not_edited", "Not edited after transfer")], true)}
+                </>}
+              </ol>
             )}
-          </button>
+          </section>
 
+          <section className={card} data-testid="transfer-position">
+            <h2 className={cardTitle}>{s.t("where", "Where is this bill now?")}</h2>
+            {h && <p data-testid="transfer-place" className="bg-blue-50 px-3 py-2 font-bold text-blue-900">{placeSentence(s.lang, where.place, { ...where, unit: localizeUom(s.lang, where.unit) })}</p>}
+            <ul>{stages.map((x) => { const here = x.state === "here", ok = x.state === "done" || x.state === "not_needed" || x.state === "recorded"; return (
+              <li key={x.key} data-stage={x.key} data-state={x.state} className={`flex min-h-[34px] items-center gap-2.5 border-t border-slate-200 px-3 py-1 first:border-t-0 ${here ? "bg-red-100 text-red-800" : ""}`}>
+                {here ? <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> : ok ? <Check className="h-4 w-4 shrink-0 text-green-800" aria-hidden /> : <Clock className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />}
+                <span className="min-w-0 flex-1 leading-[18px]"><b>{stageLabel[x.key]}</b>{here && x.key !== "transfer" && <span className="block text-[12px]">{money(x.key === "advance" ? Math.max(0, m.advanceAgreed - Math.min(m.paid, m.advanceAgreed)) : m.remaining)} <CurrencyName code={preview.currency} /> {s.t("to_pay", "to pay")}</span>}{here && x.key === "transfer" && <span className="block text-[12px]">{s.t("press_red", "Press the red button")}</span>}</span>
+                <b className={`text-[12px] ${here ? "" : ok ? "text-green-800" : "text-slate-600"}`}>{stageState(x.state, x.key, x.count)}</b>
+              </li>); })}</ul>
+            {atPayment && order && <div className="border-t border-slate-200 p-2"><button type="button" data-testid="transfer-open-payment" onClick={() => onOpenPayment(order)} className="min-h-[38px] w-full rounded-lg border border-blue-700 text-[13px] font-bold text-blue-800 hover:bg-blue-50">{s.t("open_payment", "Open its payment page")}</button></div>}
+          </section>
+        </aside>
+      </div>
+    );
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`${s.t("title", "Transfer payment")} ${billNo}`} data-a4-viewer="" data-testid="booking-transfer" dir={s.dir} className="fixed inset-0 z-[200] !m-0 overflow-y-auto bg-slate-800">
+      <header className="sticky top-0 z-10 mx-auto flex w-full max-w-[1170px] items-center gap-2 bg-slate-800 px-2 py-2.5 text-white sm:px-4">
+        <h1 className="min-w-0 flex-1 truncate text-[16px] font-bold sm:text-[18px]">{s.t("title", "Transfer payment")} <bdi dir="ltr">{billNo}</bdi></h1>
+        <button type="button" data-testid="transfer-print" disabled={!preview} onClick={print} className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-3.5 text-[13px] font-bold text-slate-900 hover:bg-slate-100 disabled:opacity-50"><Printer className="h-4 w-4" aria-hidden />{s.tGlobal("common.print", "Print")}</button>
+        <button type="button" ref={closeRef} data-testid="transfer-close" disabled={posting} onClick={onClose} aria-label={s.tGlobal("common.close", "Close")} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white text-slate-900 hover:bg-slate-100 disabled:opacity-50"><X className="h-4 w-4" aria-hidden /></button>
+      </header>
+      {body ?? (
+        <div className="mx-auto mt-16 max-w-md px-4 text-center text-[14px] font-semibold text-white">
+          {loading || !error ? <span className="inline-flex items-center gap-2"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />{s.tGlobal("common.loading", "Loading...")}</span> : <div role="alert" className="space-y-3 rounded-lg bg-white p-4 text-red-900"><p>{error}</p><button type="button" onClick={() => { setError(null); void load(); }} className="min-h-[38px] rounded-lg border border-red-300 px-4 font-bold">{s.t("retry", "Try again")}</button></div>}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function InfoCell({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div>
-      <div className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-0.5">
-        {label}
-      </div>
-      <div
-        className={`text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate ${mono ? "font-mono" : ""}`}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function AmountRow({
-  label,
-  value,
-  highlight = false,
-}: {
-  label: string;
-  value: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div
-      className={[
-        "flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-700 last:border-b-0",
-        highlight ? "bg-slate-100 dark:bg-slate-800" : "",
-      ].join(" ")}
-    >
-      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        {label}
-      </span>
-      <span
-        className={`font-mono text-[11px] ${
-          highlight
-            ? "font-black text-slate-900 dark:text-slate-100"
-            : "text-slate-700 dark:text-slate-300"
-        }`}
-      >
-        {value}
-      </span>
+      )}
     </div>
   );
 }

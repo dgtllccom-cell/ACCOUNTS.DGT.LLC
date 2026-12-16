@@ -42,6 +42,8 @@ export type PrintDocument = {
   /** a last row of sums under the table */
   foot?: Record<string, string>;
   totals?: Array<PrintField & { strong?: boolean }>;
+  /** more tables under the main one, each with its own heading (payments, loadings, ledger posting) */
+  sections?: Array<{ title: string; columns: PrintColumn[]; rows: Array<Record<string, string>>; foot?: Record<string, string>; /** said when there are no rows */ empty?: string }>;
   amount?: string | null;
   amountWords?: string | null;
   paragraphs?: string[];

@@ -14,6 +14,7 @@ import { localizeRecordFields } from "@/lib/i18n/localize-records";
 import { isPurchaseBookingTransferLocked, resolvePurchaseBookingTransferDestination } from "@/lib/services/purchase-booking-transfer-routing";
 import { assertBalancedPostedLines, assertDistinctBookingLedgers, assertPostedRoznamchaTrace } from "@/lib/services/posting-verification";
 import { transferPurchaseBookingViaLocalPg } from "@/lib/services/purchase-booking-transfer-local-pg";
+import { loadBookingTransferHistory } from "@/lib/services/booking-transfer-history-service";
 import { buildPostingSummary } from "@/lib/purchases/posting-summary";
 
 const paramsSchema = z.object({
@@ -644,7 +645,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       preview.debit = preview.debit ? { ...preview.debit, name: byId.get(preview.debit.id)?.name ?? preview.debit.name } : null;
       preview.credit = preview.credit ? { ...preview.credit, name: byId.get(preview.credit.id)?.name ?? preview.credit.name } : null;
     }
-    return apiOk({ ...preview, lang });
+    // Who saved / posted it and where the bill is now. Extra information only: if it cannot be read, the preview still works without it.
+    const history = await loadBookingTransferHistory({ session, orderId: params.id, debitId: preview.debit?.id ?? null, creditId: preview.credit?.id ?? null, lang }).catch((e) => {
+      console.warn("Booking transfer history could not be read:", e instanceof Error ? e.message : e);
+      return null;
+    });
+    return apiOk({ ...preview, history, lang });
   } catch (error) {
     return handleApiError(error);
   }
