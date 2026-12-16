@@ -7331,7 +7331,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       {invoiceRow && (
         <InvoiceDocumentView
           isOpen
-          studio
           onClose={() => setInvoiceRow(null)}
           title={String(invoiceRow.purchase_order_no || "")}
           source={isLocalRow(invoiceRow) ? "local_purchase" : "purchase_order"}

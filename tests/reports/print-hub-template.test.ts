@@ -37,27 +37,16 @@ describe("Print Reports hub opens trade documents through the template engine (s
     expect(hub).not.toMatch(/trade-documents\/open-trade-document/);
   });
 
-  it("the hub opens the document through openInvoiceDocument with the picked template and default flags", () => {
-    expect(hub).toMatch(/openInvoiceDocument\(input, tradeDocTemplateId, DEFAULT_TEMPLATE_FLAGS\)/);
-  });
-
-  it("the Proforma and Trade Contract entries open the template picker (not the document directly)", () => {
-    expect(hub).toMatch(/handlePrintProformaInvoice = useCallback\(\(\) => \{ openTradeDoc\("proforma_invoice"\); \}/);
-    expect(hub).toMatch(/handlePrintTradeDocument = useCallback\(\(\) => \{ openTradeDoc\("contract"\); \}/);
-  });
-
-  it("the picker defaults to the registry default template and lists the registry templates", () => {
-    expect(hub).toMatch(/useState<InvoiceTemplateId>\(DEFAULT_INVOICE_TEMPLATE_ID\)/);
-    expect(hub).toMatch(/setTradeDocTemplateId\(DEFAULT_INVOICE_TEMPLATE_ID\)/);
-    expect(hub).toMatch(/listTemplatesForDocType\(tradeDocPick\)/);
-  });
-
-  it("the data mapping is still the hub's purchaseOrderToTradeInput call, unchanged in shape", () => {
-    expect(hub).toMatch(/purchaseOrderToTradeInput\(o, \{ docType: tradeDocPick, lang, branding \}\)/);
+  it("the Proforma and Trade Contract entries open on the new template through openInvoiceDocument", () => {
+    expect(hub).toMatch(/purchaseOrderToTradeInput\(o, \{ docType, lang, branding \}\), OFFICE_TEMPLATE_ID, DEFAULT_TEMPLATE_FLAGS\)/);
+    expect(hub).toMatch(/openTradeDoc\("proforma_invoice"\)/);
+    expect(hub).toMatch(/openTradeDoc\("contract"\)/);
+    expect(hub).not.toMatch(/listTemplatesForDocType/);
   });
 });
 
-describe("invoice template registry backs the hub picker (behavior)", () => {
+// The old templates are no longer offered, but a QR code printed on an earlier invoice must still open that invoice.
+describe("older invoice templates still open for printed QR codes", () => {
   it("offers exactly the eleven templates in order, with the Damaan tax invoice as the default", () => {
     expect(INVOICE_TEMPLATES.map((d) => d.id)).toEqual(["classic", "modern", "professional", "compact", "premium", "tax_invoice", "damaan_a4", "proforma_grid", "ruled_tax", "damaan_classic", "studio"]);
     expect(DEFAULT_INVOICE_TEMPLATE_ID).toBe("tax_invoice");

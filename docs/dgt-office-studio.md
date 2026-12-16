@@ -52,3 +52,9 @@ Every print goes through the shared preview (`components/ui/pdf-preview-modal.ts
 - For everyone: `app_settings` key `print_form_designs` through `/api/erp/settings/print-designs` (read: any login, change: Super Admin). No migration.
 - Two-page legal contracts, two-copy payment vouchers and linked payment statements have a fixed page and keep it.
 - New screens print with `printStore.openPrint(html, title, { lang, templateKey })` or `printScreen()`; do not call `window.print()`.
+
+## Table columns, and Purchase / Sales documents
+
+- `lib/print-templates/form-columns.ts` leaves out or adds columns in the print copy of any form. A heading is matched by meaning (`sameHeading`), so a hidden column stays hidden in all five languages. An added column is empty.
+- Purchase and Sales documents open on template `dgt_office` (`lib/reports/invoice-templates/office.ts`), with one design per document type (`invoice|sales_invoice`, ...). The older templates are no longer offered, but their code must stay: a QR code printed on an earlier invoice still opens that invoice with them.
+- The public page behind the QR code leaves hidden columns out of the HTML itself (`finalColumns`).
