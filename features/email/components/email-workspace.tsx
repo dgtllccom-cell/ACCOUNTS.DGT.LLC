@@ -35,6 +35,8 @@ import {
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 import type { ErpSession } from '@/lib/auth/session';
 import { MailNavTabs } from '@/components/mail-management/mail-nav-tabs';
+import { mailRoleOf } from '@/lib/email/recipient-scope';
+import { EmailRolePanel } from './email-role-panel';
 
 export interface EmailWorkspaceProps {
   session?: ErpSession | null;
@@ -160,7 +162,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
       const response = await fetch(
         `/api/erp/email/${selectedMailboxId}/fetch?folder=${activeFolder}`,
-        { credentials: 'include' }
+        { credentials: 'include', signal: AbortSignal.timeout(45000) }
       );
 
       if (loadId !== mailLoad.current) return;
@@ -398,7 +400,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
     if (!replyText.trim() || !activeEmail) return;
     setIsReplying(true);
     try {
-      await fetch(`/api/erp/email/${selectedMailboxId}/send`, {
+      const res = await fetch(`/api/erp/email/${selectedMailboxId}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -409,6 +411,11 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
           html: `<div style="font-family: sans-serif; line-height: 1.6; color: #1e293b;">${replyText.replace(/\n/g, '<br/>')}</div>`
         })
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        window.alert(j?.error || `Server error (${res.status})`);
+        return;
+      }
 
       setReplyText('');
       setReplyExpanded(false);
@@ -425,6 +432,12 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   return (
     <div dir={s.dir} className="bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-5 flex flex-col gap-4">
       <MailNavTabs className="mb-1" />
+      <EmailRolePanel
+        role={mailRoleOf(session)}
+        screen={s}
+        mailboxCount={availableMailboxes.length}
+        onWrite={(list) => { setComposeTo(list.join(', ')); setShowCompose(true); }}
+      />
       {/* ========================================================================= */}
       {/* 1. TOP HEADER SECTION & DYNAMIC METRICS BAR                               */}
       {/* ========================================================================= */}
@@ -1130,7 +1143,8 @@ ${activeEmail.body}`,
               <div className="flex items-center gap-3">
                 <label className="text-xs font-bold text-slate-500 w-12 text-right">To:</label>
                 <input
-                  type="email"
+                  type="text"
+                  dir="ltr"
                   required
                   placeholder="recipient@example.com"
                   value={composeTo}
