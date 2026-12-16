@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTopBarSlots } from "@/components/layout/use-top-bar-slots";
@@ -1387,7 +1388,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
+              onClick={() => printScreen()}
               className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -1396,7 +1397,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
+              onClick={() => printScreen()}
               className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               <FileText className="h-3.5 w-3.5 text-red-500" />

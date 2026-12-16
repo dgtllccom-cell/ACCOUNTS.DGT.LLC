@@ -1,7 +1,7 @@
 "use client";
 
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
-import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
+import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import type { Route } from "next";
@@ -218,7 +218,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
   );
 
   const handlePrint = () => {
-    if (!printDomFragmentViaModal("branch-shipping-report-shell", tr("Shipping Line Branch Reports"), { lang, orientation: "landscape" })) window.print();
+    if (!printDomFragmentViaModal("branch-shipping-report-shell", tr("Shipping Line Branch Reports"), { lang, orientation: "landscape" })) printScreen();
   };
 
   const handleExportCsv = () => {

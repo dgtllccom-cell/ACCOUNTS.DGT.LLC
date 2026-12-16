@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useEffect, useMemo, useState, type ChangeEvent, type DragEvent } from "react";
 import {
   Globe2,
@@ -1135,7 +1136,7 @@ export function LocationManagementWizard({ activeTab: initialTab }: LocationMana
 
   async function handlePrintTree() {
     const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
-    if (!printDomFragmentViaModal("location-hierarchy-print", "Location Hierarchy")) window.print();
+    if (!printDomFragmentViaModal("location-hierarchy-print", "Location Hierarchy")) printScreen();
   }
 
   return (

@@ -1,4 +1,5 @@
 "use client";
+import { printStore } from "@/lib/store/print-store";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { t } from "@/lib/i18n/ui";
 
@@ -834,13 +835,8 @@ export function JournalBookingStockDashboard({
   };
 
   const printRecords = () => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      window.print();
-      return;
-    }
     const html = `<!DOCTYPE html>
-<html>
+<html lang="${s.lang}" dir="${s.dir}" data-erp-paginate="true">
 <head>
   <meta charset="utf-8">
   <title>${s.t("title_purchase_general_stock", "Purchase General Stock")} - DAMAAN BUSINESS GROUP</title>
@@ -918,13 +914,9 @@ export function JournalBookingStockDashboard({
         .join("")}
     </tbody>
   </table>
-  <script>
-    window.onload = function() { window.print(); };
-  </script>
 </body>
 </html>`;
-    printWindow.document.write(html);
-    printWindow.document.close();
+    printStore.openPrint(html, s.t("title_purchase_general_stock", "Purchase General Stock"), { lang: s.lang, templateKey: "stock-journal-records" });
   };
 
   const printReport = async () => {

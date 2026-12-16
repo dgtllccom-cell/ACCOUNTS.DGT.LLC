@@ -1,5 +1,6 @@
 "use client";
 
+import { printStore } from "@/lib/store/print-store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { MasterCombo } from "@/components/ui/master-combo";
@@ -526,7 +527,7 @@ function TempBillForm({
       : `<tr><td colspan="7" class="muted">—</td></tr>`;
     const head = (k: string, v: unknown) => `<div class="cell"><span class="k">${esc(k)}</span><span class="v">${esc(v || "—")}</span></div>`;
     const align = isRtl ? "right" : "left";
-    const html = `<!doctype html><html dir="${isRtl ? "rtl" : "ltr"}" lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title>
+    const html = `<!doctype html><html dir="${isRtl ? "rtl" : "ltr"}" lang="${lang}" data-erp-paginate="true"><head><meta charset="utf-8"><title>${esc(title)}</title>
       <style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,'Segoe UI',sans-serif;color:#0f172a;font-size:12px}
       h1{font-size:18px;margin:0 0 2px}.note{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:6px 8px;border-radius:6px;font-size:11px;margin:8px 0 14px}
       .head{display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:12px}.cell{min-width:180px}.k{color:#64748b;font-weight:600;margin-${isRtl ? "left" : "right"}:6px}.v{font-weight:700}
@@ -549,20 +550,7 @@ function TempBillForm({
       <tfoot><tr><td colspan="2">${esc(s.t("total", "TOTAL"))}</td><td class="r">${esc(fmt(totalQty))}</td><td class="r">${esc(fmt(totalWeight))}</td><td></td><td></td><td class="r">${esc(currencyCode)} ${esc(fmt(totalAmount))}</td></tr></tfoot></table>
       ${remarks.trim() ? `<p style="margin-top:12px"><b>${esc(s.t("col_remarks", "Remarks"))}:</b> ${esc(remarks)}</p>` : ""}
       </body></html>`;
-    const w = window.open("", "_blank", "width=920,height=720");
-    if (w) {
-      w.document.open(); w.document.write(html); w.document.close();
-      const go = () => { try { w.focus(); w.print(); } catch { /* noop */ } };
-      if (w.document.readyState === "complete") setTimeout(go, 300); else w.onload = () => setTimeout(go, 200);
-    } else {
-      const ifr = document.createElement("iframe");
-      ifr.setAttribute("aria-hidden", "true");
-      ifr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
-      document.body.appendChild(ifr);
-      const doc = ifr.contentWindow?.document;
-      if (doc) { doc.open(); doc.write(html); doc.close(); setTimeout(() => { try { ifr.contentWindow?.focus(); ifr.contentWindow?.print(); } catch { /* noop */ } setTimeout(() => { try { ifr.remove(); } catch { /* noop */ } }, 2000); }, 450); }
-      else ifr.remove();
-    }
+    printStore.openPrint(html, title, { lang });
   };
 
   const input = "rounded-md border border-border bg-background px-2 py-1.5 text-sm w-full";

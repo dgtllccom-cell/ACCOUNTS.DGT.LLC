@@ -5,6 +5,12 @@ import { HEADER_EXTRA, HEADER_EN_SHORT } from "@/lib/i18n/table-headers-extra";
 type Row = { ur: string; ar: string; fa: string; ps: string };
 
 export const HEADER_TRANSLATIONS: Record<string, Row> = {
+  // ── DGT Office Studio menu ──
+  "DGT OFFICE STUDIO": { ur: "DGT آفس اسٹوڈیو", ar: "استوديو DGT المكتبي", fa: "استودیو اداری DGT", ps: "د DGT دفتري سټوډیو" },
+  "OFFICE STUDIO HOME": { ur: "آفس اسٹوڈیو ہوم", ar: "الصفحة الرئيسية للاستوديو", fa: "صفحه اصلی استودیو", ps: "د سټوډیو کور پاڼه" },
+  "PRINT DESIGN TEMPLATES": { ur: "پرنٹ ڈیزائن ٹیمپلیٹ", ar: "قوالب تصميم الطباعة", fa: "قالب‌های طرح چاپ", ps: "د چاپ ډیزاین نمونې" },
+  "PDF TOOLS": { ur: "PDF ٹولز", ar: "أدوات PDF", fa: "ابزار PDF", ps: "د PDF وسایل" },
+  "BARCODE & QR LABELS": { ur: "بارکوڈ اور QR لیبل", ar: "ملصقات الباركود وQR", fa: "برچسب بارکد و QR", ps: "د بارکوډ او QR لېبلونه" },
   // ── Sales / Local Sales transfer verification report: warehouse, loading and transfer notices ──
   "ACCOUNT NO. (DR)": { ur: "اکاؤنٹ نمبر (ڈیبٹ)", ar: "رقم الحساب (مدين)", fa: "شماره حساب (بدهکار)", ps: "د حساب شمېره (ډیبټ)" },
   "ACCOUNT NO. (CR)": { ur: "اکاؤنٹ نمبر (کریڈٹ)", ar: "رقم الحساب (دائن)", fa: "شماره حساب (بستانکار)", ps: "د حساب شمېره (کرېډټ)" },

@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { useEffect, useState } from "react";
 import {
   Printer,
@@ -360,7 +361,7 @@ export function CustomerOrderFullDetailsView({
 
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => printScreen()}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
                 >
                   <Printer className="h-3.5 w-3.5 text-blue-600" />
@@ -369,7 +370,7 @@ export function CustomerOrderFullDetailsView({
 
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => printScreen()}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
                 >
                   <FileDown className="h-3.5 w-3.5 text-rose-600" />

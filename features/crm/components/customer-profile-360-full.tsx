@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
@@ -269,7 +270,7 @@ export function CustomerProfile360Full({ customerId, onClose }: CustomerProfile3
           <Button
             type="button"
             variant="outline"
-            onClick={() => window.print()}
+            onClick={() => printScreen()}
             className="h-9 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold gap-1.5 px-3"
           >
             <Printer className="h-3.5 w-3.5 text-amber-500" />

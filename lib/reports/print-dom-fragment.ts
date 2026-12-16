@@ -17,15 +17,19 @@ import { printStore } from "@/lib/store/print-store";
  * columns, or floating widgets.
  */
 export function printDomFragmentViaModal(
-  elementId: string,
+  elementId: string | HTMLElement,
   title: string,
-  opts: { lang?: string; orientation?: "portrait" | "landscape" } = {},
+  opts: { lang?: string; orientation?: "portrait" | "landscape"; /** print what was typed in an entry form, not only its labels */ keepValues?: boolean } = {},
 ): boolean {
   if (typeof document === "undefined") return false;
-  const el = document.getElementById(elementId);
+  const el = typeof elementId === "string" ? document.getElementById(elementId) : elementId;
   if (!el) return false;
 
   const clone = el.cloneNode(true) as HTMLElement;
+  if (opts.keepValues) writeFormValues(el, clone);
+  // Tailwind's print classes mean the same here as on paper.
+  clone.querySelectorAll<HTMLElement>("[class~='print:hidden']").forEach((node) => node.remove());
+  clone.querySelectorAll<HTMLElement>("[class~='hidden'][class~='print:block']").forEach((node) => node.classList.remove("hidden"));
   // Reveal explicitly marked report content in the printable copy only.
   clone.querySelectorAll<HTMLElement>("[hidden][data-print-only]").forEach((node) => {
     node.removeAttribute("hidden");
@@ -224,6 +228,34 @@ ${styleLinks}
 
   printStore.openPrint(html, title);
   return true;
+}
+
+/** Replaces the fields of an entry form in the copy by the text in them. Search boxes and filters outside a form stay out. */
+function writeFormValues(source: HTMLElement, copy: HTMLElement) {
+  const selector = "input, select, textarea";
+  const copies = copy.querySelectorAll<HTMLElement>(selector);
+  source.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector).forEach((field, i) => {
+    const skipped = ["password", "file", "hidden", "search", "button", "submit", "reset", "checkbox", "radio", "range", "color"];
+    if (!field.closest("form, [data-erp-dialog]") || skipped.includes(field.type)) return;
+    const text = field instanceof HTMLSelectElement ? Array.from(field.selectedOptions, (o) => (o.value ? o.text : "")).join(", ") : field.value;
+    const span = document.createElement("span");
+    span.textContent = text.trim() || "—";
+    span.style.cssText = "display:block;font-weight:700;white-space:pre-wrap";
+    copies[i]?.replaceWith(span);
+  });
+}
+
+/**
+ * Print what is on the screen through the shared preview, so it gets the form's own design. An open window (dialog) is printed
+ * instead of the page behind it. The browser's own print is only the last resort.
+ */
+export function printScreen(title?: string): void {
+  if (typeof document === "undefined") return;
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>("[data-erp-dialog], [role='dialog']")).filter((d) => d.getClientRects().length > 0);
+  const target = dialogs[dialogs.length - 1] ?? document.querySelector<HTMLElement>("main[data-erp-content], main");
+  const heading = target?.querySelector("h1, h2")?.textContent?.trim();
+  if (target && printDomFragmentViaModal(target, title || heading || document.title || "Document", { lang: document.documentElement.lang, keepValues: true })) return;
+  window.print();
 }
 
 /** Number of logical columns of a table (the widest header/body row, colSpan aware). */

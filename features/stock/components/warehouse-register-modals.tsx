@@ -1,5 +1,6 @@
 "use client";
 
+import { printStore } from "@/lib/store/print-store";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { useCallback, useEffect, useMemo, useId, useRef, useState } from "react";
 import Link from "next/link";
@@ -410,12 +411,7 @@ export function WarehouseInvoicePreviewModal({
   if (!open || !invoice) return null;
 
   const handlePrint = () => {
-    const win = window.open("", "_blank", "width=900,height=720");
-    if (!win) return;
-    win.document.write(renderedHtml);
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 200);
+    printStore.openPrint(renderedHtml, "Warehouse Invoice", { lang, templateKey: "warehouse-invoice" });
   };
 
   const handleSaveTemplate = async (resetDefault = false) => {

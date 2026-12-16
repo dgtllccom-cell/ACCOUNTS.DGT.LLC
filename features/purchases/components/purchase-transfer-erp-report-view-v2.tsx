@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { PostingDetailsPanel } from "@/features/purchases/components/posting-details-panel";
@@ -252,7 +253,7 @@ function PurchaseTransferErpReportViewContent({
   async function handlePrint() {
     const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
     if (!printDomFragmentViaModal("erp-transfer-report-sheet", tt("pterv2.report_title", "Purchase Transfer — ERP Report"), { lang: activeLang })) {
-      window.print();
+      printScreen();
     }
   }
 

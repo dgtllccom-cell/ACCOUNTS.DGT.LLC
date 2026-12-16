@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
@@ -609,7 +610,7 @@ export function VipRegisterEmployeeView() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
+              onClick={() => printScreen()}
               className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -619,7 +620,7 @@ export function VipRegisterEmployeeView() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
+              onClick={() => printScreen()}
               className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5"
             >
               <FileText className="h-3.5 w-3.5 text-red-500" />
@@ -1280,7 +1281,7 @@ export function VipRegisterEmployeeView() {
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <Button
-                onClick={() => window.print()}
+                onClick={() => printScreen()}
                 className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs gap-1.5 shadow-md shadow-indigo-500/20"
               >
                 <Printer className="h-4 w-4" />

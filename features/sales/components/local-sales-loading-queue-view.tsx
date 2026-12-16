@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { Fragment, useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
@@ -912,7 +913,7 @@ export function LocalSalesLoadingQueueView({
                                       type="button"
                                       onClick={() => {
                                         setOpenRowMenuId(null);
-                                        window.print();
+                                        printScreen();
                                       }}
                                       className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                                     >
