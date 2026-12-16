@@ -28,8 +28,8 @@ export const PARTY_LABELS: Record<PartyRole, [string, string]> = {
   exporter: ["plrf.exporter_party", "Exporter"],
 };
 
-export function AccountCompanyPartyPicker({ role, lang, value, onChange, disabled }: {
-  role: PartyRole; lang: string; value: PartyLink | null; onChange: (next: PartyLink | null) => void; disabled?: boolean;
+export function AccountCompanyPartyPicker({ role, lang, value, onChange, disabled, bookingAccounts = [] }: {
+  role: PartyRole; lang: string; /** the bill's own purchase and sales accounts, offered before any search */ bookingAccounts?: BookingSide[]; value: PartyLink | null; onChange: (next: PartyLink | null) => void; disabled?: boolean;
 }) {
   const tt = (k: string, fb: string) => t(lang as never, k as never, fb);
   const [query, setQuery] = useState("");
@@ -106,6 +106,15 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
           <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} disabled={disabled} data-testid={`party-${role}-search`}
             placeholder={tt("plrf.party_search", "Search account name or code…")} className={`${input} ps-8`} />
+          {!query && bookingAccounts.some(Boolean) ? (
+            <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid={`party-${role}-booking-accounts`}>
+              {bookingAccounts.filter((b): b is NonNullable<BookingSide> => Boolean(b)).filter((b, i, all) => all.findIndex((x) => x.account.id === b.account.id) === i).map((b) => (
+                <button key={b.account.id} type="button" disabled={disabled} onClick={() => pickAccount({ ...b.account, companies: b.companies })} className="inline-flex min-h-[30px] max-w-full items-center gap-1.5 rounded-md border border-blue-300 bg-blue-50 px-2 text-[11px] font-bold text-blue-900 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-200">
+                  <span className="truncate" dir="auto">{b.account.name}</span><span className="shrink-0 font-semibold">{b.companies.length} {tt("plrf.party_companies", "companies")}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
           {busy ? <Loader2 className="absolute end-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-slate-400" aria-hidden="true" /> : null}
           {hits.length ? (
             <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900" role="listbox">
@@ -126,7 +135,8 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
 }
 
 /** Notify Party, Importer and Exporter for one loading. */
-export function LoadingPartyLinksFields({ lang, value, onChange }: {
+export function LoadingPartyLinksFields({ lang, value, onChange, bookingAccounts }: {
+  bookingAccounts?: BookingSide[];
   lang: string;
   value: Partial<Record<PartyRole, PartyLink | null>>;
   onChange: (role: PartyRole, next: PartyLink | null) => void;
@@ -134,7 +144,7 @@ export function LoadingPartyLinksFields({ lang, value, onChange }: {
   return (
     <div className="grid gap-2" data-testid="loading-party-links">
       {(["notifyParty", "importer", "exporter"] as PartyRole[]).map((role) => (
-        <AccountCompanyPartyPicker key={role} role={role} lang={lang} value={value[role] ?? null} onChange={(next) => onChange(role, next)} />
+        <AccountCompanyPartyPicker key={role} role={role} lang={lang} bookingAccounts={bookingAccounts} value={value[role] ?? null} onChange={(next) => onChange(role, next)} />
       ))}
     </div>
   );

@@ -230,6 +230,9 @@ export function normalizePurchaseLoadingEntry(entry: PurchaseLoadingEntryInput):
   };
 }
 
+/** One loading (container / truck) may carry several goods lines. */
+export const MAX_LOADING_GOODS = 20;
+
 export function validatePurchaseLoadingEntries(input: {
   entryCount: number;
   entries: PurchaseLoadingEntryInput[];
@@ -242,8 +245,8 @@ export function validatePurchaseLoadingEntries(input: {
   const normalized = (Array.isArray(input.entries) ? input.entries : []).map((entry) => normalizePurchaseLoadingEntry(entry));
   const validEntries = normalized.filter((entry) => entry.goodsName && entry.quantity > 0);
 
-  if (![1, 2].includes(entryCount)) {
-    throw new Error("Entry count must be exactly 1 or 2.");
+  if (!Number.isInteger(entryCount) || entryCount < 1 || entryCount > MAX_LOADING_GOODS) {
+    throw new Error(`Entry count must be between 1 and ${MAX_LOADING_GOODS}.`);
   }
 
   if (validEntries.length !== entryCount) {
