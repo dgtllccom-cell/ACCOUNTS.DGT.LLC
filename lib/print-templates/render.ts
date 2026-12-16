@@ -70,7 +70,7 @@ html[lang=ur] .tb th{line-height:1.8}
 .tb tfoot td{font-weight:700;border-top:1.5px solid var(--ac)}.tb .e{text-align:end}.tb .c{text-align:center}
 .end{display:flex;justify-content:space-between;gap:2em;align-items:flex-start}.end>div:first-child{flex:1}
 .tot{border-collapse:collapse;min-width:17em}.tot td{padding:.35em .6em}.tot td:last-child{text-align:end}.tot .strong td{font-weight:700;font-size:1.12em;border-top:1.5px solid var(--ac)}
-.p{margin:0 0 .9em;text-align:start}.ol{margin:.3em 0 0;padding-inline-start:1.5em}
+.p{margin:0 0 .9em;text-align:start}.sct{margin:0 0 .35em;font-size:1.05em;line-height:1.5;font-weight:700;break-after:avoid}.ol{margin:.3em 0 0;padding-inline-start:1.5em}
 .sg{display:flex;justify-content:space-between;align-items:flex-end;gap:1.6em;padding-top:5.6em}.sg>div{flex:1;max-width:19em;border-top:1px solid #111827;padding-top:.3em;text-align:center;font-size:.92em;position:relative}
 .stp{position:absolute;bottom:1.9em;inset-inline-start:50%;height:6em;max-width:9em;object-fit:contain;opacity:.85;transform:translateX(${RTL_PRINT_LANGS.includes(options.lang) ? "50%" : "-50%"})}
 .qr svg{display:block;width:7em;height:7em}.bc svg{display:block;width:100%;height:6.6em}.cd .bc svg{height:3.2em}.bc span{display:block;text-align:center;font-size:.9em}
@@ -188,7 +188,8 @@ function blocks(doc: PrintDocument, title: string, columns: PrintColumn[], rows:
   const end = !doc.amount && (doc.totals?.length || inWords || code) ? `<section class="bl end"><div>${inWords}${code}</div>${totals(doc)}</section>` : code ? `<section class="bl">${code}</section>` : "";
   const text = (doc.paragraphs ?? []).map((p) => `<p class="p">${esc(p)}</p>`).join("");
   const notes = doc.notes?.text ? `<section class="bl"><b class="lb">${esc(doc.notes.label)}</b><div style="white-space:pre-line">${words(doc.notes.text)}</div></section>` : "";
-  return `${heading(doc, title, o)}${parties(doc)}${fieldBlock(doc.fields)}${text}${amount}${table(columns, rows, doc.foot)}${end}${bank}${terms}${notes}${signatures(doc, o)}`;
+  const more = (doc.sections ?? []).map((s) => `<h2 class="sct">${esc(s.title)}</h2>${s.rows.length ? table(s.columns, s.rows, s.foot) : `<p class="p">${esc(s.empty ?? "—")}</p>`}`).join("");
+  return `${heading(doc, title, o)}${parties(doc)}${fieldBlock(doc.fields)}${text}${amount}${table(columns, rows, doc.foot)}${end}${more}${bank}${terms}${notes}${signatures(doc, o)}`;
 }
 
 /** Turns one finished document into a complete, self-contained HTML page for the chosen paper, direction and design. */

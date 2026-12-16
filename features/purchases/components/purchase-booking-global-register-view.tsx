@@ -516,6 +516,10 @@ export function PurchaseBookingGlobalRegisterView({
     return { mode: pMode, terms: termsLabel };
   };
 
+  /** The payment page this bill is waiting on, with the bill marked red in its list (nothing is opened for entry). */
+  const paymentPageUrl = (r: any, billNo: string) =>
+    `${resolvePurchaseBookingPaymentEntryDestination(r).path}?markBill=${encodeURIComponent(billNo)}`;
+
   const resetFilters = () => {
     setFilterDateFrom("");
     setFilterDateTo("");
@@ -1303,7 +1307,15 @@ export function PurchaseBookingGlobalRegisterView({
 
                       {/* 10. Payment / Status: Consolidated */}
                       <td className="py-2 px-2.5 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
-                        <div className="text-[11px] font-semibold leading-tight">{pAction.mode}</div>
+                        <button
+                          type="button"
+                          data-testid="payment-condition"
+                          title={t(lang as any, "btr.open_payment" as any)}
+                          onClick={() => router.push(paymentPageUrl(r, billNo))}
+                          className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-blue-600 bg-blue-50 px-2 text-[11px] font-bold leading-tight text-blue-800 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-200"
+                        >
+                          <CreditCard className="h-3 w-3" aria-hidden />{tr(pAction.mode)}
+                        </button>
                         <div
                           data-testid="transfer-status"
                           data-transfer-state={transferState}
@@ -1623,6 +1635,7 @@ export function PurchaseBookingGlobalRegisterView({
           record={selectedInvoiceRecord}
           scope={selectedInvoiceScope}
           companyId={selectedRow.form_data?.form?.purchaseCompanyId || null}
+          fullScreen
           actions={
             <button
               type="button"
@@ -1652,18 +1665,16 @@ export function PurchaseBookingGlobalRegisterView({
       {/* ── Ledger Transfer (preview, then confirm) ── */}
       <BookingLedgerTransferDialog
         orderId={ledgerTransferOrderId || ""}
+        order={ledgerTransferOrderId ? reports.find((x) => String(x.id) === ledgerTransferOrderId) ?? null : null}
+        finalCurrency={(() => {
+          const r = ledgerTransferOrderId ? reports.find((x) => String(x.id) === ledgerTransferOrderId) : null;
+          return r ? String(r.finalCurrency || r.form_data?.form?.secondaryCurrency?.split(" ")?.[0] || getCountryCurrency(r.countryName || "")).toUpperCase() : "";
+        })()}
+        onOpenPayment={(r) => router.push(paymentPageUrl(r, r.purchaseBookingOrderNumber || r.purchase_order_no || ""))}
         open={Boolean(ledgerTransferOrderId)}
         onClose={() => setLedgerTransferOrderId(null)}
         onPosted={() => { void loadData(); }}
-        tr={(k: string) => tr(k)}
-        isRtl={isRtl}
-        currentUser={
-          session?.user?.name ||
-          session?.user?.email ||
-          session?.user?.user_metadata?.full_name ||
-          session?.user?.user_metadata?.name ||
-          undefined
-        }
+        lang={lang}
       />
 
     </div>

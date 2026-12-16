@@ -60,6 +60,8 @@ export interface InvoiceDocumentViewProps {
   actions?: React.ReactNode;
   /** print for ONE loading: the bill narrowed to what that loading carried (loading documents) */
   loading?: LoadingDocOverride | null;
+  /** use the whole screen: the A4 page grows to the screen width */
+  fullScreen?: boolean;
 }
 
 type Built = { input: TradeDocumentInput; flags: InvoiceTemplateFlags; accounts: BillAccounts };
@@ -81,7 +83,7 @@ async function withAccountNames(accounts: BillAccounts): Promise<BillAccounts> {
   return { debit, credit };
 }
 
-export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading }: InvoiceDocumentViewProps) {
+export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading, fullScreen }: InvoiceDocumentViewProps) {
   const lang = useActiveLanguage() as SupportedLanguage;
   const [built, setBuilt] = useState<Built | null>(null);
   const [error, setError] = useState(false);
@@ -196,6 +198,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
       onClose={onClose}
       title={title}
       fit="page"
+      fullScreen={fullScreen}
       bodyClassName="!p-0"
       testId="invoice-document-view"
       actions={

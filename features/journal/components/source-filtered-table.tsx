@@ -1,5 +1,6 @@
 "use client";
 
+import { isMarkedBill, MARKED_ROW, MarkedBillNotice, markFirst } from "./marked-bill";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useState } from "react";
@@ -18,6 +19,7 @@ import { PurchaseInvoiceSection } from "./purchase-invoice-summary";
 import { usePurchaseInvoiceHistory } from "./use-purchase-invoice-history";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { loadingOutstanding, loadingPaidTotal } from "@/lib/journal/loading-paid-remaining";
+import { BillPaymentTable } from "./bill-payment-table";
 import { JournalRowMenu } from "./journal-row-menu";
 type LanguageCode = string;
 import { FileSpreadsheet, BookOpen, Globe, Download, ChevronDown, RotateCcw, Search, Shield, WalletCards, Calendar, SlidersHorizontal, X, MoreVertical, Plus, Eye, Clock, Truck, Printer, Maximize2, Pencil } from "lucide-react";
@@ -34,9 +36,13 @@ export interface SourceFilteredTableProps {
   onOpenFullBill: (row: any) => void;
   onPrintStatement: (row: any) => void;
   onInvoice?: (row: any) => void;
+  /** the whole bill with its payments and loadings, as one document */
+  onFullBill?: (row: any) => void;
   onEditBill?: (row: any) => void;
   tGlobal: (lang: LanguageCode, key: string, fallback: string) => string;
   activeMode: string;
+  /** bill number to show in red (opened from that bill) */
+  markedBill?: string;
   invoiceRefresh?: number;
   invoiceFinalCurrency?: (row: any) => string;
   loadingRecords?: any[];
@@ -56,9 +62,11 @@ export function SourceFilteredTable({
   onOpenFullBill,
   onPrintStatement,
   onInvoice,
+  onFullBill,
   onEditBill,
   tGlobal,
   activeMode,
+  markedBill = "",
   loadingRecords = [],
   dueBills = [],
   onSelectLoading,
@@ -1055,8 +1063,8 @@ export function SourceFilteredTable({
     if (remainingBranchFilter !== "all") {
       list = list.filter((r) => String(r.branch || "").toLowerCase().includes(remainingBranchFilter.toLowerCase()));
     }
-    return list;
-  }, [remainingRowsToRender, remainingBranchFilter]);
+    return markFirst(list, markedBill);
+  }, [remainingRowsToRender, remainingBranchFilter, markedBill]);
 
   const availableRemainingBranches = useMemo(() => {
     const set = new Set<string>();
@@ -1070,7 +1078,12 @@ export function SourceFilteredTable({
       ? remainingFinalRows.length === 0
       : (sourceFilter === "all" ? generalRows.length === 0 : rows.length === 0);
 
+  const shownRows: any[] = activeMode === "advance" ? advanceFinalRows : activeMode === "remaining" ? remainingFinalRows : sourceFilter === "all" ? generalRows : rows;
+  const markedRow = markedBill ? uniqueRows.find((r) => isMarkedBill(r, markedBill)) : null;
+
   return (
+    <>
+    {markedBill && <MarkedBillNotice lang={lang} billNo={markedBill} found={shownRows.some((r) => isMarkedBill(r, markedBill))} onOpen={markedRow ? () => onSelectOrder(String(markedRow.id)) : undefined} />}
     <div dir={invoiceLabels.dir} data-testid="payment-register" className="dgt-pay-register mx-2 sm:mx-6 mb-6 min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
       {/* ── Blue Selector Bar Matching Design ── */}
       {activeMode === "advance" ? (
@@ -1320,7 +1333,7 @@ export function SourceFilteredTable({
                   const isFullyPaid = advBalPC <= 0.05;
 
                   return (
-                    <tr key={r.id || i} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/40 transition-colors">
+                    <tr key={r.id || i} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-amber-50/40 dark:hover:bg-slate-800/40 transition-colors"}>
                       {/* 1. Bill No. / Date */}
                       <td className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
                         <div className="font-bold text-blue-700 dark:text-blue-400">{billNo}</div>
@@ -1489,7 +1502,7 @@ export function SourceFilteredTable({
                 </tr>
               ) : (
                 remainingFinalRows.map((r) => (
-                  <tr key={r.id} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/40 transition-colors">
+                  <tr key={r.id} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-amber-50/40 dark:hover:bg-slate-800/40 transition-colors"}>
                     {/* 1. Bill No., Date */}
                     <td className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
                       <div className="font-bold text-blue-700 dark:text-blue-400">{r.billNo}</div>
@@ -1683,171 +1696,13 @@ export function SourceFilteredTable({
           /* ========================================================================= */
           <>
             {/* VIEW 1: ALL SOURCES (JOURNAL) */}
-            {sourceFilter === "all" && (
-              <table className="w-full min-w-[1350px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="bg-[#ffd257] text-slate-900 font-black uppercase text-[11px] border-b border-amber-300">
-                    <th className="py-3 px-3 border-r border-amber-300">{label("BILL NO.")}</th>
-                    <th className="py-3 px-2 border-r border-amber-300 text-center">{label("SOURCE")}</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">{label("DATE")}</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">{label("COUNTRY / BRANCH")}</th>
-                    <th className="py-3 px-3 border-r border-amber-300">{label("SUPPLIER / PURCHASE ACCOUNT")}</th>
-                    <th className="py-3 px-3 border-r border-amber-300">{label("GOODS / BRAND / SIZE")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("QTY")}</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("UNIT")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("GROSS KG")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("NET KG")}</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("CURRENCY")}</th>
-                    <th className="py-3 px-2.5 text-right border-r border-amber-300">{label("BILL TOTAL")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("PAID")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("BALANCE")}</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300 font-mono">{label("DR ACCOUNT")}</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300 font-mono">{label("CR ACCOUNT")}</th>
-                    <th className="py-3 px-2.5 text-center border-r border-amber-300">{activeMode === "remaining" ? label("REMAINING DUE DATE") : label("DUE DATE")} / {label("STATUS")}</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("EXCHANGE RATE")}</th>
-                    <th className="py-3 px-3 text-center">{label("JOURNAL")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                  {generalRows.map((r, i) => {
-                    const form = r.form_data?.form || {};
-                    const billNo = r.purchase_order_no || r.bill_no || r.order_no || "—";
-                    const isLocal = isLocalPurchase(r);
-                    const booking = !isLocal && activeMode === "remaining" ? remainingBookingRow(r, loadingRecords, dueByOrderId.get(String(r.id))) : null;
-                    const sourceLabel = isLocal ? "Local" : "Booking";
-                    const date = booking?.date || r.order_date || form.orderDate || r.created_at?.slice(0, 10) || "—";
-                    const countryBranch = [form.countryCode || r.country_code || r.country_name, form.branchCode || r.branch_code || r.branch_name].filter(Boolean).join(" / ") || "—";
-                    const supplier = booking?.supplier || r.supplier_name || form.supplierName || "—";
-                    const goods = booking?.goods || r.goods_name || form.goodsName || "—";
-                    const qty = booking ? booking.quantity : (r.total_quantity ?? form.totalQuantity ?? 0);
-                    const unit = booking?.unit || form.quantityUnit || "—";
-                    const grossKg = booking ? booking.grossKg : (r.gross_weight ?? form.grossWeight ?? 0);
-                    const netKg = booking ? booking.netKg : (r.net_weight ?? form.netWeight ?? 0);
-                    const ccy = booking?.currency || r.currency_code || form.currency || "—";
-                    const total = booking ? booking.total : Number(r.order_total ?? form.totalAmount ?? 0);
-                    const paid = booking ? booking.paid : Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
-                    const bal = booking ? booking.balance : Math.max(0, Number(r.remaining_due ?? (total - paid)));
-                    const dr = form.purchaseAccountNo || r.purchase_account_no || "—";
-                    const cr = form.salesAccountNo || form.supplierAccountNo || r.sales_account_no || "—";
-                    const dueDate = resolveAgreedDueDate(r, activeMode === "remaining" ? "remaining" : undefined);
-                    const status = bal <= 0.05 ? "Fully Paid" : paid > 0 ? "Partially Paid" : "Open";
-                    const exRate = Number(booking?.exchangeRate ?? r.exchange_rate ?? form.exchangeRate ?? 1).toFixed(4);
-
-                    return (
-                      <tr key={r.id || i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">{billNo}</td>
-                        <td className="py-3 px-2 text-center">
-                          <span className={cn("px-2 py-0.5 rounded text-[10px] font-bold uppercase", isLocal ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800")}>
-                            {sourceLabel}
-                          </span>
-                        </td>
-                        <td className="py-3 px-2.5 font-mono">{date}</td>
-                        <td className="py-3 px-2.5 font-mono text-slate-600 dark:text-slate-400">{countryBranch}</td>
-                        <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">{supplier}</td>
-                        <td className="py-3 px-3 font-semibold">{goods}</td>
-                        <td className="py-3 px-2 text-right font-mono font-bold">{fmtQty(qty)}</td>
-                        <td className="py-3 px-2 text-center text-slate-500">{localizeUom(lang, unit)}</td>
-                        <td className="py-3 px-2 text-right font-mono">{grossKg == null ? "—" : fmtQty(grossKg)}</td>
-                        <td className="py-3 px-2 text-right font-mono">{netKg == null ? "—" : fmtQty(netKg)}</td>
-                        <td className="py-3 px-2 text-center font-bold text-indigo-600"><CurrencyName code={ccy} /></td>
-                        <td className="py-3 px-2.5 text-right font-mono font-black">{fmt(total)}</td>
-                        <td className="py-3 px-2 text-right font-mono font-bold text-emerald-600">{fmt(paid)}</td>
-                        <td className="py-3 px-2 text-right font-mono font-bold text-rose-600">{fmt(bal)}</td>
-                        <td className="py-3 px-2 text-center font-mono text-slate-500">{dr}</td>
-                        <td className="py-3 px-2 text-center font-mono text-slate-500">{cr}</td>
-                        <td className="py-3 px-2.5 text-center">
-                          <div className="flex flex-col items-center">
-                            <span className="font-mono text-[11px] text-slate-600">{displayDate(dueDate)}</span>
-                            <span className={cn("px-1.5 py-0.2 rounded text-[10px] font-bold", bal <= 0 ? "bg-emerald-100 text-emerald-700" : paid > 0 ? "bg-amber-100 text-amber-700" : "bg-blue-50 text-blue-700")}>
-                              {status}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-2 text-center font-mono">{exRate}</td>
-                        <td className="py-3 px-3 text-center">
-                          <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
+            {sourceFilter === "all" && <BillPaymentTable rows={generalRows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
 
             {/* VIEW 2: PURCHASE BOOKING */}
             {sourceFilter === "purchase_booking" && activeMode === "remaining" && (
               <RemainingBookingTable rows={rows} loadingRecords={loadingRecords} dueBills={dueBills} lang={lang} onSelectOrder={onSelectOrder} onSelectLoading={onSelectLoading} />
             )}
-            {sourceFilter === "purchase_booking" && activeMode !== "remaining" && (
-              <table className="w-full min-w-[1700px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="bg-[#ffd257] text-slate-900 font-black uppercase text-[11px] border-b border-amber-300">
-                    <th className="py-3 px-3 border-r border-amber-300">{label("Bill No")}</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">{label("Date")}</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">{label("Country / Branch")}</th>
-                    <th className="py-3 px-3 border-r border-amber-300">{label("Supplier")}</th>
-                    <th className="py-3 px-3 border-r border-amber-300">{label("Goods Name")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Qty")}</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("Unit")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Gross kg")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Net kg")}</th>
-                    <th className="py-3 px-4 border-r border-amber-300 bg-amber-200/90 text-center min-w-[340px]">
-                      {label("Loading & Receiving")}
-                    </th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("Currency")}</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("Exchange Rate")}</th>
-                    <th className="py-3 px-2.5 text-right border-r border-amber-300">{label("Bill Total")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Paid")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Balance")}</th>
-                    <th className="py-3 px-3 text-center">{label("Journal")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                  {rows.map((r, i) => {
-                    const form = r.form_data?.form || {};
-                    const billNo = r.purchase_order_no || r.bill_no || r.order_no || "—";
-                    const date = r.order_date || form.orderDate || r.created_at?.slice(0, 10) || "—";
-                    const countryBranch = [form.countryCode || r.country_code || r.country_name, form.branchCode || r.branch_code || r.branch_name].filter(Boolean).join(" / ") || "—";
-                    const supplier = r.supplier_name || form.supplierName || "—";
-                    const goods = r.goods_name || form.goodsName || "—";
-                    const qty = r.total_quantity || form.totalQuantity || 0;
-                    const unit = form.quantityUnit || "Cartons";
-                    const grossKg = r.gross_weight || form.grossWeight || 0;
-                    const netKg = r.net_weight || form.netWeight || 0;
-                    const ccy = r.currency_code || form.currency || "USD";
-                    const total = Number(r.order_total || form.totalAmount || 0);
-                    const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
-                    const bal = Math.max(0, total - paid);
-                    const exRate = Number(form.exchangeRate || 1).toFixed(4);
-
-                    return (
-                      <tr key={r.id || i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">{billNo}</td>
-                        <td className="py-3 px-2.5 font-mono">{date}</td>
-                        <td className="py-3 px-2.5 font-mono text-slate-600 dark:text-slate-400">{countryBranch}</td>
-                        <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">{supplier}</td>
-                        <td className="py-3 px-3 font-semibold">{goods}</td>
-                        <td className="py-3 px-2 text-right font-mono font-bold">{fmtQty(qty)}</td>
-                        <td className="py-3 px-2 text-center text-slate-500">{localizeUom(lang, unit)}</td>
-                        <td className="py-3 px-2 text-right font-mono">{fmtQty(grossKg)}</td>
-                        <td className="py-3 px-2 text-right font-mono">{fmtQty(netKg)}</td>
-                        <td className="py-2.5 px-3 bg-slate-50/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 align-top">
-                          <LoadingReceivingCell row={r} loadingRecords={loadingRecords} lang={lang} />
-                        </td>
-                        <td className="py-3 px-2 text-center font-bold text-indigo-600"><CurrencyName code={ccy} /></td>
-                        <td className="py-3 px-2 text-center font-mono">{exRate}</td>
-                        <td className="py-3 px-2.5 text-right font-mono font-black">{fmt(total)}</td>
-                        <td className="py-3 px-2 text-right font-mono font-bold text-emerald-600">{fmt(paid)}</td>
-                        <td className="py-3 px-2 text-right font-mono font-bold text-rose-600">{fmt(bal)}</td>
-                        <td className="py-3 px-3 text-center">
-                          <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
+            {sourceFilter === "purchase_booking" && activeMode !== "remaining" && <BillPaymentTable rows={rows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
 
             {/* VIEW 3: LOCAL PURCHASE */}
             {sourceFilter === "local_purchase" && (
@@ -1888,7 +1743,7 @@ export function SourceFilteredTable({
                     const ccy = r.currency_code || form.currency || "—";
 
                     return (
-                      <tr key={r.id || i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <tr key={r.id || i} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
                         <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">{billNo}</td>
                         <td className="py-3 px-2.5 font-mono">{date}</td>
                         <td className="py-3 px-2.5 font-mono text-slate-600 dark:text-slate-400">{countryBranch}</td>
@@ -1932,6 +1787,7 @@ export function SourceFilteredTable({
         </div>
       </div>
     </div>
+    </>
   );
 }
 
