@@ -1,0 +1,131 @@
+/**
+ * The whole purchase bill on one document, in the DGT Office Studio template: three cards (purchase account, sales account, bill
+ * details with its serials), the goods with both currencies, what is paid and what is left, every payment, every loading and the ledger
+ * posting. The Transfer screen shows exactly this document and Print sends exactly this document.
+ * Figures come from the transfer preview, the saved bill and its posted records; a value that is not saved is left out, never guessed.
+ */
+import { t } from "@/lib/i18n/ui";
+import { localizeUom } from "@/lib/i18n/uom";
+import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign } from "@/lib/print-templates/form-design";
+import { defaultOptions, renderFlowDocument } from "@/lib/print-templates/render";
+import type { PrintColumn, PrintDocument, PrintOrientation } from "@/lib/print-templates/types";
+import { bookingGoods, goodsPlace, type AccountCard, type BookingMoney, type BookingTransferHistory, type GoodsPlace } from "@/lib/purchases/booking-position";
+import { toBaseAmount } from "@/lib/purchases/fx-operator";
+import type { LedgerTransferPreview } from "@/lib/purchases/ledger-transfer-preview";
+import type { DocumentBranding } from "@/lib/reports/resolve-document-branding";
+
+/** The name this document's design is kept under (Design panel in the print preview). */
+export const PURCHASE_BILL_FORM_KEY = "purchase|bill-with-payments";
+
+export const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const figure = (v: number) => (v ? v.toLocaleString("en-US", { maximumFractionDigits: 3 }) : "—");
+export const day = (v: unknown) => { if (!v) return ""; const d = new Date(String(v)); return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
+const real = (v: unknown): v is string | number => v !== null && v !== undefined && !["", "-", "—"].includes(String(v).trim());
+const join = (...v: unknown[]) => v.filter(real).join(", ");
+
+export type PurchaseBillInput = {
+  lang: SupportedLanguage;
+  order: Record<string, any>;
+  preview: LedgerTransferPreview;
+  history: BookingTransferHistory | null;
+  bill: BookingMoney;
+  finalCurrency: string;
+  branding: DocumentBranding | null;
+  orientation?: PrintOrientation;
+  design?: FormDesign | null;
+};
+
+/** One short sentence: where the goods of this bill are now. */
+export function placeSentence(lang: SupportedLanguage, place: GoodsPlace, n: { loadings: number; loaded: number; ordered: number; unit: string }): string {
+  const w = (k: string, en: string) => t(lang, `btr.${k}` as never, en);
+  const text: Record<GoodsPlace, string> = {
+    process: w("pl_process", "In process, not loaded yet"), part_loaded: w("pl_part_loaded", "Loading is going on"), loaded: w("pl_loaded", "Fully loaded, not received yet"),
+    part_received: w("pl_part_received", "Part of it is received"), received: w("pl_received", "Received, payment is left"), final: w("pl_final", "Final, everything is complete"),
+  };
+  const share = n.loadings ? ` (${n.loadings} ${w("loadings", "loadings")}${n.loaded ? `, \u2066${figure(n.loaded)}${n.ordered ? ` / ${figure(n.ordered)}` : ""}\u2069 ${n.unit}` : ""})` : "";
+  return `${text[place]}${share}`.trim();
+}
+
+export function billPlace(order: Record<string, any>, bill: Pick<BookingMoney, "remaining" | "total">, loadings: BookingTransferHistory["loadings"]) {
+  const goods = bookingGoods(order);
+  const ordered = goods.reduce((s, g) => s + g.quantity, 0), loaded = loadings.reduce((s, l) => s + l.quantity, 0);
+  return { ordered, loaded, loadings: loadings.length, unit: goods[0]?.unit ?? "", place: goodsPlace({ ordered, loaded, loadings: loadings.length, received: loadings.filter((l) => l.received).length, settled: bill.total > 0 && bill.remaining <= 0.01 }) };
+}
+
+export function purchaseBillDocument(i: PurchaseBillInput): PrintDocument {
+  const { lang, order, preview: p, history: h, bill, finalCurrency: fc, branding: br } = i;
+  const w = (k: string, en: string) => t(lang, `btr.${k}` as never, en);
+  const form = order.form_data?.form ?? {};
+  const pc = p.currency;
+  const goods = bookingGoods(order);
+  const base = (v: number) => toBaseAmount(v, p.rate, p.operator);
+  const rate = `${p.operator === "/" ? "÷" : "×"} ${p.rate}`;
+  const where = billPlace(order, bill, h?.loadings ?? []);
+  const kind = (k: string) => ({ advance: w("advance", "Advance"), remaining: w("remaining", "Remaining"), credit: w("credit", "Credit") } as Record<string, string>)[k] ?? k;
+  const condition = bill.condition === "credit" ? w("credit", "Credit") : bill.condition === "other" ? p.paymentType || "" : `${bill.condition === "endorsement" ? w("endorsement", "Endorsement") : w("advance", "Advance")}${bill.advancePercent ? ` ${bill.advancePercent}%` : ""}`;
+  const labelled = (rows: Array<[string, unknown]>) => rows.filter(([, v]) => real(v)).map(([k, v]) => `${k}: \u2068${v}\u2069`);
+
+  const account = (role: string, a: LedgerTransferPreview["debit"], c: AccountCard | null | undefined) => ({
+    role,
+    lines: [a?.name || "—", ...(real(a?.code) ? [String(a?.code)] : []), ...labelled([
+      [w("account_number", "Account no."), c?.number !== a?.code ? c?.number : null], [w("reference", "Reference"), c?.reference], [w("category", "Category"), c?.category], [w("company", "Company"), c?.company],
+      [w("phone", "Phone"), c?.phone], [w("email", "Email"), c?.email], [w("address", "Address"), c?.address], [w("branch", "Branch"), join(c?.branch, c?.city)], [w("serial_country", "Country"), c?.country], [w("currency", "Currency"), c?.currency],
+    ])],
+  });
+  const systemNo = p.billNo || order.purchaseBookingOrderNumber || order.purchase_order_no || "";
+  const manualNo = form.manualBillNumber || form.manual_bill_number || form.billNo;
+
+  const col = (key: string, label: string, width: number, align: PrintColumn["align"] = "start"): PrintColumn => ({ key, label, width, align });
+  const many = goods.length > 1;
+  const lineTotal = (amount: number) => (amount || (!many ? p.originalAmount : 0));
+  const serial = h?.posting ? [h.posting.superAdminSerial, h.posting.countrySerial, h.posting.branchSerial].filter(real).join(" / ") : "";
+  const payments = h?.payments ?? [];
+
+  return {
+    kind: "commercial-invoice",
+    title: w("doc_title", "Purchase bill"), number: systemNo, date: day(form.purchaseDate || order.purchaseDate || order.created_at || order.createdAt),
+    company: { name: br?.legalName || br?.entityName || "", address: br?.address ?? null, phone: br?.phone ?? null, email: br?.email ?? null, website: br?.website ?? null, taxNumber: br?.taxNumber ?? null, logoUrl: br?.logoUrl ?? null, stampUrl: br?.stampUrl ?? null },
+    parties: [
+      account(`DR  ${w("purchase_account", "Purchase account")}`, p.debit, h?.accounts.debit),
+      account(`CR  ${w("sales_account", "Sales account")}`, p.credit, h?.accounts.credit),
+      { role: w("bill_details", "Bill details"), lines: [systemNo, ...labelled([
+        [w("bill_no", "Bill no."), manualNo !== systemNo ? manualNo : null], [w("global_serial", "Global serial"), h?.billSerials.superAdmin], [w("country_serial", "Country serial"), h?.billSerials.country], [w("branch_serial", "Branch serial"), h?.billSerials.branch],
+        [w("booking_date", "Booking date"), day(form.purchaseDate || order.purchaseDate || order.createdAt || order.created_at)], [w("contract_no", "Contract no."), form.purchaseContractNo || order.purchaseContractNo || order.purchase_contract_no], [w("payment", "Payment"), condition],
+      ])] },
+    ],
+    fields: [
+      { label: w("st_loading", "Loading"), value: join(form.loadingPort, form.loadingCountry) }, { label: w("loading_date", "Loading date"), value: day(form.loadingDate || form.expectedLoadingDate) },
+      { label: w("receiving", "Receiving"), value: join(form.receivedPort || form.receivingPort, form.receivingCountry || form.receivedCountry) }, { label: w("receiving_date", "Receiving date"), value: day(form.receivingDate || form.receivedDate || form.arrivalDate) },
+      { label: w("where", "Where is this bill now?"), value: h ? placeSentence(lang, where.place, { ...where, unit: localizeUom(lang, where.unit) }) : "" },
+    ].filter((f) => real(f.value)),
+    columns: [col("sn", "#", 4, "center"), col("goods", `${w("goods", "Goods")}\n${w("brand_size_origin", "Brand, size, origin")}`, 26), col("qty", w("quantity", "Quantity"), 11, "end"), col("weight", `${w("gross", "Gross")}\n${w("net_kg", "Net (KG)")}`, 12, "end"), col("amount", w("purchase_amount", "Purchase amount"), 17, "end"), col("rate", w("exchange_rate", "Exchange rate"), 12, "end"), col("final", w("final_amount", "Final amount"), 17, "end")],
+    rows: goods.map((g, k) => ({ sn: String(k + 1), goods: [g.name || "—", join(g.brand, g.size, g.origin)].filter(Boolean).join("\n"), qty: `${figure(g.quantity)}\n${localizeUom(lang, g.unit)}`, weight: `${figure(g.gross)}\n${figure(g.net)}`, amount: `${money(lineTotal(g.amount))}\n${pc}`, rate, final: `${money(!many ? p.baseAmount : base(g.amount))}\n${fc}` })),
+    foot: many ? { goods: w("total_bill", "Total bill"), qty: figure(where.ordered), weight: `${figure(goods.reduce((s, g) => s + g.gross, 0))}\n${figure(goods.reduce((s, g) => s + g.net, 0))}`, amount: `${money(p.originalAmount)}\n${pc}`, final: `${money(p.baseAmount)}\n${fc}` } : undefined,
+    sections: [
+      { title: w("payment_details", "Payment details"),
+        columns: [col("k", w("payment", "Payment"), 40), col("p", `${w("purchase_amount", "Purchase amount")} (${pc})`, 30, "end"), col("f", `${w("final_amount", "Final amount")} (${fc})`, 30, "end")],
+        rows: ([[w("total_bill", "Total bill"), bill.total], ...(bill.advancePercent ? [[`${w("advance", "Advance")} ${bill.advancePercent}%`, bill.advanceAgreed]] : []), [w("paid_so_far", "Paid so far"), bill.paid]] as Array<[string, number]>).map(([k, v]) => ({ k, p: money(v), f: money(base(v)) })),
+        foot: { k: w("balance_left", "Balance left"), p: money(bill.remaining), f: money(base(bill.remaining)) } },
+      { title: w("payment_entries", "Payment entries"), empty: h ? w("no_payments", "No payment has been made on this bill yet.") : w("history_failed", "The history could not be read."),
+        columns: [col("n", "#", 5, "center"), col("on", w("date", "Date"), 14), col("kind", w("type", "Type"), 16), col("serial", w("serial_no", "Serial no."), 23), col("p", `${w("purchase_amount", "Purchase amount")} (${pc})`, 21, "end"), col("f", `${w("final_amount", "Final amount")} (${fc})`, 21, "end")],
+        rows: payments.map((x, k) => ({ n: String(k + 1), on: day(x.on), kind: kind(x.kind), serial: x.serial ?? "—", p: x.applied == null ? "—" : money(x.applied), f: x.base == null ? "—" : money(x.base) })) },
+      { title: w("loading_entries", "Loading entries"), empty: h ? w("no_loadings", "Nothing is loaded on this bill yet.") : w("history_failed", "The history could not be read."),
+        columns: [col("n", "#", 5, "center"), col("no", w("loading_no", "Loading no."), 23), col("c", w("container", "Container"), 20), col("on", w("date", "Date"), 14), col("q", w("quantity", "Quantity"), 16, "end"), col("r", w("receiving", "Receiving"), 22)],
+        rows: (h?.loadings ?? []).map((l, k) => ({ n: String(k + 1), no: l.no, c: l.container ?? "—", on: day(l.on), q: `${figure(l.quantity)} ${localizeUom(lang, where.unit)}`, r: l.received ? `${w("is_received", "Received")}${l.receivedOn ? `, ${day(l.receivedOn)}` : ""}` : w("is_waiting", "Waiting") })) },
+      { title: w("ledger_posting", "Ledger posting"),
+        columns: [col("s", w("side", "Side"), 8), col("a", w("account", "Account"), 38), col("n", w("serial_no", "Serial no."), 36), col("f", `${w("amount", "Amount")} (${fc})`, 18, "end")],
+        rows: ([["DR", p.debit], ["CR", p.credit]] as const).map(([s, a]) => ({ s, a: [a?.name, a?.code].filter(real).join(", ") || "—", n: serial || (p.alreadyPosted ? "—" : w("after_transfer", "After transfer")), f: money(p.baseAmount) })) },
+    ],
+    signatures: [w("sign_prepared", "Prepared by"), w("sign_approved", "Approved by")],
+  };
+}
+
+export function renderPurchaseBill(i: PurchaseBillInput): string {
+  const chosen = cleanFormDesign(i.design) ?? DEFAULT_FORM_DESIGN;
+  const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
+  return renderFlowDocument(purchaseBillDocument(i), {
+    ...defaultOptions("commercial-invoice", i.lang), textSize: 86, design: design.design, accent: design.accent ?? "", paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
+    customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false,
+  }, frameCss(design));
+}

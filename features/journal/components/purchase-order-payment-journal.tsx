@@ -1,5 +1,7 @@
 "use client";
 
+import { markFirst } from "@/features/journal/components/marked-bill";
+import { BookingLedgerTransferDialog } from "@/features/purchases/components/booking-ledger-transfer-dialog";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { billDividesByRate, billToLocalFactor } from "@/lib/purchases/bill-fx";
@@ -2842,6 +2844,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [selectedId, setSelectedId] = useState("");
   const entryClosedRef = React.useRef(false);
   const [invoiceRow, setInvoiceRow] = useState<PurchaseOrderRow | null>(null);
+  const [fullBillRow, setFullBillRow] = useState<PurchaseOrderRow | null>(null);
   const selectOrder = (id: string) => {
     entryClosedRef.current = false;
     // The next bill must never inherit the previous bill's selected container.
@@ -3363,6 +3366,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     }
   }, []);
 
+  // "?markBill=AE-001-0007": opened from a bill's payment condition. The bill comes first in the list, in red; no entry is started.
+  const [markedBill, setMarkedBill] = useState("");
+  useEffect(() => { setMarkedBill(new URLSearchParams(window.location.search).get("markBill")?.trim() || ""); }, []);
+
   const returnToPaymentRegister = () => {
     entryClosedRef.current = true;
     pendingLoadingPick.current = null;
@@ -3822,8 +3829,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     } else if (settlementFilter === "remaining") {
       rows = rows.filter((r) => !isSettledRow(r));
     }
-    return rows;
-  }, [modeFilteredAll, sourceFilter, settlementFilter]);
+    return markFirst(rows, markedBill);
+  }, [modeFilteredAll, sourceFilter, settlementFilter, markedBill]);
 
   // ── Approved header data: this page's RBAC-scoped orders (narrowed by the Country / Branch filters) + the real payment records ──
   const modulePayments = useModulePayments("purchase");
@@ -5730,9 +5737,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         onOpenFullBill={(row: any) => setViewingRow(row)}
         onPrintStatement={(row: any) => handleOpenA4PDF(row, true)}
         onInvoice={(row: any) => setInvoiceRow(row)}
+        onFullBill={(row: any) => setFullBillRow(row)}
         onEditBill={(row: any) => router.push(billEditHref(row) as never)}
         tGlobal={tGlobal}
         activeMode={activeMode}
+        markedBill={loading ? "" : markedBill}
         loadingRecords={registryLoadingRecords}
         dueBills={registryDueBills}
         invoiceRefresh={paymentsTick}
@@ -7336,6 +7345,19 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           source={isLocalRow(invoiceRow) ? "local_purchase" : "purchase_order"}
           record={invoiceRow as unknown as Record<string, any>}
           companyId={(invoiceRow.form_data?.form as any)?.purchaseCompanyId || null} scope={{ countryId: (invoiceRow.form_data?.form as any)?.countryId || null, countryBranchId: (invoiceRow.form_data?.form as any)?.countryBranchId || null, cityBranchId: (invoiceRow.form_data?.form as any)?.cityBranchId || null }}
+        />
+      )}
+
+      {fullBillRow && (
+        <BookingLedgerTransferDialog
+          open
+          orderId={String(fullBillRow.id)}
+          order={fullBillRow as unknown as Record<string, any>}
+          finalCurrency={rowInvoiceOfficeCurrency(fullBillRow)}
+          lang={currentLanguage}
+          onClose={() => setFullBillRow(null)}
+          onPosted={() => { void loadOrders(); }}
+          onOpenPayment={(row) => { setFullBillRow(null); selectOrder(String(row.id)); }}
         />
       )}
 
