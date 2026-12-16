@@ -13,13 +13,6 @@ jobs:
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,4 +20,9 @@ jobs:
           node-version: 22.x
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - run: PGURL=postgresql://postgres@localhost:5432 scripts/investment/test-local-db.sh
+      - name: Start a throw-away PostgreSQL (preinstalled on the runner)
+        run: |
+          BIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
+          sudo -u postgres "$BIN/initdb" -D /tmp/investment-pg -U postgres -A trust >/dev/null
+          sudo -u postgres "$BIN/pg_ctl" -D /tmp/investment-pg -o "-p 5544 -k /tmp -c listen_addresses=127.0.0.1" -l /tmp/investment-pg.log -w start
+      - run: PGURL=postgresql://postgres@127.0.0.1:5544 scripts/investment/test-local-db.sh
