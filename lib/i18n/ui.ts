@@ -15158,6 +15158,11 @@ export type UiKey =
   | "fbill.total_purchase"
   | "fbill.goods_details"
   | "fbill.final_converted"
+  | "fbill.receipt"
+  | "fbill.r_receipt"
+  | "fbill.r_summary"
+  | "fbill.r_with_bill"
+  | "fbill.r_statement"
   | "sbr.edited_times"
   | "sbr.title_short"
   | "sbr.search"
@@ -43944,6 +43949,11 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "fbill.receipt": "Receipt",
+  "fbill.r_receipt": "Receipt only",
+  "fbill.r_summary": "Receipt with total and balance",
+  "fbill.r_with_bill": "Receipt with the full bill",
+  "fbill.r_statement": "Bill statement",
   "fbill.total_purchase": "Total purchase (bill amount)",
   "fbill.goods_details": "Goods and weight details",
   "fbill.final_converted": "Final Converted",
@@ -74519,6 +74529,11 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "fbill.receipt": "رسید",
+  "fbill.r_receipt": "صرف رسید",
+  "fbill.r_summary": "رسید، کل رقم اور بیلنس کے ساتھ",
+  "fbill.r_with_bill": "رسید پورے بل کے ساتھ",
+  "fbill.r_statement": "بل کا مکمل حساب",
   "fbill.total_purchase": "کل خریداری (بل کی رقم)",
   "fbill.goods_details": "مال اور وزن کی تفصیل",
   "fbill.final_converted": "فائنل رقم",
@@ -105320,6 +105335,11 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "fbill.receipt": "إيصال",
+  "fbill.r_receipt": "الإيصال فقط",
+  "fbill.r_summary": "إيصال مع الإجمالي والرصيد",
+  "fbill.r_with_bill": "إيصال مع الفاتورة الكاملة",
+  "fbill.r_statement": "كشف الفاتورة",
   "fbill.total_purchase": "إجمالي الشراء (مبلغ الفاتورة)",
   "fbill.goods_details": "تفاصيل البضاعة والوزن",
   "fbill.final_converted": "المبلغ النهائي بعد التحويل",
@@ -136120,6 +136140,11 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "fbill.receipt": "رسید",
+  "fbill.r_receipt": "فقط رسید",
+  "fbill.r_summary": "رسید با جمع و مانده",
+  "fbill.r_with_bill": "رسید همراه فاکتور کامل",
+  "fbill.r_statement": "صورت‌حساب فاکتور",
   "fbill.total_purchase": "جمع خرید (مبلغ فاکتور)",
   "fbill.goods_details": "جزئیات کالا و وزن",
   "fbill.final_converted": "مبلغ نهایی تبدیل‌شده",
@@ -166925,6 +166950,11 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "fbill.receipt": "رسید",
+  "fbill.r_receipt": "یوازې رسید",
+  "fbill.r_summary": "رسید د ټولټال او پاتې سره",
+  "fbill.r_with_bill": "رسید د بشپړ بېل سره",
+  "fbill.r_statement": "د بېل حساب",
   "fbill.total_purchase": "ټول پېرود (د بېل اندازه)",
   "fbill.goods_details": "د توکو او وزن تفصیل",
   "fbill.final_converted": "وروستۍ بدله شوې اندازه",

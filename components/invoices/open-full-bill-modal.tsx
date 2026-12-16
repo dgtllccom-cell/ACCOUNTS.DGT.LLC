@@ -13,14 +13,14 @@ import { resolveDocumentBranding } from "@/lib/reports/resolve-document-branding
 import { printStore } from "@/lib/store/print-store";
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { X, Printer, FileText, MoreVertical, WalletCards, Send } from "lucide-react";
+import { X, Printer, FileText, WalletCards, Send } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import type { SupportedLanguage as LanguageCode } from "@/lib/i18n/languages";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
-import { openPurchaseBookingOrderSheet } from "@/lib/reports/purchase-booking-order-sheet";
+import { receiptFormKey, RECEIPT_KINDS, renderBillReceipt, type ReceiptKind, type ReceiptPayment } from "@/lib/reports/purchase-bill/build-bill-receipt";
 import { cn } from "@/lib/utils";
 import { billAccounts } from "@/lib/purchases/bill-accounts";
 import { Th } from "@/components/ui/translated-th";
@@ -218,6 +218,9 @@ export function OpenFullBillModal({
   const sumNetWt = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.netWeight || 0), 0);
   const sumTotalAmt = totalPurchaseFC;
 
+  const kindName = (k: unknown) => ({ advance: s.tGlobal("btr.advance", "Advance"), remaining: s.tGlobal("btr.remaining", "Remaining"), credit: s.tGlobal("btr.credit", "Credit") } as Record<string, string>)[String(k ?? "").toLowerCase()] ?? (k ? String(k) : "—");
+  const paymentSerial = (p: any): string => p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.country_transaction_serial_number || p.reference_no || p.source_reference_no || "—";
+
   // ── loadings ──
   const loadings: FullBillLoading[] | null = lpRow ? loadingsOfLocalPurchase(localPurchaseLoadingStats(order).entries, order.goods_name) : isSales ? salesLoadings : history?.loadings ?? null;
   const unit = localizeUom(activeLang, String(goodsEntries[0]?.qtyName || goodsEntries[0]?.unit || order.quantity_name || ""));
@@ -232,7 +235,7 @@ export function OpenFullBillModal({
   const handlePrint = () => {
     // Same sheet as the Purchase Booking register: read from the saved booking, never re-derived here.
     if (preview) { void printWholeBill(); return; }
-    openPurchaseBookingOrderSheet(order, { lang: activeLang, orientation: "portrait" });
+    void printReceipt("statement", null);
   };
   /** goods, accounts, payments and loadings on the office template; the same document the transfer screen prints */
   const printWholeBill = async () => {
@@ -243,6 +246,19 @@ export function OpenFullBillModal({
   };
 
   const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const receiptLines: ReceiptPayment[] = settled.rows.map((r) => { const p = r.raw as any; return { on: p.entry_date || p.payment_date || p.created_at || null, serial: paymentSerial(p), kind: kindName(p.kind), debit: p.debit_ledger_name || (isSales ? "—" : supplierName), credit: p.credit_ledger_name || (isSales ? purchaseAccountName : "—"), amount: r.fc, final: r.final, balance: r.balance, note: p.narration || null }; });
+  const printReceipt = async (kind: ReceiptKind, index: number | null) => {
+    const [design, branding] = await Promise.all([currentFormDesign(receiptFormKey(kind, isSales)), resolveDocumentBranding({ countryId: form.countryId || order.country_id || null, countryBranchId: form.countryBranchId || order.country_branch_id || null, cityBranchId: form.cityBranchId || order.city_branch_id || null }, activeLang).catch(() => null)]);
+    const make = (o: { lang?: string; orientation?: "portrait" | "landscape"; design?: typeof design }) => renderBillReceipt({
+      lang: (o.lang || activeLang) as never, kind, sale: isSales, billNo: poNumber, manualNo: billNumber, billDate: purchaseDate, debit: { code: purchaseAccountNo, name: purchaseAccountName }, credit: { code: salesAccountNo, name: salesAccountName },
+      currency: String(billCurrency), finalCurrency: String(finalBillCurrency), total: billAmount ?? totalPurchaseFC, finalTotal: finalBillAmount, paid: totalPaidFC, paidFinal: totalPaidLC, left: remainingFC, leftFinal: remainingLC,
+      rate: bookingAmounts ? billRateLabel || "—" : `${billFxOperator(order.form_data) === "/" ? "÷" : "×"} ${exchangeRate}`,
+      goods: invoiceGoods.map((x: any, k: number) => { const line = bookingAmounts?.lines[k]; const own = Number(x.totalAmount || 0) || Number(x.qtyNo || x.quantity || 0) * Number(x.coursePrice || x.unitPrice || 0); return { name: String(x.goodsName || x.productName || ""), quantity: Number(x.qtyNo || x.quantity || 0), unit: String(x.qtyName || x.unit || ""), gross: Number(x.grossWeight || 0), net: Number(x.netWeight || 0), amount: line ? line.amount : own, final: line ? line.finalAmount : Number(x.finalAmount || 0) || null }; }),
+      payments: receiptLines, loadings, payment: index == null ? null : receiptLines[index], branding, orientation: o.orientation, design: o.design ?? design,
+    });
+    printStore.openPrint(make({}), `${s.t(`r_${kind}`, "Receipt")} — ${poNumber}`, { lang: activeLang, formKey: receiptFormKey(kind, isSales), drawsDesign: true, rebuild: (o) => make(o as never) });
+  };
 
   const openPaymentEntry = () => {
     if (onOpenPaymentEntry) {
@@ -295,7 +311,6 @@ export function OpenFullBillModal({
     `${t("AMOUNT")} (${billCurrency})`, `${t("FINAL AMOUNT")} (${finalBillCurrency})`, `${t("BALANCE AFTER")} (${billCurrency})`,
   ];
   const loadHeaders = ["#", g("btr.loading_no", "Loading no."), g("btr.container", "Container"), s.t("bl_truck", "B/L or truck"), g("btr.goods", "Goods"), g("btr.loading_date", "Loading date"), g("btr.quantity", "Quantity"), t("GROSS WT"), t("NET WT"), g("btr.receiving_date", "Receiving date"), t("STATUS")];
-  const kindName = (k: unknown) => ({ advance: g("btr.advance", "Advance"), remaining: g("btr.remaining", "Remaining"), credit: g("btr.credit", "Credit") } as Record<string, string>)[String(k ?? "").toLowerCase()] ?? (k ? String(k) : "—");
 
   return (
     <SimpleModal
@@ -491,17 +506,21 @@ export function OpenFullBillModal({
               <button type="button" onClick={openPaymentEntry} className="inline-flex min-h-8 items-center gap-1.5 rounded-md bg-white px-3 text-[12px] font-bold text-emerald-800 hover:bg-emerald-50"><WalletCards className="h-4 w-4" />{t("Payment Entry")}</button>
             </div>
             <table data-no-cards className="ofb-table w-full border-collapse">
-              <thead><tr className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{payHeaders.map((h, i) => <th key={i} className={cn(tableHead, i >= 6 && "!text-end")}>{h}</th>)}</tr></thead>
+              <thead><tr className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{payHeaders.map((h, i) => <th key={i} className={cn(tableHead, i >= 6 && "!text-end")}>{h}</th>)}<th className={`${tableHead} !text-center`}>{s.t("receipt", "Receipt")}</th></tr></thead>
               <tbody>
-                {!settled.rows.length && <tr><td data-full="true" colSpan={payHeaders.length} className="px-3 py-4 text-center text-[13px] font-semibold text-slate-600">{loadingPayments ? "…" : g("btr.no_payments", "No payment has been made on this bill yet.")}</td></tr>}
+                {!settled.rows.length && <tr><td data-full="true" colSpan={payHeaders.length + 1} className="px-3 py-4 text-center text-[13px] font-semibold text-slate-600">{loadingPayments ? "…" : g("btr.no_payments", "No payment has been made on this bill yet.")}</td></tr>}
                 {settled.rows.map((r, i) => {
                   const p = r.raw as any;
-                  const serial = p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.country_transaction_serial_number || p.reference_no || p.source_reference_no || "—";
-                  const cells: React.ReactNode[] = [i + 1, day(p.entry_date || p.payment_date || p.created_at || null), serial, kindName(p.kind), p.debit_ledger_name || "—", p.credit_ledger_name || "—", fmt(r.fc), fmt(r.final), fmt(r.balance)];
-                  return <tr key={p.id || i} className="border-t border-slate-200 dark:border-slate-800">{cells.map((c, k) => <td key={k} data-label={payHeaders[k]} title={k === 2 ? p.narration || undefined : undefined} className={cn(tcell, k >= 6 && "text-end font-bold tabular-nums")}><bdi>{c}</bdi></td>)}</tr>;
+                  const cells: React.ReactNode[] = [i + 1, day(p.entry_date || p.payment_date || p.created_at || null), paymentSerial(p), kindName(p.kind), p.debit_ledger_name || "—", p.credit_ledger_name || "—", fmt(r.fc), fmt(r.final), fmt(r.balance)];
+                  return <tr key={p.id || i} className="border-t border-slate-200 dark:border-slate-800">{cells.map((c, k) => <td key={k} data-label={payHeaders[k]} title={k === 2 ? p.narration || undefined : undefined} className={cn(tcell, k >= 6 && "text-end font-bold tabular-nums")}><bdi>{c}</bdi></td>)}
+                    <td data-label={s.t("receipt", "Receipt")} className="px-3 py-1 text-center">
+                      <ViewportActionMenu ariaLabel={`${s.t("receipt", "Receipt")} ${i + 1}`} trigger={<span className="inline-flex items-center gap-1.5 text-[12px] font-bold"><Printer className="h-4 w-4" />{s.t("receipt", "Receipt")}</span>} buttonClassName="inline-flex min-h-8 items-center rounded-md border border-emerald-700 px-2.5 text-emerald-800 hover:bg-emerald-50" menuClassName="w-64 overflow-hidden rounded-lg border border-slate-200 bg-white p-0 shadow-xl">
+                        {(close) => <div className="py-1">{RECEIPT_KINDS.map((k) => <button key={k} type="button" data-testid={`receipt-${k}`} onClick={() => { close(); void printReceipt(k, i); }} className="flex min-h-10 w-full items-center gap-2.5 px-3.5 text-start text-[13px] font-semibold text-slate-800 hover:bg-slate-100"><Printer className="h-4 w-4 text-emerald-700" />{s.t(`r_${k}`, "Receipt")}</button>)}</div>}
+                      </ViewportActionMenu>
+                    </td></tr>;
                 })}
               </tbody>
-              {settled.rows.length > 0 && <tfoot><tr className="border-t-2 border-emerald-700 bg-emerald-50 font-bold text-emerald-900"><td data-full="true" colSpan={6} className={tcell}>{t("TOTAL PAID")}</td><td data-label={payHeaders[6]} className={`${tcell} text-end tabular-nums`}>{fmt(totalPaidFC)}</td><td data-label={payHeaders[7]} className={`${tcell} text-end tabular-nums`}>{fmt(totalPaidLC)}</td><td data-label={payHeaders[8]} className={`${tcell} text-end tabular-nums`}>{fmt(remainingFC)}</td></tr></tfoot>}
+              {settled.rows.length > 0 && <tfoot><tr className="border-t-2 border-emerald-700 bg-emerald-50 font-bold text-emerald-900"><td data-full="true" colSpan={6} className={tcell}>{t("TOTAL PAID")}</td><td data-label={payHeaders[6]} className={`${tcell} text-end tabular-nums`}>{fmt(totalPaidFC)}</td><td data-label={payHeaders[7]} className={`${tcell} text-end tabular-nums`}>{fmt(totalPaidLC)}</td><td data-label={payHeaders[8]} className={`${tcell} text-end tabular-nums`}>{fmt(remainingFC)}</td><td data-empty="true" /></tr></tfoot>}
             </table>
           </section>
 
