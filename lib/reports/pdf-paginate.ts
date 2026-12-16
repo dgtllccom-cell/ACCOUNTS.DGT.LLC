@@ -15,6 +15,8 @@ export type PaginatedPdfOptions = {
   /** localized "PAGE" word for the page marker */
   pageWord: string;
   rtl: boolean;
+  /** Receives the finished file instead of saving it to disk. */
+  sink?: (blob: Blob, filename: string) => void;
 };
 
 const PX_W = { landscape: 1123, portrait: 794 } as const;
@@ -189,7 +191,8 @@ export async function renderPaginatedPdf(opts: PaginatedPdfOptions): Promise<voi
       if (i > 0) pdf.addPage("a4", orientation);
       pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, pageW, pageH);
     }
-    pdf.save(opts.filename);
+    if (opts.sink) opts.sink(pdf.output("blob"), opts.filename);
+  else pdf.save(opts.filename);
   } finally {
     iframe.remove();
   }
@@ -319,5 +322,6 @@ async function renderFlowPages(doc: Document, iframe: HTMLIFrameElement, opts: P
     if (i > 0) pdf.addPage("a4", orientation);
     pdf.addImage(canvas.toDataURL("image/jpeg", 0.8), "JPEG", 0, 0, pageW, pageH);
   }
-  pdf.save(opts.filename);
+  if (opts.sink) opts.sink(pdf.output("blob"), opts.filename);
+  else pdf.save(opts.filename);
 }

@@ -11546,6 +11546,25 @@ export type UiKey =
   | "mail_activity.col_subject"
   | "mail_activity.empty"
   | "email_system.confirm_delete"
+  | "email_system.doc_message"
+  | "email_system.new_message"
+  | "email_system.from_label"
+  | "email_system.to_label"
+  | "email_system.mail_app"
+  | "email_system.doc_sent"
+  | "email_system.external_attach_note"
+  | "email_system.role_super_title"
+  | "email_system.role_super_note"
+  | "email_system.role_country_title"
+  | "email_system.role_country_note"
+  | "email_system.role_branch_title"
+  | "email_system.role_branch_note"
+  | "email_system.role_user_title"
+  | "email_system.role_user_note"
+  | "email_system.system_users"
+  | "email_system.search_users"
+  | "email_system.write_to_selected"
+  | "email_system.no_users"
   | "com.shipment_type_fcl"
   | "com.shipment_type_lcl"
   | "com.shipment_type_loose"
@@ -40403,6 +40422,25 @@ const en: Dict = {
   "mail_activity.col_subject": "Subject",
   "mail_activity.empty": "No mail activity yet.",
   "email_system.confirm_delete": "Move this email to Trash?",
+  "email_system.doc_message": "Please find the attached document.",
+  "email_system.new_message": "New message",
+  "email_system.from_label": "From",
+  "email_system.to_label": "To",
+  "email_system.mail_app": "Mail app",
+  "email_system.doc_sent": "Email sent",
+  "email_system.external_attach_note": "Gmail, Outlook and the mail app do not receive the file automatically: attach the downloaded PDF there.",
+  "email_system.role_super_title": "Super Admin Mail Centre",
+  "email_system.role_super_note": "Every country and branch mailbox in one place.",
+  "email_system.role_country_title": "Country Admin Mail",
+  "email_system.role_country_note": "Mailboxes and users of your country.",
+  "email_system.role_branch_title": "Branch Admin Mail",
+  "email_system.role_branch_note": "Your branch mailbox and branch team.",
+  "email_system.role_user_title": "My Mail",
+  "email_system.role_user_note": "Send and receive mail for your branch.",
+  "email_system.system_users": "System users",
+  "email_system.search_users": "Search users by name or email",
+  "email_system.write_to_selected": "Email selected",
+  "email_system.no_users": "No users found",
   "com.shipment_type_fcl": "FCL — Full Container Load",
   "com.shipment_type_lcl": "LCL — Less than Container Load",
   "com.shipment_type_loose": "Loose Cargo / General Freight",
@@ -70915,6 +70953,25 @@ const ur: Dict = {
   "mail_activity.col_subject": "موضوع",
   "mail_activity.empty": "ابھی کوئی ای میل ریکارڈ نہیں۔",
   "email_system.confirm_delete": "کیا یہ ای میل ٹریش میں ڈالیں؟",
+  "email_system.doc_message": "منسلک دستاویز ملاحظہ فرمائیں۔",
+  "email_system.new_message": "نیا پیغام",
+  "email_system.from_label": "بھیجنے والا",
+  "email_system.to_label": "وصول کنندہ",
+  "email_system.mail_app": "میل ایپ",
+  "email_system.doc_sent": "ای میل بھیج دی گئی",
+  "email_system.external_attach_note": "Gmail، Outlook اور میل ایپ میں فائل خود نہیں لگتی: ڈاؤن لوڈ شدہ PDF وہاں منسلک کریں۔",
+  "email_system.role_super_title": "سپر ایڈمن میل سینٹر",
+  "email_system.role_super_note": "تمام ممالک اور برانچوں کے میل باکس ایک جگہ۔",
+  "email_system.role_country_title": "کنٹری ایڈمن میل",
+  "email_system.role_country_note": "آپ کے ملک کے میل باکس اور صارفین۔",
+  "email_system.role_branch_title": "برانچ ایڈمن میل",
+  "email_system.role_branch_note": "آپ کی برانچ کا میل باکس اور ٹیم۔",
+  "email_system.role_user_title": "میری میل",
+  "email_system.role_user_note": "اپنی برانچ کی ای میل بھیجیں اور وصول کریں۔",
+  "email_system.system_users": "سسٹم صارفین",
+  "email_system.search_users": "نام یا ای میل سے صارف تلاش کریں",
+  "email_system.write_to_selected": "منتخب کو ای میل کریں",
+  "email_system.no_users": "کوئی صارف نہیں ملا",
   "com.shipment_type_fcl": "FCL — مکمل کنٹینر لوڈ",
   "com.shipment_type_lcl": "LCL — جزوی کنٹینر لوڈ",
   "com.shipment_type_loose": "کھلا سامان / عام مال برداری",
@@ -101653,6 +101710,25 @@ const ar: Dict = {
   "mail_activity.col_subject": "الموضوع",
   "mail_activity.empty": "لا يوجد نشاط بريد بعد.",
   "email_system.confirm_delete": "نقل هذه الرسالة إلى سلة المهملات؟",
+  "email_system.doc_message": "يرجى الاطلاع على المستند المرفق.",
+  "email_system.new_message": "رسالة جديدة",
+  "email_system.from_label": "من",
+  "email_system.to_label": "إلى",
+  "email_system.mail_app": "تطبيق البريد",
+  "email_system.doc_sent": "تم إرسال الرسالة",
+  "email_system.external_attach_note": "لا يصل الملف تلقائيًا إلى Gmail وOutlook وتطبيق البريد: أرفق ملف PDF الذي تم تنزيله.",
+  "email_system.role_super_title": "مركز بريد المدير العام",
+  "email_system.role_super_note": "صناديق بريد كل الدول والفروع في مكان واحد.",
+  "email_system.role_country_title": "بريد مدير الدولة",
+  "email_system.role_country_note": "صناديق البريد ومستخدمو دولتك.",
+  "email_system.role_branch_title": "بريد مدير الفرع",
+  "email_system.role_branch_note": "صندوق بريد فرعك وفريقه.",
+  "email_system.role_user_title": "بريدي",
+  "email_system.role_user_note": "أرسل واستقبل بريد فرعك.",
+  "email_system.system_users": "مستخدمو النظام",
+  "email_system.search_users": "ابحث عن مستخدم بالاسم أو البريد",
+  "email_system.write_to_selected": "مراسلة المحددين",
+  "email_system.no_users": "لم يتم العثور على مستخدمين",
   "com.shipment_type_fcl": "FCL — حمولة حاوية كاملة",
   "com.shipment_type_lcl": "LCL — أقل من حمولة حاوية",
   "com.shipment_type_loose": "بضائع سائبة / شحن عام",
@@ -132390,6 +132466,25 @@ const fa: Dict = {
   "mail_activity.col_subject": "موضوع",
   "mail_activity.empty": "هنوز فعالیتی ثبت نشده است.",
   "email_system.confirm_delete": "این ایمیل به سطل زباله منتقل شود؟",
+  "email_system.doc_message": "سند پیوست را ملاحظه کنید.",
+  "email_system.new_message": "پیام جدید",
+  "email_system.from_label": "از",
+  "email_system.to_label": "به",
+  "email_system.mail_app": "برنامه ایمیل",
+  "email_system.doc_sent": "ایمیل ارسال شد",
+  "email_system.external_attach_note": "فایل به‌طور خودکار به Gmail، Outlook و برنامه ایمیل نمی‌رود: PDF دانلودشده را آنجا پیوست کنید.",
+  "email_system.role_super_title": "مرکز ایمیل مدیر کل",
+  "email_system.role_super_note": "صندوق‌های ایمیل همه کشورها و شعبه‌ها در یک جا.",
+  "email_system.role_country_title": "ایمیل مدیر کشور",
+  "email_system.role_country_note": "صندوق‌ها و کاربران کشور شما.",
+  "email_system.role_branch_title": "ایمیل مدیر شعبه",
+  "email_system.role_branch_note": "صندوق ایمیل و تیم شعبه شما.",
+  "email_system.role_user_title": "ایمیل من",
+  "email_system.role_user_note": "ایمیل شعبه خود را بفرستید و دریافت کنید.",
+  "email_system.system_users": "کاربران سیستم",
+  "email_system.search_users": "جستجوی کاربر با نام یا ایمیل",
+  "email_system.write_to_selected": "ایمیل به انتخاب‌شده‌ها",
+  "email_system.no_users": "کاربری پیدا نشد",
   "com.shipment_type_fcl": "FCL — بار کانتینر کامل",
   "com.shipment_type_lcl": "LCL — کمتر از بار کانتینر",
   "com.shipment_type_loose": "بار فله / باربری عمومی",
@@ -163132,6 +163227,25 @@ const ps: Dict = {
   "mail_activity.col_subject": "موضوع",
   "mail_activity.empty": "تر اوسه هیڅ ایمیل فعالیت نشته.",
   "email_system.confirm_delete": "دا ایمیل ټراش ته واچوو؟",
+  "email_system.doc_message": "ضمیمه شوی سند وګورئ.",
+  "email_system.new_message": "نوی پیغام",
+  "email_system.from_label": "لېږونکی",
+  "email_system.to_label": "ترلاسه کوونکی",
+  "email_system.mail_app": "د برېښنالیک اپ",
+  "email_system.doc_sent": "برېښنالیک ولېږل شو",
+  "email_system.external_attach_note": "Gmail، Outlook او د برېښنالیک اپ ته فایل پخپله نه ځي: ډاونلوډ شوی PDF هلته ضمیمه کړئ.",
+  "email_system.role_super_title": "د سوپر اډمین د برېښنالیک مرکز",
+  "email_system.role_super_note": "د ټولو هېوادونو او څانګو میل بکسونه په یو ځای کې.",
+  "email_system.role_country_title": "د هېواد اډمین برېښنالیک",
+  "email_system.role_country_note": "ستاسو د هېواد میل بکسونه او کاروونکي.",
+  "email_system.role_branch_title": "د څانګې اډمین برېښنالیک",
+  "email_system.role_branch_note": "ستاسو د څانګې میل بکس او ټیم.",
+  "email_system.role_user_title": "زما برېښنالیک",
+  "email_system.role_user_note": "د خپلې څانګې برېښنالیک ولېږئ او ترلاسه کړئ.",
+  "email_system.system_users": "د سیسټم کاروونکي",
+  "email_system.search_users": "کاروونکی په نوم یا برېښنالیک ولټوئ",
+  "email_system.write_to_selected": "ټاکلو ته برېښنالیک",
+  "email_system.no_users": "هیڅ کاروونکی ونه موندل شو",
   "com.shipment_type_fcl": "FCL — د بشپړ کانټینر بار",
   "com.shipment_type_lcl": "LCL — د کانټینر څخه کم بار",
   "com.shipment_type_loose": "خوشې بار / عمومي بار وړل",

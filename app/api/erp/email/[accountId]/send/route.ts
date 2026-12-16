@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
 import nodemailer from "nodemailer";
 import { ImapFlow } from "imapflow";
+import MailComposer from "nodemailer/lib/mail-composer";
 import { resolveMailboxAccount, mailboxUnavailableReason, MAILBOX_NO_PASSWORD_MESSAGE } from "@/lib/email/resolve-mailbox-account";
 import { logMailActivity } from "@/lib/email/log-mail-activity";
 
@@ -19,7 +20,13 @@ const sendSchema = z.object({
   text: z.string().optional(),
   html: z.string().optional(),
   inReplyTo: z.string().optional(),
-  references: z.array(z.string()).optional()
+  references: z.array(z.string()).optional(),
+  // base64 files; capped so one request stays well under the mail providers' limit
+  attachments: z.array(z.object({
+    filename: z.string().min(1).max(200),
+    contentType: z.string().max(100).optional(),
+    content: z.string().min(1).max(11_000_000)
+  })).max(3).optional()
 }).refine(data => Boolean(data.body || data.text || data.html), {
   message: "body_required",
   path: ["body"]
@@ -96,6 +103,11 @@ export async function POST(
       text: emailBody,
       html: validation.data.html || undefined,
       messageId,
+      attachments: validation.data.attachments?.map((file) => ({
+        filename: file.filename,
+        contentType: file.contentType,
+        content: Buffer.from(file.content, "base64")
+      })),
       headers: {} as Record<string, string>
     };
 
@@ -140,20 +152,8 @@ export async function POST(
       try {
         await imapClient.connect();
 
-        const sentDate = new Date().toUTCString();
-        const sentRfc5322 = [
-          `From: ${account.displayName} <${account.emailAddress}>`,
-          `To: ${validation.data.to}`,
-          validation.data.cc ? `Cc: ${validation.data.cc}` : "",
-          `Subject: ${validation.data.subject}`,
-          `Date: ${sentDate}`,
-          `Message-ID: ${messageId}`,
-          validation.data.inReplyTo ? `In-Reply-To: ${validation.data.inReplyTo}` : "",
-          validation.data.references?.length ? `References: ${validation.data.references.join(" ")}` : "",
-          "Content-Type: text/plain; charset=utf-8",
-          "",
-          emailBody
-        ].filter(line => line !== "").join("\r\n");
+        // Same content as what was sent, attachments included.
+        const sentRfc5322 = await new MailComposer(mailOptions).compile().build();
 
         // Try Titan "Sent" folder first, then common variants
         const sentFolderCandidates = ["Sent", "Sent Items", "INBOX.Sent", "[Gmail]/Sent Mail"];
