@@ -14970,6 +14970,15 @@ export type UiKey =
   | "tpb.view_as"
   | "tpb.workflow"
   | "sbr.edited_times"
+  | "sbr.title_short"
+  | "sbr.search"
+  | "sbr.clear"
+  | "sbr.apply_close"
+  | "sbr.save_pdf"
+  | "sbr.export_excel"
+  | "sbr.card_view"
+  | "sbr.view"
+  | "sbr.col_journal"
   | "sbk.receiving_date"
   | "sbk.container_type"
   | "sbk.container_size"
@@ -43746,6 +43755,15 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "sbr.title_short": "Goods movement and stock",
+  "sbr.search": "Search",
+  "sbr.clear": "Clear",
+  "sbr.apply_close": "Apply and close",
+  "sbr.save_pdf": "Save as PDF",
+  "sbr.export_excel": "Export to Excel",
+  "sbr.card_view": "Card view",
+  "sbr.view": "View",
+  "sbr.col_journal": "Journal",
   "sbr.refresh": "Refresh",
   "sbr.f_country": "Country",
   "sbr.all": "All",
@@ -74123,6 +74141,15 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "sbr.title_short": "مال کی نقل و حرکت اور اسٹاک",
+  "sbr.search": "تلاش",
+  "sbr.clear": "صاف کریں",
+  "sbr.apply_close": "لگائیں اور بند کریں",
+  "sbr.save_pdf": "PDF محفوظ کریں",
+  "sbr.export_excel": "Excel میں نکالیں",
+  "sbr.card_view": "کارڈ ویو",
+  "sbr.view": "دیکھیں",
+  "sbr.col_journal": "جرنل",
   "sbr.refresh": "ریفریش",
   "sbr.f_country": "ملک",
   "sbr.all": "سب",
@@ -104726,6 +104753,15 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "sbr.title_short": "حركة البضائع والمخزون",
+  "sbr.search": "بحث",
+  "sbr.clear": "مسح",
+  "sbr.apply_close": "تطبيق وإغلاق",
+  "sbr.save_pdf": "حفظ بصيغة PDF",
+  "sbr.export_excel": "تصدير إلى Excel",
+  "sbr.card_view": "عرض البطاقات",
+  "sbr.view": "عرض",
+  "sbr.col_journal": "اليومية",
   "sbr.refresh": "تحديث",
   "sbr.f_country": "الدولة",
   "sbr.all": "الكل",
@@ -135328,6 +135364,15 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "sbr.title_short": "گردش کالا و موجودی",
+  "sbr.search": "جستجو",
+  "sbr.clear": "پاک کردن",
+  "sbr.apply_close": "اعمال و بستن",
+  "sbr.save_pdf": "ذخیره به صورت PDF",
+  "sbr.export_excel": "خروجی به Excel",
+  "sbr.card_view": "نمای کارتی",
+  "sbr.view": "مشاهده",
+  "sbr.col_journal": "روزنامه",
   "sbr.refresh": "تازه‌سازی",
   "sbr.f_country": "کشور",
   "sbr.all": "همه",
@@ -165935,6 +165980,15 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "sbr.title_short": "د توکو حرکت او سټاک",
+  "sbr.search": "لټون",
+  "sbr.clear": "پاکول",
+  "sbr.apply_close": "پلي او بند کړئ",
+  "sbr.save_pdf": "د PDF په توګه خوندي کړئ",
+  "sbr.export_excel": "Excel ته صادرول",
+  "sbr.card_view": "د کارت لید",
+  "sbr.view": "وګورئ",
+  "sbr.col_journal": "ژورنال",
   "sbr.refresh": "تازه کول",
   "sbr.f_country": "هیواد",
   "sbr.all": "ټول",
