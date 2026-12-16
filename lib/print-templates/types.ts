@@ -1,0 +1,76 @@
+/** Print templates: one engine for every document, paper size, direction and design. Pure types, no React. */
+
+export type PrintLang = "en" | "ur" | "ar" | "fa" | "ps";
+export type PrintOrientation = "portrait" | "landscape";
+
+/** How a document is laid out. The document kind picks the family; the design only changes how it looks. */
+export type PrintFamily = "trade" | "letter" | "voucher" | "report" | "form" | "certificate" | "label" | "receipt" | "card";
+
+export type PrintAlign = "start" | "center" | "end";
+
+export type PrintColumn = { key: string; label: string; align?: PrintAlign; /** share of the table width, any number */ width?: number };
+
+export type PrintField = { label: string; value: string };
+
+export type PrintCompany = {
+  name: string;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  taxNumber?: string | null;
+  logoUrl?: string | null;
+  stampUrl?: string | null;
+};
+
+/**
+ * The finished content of one document. Every figure is already formatted text: the print engine never
+ * calculates, rounds or changes an amount, so the print always equals the ERP record.
+ */
+export type PrintDocument = {
+  kind: string;
+  title?: string;
+  number?: string | null;
+  date?: string | null;
+  company: PrintCompany;
+  parties?: Array<{ role: string; lines: string[] }>;
+  fields?: PrintField[];
+  columns?: PrintColumn[];
+  rows?: Array<Record<string, string>>;
+  totals?: Array<PrintField & { strong?: boolean }>;
+  amount?: string | null;
+  amountWords?: string | null;
+  paragraphs?: string[];
+  terms?: string[];
+  bank?: PrintField[];
+  signatures?: string[];
+  /** Finished SVG from the ERP's own QR and barcode generators. Anything that is not a plain SVG is dropped. */
+  qrSvg?: string | null;
+  barcodeSvg?: string | null;
+  barcodeText?: string | null;
+};
+
+export type PrintOptions = {
+  paper: string;
+  /** used only when paper is "custom" */
+  customWidthMm?: number;
+  customHeightMm?: number;
+  orientation: PrintOrientation;
+  design: string;
+  /** #rrggbb; empty = the design's own colour */
+  accent?: string;
+  lang: PrintLang;
+  marginMm: number;
+  /** 80 to 130, per cent */
+  textSize: number;
+  /** how many copies of a label sit on one sheet */
+  perSheet: number;
+  showHeader: boolean;
+  showLogo: boolean;
+  showStamp: boolean;
+  showQr: boolean;
+  showSignatures: boolean;
+  showPageNumbers: boolean;
+  showCutMarks: boolean;
+  watermark?: string;
+};
