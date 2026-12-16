@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
@@ -233,7 +234,7 @@ export function CrmSpecializedReportView({ reportType }: SpecializedReportProps)
           <Button
             type="button"
             variant="outline"
-            onClick={() => window.print()}
+            onClick={() => printScreen()}
             className="h-9 px-3 rounded-xl border-slate-200 text-xs font-bold gap-1.5"
           >
             <Printer className="h-3.5 w-3.5 text-amber-500" />

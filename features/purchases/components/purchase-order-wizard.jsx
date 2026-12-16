@@ -1,4 +1,5 @@
 "use client";
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import React, { useCallback, useMemo, useState, useEffect, useRef } from "react";
@@ -4337,7 +4338,7 @@ export function PurchaseOrderWizard({
             </button>
             <button
               type="button"
-              onClick={() => { setViewDropdownOpen(false); import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-root-print", t(lang, "purchase.dd_print_screen", "Print Screen"), { lang })) window.print(); }); }}
+              onClick={() => { setViewDropdownOpen(false); import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-root-print", t(lang, "purchase.dd_print_screen", "Print Screen"), { lang })) printScreen(); }); }}
               className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-foreground hover:bg-muted/80 text-left transition border-b border-border/40 pb-2 mb-1"
             >
               <Printer className="h-3.5 w-3.5 text-blue-500" />
@@ -6577,7 +6578,7 @@ export function PurchaseOrderWizard({
           bodyClassName="!p-0"
           icon={<Printer className="h-4 w-4 text-blue-600" />}
           title={t(lang, "purchase.print_preview_title", "Print Preview")}
-          actions={<Button type="button" onClick={() => { import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-a4-preview", t(lang, "purchase.print_document_btn", "Print Document"), { lang })) window.print(); }); }} className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-4 text-xs font-bold rounded shadow transition-all">{t(lang, "purchase.print_document_btn", "Print Document")}</Button>}
+          actions={<Button type="button" onClick={() => { import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-a4-preview", t(lang, "purchase.print_document_btn", "Print Document"), { lang })) printScreen(); }); }} className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-4 text-xs font-bold rounded shadow transition-all">{t(lang, "purchase.print_document_btn", "Print Document")}</Button>}
         >
               <div id="wizard-a4-preview" className="w-[210mm] min-h-[297mm] mx-auto bg-white p-8 print:scale-100 print:shadow-none print:m-0 print:border-none print:p-6">
 

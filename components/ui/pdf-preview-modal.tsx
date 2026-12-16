@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { usePrintStore } from "@/lib/store/print-store";
 import { Button } from "@/components/ui/button";
-import { X, Printer, Download, Mail, Share2, Menu, FileText, LayoutList, ZoomIn, ZoomOut, Maximize, MoveHorizontal } from "lucide-react";
+import { X, Palette, Printer, Download, Mail, Share2, Menu, FileText, LayoutList, ZoomIn, ZoomOut, Maximize, MoveHorizontal } from "lucide-react";
 import {
   PAGE_GAP_PX,
   PAGINATED_ATTR,
@@ -23,6 +23,12 @@ import {
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { localizeDocumentCurrencies } from "@/lib/i18n/currency-label";
+import { applyFormDesign, canChangeDesign, markTitles, designMargin, formKeyOf, formNameOf, formSheetMm, isRedesigned } from "@/lib/print-templates/form-design";
+import { PAPERS } from "@/lib/print-templates/paper";
+import { englishTitle } from "@/lib/i18n/print-documents";
+import { studioWord } from "@/lib/i18n/office-studio";
+import { useFormDesign } from "@/features/office-studio/use-form-design";
+import { FormDesignPanel } from "@/features/office-studio/components/form-design-panel";
 import { applyPrintTemplateStyle, isPrintTemplateStyle, type PrintTemplateStyle } from "@/lib/reports/print-template-style";
 
 const DOC_LANGS: Array<{ code: string; label: string }> = [
@@ -56,7 +62,18 @@ export function PdfPreviewModal() {
   // a report reads in one language, its currencies included; an invoice keeps the ISO codes its parties and bank need
   const documentLang = /<html\b[^>]*\blang=["']?([a-z]{2})/i.exec(sourceHtml ?? "")?.[1] ?? docLang ?? lang;
   const reportHtml = useMemo(() => (documentKind === "invoice" ? sourceHtml : localizeDocumentCurrencies(sourceHtml, documentLang)), [sourceHtml, documentKind, documentLang]);
-  const htmlContent = applyPrintTemplateStyle(reportHtml, usePrintTemplates ? printTemplate : "original");
+  // Every form keeps its own design (DGT Office Studio). Without one the document is shown exactly as the form made it.
+  const formKey = useMemo(() => formKeyOf({ pathname, title: englishTitle(formNameOf(title)), templateKey, documentKind }), [pathname, title, templateKey, documentKind]);
+  const form = useFormDesign(formKey, isOpen);
+  const canDesign = useMemo(() => canChangeDesign(sourceHtml ?? ""), [sourceHtml]);
+  const design = form.design;
+  const redesigned = canDesign && isRedesigned(design);
+  const [designOpen, setDesignOpen] = useState(false);
+  useEffect(() => { setDesignOpen(false); }, [isOpen]);
+  const htmlContent = useMemo(() => {
+    const styled = applyPrintTemplateStyle(reportHtml, usePrintTemplates && design.design === "original" ? printTemplate : "original");
+    return canDesign ? applyFormDesign(styled, design) : styled;
+  }, [reportHtml, usePrintTemplates, printTemplate, canDesign, design]);
   const firstPath = useRef(pathname);
   useEffect(() => {
     if (pathname !== firstPath.current) {
@@ -76,7 +93,20 @@ export function PdfPreviewModal() {
       updateHtml(html, nextLang);
     } catch { /* keep current preview on failure */ }
   };
-  const paperSize = "A4";
+  const chooseOrientation = (next: "portrait" | "landscape") => {
+    setOrientation(next);
+    if (canDesign) form.change({ orientation: next });
+    applyRebuild(previewLang, next);
+  };
+  // a form kept in the other direction is built again in that direction, once, when it opens
+  const rebuiltFor = useRef("");
+  useEffect(() => {
+    if (!isOpen) { rebuiltFor.current = ""; return; }
+    if (!rebuild || !canDesign || !design.orientation || rebuiltFor.current === `${formKey}:${design.orientation}`) return;
+    rebuiltFor.current = `${formKey}:${design.orientation}`;
+    applyRebuild(docLang || "en", design.orientation);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the kept direction becomes known
+  }, [isOpen, formKey, design.orientation, canDesign]);
   const [pages, setPages] = useState<number[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
@@ -94,9 +124,14 @@ export function PdfPreviewModal() {
   const [paginatedHtml, setPaginatedHtml] = useState("");
   const [zoomMode, setZoomMode] = useState<"page" | "width" | "manual">("page");
   const [manualScale, setManualScale] = useState(1);
-  const orientationRef = useRef(orientation);
-  orientationRef.current = orientation;
-  const sheetPx = paperSizePx(orientation);
+  const sheetMm = redesigned && design.paper !== "a4" ? formSheetMm(design, orientation) : null;
+  const layout = { orientation, sheet: sheetMm, marginMm: redesigned ? designMargin(design) : undefined, textScale: redesigned ? design.textSize / 100 : undefined };
+  const layoutKey = `${orientation}-${sheetMm ? `${sheetMm.w}x${sheetMm.h}` : "a4"}-${layout.marginMm ?? ""}-${layout.textScale ?? ""}`;
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const layoutKeyRef = useRef(layoutKey);
+  layoutKeyRef.current = layoutKey;
+  const sheetPx = paperSizePx(orientation, sheetMm);
   const stackHeightPx = paginatedCount > 0
     ? paginatedCount * sheetPx.h + (paginatedCount - 1) * PAGE_GAP_PX
     : sheetPx.h;
@@ -118,13 +153,14 @@ export function PdfPreviewModal() {
   const viewScale = clampScale(zoomMode === "page" ? fitPageScale : zoomMode === "width" ? fitWidthScale : manualScale);
   const zoomBy = (factor: number) => { setManualScale(clampScale(viewScale * factor)); setZoomMode("manual"); };
 
-  useEffect(() => { setPaginatedCount(0); setPaginatedHtml(""); }, [htmlContent, orientation]);
+  useEffect(() => { setPaginatedCount(0); setPaginatedHtml(""); }, [htmlContent, layoutKey]);
 
   const runPagination = async () => {
     const iframe = iframeRef.current;
     const doc = iframe?.contentDocument;
     if (!paginate || !doc || !doc.body || doc.documentElement.hasAttribute(PAGINATED_ATTR)) return;
-    const o = orientationRef.current;
+    const { orientation: o, sheet, marginMm, textScale } = layoutRef.current;
+    const startedFor = layoutKeyRef.current;
     unifyScreenAndPrintCss(doc);
     await waitForDocumentAssets(doc);
     if (doc.documentElement.hasAttribute(PAGINATED_ATTR)) return;
@@ -133,16 +169,21 @@ export function PdfPreviewModal() {
     const rtl = (doc.documentElement.dir || "").toLowerCase() === "rtl";
     const style = doc.createElement("style");
     style.setAttribute("data-erp-sheet-css", "true");
-    style.textContent = paginatedSheetCss(o, { rtl, scope: root.id ? `#${root.id}` : "body" });
+    style.textContent = paginatedSheetCss(o, { rtl, scope: root.id ? `#${root.id}` : "body", sheet, marginMm });
     doc.head.appendChild(style);
+    if (marginMm !== undefined) markTitles(doc);
     const res = paginateDocument(doc, {
       orientation: o,
+      sheet,
+      marginMm,
+      textScale,
+      releaseHeights: marginMm !== undefined,
       rtl,
       root,
       pageLabel: (current, total) => t(docLangAttr, "pdfprev.page_of" as never, "Page {current} of {total}")
         .replace("{current}", String(current)).replace("{total}", String(total)),
     });
-    if (orientationRef.current !== o) return;
+    if (layoutKeyRef.current !== startedFor) return;
     setPaginatedCount(res.pageCount);
     setCurrentPage(1);
     const serial = "<!doctype html>\n" + doc.documentElement.outerHTML.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
@@ -220,9 +261,9 @@ export function PdfPreviewModal() {
       // default to the document's own orientation (user can still toggle).
       const wantsLandscape = /@page[^}]*\blandscape\b/i.test(htmlContent)
         || /size\s*:\s*landscape/i.test(htmlContent);
-      setOrientation(wantsLandscape ? "landscape" : "portrait");
+      setOrientation(canDesign && design.orientation ? design.orientation : wantsLandscape ? "landscape" : "portrait");
     }
-  }, [isOpen, htmlContent]);
+  }, [isOpen, htmlContent, canDesign, design.orientation]);
 
   useEffect(() => {
     if (isOpen) {
@@ -322,7 +363,7 @@ export function PdfPreviewModal() {
     try {
       // Paginated preview: rasterise exactly the sheets on screen.
       if (paginate && iframeRef.current?.contentDocument?.documentElement.hasAttribute(PAGINATED_ATTR)) {
-        await downloadPaginatedSheetsPdf(iframeRef.current.contentDocument, orientation, filename);
+        await downloadPaginatedSheetsPdf(iframeRef.current.contentDocument, orientation, filename, { sheet: sheetMm });
         return;
       }
       // Preferred path: paginate the report's data table into real A4 pages (all rows, repeated
@@ -571,8 +612,33 @@ export function PdfPreviewModal() {
     </style>
   `;
 
+  const designPanel = designOpen && (
+    <FormDesignPanel form={form} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
+          {usePrintTemplates && design.design === "original" && (
+            <select
+              value={printTemplate}
+              aria-label={tt("invtpl.print_templates", "Print Templates")}
+              title={tt("invtpl.print_templates", "Print Templates")}
+              onChange={(event) => {
+                const next = event.target.value as PrintTemplateStyle;
+                setPrintTemplate(next);
+                try { localStorage.setItem(templateStorageKey, next); } catch { /* session-only setting */ }
+              }}
+              className="min-h-11 w-full rounded border border-slate-600 bg-slate-800 px-2 text-base text-slate-100"
+            >
+              <option value="original">{tt("report.reset_default", "Reset to Default")}</option>
+              <option value="modern">{tt("invtpl.style_modern", "Modern")}</option>
+              <option value="professional">{tt("invtpl.style_professional", "Professional")}</option>
+              <option value="shipping">{tt("invtpl.style_shipping", "Shipping")}</option>
+              <option value="compact">{tt("report.density_compact", "Compact")}</option>
+              <option value="high_contrast">{tt("invtpl.high_contrast", "High Contrast")}</option>
+            </select>
+          )}
+    </FormDesignPanel>
+  );
+
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="fixed inset-0 z-[9999] flex flex-col bg-[#1e293b] text-slate-100 font-sans">
+    <div dir={isRtl ? "rtl" : "ltr"} className="fixed inset-0 z-[10050] flex flex-col bg-[#1e293b] text-slate-100 font-sans">
       {/* Top Navigation Bar — wraps on narrow screens so the Download action is never clipped */}
       <div className="min-h-14 shrink-0 bg-[#0f172a] border-b border-slate-700 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 sm:px-4 overflow-x-auto">
 
@@ -590,11 +656,7 @@ export function PdfPreviewModal() {
         {/* Center: Controls */}
         <div className="flex items-center gap-2 sm:gap-4 bg-[#1e293b] p-1.5 rounded-lg border border-slate-700 shrink-0">
           {!fixedVoucherPortrait && <button
-            onClick={() => {
-              const next = orientation === "portrait" ? "landscape" : "portrait";
-              setOrientation(next);
-              applyRebuild(previewLang, next);
-            }}
+            onClick={() => chooseOrientation(orientation === "portrait" ? "landscape" : "portrait")}
             className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium bg-slate-800 hover:bg-slate-700 rounded text-slate-200 transition-colors"
           >
             <LayoutList className="w-3.5 h-3.5" />
@@ -612,33 +674,22 @@ export function PdfPreviewModal() {
             </select>
           )}
 
-          {usePrintTemplates && (
-            <select
-              value={printTemplate}
-              aria-label={tt("invtpl.print_templates", "Print Templates")}
-              title={tt("invtpl.print_templates", "Print Templates")}
-              onChange={(event) => {
-                const next = event.target.value as PrintTemplateStyle;
-                setPrintTemplate(next);
-                try { localStorage.setItem(templateStorageKey, next); } catch { /* session-only setting */ }
-              }}
-              className="max-w-[9rem] rounded bg-slate-800 px-2 py-1 text-xs text-slate-200"
-            >
-              <option value="original">{tt("report.reset_default", "Reset to Default")}</option>
-              <option value="modern">{tt("invtpl.style_modern", "Modern")}</option>
-              <option value="professional">{tt("invtpl.style_professional", "Professional")}</option>
-              <option value="shipping">{tt("invtpl.style_shipping", "Shipping")}</option>
-              <option value="compact">{tt("report.density_compact", "Compact")}</option>
-              <option value="high_contrast">{tt("invtpl.high_contrast", "High Contrast")}</option>
-            </select>
-          )}
+          <button
+            type="button"
+            aria-expanded={designOpen}
+            onClick={() => setDesignOpen((v) => !v)}
+            className="flex items-center gap-1.5 rounded bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 aria-expanded:bg-blue-600 aria-expanded:text-white"
+          >
+            <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{studioWord("design", lang)}</span>
+          </button>
 
           {!scrollPreview && <div className="hidden text-xs font-medium text-slate-300 px-2 border-x border-slate-700 sm:block">
             {tt("pdfprev.page_of", "Page {current} of {total}").replace("{current}", String(currentPage)).replace("{total}", String(paginate ? Math.max(1, paginatedCount) : pages.length))}
           </div>}
 
           <span className="hidden text-[11px] font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700 select-none sm:inline">
-            A4
+            {sheetMm ? PAPERS.find((p) => p.id === design.paper)?.name ?? `${sheetMm.w} × ${sheetMm.h}` : "A4"}
           </span>
 
           {paginate && (
@@ -753,7 +804,7 @@ export function PdfPreviewModal() {
       )}
 
       {paginate ? (
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 overflow-hidden max-md:flex-col">
           {/* Start-side page list: real thumbnails of the paginated sheets (flips to the right in RTL) */}
           <aside className="hidden w-44 shrink-0 flex-col border-e border-slate-700 bg-[#0f172a] md:flex" aria-label={tt("pdfprev.pages", "Pages")}>
             <div className="flex items-center justify-between border-b border-slate-700 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
@@ -777,6 +828,7 @@ export function PdfPreviewModal() {
             </div>
           </aside>
 
+          {designPanel}
           <div ref={previewAreaRef} onScroll={onPreviewScroll} className="relative flex-1 overflow-auto bg-[#1e293b] custom-scrollbar" style={{ padding: PREVIEW_PAD }}>
             {paginatedCount === 0 && (
               <div className="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-xs font-semibold text-slate-300">
@@ -786,7 +838,7 @@ export function PdfPreviewModal() {
             <div dir="ltr" style={{ width: sheetPx.w * viewScale, height: stackHeightPx * viewScale, margin: "0 auto", flex: "0 0 auto" }}>
               <div style={{ width: sheetPx.w, height: stackHeightPx, transform: `scale(${viewScale})`, transformOrigin: "top left", opacity: paginatedCount === 0 ? 0 : 1 }}>
                 <iframe
-                  key={`${orientation}-${htmlContent.length}`}
+                  key={`${layoutKey}-${htmlContent.length}`}
                   ref={iframeRef}
                   srcDoc={injectedHtml}
                   onLoad={() => { void runPagination(); }}
@@ -800,7 +852,7 @@ export function PdfPreviewModal() {
           </div>
         </div>
       ) : (
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden max-md:flex-col">
         {/* Left Sidebar: Thumbnails (only shown if multi-page) */}
         {pages.length > 1 && (
           <div className="w-48 bg-[#0f172a] border-r border-slate-700 flex flex-col hidden md:flex overflow-y-auto custom-scrollbar">
@@ -831,6 +883,7 @@ export function PdfPreviewModal() {
         )}
 
         {/* Main Preview Area */}
+        {designPanel}
         <div ref={previewAreaRef} className="flex-1 bg-[#1e293b] p-4 sm:p-8 overflow-auto flex items-center justify-center custom-scrollbar">
           {/* Outer box reserves the *scaled* footprint */}
           <div

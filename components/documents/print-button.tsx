@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -10,7 +11,7 @@ export function PrintButton() {
   return (
     <Button
       type="button"
-      onClick={() => window.print()}
+      onClick={() => printScreen()}
       className="rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400"
     >
       <Printer className="h-4 w-4" aria-hidden />

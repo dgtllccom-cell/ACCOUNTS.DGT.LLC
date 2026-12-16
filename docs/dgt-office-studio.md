@@ -42,3 +42,13 @@ Pass text that the ERP has already formatted. The print code never calculates or
 Existing ERP bills and reports still use their current print; they are not connected to these templates yet. Also open: templates saved for a whole branch, QR document verification, Word and spreadsheet editors, office scanners, customer licences.
 
 New packages: `bwip-js` (MIT), `pdf-lib` (MIT), `pdfjs-dist` (Apache 2.0, already installed through `pdf-parse`).
+
+## Design of each ERP form
+
+Every print goes through the shared preview (`components/ui/pdf-preview-modal.tsx`). Its **Design** button changes the look of that one form.
+
+- `lib/print-templates/form-design.ts`: adds a stylesheet to the finished document; words and figures are never touched. `formKeyOf` names the form (screen + title without numbers, the same in five languages, or `templateKey`).
+- Order: kept on this device, kept for everyone, kept for all forms (`*`), the form's own look. Without a choice the document is exactly as before.
+- For everyone: `app_settings` key `print_form_designs` through `/api/erp/settings/print-designs` (read: any login, change: Super Admin). No migration.
+- Two-page legal contracts, two-copy payment vouchers and linked payment statements have a fixed page and keep it.
+- New screens print with `printStore.openPrint(html, title, { lang, templateKey })` or `printScreen()`; do not call `window.print()`.

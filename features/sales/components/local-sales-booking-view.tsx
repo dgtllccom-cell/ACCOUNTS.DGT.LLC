@@ -15,6 +15,7 @@
  * server-side posting / voucher / serial generation lands in a follow-up PR.
  */
 
+import { printStore } from "@/lib/store/print-store";
 import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
 import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -723,10 +724,9 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{tt("ls.save_draft", "Save draft")}
       </Button>
       <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" data-testid="ls-print-top" onClick={() => {
-        // open the print window inside the click (pop-up blockers allow it), then fill it once the A4 bill is on screen
-        const win = window.open("", "_blank", "width=900,height=1100");
+        // the A4 bill is on step 4: show it first, then print what is there
         if (step !== 4) setStep(4);
-        setTimeout(() => printA4(win), 120);
+        setTimeout(printA4, 120);
       }}>
         <Printer className="h-3.5 w-3.5" />{tt("ls.print_a4", "Print / PDF (A4)")}
       </Button>
@@ -748,16 +748,11 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
   // Step 4 → print the A4 bill exactly as previewed (same stylesheets, A4 page).
   const a4Ref = useRef<HTMLDivElement | null>(null);
-  function printA4(opened?: Window | null) {
+  function printA4() {
     const el = a4Ref.current;
-    if (!el) { opened?.close(); return; }
-    const win = opened || window.open("", "_blank", "width=900,height=1100");
-    if (!win) { window.print(); return; }
+    if (!el) return;
     const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((n) => n.outerHTML).join("");
-    win.document.write(`<!doctype html><html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${(posted?.salesOrderNo || draftSavedNo || "Local Sale").replace(/[<>&"]/g, "")}</title>${styles}<style>@page{size:A4;margin:8mm}html,body{background:#fff!important;margin:0}.ls-a4{box-shadow:none!important;margin:0 auto!important;width:100%!important;min-height:auto!important}</style></head><body>${el.outerHTML}</body></html>`);
-    win.document.close();
-    const go = () => { win.focus(); win.print(); };
-    if (win.document.readyState === "complete") setTimeout(go, 400); else win.addEventListener("load", () => setTimeout(go, 200));
+    printStore.openPrint(`<!doctype html><html lang="${lang}" dir="${isRtl ? "rtl" : "ltr"}" data-erp-paginate="true"><head><meta charset="utf-8">${styles}<style>@page{size:A4;margin:8mm}html,body{background:#fff!important;margin:0}.ls-a4{box-shadow:none!important;margin:0!important;padding:0!important;width:100%!important;min-height:0!important}</style></head><body>${el.outerHTML}</body></html>`, `${tt("ls.sales_bill", "Sales Bill")} - ${posted?.salesOrderNo || draftSavedNo || ""}`, { lang, templateKey: "local-sales-bill" });
   }
 
   // ---- render helpers ----

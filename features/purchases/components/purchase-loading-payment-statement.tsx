@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useRef, useState } from "react";
 import { printLoadingRecord } from "@/lib/reports/print-loading-record";
@@ -487,7 +488,7 @@ export function PurchaseLoadingPaymentStatement({
   };
 
   const handlePrint = () => {
-    window.print();
+    printScreen();
   };
 
   return (
@@ -1026,7 +1027,7 @@ export function PurchaseLoadingPaymentStatement({
 
                                 <button
                                   type="button"
-                                  onClick={() => { window.print(); close(); }}
+                                  onClick={() => { printScreen(); close(); }}
                                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                                 >
                                   <Printer className="h-3.5 w-3.5 text-slate-600" />
@@ -1137,7 +1138,7 @@ export function PurchaseLoadingPaymentStatement({
                         printedOn: tt("common.printed", "Printed"),
                         page: tt("acct.page", "Page"),
                       },
-                    })) window.print();
+                    })) printScreen();
                   }}
                   data-testid="loading-record-print"
                   className="h-8 gap-1.5 text-xs font-bold"

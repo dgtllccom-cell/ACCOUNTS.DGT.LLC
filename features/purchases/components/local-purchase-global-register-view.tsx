@@ -38,7 +38,7 @@ import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
-import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
+import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
 import { classifyLocalPurchaseCondition, localPurchasePaymentRoute } from "@/lib/purchases/local-purchase-payment-routing";
 import { printLocalPurchasePaymentStatementById } from "@/lib/reports/local-purchase-payment-statement-sheet";
@@ -83,7 +83,7 @@ export function LocalPurchaseGlobalRegisterView({
   // Print / Export PDF: the register as its own A4 document (landscape for the wide bill table), never the phone screen
   // itself — on a phone window.print() printed the narrow mobile layout and cut the table columns off.
   const printRegister = useCallback(() => {
-    if (!printDomFragmentViaModal(PRINT_ROOT_ID, tr("LOCAL PURCHASE (GLOBAL & BRANCH WISE)"), { lang })) window.print();
+    if (!printDomFragmentViaModal(PRINT_ROOT_ID, tr("LOCAL PURCHASE (GLOBAL & BRANCH WISE)"), { lang })) printScreen();
   }, [lang, tr]);
   const router = useRouter();
 

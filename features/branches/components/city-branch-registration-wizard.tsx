@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -93,7 +94,7 @@ function selectedBranchOption(branch: CountryBranchRow): SearchSelectOption {
 
 async function printWizardSummary() {
   const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
-  if (!printDomFragmentViaModal("city-branch-wizard-print", "City Branch Registration")) window.print();
+  if (!printDomFragmentViaModal("city-branch-wizard-print", "City Branch Registration")) printScreen();
 }
 
 const STEP_I18N: Record<StepKey, { title: string; sub: string }> = {

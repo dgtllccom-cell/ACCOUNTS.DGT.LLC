@@ -1,5 +1,6 @@
 "use client";
 
+import { printStore } from "@/lib/store/print-store";
 import React, { useRef, useState } from "react";
 import { Download, FileText, Mail, Printer, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -68,19 +69,10 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
 
   const print = () => {
     if (!pages.current) return;
-    const frame = document.createElement("iframe");
-    frame.title = title;
-    frame.style.cssText = "position:fixed;width:0;height:0;border:0";
-    frame.onload = () => {
-      const printWindow = frame.contentWindow;
-      if (!printWindow) { frame.remove(); return; }
-      printWindow.addEventListener("afterprint", () => frame.remove(), { once: true });
-      printWindow.focus();
-      printWindow.print();
-    };
     const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"],style')).map(node => node.outerHTML).join("");
-    frame.srcdoc = `<!doctype html><html dir="${dir}"><head><meta charset="utf-8">${styles}<style>@page{size:A4 portrait;margin:9mm}html,body{margin:0;background:white!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}article{box-shadow:none!important}article+article{break-before:page}table{width:100%;border-collapse:collapse}tr{break-inside:avoid}</style></head><body>${pages.current.innerHTML}</body></html>`;
-    document.body.appendChild(frame);
+    const copy = pages.current.cloneNode(true);
+    copy.querySelectorAll("article").forEach((page, i) => { if (i) page.setAttribute("data-erp-new-page", "true"); });
+    printStore.openPrint(`<!doctype html><html lang="${lang}" dir="${dir}" data-erp-paginate="true"><head><meta charset="utf-8">${styles}<style>@page{size:A4 portrait;margin:9mm}html,body{margin:0;background:white!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}article{box-shadow:none!important;padding:0!important}table{width:100%;border-collapse:collapse}tr{break-inside:avoid}</style></head><body>${copy.innerHTML}</body></html>`, title, { lang, templateKey: "sales-booking-report" });
   };
 
   const exportPdf = async share => {
