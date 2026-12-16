@@ -13,7 +13,7 @@ export const STUDIO_KEYS = [
   "b_check_digit", "b_expected", "b_characters", "b_gs1_format", "b_too_long", "labels_skipped", "company", "company_note", "co_name", "co_address",
   "co_phone", "co_email", "co_website", "co_tax", "co_logo", "co_stamp", "co_no_logo", "co_no_stamp", "co_clear", "co_example", "co_bad_picture",
   "original", "close", "fixed_form", "keep_form", "share_form", "share_all", "forget_form", "shared", "share_failed",
-  "columns", "col_new", "col_add", "col_remove", "col_note", "hidden_design",
+  "columns", "col_new", "col_add", "col_remove", "col_note", "hidden_design", "page_colour",
 ] as const;
 
 export type StudioWordKey = (typeof STUDIO_KEYS)[number];

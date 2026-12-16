@@ -40,17 +40,18 @@ function css(options: PrintOptions, size: { w: number; h: number; roll: boolean 
   const pt = small
     ? Math.min(cell.w / 34, cell.h / (family === "card" ? 21 : 19)) * 2.8346
     : size.roll ? (size.w < 70 ? 7.5 : 8.5) : Math.min(12, Math.max(7, (Math.min(size.w, size.h) / 210) * 10));
+  const page = isHexColour(options.pageColour) ? options.pageColour : design.page ?? "#fff";
   const margin = Math.min(Math.max(0, options.marginMm || 0), Math.min(cell.w, cell.h) / 4);
   const strip = design.head === "strip" && !small && !size.roll ? Math.min(6, size.w / 30) : 0;
   return `
 @page{size:${size.w}mm ${size.h}mm;margin:0}
 *{box-sizing:border-box}
-html{--ac:${accent};--on:${textOn(accent)};--tint:${tintOf(accent)};--m:${margin}mm;--strip:${strip}mm}
+html{--ac:${accent};--on:${textOn(accent)};--tint:${tintOf(accent)};--line:${tintOf(accent, 0.3)};--m:${margin}mm;--strip:${strip}mm}
 body{margin:0;color:#111827;background:#fff;font-family:'Noto Sans',Arial,sans-serif;font-size:${(pt * pct).toFixed(2)}pt;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 html[lang=ar] body,html[lang=fa] body,html[lang=ps] body{font-family:'Noto Naskh Arabic','Noto Sans Arabic',Tahoma,sans-serif;line-height:1.6}
 html[lang=ur] body{font-family:'Noto Nastaliq Urdu','Noto Naskh Arabic',Tahoma,serif;line-height:2.05;font-size:${(pt * pct * 0.94).toFixed(2)}pt}
 .n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
-.sh{position:relative;width:${size.w}mm;height:${size.roll ? "auto" : `${size.h}mm`};overflow:hidden;background:#fff;break-after:page;page-break-after:always}
+.sh{position:relative;width:${size.w}mm;height:${size.roll ? "auto" : `${size.h}mm`};overflow:hidden;background:${small || size.roll ? "#fff" : page};break-after:page;page-break-after:always}
 .sh:last-child{break-after:auto;page-break-after:auto}
 .in{position:absolute;inset:var(--m);inset-inline-start:calc(var(--m) + var(--strip));${options.showPageNumbers && !size.roll ? "bottom:calc(var(--m) + 5mm);" : ""}overflow:hidden}
 .roll .in{position:static;margin:var(--m)}
@@ -243,7 +244,7 @@ html{--m:0mm;--strip:0mm}
 .bl{margin-bottom:.9em}.fd{gap:.35em 1.2em}.sg{padding-top:4.6em}
 .tb td .n{white-space:nowrap}.end>div:first-child{flex:1 1 40%;min-width:0}.end>table.tot{width:auto!important;flex:0 1 auto;max-width:58%}
 .band .hd{margin:0 0 1em;padding:1em 1.1em}
-@media screen{html:not([data-erp-paginated]) body{background:#fff;max-width:${size.w}mm;margin:0 auto;padding:${o.marginMm}mm}}
+@media screen{html:not([data-erp-paginated]) body{background:${isHexColour(o.pageColour) ? o.pageColour : design.page ?? "#fff"};max-width:${size.w}mm;margin:0 auto;padding:${o.marginMm}mm}}
 @media screen and (max-width:640px){html:not([data-erp-paginated]) body{padding:4mm}html:not([data-erp-paginated]) :is(.hd,.end){flex-direction:column}html:not([data-erp-paginated]) .pts{grid-auto-flow:row}html:not([data-erp-paginated]) .tb{display:block;overflow-x:auto}}`;
   return `<!doctype html><html lang="${HTML_LANG[o.lang]}" dir="${rtl ? "rtl" : "ltr"}" data-print-template="${esc(design.id)}" data-erp-paginate="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc([title, doc.number].filter(Boolean).join(" "))}</title>`
     + `${FONTS}<style>${css(o, size, size, k.family)}${flow}${extraCss}</style></head><body class="${rtl ? "rtl" : "ltr"} ${design.head}">${blocks(doc, title, chosenColumns(doc.columns ?? columnsFor(k, o.lang), o), doc.rows ?? [], o)}</body></html>`;

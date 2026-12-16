@@ -12,6 +12,7 @@
  * - Reads the source record's frozen exchange rate — never invents FX.
  */
 
+import { documentName } from "./document-names";
 import { t } from "@/lib/i18n/ui";
 import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -62,6 +63,9 @@ const DOC_TITLE_KEY: Record<Exclude<TradeDocumentInput["docType"], "contract">, 
 };
 
 export function docTitleKeyFor(input: TradeDocumentInput): [string, string] {
+  if (input.customTitle?.trim()) return ["tdoc.custom_title", input.customTitle.trim()]; // no such key on purpose: the user's own words are printed
+  const named = documentName(input.nameId);
+  if (named) return [named.titleKey, named.id];
   if (input.docType === "contract") {
     return input.txnKind === "sales"
       ? ["tdoc.t_sales_contract", "Sales Contract"]

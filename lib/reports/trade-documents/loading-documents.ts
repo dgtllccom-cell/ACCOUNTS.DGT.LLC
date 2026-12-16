@@ -77,6 +77,10 @@ export function loadingPartiesOf(payload: any): LoadingDocParties | null {
   return Object.keys(out).length ? out : null;
 }
 
+/** "1080 PP BAGS" on the bill's line is the whole bill's packing; a part of it is printed with the quantity that was loaded. */
+const partPacking = (g: TradeLineItem, whole: number, quantity: number | null | undefined) =>
+  g.packing && quantity != null && quantity !== whole && Number(String(g.packing).replace(/,/g, "").match(/^\s*([\d.]+)/)?.[1]) === whole ? String(g.packing).replace(/^\s*[\d.,]+/, String(quantity)) : g.packing;
+
 /** The bill's lines for exactly the goods this loading names; null when a name does not point at one bill line. */
 function linesOfLoading(bill: TradeLineItem[], loaded: LoadingDocGoods[] | null | undefined): TradeLineItem[] | null {
   if (!loaded?.length || bill.length < 2) return null;
@@ -88,7 +92,7 @@ function linesOfLoading(bill: TradeLineItem[], loaded: LoadingDocGoods[] | null 
     if (!(whole > 0)) return null;
     const g = match[0], f = l.quantity / whole;
     const part = (v: number | null | undefined, dp = 2) => (v == null ? v ?? null : round(v * f, dp));
-    out.push({ ...g, quantity: l.quantity, packages: part(g.packages, 0), amount: part(g.amount), discount: part(g.discount), taxAmount: part(g.taxAmount), netWeight: l.netWeight ?? part(g.netWeight, 3), grossWeight: l.grossWeight ?? part(g.grossWeight, 3) });
+    out.push({ ...g, quantity: l.quantity, packing: partPacking(g, whole, l.quantity), packages: part(g.packages, 0), amount: part(g.amount), discount: part(g.discount), taxAmount: part(g.taxAmount), netWeight: l.netWeight ?? part(g.netWeight, 3), grossWeight: l.grossWeight ?? part(g.grossWeight, 3) });
   }
   return out;
 }
@@ -120,6 +124,7 @@ export function applyLoadingOverride(input: TradeDocumentInput, o: LoadingDocOve
   const goods: TradeLineItem[] = own ? own : factor == null ? input.goods : input.goods.map((g) => ({
     ...g,
     quantity: scale(g.quantity, 3),
+    packing: partPacking(g, Number(g.quantity), scale(g.quantity, 3)),
     packages: scale(g.packages, 0),
     amount: scale(g.amount),
     discount: scale(g.discount),
@@ -134,13 +139,15 @@ export function applyLoadingOverride(input: TradeDocumentInput, o: LoadingDocOve
     if (num(o.grossWeight) != null) goods[0] = { ...goods[0], grossWeight: num(o.grossWeight) };
   }
 
+  // named goods: the totals are the sum of the printed lines, so the foot always agrees with the rows above it
+  const ownSum = (k: "netWeight" | "grossWeight" | "packages", fallback: number | null | undefined) => (!own ? fallback : own.every((g) => g[k] != null) ? round(own.reduce((s, g) => s + Number(g[k]), 0), 3) : null);
   const t = input.totals || {};
   const totals = {
     ...t,
     totalQuantity: factor == null ? t.totalQuantity : loadedQty,
-    totalPackages: scale(t.totalPackages, 0),
-    totalNetWeight: num(o.netWeight) ?? scale(t.totalNetWeight, 3),
-    totalGrossWeight: num(o.grossWeight) ?? scale(t.totalGrossWeight, 3),
+    totalPackages: ownSum("packages", scale(t.totalPackages, 0)),
+    totalNetWeight: num(o.netWeight) ?? ownSum("netWeight", scale(t.totalNetWeight, 3)),
+    totalGrossWeight: num(o.grossWeight) ?? ownSum("grossWeight", scale(t.totalGrossWeight, 3)),
     subTotal: scale(t.subTotal),
     taxAmount: scale(t.taxAmount),
     freight: scale(t.freight),
@@ -166,7 +173,7 @@ export function applyLoadingOverride(input: TradeDocumentInput, o: LoadingDocOve
   };
 
   const p = o.parties ?? {};
-  const party = (x: TradeParty & { companyId?: string }): TradeParty => { const { companyId: _id, ...rest } = x; return rest; };
+  const party = (x: TradeParty & { companyId?: string }): TradeParty => { const { companyId: _id, ...rest } = x; return { ...rest, other: true }; };
   const loadingNo = text(o.loadingNo);
   const driver = text(o.driver);
   const extraNotes = [vehicle && text(o.vessel) ? vehicle : null, driver].filter(Boolean).join(" · ");

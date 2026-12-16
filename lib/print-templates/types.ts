@@ -66,6 +66,8 @@ export type PrintOptions = {
   design: string;
   /** #rrggbb; empty = the design's own colour */
   accent?: string;
+  /** #rrggbb; empty = the design's own sheet colour */
+  pageColour?: string;
   lang: PrintLang;
   marginMm: number;
   /** 80 to 130, per cent */

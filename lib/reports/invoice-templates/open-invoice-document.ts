@@ -52,7 +52,7 @@ export async function openInvoiceDocument(
 ): Promise<void> {
   if (typeof window === "undefined") return;
   const office = templateId === OFFICE_TEMPLATE_ID;
-  const formKey = invoiceFormKey(input.docType);
+  const formKey = invoiceFormKey(input.docType, input.nameId);
   // the public page behind the QR code shows the design this document type has now
   const flags = office ? { ...chosenFlags, design: await currentFormDesign(formKey) } : chosenFlags;
   const colorId = normalizeTemplateColor(window.localStorage.getItem("erp_color"));
