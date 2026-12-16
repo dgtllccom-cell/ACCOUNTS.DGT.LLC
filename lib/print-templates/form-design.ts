@@ -2,7 +2,7 @@
  * One design for each ERP form. The finished document (bill, ledger, booking, voucher...) is laid out again on the chosen
  * paper in the chosen design. Only looks change: every word and figure in the document stays exactly as the form made it.
  */
-import { PRINT_DESIGNS, findDesign, isHexColour, textOn, tintOf } from "./designs";
+import { PAGE_COLOURS, PRINT_DESIGNS, findDesign, isHexColour, textOn, tintOf } from "./designs";
 import { CUSTOM_PAPER, PAPERS, sheetSize } from "./paper";
 import type { PrintOrientation } from "./types";
 
@@ -18,6 +18,8 @@ export type FormDesign = {
   customWidthMm?: number;
   customHeightMm?: number;
   accent?: string;
+  /** the colour of the sheet; undefined = the design's own */
+  pageColour?: string;
   textSize: number;
   marginMm: number;
   watermark?: string;
@@ -50,6 +52,7 @@ export function cleanFormDesign(value: unknown): FormDesign | null {
   if (v.orientation === "portrait" || v.orientation === "landscape") out.orientation = v.orientation;
   if (paper === CUSTOM_PAPER) { out.customWidthMm = within(v.customWidthMm, 90, 1200, 210); out.customHeightMm = within(v.customHeightMm, 90, 1200, 297); }
   if (isHexColour(v.accent)) out.accent = v.accent;
+  if (PAGE_COLOURS.some((c) => c === v.pageColour)) out.pageColour = String(v.pageColour);
   if (typeof v.watermark === "string" && v.watermark.trim()) out.watermark = v.watermark.trim().slice(0, 40);
   const list = (x: unknown, max: number, length: number) => (Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === "string" && !!s.trim()).map((s) => s.trim().slice(0, length)))].slice(0, max) : []);
   const hide = list(v.hideColumns, 60, 80), add = list(v.addColumns, MAX_ADDED_COLUMNS, 40);
@@ -78,7 +81,7 @@ export function canChangeDesign(html: string): boolean {
 
 /** True when the document must be laid out again on our sheets instead of the form's own. */
 export function isRedesigned(d: FormDesign): boolean {
-  return d.design !== ORIGINAL_DESIGN || d.paper !== "a4" || d.textSize !== 100 || d.marginMm !== DEFAULT_FORM_DESIGN.marginMm || !!d.watermark || !!d.hideColumns?.length || !!d.addColumns?.length;
+  return d.design !== ORIGINAL_DESIGN || d.paper !== "a4" || d.textSize !== 100 || d.marginMm !== DEFAULT_FORM_DESIGN.marginMm || !!d.watermark || !!d.pageColour || !!d.hideColumns?.length || !!d.addColumns?.length;
 }
 
 export const formSheetMm = (d: FormDesign, orientation: PrintOrientation) => {
@@ -87,7 +90,7 @@ export const formSheetMm = (d: FormDesign, orientation: PrintOrientation) => {
 };
 
 type TableLook = "solid" | "tint" | "line" | "grid";
-const TABLES: Record<string, TableLook> = { modern: "solid", "black-gold": "solid", boxed: "grid", strip: "tint", corporate: "tint", compact: "tint", classic: "line", minimal: "line", elegant: "line", "ink-saver": "line" };
+const TABLES: Record<string, TableLook> = { modern: "solid", "black-gold": "solid", boxed: "grid", strip: "tint", corporate: "tint", compact: "tint", classic: "line", minimal: "line", elegant: "line", "ink-saver": "line", royal: "solid", emerald: "solid", sunrise: "solid", violet: "solid", ocean: "solid", ruby: "solid" };
 
 function edgeCss(d: FormDesign): string {
   const design = findDesign(d.design);
@@ -105,8 +108,12 @@ function edgeCss(d: FormDesign): string {
 
 const watermarkCss = (d: FormDesign) => (d.watermark ? `.erp-pages>.erp-page::after{content:"${d.watermark.replace(/["\\\n<>]/g, "")}";position:absolute;inset:0;display:grid;place-items:center;font:700 22mm/1.2 'Noto Naskh Arabic',Arial,sans-serif;color:#111827;opacity:.08;transform:rotate(-30deg);pointer-events:none;z-index:2;text-align:center}` : "");
 
+/** The sheet's colour: the one chosen, else the design's own. White needs no rule. */
+export const pageColourOf = (d: FormDesign): string => d.pageColour ?? (d.design === ORIGINAL_DESIGN ? "" : findDesign(d.design).page ?? "");
+const pageCss = (d: FormDesign) => { const c = pageColourOf(d); return c && c !== "#ffffff" ? `:root:root:root .erp-pages>.erp-page{background-color:${c}!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}:root:root:root .erp-pages :is(.erp-page-inner,.erp-page-body){background-color:transparent!important}` : ""; };
+
 /** What a design draws on every sheet around the content, for documents that are already made in that design. */
-export const frameCss = (d: FormDesign): string => edgeCss(d) + watermarkCss(d);
+export const frameCss = (d: FormDesign): string => edgeCss(d) + pageCss(d) + watermarkCss(d);
 
 function designCss(d: FormDesign): string {
   const design = findDesign(d.design);
@@ -168,7 +175,7 @@ export function applyFormDesign(html: string, d: FormDesign): string {
 .no-print-toolbar,.screen-only{display:none!important}
 html,body{background:#fff!important;min-height:0!important;height:auto!important}body{display:block!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 ${d.design === ORIGINAL_DESIGN ? "" : designCss(d)}
-${watermarkCss(d)}`;
+${pageCss(d)}${watermarkCss(d)}`;
   const style = `<style data-erp-form-design="${esc(d.design)}">${css}</style>`;
   const marked = html
     .replace(/<html\b([^>]*)>/i, (_m, attrs: string) => `<html${attrs.replace(/\sdata-erp-paginate=(["'])[^"']*\1/i, "")} data-erp-paginate="true">`);

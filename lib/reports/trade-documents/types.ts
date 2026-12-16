@@ -31,6 +31,8 @@ export type TradeParty = {
   email?: string | null;
   taxId?: string | null;
   country?: string | null;
+  /** chosen or typed for this print in place of the bill's own party: our own address never fills its gaps */
+  other?: boolean;
 };
 
 export type TradeLineItem = {
@@ -94,6 +96,13 @@ export type TradeDocumentInput = {
   tradeScope: TradeScope;
   lang: SupportedLanguage;
   branding: DocumentBranding;
+
+  /** the heading this print carries (document-names.ts); left out = the document type's own heading */
+  nameId?: string | null;
+  /** a heading written by the user for this print only */
+  customTitle?: string | null;
+  /** set on a saved copy: what the user called it */
+  copyName?: string | null;
 
   docNo: string;
   docDate?: string | null;

@@ -58,6 +58,8 @@ describe("loading documents", () => {
     const out = applyLoadingOverride(base, { quantity: 10, goods: loadingGoodsOf(payload), parties: loadingPartiesOf(payload) });
     expect(out.goods.map((g) => [g.description, g.quantity, g.amount])).toEqual([["Walnut", 10, 1000]]);
     expect(out.totals?.grandTotal).toBe(1000);
+    const two = applyLoadingOverride(base, { quantity: 70, goods: [{ name: "Almond", quantity: 60, netWeight: 540, grossWeight: 600 }, { name: "Walnut", quantity: 10, netWeight: 90, grossWeight: 100 }] });
+    expect([two.totals?.totalNetWeight, two.totals?.totalGrossWeight, two.totals?.totalQuantity]).toEqual([630, 700, 70]);
     expect([out.seller?.name, out.buyer?.name, out.notifyParty?.name]).toEqual(["Exporter Co", "Importer Co", "Notify Co"]);
     expect(out.seller).not.toHaveProperty("companyId");
   });

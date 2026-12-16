@@ -11,7 +11,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Printer } from "lucide-react";
+import { Loader2, Palette, PenLine, Printer } from "lucide-react";
 import { A4DocumentViewer, A4_PAGE_WIDTH_PX } from "@/components/ui/a4-document-viewer";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -28,6 +28,10 @@ import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/tra
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
+import { DocumentEditPanel } from "@/components/invoices/document-edit-panel";
+import { applyDocumentEdits, type DocumentEdits } from "@/lib/reports/trade-documents/document-edits";
+import { documentName, nameOfType, namesFor } from "@/lib/reports/trade-documents/document-names";
+import { DesignPicker, PageColourPicker } from "@/features/office-studio/components/form-design-panel";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
 import { resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "@/lib/reports/invoice-templates/types";
@@ -89,8 +93,18 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const [error, setError] = useState(false);
   const [height, setHeight] = useState(1123);
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const type = docType ?? defaultDocTypeFor(source);
-  const { design } = useFormDesign(invoiceFormKey(type), isOpen);
+  const kind = source === "sales_order" ? "sales" : "purchase";
+  const opened = nameOfType(docType ?? defaultDocTypeFor(source), kind);
+  // the heading chosen on top; every heading shows the same saved figures and keeps its own design
+  const [nameId, setNameId] = useState(opened);
+  const [panel, setPanel] = useState<"edit" | "design" | null>(null);
+  const [edits, setEdits] = useState<DocumentEdits>({});
+  const [copy, setCopy] = useState<TradeDocumentInput | null>(null);
+  const recordId = record?.id;
+  useEffect(() => { setNameId(opened); setEdits({}); setCopy(null); setPanel(null); }, [opened, recordId, isOpen]);
+  const type: TradeDocType = documentName(nameId)?.docType ?? docType ?? defaultDocTypeFor(source);
+  const form = useFormDesign(invoiceFormKey(type, nameId), isOpen);
+  const { design } = form;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -167,12 +181,21 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     return () => { alive = false; };
   }, [isOpen, source, record, scope, companyId, type, lang, loading]);
 
+  const names = namesFor(kind, Boolean(loading));
+  const shown = useMemo(() => (built ? copy ?? applyDocumentEdits({ ...built.input, nameId }, edits) : null), [built, copy, edits, nameId]);
+  const print = () => {
+    if (!built || !shown) return;
+    if (form.isChanged) form.keep(); // the design on screen is the one that prints
+    const { copyName: _copy, ...doc } = shown;
+    void openInvoiceDocument({ ...doc, lang }, OFFICE_TEMPLATE_ID, built.flags);
+  };
+
   const html = useMemo(() => {
-    if (!built) return "";
+    if (!built || !shown) return "";
     // phones must not enlarge the invoice's text inside the frame (text autosizing breaks the A4 table layout)
     const noAutosize = "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style>";
-    return renderInvoiceHtml(built.input, OFFICE_TEMPLATE_ID, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
-  }, [built, design]);
+    return renderInvoiceHtml({ ...shown, lang }, OFFICE_TEMPLATE_ID, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
+  }, [built, shown, design, lang]);
 
   // the iframe grows to the document's own height, so the viewer scrolls the whole A4 page (no inner scrollbar)
   // (re-measured whenever the document resizes: web fonts and Urdu / Arabic text settle after the load event)
@@ -207,7 +230,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
           <button
             type="button"
             disabled={!built}
-            onClick={() => { if (built) void openInvoiceDocument(built.input, OFFICE_TEMPLATE_ID, built.flags); }}
+            onClick={print}
             className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
           >
             <Printer className="h-3.5 w-3.5" /> {t(lang, "common.print", "Print")}
@@ -225,6 +248,27 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
         </div>
       ) : (
         <>
+        <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-100 p-3 print:hidden" data-testid="document-names">
+          <div role="group" aria-label={t(lang, "dname.names", "Document")} className="flex flex-wrap gap-1.5">
+            {names.map((d) => (
+              <button key={d.id} type="button" data-testid={`name-${d.id}`} aria-pressed={!copy && nameId === d.id} onClick={() => { setCopy(null); setEdits((e) => ({ ...e, title: undefined })); setNameId(d.id); }}
+                className="min-h-9 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 hover:border-blue-600 aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white">
+                {t(lang, d.titleKey as never)}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" data-testid="open-edit" aria-expanded={panel === "edit"} onClick={() => setPanel(panel === "edit" ? null : "edit")} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-slate-800 px-3 text-[13px] font-bold text-white hover:bg-slate-900"><PenLine className="h-4 w-4" />{t(lang, "dname.edit")}</button>
+            <button type="button" data-testid="open-design" aria-expanded={panel === "design"} onClick={() => setPanel(panel === "design" ? null : "design")} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-[13px] font-bold text-white hover:bg-emerald-800"><Palette className="h-4 w-4" />{t(lang, "dname.design")}</button>
+            {copy && <span className="text-[13px] font-semibold text-slate-800" data-testid="copy-shown">{t(lang, "dname.copy_shown")}: <bdi>{copy.copyName}</bdi></span>}
+          </div>
+        </div>
+        {panel === "design" && <div className="grid gap-4 border-b border-slate-200 bg-white p-4 print:hidden" data-testid="document-design"><DesignPicker form={form} hasOriginal={false} light /><PageColourPicker form={form} light /></div>}
+        {panel === "edit" && shown && (
+          <DocumentEditPanel key={`${nameId}|${copy?.copyName ?? ""}`} base={copy ?? { ...built.input, nameId }} heading={shown.customTitle || t(lang, (documentName(shown.nameId)?.titleKey ?? "dname.names") as never)} edits={copy ? {} : edits}
+            onEdits={(e) => { if (copy) { setCopy(applyDocumentEdits(copy, e)); } else setEdits(e); }}
+            onOpenCopy={(c) => { setCopy(c.snapshot); if (documentName(c.snapshot.nameId)) setNameId(c.snapshot.nameId!); }} onClose={() => setPanel(null)} flags={{ ...built.flags, design }} templateId={OFFICE_TEMPLATE_ID} lang={lang} />
+        )}
         {(built.accounts.debit.code || built.accounts.debit.name || built.accounts.credit.code || built.accounts.credit.name) && (
           <div className="grid grid-cols-2 gap-2 px-3 pt-3 print:hidden" data-testid="invoice-accounts">
             {([
