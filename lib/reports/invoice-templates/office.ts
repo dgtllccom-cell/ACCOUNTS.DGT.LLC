@@ -65,6 +65,7 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
   const withPrice = !d.isPacking;
   const showTax = withPrice && flags.showTax && has(goods, "taxAmount");
   const basis = goods.map((g) => priceBasisLabel(g).replace(/^Per /, ""));
+  const pair = (gross: unknown, net: unknown) => (isReal(gross) || isReal(net) ? [gross, net].map((v) => (isReal(v) ? num(v) : "—")).join("\n") : "");
   const COLUMNS: Array<[key: string, label: string, align: PrintColumn["align"], width: number, shown: boolean, cell: (g: TradeLineItem, i: number) => string, total?: string]> = [
     ["sn", tt("col_sr"), "center", 5, true, (_g, i) => String(i + 1)],
     ["goods", tt("col_description"), "start", 22, true, (g) => g.description || "", tt("totals")],
@@ -73,10 +74,11 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
     ["hs", tt("col_hs"), "start", 10, has(goods, "hsCode"), (g) => g.hsCode || ""],
     ["packing", tt("col_packing"), "start", 10, d.isPacking && has(goods, "packing"), (g) => g.packing || ""],
     ["packages", tt("col_packages"), "end", 9, d.isPacking && has(goods, "packages"), (g) => (isReal(g.packages) ? num(g.packages) : ""), isReal(totals.totalPackages) ? num(totals.totalPackages) : ""],
-    ["qty", tt("col_qty"), "end", 10, true, (g) => [isReal(g.quantity) ? num(g.quantity) : isReal(g.packages) ? num(g.packages) : "", g.unit].filter(isReal).join(" "), isReal(totals.totalQuantity) ? num(totals.totalQuantity) : ""],
-    ["gross", tt("col_gross_wt"), "end", 10, has(goods, "grossWeight"), (g) => (isReal(g.grossWeight) ? num(g.grossWeight) : ""), isReal(totals.totalGrossWeight) ? num(totals.totalGrossWeight) : ""],
-    ["net", tt("col_net_wt"), "end", 10, has(goods, "netWeight"), (g) => (isReal(g.netWeight) ? num(g.netWeight) : ""), isReal(totals.totalNetWeight) ? num(totals.totalNetWeight) : ""],
-    ["price", tt("col_unit_price"), "end", 11, withPrice, (g, i) => (isReal(g.unitPrice) ? [money(g.unitPrice), basis[i]].filter(Boolean).join(" / ") : "")],
+    ["qty", tt("col_qty"), "end", 10, true, (g) => [isReal(g.quantity) ? num(g.quantity) : isReal(g.packages) ? num(g.packages) : "", g.unit].filter(isReal).join("\n"), isReal(totals.totalQuantity) ? num(totals.totalQuantity) : ""],
+    // one box: gross above, net below; a dash keeps each figure on its own line
+    ["weight", `${tt("col_gross_wt")}\n${tt("col_net_wt")}`, "end", 18, has(goods, "grossWeight") || has(goods, "netWeight"), (g) => pair(g.grossWeight, g.netWeight), pair(totals.totalGrossWeight, totals.totalNetWeight)],
+    // the price, and under it the currency the bill was made in
+    ["price", tt("col_unit_price"), "end", 12, withPrice, (g, i) => (isReal(g.unitPrice) ? `${money(g.unitPrice)}\n${[cur, basis[i]].filter(Boolean).join(" / ")}` : "")],
     ["discount", t(lang, "invtpl.col_discount"), "end", 9, withPrice && flags.showDiscount && has(goods, "discount"), (g) => (isReal(g.discount) ? money(g.discount) : "")],
     ["amount", tt("col_amount"), "end", 12, withPrice, (g) => (isReal(g.amount) ? money(g.amount) : ""), isReal(totals.subTotal) ? money(totals.subTotal) : ""],
     ["rate", `${taxWord} %`, "end", 7, showTax, taxRate],
@@ -149,7 +151,7 @@ export function renderOfficeInvoice(input: TradeDocumentInput, flags: InvoiceTem
   const doc = officeInvoiceDocument(input, flags);
   if (flags.finalColumns) {
     // nobody can change the columns here any more, so a column left out of the print is left out of the page itself
-    doc.columns = chosenColumns((doc.columns ?? []).map((c) => ({ ...c, key: design.hideColumns?.some((h) => sameHeading(h, c.label)) ? `off:${c.key}` : c.key })), { hideColumns: (doc.columns ?? []).map((c) => `off:${c.key}`), addColumns: design.addColumns });
+    doc.columns = chosenColumns((doc.columns ?? []).map((c) => ({ ...c, key: design.hideColumns?.some((h) => sameHeading(h, c.label.replace("\n", " / "))) ? `off:${c.key}` : c.key })), { hideColumns: (doc.columns ?? []).map((c) => `off:${c.key}`), addColumns: design.addColumns });
   }
   return renderFlowDocument(doc, {
     ...defaultOptions(doc.kind, lang), textSize: 86, design: design.design, accent: design.accent ?? "", paper: design.paper, orientation,

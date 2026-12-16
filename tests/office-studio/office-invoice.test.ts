@@ -28,7 +28,7 @@ describe("purchase and sales documents on the new template", () => {
     const value = (label: string) => d.totals?.find((x) => x.label === label)?.value;
     expect([value("VAT"), value("Grand Total"), value("Exchange Rate (frozen)")]).toEqual(["50.00 USD", "1,050.00 USD", "1 USD = 3.6725 AED"]);
     expect(d.parties?.[1].lines).toContain("TRN: 123-456");
-    expect(d.rows?.[0]).toMatchObject({ rate: "5%", tax: "25.00", final: "525.00", price: "5.00 / KG" });
+    expect(d.rows?.[0]).toMatchObject({ rate: "5%", tax: "25.00", final: "525.00", price: "5.00\nUSD / KG", qty: "10\nCartons", weight: "—\n100" });
   });
 
   it("divides by the rate when the bill does", () => {
@@ -84,6 +84,8 @@ describe("table columns of any form", () => {
   it("knows a heading in five languages and accepts only plain, short names", () => {
     const words = ["en", "ur", "ar", "fa", "ps"].map((l) => `${t(l, "tdoc.col_amount")} USD`);
     for (const a of words) for (const b of words) expect(sameHeading(a, b)).toBe(true);
+    const pairs = ["en", "ur", "ar", "fa", "ps"].map((l) => `${t(l, "tdoc.col_gross_wt")} / ${t(l, "tdoc.col_net_wt")}`);
+    for (const a of pairs) for (const b of pairs) expect(sameHeading(a, b)).toBe(true);
     expect(sameHeading("Amount", "Total Amount")).toBe(false);
     expect(sameHeading("Debit", "Debit USD")).toBe(false);
     expect(cleanFormDesign({ addColumns: ["a", "a", "b", "c", "d", "e", 5, " "], hideColumns: "x" })).toMatchObject({ addColumns: ["a", "b", "c", "d"] });
