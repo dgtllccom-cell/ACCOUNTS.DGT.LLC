@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Printer, Save, Trash2 } from "lucide-react";
-import { PRINT_CATEGORIES, PRINT_DOCUMENTS, documentTitle, findDocumentKind, type PrintCategory } from "@/lib/print-templates/documents";
+import { PRINT_CATEGORIES, PRINT_DOCUMENTS, documentTitle, findDocumentKind } from "@/lib/print-templates/documents";
 import { PRINT_DESIGNS, type PrintDesign } from "@/lib/print-templates/designs";
 import { CUSTOM_PAPER, PAPERS, sheetSize } from "@/lib/print-templates/paper";
 import { defaultOptions, renderPrintDocument } from "@/lib/print-templates/render";
 import { blankDocument, sampleDocument } from "@/lib/print-templates/samples";
 import type { PaginateReport } from "@/lib/print-templates/paginate";
-import type { PrintCompany, PrintDocument, PrintLang, PrintOptions } from "@/lib/print-templates/types";
-import { PRINT_LANGS, pick5 } from "@/lib/i18n/print-documents";
+import type { PrintDocument, PrintLang, PrintOptions } from "@/lib/print-templates/types";
+import { PRINT_LANGS, printName } from "@/lib/i18n/print-documents";
 import { studioWord, type StudioWordKey } from "@/lib/i18n/office-studio";
 import { qrCodeSvgMarkup } from "@/lib/qr/qr-core";
 import { barcodeSvgMarkup } from "@/components/ui/barcode";
 import { useCompany, useStudioWords } from "../use-studio";
+import { CompanyForm } from "./company-form";
 import { PrintPreview, type PrintPreviewHandle } from "./print-preview";
 import s from "../office-studio.module.css";
 
@@ -35,7 +36,7 @@ function savedOptions(kind: string, lang: PrintLang): PrintOptions {
 
 /** A small drawing of where a design puts its heading and lines. */
 function DesignSketch({ design }: { design: PrintDesign }) {
-  const gold = design.id === "dgt-gold";
+  const gold = design.id === "black-gold";
   const a = gold ? "#211d1a" : design.accent;
   const centre = design.head === "center";
   return (
@@ -47,23 +48,24 @@ function DesignSketch({ design }: { design: PrintDesign }) {
       {centre && <rect x="10" y="19" width="34" height=".8" fill={a} />}
       <rect x={centre ? 18 : 9} y="8" width="18" height="3.4" fill={design.head === "band" ? "#fff" : a} />
       <rect x={centre ? 14 : 9} y="13" width="26" height="1.4" fill={design.head === "band" ? "#fff" : "#9ca3af"} />
-      <rect x="9" y="27" width="37" height="5" fill={["modern", "dgt-gold"].includes(design.id) ? a : "#e3e7eb"} />
+      <rect x="9" y="27" width="37" height="5" fill={["modern", "black-gold"].includes(design.id) ? a : "#e3e7eb"} />
       {Array.from({ length: design.id === "compact" ? 8 : 5 }, (_, i) => <rect key={i} x="9" y={(design.id === "compact" ? 35 : 37) + i * (design.id === "compact" ? 3.4 : 5)} width="37" height={design.head === "boxed" ? 1 : 0.7} fill="#9ca3af" />)}
       <rect x="31" y="64" width="15" height="2.4" fill={a} />
     </svg>
   );
 }
 
-type Props = { company?: PrintCompany; /** open an ERP record instead of the sample */ document?: PrintDocument; canPrint?: boolean; initialKind?: string };
+type Props = { /** false: do not ask the ERP for the branch name */ useBranch?: boolean; /** open an ERP record instead of the sample */ document?: PrintDocument; canPrint?: boolean; initialKind?: string };
 
-export function TemplateStudio({ company: givenCompany, document: record, canPrint = true, initialKind = "tax-invoice" }: Props) {
+export function TemplateStudio({ useBranch = true, document: record, canPrint = true, initialKind = "tax-invoice" }: Props) {
   const { lang, dir, w } = useStudioWords();
   const [kindId, setKindId] = useState(record?.kind ?? initialKind);
   const kind = findDocumentKind(kindId);
   const [options, setOptions] = useState<PrintOptions>(() => defaultOptions(record?.kind ?? initialKind, lang));
-  const company = useCompany(options.lang, givenCompany);
+  const mine = useCompany(options.lang, useBranch && !record);
+  const { company } = mine;
   const [own, setOwn] = useState<PrintDocument | null>(record ?? null);
-  const [tab, setTab] = useState<"layout" | "content">("layout");
+  const [tab, setTab] = useState<"layout" | "content" | "company">("layout");
   const [report, setReport] = useState<PaginateReport>({ pages: 1, overflow: false });
   const [message, setMessage] = useState("");
   const preview = useRef<PrintPreviewHandle>(null);
@@ -106,8 +108,8 @@ export function TemplateStudio({ company: givenCompany, document: record, canPri
         <div className={s.panel}>
           <label className={s.f}>{w("document")}
             <select value={kindId} disabled={!!record} onChange={(e) => setKindId(e.target.value)}>
-              {(Object.keys(PRINT_CATEGORIES) as PrintCategory[]).map((c) => (
-                <optgroup key={c} label={pick5(PRINT_CATEGORIES[c], lang)}>
+              {PRINT_CATEGORIES.map((c) => (
+                <optgroup key={c} label={printName("c", c, lang)}>
                   {PRINT_DOCUMENTS.filter((d) => d.category === c).map((d) => <option key={d.id} value={d.id}>{documentTitle(d, lang)}</option>)}
                 </optgroup>
               ))}
@@ -116,9 +118,10 @@ export function TemplateStudio({ company: givenCompany, document: record, canPri
           <div className={s.seg} role="tablist">
             <button type="button" role="tab" aria-selected={tab === "layout"} className={s.b} onClick={() => setTab("layout")}>{w("layout")}</button>
             {!record && <button type="button" role="tab" aria-selected={tab === "content"} className={s.b} onClick={() => setTab("content")}>{w("content")}</button>}
+            {!record && <button type="button" role="tab" aria-selected={tab === "company"} className={s.b} onClick={() => setTab("company")}>{w("company")}</button>}
           </div>
 
-          {tab === "layout" ? (
+          {tab === "company" ? <CompanyForm value={company} isOwn={mine.isOwn} stored={mine.stored} onChange={mine.save} /> : tab === "layout" ? (
             <>
               <div className={s.dirs} role="group" aria-label={w("direction")}>
                 <button type="button" className={s.b} aria-pressed={options.orientation === "portrait"} disabled={size.roll} onClick={() => set({ orientation: "portrait" })}><span className={s.up} />{w("portrait")}</button>
@@ -138,7 +141,7 @@ export function TemplateStudio({ company: givenCompany, document: record, canPri
               )}
               <div className={s.f} role="group" aria-label={w("design")}>{w("design")}
                 <div className={s.designs}>
-                  {PRINT_DESIGNS.map((d) => <button key={d.id} type="button" className={s.d} aria-pressed={options.design === d.id} onClick={() => set({ design: d.id })}><DesignSketch design={d} />{pick5(d.name, lang)}</button>)}
+                  {PRINT_DESIGNS.map((d) => <button key={d.id} type="button" className={s.d} aria-pressed={options.design === d.id} onClick={() => set({ design: d.id })}><DesignSketch design={d} />{printName("d", d.id, lang)}</button>)}
                 </div>
               </div>
               <label className={s.f}>{w("language")}

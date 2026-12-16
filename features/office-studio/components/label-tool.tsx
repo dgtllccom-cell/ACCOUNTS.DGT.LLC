@@ -6,16 +6,18 @@ import { BARCODE_TYPES, checkBarcode, drawBarcode, type BarcodeCheck, type Barco
 import { PAPERS, sheetSize } from "@/lib/print-templates/paper";
 import { defaultOptions, renderLabelDocuments } from "@/lib/print-templates/render";
 import type { PaginateReport } from "@/lib/print-templates/paginate";
-import type { PrintCompany, PrintDocument, PrintOptions } from "@/lib/print-templates/types";
+import type { PrintDocument, PrintOptions } from "@/lib/print-templates/types";
 import { useCompany, useStudioWords } from "../use-studio";
+import { CompanyForm } from "./company-form";
 import { PrintPreview, type PrintPreviewHandle } from "./print-preview";
 import s from "../office-studio.module.css";
 
 const MAX_LABELS = 500;
 
-export function LabelTool({ company: given, canPrint = true }: { company?: PrintCompany; canPrint?: boolean }) {
+export function LabelTool({ useBranch = true, canPrint = true }: { useBranch?: boolean; canPrint?: boolean }) {
   const { lang, dir, w } = useStudioWords();
-  const company = useCompany(lang, given);
+  const mine = useCompany(lang, useBranch);
+  const { company } = mine;
   const [type, setType] = useState<BarcodeTypeId>("code128");
   const [value, setValue] = useState("LOT001");
   const [goods, setGoods] = useState("");
@@ -82,6 +84,7 @@ export function LabelTool({ company: given, canPrint = true }: { company?: Print
             <button type="button" className={s.b} aria-pressed={options.orientation === "landscape"} onClick={() => set({ orientation: "landscape" })}><span className={s.wide} />{w("landscape")}</button>
           </div>
           <div className={s.checks}>{([["showHeader", "s_header"], ["showLogo", "s_logo"], ["showCutMarks", "s_cut"]] as const).map(([k, word]) => <label key={k} className={s.ck}><input type="checkbox" checked={!!options[k]} onChange={(e) => set({ [k]: e.target.checked })} />{w(word)}</label>)}</div>
+          <details><summary style={{ minHeight: 44, cursor: "pointer", fontWeight: 600 }}>{w("company")}</summary><div className={s.panel} style={{ border: 0, padding: "8px 0" }}><CompanyForm value={company} isOwn={mine.isOwn} stored={mine.stored} onChange={mine.save} /></div></details>
         </div>
         <section className={s.stage} aria-label={w("preview")}>
           <div className={s.bar}><h2>{w("preview")}</h2><span>{w("pages")}: {html ? report.pages : 0}</span></div>

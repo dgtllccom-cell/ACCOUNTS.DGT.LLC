@@ -76,6 +76,6 @@ export async function buildPdf(files: Uint8Array[], pages: PdfPageRef[], options
     }
   });
   if (options.title) out.setTitle(options.title);
-  out.setProducer("DGT Office Studio");
+  out.setProducer("Office Studio");
   return out.save();
 }
