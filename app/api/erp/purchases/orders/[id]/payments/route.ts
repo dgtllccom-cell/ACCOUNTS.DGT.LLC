@@ -357,7 +357,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           p.narration, p.source_module, p.source_transaction_type, p.source_reference_no,
           p.original_currency_code, p.currency_name, p.base_currency_amount,
           to_jsonb(p)->>'applied_purchase_amount' as applied_purchase_amount, p.created_at,
-          p.loading_record_id,
+          p.loading_record_id, dl.name as debit_ledger_name, cl.name as credit_ledger_name,
           case when re.id is not null then jsonb_build_object(
             'id', re.id,
             'super_admin_serial_number', re.super_admin_serial_number,
@@ -368,6 +368,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         from purchase_order_payments p
         left join roznamcha_entries re on re.id = p.roznamcha_entry_id
         left join profiles pr on pr.id = re.created_by
+        left join ledgers dl on dl.id = p.debit_ledger_id
+        left join ledgers cl on cl.id = p.credit_ledger_id
         where (p.purchase_order_id = ${params.id}::uuid or p.local_purchase_id = ${params.id}::uuid)
           and p.deleted_at is null
         order by p.created_at desc

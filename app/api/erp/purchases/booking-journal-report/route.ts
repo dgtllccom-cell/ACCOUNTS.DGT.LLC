@@ -495,6 +495,17 @@ function normalizeOrder(row: any) {
         reports.map((r: any) => ({ id: r.id, legacy: legacyClaimFromOrderRow({ ledger_posting_status: r.ledger_posting_status, form_data: r.form_data }) })),
         evidenceRows
       );
+      // Where the goods of each bill are (read-only). When the lookup cannot run the column says nothing rather than "not loaded".
+      const loadingRows = reports.length ? await withLocalPg(async (sql) => sql`
+        select l.purchase_order_id::text as id, count(*)::int as count, coalesce(sum(l.loaded_quantity), 0)::float8 as quantity,
+          (count(*) filter (where l.loading_status = 'received' or (l.loaded_quantity > 0 and l.received_quantity >= l.loaded_quantity)))::int as received
+        from public.purchase_loading_records l
+        where l.purchase_order_id = any(${reports.map((r: any) => r.id)}::uuid[]) and l.deleted_at is null and l.loading_status <> 'cancelled'
+        group by l.purchase_order_id`).catch(() => null) : null;
+      if (loadingRows) {
+        const byBill = new Map((loadingRows as any[]).map((l) => [l.id, { count: l.count, quantity: l.quantity, received: l.received }]));
+        for (const r of reports) r.loadingSummary = byBill.get(String(r.id)) ?? { count: 0, quantity: 0, received: 0 };
+      }
       for (const r of reports) r.transferEvidence = evidenceMap.get(r.id) ?? { state: "unverified", postedAt: null };
 
       // --- Compute live status breakdown ---

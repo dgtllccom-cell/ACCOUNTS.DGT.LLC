@@ -1,5 +1,10 @@
 "use client";
 
+import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
+import { registerPlace } from "@/lib/purchases/full-bill";
+import { placeSentence } from "@/lib/reports/purchase-bill/build-purchase-bill";
+import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
+import { SimpleModal } from "@/components/ui/simple-modal";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { pl } from "@/lib/reports/print-label";
@@ -1565,6 +1570,10 @@ export function PurchaseBookingJournalReportView({
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<ReportScope | null>(null);
   const [selectedId, setSelectedId] = useState("");
+  /** the bill whose print choices are open */
+  const [printInvoice, setPrintInvoice] = useState<any | null>(null);
+  const printScope = useMemo(() => { const f = printInvoice?.form_data?.form ?? {}; return { countryId: f.countryId || null, countryBranchId: f.countryBranchId || null, cityBranchId: f.cityBranchId || null }; }, [printInvoice]);
+  const [printFor, setPrintFor] = useState<any | null>(null);
   const [selectedBillForModal, setSelectedBillForModal] = useState<any | null>(null);
   const [tradeDocsOpen, setTradeDocsOpen] = useState(false);
   const [tradeDocsInitialType, setTradeDocsInitialType] = useState<TradeDocType>("commercial_invoice");
@@ -1715,6 +1724,45 @@ export function PurchaseBookingJournalReportView({
   const isRtl = ["ur", "ar", "fa", "ps"].includes(activeLang);
   const tt = (k: string, f: string) => t(activeLang, ("pbjr." + k) as never, f);
   // Purchase Booking Order print — reads the saved booking, scoped to the printing user (Super Admin / country / branch).
+  const printLoadingRecords = (report: any) => {
+      const f = report.form_data?.form || {};
+      const g = report.form_data?.goodsEntries || [];
+      const firstGood = g[0] || {};
+      openLoadingRecordsPrintReport({
+        rows: [{
+          id: report.id,
+          country: String(report.countryName || f.countryName || ""),
+          branch: String(report.branchName || f.branchName || ""),
+          purchaseBookingNo: report.purchaseBookingOrderNumber || f.bookingNo || "-",
+          salesAccount: report.salesAccountName || f.salesAccountName || "-",
+          purchaseAccount: report.purchaseAccountName || f.purchaseAccountName || "-",
+          goods: report.productName || firstGood.goodsName || "-",
+          contractQty: Number(report.quantity || firstGood.qtyNo || 0),
+          grossWeight: Number(report.totalGrossWeight || firstGood.qtyKgs * firstGood.qtyNo || 0),
+          tareWeight: Number(firstGood.emptyKgs || 0),
+          netWeight: Number(report.totalNetWeight || (firstGood.qtyKgs - firstGood.emptyKgs) * firstGood.qtyNo || 0),
+          purchasePriceRate: Number(report.purchaseRate || firstGood.coursePrice || 0),
+          totalPurchaseFc: Number(report.totalPurchaseAmount || 0),
+          advanceFc: Number(f.advanceAmountFc || 0),
+          remainingFc: Number(f.remainingAmountFc || 0),
+          currencyFc: report.currency || "",
+          exchangeRate: Number(f.exchangeRate || 0),
+          finalAmountLc: Number(report.finalAmount || 0),
+          finalAdvanceLc: Number(f.advanceAmountLc || 0),
+          finalRemainingLc: Number(f.remainingAmountLc || 0),
+          currencyLc: String(f.localCurrency || f.baseCurrency || ""),
+          loadedQty: Number(f.loadedQty || 0),
+          remainingToLoad: Number(f.remainingToLoad || 0),
+          loadingStatus: report.status === "Accepted" ? "Partially Loaded" : report.status === "Transferred" ? "Almost Complete" : report.status === "Completed" ? "Completed" : "Not Loaded"
+        }],
+        companyInfo: {
+          name: "",
+          branch: report.branchName || "",
+          printedBy: session?.fullName || session?.email || "—"
+        }
+      });
+  };
+
   const printBookingSheet = (id: string, currencyMode?: BookingCurrencyMode) => {
     void printPurchaseBookingOrderById(id, {
       lang: activeLang,
@@ -2983,77 +3031,14 @@ export function PurchaseBookingJournalReportView({
                             onEdit={() => {
                               router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(report.id)}&purchaseOrderNo=${encodeURIComponent(report.purchaseBookingOrderNumber)}`);
                             }}
-                            onPrint={() => { printBookingSheet(report.id); }}
+                            onPrint={() => setPrintFor(report)}
                             customItems={[
-                              {
-                                key: "print-full-currency",
-                                label: translateHeader(activeLang, "PRINT (FULL CURRENCY)"),
-                                icon: <Printer className="h-4 w-4 text-indigo-600" />,
-                                onClick: () => printBookingSheet(report.id, "full"),
-                              },
-                              {
-                                key: "print-final-currency",
-                                label: translateHeader(activeLang, "PRINT (FINAL CURRENCY)"),
-                                icon: <Printer className="h-4 w-4 text-teal-600" />,
-                                onClick: () => printBookingSheet(report.id, "final"),
-                              },
                               {
                                 key: "transfer-verification-screen",
                                 label: "Purchase Transfer Verification Screen",
                                 icon: <ShieldCheck className="h-4 w-4 text-emerald-600" />,
                                 onClick: () => {
                                   router.push(`/dashboard/purchase/purchase-transfer-verification?id=${encodeURIComponent(report.id)}`);
-                                }
-                              },
-                              {
-                                key: "print-compact-order",
-                                label: "Print Compact Booking Order",
-                                icon: <FileText className="h-4 w-4 text-indigo-500" />,
-                                onClick: () => {
-                                  router.push(`/dashboard/purchase/purchase-booking-demo?defaultView=compact`);
-                                }
-                              },
-                              {
-                                key: "print-loading-records",
-                                label: "Print Loading Records Report",
-                                icon: <Printer className="h-4 w-4 text-blue-500" />,
-                                onClick: () => {
-                                  const f = report.form_data?.form || {};
-                                  const g = report.form_data?.goodsEntries || [];
-                                  const firstGood = g[0] || {};
-                                  openLoadingRecordsPrintReport({
-                                    rows: [{
-                                      id: report.id,
-                                      country: String(report.countryName || f.countryName || ""),
-                                      branch: String(report.branchName || f.branchName || ""),
-                                      purchaseBookingNo: report.purchaseBookingOrderNumber || f.bookingNo || "-",
-                                      salesAccount: report.salesAccountName || f.salesAccountName || "-",
-                                      purchaseAccount: report.purchaseAccountName || f.purchaseAccountName || "-",
-                                      goods: report.productName || firstGood.goodsName || "-",
-                                      contractQty: Number(report.quantity || firstGood.qtyNo || 0),
-                                      grossWeight: Number(report.totalGrossWeight || firstGood.qtyKgs * firstGood.qtyNo || 0),
-                                      tareWeight: Number(firstGood.emptyKgs || 0),
-                                      netWeight: Number(report.totalNetWeight || (firstGood.qtyKgs - firstGood.emptyKgs) * firstGood.qtyNo || 0),
-                                      purchasePriceRate: Number(report.purchaseRate || firstGood.coursePrice || 0),
-                                      totalPurchaseFc: Number(report.totalPurchaseAmount || 0),
-                                      advanceFc: Number(f.advanceAmountFc || 0),
-                                      remainingFc: Number(f.remainingAmountFc || 0),
-                                      currencyFc: report.currency || "",
-                                      exchangeRate: Number(f.exchangeRate || 0),
-                                      finalAmountLc: Number(report.finalAmount || 0),
-                                      finalAdvanceLc: Number(f.advanceAmountLc || 0),
-                                      finalRemainingLc: Number(f.remainingAmountLc || 0),
-                                      currencyLc: String(f.localCurrency || f.baseCurrency || ""),
-                                      loadedQty: Number(f.loadedQty || 0),
-                                      remainingToLoad: Number(f.remainingToLoad || 0),
-                                      loadingStatus: report.status === "Accepted" ? "Partially Loaded" : report.status === "Transferred" ? "Almost Complete" : report.status === "Completed" ? "Completed" : "Not Loaded"
-                                    }],
-                                    companyInfo: {
-                                      name: "",
-                                      branch: report.branchName || "",
-                                      printedBy: session?.fullName || session?.email || "—"
-                                    }
-                                  });
                                 }
                               },
                               {
@@ -3073,7 +3058,7 @@ export function PurchaseBookingJournalReportView({
           </div>
         ) : (
           /* ── Detailed Compact Consolidated Register View ──────────── */
-          <div className="p-0 overflow-x-auto">
+          <div className="p-0 overflow-x-auto [&_td]:!px-1.5 [&_th]:!px-1.5">
             <DarkTable
               lang={activeLang}
               tableGroups={[
@@ -3087,7 +3072,7 @@ export function PurchaseBookingJournalReportView({
                 "SR.", "ENTRY / SERIAL NO.", "DATE", "COUNTRY / BRANCH", "ACCOUNTS (DR / CR)",
                 "GOODS (BRAND / SIZE)", "ORIGIN", "QTY (UNIT)", "WEIGHT (KG)",
                 "RATE / PRICE", "TOTAL / FINAL AMOUNT", "PAYMENT & STATUS",
-                "LOADING (CTY / PORT)", "RECEIVING (CTY / PORT)", "DATES (LOAD / RCV)",
+                t(activeLang, "pbjr.h_loading", "Loading"), t(activeLang, "pbjr.h_receiving", "Receiving"), t(activeLang, "pbjr.h_where", "Bill is now at"),
                 "ACTIONS"
               ]}
             >
@@ -3134,13 +3119,13 @@ export function PurchaseBookingJournalReportView({
                 const exRate = Number(report.exchange_rate || f.exchangeRate || g0?.exchangeRate || 1);
                 const finalCur = report.finalCurrency || f.secondaryCurrency?.split(" ")[0] || "AED";
                 const totalAmtFc = Number(report.totalPurchaseAmount || report.purchaseAmount || 0);
-                const totalAmtLc = Number(report.finalAmount || (totalAmtFc * exRate) || 0);
+                const totalAmtLc = Number(report.finalAmount || toBaseAmount(totalAmtFc, exRate, billFxOperator(report.form_data)) || 0);
                 const payCondition = f.paymentType || (report as any).paymentStatus || "Advance Payment";
                 const loadCountry = f.loadingCountry || f.originCountry || report.countryName || ctyName;
-                const loadPort = f.loadingPort || f.loadingCountryPort || "Main Seaport";
+                const loadPort = f.loadingPort || f.loadingCountryPort || "—";
                 const loadDate = formatShortDate(f.loadingDate || report.purchaseDate || report.bookingDate);
                 const rcvCountry = f.receivedCountry || f.destinationCountry || report.countryName || ctyName;
-                const rcvPort = f.receivedPort || f.receivedCountryPort || "Central Port";
+                const rcvPort = f.receivedPort || f.receivedCountryPort || "—";
                 const rcvDate = formatShortDate(f.receivedDate || report.purchaseDate || report.bookingDate);
 
                 return (
@@ -3230,7 +3215,8 @@ export function PurchaseBookingJournalReportView({
 
                     {/* 10. RATE / PRICE */}
                     <Td right className={cn("font-mono text-[11px]", rowTextColor)}>
-                      <span className="font-bold"><CurrencyName code={report.currency || "USD"} /> {formatMoney(report.purchaseRate || 0)}</span>
+                      <span className="block font-bold"><CurrencyName code={report.currency || "USD"} /> {formatMoney(report.purchaseRate || 0)}</span>
+                      {exRate > 0 && exRate !== 1 && <bdi dir="ltr" className="block text-[11px] font-semibold text-blue-700 dark:text-blue-300" title={t(activeLang, "btr.exchange_rate", "Exchange rate")}>{billFxOperator(report.form_data) === "/" ? "÷" : "×"} {exRate} {finalCur}</bdi>}
                     </Td>
 
                     {/* 11. TOTAL / FINAL AMOUNT */}
@@ -3260,7 +3246,8 @@ export function PurchaseBookingJournalReportView({
                     <Td className={cn("text-[11px]", rowTextColor)}>
                       <div className="flex flex-col">
                         <span className="font-bold">{trField(report, "loadingCountry", loadCountry)}</span>
-                        <span className="text-[10px] text-slate-500">{loadPort}</span>
+                        <span className="text-[11px] text-slate-600">{loadPort}</span>
+                        <bdi dir="ltr" className="text-[11px] font-semibold">{f.loadingDate ? loadDate : "—"}</bdi>
                       </div>
                     </Td>
 
@@ -3268,16 +3255,19 @@ export function PurchaseBookingJournalReportView({
                     <Td className={cn("text-[11px]", rowTextColor)}>
                       <div className="flex flex-col">
                         <span className="font-bold">{trField(report, "receivedCountry", rcvCountry)}</span>
-                        <span className="text-[10px] text-slate-500">{rcvPort}</span>
+                        <span className="text-[11px] text-slate-600">{rcvPort}</span>
+                        <bdi dir="ltr" className="text-[11px] font-semibold">{f.receivedDate ? rcvDate : "—"}</bdi>
                       </div>
                     </Td>
 
-                    {/* 15. DATES (LOAD / RCV) */}
-                    <Td center className={cn("text-[11px] whitespace-nowrap", rowTextColor)}>
-                      <div className="flex flex-col">
-                        <span className="text-[11px] font-bold">L: {loadDate}</span>
-                        <span className="text-[10px] text-slate-500">R: {rcvDate}</span>
-                      </div>
+                    {/* 15. WHERE THE BILL IS NOW */}
+                    <Td className="text-[11px]">
+                      {(() => {
+                        const at = registerPlace(report);
+                        const ok = isPosted && (at?.place === "final" || at?.place === "received");
+                        const text = !isPosted ? t(activeLang, "btr.ev_waiting", "Waiting for transfer") : at ? placeSentence(activeLang as never, at.place, { loadings: 0, loaded: 0, ordered: 0, unit: "" }) : "—";
+                        return <span data-testid="bill-place" className={cn("inline-block max-w-[140px] whitespace-normal rounded px-2 py-1 font-bold leading-4", ok ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-800")}>{text}{isPosted && at && at.loaded > 0 && at.place !== "final" && <bdi dir="ltr" className="block font-semibold">{formatNumber(at.loaded)} / {formatNumber(at.ordered)}</bdi>}</span>;
+                      })()}
                     </Td>
 
                     {/* 16. ACTIONS */}
@@ -3290,20 +3280,8 @@ export function PurchaseBookingJournalReportView({
                         onEdit={() => {
                           router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(report.id)}&purchaseOrderNo=${encodeURIComponent(report.purchaseBookingOrderNumber)}`);
                         }}
-                        onPrint={() => { printBookingSheet(report.id); }}
+                        onPrint={() => setPrintFor(report)}
                         customItems={[
-                          {
-                            key: "print-full-currency",
-                            label: translateHeader(activeLang, "PRINT (FULL CURRENCY)"),
-                            icon: <Printer className="h-4 w-4 text-indigo-600" />,
-                            onClick: () => printBookingSheet(report.id, "full"),
-                          },
-                          {
-                            key: "print-final-currency",
-                            label: translateHeader(activeLang, "PRINT (FINAL CURRENCY)"),
-                            icon: <Printer className="h-4 w-4 text-teal-600" />,
-                            onClick: () => printBookingSheet(report.id, "final"),
-                          },
                           {
                             key: "transfer-verification-screen",
                             label: "Purchase Transfer Verification Screen",
@@ -3318,49 +3296,6 @@ export function PurchaseBookingJournalReportView({
                             icon: <FileText className="h-4 w-4 text-indigo-500" />,
                             onClick: () => {
                               setSelectedBillForModal(report);
-                            }
-                          },
-                          {
-                            key: "print-loading-records",
-                            label: "Print Loading Records Report",
-                            icon: <Printer className="h-4 w-4 text-blue-500" />,
-                            onClick: () => {
-                              const f = report.form_data?.form || {};
-                              const g = report.form_data?.goodsEntries || [];
-                              const firstGood = g[0] || {};
-                              openLoadingRecordsPrintReport({
-                                rows: [{
-                                  id: report.id,
-                                  country: String(report.countryName || f.countryName || ""),
-                                  branch: String(report.branchName || f.branchName || ""),
-                                  purchaseBookingNo: report.purchaseBookingOrderNumber || f.bookingNo || "-",
-                                  salesAccount: report.salesAccountName || f.salesAccountName || "-",
-                                  purchaseAccount: report.purchaseAccountName || f.purchaseAccountName || "-",
-                                  goods: report.productName || firstGood.goodsName || "-",
-                                  contractQty: Number(report.quantity || firstGood.qtyNo || 0),
-                                  grossWeight: Number(report.totalGrossWeight || firstGood.qtyKgs * firstGood.qtyNo || 0),
-                                  tareWeight: Number(firstGood.emptyKgs || 0),
-                                  netWeight: Number(report.totalNetWeight || (firstGood.qtyKgs - firstGood.emptyKgs) * firstGood.qtyNo || 0),
-                                  purchasePriceRate: Number(report.purchaseRate || firstGood.coursePrice || 0),
-                                  totalPurchaseFc: Number(report.totalPurchaseAmount || 0),
-                                  advanceFc: Number(f.advanceAmountFc || 0),
-                                  remainingFc: Number(f.remainingAmountFc || 0),
-                                  currencyFc: report.currency || "",
-                                  exchangeRate: Number(f.exchangeRate || 0),
-                                  finalAmountLc: Number(report.finalAmount || 0),
-                                  finalAdvanceLc: Number(f.advanceAmountLc || 0),
-                                  finalRemainingLc: Number(f.remainingAmountLc || 0),
-                                  currencyLc: String(f.localCurrency || f.baseCurrency || ""),
-                                  loadedQty: Number(f.loadedQty || 0),
-                                  remainingToLoad: Number(f.remainingToLoad || 0),
-                                  loadingStatus: report.status === "Accepted" ? "Partially Loaded" : report.status === "Transferred" ? "Almost Complete" : report.status === "Completed" ? "Completed" : "Not Loaded"
-                                }],
-                                companyInfo: {
-                                  name: "",
-                                  branch: report.branchName || "",
-                                  printedBy: session?.fullName || session?.email || "—"
-                                }
-                              });
                             }
                           },
                           {
@@ -3994,11 +3929,31 @@ export function PurchaseBookingJournalReportView({
         </DetailDrawer>
 
         {/* ── FULL BILL & PAYMENT ENTRIES MODAL (DR vs CR LANES) ── */}
+        {printFor && (
+          <SimpleModal isOpen onClose={() => setPrintFor(null)} title={`${t(activeLang, "common.print", "Print")} — ${printFor.purchaseBookingOrderNumber}`} className="max-w-md">
+            <div className="grid gap-2" data-testid="print-choices">
+              {([
+                [t(activeLang, "pbjr.print_bill", "Purchase bill, all formats and names"), () => setPrintInvoice(printFor)],
+                [t(activeLang, "pbjr.print_sheet", "Booking sheet"), () => printBookingSheet(printFor.id)],
+                [translateHeader(activeLang, "PRINT (FULL CURRENCY)"), () => printBookingSheet(printFor.id, "full")],
+                [translateHeader(activeLang, "PRINT (FINAL CURRENCY)"), () => printBookingSheet(printFor.id, "final")],
+                [t(activeLang, "pbjr.print_loadings", "Loading records report"), () => printLoadingRecords(printFor)],
+              ] as Array<[string, () => void]>).map(([label, run], i) => (
+                <button key={i} type="button" onClick={() => { setPrintFor(null); run(); }} className="flex min-h-11 items-center gap-3 rounded-lg border border-slate-300 bg-white px-3.5 text-start text-[14px] font-semibold text-slate-900 hover:border-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"><Printer className="h-4 w-4 shrink-0 text-blue-700" aria-hidden />{label}</button>
+              ))}
+            </div>
+          </SimpleModal>
+        )}
+        {printInvoice && (
+          <InvoiceDocumentView isOpen onClose={() => setPrintInvoice(null)} title={String(printInvoice.purchaseBookingOrderNumber || "")} source="purchase_order" record={printInvoice} fullScreen
+            companyId={printInvoice.form_data?.form?.purchaseCompanyId || null} scope={printScope} />
+        )}
         {selectedBillForModal && (
           <OpenFullBillModal
             isOpen={Boolean(selectedBillForModal)}
             onClose={() => setSelectedBillForModal(null)}
             order={selectedBillForModal}
+            purchaseBooking
             lang={activeLang}
           />
         )}

@@ -25,7 +25,7 @@ export type BookingTransferHistory = {
   expenseBills: number;
 };
 
-export type BookingLoading = { no: string; container: string | null; on: string | null; quantity: number; received: boolean; receivedOn: string | null };
+export type BookingLoading = { no: string; container: string | null; on: string | null; quantity: number; received: boolean; receivedOn: string | null; goods?: string | null; gross?: number | null; net?: number | null; reference?: string | null };
 /** `applied` is the part of the bill it settled, in the bill's purchase currency; `base` is the posted final-currency amount. */
 export type BookingPaymentLine = { id: string; on: string | null; kind: string; serial: string | null; amount: number; currency: string; applied: number | null; base: number | null };
 export type AccountCard = { number: string | null; reference: string | null; category: string | null; company: string | null; phone: string | null; email: string | null; address: string | null; city: string | null; branch: string | null; country: string | null; currency: string | null };

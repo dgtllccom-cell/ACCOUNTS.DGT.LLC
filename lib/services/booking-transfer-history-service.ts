@@ -49,7 +49,7 @@ export async function loadBookingTransferHistory(input: { session: ErpSession; o
       ) pay on true
       left join lateral (
         select coalesce(jsonb_agg(jsonb_build_object('no', l.loading_record_no, 'container', l.container_number, 'on', coalesce(l.loaded_at, l.created_at)::date::text,
-                 'quantity', l.loaded_quantity, 'received', l.loading_status = 'received' or (l.loaded_quantity > 0 and l.received_quantity >= l.loaded_quantity), 'receivedOn', l.received_at::date::text) order by l.created_at), '[]'::jsonb) as list
+                 'quantity', l.loaded_quantity, 'goods', to_jsonb(l)->'report_payload'->>'goodsName', 'gross', to_jsonb(l)->'gross_weight', 'net', to_jsonb(l)->'net_weight', 'reference', coalesce(to_jsonb(l)->>'bl_number', to_jsonb(l)->'report_payload'->>'blNumber'), 'received', l.loading_status = 'received' or (l.loaded_quantity > 0 and l.received_quantity >= l.loaded_quantity), 'receivedOn', l.received_at::date::text) order by l.created_at), '[]'::jsonb) as list
         from public.purchase_loading_records l
         where l.purchase_order_id = po.id and l.deleted_at is null and l.loading_status <> 'cancelled'
       ) ld on true
@@ -83,7 +83,7 @@ export async function loadBookingTransferHistory(input: { session: ErpSession; o
     } : null,
     lastAdvanceOn: row.last_advance ?? null,
     lastPaymentOn: row.last_payment ?? null,
-    loadings: (row.loadings as any[]).map((l) => ({ ...l, quantity: Number(l.quantity || 0), received: Boolean(l.received) })),
+    loadings: (row.loadings as any[]).map((l) => ({ ...l, quantity: Number(l.quantity || 0), gross: Number(l.gross) || null, net: Number(l.net) || null, received: Boolean(l.received) })),
     // a payment made in the bill's own currency settles exactly its amount; otherwise only a saved applied amount is shown, never a guess
     payments: (row.payments as any[]).map((p) => ({ ...p, amount: Number(p.amount || 0), currency: String(p.currency || ""), base: p.base == null ? null : Number(p.base), applied: p.applied != null ? Number(p.applied) : p.currency === row.currency_code ? Number(p.amount || 0) : null })),
     billSerials: { superAdmin: row.bill_global ?? null, country: row.bill_country ?? null, branch: row.bill_branch ?? null },
