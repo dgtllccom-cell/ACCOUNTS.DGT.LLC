@@ -2,6 +2,7 @@
 // Roznamcha posting engine — extracted from route.ts so the route module only
 // exports Next.js route handlers (a non-handler export from route.ts fails the
 // generated .next/types route-shape check).
+import { authorizeInvestmentPosting } from "@/lib/investment/access";
 import { assertPayableBankId } from "@/lib/services/payment-bank-guard";
 import { roznamchaPostingSchema } from "@/lib/api/erp-validation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -585,6 +586,15 @@ async function postRoznamchaWithErpSessionPg(sql: any, input: {
       operationalDomain = shippingOnlySession ? "shipping" : requested === "shipping" || requested === "business" ? requested : "business";
     }
   }
+  // Investment accounts take postings from both domains: the entry keeps the domain of the branch it was posted FROM.
+  if ((body.cityBranchId || body.countryBranchId) && body.lines?.some((l) => l.ledgerId)) {
+    const source = await sql`
+      select coalesce((select operational_domain from public.city_branches where id = ${body.cityBranchId ?? null}),
+                      (select operational_domain from public.country_branches where id = ${body.countryBranchId ?? null})) as domain
+      where exists (select 1 from public.ledgers l where l.id = any(${body.lines.map((l) => l.ledgerId).filter(Boolean)}::uuid[]) and public.is_investment_account(l.enterprise_account_id))
+    `;
+    if (source[0]?.domain === "business" || source[0]?.domain === "shipping") operationalDomain = source[0].domain;
+  }
   // The first ledger is often a system / control ledger without an account (purchase, sales and transfer postings): the entry
   // then takes the domain of another line's account, else of its branch — never "unclassified", which every domain could see.
   if (!operationalDomain) {
@@ -715,7 +725,16 @@ async function postRoznamchaEntryAtomically(sql: any, ctx: {
       (body.countryBranchId && ledger.country_branch_id && ledger.country_branch_id !== body.countryBranchId)
     );
 
-    if (isCrossBranchLine) {
+    // Investment accounts (issue #753) have their own rule: the account's own branch or an explicit per-account, per-direction
+    // grant for the posting branch — across branches, domains and countries, always into this same single ledger.
+    const investmentAuthorized = await authorizeInvestmentPosting(
+      sql, input.session, { accountId: ledger.enterprise_account_id ?? enterpriseAccountId, currency: line.currency, debit, credit },
+      { countryId: effectiveCountryId, countryBranchId: body.countryBranchId, cityBranchId: body.cityBranchId }
+    );
+
+    if (investmentAuthorized) {
+      // authorized above; the branch and country rules below are for every other account
+    } else if (isCrossBranchLine) {
       if (!crossBranchPostingAllowed) {
         throw new Error("The selected account does not belong to the posting branch. (Missing permission: cross_branch_payment:post)");
       }
@@ -749,7 +768,7 @@ async function postRoznamchaEntryAtomically(sql: any, ctx: {
     // errors), so keep using the Supabase admin client here; an RLS-empty read just
     // skips the extra check rather than corrupting the actual posting below.
     const { validateLedgerCountryScope, validateAccountCountryScope } = await import("@/lib/api/country-scope-validator");
-    if (input.session) {
+    if (input.session && !investmentAuthorized) {
       // The country-scope check is advisory. When the privileged admin client is unavailable
       // (e.g. local/dev without a service key), skip it (fail-open) instead of letting the
       // constructor throw abort the whole posting after the entry header was already inserted.
@@ -794,8 +813,9 @@ async function postRoznamchaEntryAtomically(sql: any, ctx: {
     };
 
     const conversion = await resolveUsdAmountPg(sql, {
-      countryId: effectiveCountryId,
-      countryBranchId: body.countryBranchId,
+      // the line is in the account's currency: use the account country's approved rate, not the posting country's
+      countryId: investmentAuthorized ? ledger.country_id : effectiveCountryId,
+      countryBranchId: investmentAuthorized ? ledger.country_branch_id : body.countryBranchId,
       currency: line.currency,
       amount: debit + credit,
       rate: toNumber(line.exchangeRate) || 1,

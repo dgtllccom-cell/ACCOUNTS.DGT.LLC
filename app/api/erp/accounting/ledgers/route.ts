@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
 import { enterpriseLedgerCreateSchema } from "@/lib/api/erp-validation";
@@ -106,6 +107,7 @@ export async function GET(request: NextRequest) {
       data = rows ?? [];
     }
 
+    data = await filterInvestmentRows(session, "account", data, (l: any) => l.enterprise_account_id);
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
     const resolvedData = await localizeRecordNames(data as any[], "ledgers", "name", lang);
 

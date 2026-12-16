@@ -1,3 +1,4 @@
+import { sqlInvestmentAccountVisible, sqlInvestmentAccountReadable, filterInvestmentRows } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { ApiClientError, apiCreated, apiOk, handleApiError } from "@/lib/api/response";
 import { enterpriseAccountCreateSchema } from "@/lib/api/erp-validation";
@@ -192,7 +193,8 @@ async function buildAccountListViaLocalPg(
         ea.created_at
       from public.enterprise_accounts ea
       where ea.deleted_at is null
-        and ${sqlRowDomainCondition(sql, session, "ea")}
+        and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}
+        and (${sqlRowDomainCondition(sql, session, "ea")} or ${sqlInvestmentAccountReadable(sql, session, "ea.id")})
         and (
           (
             -- one scope rule (hierarchy form): own branch + parent-level accounts, never a sibling branch's
@@ -518,7 +520,7 @@ export async function GET(request: NextRequest) {
       return apiOk(fallback);
     }
 
-    let localizedAccounts: any[] = data ?? [];
+    let localizedAccounts: any[] = await filterInvestmentRows(session, "account", data as any[], (a: any) => a.id);
     try {
       localizedAccounts = await localizeRecordFields<any>(localizedAccounts, "enterprise_accounts", ["name"], lang);
     } catch {
@@ -579,7 +581,7 @@ export async function POST(request: NextRequest) {
             and upper(currency) = ${String(body.currency).toUpperCase()}
             and (
               ${dupCustomerId ? sql`customer_id = ${dupCustomerId}::uuid` : sql`false`}
-              or ${requestedDomain !== "business" ? sql`lower(btrim(name)) = lower(btrim(${body.name}))` : sql`false`}
+              or ${requestedDomain !== "business" || String(body.category ?? "").trim().toUpperCase() === "AN" ? sql`lower(btrim(name)) = lower(btrim(${body.name}))` : sql`false`}
             )
           limit 1
         `;

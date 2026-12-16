@@ -1,3 +1,4 @@
+import { sqlInvestmentEntryVisible, sqlInvestmentAccountVisible, filterInvestmentRows } from "@/lib/investment/access";
 import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -456,6 +457,7 @@ export async function GET(request: NextRequest) {
             ${params.toDate ? sql`and lpb.entry_date <= ${params.toDate}` : sql``}
             ${params.userId ? sql`and lpb.created_by = ${params.userId}::uuid` : sql``}
             ${currencyFilter ? sql`and lpl.currency = ${currencyFilter}` : sql``}
+            and ${sqlInvestmentAccountVisible(sql, session, "lpl.enterprise_account_id")}
           order by lpb.entry_date desc
           limit ${params.limit}
         `) as any[];
@@ -486,6 +488,7 @@ export async function GET(request: NextRequest) {
             ${params.toDate ? sql`and re.entry_date <= ${params.toDate}` : sql``}
             ${params.userId ? sql`and re.created_by = ${params.userId}::uuid` : sql``}
             ${currencyFilter ? sql`and rl.currency = ${currencyFilter}` : sql``}
+            and ${sqlInvestmentEntryVisible(sql, session, "re.id")}
           order by re.entry_date desc
           limit ${params.limit}
         `) as any[];
@@ -729,7 +732,7 @@ export async function GET(request: NextRequest) {
       if (params.fromDate) rozQ = rozQ.gte("entry_date", params.fromDate);
       if (params.toDate) rozQ = rozQ.lte("entry_date", params.toDate);
       if (params.userId) rozQ = rozQ.eq("created_by", params.userId);
-      const rozRows = requireQuery(await rozQ.limit(params.limit), "Roznamcha payment query") ?? [];
+      const rozRows = await filterInvestmentRows(session, "entry", (requireQuery(await rozQ.limit(params.limit), "Roznamcha payment query") ?? []) as any[], (r: any) => r.id);
       const linkedRoznamcha = new Set([...pp, ...sp].map((row: any) => row.roznamcha_entry_id).filter(Boolean));
       const relevantRoznamcha = rozRows.filter((row: any) => {
         if (linkedRoznamcha.has(row.id)) return false;

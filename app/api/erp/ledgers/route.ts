@@ -1,3 +1,4 @@
+import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
 import { ledgerPostingSchema } from "@/lib/api/erp-validation";
@@ -45,6 +46,7 @@ export async function GET(request: NextRequest) {
           where deleted_at is null
             and ${sqlHierarchyScopeCondition(sql, session, "")}
             and ${domainCond}
+            and ${sqlInvestmentAccountVisible(sql, session, "ledgers.enterprise_account_id")}
             and (${scope.countryId ? sql`country_id = ${scope.countryId}` : sql`true`})
             and (${scope.countryBranchId ? sql`country_branch_id = ${scope.countryBranchId}` : sql`true`})
             and (${scope.cityBranchId ? sql`city_branch_id = ${scope.cityBranchId}` : sql`true`})

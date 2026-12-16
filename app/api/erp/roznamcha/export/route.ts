@@ -1,3 +1,4 @@
+import { sqlInvestmentEntryVisible } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -97,6 +98,7 @@ export async function GET(request: NextRequest) {
           and (${scope.cityBranchId ? sql`e.city_branch_id = ${scope.cityBranchId}` : sql`true`})
           and (${isStaffOnly ? sql`e.created_by = ${session.userId}::uuid` : sql`true`})
           and ${sqlScopeCondition(sql, sqlScope, "e")}
+          and ${sqlInvestmentEntryVisible(sql, session, "e.id")}
           and e.entry_date >= ${fromDate}
           and e.entry_date <= ${toDate}
           and (${safeSearch ? sql`(e.narration ilike ${"%" + safeSearch + "%"} or l.description ilike ${"%" + safeSearch + "%"} or e.journal_no ilike ${"%" + safeSearch + "%"})` : sql`true`})

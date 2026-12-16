@@ -466,6 +466,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     children: [
       { label: nt("Banks & Bank Accounts"), href: "/dashboard/settings/bank", icon: Landmark },
       { label: nt("Bank Cheque Roznamcha"), href: "/dashboard/roznamcha/reports/bank", icon: Receipt },
+      { label: nt("Investment Accounts"), href: "/dashboard/investment-accounts", icon: TrendingUp },
       { label: nt("Country Investments"), href: "/dashboard/super-admin/investments", icon: TrendingUp, roles: ["super_admin"] },
     ],
   },

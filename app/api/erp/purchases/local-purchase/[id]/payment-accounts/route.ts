@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
@@ -42,6 +43,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           and coalesce(l.code, '') <> ${String(bill.sales_account_no || "")}
           and ${session.isSuperAdmin ? sql`true` : sqlHierarchyScopeCondition(sql, session, "l")}
           and ${domainCond}
+          and ${sqlInvestmentAccountVisible(sql, session, "l.enterprise_account_id")}
           and (${like ? sql`(l.code ilike ${like} or l.name ilike ${like})` : sql`true`})
         order by case when (l.name ~* '(cash|bank|hawala|نقد|کیش|بینک|حوالہ)' or l.code ~* '(cash|bank)') then 0 else 1 end,
                  case when l.country_branch_id = ${bill.country_branch_id} then 0 else 1 end,

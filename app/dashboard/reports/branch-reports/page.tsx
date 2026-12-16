@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { redirect } from "next/navigation";
 import type { Route } from "next";
 import { getCurrentErpSession } from "@/lib/auth/session";
@@ -174,7 +175,7 @@ export default async function BranchReportsPage(props: {
   }));
 
   // Map Roznamcha
-  const roznamcha: BranchReportData["roznamcha"] = (roznamchaRes.data || []).map((r: any) => ({
+  const roznamcha: BranchReportData["roznamcha"] = (await filterInvestmentRows(session, "entry", roznamchaRes.data as any[], (r: any) => r.id)).map((r: any) => ({
     id: r.id,
     voucherNo: r.voucher_no || `VR-${r.id.substring(0, 6).toUpperCase()}`,
     date: r.entry_date || "Today",
@@ -186,7 +187,7 @@ export default async function BranchReportsPage(props: {
   }));
 
   // Map Expenses from Roznamcha where debit > 0 and transaction_type is EXPENSE or PAYMENT
-  const expenses: BranchReportData["expenses"] = (roznamchaRes.data || [])
+  const expenses: BranchReportData["expenses"] = (await filterInvestmentRows(session, "entry", roznamchaRes.data as any[], (r: any) => r.id))
     .filter((r: any) => {
       const type = (r.transaction_type || "").toUpperCase();
       return type.includes("EXPENSE") || type.includes("PAYMENT") || Number(r.debit_amount) > 0;
@@ -202,7 +203,7 @@ export default async function BranchReportsPage(props: {
     }));
 
   // Map Ledgers
-  const ledgers: BranchReportData["ledgers"] = (ledgersRes.data || []).map((l: any) => {
+  const ledgers: BranchReportData["ledgers"] = (await filterInvestmentRows(session, "ledger", ledgersRes.data as any[], (l: any) => l.id)).map((l: any) => {
     const rawType = (l.account_type || "").toLowerCase();
     const title = (l.account_title || "").toLowerCase();
     let type: BranchReportData["ledgers"][0]["type"] = "other";

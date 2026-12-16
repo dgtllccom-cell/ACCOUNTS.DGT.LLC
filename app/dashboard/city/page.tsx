@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import Link from "next/link";
 import type { Route } from "next";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -201,7 +202,9 @@ async function loadBranchDashboardData(
       if ((r as any).error) console.warn(`[city dashboard] ${label} query failed:`, (r as any).error?.message ?? (r as any).error);
     }
 
-    const rawLedgers = ledgersRes.data ?? [];
+    const viewer = await getCurrentErpSession();
+    const rawLedgers = viewer ? await filterInvestmentRows(viewer, "ledger", ledgersRes.data as any[], (l: any) => l.id) : [];
+    recentRows.data = viewer ? await filterInvestmentRows(viewer, "entry", recentRows.data as any[], (r: any) => r.id) : [];
     const purchaseTotal = (purchaseRows.data ?? []).reduce((sum: number, row: any) => sum + Number(row.order_total || 0), 0);
     const salesTotal = (salesRows.data ?? []).reduce((sum: number, row: any) => sum + Number(row.order_total || 0), 0);
     const cashBalance = rawLedgers

@@ -2,6 +2,62 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "invacc.title"
+  | "invacc.subtitle"
+  | "invacc.empty"
+  | "invacc.loading"
+  | "invacc.retry"
+  | "invacc.col_code"
+  | "invacc.col_name"
+  | "invacc.col_domain"
+  | "invacc.col_branch"
+  | "invacc.col_country"
+  | "invacc.col_balance"
+  | "invacc.col_status"
+  | "invacc.col_date"
+  | "invacc.col_voucher"
+  | "invacc.col_description"
+  | "invacc.col_source"
+  | "invacc.col_user"
+  | "invacc.col_debit"
+  | "invacc.col_credit"
+  | "invacc.business"
+  | "invacc.shipping"
+  | "invacc.both"
+  | "invacc.status_active"
+  | "invacc.status_pending"
+  | "invacc.status_inactive"
+  | "invacc.balance_hidden"
+  | "invacc.tab_journal"
+  | "invacc.tab_post"
+  | "invacc.tab_access"
+  | "invacc.today_only"
+  | "invacc.from"
+  | "invacc.to"
+  | "invacc.journal_empty"
+  | "invacc.post_branch"
+  | "invacc.amount"
+  | "invacc.reference"
+  | "invacc.post_button"
+  | "invacc.posting"
+  | "invacc.posted"
+  | "invacc.post_error"
+  | "invacc.load_error"
+  | "invacc.visibility"
+  | "invacc.vis_own"
+  | "invacc.vis_selected"
+  | "invacc.vis_all"
+  | "invacc.vis_all_note"
+  | "invacc.perm_read"
+  | "invacc.perm_debit"
+  | "invacc.perm_credit"
+  | "invacc.perm_history"
+  | "invacc.access_note"
+  | "invacc.save"
+  | "invacc.saving"
+  | "invacc.saved"
+  | "invacc.save_error"
+  | "invacc.col_direction"
   | "war.wh_brand_size"
   | "lent.f_remarks"
   | "lent.menu_driver_slip"
@@ -16429,6 +16485,62 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "invacc.title": "Investment Accounts",
+  "invacc.subtitle": "Business and Shipping Line: one ledger per account",
+  "invacc.empty": "No Investment account is available to you.",
+  "invacc.loading": "Loading…",
+  "invacc.retry": "Try again",
+  "invacc.col_code": "Account Code",
+  "invacc.col_name": "Account Name",
+  "invacc.col_domain": "Domain",
+  "invacc.col_branch": "Branch",
+  "invacc.col_country": "Country",
+  "invacc.col_balance": "Balance",
+  "invacc.col_status": "Status",
+  "invacc.col_date": "Date",
+  "invacc.col_voucher": "Voucher No.",
+  "invacc.col_description": "Description",
+  "invacc.col_source": "Posted From",
+  "invacc.col_user": "User",
+  "invacc.col_debit": "Debit",
+  "invacc.col_credit": "Credit",
+  "invacc.business": "Business",
+  "invacc.shipping": "Shipping Line",
+  "invacc.both": "Business + Shipping Line",
+  "invacc.status_active": "Active",
+  "invacc.status_pending": "Waiting for approval",
+  "invacc.status_inactive": "Not active",
+  "invacc.balance_hidden": "Not shown",
+  "invacc.tab_journal": "Journal",
+  "invacc.tab_post": "Post Debit / Credit",
+  "invacc.tab_access": "Permissions",
+  "invacc.today_only": "Today's authorized entries only. Earlier entries are kept and open to administrators.",
+  "invacc.from": "From",
+  "invacc.to": "To",
+  "invacc.journal_empty": "No entries to show.",
+  "invacc.post_branch": "Posting Branch",
+  "invacc.amount": "Amount",
+  "invacc.reference": "Reference No.",
+  "invacc.post_button": "Post Entry",
+  "invacc.posting": "Posting…",
+  "invacc.posted": "Entry posted. Voucher No.",
+  "invacc.post_error": "The entry was not posted. Check your authorization, the date and the amount.",
+  "invacc.load_error": "The data could not be loaded.",
+  "invacc.visibility": "Who can see this ledger",
+  "invacc.vis_own": "Own branch only",
+  "invacc.vis_selected": "Selected branches",
+  "invacc.vis_all": "All authorized branches",
+  "invacc.vis_all_note": "Every branch with any permission below can also read the ledger.",
+  "invacc.perm_read": "View Ledger",
+  "invacc.perm_debit": "Post Debit",
+  "invacc.perm_credit": "Post Credit",
+  "invacc.perm_history": "History (admins)",
+  "invacc.access_note": "Posting permission does not show the ledger. Removing a tick ends the permission at once; past entries stay.",
+  "invacc.save": "Save Permissions",
+  "invacc.saving": "Saving…",
+  "invacc.saved": "Permissions saved.",
+  "invacc.save_error": "The permissions were not saved.",
+  "invacc.col_direction": "Entry Type",
   "war.wh_brand_size": "BRAND / SIZE",
   "lent.f_remarks": "Remarks",
   "lent.menu_driver_slip": "Print driver slip",
@@ -47230,6 +47342,62 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "invacc.title": "انویسٹمنٹ اکاؤنٹس",
+  "invacc.subtitle": "بزنس اور شپنگ لائن: ہر اکاؤنٹ کا ایک ہی کھاتہ",
+  "invacc.empty": "آپ کے لیے کوئی انویسٹمنٹ اکاؤنٹ دستیاب نہیں۔",
+  "invacc.loading": "لوڈ ہو رہا ہے…",
+  "invacc.retry": "دوبارہ کوشش کریں",
+  "invacc.col_code": "اکاؤنٹ کوڈ",
+  "invacc.col_name": "اکاؤنٹ کا نام",
+  "invacc.col_domain": "شعبہ",
+  "invacc.col_branch": "برانچ",
+  "invacc.col_country": "ملک",
+  "invacc.col_balance": "بیلنس",
+  "invacc.col_status": "حیثیت",
+  "invacc.col_date": "تاریخ",
+  "invacc.col_voucher": "واؤچر نمبر",
+  "invacc.col_description": "تفصیل",
+  "invacc.col_source": "کہاں سے درج ہوا",
+  "invacc.col_user": "صارف",
+  "invacc.col_debit": "ڈیبٹ",
+  "invacc.col_credit": "کریڈٹ",
+  "invacc.business": "بزنس",
+  "invacc.shipping": "شپنگ لائن",
+  "invacc.both": "بزنس + شپنگ لائن",
+  "invacc.status_active": "فعال",
+  "invacc.status_pending": "منظوری کا انتظار",
+  "invacc.status_inactive": "غیر فعال",
+  "invacc.balance_hidden": "ظاہر نہیں",
+  "invacc.tab_journal": "روزنامچہ",
+  "invacc.tab_post": "ڈیبٹ / کریڈٹ درج کریں",
+  "invacc.tab_access": "اجازتیں",
+  "invacc.today_only": "صرف آج کے مجاز اندراجات۔ پچھلے اندراجات محفوظ ہیں اور ایڈمن دیکھ سکتے ہیں۔",
+  "invacc.from": "سے",
+  "invacc.to": "تک",
+  "invacc.journal_empty": "دکھانے کے لیے کوئی اندراج نہیں۔",
+  "invacc.post_branch": "درج کرنے والی برانچ",
+  "invacc.amount": "رقم",
+  "invacc.reference": "حوالہ نمبر",
+  "invacc.post_button": "اندراج محفوظ کریں",
+  "invacc.posting": "درج ہو رہا ہے…",
+  "invacc.posted": "اندراج ہو گیا۔ واؤچر نمبر",
+  "invacc.post_error": "اندراج نہیں ہوا۔ اپنی اجازت، تاریخ اور رقم دیکھیں۔",
+  "invacc.load_error": "ڈیٹا لوڈ نہیں ہو سکا۔",
+  "invacc.visibility": "یہ کھاتہ کون دیکھ سکتا ہے",
+  "invacc.vis_own": "صرف اپنی برانچ",
+  "invacc.vis_selected": "منتخب برانچیں",
+  "invacc.vis_all": "تمام مجاز برانچیں",
+  "invacc.vis_all_note": "نیچے جس برانچ کو کوئی بھی اجازت ہے وہ کھاتہ بھی دیکھ سکے گی۔",
+  "invacc.perm_read": "کھاتہ دیکھنا",
+  "invacc.perm_debit": "ڈیبٹ درج کرنا",
+  "invacc.perm_credit": "کریڈٹ درج کرنا",
+  "invacc.perm_history": "پرانا ریکارڈ (ایڈمن)",
+  "invacc.access_note": "درج کرنے کی اجازت سے کھاتہ نظر نہیں آتا۔ نشان ہٹانے سے اجازت فوراً ختم ہوتی ہے، پچھلے اندراجات باقی رہتے ہیں۔",
+  "invacc.save": "اجازتیں محفوظ کریں",
+  "invacc.saving": "محفوظ ہو رہا ہے…",
+  "invacc.saved": "اجازتیں محفوظ ہو گئیں۔",
+  "invacc.save_error": "اجازتیں محفوظ نہیں ہوئیں۔",
+  "invacc.col_direction": "اندراج کی قسم",
   "war.wh_brand_size": "برانڈ / سائز",
   "lent.f_remarks": "ریمارکس",
   "lent.menu_driver_slip": "ڈرائیور سلپ پرنٹ کریں",
@@ -77998,6 +78166,62 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "invacc.title": "حسابات الاستثمار",
+  "invacc.subtitle": "الأعمال وخط الشحن: دفتر واحد لكل حساب",
+  "invacc.empty": "لا يوجد حساب استثمار متاح لك.",
+  "invacc.loading": "جارٍ التحميل…",
+  "invacc.retry": "أعد المحاولة",
+  "invacc.col_code": "رمز الحساب",
+  "invacc.col_name": "اسم الحساب",
+  "invacc.col_domain": "القطاع",
+  "invacc.col_branch": "الفرع",
+  "invacc.col_country": "الدولة",
+  "invacc.col_balance": "الرصيد",
+  "invacc.col_status": "الحالة",
+  "invacc.col_date": "التاريخ",
+  "invacc.col_voucher": "رقم السند",
+  "invacc.col_description": "الوصف",
+  "invacc.col_source": "مُرحّل من",
+  "invacc.col_user": "المستخدم",
+  "invacc.col_debit": "مدين",
+  "invacc.col_credit": "دائن",
+  "invacc.business": "الأعمال",
+  "invacc.shipping": "خط الشحن",
+  "invacc.both": "الأعمال + خط الشحن",
+  "invacc.status_active": "نشط",
+  "invacc.status_pending": "بانتظار الموافقة",
+  "invacc.status_inactive": "غير نشط",
+  "invacc.balance_hidden": "غير معروض",
+  "invacc.tab_journal": "اليومية",
+  "invacc.tab_post": "ترحيل مدين / دائن",
+  "invacc.tab_access": "الصلاحيات",
+  "invacc.today_only": "قيود اليوم المصرّح بها فقط. القيود السابقة محفوظة ومتاحة للمسؤولين.",
+  "invacc.from": "من",
+  "invacc.to": "إلى",
+  "invacc.journal_empty": "لا توجد قيود للعرض.",
+  "invacc.post_branch": "فرع الترحيل",
+  "invacc.amount": "المبلغ",
+  "invacc.reference": "رقم المرجع",
+  "invacc.post_button": "ترحيل القيد",
+  "invacc.posting": "جارٍ الترحيل…",
+  "invacc.posted": "تم ترحيل القيد. رقم السند",
+  "invacc.post_error": "لم يُرحّل القيد. تحقق من الصلاحية والتاريخ والمبلغ.",
+  "invacc.load_error": "تعذر تحميل البيانات.",
+  "invacc.visibility": "من يمكنه رؤية هذا الدفتر",
+  "invacc.vis_own": "الفرع نفسه فقط",
+  "invacc.vis_selected": "فروع محددة",
+  "invacc.vis_all": "جميع الفروع المصرّح لها",
+  "invacc.vis_all_note": "كل فرع لديه أي صلاحية أدناه يمكنه أيضًا قراءة الدفتر.",
+  "invacc.perm_read": "عرض الدفتر",
+  "invacc.perm_debit": "ترحيل مدين",
+  "invacc.perm_credit": "ترحيل دائن",
+  "invacc.perm_history": "السجل السابق (المسؤولون)",
+  "invacc.access_note": "صلاحية الترحيل لا تعرض الدفتر. إزالة العلامة تنهي الصلاحية فورًا وتبقى القيود السابقة.",
+  "invacc.save": "حفظ الصلاحيات",
+  "invacc.saving": "جارٍ الحفظ…",
+  "invacc.saved": "تم حفظ الصلاحيات.",
+  "invacc.save_error": "لم تُحفظ الصلاحيات.",
+  "invacc.col_direction": "نوع القيد",
   "war.wh_brand_size": "العلامة / المقاس",
   "lent.f_remarks": "ملاحظات",
   "lent.menu_driver_slip": "طباعة إيصال السائق",
@@ -108767,6 +108991,62 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "invacc.title": "حساب‌های سرمایه‌گذاری",
+  "invacc.subtitle": "تجارت و خط کشتیرانی: برای هر حساب یک دفتر",
+  "invacc.empty": "هیچ حساب سرمایه‌گذاری برای شما در دسترس نیست.",
+  "invacc.loading": "در حال بارگذاری…",
+  "invacc.retry": "تلاش دوباره",
+  "invacc.col_code": "کد حساب",
+  "invacc.col_name": "نام حساب",
+  "invacc.col_domain": "بخش",
+  "invacc.col_branch": "شعبه",
+  "invacc.col_country": "کشور",
+  "invacc.col_balance": "مانده",
+  "invacc.col_status": "وضعیت",
+  "invacc.col_date": "تاریخ",
+  "invacc.col_voucher": "شماره سند",
+  "invacc.col_description": "شرح",
+  "invacc.col_source": "ثبت شده از",
+  "invacc.col_user": "کاربر",
+  "invacc.col_debit": "بدهکار",
+  "invacc.col_credit": "بستانکار",
+  "invacc.business": "تجارت",
+  "invacc.shipping": "خط کشتیرانی",
+  "invacc.both": "تجارت + خط کشتیرانی",
+  "invacc.status_active": "فعال",
+  "invacc.status_pending": "در انتظار تأیید",
+  "invacc.status_inactive": "غیرفعال",
+  "invacc.balance_hidden": "نمایش داده نمی‌شود",
+  "invacc.tab_journal": "روزنامچه",
+  "invacc.tab_post": "ثبت بدهکار / بستانکار",
+  "invacc.tab_access": "دسترسی‌ها",
+  "invacc.today_only": "فقط ثبت‌های مجاز امروز. ثبت‌های قبلی محفوظ و در دسترس مدیران است.",
+  "invacc.from": "از",
+  "invacc.to": "تا",
+  "invacc.journal_empty": "ثبتی برای نمایش نیست.",
+  "invacc.post_branch": "شعبه ثبت‌کننده",
+  "invacc.amount": "مبلغ",
+  "invacc.reference": "شماره مرجع",
+  "invacc.post_button": "ثبت سند",
+  "invacc.posting": "در حال ثبت…",
+  "invacc.posted": "سند ثبت شد. شماره سند",
+  "invacc.post_error": "سند ثبت نشد. مجوز، تاریخ و مبلغ را بررسی کنید.",
+  "invacc.load_error": "داده‌ها بارگذاری نشد.",
+  "invacc.visibility": "چه کسی این دفتر را می‌بیند",
+  "invacc.vis_own": "فقط شعبه خودش",
+  "invacc.vis_selected": "شعبه‌های انتخاب‌شده",
+  "invacc.vis_all": "همه شعبه‌های مجاز",
+  "invacc.vis_all_note": "هر شعبه‌ای که در زیر مجوزی دارد، دفتر را هم می‌بیند.",
+  "invacc.perm_read": "مشاهده دفتر",
+  "invacc.perm_debit": "ثبت بدهکار",
+  "invacc.perm_credit": "ثبت بستانکار",
+  "invacc.perm_history": "سابقه (مدیران)",
+  "invacc.access_note": "مجوز ثبت، دفتر را نشان نمی‌دهد. با برداشتن تیک، مجوز فوراً پایان می‌یابد و ثبت‌های قبلی می‌ماند.",
+  "invacc.save": "ذخیره دسترسی‌ها",
+  "invacc.saving": "در حال ذخیره…",
+  "invacc.saved": "دسترسی‌ها ذخیره شد.",
+  "invacc.save_error": "دسترسی‌ها ذخیره نشد.",
+  "invacc.col_direction": "نوع ثبت",
   "war.wh_brand_size": "برند / اندازه",
   "lent.f_remarks": "توضیحات",
   "lent.menu_driver_slip": "چاپ رسید راننده",
@@ -139535,6 +139815,62 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "invacc.title": "د پانګونې حسابونه",
+  "invacc.subtitle": "سوداګري او د بار وړلو لاین: د هر حساب یو دفتر",
+  "invacc.empty": "تاسو ته د پانګونې هېڅ حساب نشته.",
+  "invacc.loading": "د پورته کېدو په حال کې…",
+  "invacc.retry": "بیا هڅه وکړئ",
+  "invacc.col_code": "د حساب کوډ",
+  "invacc.col_name": "د حساب نوم",
+  "invacc.col_domain": "څانګه",
+  "invacc.col_branch": "برانچ",
+  "invacc.col_country": "هېواد",
+  "invacc.col_balance": "بیلانس",
+  "invacc.col_status": "حالت",
+  "invacc.col_date": "نېټه",
+  "invacc.col_voucher": "د واوچر شمېره",
+  "invacc.col_description": "تفصیل",
+  "invacc.col_source": "له کومه ثبت شو",
+  "invacc.col_user": "کارن",
+  "invacc.col_debit": "ډیبټ",
+  "invacc.col_credit": "کریډټ",
+  "invacc.business": "سوداګري",
+  "invacc.shipping": "د بار وړلو لاین",
+  "invacc.both": "سوداګري + د بار وړلو لاین",
+  "invacc.status_active": "فعال",
+  "invacc.status_pending": "د منظورۍ په تمه",
+  "invacc.status_inactive": "غیر فعال",
+  "invacc.balance_hidden": "نه ښودل کېږي",
+  "invacc.tab_journal": "روزنامچه",
+  "invacc.tab_post": "ډیبټ / کریډټ ثبت کړئ",
+  "invacc.tab_access": "اجازې",
+  "invacc.today_only": "یوازې د نن ورځې مجاز ثبتونه. پخواني ثبتونه خوندي دي او مدیران یې لیدلی شي.",
+  "invacc.from": "له",
+  "invacc.to": "تر",
+  "invacc.journal_empty": "د ښودلو لپاره هېڅ ثبت نشته.",
+  "invacc.post_branch": "ثبتوونکې برانچ",
+  "invacc.amount": "اندازه",
+  "invacc.reference": "د حوالې شمېره",
+  "invacc.post_button": "ثبت یې کړئ",
+  "invacc.posting": "د ثبتېدو په حال کې…",
+  "invacc.posted": "ثبت شو. د واوچر شمېره",
+  "invacc.post_error": "ثبت ونه شو. خپله اجازه، نېټه او اندازه وګورئ.",
+  "invacc.load_error": "معلومات پورته نه شول.",
+  "invacc.visibility": "دا دفتر څوک لیدلی شي",
+  "invacc.vis_own": "یوازې خپله برانچ",
+  "invacc.vis_selected": "ټاکل شوې برانچونه",
+  "invacc.vis_all": "ټولې مجازې برانچونه",
+  "invacc.vis_all_note": "هره برانچ چې لاندې کومه اجازه لري، دفتر هم لیدلی شي.",
+  "invacc.perm_read": "دفتر لیدل",
+  "invacc.perm_debit": "ډیبټ ثبتول",
+  "invacc.perm_credit": "کریډټ ثبتول",
+  "invacc.perm_history": "پخوانی ریکارډ (مدیران)",
+  "invacc.access_note": "د ثبتولو اجازه دفتر نه ښيي. د نښې لرې کول اجازه سمدستي پای ته رسوي، پخواني ثبتونه پاتې کېږي.",
+  "invacc.save": "اجازې خوندي کړئ",
+  "invacc.saving": "د خوندي کېدو په حال کې…",
+  "invacc.saved": "اجازې خوندي شوې.",
+  "invacc.save_error": "اجازې خوندي نه شوې.",
+  "invacc.col_direction": "د ثبت ډول",
   "war.wh_brand_size": "برانډ / اندازه",
   "lent.f_remarks": "تبصرې",
   "lent.menu_driver_slip": "د چلوونکي رسید چاپ کړئ",

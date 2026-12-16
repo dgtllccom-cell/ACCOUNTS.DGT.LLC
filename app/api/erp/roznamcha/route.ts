@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { sqlInvestmentEntryVisible, filterInvestmentRows } from "@/lib/investment/access";
 import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { applyDailyUsdRates } from "@/lib/roznamcha/daily-usd-rate";
 import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
@@ -148,6 +149,7 @@ export async function GET(request: NextRequest) {
                 or e.country_transaction_serial_number ilike ${"%" + safeSearch + "%"}
                 or e.branch_transaction_serial_number ilike ${"%" + safeSearch + "%"}
               )` : sql`true`})
+          and ${sqlInvestmentEntryVisible(sql, session, "e.id")}
         order by e.entry_date desc
         limit ${limit}
       `;
@@ -283,7 +285,7 @@ export async function GET(request: NextRequest) {
     const fallbackDomains: string[] | null = session.isSuperAdmin || session.operationalDomains?.includes("both")
       ? null
       : (session.operationalDomains ?? ["business"]);
-    const entries = (data ?? []).filter((entry: any) => {
+    const entries = (await filterInvestmentRows(session, "entry", data as any[], (e: any) => e.id)).filter((entry: any) => {
       if (!fallbackDomains) return true;
       if (entry.operational_domain) return fallbackDomains.includes(entry.operational_domain);
       const branchDomain = entry.city_branches?.operational_domain ?? entry.country_branches?.operational_domain ?? null;

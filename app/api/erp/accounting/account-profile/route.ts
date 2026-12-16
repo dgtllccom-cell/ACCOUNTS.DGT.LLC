@@ -1,3 +1,4 @@
+import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
@@ -32,7 +33,8 @@ export async function GET(req: NextRequest) {
         select ea.id::text as id, ea.full_address, ea.account_address, cu.mobile, cu.whatsapp, cu.email, cu.company_name as customer_company
         from public.enterprise_accounts ea
         left join public.customers cu on cu.id = ea.customer_id
-        where ea.id = any(${ids}::uuid[]) and ea.deleted_at is null and (${sqlScopeCondition(sql, scope, "ea")})`;
+        where ea.id = any(${ids}::uuid[]) and ea.deleted_at is null and (${sqlScopeCondition(sql, scope, "ea")})
+          and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}`;
       const companies = await sql`
         select x.account_id::text as account_id, c.id::text as id, coalesce(c.legal_name, c.name) as name, coalesce(c.tax_number, '') as tax_number,
                c.address, coalesce(c.city_name, '') as city, coalesce(c.country_name, '') as country

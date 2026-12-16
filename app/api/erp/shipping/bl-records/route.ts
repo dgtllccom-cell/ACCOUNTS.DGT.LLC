@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { isClearingMenu } from "@/lib/permissions/clearing-menu";
 import { isShippingDomainOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest, NextResponse } from "next/server";
@@ -171,7 +172,7 @@ async function loadFilterOptions(session: Session) {
     withTimeout<any>(ledgersQuery.limit(500), "ledgers")
   ]);
 
-  const ledgerRows = ledgers.error ? [] : ledgers.data ?? [];
+  const ledgerRows = await filterInvestmentRows(session, "account", (ledgers.error ? [] : ledgers.data ?? []) as any[], (l: any) => l.enterprise_account_id);
   const accountIds = [
     ...new Set(
       ledgerRows

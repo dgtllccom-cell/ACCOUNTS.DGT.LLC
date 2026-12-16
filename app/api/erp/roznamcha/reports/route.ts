@@ -1,3 +1,4 @@
+import { sqlInvestmentEntryVisible, filterInvestmentRows } from "@/lib/investment/access";
 import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { resolveReportScope } from "@/lib/permissions/middleware";
@@ -203,6 +204,7 @@ export async function GET(request: NextRequest) {
           and (${session.isSuperAdmin
             ? sql`true`
             : sql`(e.city_branch_id = any(${cityIds}) or e.country_branch_id = any(${countryBranchIds}) or e.country_id = any(${countryIds}))`})
+          and ${sqlInvestmentEntryVisible(sql, session, "e.id")}
         ${orderFragment}
       `;
 
@@ -303,7 +305,7 @@ export async function GET(request: NextRequest) {
       if (error) throw new Error(error.message);
       // Same matched-reversal-pair rule as the direct-Postgres path (lib/roznamcha/reversal-pairs.ts).
       const pairIds = await matchedReversalPairEntryIds(createSupabaseAdminClient());
-      rows = ((data ?? []) as any[]).filter((r: any) => !pairIds.has(String(r.id)));
+      rows = (await filterInvestmentRows(session, "entry", data as any[], (r: any) => r.id)).filter((r: any) => !pairIds.has(String(r.id)));
     }
 
     const lang = await getRequestLanguage(params.get("lang"));

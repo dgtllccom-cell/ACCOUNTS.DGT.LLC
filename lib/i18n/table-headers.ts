@@ -5,6 +5,7 @@ import { HEADER_EXTRA, HEADER_EN_SHORT } from "@/lib/i18n/table-headers-extra";
 type Row = { ur: string; ar: string; fa: string; ps: string };
 
 export const HEADER_TRANSLATIONS: Record<string, Row> = {
+  "INVESTMENT ACCOUNTS": { ur: "انویسٹمنٹ اکاؤنٹس", ar: "حسابات الاستثمار", fa: "حساب‌های سرمایه‌گذاری", ps: "د پانګونې حسابونه" },
   // ── DGT Office Studio menu ──
   "DGT OFFICE STUDIO": { ur: "DGT آفس اسٹوڈیو", ar: "استوديو DGT المكتبي", fa: "استودیو اداری DGT", ps: "د DGT دفتري سټوډیو" },
   "OFFICE STUDIO HOME": { ur: "آفس اسٹوڈیو ہوم", ar: "الصفحة الرئيسية للاستوديو", fa: "صفحه اصلی استودیو", ps: "د سټوډیو کور پاڼه" },

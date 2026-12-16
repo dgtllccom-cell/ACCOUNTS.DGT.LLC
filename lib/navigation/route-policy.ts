@@ -125,6 +125,7 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/roznamcha/reports/bank": ["banks:read", "roznamcha:read", "route:/dashboard/roznamcha/reports/bank"],
   "/dashboard/roznamcha/money-exchange": ["exchange_rates:read", "route:/dashboard/roznamcha/money-exchange"],
   "/dashboard/reports/exchange-rate": ["exchange_rates:read", "roznamcha:read", "route:/dashboard/reports/exchange-rate"],
+  "/dashboard/investment-accounts": ["roznamcha:read", "route:/dashboard/investment-accounts"],
   "/dashboard/super-admin/investments": ["super_admin", "route:/dashboard/super-admin/investments"],
   "/dashboard/settings/customers": ["customers:read", "route:/dashboard/settings/customers"],
   "/dashboard/general-office/employees": ["users:read", "employees:read", "route:/dashboard/general-office/employees"],
@@ -300,7 +301,7 @@ export const FINANCIAL_ROUTE_PREFIXES: readonly string[] = [
   "/dashboard/general-office/payroll", "/dashboard/general-office/wps-sif", "/dashboard/general-office/gratuity",
   "/dashboard/general-office/payroll-tax", "/dashboard/general-office/payroll-reconciliation", "/dashboard/general-office/employees",
   "/dashboard/employees", "/dashboard/new-entry/users", "/dashboard/users", "/dashboard/super-admin", "/dashboard/super", "/dashboard/all-release-entries",
-  "/dashboard/reports/payments", "/dashboard/reports/financial-statements", "/dashboard/reports/journal", "/dashboard/reports/exchange-rate",
+  "/dashboard/investment-accounts", "/dashboard/reports/payments", "/dashboard/reports/financial-statements", "/dashboard/reports/journal", "/dashboard/reports/exchange-rate",
   "/dashboard/crm", "/dashboard/customer-inquiries", "/dashboard/permissions", "/dashboard/system-report", "/dashboard/data", "/dashboard/audit",
   "/dashboard/audit-monitoring", "/dashboard/purchase/purchase-payments", "/dashboard/sales", "/dashboard/temp-bills", "/dashboard/ai-entry"
 ];
@@ -315,7 +316,7 @@ export const AMOUNT_ROUTE_PREFIXES: readonly string[] = [
   "/dashboard/bill-cost-profit", "/dashboard/expenses", "/dashboard/settlement", "/dashboard/smart-due", "/dashboard/settings/bank",
   "/dashboard/general-office/payroll", "/dashboard/general-office/wps-sif", "/dashboard/general-office/gratuity",
   "/dashboard/general-office/payroll-tax", "/dashboard/general-office/payroll-reconciliation",
-  "/dashboard/reports/payments", "/dashboard/reports/financial-statements", "/dashboard/reports/journal", "/dashboard/reports/exchange-rate",
+  "/dashboard/investment-accounts", "/dashboard/reports/payments", "/dashboard/reports/financial-statements", "/dashboard/reports/journal", "/dashboard/reports/exchange-rate",
   "/dashboard/purchase/purchase-payments", "/dashboard/temp-bills", "/dashboard/super-admin", "/dashboard/all-release-entries", "/dashboard/crm"
 ];
 
@@ -340,7 +341,7 @@ export const BUSINESS_ONLY_ROUTE_PREFIXES: readonly string[] = [
   "/dashboard/tax-einvoicing", "/dashboard/tax",
   "/dashboard/general-office/payroll", "/dashboard/general-office/wps-sif", "/dashboard/general-office/gratuity",
   // Daily exchange rates are shared by Business and Shipping Roznamcha.
-  "/dashboard/reports/payments", "/dashboard/reports/financial-statements", "/dashboard/reports/journal"
+  "/dashboard/investment-accounts", "/dashboard/reports/payments", "/dashboard/reports/financial-statements", "/dashboard/reports/journal"
 ];
 
 export type RouteAccessInput = {
