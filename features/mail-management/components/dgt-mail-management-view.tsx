@@ -509,17 +509,15 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
               <select
                 value={formData.provider}
                 onChange={(e) => {
-                  const provider = e.target.value as 'titan' | 'custom';
-                  if (provider === 'titan') {
-                    setFormData({
-                      ...formData,
-                      provider,
-                      imapHost: 'imap.titan.email',
-                      imapPort: 993,
-                      smtpHost: 'smtp.titan.email',
-                      smtpPort: 465,
-                    });
-                  }
+                  const provider = e.target.value as 'titan' | 'gmail' | 'custom';
+                  const hosts =
+                    provider === 'titan'
+                      ? { imapHost: 'imap.titan.email', imapPort: 993, smtpHost: 'smtp.titan.email', smtpPort: 465 }
+                      : provider === 'gmail'
+                        ? { imapHost: 'imap.gmail.com', imapPort: 993, smtpHost: 'smtp.gmail.com', smtpPort: 465 }
+                        : {};
+                  // Keep the chosen provider for every option, otherwise the list snaps back to Titan.
+                  setFormData({ ...formData, ...hosts, provider });
                   setShowAdvanced(provider === 'custom');
                 }}
                 className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer"

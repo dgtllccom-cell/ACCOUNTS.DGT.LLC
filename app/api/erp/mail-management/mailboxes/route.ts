@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
     const {
       emailAddress,
       displayName,
-      provider: providerName = "titan",
+      provider: requestedProvider = "titan",
       imapHost: customImapHost,
       imapPort: customImapPort,
       imapUsername,
@@ -141,6 +141,12 @@ export async function POST(request: NextRequest) {
     if (!emailAddress) {
       return NextResponse.json({ error: "emailAddress required" }, { status: 400 });
     }
+
+    // A Gmail address can never log in to Titan: use Gmail even if the form still says Titan.
+    const providerName =
+      requestedProvider === "titan" && /@(gmail|googlemail)\.com$/i.test(String(emailAddress).trim())
+        ? "gmail"
+        : requestedProvider;
 
     // Auto-fill server settings from provider
     let imapHost = customImapHost || "imap.titan.email";
