@@ -1,3 +1,4 @@
+import { smtpRelayFor } from "@/lib/email/smtp-relay";
 import { canAccessScopedMailbox, canViewMailboxDirectory, mailboxOrganization } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { getErpSessionForApi } from "@/lib/auth/session";
@@ -517,7 +518,19 @@ async function testConnection(
   let smtpPortUsed: number | undefined;
   const smtpAttempts = Array.from(new Set([smtpPort, smtpPort === 465 ? 587 : 465]));
   const smtpErrors: string[] = [];
-  for (const port of smtpAttempts) {
+  // With a company relay configured, sending goes through it, so test that instead of the mailbox SMTP.
+  const relay = smtpRelayFor(imapUser);
+  if (relay) {
+    try {
+      await nodemailer
+        .createTransport({ host: relay.host, port: relay.port, secure: relay.secure, auth: { user: relay.user, pass: relay.pass } })
+        .verify();
+      smtpOk = true;
+    } catch (err: any) {
+      smtpErrors.push(`relay: ${err?.message || "SMTP login failed"}`);
+    }
+  }
+  for (const port of relay ? [] : smtpAttempts) {
     try {
       const transporter = nodemailer.createTransport({
         host: smtpHost,
