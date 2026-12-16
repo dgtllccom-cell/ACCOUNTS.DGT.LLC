@@ -90,7 +90,9 @@ const num = (value: unknown) => `<span class="n">${esc(value)}</span>`;
 const isNumeric = (value: string) => /^[\s\d.,:%()+\-/A-Z]*\d[\s\d.,:%()+\-/A-Z]*$/.test(value);
 /** Latin names inside Urdu or Arabic text (and the other way round) keep their own direction, so "L.L.C." does not turn over. */
 const words = (value: unknown) => `<bdi>${esc(value)}</bdi>`;
-const val = (value: unknown) => { const s = String(value ?? ""); return isNumeric(s) ? num(s) : words(s); };
+const line = (s: string) => (isNumeric(s) ? num(s) : words(s));
+/** A new line in a value stays a new line in its box. */
+const val = (value: unknown) => String(value ?? "").split("\n").map(line).join("<br>");
 const img = (cls: string, url: string | null | undefined, alt = "") => { const u = safeImageUrl(url); return u ? `<img class="${cls}" src="${esc(u)}" alt="${esc(alt)}">` : ""; };
 
 function heading(doc: PrintDocument, title: string, o: PrintOptions): string {
@@ -120,7 +122,7 @@ function table(columns: PrintColumn[], rows: Array<Record<string, string>>, foot
   if (!columns.length) return "";
   const sum = columns.reduce((s, c) => s + (c.width && c.width > 0 ? c.width : 12), 0);
   const cls = (c: PrintColumn) => (c.align === "end" ? ' class="e"' : c.align === "center" ? ' class="c"' : "");
-  const head = columns.map((c) => `<th scope="col"${cls(c)} style="width:${(((c.width && c.width > 0 ? c.width : 12) / sum) * 100).toFixed(2)}%">${esc(c.label)}</th>`).join("");
+  const head = columns.map((c) => `<th scope="col"${cls(c)} style="width:${(((c.width && c.width > 0 ? c.width : 12) / sum) * 100).toFixed(2)}%">${esc(c.label).replace(/\n/g, " / <br>")}</th>`).join("");
   const body = rows.map((r) => `<tr>${columns.map((c) => `<td${cls(c)}>${val(r[c.key])}</td>`).join("")}</tr>`).join("");
   return `<table class="bl tb"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot ? `<tfoot><tr>${columns.map((c) => `<td${cls(c)}>${val(foot[c.key])}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
 }
