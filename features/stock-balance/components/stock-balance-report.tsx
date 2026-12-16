@@ -405,12 +405,9 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const BillView = () => {
     if (!bill) return null;
     const b = bill.bill, c = bill.cards;
-    const maxBar = Math.max(1, c.purchase.qty, c.sales.qty, c.remaining.qty);
-    const bar = (v: number, cls: string, label: string) => (
-      <div className="flex flex-1 flex-col items-center justify-end gap-1"><span className="text-[13px] font-black tabular-nums" dir="ltr">{nf(v)}</span><div className={`w-full max-w-[56px] rounded-t ${cls}`} style={{ height: `${Math.max(4, (v / maxBar) * 120)}px` }} /><span className="text-[11px] font-bold text-slate-600">{label}</span></div>
-    );
-    const kv = (rows: Array<[string, React.ReactNode]>) => <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">{rows.map(([k, v]) => <React.Fragment key={k}><dt className="text-slate-500">{k}</dt><dd className="font-bold text-slate-900 dark:text-slate-100">{v || "—"}</dd></React.Fragment>)}</dl>;
-    const panel = (title: string, icon: React.ReactNode, body: React.ReactNode) => <div className="overflow-hidden rounded-xl border border-blue-200 bg-white dark:border-slate-700 dark:bg-slate-900"><div className="flex items-center gap-2 border-b border-blue-200 bg-blue-50 px-3 py-2 text-[12px] font-black uppercase tracking-wide text-blue-900 dark:bg-slate-800 dark:text-blue-200">{icon}{title}</div><div className="p-3">{body}</div></div>;
+    const qtyOf = (v: number) => <bdi className="whitespace-nowrap">{nf(v)} {c.purchase.top.unit}</bdi>;
+    const kv = (rows: Array<[string, React.ReactNode]>) => <dl className="grid grid-cols-[auto_1fr] content-start gap-x-3 gap-y-0.5 text-[13px] leading-5">{rows.map(([k, v]) => <React.Fragment key={k}><dt className="text-slate-500">{k}</dt><dd className="font-bold text-slate-900 dark:text-slate-100">{v || "—"}</dd></React.Fragment>)}</dl>;
+    const panel = (title: string, icon: React.ReactNode, body: React.ReactNode) => <div className="overflow-hidden rounded-xl border border-blue-200 bg-white dark:border-slate-700 dark:bg-slate-900"><div className="flex items-center gap-2 border-b border-blue-200 bg-blue-50 px-3 py-2 text-[12px] font-black uppercase tracking-wide text-blue-900 dark:bg-slate-800 dark:text-blue-200">{icon}{title}</div><div className="px-3 py-2">{body}</div></div>;
     const sec = (cls: string, title: string, body: React.ReactNode, extra?: React.ReactNode) => <section className="overflow-hidden rounded-xl border bg-white dark:bg-slate-900"><div className={`flex items-center justify-between gap-2 px-3 py-2 text-[14px] font-black text-white ${cls}`}><span>{title}</span>{extra}</div>{body}</section>;
     return (
       <div className="space-y-4" data-testid="sbr-bill-view">
@@ -418,14 +415,23 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
           <h2 className="text-[17px] font-black" dir="ltr">{b.billNo}</h2>
           <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${b.type === "booking" ? "bg-blue-100 text-blue-900" : "bg-emerald-100 text-emerald-900"}`}>{typeLabel(b.type)}</span>
         </div>
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_.8fr_1.5fr]">
           {panel(s.t("p_bill_info", "PURCHASE BILL INFORMATION"), <FileText className="h-4 w-4" />, kv([[s.t("bill_no", "Purchase Bill No"), <span key="bill_no" dir="ltr">{b.billNo}{b.manualBillNo ? ` / ${b.manualBillNo}` : ""}</span>], [s.t("bill_date", "Purchase Date"), <span key="bill_date" dir="ltr">{dt(b.date)}</span>], [s.t("bill_type", "Purchase Type"), typeLabel(b.type)], [s.t("bill_account", "Purchase Account"), b.purchaseAccountName], [s.t("bill_account_details", "Account Details"), b.purchaseAccountDetails], [s.t("company", "Company"), b.companyName], [s.t("col_country", "Country"), b.countryName], [s.t("col_city", "City"), b.cityName], [s.t("col_branch", "Branch"), b.branchName]]))}
           {panel(s.t("p_origin", "ORIGIN & SUMMARY"), <Boxes className="h-4 w-4" />, kv([[s.t("col_origin", "Origin Country"), b.originCountry ? `${b.originCountry}` : ""], [s.t("t_lots", "Total Lots"), String(b.totals.lots)], [s.t("t_entries", "Total Goods Entries"), String(b.totals.entries)], [s.t("t_purchase_qty", "Total Purchase Quantity"), `${nf(b.totals.purchased.qty)} ${c.purchase.top.unit}`], [s.t("t_gross", "Total Gross Weight"), `${nf(b.totals.purchased.gross)} ${U("KG")}`], [s.t("t_net", "Total Net Weight"), `${nf(b.totals.purchased.net)} ${U("KG")}`]]))}
-          {panel(s.t("p_other", "OTHER INFORMATION"), <ClipboardList className="h-4 w-4" />, kv([[s.t("currency", "Currency"), money ? b.currency : s.t("not_shown", "Not Shown")], [s.t("amount", "Amount"), money && b.amount != null ? `${b.currency} ${nf(b.amount)}` : s.t("not_shown", "Not Shown")], [s.t("exchange_rate", "Exchange Rate"), money && b.exchangeRate != null ? nf(b.exchangeRate, 4) : s.t("not_shown", "Not Shown")], [s.t("remarks", "Remarks"), b.remarks]]))}
+          {panel(s.t("p_other", "OTHER INFORMATION"), <ClipboardList className="h-4 w-4" />, (
+            <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2" data-testid="sbr-bill-totals">
+              {kv([
+                [s.t("t_purchase_qty", "Total Purchase Quantity"), qtyOf(c.purchase.qty)], [s.t("t_sales_qty", "Total Sales Quantity"), qtyOf(c.sales.qty)], [s.t("t_remaining_qty", "Remaining Quantity"), <span key="r" className="text-orange-700">{qtyOf(c.remaining.qty)}</span>],
+                [s.t("t_transferred", "Total Transferred"), qtyOf(b.totals.transferred.qty)], [s.t("t_loaded", "Total Loading"), b.type === "booking" ? qtyOf(b.entries.reduce((a, e) => a + (e.loadingRecordId ? e.purchased.qty : 0), 0)) : "—"],
+              ])}
+              {kv([
+                [s.t("total_amount", "Total Amount"), money && b.amount != null ? <bdi key="a">{nf(b.amount)} <CurrencyName code={b.currency} /></bdi> : s.t("not_shown", "Not Shown")], [s.t("paid_amount", "Paid Amount"), money && b.paid != null ? nf(b.paid) : "—"], [s.t("pending_amount", "Pending Amount"), money && b.pending != null ? nf(b.pending) : "—"],
+                [s.t("exchange_rate", "Exchange Rate"), money && b.exchangeRate != null ? nf(b.exchangeRate, 4) : s.t("not_shown", "Not Shown")], [s.t("remarks", "Remarks"), b.remarks],
+              ])}
+            </div>
+          ))}
         </div>
-        <CardsRow />
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4">
             {sec("bg-blue-700", `1. ${s.t("s_purchase_entries", "PURCHASE GOODS ENTRY DETAILS")}`, (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[800px] border-collapse" data-testid="sbr-entry-table">
@@ -448,13 +454,6 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
             {sec("bg-green-700", `2. ${s.t("s_sales", "SALES DETAILS (AGAINST THIS PURCHASE BILL)")}`, <SalesTable rows={b.sales} withBill={false} />)}
             {sec("bg-orange-600", `3. ${s.t("s_lotwise", "LOT-WISE REMAINING BALANCE (BY ENTRY)")}`, <BalanceTable rows={b.entries} withBill={false} />)}
             {b.treatments.length > 0 && sec("bg-teal-700", s.t("s_treatments", "TREATMENT HISTORY"), <TreatmentTable rows={b.treatments} withBill={false} />)}
-          </div>
-          <aside className="space-y-4">
-            {panel(s.t("p_visual", "VISUAL SUMMARY"), <BarChart3 className="h-4 w-4" />, <div className="flex h-[170px] items-end gap-3 border-b border-slate-200 px-2 pb-1">{bar(c.purchase.qty, "bg-blue-600", s.t("grp_purchased", "Purchased"))}{bar(c.sales.qty, "bg-green-600", s.t("grp_sold", "Sold"))}{bar(c.remaining.qty, "bg-orange-500", s.t("grp_remaining", "Remaining"))}</div>)}
-            {panel(s.t("p_goods_wise", "GOODS WISE SUMMARY"), <Boxes className="h-4 w-4" />, <table className="w-full border-collapse text-[12px]"><thead><tr>{[s.t("col_goods", "Goods Name"), s.t("grp_purchased", "Purchased"), s.t("grp_sold", "Sold"), s.t("grp_remaining", "Remaining")].map((h) => <th key={h} className={`${colHead} !px-1.5`}>{h}</th>)}</tr></thead><tbody>{bill.goodsWise.map((g) => <tr key={g.goodsName + U(g.unit)}><td className="px-1.5 py-1">{g.goodsName}</td><td className="px-1.5 py-1 text-end tabular-nums">{nf(g.purchased)}</td><td className="px-1.5 py-1 text-end tabular-nums">{nf(g.sold)}</td><td className="px-1.5 py-1 text-end font-black tabular-nums">{nf(g.remaining)}</td></tr>)}<tr className="bg-slate-100 font-black dark:bg-slate-800"><td className="px-1.5 py-1">{s.t("total", "Total")}</td><td className="px-1.5 py-1 text-end tabular-nums">{nf(bill.goodsWise.reduce((a, g) => a + g.purchased, 0))}</td><td className="px-1.5 py-1 text-end tabular-nums">{nf(bill.goodsWise.reduce((a, g) => a + g.sold, 0))}</td><td className="px-1.5 py-1 text-end tabular-nums">{nf(bill.goodsWise.reduce((a, g) => a + g.remaining, 0))}</td></tr></tbody></table>)}
-            {panel(s.t("p_treatment", "TREATMENT SUMMARY"), <Stethoscope className="h-4 w-4" />, kv([[s.t("treated", "Treated"), nf(c.treatment.treated)], [s.t("pending", "Pending"), nf(c.treatment.pending)], [s.t("untreated", "Untreated"), nf(c.treatment.untreated)], [s.t("col_tr_loss", "Treatment Loss / Adjustment"), nf(c.treatment.loss)]]))}
-            {panel(s.t("p_payment", "PAYMENT SUMMARY"), <Wallet className="h-4 w-4" />, kv([[s.t("total_amount", "Total Amount"), money && b.amount != null ? `${b.currency} ${nf(b.amount)}` : s.t("not_shown", "Not Shown")], [s.t("paid_amount", "Paid Amount"), money && b.paid != null ? nf(b.paid) : "—"], [s.t("pending_amount", "Pending Amount"), money && b.pending != null ? nf(b.pending) : "—"]]))}
-          </aside>
         </div>
       </div>
     );
