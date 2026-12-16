@@ -2,9 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { PRINT_DESIGNS, findDesign } from "@/lib/print-templates/designs";
+import { PAGE_COLOURS, PRINT_DESIGNS, findDesign } from "@/lib/print-templates/designs";
 import { CUSTOM_PAPER } from "@/lib/print-templates/paper";
-import { ALL_FORMS, FORM_PAPERS, MAX_ADDED_COLUMNS, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign } from "@/lib/print-templates/form-design";
+import { ALL_FORMS, FORM_PAPERS, MAX_ADDED_COLUMNS, pageColourOf, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign } from "@/lib/print-templates/form-design";
 import type { PrintOrientation } from "@/lib/print-templates/types";
 import { sameHeading, printName } from "@/lib/i18n/print-documents";
 import { useStudioWords } from "../use-studio";
@@ -17,19 +17,33 @@ const button = "inline-flex min-h-11 items-center justify-center rounded border 
 
 type Props = { form: ReturnType<typeof useFormDesign>; formKey: string; orientation: PrintOrientation; onOrientation: (o: PrintOrientation) => void; onClose: () => void; /** false: this document's pages are fixed by rule */ canDesign: boolean; /** table headings found in the document */ headings?: string[]; /** false: the document has no look of its own */ hasOriginal?: boolean; children?: ReactNode };
 
-/** The ten designs as small drawings, dark on the print preview and light on a normal screen. */
+/** The designs as small drawings, dark on the print preview and light on a normal screen. */
 export function DesignPicker({ form, hasOriginal = true, light = false }: { form: Pick<ReturnType<typeof useFormDesign>, "design" | "change">; hasOriginal?: boolean; light?: boolean }) {
   const { lang, w } = useStudioWords();
   const now = !hasOriginal && form.design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : form.design.design;
   return (
     <div role="group" aria-label={w("design")} className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
       {[...(hasOriginal ? [null] : []), ...PRINT_DESIGNS].map((d) => (
-        <button key={d?.id ?? ORIGINAL_DESIGN} type="button" aria-pressed={now === (d?.id ?? ORIGINAL_DESIGN)} onClick={() => form.change({ design: d?.id ?? ORIGINAL_DESIGN, accent: undefined })}
+        <button key={d?.id ?? ORIGINAL_DESIGN} type="button" aria-pressed={now === (d?.id ?? ORIGINAL_DESIGN)} onClick={() => form.change({ design: d?.id ?? ORIGINAL_DESIGN, accent: undefined, pageColour: undefined })}
           className={`flex flex-col items-center gap-1 rounded border p-2 text-xs hover:border-blue-400 aria-pressed:border-blue-400 aria-pressed:ring-2 aria-pressed:ring-blue-500 [&_svg]:h-[60px] [&_svg]:w-[45px] [&_svg]:bg-white ${light ? "border-border bg-card text-foreground" : "border-slate-600 bg-slate-800 text-slate-100"}`}>
           {d ? <DesignSketch design={d} /> : <svg viewBox="0 0 54 72" aria-hidden="true">{[10, 16, 28, 35, 42, 49, 56].map((y) => <rect key={y} x="9" y={y} width={y === 10 ? 20 : 36} height="1.4" fill="#9ca3af" />)}</svg>}
           {d ? printName("d", d.id, lang) : w("original")}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** The colour of the sheet itself. */
+export function PageColourPicker({ form, light = false }: { form: Pick<ReturnType<typeof useFormDesign>, "design" | "change">; light?: boolean }) {
+  const { w } = useStudioWords();
+  const now = pageColourOf(form.design) || PAGE_COLOURS[0];
+  return (
+    <div role="group" aria-label={w("page_colour")} className="flex flex-col gap-1">
+      <span className={`text-sm font-semibold ${light ? "text-foreground" : "text-slate-200"}`}>{w("page_colour")}</span>
+      <div className="flex flex-wrap gap-2">
+        {PAGE_COLOURS.map((c, i) => <button key={c} type="button" aria-label={`${w("page_colour")} ${i + 1}`} aria-pressed={now === c} onClick={() => form.change({ pageColour: c })} style={{ backgroundColor: c }} className="h-9 w-9 rounded border border-slate-400 aria-pressed:ring-2 aria-pressed:ring-blue-500 aria-pressed:ring-offset-1" />)}
+      </div>
     </div>
   );
 }
@@ -101,6 +115,7 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
             </div>
           )}
           {own && <label className={field}>{w("colour")}<input className={`${input} p-1`} type="color" value={design.accent ?? findDesign(design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : design.design).accent} onChange={(e) => change({ accent: e.target.value })} /></label>}
+          <PageColourPicker form={form} />
           <label className={field}><span>{w("text_size")}: <bdi>{design.textSize}%</bdi></span><input className="min-h-8 w-full" type="range" min={70} max={140} step={5} value={design.textSize} onChange={(e) => change({ textSize: Number(e.target.value) })} /></label>
           <label className={field}><span>{w("margin")}: <bdi>{design.marginMm}</bdi></span><input className="min-h-8 w-full" type="range" min={3} max={30} value={design.marginMm} onChange={(e) => change({ marginMm: Number(e.target.value) })} /></label>
           <ColumnChoice headings={headings} design={design} onChange={change} />

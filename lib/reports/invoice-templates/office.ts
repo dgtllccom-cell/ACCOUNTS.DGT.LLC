@@ -9,6 +9,7 @@ import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, OFFICE_DE
 import { chosenColumns, defaultOptions, renderFlowDocument } from "@/lib/print-templates/render";
 import type { PrintColumn, PrintDocument, PrintField, PrintLang } from "@/lib/print-templates/types";
 import { localLineAmount, priceBasisLabel } from "@/lib/reports/trade-documents/line-money";
+import { documentName } from "@/lib/reports/trade-documents/document-names";
 import type { TradeDocumentInput, TradeLineItem, TradeParty } from "@/lib/reports/trade-documents/types";
 import { invoiceQrSvg, isReal, money, num, prepareInvoiceData } from "./shared";
 import type { InvoiceTemplateFlags } from "./types";
@@ -16,7 +17,7 @@ import type { InvoiceTemplateFlags } from "./types";
 export const OFFICE_TEMPLATE_ID = "dgt_office" as const;
 
 /** One design for each document type, wherever it is opened from. */
-export const invoiceFormKey = (docType: string): string => `invoice|${docType}`;
+export const invoiceFormKey = (docType: string, nameId?: string | null): string => `invoice|${documentName(nameId)?.id ?? docType}`;
 
 const TAXED = ["tax_invoice", "sales_invoice", "purchase_invoice"];
 const has = (goods: TradeLineItem[], key: keyof TradeLineItem) => goods.some((g) => isReal(g[key]));
@@ -46,7 +47,8 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
   // a branch without a company profile has its country's name in the branding: that is never printed as a company
   const company = br.legalName || (isReal(br.entityName) && br.entityName !== br.countryName ? br.entityName : "") || "";
 
-  const party = (role: string, p: TradeParty | null | undefined, own = false) => {
+  const party = (role: string, p: TradeParty | null | undefined, ours = false) => {
+    const own = ours && !p?.other;
     const name = p?.name || (own && !isPurchaseBill ? company : p?.accountName) || "";
     const lines = [
       name || "—",
@@ -154,7 +156,7 @@ export function renderOfficeInvoice(input: TradeDocumentInput, flags: InvoiceTem
     doc.columns = chosenColumns((doc.columns ?? []).map((c) => ({ ...c, key: design.hideColumns?.some((h) => sameHeading(h, c.label.replace("\n", " / "))) ? `off:${c.key}` : c.key })), { hideColumns: (doc.columns ?? []).map((c) => `off:${c.key}`), addColumns: design.addColumns });
   }
   return renderFlowDocument(doc, {
-    ...defaultOptions(doc.kind, lang), textSize: 86, design: design.design, accent: design.accent ?? "", paper: design.paper, orientation,
+    ...defaultOptions(doc.kind, lang), textSize: 86, design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation,
     customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design),
     showLogo: flags.showLogo, showSignatures: flags.showSignature, showHeader: flags.showHeaderFooter, showQr: flags.showQr,
   }, frameCss(design));
