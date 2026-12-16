@@ -1,3 +1,5 @@
+import { TransferPaymentBoard } from "@/components/transfer-board/transfer-payment-board";
+import { BoardSwitchLink } from "@/components/transfer-board/board-switch-link";
 import { Suspense } from "react";
 import { getCurrentErpSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
@@ -10,10 +12,16 @@ export const metadata = { title: "Purchase — Local Purchase Payment Transfer" 
 
 export const dynamic = "force-dynamic";
 
-export default async function LocalPurchaseTransferPaymentPage() {
+export default async function LocalPurchaseTransferPaymentPage({ searchParams }: { searchParams: Promise<{ view?: string; billId?: string; highlight?: string }> }) {
   const session = await getCurrentErpSession();
   if (!session) {
     redirect("/auth/login");
+  }
+  const { view, billId, highlight } = await searchParams;
+  const path = "/dashboard/purchase/local-purchase-transfer-payment";
+  // The board is the page's design; a bill opened from the register (billId) and ?view=classic keep the classic page.
+  if (view !== "classic" && !billId && !highlight) {
+    return <div className="w-full px-3 py-4 sm:px-6"><TransferPaymentBoard kind="local_purchase" classicHref={`${path}?view=classic`} /></div>;
   }
 
   const matchesBranchScope = (b: any) => {
@@ -152,6 +160,7 @@ export default async function LocalPurchaseTransferPaymentPage() {
 
   return (
     <Suspense fallback={<div className="p-6 text-center text-sm text-slate-500">Loading Local Purchase Payment Transfer...</div>}>
+      <BoardSwitchLink href={path} />
       <LocalPurchaseTransferPaymentView
         session={session}
         goodsList={goodsList}
