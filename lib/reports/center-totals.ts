@@ -44,6 +44,9 @@ export type CenterRow = {
   /** where View reads the full record from */
   source: { table: string; id: string };
   /** the record whose saved translation names the party (when that name is a translatable field) */
+  /** when the record was saved (ISO), and its serials; only on the rows sent to a screen or a print */
+  createdAt?: string;
+  serials?: { global: string; country: string; branch: string; entry: string };
   partyRef?: { table: "companies" | "sales_orders" | "local_purchases"; id: string };
 };
 
