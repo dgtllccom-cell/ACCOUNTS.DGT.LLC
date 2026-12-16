@@ -117,7 +117,6 @@ export function SalesBookingGlobalRegisterView({
   // Popups & Modals
   const [activeAccountPopupId, setActiveAccountPopupId] = useState<string | null>(null);
   const [invoiceRow, setInvoiceRow] = useState<any | null>(null);
-  const [invoiceTpl, setInvoiceTpl] = useState(false);
 
   const [review, setReview] = useState<{ id: string; allowPost: boolean; local: boolean; requestKey: string } | null>(null);
   const [reviewOrder, setReviewOrder] = useState<any>(null);
@@ -1417,7 +1416,7 @@ export function SalesBookingGlobalRegisterView({
                                 <FileText className="h-3.5 w-3.5 text-blue-600" />
                                 <span>{tr("View Invoice")}</span>
                               </button>
-                              <button type="button" onClick={() => { close(); setInvoiceTpl(true); setInvoiceRow(r); }} className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer">
+                              <button type="button" onClick={() => { close(); setInvoiceRow(r); }} className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer">
                                 <FileText className="h-3.5 w-3.5 text-emerald-600" />
                                 <span>{t(lang as any, "invtpl.menu_item" as any, "Invoice Template")}</span>
                               </button>
@@ -1523,8 +1522,7 @@ export function SalesBookingGlobalRegisterView({
       {invoiceRow && (
         <InvoiceDocumentView
           isOpen={Boolean(invoiceRow)}
-          onClose={() => { setInvoiceRow(null); setInvoiceTpl(false); }}
-          studio={invoiceTpl}
+          onClose={() => { setInvoiceRow(null); }}
           title={`${tr("Sales Booking Invoice")} — ${invoiceRow.salesBookingOrderNumber || invoiceRow.sales_order_no || ""}`}
           source="sales_order"
           record={selectedInvoiceRecord}

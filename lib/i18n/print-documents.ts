@@ -26,13 +26,34 @@ export const printWord = (key: PrintWordKey, lang: PrintLang): string => t(lang,
 /** Ids are written with hyphens in code and underscores in the dictionary. */
 export const printName = (group: "t" | "c" | "d" | "s", id: string, lang: PrintLang): string => t(lang, `printdoc.${group}_${id.replace(/-/g, "_")}`);
 
-/** The English wording of a title taken from the dictionary, so one form is recognised in all five languages. */
-export function englishTitle(title: string): string {
-  if (!title || /^[\x20-\x7e]*$/.test(title)) return title;
-  const { en, ...others } = getUiDictionaries();
-  for (const words of Object.values(others)) {
-    const found = Object.entries(words).find(([, word]) => word === title);
-    if (found) return en[found[0] as keyof typeof en];
+let englishOf: Map<string, string[]> | null = null;
+
+/** Every English wording a translated word can stand for, the first one found first. */
+function englishWordings(word: string): string[] {
+  if (!word || /^[\x20-\x7e]*$/.test(word)) return [word];
+  if (!englishOf) {
+    const found = new Map<string, string[]>();
+    const add = (other: string, english: string) => { const list = found.get(other); if (!list) found.set(other, [english]); else if (!list.includes(english)) list.push(english); };
+    const { en, ...others } = getUiDictionaries();
+    for (const words of Object.values(others)) for (const [key, other] of Object.entries(words)) add(other, en[key as keyof typeof en]);
+    for (const [english, row] of Object.entries(HEADER_TRANSLATIONS)) for (const other of Object.values(row)) add(other, english);
+    englishOf = found;
   }
-  return Object.entries(HEADER_TRANSLATIONS).find(([, row]) => Object.values(row).includes(title))?.[0] ?? title;
+  return englishOf.get(word) ?? [word];
+}
+
+/** The English wording of a title, so one form is recognised in all five languages. */
+export const englishTitle = (title: string): string => englishWordings(title)[0];
+
+/** A heading can end in a currency code or a per cent sign ("Balance USD"). */
+function headingWordings(heading: string): string[] {
+  const parts = /^(.*\S)\s+([A-Z]{3}|%)$/.exec(heading);
+  return (parts ? englishWordings(parts[1]).map((w) => `${w} ${parts[2]}`) : englishWordings(heading)).map((w) => w.toLowerCase());
+}
+
+/** Whether two table headings mean the same column, each in any of the five languages. */
+export function sameHeading(a: string, b: string): boolean {
+  if (a === b) return true;
+  const other = headingWordings(b);
+  return headingWordings(a).some((w) => other.includes(w));
 }

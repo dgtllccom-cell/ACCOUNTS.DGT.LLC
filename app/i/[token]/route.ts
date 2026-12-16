@@ -41,7 +41,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const snapshot = typeof row.snapshot === "string" ? JSON.parse(row.snapshot) : row.snapshot;
   const storedFlags = typeof row.flags === "string" ? JSON.parse(row.flags) : row.flags;
-  const flags = { ...DEFAULT_TEMPLATE_FLAGS, ...(storedFlags || {}) };
+  const flags = { ...DEFAULT_TEMPLATE_FLAGS, ...(storedFlags || {}), finalColumns: true };
   const proto = request.headers.get("x-forwarded-proto") || "https";
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || request.nextUrl.host;
   const input = { ...snapshot, publicUrl: `${proto}://${host}/i/${token}` };

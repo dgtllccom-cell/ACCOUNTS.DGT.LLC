@@ -7,6 +7,7 @@
 import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { buildUaeTaxInvoiceHtml } from "@/lib/reports/trade-documents/uae-tax-invoice";
 import { getInvoiceTemplate } from "./registry";
+import { OFFICE_TEMPLATE_ID, renderOfficeInvoice } from "./office";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "./types";
 import { normalizeTemplateColor, templateColors } from "@/lib/ui/template-colors";
 
@@ -39,6 +40,7 @@ export function renderInvoiceHtml(
   flags: InvoiceTemplateFlags = DEFAULT_TEMPLATE_FLAGS,
   colorId?: string | null,
 ): string {
+  if (templateId === OFFICE_TEMPLATE_ID) return renderOfficeInvoice(input, flags);
   const tpl = getInvoiceTemplate(templateId);
   // The Damaan layout is the one design for every purchase and sales invoice (local sales included). The older
   // UAE tax builder is used only when another template is chosen explicitly.
