@@ -1,4 +1,5 @@
-import { PurchaseTransferErpReportView } from "@/features/purchases/components/purchase-transfer-erp-report-view-v2";
+import { Suspense } from "react";
+import { PurchaseTransferPage } from "@/features/purchases/components/purchase-transfer-page";
 
 export const metadata = { title: "Purchase — Purchase Transfer Verification" };
 
@@ -6,5 +7,5 @@ export const metadata = { title: "Purchase — Purchase Transfer Verification" }
 export const dynamic = "force-dynamic";
 
 export default function PurchaseTransferVerificationPage() {
-  return <PurchaseTransferErpReportView />;
+  return <Suspense fallback={null}><PurchaseTransferPage /></Suspense>;
 }

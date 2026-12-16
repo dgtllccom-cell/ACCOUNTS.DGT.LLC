@@ -438,6 +438,7 @@ export function CompletedPurchaseBillsView({ sessionInfo }: { sessionInfo?: { us
           isOpen={isDetailModalOpen}
           onClose={() => setIsDetailModalOpen(false)}
           order={selectedBill}
+          purchaseBooking
           lang={lang}
         />
       )}

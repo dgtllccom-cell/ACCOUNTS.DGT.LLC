@@ -228,7 +228,7 @@ function bookingExtras(formData: unknown, lineCount: number) {
     const net = num(g.netWeight) || num(g.qtyKgs) || (num(g.oneQtyKgs) > 0 ? qty * num(g.oneQtyKgs) : 0);
     const gross = num(g.grossWeight);
     const price = num(g.coursePrice ?? g.rate ?? g.priceRateC1 ?? g.unitPrice);
-    const amount = num(g.finalAmount ?? g.totalAmount ?? g.amount);
+    const amount = num(g.totalAmount ?? g.amount) || num(g.finalAmount); // in the purchase currency, like the unit price and the bill total
     const lotName =
       str(g.allotName ?? g.lotName ?? g.lot_name ?? g.lotNo ?? g.lot_no ?? g.stockLotNo ?? g.lotNumber) ||
       str(form.allotName ?? form.lotName ?? form.lot_name ?? form.lotNo ?? form.lotNumber);

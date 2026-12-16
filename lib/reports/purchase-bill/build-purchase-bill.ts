@@ -125,7 +125,7 @@ export function renderPurchaseBill(i: PurchaseBillInput): string {
   const chosen = cleanFormDesign(i.design) ?? DEFAULT_FORM_DESIGN;
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
   return renderFlowDocument(purchaseBillDocument(i), {
-    ...defaultOptions("commercial-invoice", i.lang), textSize: 86, design: design.design, accent: design.accent ?? "", paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
+    ...defaultOptions("commercial-invoice", i.lang), textSize: 86, design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
     customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false,
   }, frameCss(design));
 }
