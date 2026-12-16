@@ -14,8 +14,7 @@ export default async function BranchReportsPage() {
   const lang = session.preferredLanguage ?? "en";
   return (
     <div className="w-full px-3 py-4 sm:px-6 lg:px-8">
-      <ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="branch" />
-      <ReportsCenterPage lang={lang} initialDomain={defaultDomain(session)} titleKey="title_branch" titleFallback="Branch Reports" />
+      <ReportsCenterPage nav={<ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="branch" />} lang={lang} initialDomain={defaultDomain(session)} titleKey="title_branch" titleFallback="Branch Reports" />
     </div>
   );
 }

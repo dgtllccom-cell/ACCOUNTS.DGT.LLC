@@ -16,7 +16,7 @@ export default async function SuperAdminDeletedRecordsPage() {
   if (!session.isSuperAdmin) redirect("/dashboard");
   return (
     <div className="w-full">
-      <div className="px-3 pt-3 sm:px-6"><ReportsCenterNav lang={session.preferredLanguage ?? "en"} items={accessibleCategories(session)} activeKey="deleted" /></div>
+      <div className="px-3 pt-3 sm:px-6"><div className="max-w-sm"><ReportsCenterNav lang={session.preferredLanguage ?? "en"} items={accessibleCategories(session)} activeKey="deleted" /></div></div>
       <AllDeletedRecordsView />
     </div>
   );
