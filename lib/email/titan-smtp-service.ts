@@ -162,7 +162,11 @@ export async function getBranchEmailLogs(options: {
 
   // Scope Filtering based on User Role & Privileges
   if (!options.session.isSuperAdmin) {
-    const branches = options.session.cityBranchIds?.length ? options.session.cityBranchIds : (options.session.branchIds ?? []);
+    const branches = options.session.cityBranchIds?.length
+      ? options.session.cityBranchIds
+      : options.session.countryBranchIds?.length
+        ? options.session.countryBranchIds
+        : (options.session.branchIds ?? []);
     if (branches.length > 0) {
       query = query.in("branch_id", branches);
     } else if (options.session.countryIds && options.session.countryIds.length > 0) {

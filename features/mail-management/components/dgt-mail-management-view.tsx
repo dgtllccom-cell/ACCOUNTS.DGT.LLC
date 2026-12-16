@@ -129,7 +129,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
     setEditingId(mailbox.id);
     setFormErrors({});
     const hosts = [mailbox.imap_host, mailbox.smtp_host].filter(Boolean).join(" ");
-    const provider = /gmail|google/i.test(hosts) ? 'gmail' : hosts && !/titan\.email/i.test(hosts) ? 'custom' : 'titan';
+    const provider = /gmail|google/i.test(hosts) || /@(gmail|googlemail)\.com$/i.test(mailbox.email_address) ? 'gmail' : hosts && !/titan\.email/i.test(hosts) ? 'custom' : 'titan';
     setShowAdvanced(provider === 'custom');
     setFormData({
       emailAddress: mailbox.email_address,
@@ -308,7 +308,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 active:scale-95 transition-all cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" />
+            {showForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{showForm ? 'Cancel' : 'Add Mailbox'}</span>
           </button>
         ) : undefined}
@@ -344,11 +344,11 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
       {/* 8. PASSWORD ENTRY & EDIT FORM (RED HIGHLIGHTED) */}
       {/* ================================================== */}
       {showForm && (
-        <div className="rounded-2xl border-2 border-red-500/80 bg-red-50/40 dark:bg-red-950/20 p-6 shadow-lg shadow-red-500/5 space-y-6">
-          <div className="flex items-center justify-between pb-3 border-b border-red-200 dark:border-red-900/50">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-sm space-y-5">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-2.5">
-              <span className="h-3 w-3 rounded-full bg-red-600 animate-ping" />
-              <h2 className="text-base font-black text-red-900 dark:text-red-200 tracking-tight">
+              <Mail className="h-5 w-5 text-blue-600" />
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 {editingId ? 'Edit Mailbox & Credentials' : 'Create New Mailbox & Credentials'}
               </h2>
             </div>
@@ -361,66 +361,8 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
           </div>
 
           <form onSubmit={handleSaveMailbox} className="space-y-5">
-            {/* Scope Selection */}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4 space-y-3">
-              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                📍 Scope Assignment
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">Country</label>
-                  <select
-                    value={formData.countryId}
-                    onChange={(e) => setFormData({ ...formData, countryId: e.target.value, branchId: '', cityBranchId: '' })}
-                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer"
-                  >
-                    <option value="">Select Country...</option>
-                    {scopeOptions.countries.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">Branch</label>
-                  <select
-                    disabled={!formData.countryId}
-                    value={formData.branchId}
-                    onChange={(e) => setFormData({ ...formData, branchId: e.target.value, cityBranchId: '' })}
-                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer disabled:opacity-50"
-                  >
-                    <option value="">Select Branch...</option>
-                    {scopeOptions.countryBranches
-                      .filter(b => !formData.countryId || b.country_id === formData.countryId)
-                      .map(b => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
-                      ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">City Branch</label>
-                  <select
-                    disabled={!formData.countryId}
-                    value={formData.cityBranchId}
-                    onChange={(e) => setFormData({ ...formData, cityBranchId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer disabled:opacity-50"
-                  >
-                    <option value="">Select City Branch...</option>
-                    {scopeOptions.cityBranches
-                      .filter(cb =>
-                        formData.branchId
-                          ? cb.country_branch_id === formData.branchId
-                          : !formData.countryId || cb.country_id === formData.countryId
-                      )
-                      .map(cb => (
-                        <option key={cb.id} value={cb.id}>{cb.name}</option>
-                      ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
             {/* Email & Password - Simple & Bold */}
-            <div className="rounded-2xl border-2 border-blue-500 bg-blue-50/60 dark:bg-blue-950/20 p-6 space-y-4">
+            <div className="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/50 dark:bg-blue-950/20 p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Mail className="w-5 h-5 text-blue-600" />
@@ -452,7 +394,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
                       }
                     }}
                     placeholder="user@dgt.llc"
-                    className={`w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-slate-900 border text-xs font-mono disabled:opacity-60 outline-none focus:ring-2 ${
+                    className={`w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-slate-900 border text-base sm:text-sm font-mono disabled:opacity-60 outline-none focus:ring-2 ${
                       formErrors.emailAddress
                         ? 'border-red-400 focus:ring-red-600'
                         : 'border-blue-300 dark:border-blue-700 focus:ring-blue-600'
@@ -465,7 +407,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
 
                 <div>
                   <label className="block text-xs font-bold text-blue-950 dark:text-blue-100 mb-1.5">
-                    Password <span className="text-red-600">*</span>
+                    Password {!editingId && <span className="text-red-600">*</span>}
                   </label>
                   <div className="relative">
                     <input
@@ -480,7 +422,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
                         }
                       }}
                       placeholder={editingId ? s.t("mail_management.keep_password", "Leave empty to keep the current password") : s.t("auth.password", "Password")}
-                      className={`w-full pl-3.5 pr-10 py-2.5 rounded-lg bg-white dark:bg-slate-900 border text-xs font-mono outline-none focus:ring-2 ${
+                      className={`w-full pl-3.5 pr-10 py-2.5 rounded-lg bg-white dark:bg-slate-900 border text-base sm:text-sm font-mono outline-none focus:ring-2 ${
                         formErrors.imapPassword
                           ? 'border-red-400 focus:ring-red-600'
                           : 'border-blue-300 dark:border-blue-700 focus:ring-blue-600'
@@ -584,6 +526,64 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
               </div>
             )}
 
+            {/* Scope Selection */}
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4 space-y-3">
+              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                📍 Scope Assignment
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">Country</label>
+                  <select
+                    value={formData.countryId}
+                    onChange={(e) => setFormData({ ...formData, countryId: e.target.value, branchId: '', cityBranchId: '' })}
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer"
+                  >
+                    <option value="">Select Country...</option>
+                    {scopeOptions.countries.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">Branch</label>
+                  <select
+                    disabled={!formData.countryId}
+                    value={formData.branchId}
+                    onChange={(e) => setFormData({ ...formData, branchId: e.target.value, cityBranchId: '' })}
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer disabled:opacity-50"
+                  >
+                    <option value="">Select Branch...</option>
+                    {scopeOptions.countryBranches
+                      .filter(b => !formData.countryId || b.country_id === formData.countryId)
+                      .map(b => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">City Branch</label>
+                  <select
+                    disabled={!formData.countryId}
+                    value={formData.cityBranchId}
+                    onChange={(e) => setFormData({ ...formData, cityBranchId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 cursor-pointer disabled:opacity-50"
+                  >
+                    <option value="">Select City Branch...</option>
+                    {scopeOptions.cityBranches
+                      .filter(cb =>
+                        formData.branchId
+                          ? cb.country_branch_id === formData.branchId
+                          : !formData.countryId || cb.country_id === formData.countryId
+                      )
+                      .map(cb => (
+                        <option key={cb.id} value={cb.id}>{cb.name}</option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
             {/* Storage Quota & Plan */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -617,11 +617,11 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
             </div>
 
             {/* Submit & Cancel Buttons */}
-            <div className="flex items-center gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="submit"
                 disabled={testingConnection || !formData.emailAddress || (!formData.imapPassword && !editingId)}
-                className={`px-5 py-2.5 text-white rounded-lg text-xs font-bold shadow-md active:scale-95 transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-5 py-3 sm:py-2.5 text-white rounded-lg text-sm sm:text-xs font-bold shadow-sm active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer ${
                   testingConnection || !formData.emailAddress || (!formData.imapPassword && !editingId)
                     ? 'bg-slate-400 dark:bg-slate-600 opacity-50 cursor-not-allowed'
                     : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
@@ -631,7 +631,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
                 <span>
                   {testingConnection
                     ? 'Testing Connection...'
-                    : '✓ Update & Test Connection'}
+                    : 'Update & Test Connection'}
                 </span>
               </button>
 

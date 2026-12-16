@@ -1,3 +1,4 @@
+import { smtpRelayFor } from "@/lib/email/smtp-relay";
 import { canAccessScopedMailbox } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -49,7 +50,7 @@ export async function POST(
     const account = await resolveMailboxAccount(accountId);
 
     if (!account) {
-      const reason = await mailboxUnavailableReason(accountId);
+      const reason = await mailboxUnavailableReason(accountId, session);
       return reason === "no_password"
         ? NextResponse.json({ error: MAILBOX_NO_PASSWORD_MESSAGE, code: "no_password" }, { status: 400 })
         : NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
@@ -58,7 +59,7 @@ export async function POST(
     const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      return NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
     if (!account.smtpPass) {
@@ -68,23 +69,26 @@ export async function POST(
       );
     }
 
-    // SMTP transporter — Titan uses port 587 STARTTLS (secure: false)
-    const transporter = nodemailer.createTransport({
-      host: account.smtpHost,
-      port: account.smtpPort,
-      secure: account.smtpSecure,   // false for 587 STARTTLS, true for 465 SSL
-      auth: { user: account.smtpUser, pass: account.smtpPass },
-      tls: {
-        rejectUnauthorized: false    // tolerate self-signed on some providers
-      }
-    });
+    // Outgoing server: the company relay when configured, otherwise the mailbox's own SMTP server.
+    const relay = smtpRelayFor(account.emailAddress);
+    const transporter = nodemailer.createTransport(
+      relay
+        ? { host: relay.host, port: relay.port, secure: relay.secure, auth: { user: relay.user, pass: relay.pass } }
+        : {
+            host: account.smtpHost,
+            port: account.smtpPort,
+            secure: account.smtpSecure, // false for 587 STARTTLS, true for 465 SSL
+            auth: { user: account.smtpUser, pass: account.smtpPass },
+            tls: { rejectUnauthorized: false } // tolerate self-signed on some providers
+          }
+    );
 
     const domain = account.emailAddress.split("@")[1] || "dgt.llc";
     const messageId = `<${Date.now()}.${Math.random().toString(36).slice(2)}@${domain}>`;
     const emailBody = validation.data.body || validation.data.text || "";
 
     const mailOptions: nodemailer.SendMailOptions = {
-      from: `${account.displayName} <${account.emailAddress}>`,
+      from: { name: account.displayName, address: account.emailAddress },
       to: validation.data.to,
       cc: validation.data.cc || undefined,
       bcc: validation.data.bcc || undefined,
