@@ -45,8 +45,10 @@ function englishWordings(word: string): string[] {
 /** The English wording of a title, so one form is recognised in all five languages. */
 export const englishTitle = (title: string): string => englishWordings(title)[0];
 
-/** A heading can end in a currency code or a per cent sign ("Balance USD"). */
+/** A heading can end in a currency code or a per cent sign ("Balance USD"), or name two things in one box ("Gross / Net"). */
 function headingWordings(heading: string): string[] {
+  const pair = heading.split(" / ");
+  if (pair.length === 2 && pair.every((w) => englishWordings(w)[0] !== w)) return englishWordings(pair[0]).flatMap((x) => englishWordings(pair[1]).map((y) => `${x} / ${y}`.toLowerCase()));
   const parts = /^(.*\S)\s+([A-Z]{3}|%)$/.exec(heading);
   return (parts ? englishWordings(parts[1]).map((w) => `${w} ${parts[2]}`) : englishWordings(heading)).map((w) => w.toLowerCase());
 }
