@@ -34,6 +34,12 @@ export type PaginateOptions = {
   footerMm?: number;
   /** smallest fit-to-width scale (default 0.4) */
   minScale?: number;
+  /** a sheet other than A4 */
+  sheet?: SheetSizeMm | null;
+  /** wanted text size, 1 = as the report has it; a table too wide for the sheet still shrinks to fit */
+  textScale?: number;
+  /** a document made for one fixed sheet is laid out on others: its page-high boxes may shrink to their content */
+  releaseHeights?: boolean;
   /** element whose children are paginated (default: `#__frag`, else `<body>`) */
   root?: HTMLElement | null;
   /** layout height of an element in CSS px (default `offsetHeight`) — injectable for tests */
@@ -57,12 +63,16 @@ export type PaginateResult = {
 export const MM_TO_PX = 96 / 25.4;
 export const PAGE_GAP_PX = 24;
 
-export function paperSizeMm(orientation: PaperOrientation) {
+export type SheetSizeMm = { w: number; h: number };
+
+/** `sheet` = a size other than A4, already turned the way it is printed. */
+export function paperSizeMm(orientation: PaperOrientation, sheet?: SheetSizeMm | null): SheetSizeMm {
+  if (sheet) return sheet;
   return orientation === "landscape" ? { w: 297, h: 210 } : { w: 210, h: 297 };
 }
 
-export function paperSizePx(orientation: PaperOrientation) {
-  const mm = paperSizeMm(orientation);
+export function paperSizePx(orientation: PaperOrientation, sheet?: SheetSizeMm | null) {
+  const mm = paperSizeMm(orientation, sheet);
   return { w: mm.w * MM_TO_PX, h: mm.h * MM_TO_PX };
 }
 
@@ -108,21 +118,38 @@ function headerRowsOf(table: HTMLTableElement): HTMLTableRowElement[] {
   return out;
 }
 
+/** Width the content really needs: also what sticks out of an inner box, on either side (scrollWidth misses the start side). */
+function contentReach(el: HTMLElement): number {
+  const box = el.getBoundingClientRect();
+  let reach = el.scrollWidth;
+  el.querySelectorAll<HTMLElement>("*").forEach((child) => {
+    const r = child.getBoundingClientRect();
+    if (r.width) reach = Math.max(reach, r.right - box.left, box.right - r.left);
+  });
+  return Math.ceil(reach);
+}
+
 export function paginateDocument(doc: Document, opts: PaginateOptions): PaginateResult {
   const root = opts.root ?? doc.getElementById("__frag") ?? doc.body;
   const marginMm = opts.marginMm ?? 7;
   const footerMm = opts.footerMm ?? 6;
   const minScale = opts.minScale ?? 0.4;
   const measureHeight = opts.measureHeight ?? ((el: HTMLElement) => el.offsetHeight);
-  const measureWidth = opts.measureWidth ?? ((el: HTMLElement) => el.scrollWidth);
+  const measureWidth = opts.measureWidth ?? (opts.releaseHeights ? contentReach : (el: HTMLElement) => el.scrollWidth);
   const stacksVertically = opts.stacksVertically ?? defaultStacksVertically;
-  const mm = paperSizeMm(opts.orientation);
-  const px = paperSizePx(opts.orientation);
+  const mm = paperSizeMm(opts.orientation, opts.sheet);
+  const px = paperSizePx(opts.orientation, opts.sheet);
+  const textScale = opts.textScale && opts.textScale > 0 ? opts.textScale : 1;
   const contentWidthPx = (mm.w - marginMm * 2) * MM_TO_PX;
   const contentHeightPx = (mm.h - marginMm * 2 - footerMm) * MM_TO_PX;
 
   // Source content: detach the root's children; the root keeps its id/classes so the report's
   // own stylesheet (`#__frag table …`) still applies to the sheets built inside it.
+  if (opts.releaseHeights) {
+    // a document made of several pages keeps starting each of them on a new sheet
+    const pageLike = ".page, .sheet, .a4-page, .print-page";
+    root.querySelectorAll(pageLike).forEach((el) => { if (el.previousElementSibling?.matches(pageLike)) el.setAttribute("data-erp-new-page", "true"); });
+  }
   const sourceNodes = Array.from(root.childNodes).filter((n) => !isWhitespaceText(n) && n.nodeName !== "SCRIPT");
   root.innerHTML = "";
   root.setAttribute(PAGINATED_ATTR, "true");
@@ -135,11 +162,12 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
   // ── 1) Fit to width ─────────────────────────────────────────────────────────────
   const probe = doc.createElement("div");
   probe.className = "erp-page-body erp-page-probe";
-  probe.style.width = `${contentWidthPx}px`;
+  const wantedWidthPx = contentWidthPx / textScale;
+  probe.style.width = `${wantedWidthPx}px`;
   pagesEl.appendChild(probe);
   sourceNodes.forEach((n) => probe.appendChild(n.cloneNode(true)));
-  const naturalWidth = Math.max(contentWidthPx, measureWidth(probe));
-  let scale = Math.min(1, contentWidthPx / naturalWidth);
+  const naturalWidth = Math.max(wantedWidthPx, measureWidth(probe));
+  let scale = Math.min(textScale, contentWidthPx / naturalWidth);
   scale = Math.max(minScale, Math.round(scale * 1000) / 1000);
   const bodyWidthPx = contentWidthPx / scale;
   const budget = contentHeightPx / scale;
@@ -164,6 +192,11 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
   const container = (): HTMLElement => (chain.length ? chain[chain.length - 1].clone : body);
   const overflows = () => measureHeight(body) > budget + 0.5;
 
+  const emptyCopy = (el: HTMLElement) => {
+    const copy = el.cloneNode(false) as HTMLElement;
+    if (opts.releaseHeights) ["height", "min-height", "max-height"].forEach((p) => copy.style.setProperty(p, p === "height" ? "auto" : p === "min-height" ? "0" : "none", "important"));
+    return copy;
+  };
   const pruneEmptyShells = () => {
     for (let i = chain.length - 1; i >= 0; i -= 1) {
       const c = chain[i].clone;
@@ -181,7 +214,7 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
     const b = doc.createElement("div");
     b.className = "erp-page-body";
     b.style.width = `${bodyWidthPx}px`;
-    if (scale < 1) b.style.transform = `scale(${scale})`;
+    if (scale !== 1) b.style.transform = `scale(${scale})`;
     inner.appendChild(b);
     const footer = doc.createElement("div");
     footer.className = "erp-page-footer";
@@ -194,7 +227,7 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
     // re-open the ancestor chain on the new sheet
     let parent: HTMLElement = body;
     for (const entry of chain) {
-      const shell = entry.src.cloneNode(false) as HTMLElement;
+      const shell = emptyCopy(entry.src);
       shell.removeAttribute("id");
       parent.appendChild(shell);
       entry.clone = shell;
@@ -309,6 +342,7 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
       return;
     }
     const el = node as HTMLElement;
+    if (el.hasAttribute("data-erp-new-page") && placedOnPage > 0) newPage();
     if (el.tagName === "TABLE") {
       placeTable(el as HTMLTableElement);
       return;
@@ -332,7 +366,7 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
       appendAtomic(el);
       return;
     }
-    const shell = el.cloneNode(false) as HTMLElement;
+    const shell = emptyCopy(el);
     container().appendChild(shell);
     chain.push({ src: el, clone: shell });
     kids.forEach((k) => place(k));
@@ -364,13 +398,13 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
  * Stylesheet for the paginated sheets (screen preview = print = PDF). `scope` is the selector of
  * the pagination root (e.g. `#__frag`) so these rules beat the report's own `#__frag *` resets.
  */
-export function paginatedSheetCss(orientation: PaperOrientation, opts: { rtl: boolean; scope?: string; marginMm?: number; footerMm?: number }) {
-  const mm = paperSizeMm(orientation);
+export function paginatedSheetCss(orientation: PaperOrientation, opts: { rtl: boolean; scope?: string; marginMm?: number; footerMm?: number; sheet?: SheetSizeMm | null }) {
+  const mm = paperSizeMm(orientation, opts.sheet);
   const margin = opts.marginMm ?? 7;
   const footer = opts.footerMm ?? 6;
   const s = opts.scope || "body";
   return `
-  @page { size: A4 ${orientation}; margin: 0; }
+  @page { size: ${opts.sheet ? `${opts.sheet.w}mm ${opts.sheet.h}mm` : `A4 ${orientation}`}; margin: 0; }
   html[${PAGINATED_ATTR}], html[${PAGINATED_ATTR}] body { margin:0 !important; padding:0 !important; }
   ${s}[${PAGINATED_ATTR}] { padding:0 !important; margin:0 !important; width:auto !important; max-width:none !important; }
   ${s} .erp-pages { display:flex !important; flex-direction:column !important; align-items:center !important; gap:${PAGE_GAP_PX}px !important; padding:0 !important; margin:0 !important; background:transparent !important; }
@@ -447,15 +481,16 @@ export async function downloadPaginatedSheetsPdf(
   doc: Document,
   orientation: PaperOrientation,
   filename: string,
-  options: { fixedA4Pages?: boolean } = {},
+  options: { fixedA4Pages?: boolean; sheet?: SheetSizeMm | null } = {},
 ): Promise<void> {
   const pages = options.fixedA4Pages
     ? fixedA4PageElements(doc)
     : Array.from(doc.querySelectorAll<HTMLElement>(".erp-pages > .erp-page"));
   if (!pages.length) throw new Error("no paginated sheets");
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
-  const mm = paperSizeMm(orientation);
-  const pdf = new jsPDF({ orientation, unit: "mm", format: "a4", compress: true });
+  const mm = paperSizeMm(orientation, options.sheet);
+  const format: string | [number, number] = options.sheet ? [options.sheet.w, options.sheet.h] : "a4";
+  const pdf = new jsPDF({ orientation, unit: "mm", format, compress: true });
   const win = doc.defaultView;
   for (let i = 0; i < pages.length; i += 1) {
     const rect = pages[i].getBoundingClientRect();
@@ -471,7 +506,7 @@ export async function downloadPaginatedSheetsPdf(
       scrollX: -(win?.scrollX ?? 0),
       scrollY: -(win?.scrollY ?? 0),
     });
-    if (i > 0) pdf.addPage("a4", orientation);
+    if (i > 0) pdf.addPage(format, orientation);
     pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, mm.w, mm.h);
   }
   pdf.save(filename);

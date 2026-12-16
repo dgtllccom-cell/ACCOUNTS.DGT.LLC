@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
 import { BookingCompanySelect, LoadingPartyLinksFields, type BookingSide } from "@/features/purchases/components/loading-party-pickers";
 import { bookingTransitStops, partyNamesFromLinks, readPartyLinks, readTransitStops, routeText, transitPayload, type LoadingPartyLinks, type TransitStop } from "@/lib/purchases/loading-party-links";
@@ -822,7 +823,7 @@ export function LoadDetailsModal({
     if (kind === "pdf") {
       const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
       if (!printDomFragmentViaModal("loading-record-detail-sheet", `Loading Record ${record.loading_record_no ?? ""}`.trim(), { lang: activeLang })) {
-        window.print();
+        printScreen();
       }
       return;
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
@@ -617,7 +618,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
 
   async function printWorkspace() {
     const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
-    if (!printDomFragmentViaModal("email-workspace-print", channelLabels[channel].title, { lang })) window.print();
+    if (!printDomFragmentViaModal("email-workspace-print", channelLabels[channel].title, { lang })) printScreen();
   }
 
   function exportCsv() {

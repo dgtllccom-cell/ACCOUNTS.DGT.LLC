@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -597,7 +598,7 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
 
   // Native Print
   function handlePrint() {
-    window.print();
+    printScreen();
   }
 
   // Share via WhatsApp

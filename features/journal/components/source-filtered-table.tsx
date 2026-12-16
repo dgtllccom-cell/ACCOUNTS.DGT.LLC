@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useState } from "react";
 import { RemainingBookingTable } from "./remaining-booking-table";
@@ -1105,7 +1106,7 @@ export function SourceFilteredTable({
                   <button
                     type="button"
                     className="w-full text-start px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                    onClick={() => { setExportOpen(false); window.print(); }}
+                    onClick={() => { setExportOpen(false); printScreen(); }}
                   >
                     Print / PDF
                   </button>

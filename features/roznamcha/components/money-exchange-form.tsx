@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { pl } from "@/lib/reports/print-label";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -506,10 +507,10 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
             <Plus className="h-3.5 w-3.5 stroke-[3]" />
             <span>{tr("money_exchange.new_entry_btn", "New Entry")}</span>
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => window.print()} className="h-9 px-3 text-xs font-bold gap-1.5">
+          <Button type="button" variant="outline" size="sm" onClick={() => printScreen()} className="h-9 px-3 text-xs font-bold gap-1.5">
             <Printer className="h-3.5 w-3.5" /> {tr("money_exchange.dash_print", "Print")}
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => window.print()} className="h-9 px-3 text-xs font-bold gap-1.5">
+          <Button type="button" variant="outline" size="sm" onClick={() => printScreen()} className="h-9 px-3 text-xs font-bold gap-1.5">
             <FileDown className="h-3.5 w-3.5" /> {tr("money_exchange.dash_pdf", "PDF")}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={exportCsv} className="h-9 px-3 text-xs font-bold gap-1.5">

@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Banknote,
@@ -1334,7 +1335,7 @@ export function StandardizedDailyPaymentForm({
                       lang: currentLang
                     });
                   } catch {
-                    window.print();
+                    printScreen();
                   }
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer shadow-xs"

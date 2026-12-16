@@ -3,7 +3,8 @@
  * The words themselves are in the central dictionary, lib/i18n/ui.ts, under printdoc.*
  * (w_ = a label, t_ = a document title, c_ = a group of documents, d_ = a design, s_ = sample content).
  */
-import { t } from "@/lib/i18n/ui";
+import { getUiDictionaries, t } from "@/lib/i18n/ui";
+import { HEADER_TRANSLATIONS } from "@/lib/i18n/table-headers";
 import type { PrintLang } from "@/lib/print-templates/types";
 
 export const PRINT_LANGS: readonly PrintLang[] = ["en", "ur", "ar", "fa", "ps"];
@@ -24,3 +25,14 @@ export const printWord = (key: PrintWordKey, lang: PrintLang): string => t(lang,
 
 /** Ids are written with hyphens in code and underscores in the dictionary. */
 export const printName = (group: "t" | "c" | "d" | "s", id: string, lang: PrintLang): string => t(lang, `printdoc.${group}_${id.replace(/-/g, "_")}`);
+
+/** The English wording of a title taken from the dictionary, so one form is recognised in all five languages. */
+export function englishTitle(title: string): string {
+  if (!title || /^[\x20-\x7e]*$/.test(title)) return title;
+  const { en, ...others } = getUiDictionaries();
+  for (const words of Object.values(others)) {
+    const found = Object.entries(words).find(([, word]) => word === title);
+    if (found) return en[found[0] as keyof typeof en];
+  }
+  return Object.entries(HEADER_TRANSLATIONS).find(([, row]) => Object.values(row).includes(title))?.[0] ?? title;
+}

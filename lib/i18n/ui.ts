@@ -16075,6 +16075,15 @@ export type UiKey =
   | "ostudio.co_clear"
   | "ostudio.co_example"
   | "ostudio.co_bad_picture"
+  | "ostudio.original"
+  | "ostudio.close"
+  | "ostudio.fixed_form"
+  | "ostudio.keep_form"
+  | "ostudio.share_form"
+  | "ostudio.share_all"
+  | "ostudio.forget_form"
+  | "ostudio.shared"
+  | "ostudio.share_failed"
   | "printdoc.w_number"
   | "printdoc.w_date"
   | "printdoc.w_due_date"
@@ -46696,6 +46705,15 @@ const en: Dict = {
   "ostudio.co_clear": "Clear company details",
   "ostudio.co_example": "Your company name",
   "ostudio.co_bad_picture": "This picture cannot be used. Choose a PNG or JPG file.",
+  "ostudio.original": "Original",
+  "ostudio.close": "Close",
+  "ostudio.fixed_form": "The page layout of this document is fixed, so its design cannot be changed here.",
+  "ostudio.keep_form": "Keep for this form",
+  "ostudio.share_form": "This form, for everyone",
+  "ostudio.share_all": "All forms, for everyone",
+  "ostudio.forget_form": "Remove my design for this form",
+  "ostudio.shared": "Saved for everyone",
+  "ostudio.share_failed": "It could not be saved for everyone. Try again.",
   "printdoc.w_number": "No.",
   "printdoc.w_date": "Date",
   "printdoc.w_due_date": "Due date",
@@ -77283,6 +77301,15 @@ const ur: Dict = {
   "ostudio.co_clear": "کمپنی کی معلومات مٹائیں",
   "ostudio.co_example": "آپ کی کمپنی کا نام",
   "ostudio.co_bad_picture": "یہ تصویر استعمال نہیں ہو سکتی۔ PNG یا JPG فائل چنیں۔",
+  "ostudio.original": "اصل",
+  "ostudio.close": "بند کریں",
+  "ostudio.fixed_form": "اس دستاویز کا صفحہ مقرر ہے، اس لیے یہاں ڈیزائن نہیں بدلا جا سکتا۔",
+  "ostudio.keep_form": "اس فارم کے لیے محفوظ کریں",
+  "ostudio.share_form": "یہ فارم، سب کے لیے",
+  "ostudio.share_all": "تمام فارم، سب کے لیے",
+  "ostudio.forget_form": "اس فارم کا میرا ڈیزائن ہٹائیں",
+  "ostudio.shared": "سب کے لیے محفوظ ہو گیا",
+  "ostudio.share_failed": "سب کے لیے محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
   "printdoc.w_number": "نمبر",
   "printdoc.w_date": "تاریخ",
   "printdoc.w_due_date": "آخری تاریخ",
@@ -107871,6 +107898,15 @@ const ar: Dict = {
   "ostudio.co_clear": "مسح بيانات الشركة",
   "ostudio.co_example": "اسم شركتك",
   "ostudio.co_bad_picture": "لا يمكن استخدام هذه الصورة. اختر ملف PNG أو JPG.",
+  "ostudio.original": "الأصلي",
+  "ostudio.close": "إغلاق",
+  "ostudio.fixed_form": "تخطيط صفحة هذا المستند ثابت، لذلك لا يمكن تغيير تصميمه هنا.",
+  "ostudio.keep_form": "احفظ لهذا النموذج",
+  "ostudio.share_form": "هذا النموذج، للجميع",
+  "ostudio.share_all": "جميع النماذج، للجميع",
+  "ostudio.forget_form": "أزل تصميمي لهذا النموذج",
+  "ostudio.shared": "تم الحفظ للجميع",
+  "ostudio.share_failed": "تعذر الحفظ للجميع. حاول مرة أخرى.",
   "printdoc.w_number": "الرقم",
   "printdoc.w_date": "التاريخ",
   "printdoc.w_due_date": "تاريخ الاستحقاق",
@@ -138458,6 +138494,15 @@ const fa: Dict = {
   "ostudio.co_clear": "پاک کردن مشخصات شرکت",
   "ostudio.co_example": "نام شرکت شما",
   "ostudio.co_bad_picture": "این تصویر قابل استفاده نیست. فایل PNG یا JPG برگزینید.",
+  "ostudio.original": "اصلی",
+  "ostudio.close": "بستن",
+  "ostudio.fixed_form": "چیدمان صفحهٔ این سند ثابت است و طرح آن اینجا تغییر نمی‌کند.",
+  "ostudio.keep_form": "برای این فرم نگه دار",
+  "ostudio.share_form": "این فرم، برای همه",
+  "ostudio.share_all": "همهٔ فرم‌ها، برای همه",
+  "ostudio.forget_form": "طرح من برای این فرم را بردار",
+  "ostudio.shared": "برای همه ذخیره شد",
+  "ostudio.share_failed": "برای همه ذخیره نشد. دوباره تلاش کنید.",
   "printdoc.w_number": "شماره",
   "printdoc.w_date": "تاریخ",
   "printdoc.w_due_date": "سررسید",
@@ -169052,6 +169097,15 @@ const ps: Dict = {
   "ostudio.co_clear": "د شرکت معلومات پاک کړئ",
   "ostudio.co_example": "ستاسو د شرکت نوم",
   "ostudio.co_bad_picture": "دا انځور نه کارول کېږي. د PNG یا JPG فایل وټاکئ.",
+  "ostudio.original": "اصلي",
+  "ostudio.close": "بندول",
+  "ostudio.fixed_form": "د دې سند د پاڼې بڼه ټاکلې ده، نو ډیزاین یې دلته نه بدلېږي.",
+  "ostudio.keep_form": "د دې فورم لپاره وساتئ",
+  "ostudio.share_form": "دا فورم، د ټولو لپاره",
+  "ostudio.share_all": "ټول فورمونه، د ټولو لپاره",
+  "ostudio.forget_form": "د دې فورم زما ډیزاین لرې کړئ",
+  "ostudio.shared": "د ټولو لپاره وساتل شو",
+  "ostudio.share_failed": "د ټولو لپاره ونه ساتل شو. بیا هڅه وکړئ.",
   "printdoc.w_number": "شمېره",
   "printdoc.w_date": "نېټه",
   "printdoc.w_due_date": "وروستۍ نېټه",

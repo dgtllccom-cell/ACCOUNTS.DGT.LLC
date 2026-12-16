@@ -1,6 +1,6 @@
 "use client";
 
-import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
+import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Globe,
@@ -252,7 +252,7 @@ export function SuperAdminReportView({
   };
 
   const handlePrint = () => {
-    if (!printDomFragmentViaModal("super-admin-report-shell", t(lang, "rc.report.global", "Super Admin Full Report"), { lang, orientation: "landscape" })) window.print();
+    if (!printDomFragmentViaModal("super-admin-report-shell", t(lang, "rc.report.global", "Super Admin Full Report"), { lang, orientation: "landscape" })) printScreen();
     setActionsOpen(false);
   };
 

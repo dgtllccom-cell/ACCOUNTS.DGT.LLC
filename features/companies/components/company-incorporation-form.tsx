@@ -14,6 +14,7 @@
  * user decides. An AI Document Intake draft (Scan / Upload) only pre-fills — the user saves.
  */
 
+import { printStore } from "@/lib/store/print-store";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
@@ -638,7 +639,7 @@ export function CompanyIncorporationForm({
       })
       .join("");
     const align = s.isRtl ? "right" : "left";
-    const html = `<!doctype html><html dir="${s.isRtl ? "rtl" : "ltr"}" lang="${s.lang}"><head><meta charset="utf-8"><title>${esc(s.t("live_report", "Live Registration Report"))}</title>
+    const html = `<!doctype html><html dir="${s.isRtl ? "rtl" : "ltr"}" lang="${s.lang}" data-erp-paginate="true"><head><meta charset="utf-8"><title>${esc(s.t("live_report", "Live Registration Report"))}</title>
     <style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,'Segoe UI',sans-serif;color:#0f172a;font-size:12px}h1{font-size:18px;margin:0 0 2px}.sub{color:#64748b;font-size:11px;margin-bottom:14px}h2{font-size:13px;margin:16px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:3px}table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;vertical-align:top;text-align:${align}}.k{color:#64748b;width:40%;font-weight:600}.v{font-weight:600}.grid td{border-bottom:1px solid #f1f5f9}.lnk th{background:#f1f5f9;font-size:10px;text-transform:uppercase;border-bottom:1px solid #cbd5e1}.lnk td{border-bottom:1px solid #f1f5f9}.muted{color:#94a3b8}.draft{border:1px solid #f59e0b;background:#fffbeb;padding:8px;border-radius:6px}</style></head><body>
     <h1>${esc(s.t("live_report", "Live Registration Report"))}</h1>
     <div class="sub">${esc(savedId ? s.t("title_edit", "Edit Company — Company Master") : s.t("title_new", "New Company — Company Master"))} · ${esc(new Date().toLocaleString())}</div>
@@ -652,35 +653,7 @@ export function CompanyIncorporationForm({
     <div class="draft"><table class="grid">${row(s.t("company_name_lbl", "Company Name"), legalName || tradeName)}${row(s.t("nature_label", "Company Type / Business Nature"), natureOfBusiness)}${row(s.t("sum_registrations", "Tax registrations"), String(regCount))}${row(s.t("location", "Location"), [cityName, stateName, addressCountryName].filter(Boolean).join(", "))}${row(s.t("sum_contacts", "Contact methods"), String(contacts.filter((c) => c.value.trim()).length))}</table></div>
     ${contactsHtml ? `<h2>${esc(s.t("sec_contact_methods", "Contact Methods"))}</h2><table class="grid">${contactsHtml}</table>` : ""}
     </body></html>`;
-    // Prefer a separate window (nicer for "Save as PDF"); fall back to a hidden iframe when
-    // the browser blocks the popup, so Print/PDF always works without a popup allowance.
-    const w = window.open("", "_blank", "width=920,height=720");
-    if (w) {
-      w.document.open();
-      w.document.write(html);
-      w.document.close();
-      const go = () => { try { w.focus(); w.print(); } catch { /* user can still print */ } };
-      if (w.document.readyState === "complete") setTimeout(go, 300);
-      else w.onload = () => setTimeout(go, 200);
-    } else {
-      const iframe = document.createElement("iframe");
-      iframe.setAttribute("aria-hidden", "true");
-      iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
-      document.body.appendChild(iframe);
-      const doc = iframe.contentWindow?.document;
-      if (doc) {
-        doc.open();
-        doc.write(html);
-        doc.close();
-        const go = () => {
-          try { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); } catch { /* noop */ }
-          setTimeout(() => { try { iframe.remove(); } catch { /* noop */ } }, 2000);
-        };
-        setTimeout(go, 450);
-      } else {
-        iframe.remove();
-      }
-    }
+    printStore.openPrint(html, s.t("live_report", "Live Registration Report"), { lang: s.lang });
   }, [accounts, accountId, countries, owner, sisters, legalName, tradeName, natureOfBusiness, registrationNumber, taxNumber, taxRegs, contacts, cityName, stateName, addressCountryName, savedId, s]);
 
   const branchLinkedElsewhere = (b: BranchOption) => Boolean(b.company_id && b.company_id !== savedId);

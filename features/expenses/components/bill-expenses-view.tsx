@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -865,7 +866,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
             <div className="flex justify-end gap-2 print:hidden">
               <Button
                 size="sm"
-                onClick={() => window.print()}
+                onClick={() => printScreen()}
                 className="h-8 bg-blue-600 hover:bg-blue-700 text-white text-xs shadow-sm"
               >
                 <Printer className="mr-1.5 h-3.5 w-3.5" /> {s.t("print_report", "Print Report")}

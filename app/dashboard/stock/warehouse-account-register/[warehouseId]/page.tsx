@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -342,7 +343,7 @@ export default function WarehouseDetailPage() {
               <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded border px-2"
                 aria-label={s.t("col_actions", "Actions")}>⋮</summary>
               <div className="absolute end-0 z-10 mt-2 min-w-28 rounded-lg border bg-white p-2 shadow dark:bg-slate-800">
-                <button type="button" onClick={() => window.print()} className="min-h-11 whitespace-nowrap text-xs">
+                <button type="button" onClick={() => printScreen()} className="min-h-11 whitespace-nowrap text-xs">
                   {s.tGlobal("common.print", "Print")} / {s.tGlobal("wh.pdf", "PDF")}
                 </button>
               </div>
