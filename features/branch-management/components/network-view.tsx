@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
@@ -165,7 +166,7 @@ function UsersTable({ s, users }: { s: Screen; users: any[] }) {
 function Shell({ s, children, title, subtitle, back, printId, badges }: { s: Screen; children: ReactNode; title: string; subtitle?: string; back: { href: string; label: string }; printId: string; badges?: ReactNode }) {
   const doPrint = () => {
     import("@/lib/reports/print-dom-fragment").then((m) => {
-      if (!m.printDomFragmentViaModal(printId, title, { lang: s.lang })) window.print();
+      if (!m.printDomFragmentViaModal(printId, title, { lang: s.lang })) printScreen();
     });
   };
   return (

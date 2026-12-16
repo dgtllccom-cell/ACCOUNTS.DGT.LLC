@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
 import { LiveReportCardMenu } from "@/features/clearing-agent/components/live-report-card-menu";
 import { pl } from "@/lib/reports/print-label";
@@ -1559,7 +1560,7 @@ export function CustomerOrderManagementView() {
       labels={liveMenuLabels}
       onView={onView ?? (() => setCurrentStep(4))}
       onEdit={onEdit}
-      onReport={() => window.print()}
+      onReport={() => printScreen()}
       onBill={() => window.location.assign("/dashboard/clearing-agent/customer-bill")}
     />
   );
@@ -3848,7 +3849,7 @@ export function CustomerOrderManagementView() {
                       <button
                         type="button"
                         onClick={() => {
-                          window.print();
+                          printScreen();
                           setIsMoreActionsOpen(false);
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -11670,7 +11671,7 @@ function Step4ReviewConfirm({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => printScreen()}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-sm transition"
           >
             <Printer className="h-4 w-4" />
@@ -12248,7 +12249,7 @@ function Step4ReviewConfirm({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => printScreen()}
             className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 transition"
           >
             <Printer className="h-4 w-4" />

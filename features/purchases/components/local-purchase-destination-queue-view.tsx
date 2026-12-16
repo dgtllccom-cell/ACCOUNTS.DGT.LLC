@@ -34,7 +34,7 @@ import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { UnifiedErpRegisterBar, type UnifiedRegisterKpiData } from "@/components/reports/unified-erp-register-bar";
-import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
+import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import {
   localPurchaseDestinationHref,
   resolveLocalPurchaseDestination,
@@ -1466,7 +1466,7 @@ export function LocalPurchaseDestinationQueueView({
                                         onClick={() => {
                                           setOpenRowMenuId(null);
                                           setSelectedRowForVoucher(row);
-                                          setTimeout(() => window.print(), 80);
+                                          setTimeout(() => printScreen(), 80);
                                         }}
                                         className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                                       >

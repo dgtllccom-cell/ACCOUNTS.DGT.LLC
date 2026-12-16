@@ -269,6 +269,8 @@ export const EXTRA_ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/dashboard/public-dgt-mail": ["communication:read", "route:/dashboard/public-dgt-mail"],
   "/dashboard/admin": ["settings:read", "super_admin", "route:/dashboard/admin"],
   "/dashboard/print-reports": ["reports:read", "route:/dashboard/print-reports"],
+  // device-side print, PDF and label tools; each page reads only the login's own branding
+  "/dashboard/office-studio": ["documents:read", "reports:read", "route:/dashboard/office-studio"],
   "/dashboard/agent": ["shipping_records:read", "clearing_agents:read", "route:/dashboard/agent"],
   "/dashboard/expenses": ["expenses:read", "route:/dashboard/expenses"],
   "/dashboard/clearing-agent": ["clearing_agents:read", "shipping_records:read", "route:/dashboard/clearing-agent"],

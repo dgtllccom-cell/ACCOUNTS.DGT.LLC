@@ -1,5 +1,6 @@
 "use client";
 
+import { printStore } from "@/lib/store/print-store";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -816,12 +817,9 @@ export function BlEntryView({
   // Print full live B/L Goods Container Report
   async function handlePrintReport() {
     setMenuOpen(false);
-    const win = window.open("", "_blank");
-    if (!win) return;
-
     const htmlContent = `
       <!DOCTYPE html>
-      <html dir="${isRtl ? "rtl" : "ltr"}" lang="${lang}">
+      <html dir="${isRtl ? "rtl" : "ltr"}" lang="${lang}" data-erp-paginate="true">
       <head>
         <meta charset="utf-8">
         <title>${_("ble.lbl_goods_container_report", "Goods Container Report")} - ${form.blNumber || "BL"}</title>
@@ -974,19 +972,10 @@ export function BlEntryView({
           <div class="sig-line">${_("ble.lbl_bl_details", "Authorized Signatory")}</div>
         </div>
 
-        <script>
-          window.onload = function() {
-            setTimeout(function() {
-              window.print();
-            }, 300);
-          }
-        </script>
       </body>
       </html>
     `;
-    win.document.open();
-    win.document.write(htmlContent);
-    win.document.close();
+    printStore.openPrint(htmlContent, `${_("ble.lbl_goods_container_report", "Goods Container Report")} - ${form.blNumber || ""}`, { lang, templateKey: "bl-goods-container-report" });
   }
 
   // Export CSV

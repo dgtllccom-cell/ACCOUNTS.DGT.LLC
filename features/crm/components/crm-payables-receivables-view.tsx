@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
@@ -266,7 +267,7 @@ export function CrmPayablesReceivablesView({ onBackToOverview }: CrmPayablesRece
             <Button
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
+              onClick={() => printScreen()}
               className="h-8 text-xs font-bold border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-white gap-1.5"
             >
               <Printer className="h-3.5 w-3.5" />

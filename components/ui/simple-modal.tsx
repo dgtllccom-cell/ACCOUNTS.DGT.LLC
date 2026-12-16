@@ -25,7 +25,7 @@ export function SimpleModal({
   const lang = useActiveLanguage();
   if (isOpen === false) return null;
   const modal = (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-2 sm:p-4 overflow-y-auto print:static print:bg-transparent print:p-0 print:block backdrop-blur-xs">
+    <div data-erp-dialog className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-2 sm:p-4 overflow-y-auto print:static print:bg-transparent print:p-0 print:block backdrop-blur-xs">
       <div
         className={cn(
           "relative w-full max-w-2xl rounded-2xl border bg-card shadow-2xl my-auto flex flex-col print:max-w-none print:border-none print:shadow-none",

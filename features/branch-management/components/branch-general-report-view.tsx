@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import Link from "next/link";
 import { Fragment, ReactNode, useEffect, useMemo, useState } from "react";
@@ -1323,7 +1324,7 @@ export function BranchGeneralReportView({
             variant="outline"
             size="sm"
             className="h-7 text-[11px] font-bold gap-1 bg-white border-slate-300 hover:bg-slate-50 focus:ring-1 focus:ring-indigo-500 py-0 px-2"
-            onClick={() => { import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("branch-general-report-shell", tt("bgr.title", "Branch General Report"), { lang })) window.print(); }); }}
+            onClick={() => { import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("branch-general-report-shell", tt("bgr.title", "Branch General Report"), { lang })) printScreen(); }); }}
           >
             <Printer className="h-3 w-3" />
             {tt("bgr.print", "Print")}
@@ -1337,7 +1338,7 @@ export function BranchGeneralReportView({
             onClick={() => {
               import("@/lib/reports/print-dom-fragment").then((m) => {
                 if (!m.printDomFragmentViaModal("branch-general-report-shell", tt("bgr.title", "Branch General Report"), { lang })) {
-                  window.print();
+                  printScreen();
                 }
               });
             }}

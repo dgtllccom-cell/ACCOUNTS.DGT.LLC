@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   CheckCircle2, Search, Printer, Eye, Ship, Package, RefreshCw,
@@ -89,7 +90,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
   }
 
   function handlePrintDirect() {
-    window.print();
+    printScreen();
   }
 
   return (

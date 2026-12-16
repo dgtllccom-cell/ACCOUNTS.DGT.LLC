@@ -1,4 +1,5 @@
 "use client";
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
@@ -1999,7 +2000,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
 
   const printBookingA4 = () => {
     import("@/lib/reports/print-dom-fragment").then((m) => {
-      if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "sbk.module_title"), { lang })) window.print();
+      if (!m.printDomFragmentViaModal("sales-booking-voucher-root", t(lang, "sbk.module_title"), { lang })) printScreen();
     });
   };
 
@@ -5310,7 +5311,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
           bodyClassName="!p-0"
           icon={<Printer className="h-4 w-4 text-blue-600" />}
           title={t(lang, "acct.print_preview", "Print Preview")}
-          actions={<Button type="button" onClick={() => { import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-a4-preview", t(lang, "purchase.print_document_btn", "Print Document"), { lang })) window.print(); }); }} className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-4 text-xs font-bold rounded shadow transition-all">{t(lang, "purchase.print_document_btn", "Print Document")}</Button>}
+          actions={<Button type="button" onClick={() => { import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("wizard-a4-preview", t(lang, "purchase.print_document_btn", "Print Document"), { lang })) printScreen(); }); }} className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-4 text-xs font-bold rounded shadow transition-all">{t(lang, "purchase.print_document_btn", "Print Document")}</Button>}
         >
               <div id="wizard-a4-preview" className="w-[210mm] min-h-[297mm] mx-auto bg-white p-8 print:scale-100 print:shadow-none print:m-0 print:border-none print:p-0">
 

@@ -639,6 +639,17 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     ],
   },
   {
+    key: "dgt-office-studio",
+    label: nt("DGT Office Studio"),
+    icon: FileText,
+    children: [
+      { label: nt("Office Studio Home"), href: "/dashboard/office-studio", icon: FileText },
+      { label: nt("Print Design Templates"), href: "/dashboard/office-studio/templates", icon: FileText },
+      { label: nt("PDF Tools"), href: "/dashboard/office-studio/pdf", icon: FileText },
+      { label: nt("Barcode & QR Labels"), href: "/dashboard/office-studio/labels", icon: FileText },
+    ],
+  },
+  {
     key: "invoice-system",
     label: nt("Invoice & Templates"),
     icon: FileText,
