@@ -1,3 +1,4 @@
+import { smtpRelayFor } from "@/lib/email/smtp-relay";
 import { canAccessScopedMailbox } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -68,16 +69,19 @@ export async function POST(
       );
     }
 
-    // SMTP transporter — Titan uses port 587 STARTTLS (secure: false)
-    const transporter = nodemailer.createTransport({
-      host: account.smtpHost,
-      port: account.smtpPort,
-      secure: account.smtpSecure,   // false for 587 STARTTLS, true for 465 SSL
-      auth: { user: account.smtpUser, pass: account.smtpPass },
-      tls: {
-        rejectUnauthorized: false    // tolerate self-signed on some providers
-      }
-    });
+    // Outgoing server: the company relay when configured, otherwise the mailbox's own SMTP server.
+    const relay = smtpRelayFor(account.emailAddress);
+    const transporter = nodemailer.createTransport(
+      relay
+        ? { host: relay.host, port: relay.port, secure: relay.secure, auth: { user: relay.user, pass: relay.pass } }
+        : {
+            host: account.smtpHost,
+            port: account.smtpPort,
+            secure: account.smtpSecure, // false for 587 STARTTLS, true for 465 SSL
+            auth: { user: account.smtpUser, pass: account.smtpPass },
+            tls: { rejectUnauthorized: false } // tolerate self-signed on some providers
+          }
+    );
 
     const domain = account.emailAddress.split("@")[1] || "dgt.llc";
     const messageId = `<${Date.now()}.${Math.random().toString(36).slice(2)}@${domain}>`;
