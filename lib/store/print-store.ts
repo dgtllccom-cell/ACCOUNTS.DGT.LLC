@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import type { FormDesign } from "@/lib/print-templates/form-design";
 import type { PrintTemplateStyle } from "@/lib/reports/print-template-style";
 
 type PrintState = {
@@ -7,7 +8,11 @@ type PrintState = {
   title: string;
   /** optional: lets the preview modal re-render the document in another language
    *  / orientation by rebuilding the HTML from source. */
-  rebuild?: ((opts: { lang: string; orientation: "portrait" | "landscape" }) => string) | null;
+  rebuild?: ((opts: { lang: string; orientation: "portrait" | "landscape"; design?: FormDesign }) => string) | null;
+  /** the name this form's design is kept under, when the screen and title do not say it (an invoice opens from many screens) */
+  formKey?: string;
+  /** rebuild draws the chosen design itself (DGT Office Studio documents) */
+  drawsDesign?: boolean;
   lang?: string;
   documentKind?: "invoice";
   templateKey?: string;
@@ -44,7 +49,7 @@ class PrintStore {
   openPrint = (
     htmlContent: string,
     title: string = "Print Document",
-    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate">,
+    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate" | "formKey" | "drawsDesign">,
   ) => {
     this.setState({
       isOpen: true,
@@ -55,6 +60,8 @@ class PrintStore {
       documentKind: extra?.documentKind,
       templateKey: extra?.templateKey,
       defaultTemplate: extra?.defaultTemplate,
+      formKey: extra?.formKey,
+      drawsDesign: extra?.drawsDesign,
     });
   };
 

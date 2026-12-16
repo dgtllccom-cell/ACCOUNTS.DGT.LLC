@@ -19,6 +19,8 @@ export type PrintCompany = {
   email?: string | null;
   website?: string | null;
   taxNumber?: string | null;
+  /** the country's own word for it, such as TRN */
+  taxLabel?: string | null;
   logoUrl?: string | null;
   stampUrl?: string | null;
 };
@@ -37,12 +39,15 @@ export type PrintDocument = {
   fields?: PrintField[];
   columns?: PrintColumn[];
   rows?: Array<Record<string, string>>;
+  /** a last row of sums under the table */
+  foot?: Record<string, string>;
   totals?: Array<PrintField & { strong?: boolean }>;
   amount?: string | null;
   amountWords?: string | null;
   paragraphs?: string[];
   terms?: string[];
   bank?: PrintField[];
+  notes?: { label: string; text: string } | null;
   signatures?: string[];
   /** Finished SVG from the ERP's own QR and barcode generators. Anything that is not a plain SVG is dropped. */
   qrSvg?: string | null;
@@ -73,4 +78,8 @@ export type PrintOptions = {
   showPageNumbers: boolean;
   showCutMarks: boolean;
   watermark?: string;
+  /** table columns left out, by key */
+  hideColumns?: string[];
+  /** headings of extra columns, empty unless written */
+  addColumns?: string[];
 };

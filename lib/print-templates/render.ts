@@ -67,7 +67,7 @@ html[lang=ur] .ti,html[lang=ur] .co b{line-height:1.9}
 .fd{display:grid;grid-template-columns:repeat(auto-fill,minmax(13em,1fr));gap:.6em 1.2em}.fd>div>span:last-child{font-weight:600;overflow-wrap:anywhere}
 .tb{width:100%;border-collapse:collapse}.tb th,.tb td{padding:.45em .55em;text-align:start;vertical-align:top;overflow-wrap:anywhere}.tb th{font-weight:700;line-height:1.35;overflow-wrap:normal}.tb th.c{white-space:nowrap}.tb thead{display:table-header-group}.tb tr{break-inside:avoid}
 html[lang=ur] .tb th{line-height:1.8}
-.tb .e{text-align:end}.tb .c{text-align:center}
+.tb tfoot td{font-weight:700;border-top:1.5px solid var(--ac)}.tb .e{text-align:end}.tb .c{text-align:center}
 .end{display:flex;justify-content:space-between;gap:2em;align-items:flex-start}.end>div:first-child{flex:1}
 .tot{border-collapse:collapse;min-width:17em}.tot td{padding:.35em .6em}.tot td:last-child{text-align:end}.tot .strong td{font-weight:700;font-size:1.12em;border-top:1.5px solid var(--ac)}
 .p{margin:0 0 .9em;text-align:start}.ol{margin:.3em 0 0;padding-inline-start:1.5em}
@@ -98,7 +98,7 @@ function heading(doc: PrintDocument, title: string, o: PrintOptions): string {
   const c = doc.company;
   const contact = [c.phone, c.email, c.website].filter(Boolean).map((x) => num(x)).join(" &nbsp; ");
   const company = o.showHeader
-    ? `<div class="co">${o.showLogo ? img("lg", c.logoUrl, c.name) : ""}<div><b>${words(c.name)}</b>${c.address ? `<span>${words(c.address)}</span>` : ""}${contact ? `<span>${contact}</span>` : ""}${c.taxNumber ? `<span>${w("tax_no")}: ${num(c.taxNumber)}</span>` : ""}</div></div>`
+    ? `<div class="co">${o.showLogo ? img("lg", c.logoUrl, c.name) : ""}<div><b>${words(c.name)}</b>${c.address ? `<span>${words(c.address)}</span>` : ""}${contact ? `<span>${contact}</span>` : ""}${c.taxNumber ? `<span>${c.taxLabel ? words(c.taxLabel) : w("tax_no")}: ${num(c.taxNumber)}</span>` : ""}</div></div>`
     : "";
   const meta = `${doc.number ? `<div>${w("number")} ${num(doc.number)}</div>` : ""}${doc.date ? `<div>${w("date")}: ${num(doc.date)}</div>` : ""}`;
   return `<header class="bl hd">${company}<div class="no"><h1 class="ti">${esc(title)}</h1>${meta}</div></header>`;
@@ -110,13 +110,19 @@ const parties = (doc: PrintDocument) => doc.parties?.length
 const fieldCells = (fields: PrintField[]) => fields.map((f) => `<div><span class="lb">${esc(f.label)}</span><span>${val(f.value)}</span></div>`).join("");
 const fieldBlock = (fields?: PrintField[]) => fields?.length ? `<section class="bl fd">${fieldCells(fields)}</section>` : "";
 
-function table(columns: PrintColumn[], rows: Array<Record<string, string>>): string {
+/** The table's columns after the user's own choice: some left out, some added at the end. */
+export function chosenColumns(columns: PrintColumn[], o: Pick<PrintOptions, "hideColumns" | "addColumns">): PrintColumn[] {
+  const kept = columns.filter((c) => !o.hideColumns?.includes(c.key));
+  return [...(kept.length ? kept : columns.slice(0, 1)), ...(columns.length ? o.addColumns ?? [] : []).map((label) => ({ key: `x:${label}`, label, width: 12 }))];
+}
+
+function table(columns: PrintColumn[], rows: Array<Record<string, string>>, foot?: Record<string, string>): string {
   if (!columns.length) return "";
   const sum = columns.reduce((s, c) => s + (c.width && c.width > 0 ? c.width : 12), 0);
   const cls = (c: PrintColumn) => (c.align === "end" ? ' class="e"' : c.align === "center" ? ' class="c"' : "");
   const head = columns.map((c) => `<th scope="col"${cls(c)} style="width:${(((c.width && c.width > 0 ? c.width : 12) / sum) * 100).toFixed(2)}%">${esc(c.label)}</th>`).join("");
   const body = rows.map((r) => `<tr>${columns.map((c) => `<td${cls(c)}>${val(r[c.key])}</td>`).join("")}</tr>`).join("");
-  return `<table class="bl tb"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  return `<table class="bl tb"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot ? `<tfoot><tr>${columns.map((c) => `<td${cls(c)}>${val(foot[c.key])}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
 }
 
 const totals = (doc: PrintDocument) => doc.totals?.length
@@ -169,6 +175,20 @@ export function renderLabelDocuments(docs: PrintDocument[], options: PrintOption
   return html.replace(/<div class="sh">[\s\S]*<\/div><\/body>/, () => `${sheets.join("")}</body>`);
 }
 
+/** Everything between the top of the page and the signatures, in printing order. */
+function blocks(doc: PrintDocument, title: string, columns: PrintColumn[], rows: Array<Record<string, string>>, o: PrintOptions): string {
+  const w = (key: Parameters<typeof printWord>[0]) => printWord(key, o.lang);
+  const bank = doc.bank?.length ? `<section class="bl"><b class="lb">${w("bank")}</b><div class="fd">${fieldCells(doc.bank)}</div></section>` : "";
+  const terms = doc.terms?.length ? `<section class="bl"><b class="lb">${w("terms")}</b><ol class="ol">${doc.terms.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>` : "";
+  const inWords = doc.amountWords ? `<div><span class="lb">${w("in_words")}</span><strong>${words(doc.amountWords)}</strong></div>` : "";
+  const amount = doc.amount ? `<section class="bl amt"><div>${inWords || `<span class="lb">${w("amount")}</span>`}</div><strong>${num(doc.amount)}</strong></section>` : "";
+  const code = qr(doc, o);
+  const end = !doc.amount && (doc.totals?.length || inWords || code) ? `<section class="bl end"><div>${inWords}${code}</div>${totals(doc)}</section>` : code ? `<section class="bl">${code}</section>` : "";
+  const text = (doc.paragraphs ?? []).map((p) => `<p class="p">${esc(p)}</p>`).join("");
+  const notes = doc.notes?.text ? `<section class="bl"><b class="lb">${esc(doc.notes.label)}</b><div style="white-space:pre-line">${words(doc.notes.text)}</div></section>` : "";
+  return `${heading(doc, title, o)}${parties(doc)}${fieldBlock(doc.fields)}${text}${amount}${table(columns, rows, doc.foot)}${end}${bank}${terms}${notes}${signatures(doc, o)}`;
+}
+
 /** Turns one finished document into a complete, self-contained HTML page for the chosen paper, direction and design. */
 export function renderPrintDocument(doc: PrintDocument, options: PrintOptions): string {
   const k = findDocumentKind(doc.kind);
@@ -176,12 +196,11 @@ export function renderPrintDocument(doc: PrintDocument, options: PrintOptions): 
   const w = (key: Parameters<typeof printWord>[0]) => printWord(key, o.lang);
   const size = sheetSize(o);
   const title = doc.title?.trim() || documentTitle(k, o.lang);
-  const columns = doc.columns ?? columnsFor(k, o.lang);
+  const columns = chosenColumns(doc.columns ?? columnsFor(k, o.lang), o);
   const rows = doc.rows ?? [];
   const many = k.family === "label" || k.family === "card" ? Math.max(1, Math.min(100, Math.floor(o.perSheet) || 1)) : 1;
   const grid = labelGrid(many, size);
   const cell = many > 1 ? { w: size.w / grid.cols, h: size.h / grid.rows } : size;
-  const head = heading(doc, title, o);
   const co = doc.company;
   let inner = "";
 
@@ -190,14 +209,7 @@ export function renderPrintDocument(doc: PrintDocument, options: PrintOptions): 
   } else if (k.family === "certificate") {
     inner = `<div class="in"><div class="ct">${o.showLogo ? img("lg", co.logoUrl, co.name) : ""}${o.showHeader ? `<b>${words(co.name)}</b>` : ""}<h1 class="ti">${esc(title)}</h1>${doc.parties?.[0]?.lines[0] ? `<div class="who">${esc(doc.parties[0].lines[0])}</div>` : ""}${(doc.paragraphs ?? []).map((p) => `<p class="p">${esc(p)}</p>`).join("")}${doc.date ? `<div>${num(doc.date)}</div>` : ""}${signatures(doc, o)}</div></div>`;
   } else {
-    const bank = doc.bank?.length ? `<section class="bl"><b class="lb">${w("bank")}</b><div class="fd">${fieldCells(doc.bank)}</div></section>` : "";
-    const terms = doc.terms?.length ? `<section class="bl"><b class="lb">${w("terms")}</b><ol class="ol">${doc.terms.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>` : "";
-    const inWords = doc.amountWords ? `<div><span class="lb">${w("in_words")}</span><strong>${words(doc.amountWords)}</strong></div>` : "";
-    const amount = doc.amount ? `<section class="bl amt"><div>${inWords || `<span class="lb">${w("amount")}</span>`}</div><strong>${num(doc.amount)}</strong></section>` : "";
-    const code = qr(doc, o);
-    const end = !doc.amount && (doc.totals?.length || inWords || code) ? `<section class="bl end"><div>${inWords}${code}</div>${totals(doc)}</section>` : code ? `<section class="bl">${code}</section>` : "";
-    const text = (doc.paragraphs ?? []).map((p) => `<p class="p">${esc(p)}</p>`).join("");
-    inner = `<div class="in">${head}${parties(doc)}${fieldBlock(doc.fields)}${text}${amount}${table(columns, rows)}${end}${bank}${terms}${signatures(doc, o)}</div>`;
+    inner = `<div class="in">${blocks(doc, title, columns, rows, o)}</div>`;
   }
 
   const design = findDesign(o.design);
@@ -206,6 +218,30 @@ export function renderPrintDocument(doc: PrintDocument, options: PrintOptions): 
   const mark = o.watermark?.trim() ? `<div class="wm"><span>${esc(o.watermark.trim().slice(0, 40))}</span></div>` : "";
   const footer = o.showPageNumbers && !size.roll && !single ? `<div class="pg" data-text="${esc(w("page_of"))}"></div>` : "";
   return `<!doctype html><html lang="${HTML_LANG[o.lang]}" dir="${rtl ? "rtl" : "ltr"}" data-print-template="${esc(design.id)}"${size.roll ? ' data-roll="true"' : ""}${single ? ' data-single="true"' : ""}><head><meta charset="utf-8"><title>${esc([title, doc.number].filter(Boolean).join(" "))}</title>`
-    + `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap">`
+    + FONTS
     + `<style>${css(o, size, cell, k.family)}</style></head><body class="${rtl ? "rtl" : "ltr"} ${design.head}${size.roll ? " roll" : ""}"><div class="sh">${mark}${inner}${footer}</div></body></html>`;
+}
+
+const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap">';
+
+/**
+ * The same document as one running page, for the ERP's shared print preview, which cuts it into sheets itself. Opened on its
+ * own (the public link behind the QR code) it reads as a normal page, on a phone too.
+ */
+export function renderFlowDocument(doc: PrintDocument, o: PrintOptions, extraCss = ""): string {
+  const k = findDocumentKind(doc.kind);
+  const size = sheetSize(o);
+  const design = findDesign(o.design);
+  const rtl = RTL_PRINT_LANGS.includes(o.lang);
+  const title = doc.title?.trim() || documentTitle(k, o.lang);
+  const flow = `
+@page{size:${size.w}mm ${size.h}mm;margin:${o.marginMm}mm;/* ${o.orientation} */}
+html{--m:0mm;--strip:0mm}
+.bl{margin-bottom:.9em}.fd{gap:.35em 1.2em}.sg{padding-top:4.6em}
+.tb td .n{white-space:nowrap}.end>div:first-child{flex:1 1 40%;min-width:0}.end>table.tot{width:auto!important;flex:0 1 auto;max-width:58%}
+.band .hd{margin:0 0 1em;padding:1em 1.1em}
+@media screen{html:not([data-erp-paginated]) body{background:#fff;max-width:${size.w}mm;margin:0 auto;padding:${o.marginMm}mm}}
+@media screen and (max-width:640px){html:not([data-erp-paginated]) body{padding:4mm}html:not([data-erp-paginated]) :is(.hd,.end){flex-direction:column}html:not([data-erp-paginated]) .pts{grid-auto-flow:row}html:not([data-erp-paginated]) .tb{display:block;overflow-x:auto}}`;
+  return `<!doctype html><html lang="${HTML_LANG[o.lang]}" dir="${rtl ? "rtl" : "ltr"}" data-print-template="${esc(design.id)}" data-erp-paginate="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc([title, doc.number].filter(Boolean).join(" "))}</title>`
+    + `${FONTS}<style>${css(o, size, size, k.family)}${flow}${extraCss}</style></head><body class="${rtl ? "rtl" : "ltr"} ${design.head}">${blocks(doc, title, chosenColumns(doc.columns ?? columnsFor(k, o.lang), o), doc.rows ?? [], o)}</body></html>`;
 }

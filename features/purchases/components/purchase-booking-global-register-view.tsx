@@ -102,7 +102,6 @@ export function PurchaseBookingGlobalRegisterView({
   const [usdRates, setUsdRates] = useState<Record<string, number>>({});
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [fullBillRow, setFullBillRow] = useState<any | null>(null);
-  const [invoiceTpl, setInvoiceTpl] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
 
   // UI Menus & Popups
@@ -1364,7 +1363,6 @@ export function PurchaseBookingGlobalRegisterView({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setInvoiceTpl(true);
                                   setSelectedRow(r);
                                   setDrawerOpen(true);
                                   close();
@@ -1619,8 +1617,7 @@ export function PurchaseBookingGlobalRegisterView({
       {selectedRow && drawerOpen && (
         <InvoiceDocumentView
           isOpen={drawerOpen}
-          onClose={() => { setDrawerOpen(false); setInvoiceTpl(false); }}
-          studio={invoiceTpl}
+          onClose={() => { setDrawerOpen(false); }}
           title={`${tr("Purchase Booking Order")} — ${selectedRow.purchaseBookingOrderNumber || selectedRow.purchase_order_no || ""}`}
           source="purchase_order"
           record={selectedInvoiceRecord}

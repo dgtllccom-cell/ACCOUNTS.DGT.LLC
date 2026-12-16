@@ -6,13 +6,12 @@ import { openInvoiceDocument } from "@/lib/reports/invoice-templates";
 import { normalizeTemplateDefault, resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
 import {
   TradeDocumentCenter,
-  canSaveDefaultFor,
   resolveBankCompanyId,
   resolveTradeSource,
   type TradeDocumentCenterProps,
 } from "@/features/reports/components/trade-document-center";
 
-vi.mock("@/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
+vi.mock("@/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiFetch: vi.fn(async () => ({ designs: {}, canShare: false })) }));
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
 vi.mock("@/lib/reports/resolve-document-branding", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -83,16 +82,6 @@ describe("gallery source and company wiring (pure helpers)", () => {
 
   it("returns null when no company can be found", () => {
     expect(resolveBankCompanyId({ source: "sales_order", record: {} })).toBeNull();
-  });
-
-  it("offers Set Default only for the document types the default API stores", () => {
-    expect(canSaveDefaultFor("commercial_invoice")).toBe(true);
-    expect(canSaveDefaultFor("packing_list")).toBe(true);
-    expect(canSaveDefaultFor("contract")).toBe(true);
-    expect(canSaveDefaultFor("purchase_invoice")).toBe(false);
-    expect(canSaveDefaultFor("sales_invoice")).toBe(false);
-    expect(canSaveDefaultFor("tax_invoice")).toBe(false);
-    expect(canSaveDefaultFor("purchase_order")).toBe(false);
   });
 });
 
@@ -191,50 +180,28 @@ describe("Commercial Document Center: preview and default behaviour", () => {
     vi.unstubAllGlobals();
   });
 
-  // Owner decision (ecd5fbf3): every purchase / sales document opens on the Damaan layout; a saved default does not replace it.
-  it("does not print before the saved default has loaded, then prints the Damaan layout", async () => {
-    const lookup = deferred<unknown>();
-    routeApi(() => lookup.promise);
-    renderCenter();
-    expect(previewButton().disabled).toBe(true);
-    lookup.resolve({ default: SAVED_PREMIUM });
-    await waitFor(() => expect(previewButton().disabled).toBe(false));
-    expect(screen.getByTitle("Preview Document").getAttribute("srcdoc")).toContain("CI-SO-0001");
-    expect(openMock).not.toHaveBeenCalled();
-    fireEvent.click(previewButton());
-    await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
-    expect(openMock.mock.calls[0][1]).toBe("tax_invoice");
-  });
-
-  it("keeps a template the user picked while the saved default is still loading", async () => {
-    const lookup = deferred<unknown>();
-    routeApi(() => lookup.promise);
-    renderCenter();
-    fireEvent.click(buttonByLabel("Modern"));
-    lookup.resolve({ default: SAVED_PREMIUM });
-    await waitFor(() => expect(previewButton().disabled).toBe(false));
-    fireEvent.click(previewButton());
-    await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
-    expect(openMock.mock.calls[0][1]).toBe("modern");
-  });
-
-  it("says so when the saved default cannot be read, blocks Set Default, and prints the built-in Damaan template", async () => {
-    routeApi(async () => { throw new Error("network down"); });
-    renderCenter();
-    expect(await screen.findByText(/could not be loaded/)).toBeTruthy();
-    expect(buttonByLabel("Set Default").disabled).toBe(true);
-    await waitFor(() => expect(previewButton().disabled).toBe(false));
-    fireEvent.click(previewButton());
-    await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
-    expect(openMock.mock.calls[0][1]).toBe("tax_invoice");
-  });
-
-  it("does not offer Set Default for a document type the default API cannot store", async () => {
+  // Owner decision (16-Dec-2026): purchase and sales documents use the DGT Office Studio templates instead of the old ones.
+  it("shows the document and opens it on the new template", async () => {
     routeApi(async () => ({ default: SERVER_FALLBACK }));
     renderCenter();
-    fireEvent.click(buttonByLabel("Purchase Invoice"));
-    expect(await screen.findByText(/not available for this document type/)).toBeTruthy();
-    expect(buttonByLabel("Set Default").disabled).toBe(true);
+    expect(previewButton().disabled).toBe(true);
+    await waitFor(() => expect(previewButton().disabled).toBe(false));
+    expect(screen.getByTitle("Preview Document").getAttribute("srcdoc")).toContain("CI-SO-0001");
+    fireEvent.click(previewButton());
+    await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
+    expect(openMock.mock.calls[0][1]).toBe("dgt_office");
+  });
+
+  it("keeps the design picked here for this document type, and no longer offers the old templates", async () => {
+    localStorage.clear();
+    routeApi(async () => ({ default: SERVER_FALLBACK }));
+    renderCenter();
+    expect(() => buttonByLabel("Premium")).toThrow();
+    await waitFor(() => expect(previewButton().disabled).toBe(false));
+    fireEvent.click(buttonByLabel("Black and gold"));
+    fireEvent.click(previewButton());
+    await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(localStorage.getItem("erp-form-designs") ?? "{}")).toEqual({ "invoice|commercial_invoice": expect.objectContaining({ design: "black-gold" }) });
   });
 
   it("keeps the dialog open and reports a failed build instead of closing silently", async () => {

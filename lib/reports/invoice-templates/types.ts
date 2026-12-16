@@ -10,7 +10,7 @@
 
 import type { TradeDocumentInput, TradeDocType } from "@/lib/reports/trade-documents/types";
 
-export type InvoiceTemplateId = "classic" | "modern" | "professional" | "compact" | "premium" | "tax_invoice" | "damaan_a4" | "proforma_grid" | "ruled_tax" | "damaan_classic" | "studio";
+export type InvoiceTemplateId = "classic" | "modern" | "professional" | "compact" | "premium" | "tax_invoice" | "damaan_a4" | "proforma_grid" | "ruled_tax" | "damaan_classic" | "studio" | "dgt_office";
 
 /**
  * Show/Hide controls threaded into every template's render call. A template
@@ -27,6 +27,10 @@ export type InvoiceTemplateFlags = {
   showTerms: boolean;
   showSignature: boolean;
   showHeaderFooter: boolean;
+  /** design, paper and columns chosen for this document (lib/print-templates/form-design.ts), kept with the public link */
+  design?: unknown;
+  /** leave hidden columns out of the HTML itself: previews and the public page, where the print preview does not do it */
+  finalColumns?: boolean;
 };
 
 export const DEFAULT_TEMPLATE_FLAGS: InvoiceTemplateFlags = {
