@@ -6,62 +6,7 @@ import React, { useCallback, useMemo, useState, useEffect, useRef } from "react"
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  Download,
-  Eye,
-  FileText,
-  FileSpreadsheet,
-  Package,
-  Printer,
-  Search,
-  Ship,
-  Trash2,
-  Lock,
-  Building2,
-  CheckCircle2,
-  User,
-  ArrowDownLeft,
-  ArrowUpRight,
-  MoreVertical,
-  Mail,
-  MessageCircle,
-  CheckSquare,
-  FileSignature,
-  Receipt,
-  PenLine,
-  Pin,
-  Save,
-  X,
-  Globe2,
-  BarChart3,
-  Edit3,
-  Settings,
-  ListChecks,
-  Truck,
-  MessageSquare,
-  Loader2,
-  Users,
-  ShieldCheck,
-  ArrowRight,
-  ArrowRightLeft,
-  SlidersHorizontal,
-  ShoppingCart,
-  Calendar,
-  MapPin,
-  Clock,
-  Send,
-  Repeat2,
-  CheckCheck,
-  FilePlus2,
-  ScanLine,
-  FileClock,
-  Mic,
-  Sparkles,
-  ChevronDown,
-  Maximize2
+  Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, FileText, FileSpreadsheet, Package, Printer, Search, Ship, Trash2, Lock, Building2, CheckCircle2, User, ArrowDownLeft, ArrowUpRight, MoreVertical, Mail, MessageCircle, CheckSquare, FileSignature, Receipt, PenLine, Pin, Save, X, Globe2, BarChart3, Edit3, Settings, ListChecks, Truck, MessageSquare, Loader2, Users, ShieldCheck, ArrowRight, ArrowRightLeft, SlidersHorizontal, ShoppingCart, Calendar, MapPin, Clock, Send, Repeat2, CheckCheck, FilePlus2, ScanLine, FileClock, Mic, Sparkles, ChevronDown, Maximize2, Coins,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -427,6 +372,22 @@ function LightStatusBadge({ status }) {
     <span className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-black uppercase ${badgeClass}`}>
       {status || "Open"}
     </span>
+  );
+}
+
+const PART_TONES = {
+  orange: "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-200",
+  blue: "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200",
+  amber: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200",
+  green: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200",
+};
+/** One named part of the Step 1 form: accounts, contract and payment, shipping, currency. */
+function FormPart({ icon: Icon, tone, title, testId, children }) {
+  return (
+    <section data-testid={testId} className="rounded-xl border border-slate-200 dark:border-slate-800">
+      <h4 className={`flex items-center gap-2 rounded-t-xl border-b px-3 py-2 text-[13px] font-bold ${PART_TONES[tone]}`}><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{title}</h4>
+      <div className="grid grid-cols-2 items-start gap-2.5 p-3">{children}</div>
+    </section>
   );
 }
 
@@ -4139,11 +4100,6 @@ export function PurchaseOrderWizard({
       {statusPosted ? t(lang, "pbk.status_posted", "Posted") : t(lang, "pbk.status_draft", "Draft")}
     </span>
   );
-  const openBookingReport = () => {
-    setReportSaved(!!form.orderReportRemarks);
-    setIsTransferred(Boolean(isTransferred || loadedBillSerials?.posted));
-    setActiveTab("report");
-  };
   const headerTitle = unifiedTop ? (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -4156,14 +4112,6 @@ export function PurchaseOrderWizard({
         </h1>
         {statusBadge}
       </div>
-      <nav className="flex gap-0.5 rounded-[9px] bg-slate-100 p-[3px] dark:bg-slate-800">
-        <span className="rounded-[7px] bg-white px-2.5 py-1 text-[11px] font-bold uppercase text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100">
-          {t(lang, "purchase.header_order_title", "Purchase Booking Order")}
-        </span>
-        <button type="button" onClick={openBookingReport} className="rounded-[7px] px-2.5 py-1 text-[11px] font-semibold uppercase text-emerald-700 hover:bg-white/70 dark:text-emerald-400">
-          {t(lang, "purchase.header_report_title", "Purchase Booking Report")}
-        </button>
-      </nav>
     </div>
   ) : (
     <div className="flex items-center gap-3 shrink-0">
@@ -5233,21 +5181,15 @@ export function PurchaseOrderWizard({
                     );
                   })()}
                   {/* ================= MAIN 2-COLUMN WORKSPACE ================= */}
-                  <div className="grid w-full min-w-0 items-start gap-2 rounded-xl bg-[#f2f6f7] p-2 dark:bg-slate-950 lg:grid-cols-[minmax(300px,24%)_minmax(0,1fr)] min-[1800px]:grid-cols-[minmax(560px,30%)_minmax(0,1fr)]">
+                  <div className="grid w-full min-w-0 items-start gap-2 rounded-xl bg-[#f2f6f7] p-2 dark:bg-slate-950 lg:grid-cols-[minmax(340px,28%)_minmax(0,1fr)]">
                     {/* LEFT COLUMN: Form (Step 1 Booking or Step 2 Goods) */}
                     <div className="min-w-0 w-full space-y-2">
                       {activeTab === "booking" && (
                         <fieldset disabled={isTransferred && !canEditPosted} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 w-full">
-                          <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                            <FileText className="h-4 w-4 text-blue-600" />
-                            <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
-                              {t(lang, "purchase.booking_bill_info_title", "Purchase Booking / Bill Info")}
-                            </h3>
-                          </div>
-
-                          <div className="grid items-start gap-3 min-[1800px]:grid-cols-2">
+                          <div className="space-y-3">
+                            <FormPart icon={Users} tone="orange" title={pbkT("part_accounts", "Accounts")} testId="pbk-part-accounts">
                             {/* Purchase Account (DR) */}
-                            <div className="relative" ref={purchaseDropdownRef}>
+                            <div className="relative col-span-2 min-[1800px]:col-span-1" ref={purchaseDropdownRef}>
                               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.purchase_account_dr_star", "Purchase Account (DR)*")}</label>
                               <div className="relative flex items-center">
                                 <input
@@ -5352,7 +5294,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {/* Sales Account (CR) */}
-                            <div className="relative" ref={salesDropdownRef}>
+                            <div className="relative col-span-2 min-[1800px]:col-span-1" ref={salesDropdownRef}>
                               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.sales_account_cr_star", "Sales Account (CR)*")}</label>
                               <div className="relative flex items-center">
                                 <input
@@ -5456,6 +5398,9 @@ export function PurchaseOrderWizard({
                               )}
                             </div>
 
+                            </FormPart>
+
+                            <FormPart icon={FileText} tone="blue" title={pbkT("part_contract", "Contract and payment")} testId="pbk-part-contract">
                             {/* Contract No */}
                             <div>
                               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("contract_no", "Contract No.")} *</label>
@@ -5515,7 +5460,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {/* Payment Country */}
-                            <div>
+                            <div className="col-span-2">
                               <label className={pbkLabelCls}>{pbkT("payment_country", "Payment Country")} *</label>
                               <SearchableSelect
                                 value={form.paymentCountry || ""}
@@ -5525,8 +5470,11 @@ export function PurchaseOrderWizard({
                               />
                             </div>
 
+                            </FormPart>
+
+                            <FormPart icon={Ship} tone="amber" title={pbkT("part_shipping", "Shipping")} testId="pbk-part-shipping">
                             {/* Ship Type + only the fields that belong to it */}
-                            <div>
+                            <div className="col-span-2">
                               <label className={pbkLabelCls}>{pbkT("ship_type", "Ship Type")} *</label>
                               <ShipTypeField form={form} saved={shipRoutes} lang={lang} testId="pbk-ship-type" className={pbkFieldCls}
                                 onPick={(route) => setForm((prev) => {
@@ -5537,7 +5485,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {shipModes.includes("By Sea") && (
-                              <div data-testid="pbk-transport-sea" className="rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 space-y-2.5 dark:border-amber-900/50 dark:bg-amber-950/10">
+                              <div data-testid="pbk-transport-sea" className="col-span-2 grid grid-cols-2 gap-2.5">
                                 <div>
                                   <label className={pbkLabelCls}>{pbkT("container_size", "Container Size")} *</label>
                                   <SearchableSelect
@@ -5566,7 +5514,7 @@ export function PurchaseOrderWizard({
                                     addOptionLabel={pbkT("new_container_name", "New Container Name")}
                                   />
                                 </div>
-                                <div>
+                                <div className="col-span-2">
                                   <label className={pbkLabelCls}>{pbkT("container_qty", "Container Qty")} *</label>
                                   <input type="number" min="1" step="1" data-testid="pbk-container-qty"
                                     value={form.containerCount ?? ""}
@@ -5576,7 +5524,7 @@ export function PurchaseOrderWizard({
                               </div>
                             )}
                             {shipModes.includes("By Road") && (
-                              <div data-testid="pbk-transport-road" className="grid grid-cols-2 gap-2.5 rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 dark:border-amber-900/50 dark:bg-amber-950/10">
+                              <div data-testid="pbk-transport-road" className="col-span-2 grid grid-cols-2 gap-2.5">
                                 <div>
                                   <label className={pbkLabelCls}>{pbkT("truck_name", "Truck Name")} *</label>
                                   <SearchableSelect
@@ -5601,7 +5549,7 @@ export function PurchaseOrderWizard({
                               </div>
                             )}
                             {shipModes.includes("By Train") && (
-                              <div data-testid="pbk-transport-train" className="rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 dark:border-amber-900/50 dark:bg-amber-950/10">
+                              <div data-testid="pbk-transport-train" className="col-span-2">
                                 <label className={pbkLabelCls}>{pbkT("train_name", "Train Name")} <span className="font-semibold text-slate-400">({pbkT("optional", "optional")})</span></label>
                                 <SearchableSelect
                                   value={form.trainName || ""}
@@ -5617,7 +5565,7 @@ export function PurchaseOrderWizard({
                               </div>
                             )}
                             {shipModes.includes("By Air") && (
-                              <div data-testid="pbk-transport-air" className="rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 dark:border-amber-900/50 dark:bg-amber-950/10">
+                              <div data-testid="pbk-transport-air" className="col-span-2">
                                 <label className={pbkLabelCls}>{pbkT("cargo_plane_name", "Cargo Plane Name")} *</label>
                                 <SearchableSelect
                                   value={form.cargoPlaneName || ""}
@@ -5633,8 +5581,11 @@ export function PurchaseOrderWizard({
                               </div>
                             )}
 
+                            </FormPart>
+
+                            <FormPart icon={Coins} tone="green" title={pbkT("part_currency", "Currency")} testId="pbk-part-currency">
                             {/* Currency: Purchase Currency × / ÷ Exchange Rate → Final Currency */}
-                            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 space-y-2.5 dark:border-slate-800 dark:bg-slate-900/50">
+                            <div className="col-span-2 space-y-2.5">
                               <div className="grid grid-cols-2 gap-2.5">
                                 <div>
                                   <label className={pbkLabelCls}>{pbkT("purchase_currency", "Purchase Currency")} *</label>
@@ -5697,7 +5648,9 @@ export function PurchaseOrderWizard({
                               </div>
                             </div>
 
-                            <div className="col-span-full pt-1 grid grid-cols-2 gap-2">
+                            </FormPart>
+
+                            <div className={`grid grid-cols-2 gap-2 pt-1 ${unifiedTop ? "lg:hidden" : ""}`}>
                               <button type="button" data-testid="pbk-step1-save" disabled={stepSaving} onClick={() => handleStepSave("booking")}
                                 className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
                                 <Save className="h-4 w-4" /> {stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
@@ -6401,7 +6354,7 @@ export function PurchaseOrderWizard({
                               </details>
                             </section>
 
-                            <div className="pt-1 grid grid-cols-2 gap-2">
+                            <div className={`grid grid-cols-2 gap-2 pt-1 ${unifiedTop ? "lg:hidden" : ""}`}>
                               <button type="button" data-testid="pbk-step3-save" disabled={stepSaving} onClick={() => handleStepSave("shipping")}
                                 className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
                                 <Save className="h-4 w-4" /> {stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}

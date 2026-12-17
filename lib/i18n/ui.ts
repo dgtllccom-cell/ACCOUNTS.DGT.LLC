@@ -15242,6 +15242,10 @@ export type UiKey =
   | "pbk.ship_new_modes"
   | "pbk.ship_new_transit"
   | "pbk.ship_new_cancel"
+  | "pbk.part_accounts"
+  | "pbk.part_contract"
+  | "pbk.part_shipping"
+  | "pbk.part_currency"
   | "sbr.edited_times"
   | "sbr.title_short"
   | "sbr.search"
@@ -44050,6 +44054,10 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "pbk.part_accounts": "Accounts",
+  "pbk.part_contract": "Contract and payment",
+  "pbk.part_shipping": "Shipping",
+  "pbk.part_currency": "Currency",
   "pbk.ship_sea_direct": "By Sea (direct)",
   "pbk.ship_sea_transit": "By Sea with Transit",
   "pbk.ship_road_transit": "By Road with Transit",
@@ -74706,6 +74714,10 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "pbk.part_accounts": "اکاؤنٹ",
+  "pbk.part_contract": "معاہدہ اور ادائیگی",
+  "pbk.part_shipping": "شپنگ",
+  "pbk.part_currency": "کرنسی",
   "pbk.ship_sea_direct": "بذریعہ سمندر (ڈائریکٹ)",
   "pbk.ship_sea_transit": "بذریعہ سمندر، بیچ میں ٹرانزٹ",
   "pbk.ship_road_transit": "بذریعہ سڑک، بیچ میں ٹرانزٹ",
@@ -105591,6 +105603,10 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "pbk.part_accounts": "الحسابات",
+  "pbk.part_contract": "العقد والدفع",
+  "pbk.part_shipping": "الشحن",
+  "pbk.part_currency": "العملة",
   "pbk.ship_sea_direct": "بحرًا (مباشر)",
   "pbk.ship_sea_transit": "بحرًا مع ترانزيت",
   "pbk.ship_road_transit": "برًا مع ترانزيت",
@@ -136475,6 +136491,10 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "pbk.part_accounts": "حساب‌ها",
+  "pbk.part_contract": "قرارداد و پرداخت",
+  "pbk.part_shipping": "حمل",
+  "pbk.part_currency": "ارز",
   "pbk.ship_sea_direct": "دریایی (مستقیم)",
   "pbk.ship_sea_transit": "دریایی با ترانزیت",
   "pbk.ship_road_transit": "زمینی با ترانزیت",
@@ -167364,6 +167384,10 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "pbk.part_accounts": "حسابونه",
+  "pbk.part_contract": "تړون او تادیه",
+  "pbk.part_shipping": "لېږد",
+  "pbk.part_currency": "اسعار",
   "pbk.ship_sea_direct": "د سمندر له لارې (مستقیم)",
   "pbk.ship_sea_transit": "د سمندر له لارې، له ټرانزیټ سره",
   "pbk.ship_road_transit": "د سړک له لارې، له ټرانزیټ سره",
