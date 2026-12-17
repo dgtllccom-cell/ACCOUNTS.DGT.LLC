@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CalendarClock, CheckCircle2, Landmark, Loader2, Plus, ShieldCheck, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 
@@ -19,7 +20,10 @@ type Row = Record<string, any>;
 const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 dark:border-slate-700 dark:bg-slate-800";
 const PKR = (v: any) => (v == null || v === "" ? "—" : new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v)));
 const d10 = (v: any) => (v ? String(v).slice(0, 10) : "—");
-const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function shortMonth(monthNumber: number, lang: string): string {
+  const list = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
+  return list[Number(monthNumber) - 1] ?? "";
+}
 const STATUS_TONE: Record<string, string> = {
   draft: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
   in_preparation: "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300",
@@ -103,7 +107,7 @@ export function PkSalesTaxView({ lang }: { lang?: string }) {
                       <tr key={r.id} data-testid="pkst-row" data-status={r.status} onClick={() => setOpenId(r.id)} className="cursor-pointer border-t border-slate-100 hover:bg-green-50/40 dark:border-slate-800 dark:hover:bg-green-950/20">
                         <td className="px-3 py-2 font-mono font-semibold">{r.return_no}</td>
                         <td className="px-3 py-2">{r.company_name ?? r.legal_name}<div className="font-mono text-[11px] text-slate-400" dir="ltr">{r.strn}</div></td>
-                        <td className="px-3 py-2 font-mono" dir="ltr">{MONTHS[r.period_month]} {r.period_year}</td>
+                        <td className="px-3 py-2 font-mono" dir="ltr">{shortMonth(r.period_month, s.lang)} {r.period_year}</td>
                         <td className="px-3 py-2">
                           <span className="font-mono" dir="ltr">{d10(r.filing_deadline)}</span>
                           {open && <span className={`ms-2 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${days < 0 ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300" : days <= 15 ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{days < 0 ? s.t("overdue_by", "overdue") : `${days} ${s.t("days_left", "days left")}`}</span>}
@@ -181,7 +185,7 @@ function ReturnDetail({ s, id, statusLabel, onClose, setError, setNotice }: Comm
         <div>
           <p className="font-mono text-xs text-slate-500">{c.return_no}</p>
           <h2 className="text-base font-bold">{m.company_name ?? m.legal_name} <span className="font-mono text-xs text-slate-400" dir="ltr">STRN {m.strn}</span></h2>
-          <p className="text-xs text-slate-500"><span dir="ltr">{MONTHS[c.period_month]} {c.period_year}</span> · <CalendarClock className="inline h-3.5 w-3.5" /> {s.t("deadline", "Filing deadline")}: <b dir="ltr" data-testid="pkst-deadline">{d10(c.filing_deadline)}</b> · {s.t("responsible", "Responsible")}: {m.responsible_name ?? "—"}</p>
+          <p className="text-xs text-slate-500"><span dir="ltr">{shortMonth(c.period_month, s.lang)} {c.period_year}</span> · <CalendarClock className="inline h-3.5 w-3.5" /> {s.t("deadline", "Filing deadline")}: <b dir="ltr" data-testid="pkst-deadline">{d10(c.filing_deadline)}</b> · {s.t("responsible", "Responsible")}: {m.responsible_name ?? "—"}</p>
         </div>
         <div className="flex items-center gap-2">
           <span data-testid="pkst-status" className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_TONE[c.status]}`}>{statusLabel(c.status)}</span>
@@ -294,7 +298,7 @@ function NewReturnModal({ s, onClose, onCreated }: { s: ReturnType<typeof useErp
           <L label={s.t("period_year", "Period year")}><input data-testid="pkst-f-year" type="number" className={INP} dir="ltr" value={f.periodYear} onChange={(e) => setF({ ...f, periodYear: Number(e.target.value) })} /></L>
           <L label={s.t("period_month", "Period month")}>
             <select data-testid="pkst-f-month" className={INP} value={f.periodMonth} onChange={(e) => setF({ ...f, periodMonth: Number(e.target.value) })}>
-              {MONTHS.slice(1).map((mm, i) => <option key={i + 1} value={i + 1}>{mm}</option>)}
+              {(MONTHS_SHORT[s.lang] ?? MONTHS_SHORT.en).map((mm, i) => <option key={i + 1} value={i + 1}>{mm}</option>)}
             </select>
           </L>
           <L label={s.t("strn", "Sales Tax Registration Number (STRN)")}><input className={INP} dir="ltr" value={f.strn} onChange={(e) => setF({ ...f, strn: e.target.value })} /></L>

@@ -25,6 +25,7 @@
 
 import { t } from "@/lib/i18n/ui";
 import { printStore } from "@/lib/store/print-store";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 
 export type LedgerPrintOrientation = "portrait" | "landscape";
 
@@ -251,10 +252,8 @@ function ltr(v: unknown): string {
   return `<bdi dir="ltr">${esc(v)}</bdi>`;
 }
 
-const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** Formats YYYY-MM-DD as "01 Jan 2026" while preserving the raw date in a data attribute */
-function formatDisplayDate(raw: string | null | undefined): string {
+/** Formats YYYY-MM-DD as "01 Jan 2026" (localized month) while preserving the raw date in a data attribute */
+function formatDisplayDate(raw: string | null | undefined, lang: string = "en"): string {
   if (!raw) return "—";
   const s = String(raw).trim();
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -262,7 +261,8 @@ function formatDisplayDate(raw: string | null | undefined): string {
     const yyyy = m[1];
     const mm = Number(m[2]);
     const dd = m[3];
-    const mon = MONTHS_SHORT[mm - 1];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
+    const mon = months[mm - 1];
     if (mon) {
       return `<bdi dir="ltr" data-raw="${esc(s.slice(0, 10))}">${esc(`${dd} ${mon} ${yyyy}`)}</bdi>`;
     }
@@ -573,7 +573,7 @@ export function buildLedgerStatementPrintHtml(
       <div class="p-kv"><span class="k">${esc(L("country", "Country"))}</span><span class="v">${esc(a.country || "—")}</span></div>
       <div class="p-kv"><span class="k">${esc(L("category", "Category"))}</span><span class="v">${esc(a.category || a.kind || "—")}</span></div>
       <div class="p-kv"><span class="k">${esc(L("branch_country_lbl", "Branch / Country"))}</span><span class="v" data-state-city="${esc(stateCityJoined)}">${ltr(branchCountryJoined)}</span></div>
-      <div class="p-kv"><span class="k">${esc(L("opened_lbl", "Opened"))}</span><span class="v">${formatDisplayDate(a.openedDate)}</span></div>
+      <div class="p-kv"><span class="k">${esc(L("opened_lbl", "Opened"))}</span><span class="v">${formatDisplayDate(a.openedDate, lang)}</span></div>
       <div class="p-kv"><span class="k">${esc(L("final_address", "Final Address"))}</span><span class="v">${esc(resolvedFinalAddress)}</span></div>
       <div class="p-kv"><span class="k">${esc(L("contact_lbl", "Contact"))}</span><span class="v">${ltr(a.phone || "—")}</span></div>
       <div class="p-kv"><span class="k">${esc(L("whatsapp", "WhatsApp"))}</span><span class="v">${ltr(a.whatsapp || "—")}</span></div>
@@ -587,8 +587,8 @@ export function buildLedgerStatementPrintHtml(
       <div class="p-sum-item"><span class="k">${esc(L("debit_short", "Debit"))}</span><span class="v">${ltr(money(data.totalDebit))}</span></div>
       <div class="p-sum-item"><span class="k">${esc(L("credit_short", "Credit"))}</span><span class="v">${ltr(money(data.totalCredit))}</span></div>
       <div class="p-sum-item"><span class="k">${esc(L("col_balance", "Balance"))}</span><span class="v">${balWithSide(data.closingBalance)}</span></div>
-      <div class="p-sum-item"><span class="k">${esc(L("start_lbl", "Start"))}</span><span class="v">${formatDisplayDate(data.fromDate)}</span></div>
-      <div class="p-sum-item"><span class="k">${esc(L("last_lbl", "Last"))}</span><span class="v">${formatDisplayDate(data.toDate)}</span></div>
+      <div class="p-sum-item"><span class="k">${esc(L("start_lbl", "Start"))}</span><span class="v">${formatDisplayDate(data.fromDate, lang)}</span></div>
+      <div class="p-sum-item"><span class="k">${esc(L("last_lbl", "Last"))}</span><span class="v">${formatDisplayDate(data.toDate, lang)}</span></div>
       <div class="p-sum-item"><span class="k">${esc(L("entries", "Entries"))}</span><span class="v">${ltr(computedLines.length)}</span></div>
     </div>
   </section>
@@ -613,7 +613,7 @@ export function buildLedgerStatementPrintHtml(
         <div class="l-kv"><span class="k">${esc(L("account_name_lbl", "Account Name"))}</span><span class="v">${esc(a.name || "—")}</span></div>
         <div class="l-kv"><span class="k">${esc(L("currency", "Currency"))}</span><span class="v">${ltr(a.currency || "—")}</span></div>
         <div class="l-kv"><span class="k">${esc(L("customer_no", "Customer No."))}</span><span class="v">${ltr(a.customerNumber || "—")}</span></div>
-        <div class="l-kv"><span class="k">${esc(L("opened_date", "Opened Date"))}</span><span class="v">${formatDisplayDate(a.openedDate)}</span></div>
+        <div class="l-kv"><span class="k">${esc(L("opened_date", "Opened Date"))}</span><span class="v">${formatDisplayDate(a.openedDate, lang)}</span></div>
         <div class="l-kv"><span class="k">${esc(L("account_type", "Account Type"))}</span><span class="v">${esc(a.kind || "—")}</span></div>
         <div class="l-kv"><span class="k">${esc(L("state_city", "State / City"))}</span><span class="v">${esc(stateCityJoined)}</span></div>
         <div class="l-kv"><span class="k">${esc(L("branch_name", "Branch Name"))}</span><span class="v">${esc(a.branchName || a.branch || "—")}</span></div>
@@ -634,8 +634,8 @@ export function buildLedgerStatementPrintHtml(
         <div class="l-sum-row"><span class="k">${esc(L("total_debit", "Total Debit"))}</span><span class="v">${ltr(money(data.totalDebit))}</span></div>
         <div class="l-sum-row"><span class="k">${esc(L("total_credit", "Total Credit"))}</span><span class="v">${ltr(money(data.totalCredit))}</span></div>
         <div class="l-sum-row"><span class="k">${esc(L("grand_balance", "Grand Balance"))}</span><span class="v">${balWithSide(data.closingBalance)}</span></div>
-        <div class="l-sum-row"><span class="k">${esc(L("starting_date", "Starting Date"))}</span><span class="v">${formatDisplayDate(data.fromDate)}</span></div>
-        <div class="l-sum-row"><span class="k">${esc(L("last_date", "Last Date"))}</span><span class="v">${formatDisplayDate(data.toDate)}</span></div>
+        <div class="l-sum-row"><span class="k">${esc(L("starting_date", "Starting Date"))}</span><span class="v">${formatDisplayDate(data.fromDate, lang)}</span></div>
+        <div class="l-sum-row"><span class="k">${esc(L("last_date", "Last Date"))}</span><span class="v">${formatDisplayDate(data.toDate, lang)}</span></div>
         <div class="l-sum-row last"><span class="k">${esc(L("total_entries", "Total Entries"))}</span><span class="v">${ltr(computedLines.length)}</span></div>
       </div>
     </div>

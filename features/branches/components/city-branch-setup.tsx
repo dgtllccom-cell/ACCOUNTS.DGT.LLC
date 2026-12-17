@@ -15,7 +15,7 @@ import { BranchLiveReportPanel } from "@/features/branches/components/branch-liv
 import { BranchRecordProfile, type BranchProfileSection } from "@/features/branches/components/branch-record-profile";
 import { BranchReportActionsMenu } from "@/features/branches/components/branch-report-actions-menu";
 import { downloadCsv } from "@/features/branches/components/branch-report-export";
-import { PermissionAssignmentSection } from "@/features/users/components/permission-assignment-section";
+import { formatPermissionGrants, PermissionAssignmentSection } from "@/features/users/components/permission-assignment-section";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
 import {
   LocationHierarchySelect,
@@ -551,9 +551,9 @@ function CityBranchSetupContent() {
       {
         label: tt("cbs.permission_grants", "Permission Grants"),
         value: activeExistingCityBranch?.permission_grants?.length
-          ? activeExistingCityBranch.permission_grants.join(", ")
+          ? formatPermissionGrants(activeExistingCityBranch.permission_grants, lang)
           : permissionGrants.length
-            ? permissionGrants.join(", ")
+            ? formatPermissionGrants(permissionGrants, lang)
             : "-"
       },
       { label: tt("cbs.contacts", "Contacts"), value: contactItems.length ? contactItems.join(", ") : "-" }
@@ -650,9 +650,9 @@ function CityBranchSetupContent() {
           {
             label: tt("cbs.granted_permissions", "Granted Permissions"),
             value: activeExistingCityBranch?.permission_grants?.length
-              ? activeExistingCityBranch.permission_grants.join(", ")
+              ? formatPermissionGrants(activeExistingCityBranch.permission_grants, lang)
               : permissionGrants.length
-                ? permissionGrants.join(", ")
+                ? formatPermissionGrants(permissionGrants, lang)
                 : ""
           }
         ]

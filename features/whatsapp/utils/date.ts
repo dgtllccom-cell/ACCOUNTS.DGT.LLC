@@ -1,5 +1,6 @@
 // features/whatsapp/utils/date.ts
 // Pure JS/TS helper functions to format dates, avoiding external dependencies like date-fns.
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 
 export function formatDistanceToNow(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
@@ -21,7 +22,8 @@ export function formatDistanceToNow(date: Date | string): string {
 
 export function formatDateTime(
   date: Date | string,
-  formatStr: "dd MMM yyyy, HH:mm" | "dd MMM, HH:mm" | "MMMM d, yyyy" | "HH:mm"
+  formatStr: "dd MMM yyyy, HH:mm" | "dd MMM, HH:mm" | "MMMM d, yyyy" | "HH:mm",
+  lang: string = "en"
 ): string {
   const d = typeof date === "string" ? new Date(date) : date;
   if (isNaN(d.getTime())) return "";
@@ -30,12 +32,10 @@ export function formatDateTime(
   const hh = pad(d.getHours());
   const mm = pad(d.getMinutes());
   
-  const monthsShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const monthsLong = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  
+  const monthsShort = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
   const day = d.getDate();
   const monthShort = monthsShort[d.getMonth()];
-  const monthLong = monthsLong[d.getMonth()];
+  const monthLong = lang === "en" ? MONTHS_SHORT.en[d.getMonth()] : monthShort;
   const year = d.getFullYear();
   
   if (formatStr === "HH:mm") {

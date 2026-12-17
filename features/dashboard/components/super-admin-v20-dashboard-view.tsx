@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import {
   SuperAdminOverviewCharts,
   type CountryFinancialSummary,
@@ -51,14 +52,16 @@ function money(value: number) {
   return `${rounded < 0 ? "-" : ""}$${formatted}`;
 }
 
-function formatDate(d: Date): string {
+function formatDate(d: Date, lang: string): string {
   try {
     const day = String(d.getDate()).padStart(2, "0");
-    const month = d.toLocaleString("en-US", { month: "short" }).toUpperCase();
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
+    const rawMonth = months[d.getMonth()] ?? MONTHS_SHORT.en[d.getMonth()];
+    const month = lang === "en" ? rawMonth.toUpperCase() : rawMonth;
     const year = d.getFullYear();
     return `${day} ${month} ${year}`;
   } catch {
-    return "10 OCT 2026";
+    return "";
   }
 }
 
@@ -75,7 +78,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
   const [selectedCountry, setSelectedCountry] = useState("all");
   const [appliedCountry, setAppliedCountry] = useState("all");
 
-  const todayStr = useMemo(() => formatDate(new Date()), []);
+  const todayStr = useMemo(() => formatDate(new Date(), lang), [lang]);
 
   const handleApply = () => {
     setAppliedCountry(selectedCountry);

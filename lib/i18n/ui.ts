@@ -47494,6 +47494,9 @@ const en: Dict = {
   "printdoc.s_place": "Sample city",
   "printdoc.s_text1": "This is sample text. It shows how a letter or contract looks on the paper you chose.",
   "printdoc.s_text2": "Write your own words in the Content section. The design, language and paper can be changed at any time.",
+  "setmenu.theme_colors": "Theme Colors",
+  "setmenu.theme_colors_desc": "Choose one of 10 ERP colors. Your selection is saved automatically.",
+  "setmenu.core_configuration_desc": "All settings modules are synced with role-based access permissions. Super Admins have full access across all countries and branch networks.",
 };
 
 const ur: Dict = {
@@ -78396,6 +78399,9 @@ const ur: Dict = {
   "printdoc.s_place": "نمونہ شہر",
   "printdoc.s_text1": "یہ نمونے کی تحریر ہے۔ اس سے معلوم ہوتا ہے کہ آپ کے چنے ہوئے کاغذ پر خط یا معاہدہ کیسا نظر آئے گا۔",
   "printdoc.s_text2": "مواد کے حصے میں اپنی تحریر لکھیں۔ ڈیزائن، زبان اور کاغذ کسی بھی وقت بدلے جا سکتے ہیں۔",
+  "setmenu.theme_colors": "تھیم کے رنگ",
+  "setmenu.theme_colors_desc": "10 ERP رنگوں میں سے ایک منتخب کریں۔ آپ کا انتخاب خود بخود محفوظ ہو جاتا ہے۔",
+  "setmenu.core_configuration_desc": "تمام سیٹنگز ماڈیولز کردار پر مبنی رسائی کے اختیارات کے ساتھ منسلک ہیں۔ سپر ایڈمنز کو تمام ممالک اور برانچ نیٹ ورکس تک مکمل رسائی حاصل ہے۔",
 };
 
 const ar: Dict = {
@@ -109299,6 +109305,9 @@ const ar: Dict = {
   "printdoc.s_place": "مدينة تجريبية",
   "printdoc.s_text1": "هذا نص تجريبي يوضح شكل الرسالة أو العقد على الورق الذي اخترته.",
   "printdoc.s_text2": "اكتب نصك في قسم المحتوى. يمكن تغيير التصميم واللغة والورق في أي وقت.",
+  "setmenu.theme_colors": "ألوان السمة",
+  "setmenu.theme_colors_desc": "اختر واحدًا من 10 ألوان للنظام. يتم حفظ اختيارك تلقائيًا.",
+  "setmenu.core_configuration_desc": "جميع وحدات الإعدادات متزامنة مع صلاحيات الوصول حسب الدور. يمتلك المشرفون العامون صلاحية الوصول الكاملة عبر جميع الدول وشبكات الفروع.",
 };
 
 const fa: Dict = {
@@ -140201,6 +140210,9 @@ const fa: Dict = {
   "printdoc.s_place": "شهر نمونه",
   "printdoc.s_text1": "این متن نمونه است و نشان می‌دهد نامه یا قرارداد روی کاغذ انتخابی چگونه دیده می‌شود.",
   "printdoc.s_text2": "متن خود را در بخش محتوا بنویسید. طرح، زبان و کاغذ هر زمان قابل تغییر است.",
+  "setmenu.theme_colors": "رنگ‌های پوسته",
+  "setmenu.theme_colors_desc": "یکی از 10 رنگ سیستم را انتخاب کنید. انتخاب شما به‌صورت خودکار ذخیره می‌شود.",
+  "setmenu.core_configuration_desc": "همه بخش‌های تنظیمات با مجوزهای دسترسی بر اساس نقش همگام هستند. مدیران کل به تمام کشورها و شبکه‌های شعب دسترسی کامل دارند.",
 };
 
 const ps: Dict = {
@@ -171110,6 +171122,9 @@ const ps: Dict = {
   "printdoc.s_place": "د نمونې ښار",
   "printdoc.s_text1": "دا د نمونې متن دی. ښیي چې لیک یا تړون ستاسو پر ټاکلي کاغذ څنګه ښکاري.",
   "printdoc.s_text2": "خپل متن د منځپانګې په برخه کې ولیکئ. ډیزاین، ژبه او کاغذ هر وخت بدلېدای شي.",
+  "setmenu.theme_colors": "د بڼې رنګونه",
+  "setmenu.theme_colors_desc": "له 10 سیسټم رنګونو څخه یو وټاکئ. ستاسو ټاکنه په اتوماتيک ډول خوندي کېږي.",
+  "setmenu.core_configuration_desc": "د ترتیباتو ټولې برخې د رول پر بنسټ د لاسرسي اجازو سره همغږې دي. سوپر اډمینان ټولو هېوادونو او د څانګو شبکو ته بشپړ لاسرسی لري.",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
