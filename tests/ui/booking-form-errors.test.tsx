@@ -75,3 +75,11 @@ it("New keeps a branch login's own country and leaves the opened bill, so saving
   fireEvent.click(screen.getByTestId("pbk-step1-save"));
   expect(alerts.at(-1)).toMatch(/Purchase Account/); expect(posts).toEqual([]);
 });
+
+it("Step 1 has four named parts and says its title once", async () => {
+  render(<PurchaseOrderWizard startOnForm session={{ id: "s", scopes: { countryIds: ["c1"], countryBranchIds: ["b1"] }, roles: ["city_branch_admin"] }} />);
+  await waitFor(() => expect(screen.getByTestId("pbk-part-accounts")).toBeTruthy());
+  expect(["accounts", "contract", "shipping", "currency"].map((p) => screen.getByTestId(`pbk-part-${p}`).querySelector("h4")!.textContent)).toEqual(["Accounts", "Contract and payment", "Shipping", "Currency"]);
+  expect(screen.getByTestId("pbk-part-shipping").contains(screen.getByTestId("pbk-container-qty"))).toBe(true);
+  expect(screen.getAllByText("Payment Condition").length).toBe(1); // the summary card; the form's own label carries a star
+});
