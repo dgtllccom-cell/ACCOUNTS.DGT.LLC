@@ -80,9 +80,9 @@ export function WhatsAppDirectory() {
               {shown.map((r) => (
                 <tr key={r.numbers[0]} className="border-t border-border align-top">
                   <td className="whitespace-nowrap px-3 py-2 font-medium">
-                    {r.numbers.map((n) => <div key={n} dir="ltr">{n}</div>)}
+                    <div>{r.numbers.map((n) => <div key={n} dir="ltr">{n}</div>)}</div>
                   </td>
-                  <td className="px-3 py-2">{r.names.map((n) => <div key={n}>{n}</div>)}</td>
+                  <td className="px-3 py-2"><div>{r.names.map((n) => <div key={n}>{n}</div>)}</div></td>
                   <td className="px-3 py-2">{r.countries.join(", ")}</td>
                   <td className="px-3 py-2">{r.branches.join(", ")}</td>
                 </tr>
