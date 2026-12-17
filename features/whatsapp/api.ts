@@ -1,6 +1,7 @@
 // features/whatsapp/api.ts
 // Client-side fetch helpers for WhatsApp module API routes.
 
+import { fromServer } from "./utils/from-server";
 import type {
   WhatsAppAccount,
   WhatsAppConversation,
@@ -21,7 +22,7 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   if (!res.ok || !json.ok) {
     throw new Error(json.error?.message ?? "API error");
   }
-  return json.data as T;
+  return fromServer<T>(json.data);
 }
 
 // ─── Accounts ─────────────────────────────────────────────────────────────────
