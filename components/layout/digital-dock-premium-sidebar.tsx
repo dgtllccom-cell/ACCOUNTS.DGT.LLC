@@ -629,6 +629,12 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     ],
   },
   {
+    key: "meta",
+    label: nt("Meta"),
+    href: "/dashboard/meta",
+    icon: MessageCircle,
+  },
+  {
     key: "dgt-mail-management",
     label: nt("DGT Mail Management"),
     icon: Mail,

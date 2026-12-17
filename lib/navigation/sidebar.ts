@@ -1383,6 +1383,13 @@ export const sidebarTree: SidebarNode[] = [
     ]
   },
   {
+    key: "meta",
+    labelKey: "nav.meta",
+    iconKey: "message-square",
+    href: "/dashboard/meta" as Route,
+    roles: ["super_admin"]
+  },
+  {
     key: "dgt-mail-management",
     labelKey: "nav.dgt_mail_management",
     iconKey: "lock",

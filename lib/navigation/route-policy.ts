@@ -262,6 +262,7 @@ export const EXTRA_ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/dashboard/system-report": ["super_admin", "route:/dashboard/system-report"],
   "/dashboard/data": ["super_admin", "route:/dashboard/data"],
   "/dashboard/super": ["super_admin", "route:/dashboard/super"],
+  "/dashboard/meta": ["super_admin", "route:/dashboard/meta"],
   "/dashboard/qvc": ["reports:read", "route:/dashboard/qvc"],
   "/dashboard/dgt-mail-management": ["communication:read", "route:/dashboard/dgt-mail-management"],
   "/dashboard/email": ["communication:read", "route:/dashboard/email"],
