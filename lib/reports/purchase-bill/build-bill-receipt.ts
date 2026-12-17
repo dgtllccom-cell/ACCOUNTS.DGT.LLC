@@ -74,7 +74,7 @@ export function billReceiptDocument(i: ReceiptInput): PrintDocument {
 export function renderBillReceipt(i: ReceiptInput): string {
   const chosen = cleanFormDesign(i.design) ?? DEFAULT_FORM_DESIGN;
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
-  return renderFlowDocument(leaveOutParts(billReceiptDocument(i), chosen.hideParts), {
+  return renderFlowDocument(leaveOutParts(billReceiptDocument(i), chosen), {
     ...defaultOptions("commercial-invoice", i.lang), textSize: 90, design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
     customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false,
   }, frameCss(design));

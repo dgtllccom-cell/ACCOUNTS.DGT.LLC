@@ -11,7 +11,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Printer, SlidersHorizontal, X } from "lucide-react";
+import { FileText, Loader2, Printer, SlidersHorizontal, X } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -27,11 +27,11 @@ import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/tra
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
-import { DocumentEditPanel } from "@/components/invoices/document-edit-panel";
+import { DocumentEditPanel, ExtraLines } from "@/components/invoices/document-edit-panel";
 import { applyDocumentEdits, type DocumentEdits } from "@/lib/reports/trade-documents/document-edits";
-import { documentName, nameOfType, namesFor } from "@/lib/reports/trade-documents/document-names";
-import { FormDesignPanel, PanelSection, useSidePanel } from "@/features/office-studio/components/form-design-panel";
-import { formSheetMm } from "@/lib/print-templates/form-design";
+import { documentName, groupedNames, nameOfType, namesFor } from "@/lib/reports/trade-documents/document-names";
+import { FormDesignPanel, PanelButtons, PanelSection, useSidePanel } from "@/features/office-studio/components/form-design-panel";
+import { formSheetMm, readParts } from "@/lib/print-templates/form-design";
 import { columnHeadings } from "@/lib/print-templates/form-columns";
 import { studioWord } from "@/lib/i18n/office-studio";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
@@ -99,7 +99,8 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const opened = nameOfType(docType ?? defaultDocTypeFor(source), kind);
   // the heading chosen on top; every heading shows the same saved figures and keeps its own design
   const [nameId, setNameId] = useState(opened);
-  const [panel, setPanel] = useSidePanel(isOpen);
+  const side = useSidePanel(isOpen);
+  const panel = side.open;
   const [edits, setEdits] = useState<DocumentEdits>({});
   const [copy, setCopy] = useState<TradeDocumentInput | null>(null);
   const recordId = record?.id;
@@ -202,10 +203,14 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   // the headings of every column, the hidden ones included, so that a hidden one can be brought back
   const headings = useMemo(() => {
     if (!isOpen || !built || typeof DOMParser === "undefined") return [];
-    const all = renderInvoiceHtml({ ...built.input, nameId, lang }, OFFICE_TEMPLATE_ID, { ...built.flags, design: { ...design, hideColumns: undefined, addColumns: undefined }, finalColumns: true });
+    const all = renderInvoiceHtml({ ...built.input, nameId, lang }, OFFICE_TEMPLATE_ID, { ...built.flags, design: { ...design, hideColumns: undefined, addColumns: undefined, hideParts: undefined }, finalColumns: true });
     return columnHeadings(new DOMParser().parseFromString(all, "text/html"));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- colours and paper do not change the headings
   }, [isOpen, built, nameId, lang]);
+
+  // the QR code is made when the bill is printed, so the paper on screen cannot name it yet
+  const withQr = built?.flags.showQr === true;
+  const parts = useMemo(() => { const p = readParts(html); return p && withQr && !p.parts.some((x) => x.id === "qr") ? { ...p, parts: [...p.parts, { id: "qr" }] } : p; }, [html, withQr]);
 
   const orientation = design.orientation ?? "portrait";
   const sheet = formSheetMm(design, orientation);
@@ -253,7 +258,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
 
   if (!isOpen) return null;
   const rtl = ["ur", "ar", "fa", "ps"].includes(lang);
-  const dark = "inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-3 text-[13px] font-bold text-slate-100 hover:bg-slate-700";
+  const dark = "inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-3 text-[13px] font-bold text-slate-100 hover:bg-slate-700 aria-expanded:border-blue-400 aria-expanded:bg-blue-900";
   const nameNow = copy ? String(copy.copyName) : t(lang, (documentName(nameId)?.titleKey ?? "dname.names") as never);
 
   return (
@@ -263,25 +268,31 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
         <button type="button" onClick={onClose} aria-label={t(lang, "common.close", "Close")} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-200 hover:bg-slate-700"><X className="h-5 w-5" /></button>
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold text-white">{title}</h2>
         {actions}
-        <button type="button" data-testid="toggle-panel" aria-expanded={panel} onClick={() => setPanel(!panel)} className={`${dark} aria-expanded:border-blue-400 aria-expanded:bg-blue-900`}><SlidersHorizontal className="h-4 w-4" />{studioWord("settings", lang)}</button>
+        <button type="button" data-testid="show-names" aria-expanded={panel && side.section === "names"} onClick={() => side.show("names")} className={`${dark} max-w-[42vw]`}><FileText className="h-4 w-4 shrink-0" /><bdi className="truncate">{nameNow}</bdi></button>
+        <PanelButtons panel={side} className={dark} />
+        <button type="button" data-testid="toggle-panel" aria-expanded={panel} onClick={() => side.setOpen(!panel)} className={dark}><SlidersHorizontal className="h-4 w-4" />{studioWord("settings", lang)}</button>
         <button type="button" disabled={!built} onClick={print} className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-[13px] font-bold text-white hover:bg-blue-500 disabled:opacity-50"><Printer className="h-4 w-4" /> {t(lang, "common.print", "Print")}</button>
       </header>
       <div className="flex min-h-0 flex-1 overflow-hidden max-md:flex-col">
         {panel && (
-          <FormDesignPanel form={form} formKey={invoiceFormKey(type, nameId)} canDesign hasOriginal={false} canHideParts headings={headings} orientation={orientation} onOrientation={(o) => form.change({ orientation: o })} onClose={() => setPanel(false)}
+          <FormDesignPanel form={form} formKey={invoiceFormKey(type, nameId)} canDesign hasOriginal={false} panel={side} parts={parts} headings={headings} orientation={orientation} onOrientation={(o) => form.change({ orientation: o })} onClose={() => side.setOpen(false)}
+            extra={built && shown ? <ExtraLines lines={shown.extraLines ?? []} lang={lang} onLines={(extraLines) => { if (copy) setCopy(applyDocumentEdits(copy, { extraLines })); else setEdits((e) => ({ ...e, extraLines })); }} /> : undefined}
             before={<>
-              <PanelSection title={t(lang, "dname.names")} note={nameNow} open testId="document-names">
-                <div role="group" aria-label={t(lang, "dname.names")} className="flex flex-col gap-1">
-                  {names.map((d) => (
-                    <button key={d.id} type="button" data-testid={`name-${d.id}`} aria-pressed={!copy && nameId === d.id} onClick={() => { setCopy(null); setEdits((e) => ({ ...e, title: undefined })); setNameId(d.id); }}
-                      className="min-h-9 rounded px-3 text-start text-sm font-semibold text-slate-100 hover:bg-slate-700 aria-pressed:bg-blue-600 aria-pressed:text-white">
-                      {t(lang, d.titleKey as never)}
-                    </button>
-                  ))}
-                </div>
+              <PanelSection id="names" title={t(lang, "dname.names")} note={nameNow} testId="document-names">
+                {groupedNames(names, built?.input.transport?.mode).map((g) => (
+                  <div key={g.group} role="group" aria-label={t(lang, `dname.g_${g.group}` as never)} data-testid={`names-${g.group}`} className="flex flex-col gap-1">
+                    <h3 className={`flex items-center justify-between gap-2 border-b pb-1 text-xs font-bold ${g.own ? "border-amber-400 text-amber-300" : "border-slate-700 text-blue-300"}`}><span>{t(lang, `dname.g_${g.group}` as never)}</span>{g.own && <span>{t(lang, "dname.g_own")}</span>}</h3>
+                    {g.names.map((d) => (
+                      <button key={d.id} type="button" data-testid={`name-${d.id}`} aria-pressed={!copy && nameId === d.id} onClick={() => { setCopy(null); setEdits((e) => ({ ...e, title: undefined })); setNameId(d.id); }}
+                        className="min-h-9 rounded px-3 text-start text-sm font-semibold text-slate-100 hover:bg-slate-700 aria-pressed:bg-blue-600 aria-pressed:text-white">
+                        {t(lang, d.titleKey as never)}
+                      </button>
+                    ))}
+                  </div>
+                ))}
               </PanelSection>
               {built && shown && (
-                <PanelSection title={t(lang, "dname.edit")} testId="open-edit">
+                <PanelSection id="edit" title={t(lang, "dname.edit")} testId="open-edit">
                   <DocumentEditPanel key={`${nameId}|${copy?.copyName ?? ""}`} base={copy ?? { ...built.input, nameId }} heading={shown.customTitle || t(lang, (documentName(shown.nameId)?.titleKey ?? "dname.names") as never)} edits={copy ? {} : edits}
                     onEdits={(e) => { if (copy) { setCopy(applyDocumentEdits(copy, e)); } else setEdits(e); }}
                     onOpenCopy={(c) => { setCopy(c.snapshot); if (documentName(c.snapshot.nameId)) setNameId(c.snapshot.nameId!); }} flags={{ ...built.flags, design }} templateId={OFFICE_TEMPLATE_ID} lang={lang} />

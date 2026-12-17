@@ -191,15 +191,16 @@ export function prepareInvoiceData(input: TradeDocumentInput, flags: InvoiceTemp
   ] : [];
 
   const tr = input.transport;
+  const byRoad = input.docType === "bilty" || input.docType === "truck_receipt";
   // shipping papers (bilty, truck / BL receipt, loading slip, packing list) always show the transport, local trade too
   const showTransport = (input.tradeScope === "international" || isPacking) && !!tr && Object.values(tr).some((v) => Array.isArray(v) ? v.length : isReal(v));
   const transportRows: Row[] = showTransport && tr ? [
     ...(isReal(tr.mode) ? [{ label: tt("tdoc.transport_mode", "Transport Mode"), value: String(tr.mode) }] : []),
-    ...(isReal(tr.vessel) ? [{ label: tt("tdoc.vessel", "Vessel / Vehicle"), value: String(tr.vessel) }] : []),
+    ...(isReal(tr.vessel) ? [{ label: input.docType === "air_waybill" ? tt("tdoc.flight", "Flight") : byRoad ? tt("tdoc.truck_no", "Truck No.") : tt("tdoc.vessel", "Vessel / Vehicle"), value: String(tr.vessel) }] : []),
     ...(isReal(tr.portOfLoading) ? [{ label: tt("tdoc.port_loading", "Port of Loading"), value: `${tr.portOfLoading}${isReal(tr.loadingCountry) ? `, ${tr.loadingCountry}` : ""}` }] : []),
     ...(isReal(tr.portOfDischarge) ? [{ label: tt("tdoc.port_discharge", "Port of Discharge"), value: `${tr.portOfDischarge}${isReal(tr.dischargeCountry) ? `, ${tr.dischargeCountry}` : ""}` }] : []),
     ...(isReal(tr.shippingLine) ? [{ label: tt("tdoc.shipping_line", "Shipping Line"), value: String(tr.shippingLine) }] : []),
-    ...(isReal(tr.blNumber) ? [{ label: tt("tdoc.bl_no", "B/L No."), value: String(tr.blNumber) }] : []),
+    ...(isReal(tr.blNumber) ? [{ label: input.docType === "air_waybill" ? tt("tdoc.awb_no", "AWB No.") : byRoad ? tt("tdoc.bilty_no", "Bilty No.") : tt("tdoc.bl_no", "B/L No."), value: String(tr.blNumber) }] : []),
     ...((tr.containers && tr.containers.length) ? [{ label: tt("tdoc.containers", "Container(s)"), value: tr.containers.join(", ") }] : []),
   ] : [];
 

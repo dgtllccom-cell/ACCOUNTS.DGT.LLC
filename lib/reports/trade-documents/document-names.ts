@@ -4,7 +4,23 @@
  */
 import type { TradeDocType, TradeTxnKind } from "./types";
 
+export type DocumentGroup = "bill" | "road" | "sea" | "air" | "other";
 export type DocumentName = { id: string; docType: TradeDocType; titleKey: string };
+
+const GROUP_OF: Partial<Record<TradeDocType, DocumentGroup>> = { bl_receipt: "sea", air_waybill: "air", truck_receipt: "road", bilty: "road", loading_slip: "other" };
+/** which file a document belongs to: the bill, or the paper of the truck, the ship or the plane */
+export const groupOf = (docType: TradeDocType): DocumentGroup => GROUP_OF[docType] ?? "bill";
+/** how a loading travels, from the words saved on the bill ("By Sea", "Truck", "by air") */
+export function travelGroup(mode: string | null | undefined): DocumentGroup | null {
+  const m = String(mode ?? "").toLowerCase();
+  return /\bair\b|plane|flight/.test(m) ? "air" : /road|truck/.test(m) ? "road" : /sea|ship|vessel/.test(m) ? "sea" : null;
+}
+/** the names in their files; the papers of this loading's own transport come right after the bills */
+export function groupedNames(names: readonly DocumentName[], mode?: string | null): Array<{ group: DocumentGroup; names: DocumentName[]; own: boolean }> {
+  const own = travelGroup(mode);
+  const order: DocumentGroup[] = ["bill", ...(own ? [own] : []), ...(["road", "sea", "air"] as const).filter((g) => g !== own), "other"];
+  return order.map((group) => ({ group, own: group === own, names: names.filter((d) => groupOf(d.docType) === group) })).filter((g) => g.names.length);
+}
 
 const n = (id: string, docType: TradeDocType, titleKey = `tdoc.t_${id}`): DocumentName => ({ id, docType, titleKey });
 
@@ -23,6 +39,7 @@ export const SALES_NAMES: readonly DocumentName[] = [SALES, PROFORMA, EXPORT, IM
 export const LOADING_NAMES: readonly DocumentName[] = [
   COMMERCIAL, PROFORMA, IMPORT, EXPORT, PACKING,
   n("bl_receipt", "bl_receipt"), n("bl_draft", "bl_receipt"), n("bl_instruction", "bl_receipt"), n("bl_office", "bl_receipt"),
+  n("air_waybill", "air_waybill"), n("air_office", "air_waybill"),
   n("bilty", "bilty"), n("bilty_driver", "bilty"), n("bilty_receiver", "bilty"), n("bilty_office", "bilty"),
   n("truck_receipt", "truck_receipt"), n("loading_slip", "loading_slip"),
 ];

@@ -4,7 +4,8 @@
  */
 import { PAGE_COLOURS, PRINT_DESIGNS, findDesign, isHexColour, textOn, tintOf } from "./designs";
 import { CUSTOM_PAPER, PAPERS, sheetSize } from "./paper";
-import type { PrintDocument, PrintOrientation } from "./types";
+import { sameHeading } from "@/lib/i18n/print-documents";
+import type { DocumentParts, PrintDocument, PrintOrientation } from "./types";
 
 export const ORIGINAL_DESIGN = "original";
 /** The look of purchase and sales documents until one is chosen: they have no look of their own. */
@@ -29,21 +30,49 @@ export type FormDesign = {
   addColumns?: string[];
   /** parts of an office document left out of the print (PRINT_PARTS) */
   hideParts?: string[];
+  /** headings of single lines of the details box, and of extra tables, left out of the print */
+  hideLines?: string[];
 };
 
-/** Parts the user may leave out. Goods, parties, totals and the heading always print: a bill without them would mislead. */
-export const PRINT_PARTS = ["logo", "contact", "tax_no", "details", "words", "qr", "bank", "terms", "notes", "signatures", "stamp"] as const;
+/** Parts the user may leave out, in the order they stand on the paper. The company's name and the heading always print. */
+export const PRINT_PARTS = ["logo", "contact", "tax_no", "number", "date", "party_1", "party_2", "party_3", "details", "goods", "totals", "words", "qr", "bank", "terms", "notes", "signatures", "stamp"] as const;
 export type PrintPart = (typeof PRINT_PARTS)[number];
 
-export function leaveOutParts(doc: PrintDocument, hide: string[] | undefined): PrintDocument {
-  if (!hide?.length) return doc;
-  const off = (p: PrintPart) => hide.includes(p);
+/** What a finished document has in it: only this is offered, so a truck receipt does not ask about a bank it never prints. */
+export function partsOf(doc: PrintDocument): DocumentParts {
+  const c = doc.company;
+  const has: Record<PrintPart, unknown> = {
+    logo: c.logoUrl, contact: c.address || c.phone || c.email || c.website, tax_no: c.taxNumber, number: doc.number, date: doc.date,
+    party_1: doc.parties?.[0], party_2: doc.parties?.[1], party_3: doc.parties?.[2], details: doc.fields?.length, goods: doc.columns?.length, totals: doc.totals?.length,
+    words: doc.amountWords, qr: doc.qrSvg, bank: doc.bank?.length, terms: doc.terms?.length, notes: doc.notes, signatures: doc.signatures?.length, stamp: c.stampUrl,
+  };
+  const role = (p: PrintPart) => (p.startsWith("party_") ? doc.parties?.[Number(p.slice(6)) - 1]?.role : undefined);
   return {
-    ...doc,
+    parts: PRINT_PARTS.filter((p) => has[p]).map((id) => ({ id, ...(role(id) ? { label: role(id) } : {}) })),
+    lines: [...new Set([...(doc.fields ?? []).map((f) => f.label), ...(doc.sections ?? []).map((x) => x.title)])],
+  };
+}
+
+export function leaveOutParts(doc: PrintDocument, design: Pick<FormDesign, "hideParts" | "hideLines">): PrintDocument {
+  const made = partsOf(doc);
+  const off = (p: PrintPart) => !!design.hideParts?.includes(p);
+  const line = (label: string) => !design.hideLines?.some((h) => sameHeading(h, label));
+  return {
+    ...doc, made,
     company: { ...doc.company, ...(off("logo") ? { logoUrl: null } : {}), ...(off("stamp") ? { stampUrl: null } : {}), ...(off("contact") ? { address: null, phone: null, email: null, website: null } : {}), ...(off("tax_no") ? { taxNumber: null } : {}) },
-    ...(off("details") ? { fields: [] } : {}), ...(off("words") ? { amountWords: null } : {}), ...(off("qr") ? { qrSvg: null } : {}), ...(off("bank") ? { bank: [] } : {}),
+    ...(off("number") ? { number: null } : {}), ...(off("date") ? { date: null } : {}),
+    parties: doc.parties?.filter((_p, i) => !off(`party_${i + 1}` as PrintPart)),
+    fields: off("details") ? [] : doc.fields?.filter((f) => line(f.label)), sections: doc.sections?.filter((x) => line(x.title)),
+    ...(off("goods") ? { columns: [], rows: [], foot: undefined } : {}), ...(off("totals") ? { totals: [] } : {}),
+    ...(off("words") ? { amountWords: null } : {}), ...(off("qr") ? { qrSvg: null } : {}), ...(off("bank") ? { bank: [] } : {}),
     ...(off("terms") ? { terms: [] } : {}), ...(off("notes") ? { notes: null } : {}), ...(off("signatures") ? { signatures: [] } : {}),
   };
+}
+
+/** The choices a print carries with it (written by renderFlowDocument). */
+export function readParts(html: string): DocumentParts | null {
+  const m = /<meta name="erp-parts" content="([^"]*)">/.exec(html);
+  try { return m ? (JSON.parse(decodeURIComponent(m[1])) as DocumentParts) : null; } catch { return null; }
 }
 
 export const MAX_ADDED_COLUMNS = 4;
@@ -77,6 +106,8 @@ export function cleanFormDesign(value: unknown): FormDesign | null {
   if (add.length) out.addColumns = add;
   const parts = PRINT_PARTS.filter((p) => Array.isArray(v.hideParts) && v.hideParts.includes(p));
   if (parts.length) out.hideParts = parts;
+  const lines = list(v.hideLines, 60, 80);
+  if (lines.length) out.hideLines = lines;
   return out;
 }
 

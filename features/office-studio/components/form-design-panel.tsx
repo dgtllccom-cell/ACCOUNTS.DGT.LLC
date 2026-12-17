@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, FileText, LayoutTemplate, ListChecks, Palette, PenLine, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { PAGE_COLOURS, PRINT_DESIGNS, findDesign } from "@/lib/print-templates/designs";
 import { CUSTOM_PAPER } from "@/lib/print-templates/paper";
-import { ALL_FORMS, FORM_PAPERS, MAX_ADDED_COLUMNS, pageColourOf, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, PRINT_PARTS, type FormDesign } from "@/lib/print-templates/form-design";
-import type { PrintOrientation } from "@/lib/print-templates/types";
+import { ALL_FORMS, FORM_PAPERS, MAX_ADDED_COLUMNS, pageColourOf, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, PRINT_PARTS, type FormDesign, type PrintPart } from "@/lib/print-templates/form-design";
+import type { DocumentParts, PrintOrientation } from "@/lib/print-templates/types";
 import { sameHeading, printName } from "@/lib/i18n/print-documents";
 import { useStudioWords } from "../use-studio";
 import type { useFormDesign } from "../use-form-design";
@@ -15,32 +15,72 @@ const field = "flex min-w-0 flex-col gap-1 text-sm font-semibold text-slate-200"
 const input = "min-h-11 w-full rounded border border-slate-600 bg-slate-800 px-2 text-base font-normal text-slate-100";
 const button = "inline-flex min-h-11 items-center justify-center rounded border border-slate-600 bg-slate-800 px-3 text-sm font-semibold text-slate-100 hover:border-blue-400 disabled:opacity-50 aria-pressed:border-blue-400 aria-pressed:bg-blue-600 aria-pressed:text-white";
 
-type Props = { form: ReturnType<typeof useFormDesign>; formKey: string; orientation: PrintOrientation; onOrientation: (o: PrintOrientation) => void; onClose: () => void; /** false: this document's pages are fixed by rule */ canDesign: boolean; /** table headings found in the document */ headings?: string[]; /** false: the document has no look of its own */ hasOriginal?: boolean; /** the document is made of parts that can be left out */ canHideParts?: boolean; /** sections of the document itself, above the design */ before?: ReactNode; children?: ReactNode };
+type Props = { form: ReturnType<typeof useFormDesign>; formKey: string; orientation: PrintOrientation; onOrientation: (o: PrintOrientation) => void; onClose: () => void; /** false: this document's pages are fixed by rule */ canDesign: boolean; /** table headings found in the document */ headings?: string[]; /** false: the document has no look of its own */ hasOriginal?: boolean; /** what the document is made of; left out = only its columns can be chosen */ parts?: DocumentParts | null; /** lines the user adds to this print */ extra?: ReactNode; panel: SidePanel; /** sections of the document itself, above the design */ before?: ReactNode; children?: ReactNode };
 
 const PANEL_KEY = "erp-print-panel";
-/** Whether the side panel is open: as the user left it last; at first open on a wide screen and closed on a phone. */
-export function useSidePanel(active: boolean): [boolean, (open: boolean) => void] {
+export type SidePanel = { open: boolean; setOpen: (open: boolean) => void; /** the one button that is open */ section: string | null; setSection: (id: string | null) => void; /** a button outside the panel: opens the panel at this section, or closes it again */ show: (id: string) => void };
+
+/** The side panel: open as the user left it last; at first open on a wide screen and closed on a phone. One section is open at a time. */
+export function useSidePanel(active: boolean): SidePanel {
   const [open, setOpen] = useState(false);
+  const [section, setSection] = useState<string | null>(null);
   useEffect(() => {
     if (!active) return;
     let saved: string | null = null;
     try { saved = localStorage.getItem(PANEL_KEY); } catch { /* the first-time rule is used */ }
-    const wide = window.innerWidth >= 1024;
-    setOpen(wide && saved !== "closed");
+    setOpen(window.innerWidth >= 1024 && saved !== "closed"); setSection(null);
   }, [active]);
   const choose = useCallback((next: boolean) => { setOpen(next); try { if (window.innerWidth >= 1024) localStorage.setItem(PANEL_KEY, next ? "open" : "closed"); } catch { /* only for this time */ } }, []);
-  return [open, choose];
+  const show = (id: string) => { if (open && section === id) { setSection(null); choose(false); } else { setSection(id); choose(true); } };
+  return { open, setOpen: choose, section, setSection, show };
 }
 
-/** One heading of the side panel that opens and closes. */
-export function PanelSection({ title, open = false, note, children, testId }: { title: string; open?: boolean; note?: ReactNode; children: ReactNode; testId?: string }) {
+const ICONS: Record<string, LucideIcon> = { names: FileText, edit: PenLine, design: LayoutTemplate, paper: SlidersHorizontal, look: Palette, parts: ListChecks };
+const PanelContext = createContext<SidePanel | null>(null);
+
+/** One button of the side panel; a click opens its choices below it and closes the others. */
+export function PanelSection({ id, title, note, children, testId }: { id: string; title: string; note?: ReactNode; children: ReactNode; testId?: string }) {
+  const panel = useContext(PanelContext);
+  const open = panel?.section === id;
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) box.current?.scrollIntoView?.({ block: "start" }); }, [open]);
+  const Icon = ICONS[id] ?? SlidersHorizontal;
   return (
-    <details open={open} data-testid={testId} className="group rounded-lg border border-slate-700 bg-slate-800/60">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-bold text-white [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1">{title}</span>{note ? <bdi className="max-w-[45%] truncate text-xs font-semibold text-blue-300">{note}</bdi> : null}<ChevronDown className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-open:rotate-180" aria-hidden="true" />
-      </summary>
-      <div className="flex flex-col gap-3 border-t border-slate-700 p-3">{children}</div>
-    </details>
+    <div ref={box} data-testid={testId} className="shrink-0 scroll-mt-2">
+      <button type="button" aria-expanded={open} onClick={() => panel?.setSection(open ? null : id)} className="flex min-h-12 w-full items-center gap-2.5 rounded-lg border border-slate-600 bg-slate-800 px-3 text-start text-sm font-bold text-white hover:border-blue-400 aria-expanded:rounded-b-none aria-expanded:border-blue-500 aria-expanded:bg-blue-600">
+        <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1">{title}</span>{note ? <bdi className={`max-w-[45%] truncate text-xs font-semibold ${open ? "text-blue-50" : "text-blue-300"}`}>{note}</bdi> : null}<ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+      <div hidden={!open} className={open ? "flex flex-col gap-3 rounded-b-lg border border-t-0 border-blue-500 p-3" : undefined}>{children}</div>
+    </div>
+  );
+}
+
+/** Buttons on the top bar that open the panel at one section. */
+export function PanelButtons({ panel, className, only }: { panel: SidePanel; className: string; only?: readonly string[] }) {
+  const { w } = useStudioWords();
+  return <>{([["design", w("design")], ["look", w("colour")], ["parts", w("parts")]] as const).filter(([id]) => !only || only.includes(id)).map(([id, word]) => {
+    const Icon = ICONS[id];
+    return <button key={id} type="button" data-testid={`show-${id}`} aria-label={word} title={word} aria-expanded={panel.open && panel.section === id} onClick={() => panel.show(id)} className={className}><Icon className="h-4 w-4" aria-hidden="true" /><span className="max-lg:hidden">{word}</span></button>;
+  })}</>;
+}
+
+const Tick = ({ label, on, toggle, testId }: { label: string; on: boolean; toggle: () => void; testId?: string }) => (
+  <label className="flex min-h-9 items-center gap-2 text-sm text-slate-100"><input type="checkbox" data-testid={testId} className="h-5 w-5 shrink-0 accent-blue-500" checked={on} onChange={toggle} /><bdi>{label}</bdi></label>
+);
+const SubHead = ({ children }: { children: ReactNode }) => <h3 className="border-b border-slate-700 pb-1 text-xs font-bold text-blue-300">{children}</h3>;
+
+/** Everything this document can print, with a tick for each: its parts, the lines of its details box, its columns. */
+function PartsChoice({ parts, design, onChange }: { parts: DocumentParts; design: FormDesign; onChange: (patch: Partial<FormDesign>) => void }) {
+  const { w } = useStudioWords();
+  const off = design.hideParts ?? [], lines = design.hideLines ?? [];
+  const isOff = (h: string) => lines.some((x) => sameHeading(x, h));
+  return (
+    <>
+      <div className="flex flex-col">
+        {parts.parts.filter((p) => (PRINT_PARTS as readonly string[]).includes(p.id)).map((p) => <Tick key={p.id} testId={`part-${p.id}`} label={p.label ?? w(`part_${p.id as Exclude<PrintPart, `party_${string}`>}`)} on={!off.includes(p.id)} toggle={() => onChange({ hideParts: off.includes(p.id) ? off.filter((x) => x !== p.id) : [...off, p.id] })} />)}
+      </div>
+      {parts.lines.length > 0 && !off.includes("details") && <div className="flex flex-col gap-1" data-testid="parts-lines"><SubHead>{w("part_lines")}</SubHead>{parts.lines.map((h) => <Tick key={h} label={h} on={!isOff(h)} toggle={() => onChange({ hideLines: isOff(h) ? lines.filter((x) => !sameHeading(x, h)) : [...lines, h] })} />)}</div>}
+    </>
   );
 }
 
@@ -105,7 +145,7 @@ function ColumnChoice({ headings, design, onChange }: { headings: string[]; desi
 }
 
 /** Design, paper and direction of one ERP form, inside the print preview. */
-export function FormDesignPanel({ form, formKey, orientation, onOrientation, onClose, canDesign, headings = [], hasOriginal = true, canHideParts = false, before, children }: Props) {
+export function FormDesignPanel({ form, formKey, orientation, onOrientation, onClose, canDesign, headings = [], hasOriginal = true, parts, extra, panel, before, children }: Props) {
   const { dir, lang, w } = useStudioWords();
   const { design, change } = form;
   const [message, setMessage] = useState("");
@@ -116,7 +156,10 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
     try { await work(); setMessage(done); } catch { setMessage(failed); } finally { setBusy(false); }
   };
 
+  const leftOut = (design.hideParts?.length ?? 0) + (design.hideLines?.length ?? 0) + (design.hideColumns?.length ?? 0);
+
   return (
+    <PanelContext.Provider value={panel}>
     <aside dir={dir} aria-label={w("settings")} className="flex max-h-[48vh] w-full shrink-0 flex-col gap-2.5 overflow-y-auto border-slate-700 bg-[#0f172a] p-3 text-start max-md:order-first max-md:border-b md:order-last md:max-h-none md:w-[340px] md:border-s rtl:md:order-first rtl:md:border-e rtl:md:border-s-0" data-testid="print-side-panel">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-bold text-white">{w("settings")}</h2>
@@ -125,8 +168,8 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
       {before}
       {!canDesign ? <p className="text-sm text-slate-300">{w("fixed_form")}</p> : (
         <>
-          <PanelSection title={w("design")} open={!before} note={!own ? w("original") : printName("d", design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : design.design, lang)} testId="sec-design"><DesignPicker form={form} hasOriginal={hasOriginal} /></PanelSection>
-          <PanelSection title={w("sec_paper")} note={FORM_PAPERS.find((p) => p.id === design.paper)?.name ?? w("custom")} testId="sec-paper">
+          <PanelSection id="design" title={w("design")} note={!own ? w("original") : printName("d", design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : design.design, lang)} testId="sec-design"><DesignPicker form={form} hasOriginal={hasOriginal} /></PanelSection>
+          <PanelSection id="paper" title={w("sec_paper")} note={FORM_PAPERS.find((p) => p.id === design.paper)?.name ?? w("custom")} testId="sec-paper">
           <div role="group" aria-label={w("direction")} className="grid grid-cols-2 gap-2">
             {(["portrait", "landscape"] as const).map((o) => <button key={o} type="button" className={button} aria-pressed={orientation === o} onClick={() => onOrientation(o)}>{w(o)}</button>)}
           </div>
@@ -145,19 +188,19 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
           )}
           <label className={field}><span>{w("margin")}: <bdi>{design.marginMm}</bdi></span><input className="min-h-8 w-full" type="range" min={3} max={30} value={design.marginMm} onChange={(e) => change({ marginMm: Number(e.target.value) })} /></label>
           </PanelSection>
-          <PanelSection title={w("sec_look")} testId="sec-look">
+          <PanelSection id="look" title={w("sec_look")} testId="sec-look">
           {own && <label className={field}>{w("colour")}<input className={`${input} p-1`} type="color" value={design.accent ?? findDesign(design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : design.design).accent} onChange={(e) => change({ accent: e.target.value })} /></label>}
           <PageColourPicker form={form} />
           <label className={field}><span>{w("text_size")}: <bdi>{design.textSize}%</bdi></span><input className="min-h-8 w-full" type="range" min={70} max={140} step={5} value={design.textSize} onChange={(e) => change({ textSize: Number(e.target.value) })} /></label>
           <label className={field}>{w("watermark")}<input className={input} maxLength={40} defaultValue={design.watermark ?? ""} onBlur={(e) => change({ watermark: e.target.value.trim() || undefined })} /></label>
           </PanelSection>
-          {headings.length > 0 && <PanelSection title={w("columns")} testId="sec-columns" note={design.hideColumns?.length ? `${headings.filter((h) => !design.hideColumns!.some((x) => sameHeading(x, h))).length} / ${headings.length}` : undefined}><ColumnChoice headings={headings} design={design} onChange={change} /></PanelSection>}
-          {canHideParts && (
-            <PanelSection title={w("parts")} testId="sec-parts" note={design.hideParts?.length ? `${PRINT_PARTS.length - design.hideParts.length} / ${PRINT_PARTS.length}` : undefined}>
-              <div className="flex flex-col">
-                {PRINT_PARTS.map((p) => { const off = design.hideParts ?? []; return <label key={p} className="flex min-h-9 items-center gap-2 text-sm text-slate-100"><input type="checkbox" data-testid={`part-${p}`} className="h-5 w-5 shrink-0 accent-blue-500" checked={!off.includes(p)} onChange={() => change({ hideParts: off.includes(p) ? off.filter((x) => x !== p) : [...off, p] })} />{w(`part_${p}`)}</label>; })}
-              </div>
-              <p className="text-xs leading-relaxed text-slate-300">{w("parts_note")}</p>
+          {(headings.length > 0 || parts || extra) && (
+            <PanelSection id="parts" title={w("parts")} testId="sec-parts" note={leftOut ? `− ${leftOut}` : undefined}>
+              {parts && <PartsChoice parts={parts} design={design} onChange={change} />}
+              {headings.length > 0 && !design.hideParts?.includes("goods") && <div data-testid="sec-columns" className="flex flex-col gap-1"><SubHead>{w("columns")}</SubHead><ColumnChoice headings={headings} design={design} onChange={change} /></div>}
+              {extra}
+              {leftOut > 0 && <button type="button" data-testid="show-all" className={button} onClick={() => change({ hideParts: undefined, hideLines: undefined, hideColumns: undefined })}>{w("parts_all")}</button>}
+              {parts && <p className="text-xs leading-relaxed text-slate-300">{w("parts_note")}</p>}
             </PanelSection>
           )}
         </>
@@ -173,5 +216,6 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
       )}
       <p role="status" aria-live="polite" className="text-sm text-emerald-300" hidden={!message}>{message}</p>
     </aside>
+    </PanelContext.Provider>
   );
 }
