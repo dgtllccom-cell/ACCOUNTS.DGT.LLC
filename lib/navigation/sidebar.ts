@@ -1349,6 +1349,12 @@ export const sidebarTree: SidebarNode[] = [
             permission: { resource: "whatsapp", action: "read" }
           },
           {
+            key: "msg-whatsapp-contacts",
+            labelKey: "nav.whatsapp_contacts",
+            href: "/dashboard/messages/whatsapp/contacts" as Route,
+            permission: { resource: "whatsapp", action: "read" }
+          },
+          {
             key: "msg-whatsapp-setup",
             labelKey: "nav.whatsapp_setup",
             href: "/dashboard/messages/whatsapp/setup" as Route,

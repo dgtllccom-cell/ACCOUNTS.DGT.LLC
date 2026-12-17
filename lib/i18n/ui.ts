@@ -4447,6 +4447,14 @@ export type UiKey =
   | "wa.return_inbox"
   | "wa.back_inbox"
   | "wa.setup_title"
+  | "nav.whatsapp_contacts"
+  | "wa.dir_number"
+  | "wa.dir_name"
+  | "wa.dir_country"
+  | "wa.dir_branch"
+  | "wa.dir_search"
+  | "wa.dir_download"
+  | "wa.dir_failed"
   | "meta.replies"
   | "meta.replies_on"
   | "meta.replies_off"
@@ -36526,6 +36534,14 @@ const en: Dict = {
 
 
   "wa.setup_title": "WhatsApp Account Setup",
+  "nav.whatsapp_contacts": "WhatsApp Contacts",
+  "wa.dir_number": "WhatsApp number",
+  "wa.dir_name": "Name",
+  "wa.dir_country": "Country",
+  "wa.dir_branch": "Branch",
+  "wa.dir_search": "Search name or number",
+  "wa.dir_download": "Download Excel",
+  "wa.dir_failed": "The list could not be loaded.",
   "meta.replies": "Incoming replies",
   "meta.replies_on": "On",
   "meta.replies_off": "Off",
@@ -67184,6 +67200,14 @@ const ur: Dict = {
 
 
   "wa.setup_title": "واٹس ایپ اکاؤنٹ سیٹ اپ",
+  "nav.whatsapp_contacts": "واٹس ایپ رابطے",
+  "wa.dir_number": "واٹس ایپ نمبر",
+  "wa.dir_name": "نام",
+  "wa.dir_country": "ملک",
+  "wa.dir_branch": "برانچ",
+  "wa.dir_search": "نام یا نمبر تلاش کریں",
+  "wa.dir_download": "ایکسل ڈاؤن لوڈ کریں",
+  "wa.dir_failed": "فہرست لوڈ نہیں ہو سکی۔",
   "meta.replies": "آنے والے جواب",
   "meta.replies_on": "چالو",
   "meta.replies_off": "بند",
@@ -98238,6 +98262,14 @@ const ar: Dict = {
 
 
   "wa.setup_title": "إعداد حساب واتساب",
+  "nav.whatsapp_contacts": "جهات اتصال واتساب",
+  "wa.dir_number": "رقم واتساب",
+  "wa.dir_name": "الاسم",
+  "wa.dir_country": "البلد",
+  "wa.dir_branch": "الفرع",
+  "wa.dir_search": "ابحث بالاسم أو الرقم",
+  "wa.dir_download": "تنزيل Excel",
+  "wa.dir_failed": "تعذر تحميل القائمة.",
   "meta.replies": "الردود الواردة",
   "meta.replies_on": "مفعّلة",
   "meta.replies_off": "متوقفة",
@@ -129342,6 +129374,14 @@ const fa: Dict = {
 
 
   "wa.setup_title": "راه‌اندازی حساب واتساپ",
+  "nav.whatsapp_contacts": "مخاطبان واتس‌اپ",
+  "wa.dir_number": "شماره واتس‌اپ",
+  "wa.dir_name": "نام",
+  "wa.dir_country": "کشور",
+  "wa.dir_branch": "شعبه",
+  "wa.dir_search": "جستجوی نام یا شماره",
+  "wa.dir_download": "دانلود اکسل",
+  "wa.dir_failed": "فهرست بارگیری نشد.",
   "meta.replies": "پاسخ‌های دریافتی",
   "meta.replies_on": "روشن",
   "meta.replies_off": "خاموش",
@@ -160442,6 +160482,14 @@ const ps: Dict = {
 
 
   "wa.setup_title": "د واټساپ حساب تنظیم",
+  "nav.whatsapp_contacts": "د واټساپ اړیکې",
+  "wa.dir_number": "د واټساپ شمېره",
+  "wa.dir_name": "نوم",
+  "wa.dir_country": "هېواد",
+  "wa.dir_branch": "څانګه",
+  "wa.dir_search": "نوم یا شمېره ولټوئ",
+  "wa.dir_download": "اکسل ښکته کړئ",
+  "wa.dir_failed": "لیست پورته نه شو.",
   "meta.replies": "راتلونکي ځوابونه",
   "meta.replies_on": "فعال",
   "meta.replies_off": "بند",
