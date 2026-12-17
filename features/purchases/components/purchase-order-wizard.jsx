@@ -23,7 +23,7 @@ import { clearFieldErrors } from "@/lib/ui/field-errors";
 import { ShipTypeField } from "@/components/forms/ship-type-field";
 import {
   PAYMENT_CONDITIONS, DEFAULT_CONTAINER_SIZES, LEGACY_CONTAINER_SIZES, PRICE_TYPES,
-  paymentConditionKind, normalizeShipType, calculateGoodsLine, priceGoodsLine, bookingTotals, advanceSplit, distinctOptions, routeOf, routePatch, shipModesOf } from "@/lib/purchases/booking-steps";
+  paymentConditionKind, normalizeShipType, calculateGoodsLine, priceGoodsLine, bookingTotals, advanceSplit, distinctOptions, routeOf, routePatch, shipModesOf, legMode } from "@/lib/purchases/booking-steps";
 import { PurchaseBookingStep4View } from "./purchase-booking-step4-view";
 import { PurchaseBookingStep5View } from "./purchase-booking-step5-view";
 import {
@@ -5163,6 +5163,7 @@ export function PurchaseOrderWizard({
                 })()}
                 isTransferred={Boolean(isTransferred || loadedBillSerials?.posted)}
                 onUpdateFormFields={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+                canEditPosted={canEditPosted}
                 onSaveRemark={(kind, value) => patchStepRemarks({ [kind]: value })}
                 onSaveAllRemarks={(all) => patchStepRemarks(all)}
                 onSaveBooking={() => handleSavePurchaseOrder(false)}
@@ -6225,7 +6226,8 @@ export function PurchaseOrderWizard({
                                 side="loading"
                                 testId="purchase-booking-loading-route"
                                 className="space-y-2"
-                                shippingMode={form.shippingMode || "By Sea"}
+                                shippingMode={legMode(form, "loading")}
+                                onModeChange={(mode) => setForm((prev) => ({ ...prev, loadingMode: mode }))}
                                 countryLabel={`${pbkT("loading_country", "Loading Country")} *`}
                                 value={{
                                   countryId: form.loadingCountryId || "",
@@ -6234,7 +6236,7 @@ export function PurchaseOrderWizard({
                                   locationName: form.loadingPort || form.airportName || form.loadingBorder || ""
                                 }}
                                 onChange={(leg) => setForm((prev) => {
-                                  const mode = normalizeShipType(prev.shippingMode);
+                                  const mode = legMode(prev, "loading");
                                   return {
                                     ...prev,
                                     loadingCountryId: leg.countryId,
@@ -6277,7 +6279,8 @@ export function PurchaseOrderWizard({
                                     side="loading"
                                     testId="purchase-booking-transit-route"
                                     className="space-y-2"
-                                    shippingMode={form.shippingMode || "By Sea"}
+                                    shippingMode={legMode(form, "transit")}
+                                onModeChange={(mode) => setForm((prev) => ({ ...prev, transitMode: mode }))}
                                     countryLabel={`${pbkT("transit_country", "Transit Country")} *`}
                                     locationLabel={pbkT("transit_port", "Transit Port / Border")}
                                     value={{
@@ -6311,7 +6314,8 @@ export function PurchaseOrderWizard({
                                 side="receiving"
                                 testId="purchase-booking-receiving-route"
                                 className="space-y-2"
-                                shippingMode={form.shippingMode || "By Sea"}
+                                shippingMode={legMode(form, "receiving")}
+                                onModeChange={(mode) => setForm((prev) => ({ ...prev, receivingMode: mode }))}
                                 countryLabel={`${pbkT("receiving_country", "Receiving Country")} *`}
                                 value={{
                                   countryId: form.receivedCountryId || "",
@@ -6320,7 +6324,7 @@ export function PurchaseOrderWizard({
                                   locationName: form.receivingPort || form.destinationPort || form.receivedPort || ""
                                 }}
                                 onChange={(leg) => setForm((prev) => {
-                                  const mode = normalizeShipType(prev.shippingMode);
+                                  const mode = legMode(prev, "receiving");
                                   return {
                                     ...prev,
                                     receivedCountryId: leg.countryId,

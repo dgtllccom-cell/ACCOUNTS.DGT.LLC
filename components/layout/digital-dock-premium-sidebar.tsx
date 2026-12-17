@@ -495,6 +495,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("CHS Product Management"), href: "/dashboard/settings/management/chs-products", icon: Boxes },
       { label: nt("Dynamic Location & Route Management"), href: "/dashboard/settings/location-master", icon: MapPin, },
       { label: nt("Bill Report Details"), href: "/dashboard/settings/bill-report-details", icon: FileText },
+      { label: nt("Loading Types"), href: "/dashboard/settings/loading-types", icon: Truck },
       { label: nt("Reusable Route Templates"), href: "/dashboard/settings/route-templates", icon: Route, },
     ],
   },
@@ -620,6 +621,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     children: [
       { label: nt("Email"), href: "/dashboard/messages/email", icon: Mail },
       { label: nt("WhatsApp"), href: "/dashboard/messages/whatsapp", icon: MessageCircle },
+      { label: nt("WhatsApp Contacts"), href: "/dashboard/messages/whatsapp/contacts", icon: Users },
       { label: nt("Communication Center Hub"), href: "/dashboard/communication-center", icon: MessageSquare },
       { label: nt("Customer Inquiries & Calls"), href: "/dashboard/customer-inquiries", icon: PhoneCall },
       { label: nt("Inquiry Follow-ups"), href: "/dashboard/customer-inquiries/follow-ups", icon: Clock },
@@ -1184,6 +1186,7 @@ function DigitalDockPremiumSidebarContent({
     ? tUi(lang, "nav.sales_transfer_payment")
     : s === "Invoice Templates" ? tUi(lang, "invtpl.invoice_templates", "Invoice Templates")
     : s === "Print Templates" ? tUi(lang, "invtpl.print_templates", "Print Templates")
+    : s === "Loading Types" ? tUi(lang, "pbk.ltypes_title", "Loading Types")
     : s === "Bill Report Details" ? tUi(lang, "brl.title", "Bill Report Details")
     : s === "Sales Loading" ? tUi(lang, "nav.sales_loading") : translateHeader(lang, s);
 

@@ -1,4 +1,6 @@
 "use client";
+import { pickSalesReports } from "@/lib/sales/booking-reports";
+import { canEditTransferredPurchaseBooking } from "@/lib/services/purchase-booking-transfer-routing";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
@@ -475,6 +477,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   const [isFormOpen, setIsFormOpen] = useState(true);
   const [reportSaved, setReportSaved] = useState(false);
   const [isTransferred, setIsTransferred] = useState(false);
+  const [reportsNotice, setReportsNotice] = useState(null);
   const [transferredData, setTransferredData] = useState(null);
   const [viewDropdownOpen, setViewDropdownOpen] = useState(false);
   const [verifyDropdownOpen, setVerifyDropdownOpen] = useState(false);
@@ -1944,6 +1947,29 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
       setSaveMessage(msg);
       alert(msg);
       return false;
+    } finally {
+      setSavingOrder(false);
+      isSubmittingRef.current = false;
+    }
+  };
+
+  /** A transferred booking: only the written reports are saved, nothing else of the bill is sent. */
+  const saveTransferredReports = async () => {
+    if (isSubmittingRef.current || !savedOrderId) return;
+    isSubmittingRef.current = true;
+    setSavingOrder(true);
+    setReportsNotice(null);
+    try {
+      const response = await fetch(`/api/erp/sales/orders/${encodeURIComponent(savedOrderId)}/reports`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pickSalesReports(form)),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) throw new Error(payload?.error?.message || t(lang, "pbrep.remark_save_failed", "Could not save. Please try again."));
+      setReportsNotice({ ok: true, text: t(lang, "pbrep.remark_saved", "Saved") });
+    } catch (err) {
+      const text = err instanceof Error ? err.message : t(lang, "pbrep.remark_save_failed", "Could not save. Please try again.");
+      setReportsNotice({ ok: false, text });
+      alert(text);
     } finally {
       setSavingOrder(false);
       isSubmittingRef.current = false;
@@ -3459,9 +3485,11 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   <SalesBookingStep4 {...common}
                     savedSteps={savedBookingSteps}
                     readOnly={isTransferred}
+                    reportsReadOnly={isTransferred && !canEditTransferredPurchaseBooking({ isSuperAdmin: activeSession?.isSuperAdmin || activeSession?.scopes?.isSuperAdmin, roles: activeSession?.roles })}
+                    saved={reportsNotice}
                     onBack={() => setActiveTab("shipping")}
                     onNext={() => saveAndOpenBookingStep("report")}
-                    onSaveDraft={isTransferred || savingOrder ? undefined : () => saveBookingStep()}
+                    onSaveDraft={isTransferred ? saveTransferredReports : async () => { setReportsNotice(null); if (await saveBookingStep()) setReportsNotice({ ok: true, text: t(lang, "pbrep.remark_saved", "Saved") }); }}
                     onPrint={printBookingA4}
                     onDownloadPdf={printBookingA4}
                   />

@@ -186,3 +186,22 @@ describe("Step 4 & Step 5 Redesigned Purchase Views", () => {
     }
   });
 });
+
+it("a posted bill: an administrator opens a report, writes it and saves it; everyone else only reads it", async () => {
+  const data = buildPurchaseBookingReport({ ...SAMPLE_ORDER, ledger_posting_status: "posted" }, { userName: "A", userRole: "super_admin" });
+  expect(data.locked).toBe(true);
+  const save = vi.fn(async () => true);
+  const view = (admin: boolean) => (
+    <PurchaseBookingStep4View orderId={SAMPLE_ORDER.id} data={data} meta={BASE_META} lang="en" formValues={SAMPLE_ORDER.form_data.form} brandingScope={{}} canEditPosted={admin}
+      onUpdateFormFields={vi.fn()} onSaveRemark={save} onSaveAllRemarks={vi.fn(async () => true)} onSaveBooking={vi.fn()} onConfirmVerify={vi.fn()} onNext={vi.fn()} onBackToEdit={vi.fn()} />
+  );
+  const { rerender } = render(view(false));
+  fireEvent.click(screen.getByTestId("remark-open-loading"));
+  expect(screen.getByTestId("report-window-text")).toBeTruthy();
+  expect(screen.queryByTestId("report-window-save")).toBeNull();
+  rerender(view(true));
+  fireEvent.change(screen.getByTestId("report-window-input"), { target: { value: "Loaded at Chaman." } });
+  fireEvent.click(screen.getByTestId("report-window-save"));
+  expect(save).toHaveBeenCalledWith("loading", "Loaded at Chaman.");
+  expect(await screen.findByTestId("report-posted-note")).toBeTruthy();
+});

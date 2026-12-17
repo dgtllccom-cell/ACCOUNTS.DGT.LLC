@@ -76,10 +76,19 @@ type CustomsOfficeRow = {
   gate?: { id: string; name: string; code: string | null };
 };
 
-export function LocationMasterView({ lang: langProp }: { lang?: string }) {
+/** Opened from a booking form: which list, which country and kind, and what to do with the place that is added. */
+export type LocationMasterStart = {
+  tab: "countries" | "locations";
+  countryId?: string;
+  locationType?: LocationType;
+  onCountry?: (country: { id: string; name: string }) => void;
+  onLocation?: (location: { id: string; name: string; countryId: string }) => void;
+};
+
+export function LocationMasterView({ lang: langProp, start }: { lang?: string; start?: LocationMasterStart }) {
   const s = useErpScreen("locmaster", langProp);
 
-  const [activeTab, setActiveTab] = useState<"locations" | "terminals" | "customs" | "routes" | "countries">("locations");
+  const [activeTab, setActiveTab] = useState<"locations" | "terminals" | "customs" | "routes" | "countries">(start?.tab ?? "locations");
   const [countries, setCountries] = useState<LocationCountry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,16 +99,20 @@ export function LocationMasterView({ lang: langProp }: { lang?: string }) {
   const [locationRows, setLocationRows] = useState<LocationRow[]>([]);
   const [typeFilter, setTypeFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
-  const [countryFilter, setCountryFilter] = useState<string>("");
+  const [countryFilter, setCountryFilter] = useState<string>(start?.countryId ?? "");
   const [searchFilter, setSearchFilter] = useState<string>("");
 
   // Modal: New Location
-  const [creatingLoc, setCreatingLoc] = useState(false);
+  const [creatingLoc, setCreatingLoc] = useState(start?.tab === "locations");
   const [savingLoc, setSavingLoc] = useState(false);
-  const [newLocType, setNewLocType] = useState<LocationType>("land_border");
+  const [newLocType, setNewLocType] = useState<LocationType>(start?.locationType ?? "land_border");
   const [newLocName, setNewLocName] = useState("");
   const [newLocCode, setNewLocCode] = useState("");
-  const [newLocCountryId, setNewLocCountryId] = useState("");
+  const [newLocCountryId, setNewLocCountryId] = useState(start?.countryId ?? "");
+
+  // Country Master: new country
+  const [newCountry, setNewCountry] = useState({ name: "", iso2: "" });
+  const [savingCountry, setSavingCountry] = useState(false);
 
   // Tab 2: Terminals
   const [terminalRows, setTerminalRows] = useState<TerminalRow[]>([]);
@@ -235,12 +248,52 @@ export function LocationMasterView({ lang: langProp }: { lang?: string }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message || json?.error || "Failed to create location");
       setCreatingLoc(false);
+      const created = json?.data?.location;
+      if (start && created?.status === "pending_approval") {
+        // not usable yet: say so instead of putting a place in the booking that the next screen cannot find
+        setSuccessMsg(s.t("pending_note", "Saved. It can be chosen in the bookings after an administrator approves it."));
+        await loadLocations();
+        return;
+      }
+      if (start?.onLocation && created?.id) {
+        start.onLocation({ id: created.id, name: created.name, countryId: newLocCountryId });
+        return;
+      }
       setSuccessMsg(s.t("status_active", "Active"));
       await loadLocations();
     } catch (e: any) {
       setError(e.message || s.t("err_save", "Unable to save location"));
     } finally {
       setSavingLoc(false);
+    }
+  }
+
+  async function handleCreateCountry() {
+    const name = newCountry.name.trim();
+    const iso2 = newCountry.iso2.trim().toUpperCase();
+    if (!name || !/^[A-Z]{2}$/.test(iso2)) {
+      setError(s.t("country_need", "Write the country name and its two-letter code, for example AE."));
+      return;
+    }
+    // already in the master: use it, never a second copy
+    const same = countries.find((c) => c.name.trim().toLowerCase() === name.toLowerCase() || String(c.iso2 || "").toUpperCase() === iso2);
+    setSavingCountry(true);
+    setError(null);
+    try {
+      let saved: { id: string; name: string } | undefined = same;
+      if (!saved) {
+        const res = await fetch("/api/erp/locations/countries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, iso2 }) });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error?.message || json?.error || s.t("err_save", "Unable to save location"));
+        saved = json?.data?.country;
+        await loadCountries();
+      }
+      setNewCountry({ name: "", iso2: "" });
+      if (saved) start?.onCountry?.({ id: saved.id, name: saved.name });
+    } catch (e: any) {
+      setError(e.message || s.t("err_save", "Unable to save location"));
+    } finally {
+      setSavingCountry(false);
     }
   }
 
@@ -523,6 +576,7 @@ export function LocationMasterView({ lang: langProp }: { lang?: string }) {
         </div>
 
         {/* Global Error Banner */}
+        {successMsg && !error && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">{successMsg}</p>}
         {error && (
           <div className="flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 p-2.5 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -670,7 +724,7 @@ export function LocationMasterView({ lang: langProp }: { lang?: string }) {
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-3 backdrop-blur-xs sm:p-6">
                 <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900 space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                    <h2 className="text-sm font-black uppercase text-slate-900 dark:text-slate-100">{s.t("request_new", "Request New Location")}</h2>
+                    <h2 className="text-sm font-black uppercase text-slate-900 dark:text-slate-100">{s.t("add_place", "New port, border or place")}</h2>
                     <button type="button" onClick={() => setCreatingLoc(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><XIcon className="h-4 w-4" /></button>
                   </div>
 
@@ -714,6 +768,7 @@ export function LocationMasterView({ lang: langProp }: { lang?: string }) {
                     />
                   </label>
 
+                  {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">{s.t("approval_note", "A new location becomes usable across the ERP only after Super Admin or Country Admin approval.")}</p>
 
                   <div className="flex justify-end gap-2 pt-1">
@@ -1084,6 +1139,15 @@ export function LocationMasterView({ lang: langProp }: { lang?: string }) {
         {/* ========================================================================= */}
         {activeTab === "countries" && (
           <div className="space-y-3">
+            <form data-testid="new-country-form" onSubmit={(e) => { e.preventDefault(); void handleCreateCountry(); }} className="flex flex-wrap items-end gap-3 rounded-xl border border-cyan-300 bg-cyan-50/60 p-3 dark:border-cyan-900 dark:bg-cyan-950/30">
+              <label className="min-w-48 flex-1 text-[13px] font-semibold text-slate-800 dark:text-slate-200">{s.t("new_country_name", "New country name")}
+                <input autoFocus={Boolean(start)} data-testid="new-country-name" value={newCountry.name} onChange={(e) => setNewCountry((c) => ({ ...c, name: e.target.value }))} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              </label>
+              <label className="w-40 text-[13px] font-semibold text-slate-800 dark:text-slate-200">{s.t("new_country_code", "Code (two letters)")}
+                <input data-testid="new-country-code" dir="ltr" maxLength={2} value={newCountry.iso2} onChange={(e) => setNewCountry((c) => ({ ...c, iso2: e.target.value.toUpperCase() }))} placeholder="AE" className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm uppercase dark:border-slate-700 dark:bg-slate-950" />
+              </label>
+              <button type="submit" data-testid="new-country-save" disabled={savingCountry} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-cyan-700 px-4 text-sm font-bold text-white hover:bg-cyan-800 disabled:opacity-50"><Plus className="h-4 w-4" />{s.t("add_country", "Add country")}</button>
+            </form>
             <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="w-full min-w-[700px] border-separate border-spacing-0 text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-900">

@@ -112,6 +112,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
       ...emptyStep1(), loadingDate: today(),
       loadingCountry: order.loadingCountry, loadingCountryId: order.loadingCountryId, loadingPort: order.loadingPort, loadingLocationId: order.loadingLocationId,
       receivedCountry: order.receivedCountry, receivedCountryId: order.receivedCountryId, receivedPort: order.receivedPort, receivedLocationId: order.receivedLocationId,
+      loadingMode: order.loadingMode, receivingMode: order.receivingMode,
       transportMode: (SALES_TRANSPORT_MODES as readonly string[]).includes(order.shippingMode) ? (order.shippingMode as SalesTransportMode) : "By Sea",
       vessel: order.vessel, voyage: order.voyage, shippingLine: order.shippingLine,
     };
@@ -266,10 +267,10 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                     </select>
                   </label>
                 )}
-                <BookingRouteFields side="loading" shippingMode={panel.step1.transportMode} testId="sld-loading"
+                <BookingRouteFields side="loading" shippingMode={panel.step1.loadingMode || panel.step1.transportMode} onModeChange={(mode) => setStep1({ loadingMode: mode })} testId="sld-loading"
                   value={{ countryId: panel.step1.loadingCountryId, countryName: panel.step1.loadingCountry, locationId: panel.step1.loadingLocationId, locationName: panel.step1.loadingPort }}
                   onChange={(l: RouteLeg) => setStep1({ loadingCountryId: l.countryId, loadingCountry: l.countryName, loadingLocationId: l.locationId, loadingPort: l.locationName })} />
-                <BookingRouteFields side="receiving" shippingMode={panel.step1.transportMode} testId="sld-receiving"
+                <BookingRouteFields side="receiving" shippingMode={panel.step1.receivingMode || panel.step1.transportMode} onModeChange={(mode) => setStep1({ receivingMode: mode })} testId="sld-receiving"
                   value={{ countryId: panel.step1.receivedCountryId, countryName: panel.step1.receivedCountry, locationId: panel.step1.receivedLocationId, locationName: panel.step1.receivedPort }}
                   onChange={(l: RouteLeg) => setStep1({ receivedCountryId: l.countryId, receivedCountry: l.countryName, receivedLocationId: l.locationId, receivedPort: l.locationName })} />
                 <div className="grid grid-cols-2 gap-2">

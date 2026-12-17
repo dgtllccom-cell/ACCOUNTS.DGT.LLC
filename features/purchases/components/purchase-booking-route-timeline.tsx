@@ -13,16 +13,19 @@ const TONES = {
   receiving: { box: "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/20", head: "bg-emerald-600" },
 };
 
+const MODE_KEY: Record<string, string> = { "By Sea": "ship_sea", "By Road": "ship_road", "By Train": "ship_train", "By Air": "ship_air" };
+
 /** The route of the bill in the order it travels: loading, then transit (when the bill has one), then receiving. */
 export function BookingRouteTimeline({ data, lang }: { data: BookingReportData; lang: string }) {
   const tr = (key: string, fallback: string) => t(lang as never, `pbk.${key}` as never, fallback);
+  const by = (mode?: string): string[][] => (mode ? [[tr("goes_by", "Goes by"), tr(MODE_KEY[mode] ?? "ship_sea", mode)]] : []);
   const stages = [
     { key: "loading" as const, icon: Truck, title: tr("loading_details", "Loading Details"),
-      rows: [[tr("loading_country", "Loading Country"), data.loading.fromCountry], [tr("loading_port", "Loading Port / Border"), data.loading.fromPort], [tr("loading_date", "Loading Date"), data.loading.date]] },
+      rows: [...by(data.loading.by), [tr("loading_country", "Loading Country"), data.loading.fromCountry], [tr("loading_port", "Loading Port / Border"), data.loading.fromPort], [tr("loading_date", "Loading Date"), data.loading.date]] },
     ...(data.transit ? [{ key: "transit" as const, icon: MapPin, title: tr("transit_details", "Transit (via another country)"),
-      rows: [[tr("transit_country", "Transit Country"), data.transit.country], [tr("transit_port", "Transit Port / Border"), data.transit.port], [tr("transit_date", "Transit Date"), data.transit.date]] }] : []),
+      rows: [...by(data.transit.by), [tr("transit_country", "Transit Country"), data.transit.country], [tr("transit_port", "Transit Port / Border"), data.transit.port], [tr("transit_date", "Transit Date"), data.transit.date]] }] : []),
     { key: "receiving" as const, icon: Flag, title: tr("receiving_details", "Receiving Details"),
-      rows: [[tr("receiving_country", "Receiving Country"), data.receiving.toCountry], [tr("receiving_port", "Receiving Port / Border"), data.receiving.toPort], [tr("receiving_date", "Receiving Date"), data.receiving.date]] },
+      rows: [...by(data.receiving.by), [tr("receiving_country", "Receiving Country"), data.receiving.toCountry], [tr("receiving_port", "Receiving Port / Border"), data.receiving.toPort], [tr("receiving_date", "Receiving Date"), data.receiving.date]] },
   ];
   return (
     <div className="flex flex-col gap-2 md:flex-row md:items-stretch" data-testid="booking-route-timeline">

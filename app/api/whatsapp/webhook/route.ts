@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { loadWebhookSecrets } from "@/lib/whatsapp/webhook-config";
 
@@ -251,17 +252,7 @@ async function tryLinkErpCustomer(
   phoneNumber: string,
   countryId: string | null
 ) {
-  // Strip leading + and country codes for fuzzy matching
-  const digits = phoneNumber.replace(/\D/g, "").slice(-10);
-
-  const { data: customer } = await supabase
-    .from("customers")
-    .select("id, customer_name")
-    .or(`mobile.ilike.%${digits},whatsapp.ilike.%${digits}`)
-    .eq("country_id", countryId ?? "")
-    .is("deleted_at", null)
-    .limit(1)
-    .maybeSingle();
+  const customer = await matchCustomerByPhone(supabase, phoneNumber, countryId);
 
   if (customer) {
     await supabase

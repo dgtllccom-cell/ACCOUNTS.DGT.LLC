@@ -17,7 +17,16 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SearchSelect } from "@/components/ui/search-select";
 import { t, type UiKey } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { normalizeShipType, SHIP_TYPES, type ShipType } from "@/lib/purchases/booking-steps";
 import { LocationPicker, LEGACY_LOCATION_PREFIX, type LegTransportMode } from "./location-picker";
+import type { LocationMasterStart } from "./location-master-view";
+
+/** The management window is large and rarely needed: loaded only when "New" is pressed. */
+const RouteMasterWindow = React.lazy(() => import("./route-master-window"));
+const MAIN_PLACE = { by_sea: "seaport", by_road: "land_border", by_air: "airport", by_rail: "railway_terminal" } as const;
+const MODE_LABEL: Record<ShipType, [UiKey, string]> = {
+  "By Sea": ["pbk.ship_sea", "By Sea"], "By Road": ["pbk.ship_road", "By Road"], "By Train": ["pbk.ship_train", "By Train"], "By Air": ["pbk.ship_air", "By Air"]
+};
 
 export type RouteLeg = {
   countryId: string;
@@ -131,6 +140,8 @@ export type BookingRouteFieldsProps = {
   shippingMode: string | null | undefined;
   value: RouteLeg;
   onChange: (next: RouteLeg) => void;
+  /** Ask how the goods travel on this part of the way (sea / road / train / air). The port or border list follows the answer. */
+  onModeChange?: (mode: ShipType) => void;
   countryLabel?: string;
   locationLabel?: string;
   disabled?: boolean;
@@ -148,6 +159,7 @@ export function BookingRouteFields({
   shippingMode,
   value,
   onChange,
+  onModeChange,
   countryLabel,
   locationLabel,
   disabled,
@@ -160,6 +172,8 @@ export function BookingRouteFields({
   const [lists, setLists] = useState<CountryLists>({ canonical: countriesProp || [], localized: {} });
   const [loading, setLoading] = useState(!countriesProp);
   const mode = shippingModeToLegMode(shippingMode);
+  const [managing, setManaging] = useState<"countries" | "locations" | null>(null);
+  const [added, setAdded] = useState(0);
 
   useEffect(() => {
     if (countriesProp) {
@@ -178,7 +192,7 @@ export function BookingRouteFields({
     return () => {
       cancelled = true;
     };
-  }, [lang, countriesProp]);
+  }, [lang, countriesProp, added]);
 
   const current = value || EMPTY_ROUTE_LEG;
   const matched = useMemo(
@@ -191,14 +205,20 @@ export function BookingRouteFields({
   // Latest value/onChange for the async legacy-resolution callbacks below.
   const latest = useRef({ current, onChange });
   latest.current = { current, onChange };
+  /** The user's own choice: remembered at once, so a lookup that finishes in the same moment can never put the old place back. */
+  const choose = (leg: RouteLeg) => {
+    latest.current = { ...latest.current, current: leg };
+    onChange(leg);
+  };
 
   // Legacy name-only bookings: once the master list resolves the saved name, store its id
   // (the saved NAME is kept exactly as it was).
   useEffect(() => {
     if (disabled || !matched || current.countryId === matched.id) return;
     if (current.countryId && lists.canonical.some((c) => c.id === current.countryId)) return;
+    if (latest.current.current.countryName !== current.countryName) return;
     latest.current.onChange({ ...latest.current.current, countryId: matched.id });
-  }, [disabled, matched, current.countryId, lists.canonical]);
+  }, [disabled, matched, current.countryId, current.countryName, lists.canonical]);
 
   // Switching the shipping mode (sea → road / air …) invalidates a port picked for the old mode.
   const previousMode = useRef(mode);
@@ -227,6 +247,15 @@ export function BookingRouteFields({
 
   return (
     <div className={className ?? "grid grid-cols-1 gap-2 sm:grid-cols-2"} data-testid={testId} data-route-mode={mode}>
+      {onModeChange && (
+        <label className="col-span-full block min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-300">
+          {t(lang, "locmaster.leg_mode", "How will it go?")}
+          <select data-testid={testId ? `${testId}-mode` : undefined} disabled={disabled} value={normalizeShipType(shippingMode)} onChange={(e) => onModeChange(e.target.value as ShipType)}
+            className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-[13px] font-semibold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+            {SHIP_TYPES.map((item) => <option key={item} value={item}>{t(lang, MODE_LABEL[item][0], MODE_LABEL[item][1])}</option>)}
+          </select>
+        </label>
+      )}
       <div data-testid={testId ? `${testId}-country` : undefined} className="min-w-0">
         <SearchSelect
           label={countryLabel ?? t(lang, sideCountry[0], sideCountry[1])}
@@ -235,12 +264,15 @@ export function BookingRouteFields({
           loading={loading}
           disabled={disabled}
           placeholder={t(lang, "locmaster.route_select_country", "Select Country")}
+          createButtonPlacement="inside"
+          createLabel={t(lang, "locmaster.add_new_country", "+ Add New Country")}
+          onCreateNew={() => setManaging("countries")}
           onValueChange={(val) => {
             if (val.startsWith(LEGACY_LOCATION_PREFIX)) return;
             const picked = lists.canonical.find((c) => c.id === val);
             if ((picked?.id || "") === (matched?.id || "") && val) return;
             // A new country always clears the port / border chosen for the old one.
-            onChange({ countryId: picked?.id || "", countryName: picked?.name || "", locationId: "", locationName: "" });
+            choose({ countryId: picked?.id || "", countryName: picked?.name || "", locationId: "", locationName: "" });
           }}
         />
       </div>
@@ -252,16 +284,23 @@ export function BookingRouteFields({
           value={current.locationId}
           valueName={current.locationName || undefined}
           canonicalNames
+          refreshKey={added}
+          onAddNew={() => setManaging("locations")}
           autoPickFirst={autoPickLocation}
           disabled={disabled}
           label={locationLabel ?? t(lang, locKey, locFallback)}
           onResolveName={
             disabled
               ? undefined
-              : (locationId) => latest.current.onChange({ ...latest.current.current, countryId: matched?.id || latest.current.current.countryId, locationId })
+              : (locationId, name) => {
+                  const leg = latest.current.current;
+                  // the user may have chosen another country or port since this name was looked up
+                  if (leg.locationId || leg.locationName.trim() !== name || leg.countryName !== current.countryName) return;
+                  latest.current.onChange({ ...leg, countryId: matched?.id || leg.countryId, locationId });
+                }
           }
           onChange={(locationId, name) => {
-            onChange({
+            choose({
               ...current,
               countryId: matched?.id || current.countryId,
               locationId: locationId.startsWith("city:") ? "" : locationId,
@@ -270,6 +309,26 @@ export function BookingRouteFields({
           }}
         />
       </div>
+      {managing && (
+        <React.Suspense fallback={null}>
+          <RouteMasterWindow lang={lang} onClose={() => setManaging(null)} start={{
+            tab: managing, countryId: matched?.id, locationType: MAIN_PLACE[mode],
+            onCountry: (country) => {
+              resetRouteCountryCache();
+              setAdded((n) => n + 1);
+              setManaging(null);
+              choose({ countryId: country.id, countryName: country.name, locationId: "", locationName: "" });
+            },
+            onLocation: (place) => {
+              setAdded((n) => n + 1);
+              setManaging(null);
+              // a port of another country brings its country along, so the two can never disagree
+              const owner = lists.canonical.find((c) => c.id === place.countryId);
+              choose({ countryId: place.countryId, countryName: place.countryId === matched?.id ? current.countryName : owner?.name || current.countryName, locationId: place.id, locationName: place.name });
+            }
+          } satisfies LocationMasterStart} />
+        </React.Suspense>
+      )}
     </div>
   );
 }
