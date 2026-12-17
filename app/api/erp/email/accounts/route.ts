@@ -74,8 +74,8 @@ export async function GET(_request: NextRequest) {
         id, email_address, display_name, scope, is_active, is_default,
         settings, created_at, updated_at,
         last_tested_at, last_test_result, last_sent_at,
-        country_id, country_branch_id, city_branch_id,
-        provider:erp_email_providers(id, provider_name, domain)
+        country_id, country_branch_id, city_branch_id, smtp_password_encrypted,
+        provider:erp_email_providers(id, provider_name, domain, smtp_host)
       `)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
@@ -111,8 +111,9 @@ export async function GET(_request: NextRequest) {
       const countryBranch: any = acc.country_branch_id ? countryBranchMap.get(acc.country_branch_id) : null;
       const cityBranch: any = acc.city_branch_id ? cityBranchMap.get(acc.city_branch_id) : null;
 
-      const hasPassword = Boolean(settings.smtpPass || settings.password || settings.appPassword);
-      const hasHost = Boolean(settings.smtpHost || settings.host);
+      // Mail Management keeps the password in its own encrypted column; the older form keeps it in settings
+      const hasPassword = Boolean(acc.smtp_password_encrypted || settings.smtpPass || settings.password || settings.appPassword);
+      const hasHost = Boolean(settings.smtpHost || settings.host || acc.provider?.smtp_host || acc.smtp_password_encrypted);
       const hasUser = Boolean(settings.smtpUser || acc.email_address);
 
       let smtpStatus = "⚪ Not Configured";

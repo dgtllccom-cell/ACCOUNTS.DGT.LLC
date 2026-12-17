@@ -11,6 +11,13 @@ export const ORIGINAL_DESIGN = "original";
 /** The look of purchase and sales documents until one is chosen: they have no look of their own. */
 export const OFFICE_DEFAULT_DESIGN = "classic";
 
+/** What each paper of a purchase, sale or loading looks like until a design is chosen for it (owner's own papers, 17-Dec-2026). */
+const OFFICE_DESIGNS: Record<string, string> = {
+  tax_invoice: "ruled", contract: "navy-gold", purchase_contract: "navy-gold", sales_contract: "navy-gold",
+  ...Object.fromEntries(["commercial_invoice", "proforma_invoice", "import_invoice", "export_invoice", "packing_list", "invoice_packing_list", "purchase_invoice", "sales_invoice", "purchase_order"].map((id) => [id, "sky"])),
+};
+export const officeDesignOf = (formKey?: string | null): string => (formKey?.startsWith("invoice|") && OFFICE_DESIGNS[formKey.slice(8)]) || OFFICE_DEFAULT_DESIGN;
+
 export type FormDesign = {
   design: string;
   /** undefined = the direction the form itself asks for */

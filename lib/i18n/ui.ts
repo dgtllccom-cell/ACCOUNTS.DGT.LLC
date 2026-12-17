@@ -15260,6 +15260,22 @@ export type UiKey =
   | "pbk.part_contract"
   | "pbk.part_shipping"
   | "pbk.part_currency"
+  | "tdoc.t_invoice_packing_list"
+  | "tdoc.tax_summary"
+  | "tdoc.tax_in_words"
+  | "printdoc.d_ruled"
+  | "printdoc.d_sky"
+  | "printdoc.d_navy_gold"
+  | "pbrep.history_edited"
+  | "pbrep.history_created"
+  | "pbrep.numbers_after_transfer"
+  | "pbk.reason_needed"
+  | "pbk.posted_edit_yes"
+  | "pbk.posted_edit_no"
+  | "email_system.mailboxes_failed"
+  | "email_system.mailboxes_none"
+  | "email_system.mailboxes_no_password"
+  | "email_system.open_mail_management"
   | "sbr.edited_times"
   | "sbr.title_short"
   | "sbr.search"
@@ -44082,6 +44098,22 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "tdoc.t_invoice_packing_list": "Invoice & Packing List",
+  "tdoc.tax_summary": "Tax Summary by HS Code",
+  "tdoc.tax_in_words": "Tax amount in words",
+  "printdoc.d_ruled": "Ruled account form",
+  "printdoc.d_sky": "Light blue sheet",
+  "printdoc.d_navy_gold": "Navy and gold contract",
+  "pbrep.history_edited": "Edited",
+  "pbrep.history_created": "Entered",
+  "pbrep.numbers_after_transfer": "The DR and CR Roznamcha numbers are made when the bill is transferred and posted.",
+  "pbk.reason_needed": "Nothing was saved: write the reason for the correction, then save again.",
+  "pbk.posted_edit_yes": "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Accounts and currency stay as posted.",
+  "pbk.posted_edit_no": "This bill is already posted. Only an admin can correct it.",
+  "email_system.mailboxes_failed": "The mailboxes could not be read. Close this window and try again.",
+  "email_system.mailboxes_none": "No mailbox is linked to your branch yet. The Super Admin adds it in Mail Management.",
+  "email_system.mailboxes_no_password": "Your mailbox has no saved password yet, so it cannot send. The Super Admin saves it in Mail Management.",
+  "email_system.open_mail_management": "Open Mail Management",
   "pbk.part_accounts": "Accounts",
   "pbk.part_contract": "Contract and payment",
   "pbk.part_shipping": "Shipping",
@@ -74759,6 +74791,22 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "tdoc.t_invoice_packing_list": "انوائس اور پیکنگ لسٹ",
+  "tdoc.tax_summary": "HS کوڈ کے حساب سے ٹیکس کا خلاصہ",
+  "tdoc.tax_in_words": "ٹیکس کی رقم الفاظ میں",
+  "printdoc.d_ruled": "خانوں والا حساب فارم",
+  "printdoc.d_sky": "ہلکا نیلا فارم",
+  "printdoc.d_navy_gold": "نیلا سنہری کنٹریکٹ",
+  "pbrep.history_edited": "تبدیلی کی گئی",
+  "pbrep.history_created": "اندراج ہوا",
+  "pbrep.numbers_after_transfer": "DR اور CR روزنامچہ نمبر تب بنتے ہیں جب بل ٹرانسفر اور پوسٹ ہو جائے۔",
+  "pbk.reason_needed": "کچھ محفوظ نہیں ہوا: تبدیلی کی وجہ لکھیں، پھر دوبارہ محفوظ کریں۔",
+  "pbk.posted_edit_yes": "یہ بل پوسٹ ہو چکا ہے۔ آپ مال، قیمت، وزن، تاریخ اور شپنگ درست کر سکتے ہیں؛ محفوظ کرتے وقت وجہ پوچھی جائے گی۔ اکاؤنٹ اور کرنسی نہیں بدلے گی۔",
+  "pbk.posted_edit_no": "یہ بل پوسٹ ہو چکا ہے۔ اسے صرف ایڈمن درست کر سکتا ہے۔",
+  "email_system.mailboxes_failed": "میل باکس نہیں کھل سکے۔ یہ ونڈو بند کر کے دوبارہ کوشش کریں۔",
+  "email_system.mailboxes_none": "آپ کی برانچ کے ساتھ ابھی کوئی میل باکس نہیں جڑا۔ سپر ایڈمن اسے میل مینجمنٹ میں شامل کرتا ہے۔",
+  "email_system.mailboxes_no_password": "آپ کے میل باکس کا پاس ورڈ ابھی محفوظ نہیں، اس لیے ای میل نہیں جا سکتی۔ سپر ایڈمن اسے میل مینجمنٹ میں محفوظ کرتا ہے۔",
+  "email_system.open_mail_management": "میل مینجمنٹ کھولیں",
   "pbk.part_accounts": "اکاؤنٹ",
   "pbk.part_contract": "معاہدہ اور ادائیگی",
   "pbk.part_shipping": "شپنگ",
@@ -105665,6 +105713,22 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "tdoc.t_invoice_packing_list": "فاتورة وقائمة تعبئة",
+  "tdoc.tax_summary": "ملخص الضريبة حسب رمز HS",
+  "tdoc.tax_in_words": "مبلغ الضريبة كتابةً",
+  "printdoc.d_ruled": "نموذج محاسبي مسطر",
+  "printdoc.d_sky": "نموذج أزرق فاتح",
+  "printdoc.d_navy_gold": "عقد كحلي وذهبي",
+  "pbrep.history_edited": "تم التعديل",
+  "pbrep.history_created": "تم الإدخال",
+  "pbrep.numbers_after_transfer": "تُنشأ أرقام اليومية المدينة والدائنة عند ترحيل الفاتورة.",
+  "pbk.reason_needed": "لم يُحفظ شيء: اكتب سبب التصحيح ثم احفظ مرة أخرى.",
+  "pbk.posted_edit_yes": "هذه الفاتورة مُرحّلة. يمكنك تصحيح البضائع والسعر والوزن والتواريخ والشحن، ويُطلب السبب عند الحفظ. تبقى الحسابات والعملة كما هي.",
+  "pbk.posted_edit_no": "هذه الفاتورة مُرحّلة. يمكن للمدير فقط تصحيحها.",
+  "email_system.mailboxes_failed": "تعذرت قراءة صناديق البريد. أغلق هذه النافذة وحاول مرة أخرى.",
+  "email_system.mailboxes_none": "لا يوجد صندوق بريد مرتبط بفرعك بعد. يضيفه المشرف العام في إدارة البريد.",
+  "email_system.mailboxes_no_password": "لا توجد كلمة مرور محفوظة لصندوق بريدك، لذلك لا يمكنه الإرسال. يحفظها المشرف العام في إدارة البريد.",
+  "email_system.open_mail_management": "فتح إدارة البريد",
   "pbk.part_accounts": "الحسابات",
   "pbk.part_contract": "العقد والدفع",
   "pbk.part_shipping": "الشحن",
@@ -136570,6 +136634,22 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "tdoc.t_invoice_packing_list": "فاکتور و لیست بسته‌بندی",
+  "tdoc.tax_summary": "خلاصه مالیات بر اساس کد HS",
+  "tdoc.tax_in_words": "مبلغ مالیات به حروف",
+  "printdoc.d_ruled": "فرم حسابداری خط‌دار",
+  "printdoc.d_sky": "فرم آبی روشن",
+  "printdoc.d_navy_gold": "قرارداد سرمه‌ای و طلایی",
+  "pbrep.history_edited": "ویرایش شد",
+  "pbrep.history_created": "ثبت شد",
+  "pbrep.numbers_after_transfer": "شماره‌های بدهکار و بستانکار روزنامچه پس از انتقال و ثبت سند ساخته می‌شوند.",
+  "pbk.reason_needed": "چیزی ذخیره نشد: دلیل اصلاح را بنویسید و دوباره ذخیره کنید.",
+  "pbk.posted_edit_yes": "این سند ثبت شده است. می‌توانید کالا، قیمت، وزن، تاریخ و حمل را اصلاح کنید؛ هنگام ذخیره دلیل پرسیده می‌شود. حساب‌ها و ارز تغییر نمی‌کنند.",
+  "pbk.posted_edit_no": "این سند ثبت شده است. فقط مدیر می‌تواند آن را اصلاح کند.",
+  "email_system.mailboxes_failed": "صندوق‌های پستی خوانده نشد. این پنجره را ببندید و دوباره تلاش کنید.",
+  "email_system.mailboxes_none": "هنوز صندوق پستی به شعبه شما وصل نشده است. مدیر ارشد آن را در مدیریت ایمیل اضافه می‌کند.",
+  "email_system.mailboxes_no_password": "برای صندوق پستی شما هنوز رمزی ذخیره نشده، پس نمی‌تواند ارسال کند. مدیر ارشد آن را در مدیریت ایمیل ذخیره می‌کند.",
+  "email_system.open_mail_management": "باز کردن مدیریت ایمیل",
   "pbk.part_accounts": "حساب‌ها",
   "pbk.part_contract": "قرارداد و پرداخت",
   "pbk.part_shipping": "حمل",
@@ -167480,6 +167560,22 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "tdoc.t_invoice_packing_list": "انوایس او د بسته‌بندۍ لېست",
+  "tdoc.tax_summary": "د HS کوډ له مخې د مالیې لنډیز",
+  "tdoc.tax_in_words": "د مالیې اندازه په ټکو",
+  "printdoc.d_ruled": "کرښه‌لرونکی حسابي فورم",
+  "printdoc.d_sky": "روښانه شین فورم",
+  "printdoc.d_navy_gold": "تور شین او زرین تړون",
+  "pbrep.history_edited": "سمون شوی",
+  "pbrep.history_created": "ثبت شو",
+  "pbrep.numbers_after_transfer": "د روزنامچې DR او CR شمېرې هغه وخت جوړېږي چې بل ولېږدول شي او پوسټ شي.",
+  "pbk.reason_needed": "هېڅ خوندي نه شول: د سمون دلیل ولیکئ، بیا یې خوندي کړئ.",
+  "pbk.posted_edit_yes": "دا بل پوسټ شوی دی. تاسو مال، بیه، وزن، نېټې او بار وړل سمولی شئ؛ د خوندي کولو پر مهال دلیل پوښتل کېږي. حسابونه او اسعار نه بدلېږي.",
+  "pbk.posted_edit_no": "دا بل پوسټ شوی دی. یوازې اډمین یې سمولی شي.",
+  "email_system.mailboxes_failed": "مېل بکسونه ونه لوستل شول. دا کړکۍ وتړئ او بیا هڅه وکړئ.",
+  "email_system.mailboxes_none": "ستاسو له څانګې سره لا مېل بکس نه دی نښلول شوی. ستر اډمین یې د مېل مدیریت کې زیاتوي.",
+  "email_system.mailboxes_no_password": "ستاسو د مېل بکس پاسورډ لا خوندي نه دی، نو لېږلی نه شي. ستر اډمین یې د مېل مدیریت کې خوندي کوي.",
+  "email_system.open_mail_management": "د مېل مدیریت پرانیزئ",
   "pbk.part_accounts": "حسابونه",
   "pbk.part_contract": "تړون او تادیه",
   "pbk.part_shipping": "لېږد",

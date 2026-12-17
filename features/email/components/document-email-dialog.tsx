@@ -22,6 +22,8 @@ export function DocumentEmailDialog({ doc, onClose }: { doc: EmailDocument; onCl
   const s = useErpScreen('email_system');
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [recipients, setRecipients] = useState<Recipient[]>([]);
+  // why there is nothing to choose: still reading, no mailbox for this person, or none with a saved password
+  const [boxes, setBoxes] = useState<'reading' | 'ok' | 'none' | 'no_password' | 'failed'>('reading');
   const [fromId, setFromId] = useState('');
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState(doc.title);
@@ -40,8 +42,10 @@ export function DocumentEmailDialog({ doc, onClose }: { doc: EmailDocument; onCl
     const read = (path: string) => fetch(path, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     void read('/api/erp/email/accounts').then((json) => {
       // only mailboxes that can actually send: active and with a saved password
-      const list: Mailbox[] = (json?.data?.accounts ?? []).filter((m: Mailbox) => m.isActive && m.hasPassword);
+      const all: Mailbox[] = json?.data?.accounts ?? [];
+      const list = all.filter((m) => m.isActive && m.hasPassword);
       setMailboxes(list);
+      setBoxes(!json ? 'failed' : list.length ? 'ok' : all.length ? 'no_password' : 'none');
       setFromId((current) => current || list[0]?.id || '');
     });
     void read('/api/erp/email/recipients').then((json) => setRecipients(json?.data?.recipients ?? []));
@@ -99,6 +103,14 @@ export function DocumentEmailDialog({ doc, onClose }: { doc: EmailDocument; onCl
               {mailboxes.map((m) => <option key={m.id} value={m.id}>{m.displayName} &lt;{m.emailAddress}&gt;</option>)}
             </select>
           </label>
+          {boxes !== 'ok' && boxes !== 'reading' && (
+            <p role="alert" data-testid="no-mailbox" className="my-2 rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+              {boxes === 'failed' ? s.t('mailboxes_failed', 'The mailboxes could not be read. Close this window and try again.')
+                : boxes === 'none' ? s.t('mailboxes_none', 'No mailbox is linked to your branch yet. The Super Admin adds it in Mail Management.')
+                : s.t('mailboxes_no_password', 'Your mailbox has no saved password yet, so it cannot send. The Super Admin saves it in Mail Management.')}
+              {boxes !== 'failed' && <> <a href="/dashboard/mail-management" target="_blank" rel="noreferrer" className="underline">{s.t('open_mail_management', 'Open Mail Management')}</a></>}
+            </p>
+          )}
           <label className={row}>
             <span className="w-16 text-xs font-bold text-slate-500">{s.t('to_label', 'To')}</span>
             <input required dir="ltr" list="erp-mail-users" value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@example.com" className={input} />

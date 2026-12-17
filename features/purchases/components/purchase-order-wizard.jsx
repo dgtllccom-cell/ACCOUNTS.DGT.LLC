@@ -2133,6 +2133,15 @@ export function PurchaseOrderWizard({
     netWeight: "", coursePrice: 0, allotName: "", qualityReport: "", manualTotalAmount: "", manualFinalAmount: ""
   };
 
+  /** Read the saved record again (who saved it, the Roznamcha numbers); the text being typed is not touched. */
+  const refreshOrderRecord = async (id) => {
+    if (!id) return;
+    const json = await fetch(`/api/erp/purchases/orders/${encodeURIComponent(id)}?lang=${encodeURIComponent(lang)}`, { credentials: "same-origin", cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null)).catch(() => null);
+    const order = json?.ok !== false ? json?.data?.order : null;
+    if (order) setLoadedOrderRecord(order);
+  };
+
   /**
    * Save the booking as a DRAFT from any step. Never transfers or posts (no ledger / payment / stock
    * entries) — only POST /orders (new) or PATCH /orders/:id (existing). Returns true on success.
@@ -2155,7 +2164,7 @@ export function PurchaseOrderWizard({
         const editReason = posted
           ? window.prompt(t(lang, "purchase.booking_edit_reason", "Enter the reason for this booking correction."))?.trim()
           : `Draft saved: ${step === "booking" ? "Step 1 Booking" : step === "goods" ? "Step 2 Goods" : "Step 3 Shipping & Payment"}`;
-        if (!editReason) return false;
+        if (!editReason) { alert(t(lang, "pbk.reason_needed", "Nothing was saved: write the reason for the correction, then save again.")); return false; }
         payload = { ...payload, expectedUpdatedAt: savedOrderVersion, editReason };
         // No goods yet: save the booking header only (the server keeps the goods list empty).
         if (!lines.length) delete payload.items;
@@ -2179,6 +2188,7 @@ export function PurchaseOrderWizard({
       if (returnedOrderNo) setForm((prev) => ({ ...prev, purchaseOrderNo: returnedOrderNo }));
       setRegisterRefreshKey((key) => key + 1);
       if (returnedOrderId && !savedOrderId) await consumeIntakeDraft(returnedOrderId);
+      void refreshOrderRecord(returnedOrderId);
       setSaveMessage(t(lang, "pbk.saved_draft", "Draft saved: {no}").replace("{no}", returnedOrderNo || ""));
       setStepNotice(t(lang, "pbk.saved_draft", "Draft saved: {no}").replace("{no}", returnedOrderNo || ""));
       if (nextTab) {
@@ -2925,7 +2935,7 @@ export function PurchaseOrderWizard({
     const freshOrder = freshRes.ok && freshJson?.ok !== false ? freshJson?.data?.order : null;
     if (!freshOrder) throw new Error(t(lang, "pbrep.remark_save_failed", "Could not save. Please try again."));
     const editReason = window.prompt(t(lang, "purchase.booking_edit_reason", "Enter the reason for this booking correction."))?.trim();
-    if (!editReason) return false;
+    if (!editReason) { alert(t(lang, "pbk.reason_needed", "Nothing was saved: write the reason for the correction, then save again.")); return false; }
 
     const baseFd = freshOrder.form_data && typeof freshOrder.form_data === "object" ? freshOrder.form_data : {};
     const baseForm = baseFd.form && typeof baseFd.form === "object" ? baseFd.form : {};
@@ -3255,6 +3265,7 @@ export function PurchaseOrderWizard({
         ledgerPostingStatus: "OK / Transferred",
         destinationPath: transferDestination
       });
+      void refreshOrderRecord(returnedOrderId);
       setIsTransferred(true);
       setRegisterRefreshKey((key) => key + 1);
       setActiveTab("report");
@@ -5180,6 +5191,13 @@ export function PurchaseOrderWizard({
                       </div>
                     );
                   })()}
+                  {(isTransferred || loadedBillSerials?.posted) && (
+                    <p role="status" data-testid="posted-edit-note" className="rounded-xl border border-sky-300 bg-sky-50 px-4 py-2.5 text-[13px] font-semibold text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100">
+                      {canEditPosted
+                        ? t(lang, "pbk.posted_edit_yes", "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Accounts and currency stay as posted.")
+                        : t(lang, "pbk.posted_edit_no", "This bill is already posted. Only an admin can correct it.")}
+                    </p>
+                  )}
                   {/* ================= MAIN 2-COLUMN WORKSPACE ================= */}
                   <div className="grid w-full min-w-0 items-start gap-2 rounded-xl bg-[#f2f6f7] p-2 dark:bg-slate-950 lg:grid-cols-[minmax(340px,28%)_minmax(0,1fr)]">
                     {/* LEFT COLUMN: Form (Step 1 Booking or Step 2 Goods) */}

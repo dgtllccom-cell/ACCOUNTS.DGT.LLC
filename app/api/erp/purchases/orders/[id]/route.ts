@@ -150,7 +150,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
             from audit_logs al
             left join profiles p on p.id = al.actor_id
             where al.entity_id = ${params.id}::uuid
-            order by al.created_at asc
+            order by al.created_at desc
             limit 20
           `.catch(() => []),
           (acctIds.length > 0 || acctCodes.length > 0)
@@ -220,7 +220,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           };
         }
 
-        actionHistory = (enriched.auditRows || []).map((a: any) => ({
+        actionHistory = [...(enriched.auditRows || [])].reverse().map((a: any) => ({
           id: a.id,
           action: a.action,
           actorId: a.actor_id,
