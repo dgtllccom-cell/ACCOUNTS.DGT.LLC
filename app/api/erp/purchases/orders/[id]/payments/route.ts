@@ -22,6 +22,8 @@ import { assertBalancedPostedLines, assertDistinctBookingLedgers, assertPostedRo
 import { acquireIdempotencyLock, commitIdempotencySuccess, releaseIdempotencyLock, buildReplayedResponse, generateTenantHash, getIdempotencyKey, hashPayload } from "@/lib/api/idempotency";
 import { allowedPaymentKindsForCondition } from "@/lib/purchases/local-purchase-payment-routing";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
+import { entryNarration } from "@/lib/payments/entry-details";
+import { loadPaymentEntries, reversePaymentJournal, savePaymentEntry } from "@/lib/payments/entry-store";
 import { normalizeLanguage } from "@/lib/services/enterprise-multilingual-service";
 import { getRequestLanguage } from "@/lib/i18n/server";
 
@@ -357,6 +359,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           p.narration, p.source_module, p.source_transaction_type, p.source_reference_no,
           p.original_currency_code, p.currency_name, p.base_currency_amount,
           to_jsonb(p)->>'applied_purchase_amount' as applied_purchase_amount, p.created_at,
+          to_jsonb(p)->>'entry_serial' as entry_serial,
           p.loading_record_id, dl.name as debit_ledger_name, cl.name as credit_ledger_name,
           case when re.id is not null then jsonb_build_object(
             'id', re.id,
@@ -403,7 +406,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       lang
     );
 
-    return apiOk({ payments: localizedPayments, limit: 200 });
+    const entries = await loadPaymentEntries("purchase", localizedPayments.map((payment) => payment.id));
+    return apiOk({ payments: localizedPayments.map((payment) => ({ ...payment, entry: entries[payment.id] ?? null })), limit: 200 });
   } catch (error) {
     return handleApiError(error);
   }
@@ -494,12 +498,36 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       return apiError("NOT_FOUND", "Purchase bill or order not found.", 404);
     }
 
+    type ReplacedPayment = { id: string; kind: string; amount: string; currency_code: string; roznamcha_entry_id: string | null; loading_record_id: string | null; applied: string | null };
+    /** The posted payment that is being edited. Its kind and its loading stay as they were: an edit corrects the entry, it does not move it. */
+    async function readReplacedPayment(sql: PurchasePaymentSql, lock: boolean): Promise<ReplacedPayment> {
+      const rows = await sql`
+        select p.id::text as id, p.kind::text as kind, p.amount, upper(p.currency_code) as currency_code, p.roznamcha_entry_id::text as roznamcha_entry_id,
+               p.loading_record_id::text as loading_record_id, to_jsonb(p)->>'applied_purchase_amount' as applied
+        from purchase_order_payments p
+        where p.id = ${body.replacePaymentId}::uuid and (p.purchase_order_id = ${params.id}::uuid or p.local_purchase_id = ${params.id}::uuid)
+          and p.deleted_at is null and p.status = 'posted' and p.kind <> 'booking'
+        ${lock ? sql`for update` : sql``}
+      `;
+      const old = rows[0] as ReplacedPayment | undefined;
+      if (!old) throw new ApiClientError("This payment was already changed or removed. Refresh the bill and try again.", { status: 409, code: "PAYMENT_EDIT_STALE" });
+      body.kind = old.kind as typeof body.kind;
+      if (old.loading_record_id) body.typeDetails = { ...(body.typeDetails || {}), loadingRecordId: old.loading_record_id };
+      return old;
+    }
+    async function removeReplacedPayment(sql: BookingTransaction, old: ReplacedPayment) {
+      await reversePaymentJournal(sql, { journalId: old.roznamcha_entry_id, userId: session.userId, reason: "Edited payment entry" });
+      await sql`update purchase_order_payments set deleted_at = now() where id = ${old.id}::uuid`;
+    }
+
     async function postForOrder(orderRow: any, bookingTx?: BookingTransaction): Promise<SavedPurchasePayment> {
       const paymentDb = bookingTx
         ? <T>(fn: (sql: PurchasePaymentSql) => Promise<T>) => fn(bookingTx)
         : withLocalPg;
       // A Local Purchase is paid only through the workflow its saved condition routes to (Credit page = credit, Advance page =
       // advance, Remaining/Invoice/Cash/Bank = remaining). Any other kind is an incorrect route and is refused.
+      const localReplaced = body.replacePaymentId && orderRow.order_type === "local_purchase"
+        ? await withLocalPg((sql) => readReplacedPayment(sql, false)) : null;
       if (orderRow.order_type === "local_purchase") {
         const allowedKinds = allowedPaymentKindsForCondition(orderRow.payment_mode);
         if (!allowedKinds.includes(body.kind)) {
@@ -547,6 +575,10 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       } else {
         remainingDuePur = Math.max(0, orderTotalPur - advancePaidPur - remainingPaidPur - creditAmountPur);
       }
+      const replacedPur = localReplaced
+        ? Math.round((localReplaced.currency_code === orderCcy ? Number(localReplaced.amount) : Number(localReplaced.amount) / (orderRate || 1)) * 10000) / 10000
+        : 0;
+      remainingDuePur += replacedPur;
       if (orderRow.order_type === "local_purchase") {
         // The stored remaining_balance column is not reduced by a Cash / Bank / Invoice / Final payment, so the balance read from it
         // stayed at the full amount and the same balance could be paid twice. For a Local Purchase the balance is also the total less
@@ -560,6 +592,7 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
             and p.status = 'posted'
             and p.kind <> 'booking'
             and p.currency_code = ${orderCcy}
+            and (${body.replacePaymentId ?? null}::uuid is null or p.id <> ${body.replacePaymentId ?? null}::uuid)
             and p.posted_to_journal = true
             and p.roznamcha_entry_id is not null
             and p.debit_ledger_id is not null
@@ -610,6 +643,7 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       const goodsAuditRemark = buildPurchaseGoodsAuditRemark(orderRow, postingReferenceNo);
       const postingNarration = [
         goodsAuditRemark,
+        body.entry ? entryNarration(body.entry) : null,
         body.narration?.trim() ? "Notes: " + body.narration.trim() : null,
         trace.narrationPrefix,
         "Payment Currency: " + body.currencyCode,
@@ -770,6 +804,15 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
         // ONE transaction: journal entry + payment row + balance update succeed or fail together (they used to be three separate auto-commits,
         // so a failure midway could leave a posted journal with no payment record).
         const { paymentId } = (await withLocalPg(async (pg) => pg.begin(async (sql) => {
+          if (body.replacePaymentId) {
+            const old = await readReplacedPayment(sql, true);
+            await removeReplacedPayment(sql, old);
+            await sql`
+              update local_purchases set
+                remaining_balance = coalesce(remaining_balance, 0) + ${replacedPur},
+                advance_amount = case when ${old.kind === "advance"} then greatest(0, coalesce(advance_amount, 0) - ${replacedPur}) else advance_amount end
+              where id = ${params.id}::uuid`;
+          }
           let rozType = "super_admin";
           if (orderRow.city_branch_id) rozType = "branch";
           else if (orderRow.country_branch_id || orderRow.country_id) rozType = "country";
@@ -871,6 +914,9 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
             returning id;
           `;
           const paymentId = idRows[0]?.id;
+          if (body.entry) {
+            await savePaymentEntry(sql, { source: "purchase", paymentId, journalId: roznamchaEntryId, entry: body.entry, userId: session.userId, replaces: body.replacePaymentId ?? null });
+          }
 
 
           // Reduce the balance by the payment expressed in the bill's own currency (bodyAmountPur, already computed for the overpayment check) —
@@ -906,10 +952,10 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
         } catch { /* non-fatal */ }
 
         await writeAuditLog({
-          action: "create",
+          action: body.replacePaymentId ? "edit_payment" : "create",
           entityTable: "purchase_order_payments",
           entityId: paymentId,
-          before: null,
+          before: body.replacePaymentId ? { replacedPaymentId: body.replacePaymentId } : null,
           after: {
             localPurchaseId: params.id,
             kind: body.kind,
@@ -1019,6 +1065,10 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
         where id = ${paymentRecord.roznamcha_entry_id}::uuid
       `;
 
+      if (body.entry) {
+        await savePaymentEntry(sql, { source: "purchase", paymentId, journalId: paymentRecord.roznamcha_entry_id, entry: body.entry, userId: session.userId, replaces: body.replacePaymentId ?? null });
+      }
+
       const journalRows = await sql`
         select id, source_module, source_transaction_type, source_transaction_id, source_reference_no,
                status, posted_at, country_id, country_branch_id, city_branch_id,
@@ -1113,10 +1163,10 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       }
 
       const audit: SavedPurchasePayment["audit"] = {
-        action: "post_payment",
+        action: body.replacePaymentId ? "edit_payment" : "post_payment",
         entityTable: "purchase_order_payments",
         entityId: paymentId,
-        before: null,
+        before: body.replacePaymentId ? { replacedPaymentId: body.replacePaymentId } : null,
         after: {
           purchaseOrderId: params.id,
           kind: body.kind,
@@ -1183,7 +1233,9 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
             endorsementPaid: advancePaid,
             endorsementRemaining: clearance.remainingFC,
             endorsementCurrency: orderCcy,
-            isEndorsementFulfilled: isAdvanceCompleted
+            isEndorsementFulfilled: isAdvanceCompleted,
+            // an edit can lower a payment that had closed the bill: it is open again
+            ...(body.replacePaymentId ? { lifecycleStatus: undefined, completedAt: undefined, completedBy: undefined, completedByName: undefined } : {})
           };
           const nextFormData = { ...updatedForm, workflow: partialWorkflow };
           await sql`
@@ -1271,7 +1323,13 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       });
       const claim = await claimBookingPayment(tx, { ...scope, key, tenantHash: generateTenantHash(scope), requestHash: hashPayload(body), orderId: params.id });
       if ("paymentId" in claim) return { replay: true, responseData: { paymentId: claim.paymentId } } as const;
-      const result = await postForOrder(lockedOrder, tx);
+      let payableOrder = lockedOrder;
+      if (body.replacePaymentId) {
+        await removeReplacedPayment(tx, await readReplacedPayment(tx, true));
+        await tx`select recalc_purchase_order_payment_totals(${params.id}::uuid)`;
+        [payableOrder] = await selectLockedPurchaseBooking(tx, params.id);
+      }
+      const result = await postForOrder(payableOrder, tx);
       await completeBookingPayment(tx, claim.claimId, result.responseData);
       return { replay: false, ...result } as const;
     }));
