@@ -43,7 +43,7 @@ export type PrintDocument = {
   foot?: Record<string, string>;
   totals?: Array<PrintField & { strong?: boolean }>;
   /** more tables under the main one, each with its own heading (payments, loadings, ledger posting) */
-  sections?: Array<{ title: string; columns: PrintColumn[]; rows: Array<Record<string, string>>; foot?: Record<string, string>; /** said when there are no rows */ empty?: string }>;
+  sections?: Array<{ title: string; columns: PrintColumn[]; rows: Array<Record<string, string>>; foot?: Record<string, string>; /** said when there are no rows */ empty?: string; /** a line under the table */ note?: string }>;
   amount?: string | null;
   amountWords?: string | null;
   paragraphs?: string[];
@@ -51,6 +51,8 @@ export type PrintDocument = {
   bank?: PrintField[];
   notes?: { label: string; text: string } | null;
   signatures?: string[];
+  /** a small last line, such as "computer generated" */
+  closing?: string | null;
   /** Finished SVG from the ERP's own QR and barcode generators. Anything that is not a plain SVG is dropped. */
   qrSvg?: string | null;
   barcodeSvg?: string | null;

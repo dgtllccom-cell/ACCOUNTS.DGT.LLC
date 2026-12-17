@@ -336,7 +336,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
           {/* Template Picker */}
           <div>
             <SectionLabel>{studioWord("design", activeLang)}</SectionLabel>
-            <DesignPicker form={form} hasOriginal={false} light />
+            <DesignPicker form={form} formKey={invoiceFormKey(docType)} hasOriginal={false} light />
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{studioWord("hidden_design", activeLang)}</p>
           </div>
 

@@ -32,12 +32,15 @@ const IMPORT = n("import_invoice", "commercial_invoice");
 const EXPORT = n("export_invoice", "export_invoice");
 const PACKING = n("packing_list", "packing_list");
 const TAX = n("tax_invoice", "tax_invoice");
+/** both papers in one: the invoice, and the packing list under it */
+const INVOICE_PACKING = n("invoice_packing_list", "commercial_invoice");
+// the order the owner gave (17-Dec-2026): these six first, the others after them
 
-export const PURCHASE_NAMES: readonly DocumentName[] = [PURCHASE, PROFORMA, IMPORT, EXPORT, COMMERCIAL, PACKING, TAX, n("purchase_order", "purchase_order"), n("purchase_contract", "contract")];
-export const SALES_NAMES: readonly DocumentName[] = [SALES, PROFORMA, EXPORT, IMPORT, COMMERCIAL, PACKING, TAX, n("sales_contract", "contract")];
+export const PURCHASE_NAMES: readonly DocumentName[] = [COMMERCIAL, PACKING, TAX, IMPORT, INVOICE_PACKING, n("purchase_contract", "contract"), PROFORMA, PURCHASE, EXPORT, n("purchase_order", "purchase_order")];
+export const SALES_NAMES: readonly DocumentName[] = [COMMERCIAL, PACKING, TAX, IMPORT, INVOICE_PACKING, n("sales_contract", "contract"), PROFORMA, SALES, EXPORT];
 /** printed for one loading; BL and bilty come as the first copy and the copies that go with the goods */
 export const LOADING_NAMES: readonly DocumentName[] = [
-  COMMERCIAL, PROFORMA, IMPORT, EXPORT, PACKING,
+  COMMERCIAL, PACKING, TAX, IMPORT, INVOICE_PACKING, PROFORMA, EXPORT,
   n("bl_receipt", "bl_receipt"), n("bl_draft", "bl_receipt"), n("bl_instruction", "bl_receipt"), n("bl_office", "bl_receipt"),
   n("air_waybill", "air_waybill"), n("air_office", "air_waybill"),
   n("bilty", "bilty"), n("bilty_driver", "bilty"), n("bilty_receiver", "bilty"), n("bilty_office", "bilty"),

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { ChevronDown, FileText, LayoutTemplate, ListChecks, Palette, PenLine, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { PAGE_COLOURS, PRINT_DESIGNS, findDesign } from "@/lib/print-templates/designs";
 import { CUSTOM_PAPER } from "@/lib/print-templates/paper";
-import { ALL_FORMS, FORM_PAPERS, MAX_ADDED_COLUMNS, pageColourOf, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, PRINT_PARTS, type FormDesign, type PrintPart } from "@/lib/print-templates/form-design";
+import { ALL_FORMS, FORM_PAPERS, MAX_ADDED_COLUMNS, pageColourOf, officeDesignOf, ORIGINAL_DESIGN, PRINT_PARTS, type FormDesign, type PrintPart } from "@/lib/print-templates/form-design";
 import type { DocumentParts, PrintOrientation } from "@/lib/print-templates/types";
 import { sameHeading, printName } from "@/lib/i18n/print-documents";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -86,9 +86,9 @@ function PartsChoice({ parts, design, onChange }: { parts: DocumentParts; design
 }
 
 /** The designs as small drawings, dark on the print preview and light on a normal screen. */
-export function DesignPicker({ form, hasOriginal = true, light = false }: { form: Pick<ReturnType<typeof useFormDesign>, "design" | "change">; hasOriginal?: boolean; light?: boolean }) {
+export function DesignPicker({ form, formKey, hasOriginal = true, light = false }: { formKey?: string; form: Pick<ReturnType<typeof useFormDesign>, "design" | "change">; hasOriginal?: boolean; light?: boolean }) {
   const { lang, w } = useStudioWords();
-  const now = !hasOriginal && form.design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : form.design.design;
+  const now = !hasOriginal && form.design.design === ORIGINAL_DESIGN ? officeDesignOf(formKey) : form.design.design;
   return (
     <div role="group" aria-label={w("design")} className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
       {[...(hasOriginal ? [null] : []), ...PRINT_DESIGNS].map((d) => (
@@ -169,7 +169,7 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
       {before}
       {!canDesign ? <p className="text-sm text-slate-300">{w("fixed_form")}</p> : (
         <>
-          <PanelSection id="design" title={w("design")} note={!own ? w("original") : printName("d", design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : design.design, lang)} testId="sec-design"><DesignPicker form={form} hasOriginal={hasOriginal} /></PanelSection>
+          <PanelSection id="design" title={w("design")} note={!own ? w("original") : printName("d", design.design === ORIGINAL_DESIGN ? officeDesignOf(formKey) : design.design, lang)} testId="sec-design"><DesignPicker form={form} formKey={formKey} hasOriginal={hasOriginal} /></PanelSection>
           <PanelSection id="paper" title={w("sec_paper")} note={translateHeader(lang, FORM_PAPERS.find((p) => p.id === design.paper)?.name ?? "") || w("custom")} testId="sec-paper">
           <div role="group" aria-label={w("direction")} className="grid grid-cols-2 gap-2">
             {(["portrait", "landscape"] as const).map((o) => <button key={o} type="button" className={button} aria-pressed={orientation === o} onClick={() => onOrientation(o)}>{w(o)}</button>)}
@@ -190,7 +190,7 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
           <label className={field}><span>{w("margin")}: <bdi>{design.marginMm}</bdi></span><input className="min-h-8 w-full" type="range" min={3} max={30} value={design.marginMm} onChange={(e) => change({ marginMm: Number(e.target.value) })} /></label>
           </PanelSection>
           <PanelSection id="look" title={w("sec_look")} testId="sec-look">
-          {own && <label className={field}>{w("colour")}<input className={`${input} p-1`} type="color" value={design.accent ?? findDesign(design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : design.design).accent} onChange={(e) => change({ accent: e.target.value })} /></label>}
+          {own && <label className={field}>{w("colour")}<input className={`${input} p-1`} type="color" value={design.accent ?? findDesign(design.design === ORIGINAL_DESIGN ? officeDesignOf(formKey) : design.design).accent} onChange={(e) => change({ accent: e.target.value })} /></label>}
           <PageColourPicker form={form} />
           <label className={field}><span>{w("text_size")}: <bdi>{design.textSize}%</bdi></span><input className="min-h-8 w-full" type="range" min={70} max={140} step={5} value={design.textSize} onChange={(e) => change({ textSize: Number(e.target.value) })} /></label>
           <label className={field}>{w("watermark")}<input className={input} maxLength={40} defaultValue={design.watermark ?? ""} onBlur={(e) => change({ watermark: e.target.value.trim() || undefined })} /></label>

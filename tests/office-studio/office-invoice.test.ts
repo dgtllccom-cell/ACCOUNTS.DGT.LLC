@@ -20,7 +20,7 @@ const bill = (over: Partial<TradeDocumentInput> = {}): TradeDocumentInput => ({
   totals: { subTotal: 1000, taxAmount: 50, grandTotal: 1050 }, bank: { bankName: "Test Bank", iban: "AE00" }, ...over,
 });
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
-const heads = (d: Document) => Array.from(d.querySelectorAll(".tb thead th"), (c) => c.textContent);
+const heads = (d: Document) => Array.from(d.querySelector(".tb")!.querySelectorAll("thead th"), (c) => c.textContent);
 
 describe("purchase and sales documents on the new template", () => {
   it("prints the bill's own figures, the full exchange rate, and the country's tax words", () => {
