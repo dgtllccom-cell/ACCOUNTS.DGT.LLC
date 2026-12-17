@@ -3,7 +3,9 @@ import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields, localizeJoinedNames } from "@/lib/i18n/localize-records";
 
@@ -25,7 +27,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     authorizeApiScope(session, { resource: "whatsapp", action: "read" });
 
     const { id } = await params;
-    const supabase = await createServerSupabaseClient();
+    const supabase = createSupabaseAdminClient();
 
     // Conversation + contact detail
     const { data: conversation, error } = await (supabase as any)
@@ -33,6 +35,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       .select(`
         id, status, unread_count, labels, linked_module, linked_document_no,
         meta_conversation_id, window_expires_at, created_at, updated_at,
+        country_id, country_branch_id, city_branch_id,
         whatsapp_accounts:whatsapp_account_id(
           id, display_name, phone_number, phone_number_id, waba_id, scope
         ),
@@ -50,7 +53,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       .maybeSingle();
 
     if (error) throw new Error(error.message);
-    if (!conversation) return apiOk({ error: "Not found" });
+    if (!conversation || !canSeeWhatsAppRow(session, conversation)) return apiOk({ error: "Not found" });
 
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
     let localizedConversation: any = conversation;
@@ -82,7 +85,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     let erpCustomer: any = null;
     const customerId = conversation.whatsapp_contacts?.customer_id;
     if (customerId) {
-      const { data: customer } = await (supabase as any)
+      const { data: customer } = await ((await createServerSupabaseClient()) as any)
         .from("customers")
         .select(`
           id, customer_name, company_name, mobile, whatsapp, email, address,
@@ -128,7 +131,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     const { id } = await params;
     const body = conversationUpdateSchema.parse(await request.json());
-    const supabase = await createServerSupabaseClient();
+    const supabase = createSupabaseAdminClient();
 
     // Load current conversation for scope check
     const { data: conv } = await (supabase as any)
@@ -138,7 +141,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       .is("deleted_at", null)
       .maybeSingle();
 
-    if (!conv) return apiOk({ error: "Not found" });
+    if (!conv || !canSeeWhatsAppRow(session, conv)) return apiOk({ error: "Not found" });
 
     authorizeApiScope(session, {
       resource: "whatsapp",

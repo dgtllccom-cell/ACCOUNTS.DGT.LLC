@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiCreated, apiError, apiOk, handleApiError } from "@/lib/api/response";
+import { limitToViewer } from "@/lib/whatsapp/visibility";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { samePhone, scopeRefusal } from "@/lib/whatsapp/account-scope";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     const session = await requireErpSession();
     authorizeApiScope(session, { resource: "whatsapp", action: "read" });
 
-    const supabase = await createServerSupabaseClient();
+    const supabase = createSupabaseAdminClient();
     let query = (supabase as any)
       .from("whatsapp_accounts")
       .select(`
@@ -56,14 +56,7 @@ export async function GET(request: NextRequest) {
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
 
-    // Non-super-admins are scoped by RLS automatically, but also filter client-side
-    if (!session.isSuperAdmin) {
-      if (session.cityBranchIds.length > 0) {
-        query = query.in("city_branch_id", session.cityBranchIds);
-      } else if (session.countryIds.length > 0) {
-        query = query.in("country_id", session.countryIds);
-      }
-    }
+    query = limitToViewer(query, session);
 
     const { data, error } = await query;
     if (error) throw new Error(error.message);
