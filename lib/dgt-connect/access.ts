@@ -1,5 +1,5 @@
 import type { ErpSession } from "@/lib/auth/session";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withPooledPg } from "@/lib/db/local-postgres";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import type { DgtDirectory, DgtDirectoryUser } from "./types";
 
@@ -49,7 +49,7 @@ async function expandScope(session: ErpSession): Promise<{
   const countryBranchIds = new Set(session.countryBranchIds);
   const cityBranchIds = new Set(session.cityBranchIds);
 
-  const rows = await withLocalPg(async (sql) => {
+  const rows = await withPooledPg(async (sql) => {
     const cb = cityBranchIds.size
       ? await sql`select id, country_id, country_branch_id from public.city_branches where id = any(${[...cityBranchIds]}::uuid[])`
       : [];
@@ -69,7 +69,7 @@ async function expandScope(session: ErpSession): Promise<{
 }
 
 async function loadActiveAssignments(): Promise<AssignmentRow[]> {
-  const rows = await withLocalPg(async (sql) => {
+  const rows = await withPooledPg(async (sql) => {
     return (await sql`
       select ura.user_id,
              p.full_name,
@@ -151,8 +151,8 @@ export async function dgtDirectory(session: ErpSession): Promise<DgtDirectory> {
   const reachable = await dgtReachableUserIds(session);
 
   // NOTE: the Supabase transaction pooler does not pipeline concurrent queries on
-  // a single connection (withLocalPg uses max:1) — run these sequentially.
-  const [countries, countryBranches, cityBranches, presenceRows] = (await withLocalPg(async (sql) => {
+  // a single connection (withPooledPg uses max:1) — run these sequentially.
+  const [countries, countryBranches, cityBranches, presenceRows] = (await withPooledPg(async (sql) => {
     const c = await sql`select id, name from public.countries where deleted_at is null order by name`;
     const cb = await sql`select id, country_id, name from public.country_branches where deleted_at is null order by name`;
     const cib = await sql`select id, country_id, country_branch_id, coalesce(name, city_name) as name from public.city_branches where deleted_at is null order by coalesce(name, city_name)`;

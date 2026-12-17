@@ -47,8 +47,10 @@ import { enterpriseRoles, virtualRoles, type EnterpriseRole } from "@/lib/permis
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PremiumSidebarNav } from "@/components/layout/premium-sidebar-nav";
-import { DigitalDockPremiumSidebar, DAMAN_SIDEBAR_ITEMS } from "@/components/layout/digital-dock-premium-sidebar";
+import { DigitalDockPremiumSidebar, DAMAN_SIDEBAR_ITEMS, allowedMenuPages } from "@/components/layout/digital-dock-premium-sidebar";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { findPages } from "@/lib/search/page-finder";
+import { SUPPORTED_LANGUAGES_FOR_SEARCH, pageNames } from "@/lib/search/page-names";
 import { evaluateRouteAccess } from "@/lib/navigation/route-policy";
 import { DashboardContentGate } from "@/components/layout/dashboard-content-gate";
 import { dashboardForRoles } from "@/lib/permissions/enterprise-roles";
@@ -455,7 +457,7 @@ export function DashboardFrame({
       { title: t(lang, "cmd.settings_location" as any, "Settings - Location Nodes Setup"), titleKey: "cmd.settings_location", category: "Settings" as const, href: "/dashboard/settings/location", keywords: "settings location setup country state city area", icon: Compass, tone: "slate" as const },
       { title: t(lang, "cmd.settings_company" as any, "Settings - Enterprise Company Profile"), titleKey: "cmd.settings_company", category: "Settings" as const, href: "/dashboard/settings/company", keywords: "settings company setup legal profile tax registry", icon: Briefcase, tone: "slate" as const }
     ];
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -470,17 +472,60 @@ export function DashboardFrame({
 
   const isSuperUser = Boolean(roles?.includes("super_admin"));
 
+  // Every page of this login's own menu (Super Admin: all of them; others: what their role allows).
+  const menuPages = useMemo(
+    () =>
+      allowedMenuPages(roles, permissions ?? null, { isShippingScoped, operationalDomains, ledgerVisibility, canViewFinancials }).map((p) => ({
+        ...p,
+        title: translateHeader(lang, p.label),
+        names: pageNames(p.label),
+      })),
+    [roles, permissions, isShippingScoped, operationalDomains, ledgerVisibility, canViewFinancials, lang]
+  );
+
+  const allSearchItems = useMemo(() => {
+    const inMenu = new Set(menuPages.map((p) => p.href));
+    // the hand-written shortcuts carry extra keywords; offer one only when this login may open its page
+    const shortcuts = searchItems.filter(
+      (item) =>
+        isSuperUser ||
+        inMenu.has(item.href) ||
+        (!item.href.includes("super-admin") && evaluateRouteAccess({ pathname: item.href, permissions: permissions ?? [], roles, operationalDomains, canViewFinancials }).allowed)
+    );
+    const listed = new Set(shortcuts.map((item) => item.href));
+    const fromMenu = menuPages
+      .filter((p) => !listed.has(p.href))
+      .map((p) => ({
+        title: p.title,
+        titleKey: "",
+        category: (p.href.startsWith("/dashboard/settings") ? "Settings" : "Modules") as "Navigation" | "Modules" | "Actions" | "Settings",
+        href: p.href,
+        keywords: `${p.label} ${p.section}`,
+        icon: p.href.startsWith("/dashboard/settings") ? Briefcase : BookOpen,
+        tone: "slate" as string,
+      }));
+    return [...shortcuts.map((item) => ({ ...item, tone: item.tone as string })), ...fromMenu];
+  }, [menuPages, searchItems, isSuperUser, permissions, roles, operationalDomains, canViewFinancials]);
+
   const filteredSearchItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const visibleItems = isSuperUser ? searchItems : searchItems.filter(item => !item.href.includes("super-admin"));
-    if (!q) return visibleItems;
-    return visibleItems.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q) ||
-        item.keywords.toLowerCase().includes(q)
-    );
-  }, [searchQuery, searchItems, isSuperUser]);
+    if (!q) return allSearchItems;
+    // a page is found by its name in any of the five languages (or Roman Urdu); best match first
+    const searchable = allSearchItems.map((item) => ({
+      href: item.href,
+      label: item.title,
+      title: item.title,
+      section: item.keywords,
+      names: [
+        ...(menuPages.find((p) => p.href === item.href)?.names ?? []),
+        ...(item.titleKey ? SUPPORTED_LANGUAGES_FOR_SEARCH.map((l) => t(l, item.titleKey as any, item.title)) : []),
+      ],
+    }));
+    const rank = new Map(findPages(q, searchable, 30).map((p, i) => [p.href, i] as const));
+    return allSearchItems
+      .filter((item) => rank.has(item.href) || item.title.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q))
+      .sort((a, b) => (rank.get(a.href) ?? 99) - (rank.get(b.href) ?? 99));
+  }, [searchQuery, allSearchItems, menuPages]);
 
   const categories = ["All", "Navigation", "Modules", "Actions", "Settings"] as const;
 
@@ -598,7 +643,7 @@ export function DashboardFrame({
 
               <div id={TOPBAR_VIEW_SLOT_ID} className="hidden md:contents" />
               <GlobalCalculator />
-              <AiBusinessAssistant />
+              <AiBusinessAssistant pages={menuPages} />
 
               <div className="relative" ref={notificationsRef}>
                 <button
@@ -861,12 +906,12 @@ export function DashboardFrame({
             </CommandEmpty>
           )}
 
-          {!searchingDb && (selectedCategoryTab === "All" || selectedCategoryTab === "Navigation") && navigationItems.length > 0 && (
+          {(selectedCategoryTab === "All" || selectedCategoryTab === "Navigation") && navigationItems.length > 0 && (
             <CommandGroup heading={t(lang, "cmd.cat_navigation", "Navigation")} className="pt-1">
               {navigationItems.map((item, idx) => (
                 <CommandItem
                   key={`nav-${idx}`}
-                  value={item.title + " " + item.keywords}
+                  value={`${searchQuery} ${item.href}`}
                   onSelect={() => onSelectLink(item.href)}
                   className="flex items-center justify-between py-3 px-3.5 cursor-pointer rounded-xl hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 mb-1 transition-all"
                 >
@@ -881,7 +926,7 @@ export function DashboardFrame({
                       <item.icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{t(lang, item.titleKey as any, item.title)}</p>
+                      <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{item.titleKey ? t(lang, item.titleKey as any, item.title) : item.title}</p>
                       <p className="text-xs text-muted-foreground font-mono truncate">{item.href}</p>
                     </div>
                   </div>
@@ -893,12 +938,12 @@ export function DashboardFrame({
             </CommandGroup>
           )}
 
-          {!searchingDb && (selectedCategoryTab === "All" || selectedCategoryTab === "Modules") && moduleItems.length > 0 && (
+          {(selectedCategoryTab === "All" || selectedCategoryTab === "Modules") && moduleItems.length > 0 && (
             <CommandGroup heading={t(lang, "cmd.cat_modules", "Modules & Reports")} className="pt-1">
               {moduleItems.map((item, idx) => (
                 <CommandItem
                   key={`mod-${idx}`}
-                  value={item.title + " " + item.keywords}
+                  value={`${searchQuery} ${item.href}`}
                   onSelect={() => onSelectLink(item.href)}
                   className="flex items-center justify-between py-3 px-3.5 cursor-pointer rounded-xl hover:bg-sky-50/50 dark:hover:bg-sky-950/20 mb-1 transition-all"
                 >
@@ -919,7 +964,7 @@ export function DashboardFrame({
                       <item.icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{t(lang, item.titleKey as any, item.title)}</p>
+                      <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{item.titleKey ? t(lang, item.titleKey as any, item.title) : item.title}</p>
                       <p className="text-xs text-muted-foreground font-mono truncate">{item.href}</p>
                     </div>
                   </div>
@@ -931,12 +976,12 @@ export function DashboardFrame({
             </CommandGroup>
           )}
 
-          {!searchingDb && (selectedCategoryTab === "All" || selectedCategoryTab === "Actions") && actionItems.length > 0 && (
+          {(selectedCategoryTab === "All" || selectedCategoryTab === "Actions") && actionItems.length > 0 && (
             <CommandGroup heading={t(lang, "cmd.cat_actions", "Quick Actions")} className="pt-1">
               {actionItems.map((item, idx) => (
                 <CommandItem
                   key={`act-${idx}`}
-                  value={item.title + " " + item.keywords}
+                  value={`${searchQuery} ${item.href}`}
                   onSelect={() => onSelectLink(item.href)}
                   className="flex items-center justify-between py-3 px-3.5 cursor-pointer rounded-xl hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 mb-1 transition-all"
                 >
@@ -945,7 +990,7 @@ export function DashboardFrame({
                       <item.icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{t(lang, item.titleKey as any, item.title)}</p>
+                      <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{item.titleKey ? t(lang, item.titleKey as any, item.title) : item.title}</p>
                       <p className="text-xs text-muted-foreground font-mono truncate">{item.href}</p>
                     </div>
                   </div>
@@ -957,12 +1002,12 @@ export function DashboardFrame({
             </CommandGroup>
           )}
 
-          {!searchingDb && (selectedCategoryTab === "All" || selectedCategoryTab === "Settings") && settingItems.length > 0 && (
+          {(selectedCategoryTab === "All" || selectedCategoryTab === "Settings") && settingItems.length > 0 && (
             <CommandGroup heading={t(lang, "cmd.cat_settings", "Settings & Configuration")} className="pt-1">
               {settingItems.map((item, idx) => (
                 <CommandItem
                   key={`set-${idx}`}
-                  value={item.title + " " + item.keywords}
+                  value={`${searchQuery} ${item.href}`}
                   onSelect={() => onSelectLink(item.href)}
                   className="flex items-center justify-between py-3 px-3.5 cursor-pointer rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 mb-1 transition-all"
                 >
@@ -971,7 +1016,7 @@ export function DashboardFrame({
                       <item.icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{t(lang, item.titleKey as any, item.title)}</p>
+                      <p className="text-sm font-bold truncate text-slate-900 dark:text-slate-100">{item.titleKey ? t(lang, item.titleKey as any, item.title) : item.title}</p>
                       <p className="text-xs text-muted-foreground font-mono truncate">{item.href}</p>
                     </div>
                   </div>

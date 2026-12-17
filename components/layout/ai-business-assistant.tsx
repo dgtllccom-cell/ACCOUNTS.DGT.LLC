@@ -20,14 +20,17 @@ import { Bot, Minus, Send, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import Link from "next/link";
+import type { Route } from "next";
+import { asksWhereOrHow, findPages, type FinderPage } from "@/lib/search/page-finder";
 
 const PANEL_WIDTH = 340;
 const PANEL_HEIGHT_MIN = 44;
 const PANEL_MAX_HEIGHT = 480;
 
-type ChatMessage = { role: "user" | "assistant"; text: string; refused?: boolean };
+type ChatMessage = { role: "user" | "assistant"; text: string; refused?: boolean; links?: { href: string; title: string }[] };
 
-export function AiBusinessAssistant() {
+export function AiBusinessAssistant({ pages = [] }: { pages?: FinderPage[] }) {
   const lang = useActiveLanguage();
   const isRtl = lang === "ur" || lang === "ar" || lang === "fa" || lang === "ps";
   const tt = (key: string, fallback: string) => t(lang, ("aiassist." + key) as never, fallback);
@@ -109,6 +112,16 @@ export function AiBusinessAssistant() {
     if (!q || loading) return;
     setQuestion("");
     setMessages((m) => [...m, { role: "user", text: q }]);
+    // "Where is the form / how do I make the entry" is answered from the user's own menu, without asking the server.
+    const found = asksWhereOrHow(q) ? findPages(q, pages, 5) : [];
+    if (found.length) {
+      setMessages((m) => [...m, {
+        role: "assistant",
+        text: tt("pages_found", "Open one of these pages. On the page press New (or +), fill the fields and save."),
+        links: found.map((p) => ({ href: p.href, title: p.title })),
+      }]);
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/erp/ai/query", {
@@ -125,9 +138,10 @@ export function AiBusinessAssistant() {
     } finally {
       setLoading(false);
     }
-  }, [question, loading, lang, tt]);
+  }, [question, loading, lang, tt, pages]);
 
   const EXAMPLES = [
+    tt("ex_where", "Where is the cash entry form?"),
     tt("ex_profit", "What is our net profit this year?"),
     tt("ex_balance", "What is our balance sheet position?"),
     tt("ex_cash", "What is our cash position?"),
@@ -214,6 +228,11 @@ export function AiBusinessAssistant() {
                       )}
                     >
                       {m.text}
+                      {m.links?.map((l) => (
+                        <Link key={l.href} href={l.href as Route} onClick={() => setMinimized(true)} className="mt-1 block rounded-lg border border-border bg-background px-2 py-1 font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">
+                          {l.title}
+                        </Link>
+                      ))}
                     </div>
                   </div>
                 ))}
@@ -230,7 +249,7 @@ export function AiBusinessAssistant() {
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void send(); } }}
-                  placeholder={tt("placeholder", "Ask about profit, balance sheet, cash, purchases, sales, outstanding…")}
+                  placeholder={tt("placeholder", "Ask where a form is, or about profit, cash, sales…")}
                   className="flex-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                   disabled={loading}
                 />
