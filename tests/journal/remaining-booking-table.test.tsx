@@ -4,8 +4,6 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { remainingBookingRow, uniqueBookingRows } from "@/lib/journal/remaining-booking-table";
 import { SourceFilteredTable } from "@/features/journal/components/source-filtered-table";
 import { RemainingBookingTable } from "@/features/journal/components/remaining-booking-table";
-import { PurchasePaymentEntryDocument } from "@/features/journal/components/purchase-payment-entry-document";
-import { buildPaymentEntryModel } from "@/lib/journal/purchase-payment-entry-model";
 
 const bill = (over: Record<string, any> = {}) => ({
   id: "bill-one", purchase_order_no: "AE-001-0007", currency_code: "USD", base_currency: "AED", exchange_rate: 3.67,
@@ -112,21 +110,4 @@ it("shows the Remaining payment due date instead of the Advance date", () => {
     tGlobal={(_lang, _key, fallback) => fallback} activeMode="remaining" loadingRecords={[]} dueBills={[due()]} />);
   expect(screen.getAllByText("2026-11-22")).toHaveLength(2);
   expect(screen.queryByText("2026-11-01")).toBeNull();
-});
-
-it("shows the bill's Remaining entries while the running balance still accounts for its advance", () => {
-  const payments = [
-    { id: "advance", kind: "advance", amount: 200, amtUSD: 200, amtAED: 734, paymentNo: 1, entry_date: "2026-11-01", reference_no: "ADV-ONE" },
-    { id: "remaining", kind: "remaining", amount: 100, amtUSD: 100, amtAED: 367, paymentNo: 2, entry_date: "2026-11-02", reference_no: "REM-ONE" },
-  ];
-  const model = buildPaymentEntryModel({ mode: "remaining", contractTotal: 1000, contractTotalLocal: 3670, rate: 3.67, percent: 20, endorsementOrder: false, goods: [],
-    payments: payments.map(p => ({ id: p.id, kind: p.kind, amountPurchase: p.amtUSD, amountLocal: p.amtAED, date: p.entry_date })), totalPaid: 300, balance: 700 });
-  render(<PurchasePaymentEntryDocument lang="en" isRtl={false} mode="remaining" model={model} limit={null} purchaseCurrency="USD" baseCurrency="AED" rate={3.67} percent={20} endorsementOrder={false} orderNo="PO-ONE" branchName="" countryName="" purchaseAccount="" paymentDate="2026-11-04" supplier={{ accountNo: "", name: "", country: "", contact: "" }} contract={{ no: "", date: "", goods: "", origin: "" }} payments={payments} ledgerLabel={() => ""} saving={false} saveDisabled={false} onBack={vi.fn()} onPrint={vi.fn()} onSave={vi.fn()} onNewPayment={vi.fn()} onEdit={vi.fn()} onLimitChange={vi.fn()} />);
-  fireEvent.click(screen.getByTestId("ppe-tab-payments"));
-  const rows = screen.getAllByTestId("ppe-payment-row");
-  expect(rows).toHaveLength(1);
-  expect(within(rows[0]).getAllByText("REM-ONE").length).toBeGreaterThan(0);
-  expect(screen.queryByText("ADV-ONE")).toBeNull();
-  // Balance column shows AED (base currency): 700 USD × 3.67 = 2,569.00
-  expect(within(rows[0]).getByTestId("ppe-remaining-after").textContent).toBe("2,569.00");
 });

@@ -37,9 +37,10 @@ export function payableRemainingLoadings(bill?: RemainingDueBill | null) {
   );
 }
 
-export function remainingLoadingEntry(bill: RemainingDueBill | null | undefined, loadingId: string | null | undefined) {
+/** `includeSettled`: a loading that is already paid can be opened to see, print or correct its entries; nothing more can be paid on it. */
+export function remainingLoadingEntry(bill: RemainingDueBill | null | undefined, loadingId: string | null | undefined, includeSettled = false) {
   if (!loadingId || !bill) return null;
-  const row = payableRemainingLoadings(bill).find((item) => String(item.id) === String(loadingId));
+  const row = (includeSettled ? bill.loadings ?? [] : payableRemainingLoadings(bill)).find((item) => String(item.id) === String(loadingId));
   if (!row) return null;
   return {
     id: String(row.id),
