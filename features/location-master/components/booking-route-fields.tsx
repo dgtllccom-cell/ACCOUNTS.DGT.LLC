@@ -205,14 +205,20 @@ export function BookingRouteFields({
   // Latest value/onChange for the async legacy-resolution callbacks below.
   const latest = useRef({ current, onChange });
   latest.current = { current, onChange };
+  /** The user's own choice: remembered at once, so a lookup that finishes in the same moment can never put the old place back. */
+  const choose = (leg: RouteLeg) => {
+    latest.current = { ...latest.current, current: leg };
+    onChange(leg);
+  };
 
   // Legacy name-only bookings: once the master list resolves the saved name, store its id
   // (the saved NAME is kept exactly as it was).
   useEffect(() => {
     if (disabled || !matched || current.countryId === matched.id) return;
     if (current.countryId && lists.canonical.some((c) => c.id === current.countryId)) return;
+    if (latest.current.current.countryName !== current.countryName) return;
     latest.current.onChange({ ...latest.current.current, countryId: matched.id });
-  }, [disabled, matched, current.countryId, lists.canonical]);
+  }, [disabled, matched, current.countryId, current.countryName, lists.canonical]);
 
   // Switching the shipping mode (sea → road / air …) invalidates a port picked for the old mode.
   const previousMode = useRef(mode);
@@ -266,7 +272,7 @@ export function BookingRouteFields({
             const picked = lists.canonical.find((c) => c.id === val);
             if ((picked?.id || "") === (matched?.id || "") && val) return;
             // A new country always clears the port / border chosen for the old one.
-            onChange({ countryId: picked?.id || "", countryName: picked?.name || "", locationId: "", locationName: "" });
+            choose({ countryId: picked?.id || "", countryName: picked?.name || "", locationId: "", locationName: "" });
           }}
         />
       </div>
@@ -286,10 +292,15 @@ export function BookingRouteFields({
           onResolveName={
             disabled
               ? undefined
-              : (locationId) => latest.current.onChange({ ...latest.current.current, countryId: matched?.id || latest.current.current.countryId, locationId })
+              : (locationId, name) => {
+                  const leg = latest.current.current;
+                  // the user may have chosen another country or port since this name was looked up
+                  if (leg.locationId || leg.locationName.trim() !== name || leg.countryName !== current.countryName) return;
+                  latest.current.onChange({ ...leg, countryId: matched?.id || leg.countryId, locationId });
+                }
           }
           onChange={(locationId, name) => {
-            onChange({
+            choose({
               ...current,
               countryId: matched?.id || current.countryId,
               locationId: locationId.startsWith("city:") ? "" : locationId,
@@ -306,14 +317,14 @@ export function BookingRouteFields({
               resetRouteCountryCache();
               setAdded((n) => n + 1);
               setManaging(null);
-              onChange({ countryId: country.id, countryName: country.name, locationId: "", locationName: "" });
+              choose({ countryId: country.id, countryName: country.name, locationId: "", locationName: "" });
             },
             onLocation: (place) => {
               setAdded((n) => n + 1);
               setManaging(null);
               // a port of another country brings its country along, so the two can never disagree
               const owner = lists.canonical.find((c) => c.id === place.countryId);
-              onChange({ countryId: place.countryId, countryName: place.countryId === matched?.id ? current.countryName : owner?.name || current.countryName, locationId: place.id, locationName: place.name });
+              choose({ countryId: place.countryId, countryName: place.countryId === matched?.id ? current.countryName : owner?.name || current.countryName, locationId: place.id, locationName: place.name });
             }
           } satisfies LocationMasterStart} />
         </React.Suspense>
