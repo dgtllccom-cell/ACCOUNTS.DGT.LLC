@@ -14,7 +14,10 @@ export type DocumentEdits = {
   containers?: string;
   paymentTerms?: string;
   notes?: string;
+  /** lines added to the details box; the whole list */
+  extraLines?: Array<{ label: string; value: string }>;
 };
+export const MAX_EXTRA_LINES = 8;
 
 const clean = (v: string) => v.trim().slice(0, 600);
 const said = (e?: Record<string, string | undefined>) => Object.fromEntries(Object.entries(e ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, clean(v!) || null]));
@@ -36,6 +39,7 @@ export function applyDocumentEdits(input: TradeDocumentInput, e: DocumentEdits |
     notifyParty: party(input.notifyParty, e.notifyParty),
     ...(e.transport || e.containers !== undefined ? { transport: { ...input.transport, ...said(e.transport), ...(e.containers !== undefined ? { containers: e.containers.split(/[,\n]/).map(clean).filter(Boolean) } : {}) } } : {}),
     ...(e.paymentTerms !== undefined ? { delivery: { ...input.delivery, paymentTerms: clean(e.paymentTerms) || null } } : {}),
+    ...(e.extraLines ? { extraLines: e.extraLines.map((l) => ({ label: clean(l.label).slice(0, 60), value: clean(l.value) })).filter((l) => l.label && l.value).slice(0, MAX_EXTRA_LINES) } : {}),
     ...(e.notes !== undefined ? { notes: e.notes.trim().slice(0, 4000) || null } : {}),
   };
 }
