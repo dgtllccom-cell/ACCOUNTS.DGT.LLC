@@ -123,7 +123,9 @@ export async function POST(request: NextRequest) {
     accountQuery = limitToViewer(accountQuery, session);
     
     const { data: accounts } = await accountQuery;
-    const account = accounts?.find((a: any) => a.is_default) ?? accounts?.[0] ?? null;
+    // The Super Admin sends from the company number, not from whichever branch number is listed first.
+    const account = (session.isSuperAdmin ? accounts?.find((a: any) => a.scope === "super_admin") : null)
+      ?? accounts?.find((a: any) => a.is_default) ?? accounts?.[0] ?? null;
     if (!account) {
       throw new Error("No active WhatsApp account found for your branch scope.");
     }
