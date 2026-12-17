@@ -615,7 +615,6 @@ export function PurchaseBookingGlobalRegisterView({
 
   // If in Form Mode (e.g. creating/editing an order)
   if (isFormMode) {
-    const displayOrderRef = loadedOrderNo || purchaseOrderNoParam || idParam;
     const handleBackToRegister = () => {
       setIsFormMode(false);
       router.push("/dashboard/purchase/new-purchase-booking-order");
@@ -640,9 +639,6 @@ export function PurchaseBookingGlobalRegisterView({
                 <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {idParam ? `${tr("Editing Booking Order")} (${displayOrderRef})` : tr("New Purchase Booking Order Entry")}
-                </div>
                 <div id="pbk-top-title-slot" className="min-w-0 empty:hidden" />
               </div>
             </div>
