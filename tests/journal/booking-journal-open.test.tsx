@@ -27,6 +27,7 @@ let dueFailure = false;
 let batches = due.loadings;
 let postedPayload: Record<string, any> | null = null;
 let permitFixturePayment = false;
+let savedPayments: any[] = [];
 const ledgers = [
   { id: "ae2c732c-2dea-4e4e-b5a4-475702ce88a0", name: "Payable Supplier", code: "CR-1", currency: "USD", account_type: "liability" },
   { id: "9b091cfb-4514-493f-9ad1-4b153d5656aa", name: "Cash AED", code: "CASH-1", currency: "AED", account_type: "asset" },
@@ -34,7 +35,7 @@ const ledgers = [
 beforeEach(() => {
   configure({ asyncUtilTimeout: 10000 });
   window.history.replaceState({}, "", "/dashboard/journal/purchase-order-payment/remaining");
-  fixtureOrder = order; localRecords = []; dueFailure = false; batches = due.loadings; postedPayload = null; permitFixturePayment = false;
+  fixtureOrder = order; localRecords = []; dueFailure = false; batches = due.loadings; postedPayload = null; permitFixturePayment = false; savedPayments = [];
   vi.stubGlobal("React", React);
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -51,7 +52,7 @@ beforeEach(() => {
     }
     else if (input.includes("loading-records")) data = { records: [loading] };
     else if (input.includes("local-purchase")) data = { purchases: localRecords };
-    else if (input.includes("/payments")) data = { payments: [] };
+    else if (input.includes("/payments")) data = { payments: savedPayments };
     else if (input.includes("orders?")) data = { orders: [fixtureOrder] };
     else if (input.includes("auth/session")) data = { id: "user", isSuperAdmin: true, scopes: { isSuperAdmin: true } };
     else if (input.includes("countries")) data = { countries: [] };
@@ -66,7 +67,7 @@ it("opens the booking Remaining entry from the actual Journal button", async () 
   const row = billCell.closest("tr")!;
   openNewEntry(within(row));
   expect(await screen.findByTestId("payment-entry-shell")).toBeTruthy();
-  expect(await screen.findByText(/P#AE-001-0007/)).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: /Remaining payment: bill AE-001-0007/ })).toBeTruthy();
   const panel = screen.getByTestId("payment-entry-shell");
   await waitFor(() => expect(document.activeElement).toBe(panel));
   expect(panel.id).toBe("ledger-cash-entry-section");
@@ -75,6 +76,7 @@ it("opens the booking Remaining entry from the actual Journal button", async () 
 });
 
 it("shows multiple payable loadings and opens the entry form after a delayed batch choice", async () => {
+  permitFixturePayment = true;
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", vi.fn(callback => { frames.push(callback); return frames.length; }));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
@@ -83,39 +85,39 @@ it("shows multiple payable loadings and opens the entry form after a delayed bat
   render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
   const choices = await screen.findAllByTestId("remaining-payable-loading");
   expect(choices).toHaveLength(2);
-  expect(screen.queryByTestId("payment-entry-document")).toBeNull();
+  expect(screen.queryByTestId("bill-payment-screen")).toBeNull();
   act(() => { for (let i = 0; i < 125; i++) frames.shift()?.(i * 16); });
   fireEvent.click(choices[1]);
   const summary = await screen.findByTestId("ppe-selected-loading-summary");
   expect(summary.textContent).toContain("LOAD-2");
   expect(summary.textContent).toContain("1,000");
-  fireEvent.click(screen.getByTestId("ppe-new-payment"));
-  await waitFor(() => expect(screen.getByTestId("ppe-entry-slot").childElementCount).toBeGreaterThan(0));
+  await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByTestId("bpe-new"));
+  expect(await screen.findByTestId("bpe-dialog")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });
 
-it("opens the Sales-style Roznamcha dialog for a payable Purchase loading and switches Cash/Bank without posting", async () => {
+it("opens the New Roznamcha entry window for a payable loading: bill currency locked, party account locked, details change with the category", async () => {
   permitFixturePayment = true;
   render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
   openNewEntry(within((await screen.findByText(order.purchase_order_no)).closest("tr")!));
-  fireEvent.click(await screen.findByTestId("ppe-new-payment"));
-  const dialog = await screen.findByRole("dialog", { name: "New Roznamcha Entry" });
+  await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByTestId("bpe-new"));
+  const dialog = await screen.findByRole("dialog", { name: "New Roznamcha entry" });
   expect(dialog.textContent).toContain(order.purchase_order_no);
-  expect(dialog.textContent).toContain("Remaining Payment");
-  const controls = within(dialog).getAllByRole("combobox");
-  const book = controls.find(node => node instanceof HTMLSelectElement && Array.from(node.options).some(o => o.value === "Cash Book No.")) as HTMLSelectElement;
-  const channel = controls.find(node => node instanceof HTMLSelectElement && Array.from(node.options).some(o => o.value === "business")) as HTMLSelectElement;
-  expect(book).toBeTruthy();
-  expect(channel).toBeTruthy();
-  await waitFor(() => expect(channel.value).toBe("cash"));
-  fireEvent.change(channel, { target: { value: "bank" } });
-  expect(book.value).toBe("Bank Book No.");
-  expect(channel.value).toBe("bank");
-  fireEvent.change(book, { target: { value: "Cash Book No." } });
-  expect(channel.value).toBe("cash");
-  expect(within(dialog).getByText("Reference", { exact: true })).toBeTruthy();
+  expect(dialog.textContent).toContain("Remaining payment");
+  expect(within(dialog).getByTestId("bpe-currency").textContent).toBe("USD");
+  expect(within(dialog).getByTestId("bpe-currency").tagName).not.toBe("SELECT");
+  expect(dialog.textContent).toContain("Payable Supplier");
+  expect(within(dialog).getByTestId("bpe-transferType")).toBeTruthy();
+  fireEvent.change(within(dialog).getByTestId("bpe-category"), { target: { value: "cash" } });
+  expect(within(dialog).queryByTestId("bpe-transferType")).toBeNull();
+  for (const field of ["receiverName", "receiverMobile", "idType", "idNumber", "file-id"]) expect(within(dialog).getByTestId(`bpe-${field}`)).toBeTruthy();
+  fireEvent.change(within(dialog).getByTestId("bpe-category"), { target: { value: "exchange" } });
+  for (const field of ["senderName", "through", "number", "receiverName", "packageDetails"]) expect(within(dialog).getByTestId(`bpe-${field}`)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-  expect(screen.queryByRole("dialog", { name: "New Roznamcha Entry" })).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByTestId("ppe-selected-loading-summary")).toBeTruthy();
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });
@@ -129,23 +131,25 @@ it("shows a failed per-order loading request and retries without posting", async
   expect(alert.textContent).toContain("Verified loading service unavailable");
   dueFailure = false;
   fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
-  expect(await screen.findByTestId("payment-entry-document")).toBeTruthy();
+  expect(await screen.findByTestId("bill-payment-screen")).toBeTruthy();
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });
 
 it("keeps Local Purchase entry working and can return to a Booking entry", async () => {
-  localRecords = [{ id: "44444444-4444-4444-8444-444444444444", manual_bill_no: "LP-12", payment_mode: "Advance", advance_percentage: 40, advance_amount: 40, remaining_balance: 60, final_cost: 100, quantity_kgs: 10, numbers: 10, goods_name: "Almonds", status: "posted", purchase_currency: "AED", exchange_rate: 1 }];
+  permitFixturePayment = true;
+  localRecords = [{ id: "44444444-4444-4444-8444-444444444444", manual_bill_no: "LP-12", payment_mode: "Advance", advance_percentage: 40, advance_amount: 40, remaining_balance: 60, final_cost: 100, quantity_kgs: 10, numbers: 10, goods_name: "Almonds", sales_account_no: "CR-1", status: "posted", purchase_currency: "AED", exchange_rate: 1 }];
   render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
   const row = (await screen.findByText("LP-12")).closest("tr")!;
   openNewEntry(within(row));
-  expect(await screen.findByTestId("payment-entry-document")).toBeTruthy();
-  fireEvent.click(screen.getByTestId("ppe-new-payment"));
-  await waitFor(() => expect(screen.getByTestId("ppe-entry-slot").childElementCount).toBeGreaterThan(0));
-  fireEvent.click(screen.getByTestId("ppe-back"));
+  expect(await screen.findByTestId("bill-payment-screen")).toBeTruthy();
+  await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByTestId("bpe-new"));
+  expect(await screen.findByTestId("bpe-dialog")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByTestId("bpe-back"));
   const booking = (await screen.findByText("AE-001-0007")).closest("tr")!;
   openNewEntry(within(booking));
   expect(await screen.findByTestId("ppe-selected-loading-summary")).toBeTruthy();
-  expect(screen.getAllByTestId("ppe-entry-slot")).toHaveLength(1);
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });
 
@@ -167,36 +171,73 @@ it("returns a settled loading to the Remaining register and clears stale entry U
 }, 20000); // the redesigned remaining register renders heavier than the 5s default in jsdom
 
 
-it("keeps the typed original allocation and separately submits divided local tender from the real Remaining entry", async () => {
+const fillBank = (dialog: HTMLElement) => {
+  fireEvent.change(within(dialog).getByTestId("bpe-bank"), { target: { value: "other" } });
+  fireEvent.change(within(dialog).getByTestId("bpe-bankName"), { target: { value: "Fixture Bank" } });
+  fireEvent.change(within(dialog).getByTestId("bpe-transferType"), { target: { value: "cheque" } });
+  fireEvent.change(within(dialog).getByTestId("bpe-number"), { target: { value: "CHQ-77" } });
+  fireEvent.click(within(dialog).getByTestId("bpe-account"));
+  fireEvent.change(within(dialog).getByTestId("bpe-account-search"), { target: { value: "CASH-1" } });
+  fireEvent.keyDown(within(dialog).getByTestId("bpe-account-search"), { key: "Enter" });
+};
+
+it("marks the missing boxes, then submits the typed bill amount, rate and details for the chosen loading", async () => {
   permitFixturePayment = true;
   render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
   openNewEntry(within((await screen.findByText("AE-001-0007")).closest("tr")!));
-  expect(await screen.findByTestId("ppe-selected-loading-summary")).toBeTruthy();
-  await waitFor(() => expect((screen.getByLabelText(/purchase amount.*USD/i) as HTMLInputElement).value).toBe("104287.5000"));
-  const rateInput = () => screen.getByLabelText(/exchange rate.*manual/i) as HTMLInputElement;
-  expect(rateInput().value).toBe("");
-  fireEvent.click(screen.getByTestId("ppe-save"));
+  await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByTestId("bpe-new"));
+  const dialog = await screen.findByRole("dialog", { name: "New Roznamcha entry" });
+  fireEvent.click(within(dialog).getByTestId("bpe-save"));
   expect(postedPayload).toBeNull();
-  fireEvent.change(screen.getByLabelText(/purchase amount.*USD/i), { target: { value: "123.4567" } });
-  fireEvent.change(rateInput(), { target: { value: "0.25" } });
-  fireEvent.change(screen.getByLabelText("Operation"), { target: { value: "div" } });
-  await waitFor(() => expect((screen.getByLabelText(/final local amount.*AED/i) as HTMLInputElement).value).toBe("493.8268"));
-  fireEvent.click(screen.getByTestId("ppe-save"));
+  expect(within(dialog).getByRole("alert").textContent).toContain("red boxes");
+  fillBank(dialog);
+  fireEvent.change(within(dialog).getByTestId("bpe-rate"), { target: { value: "4" } });
+  fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "104288" } });
+  fireEvent.click(within(dialog).getByTestId("bpe-save"));
+  expect(postedPayload).toBeNull(); // more than this loading still owes
+  expect(within(dialog).getByRole("alert").textContent).toContain("104,287.50 USD");
+  fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "123.4567" } });
+  expect(within(dialog).getByTestId("bpe-final").textContent).toBe("493.83");
+  fireEvent.click(within(dialog).getByTestId("bpe-save"));
   await waitFor(() => expect(postedPayload).toMatchObject({
-    purchaseAppliedAmount: 123.4567, amount: 493.8268, amountLocal: 493.8268,
-    currencyCode: "AED", exchangeRate: 4, kind: "remaining", typeDetails: { loadingRecordId: loading.id },
+    purchaseAppliedAmount: 123.4567, amount: 493.8268, amountLocal: 493.8268, currencyCode: "AED", exchangeRate: 4, kind: "remaining",
+    debitLedgerId: ledgers[0].id, creditLedgerId: ledgers[1].id, referenceNo: "CHQ-77", typeDetails: { loadingRecordId: loading.id },
+    entry: { category: "bank", bankName: "Fixture Bank", transferType: "cheque", number: "CHQ-77" },
   }));
+  expect(await within(dialog).findByText("Fixture captured without posting.")).toBeTruthy(); // the real reason stays visible in the window
 });
 
-it.each([["credit", "Credit", "Credit Payment"], ["endorsement", "Endorsement", "Endorsement Payment"], ["advance", "Cash", "Advance Payment"]] as const)(
-  "opens the Purchase Roznamcha entry for %s without posting",
-  async (mode, source, label) => {
-    fixtureOrder = { ...order, advance_paid: 0, form_data: { ...order.form_data, form: { ...order.form_data.form, paymentType: source, advancePercent: source === "Endorsement" ? 10 : 0 } } };
-    window.history.replaceState({}, "", `/dashboard/journal/purchase-order-payment/${mode}?purchaseOrderNo=${order.purchase_order_no}${source === "Cash" ? "&paymentType=cash" : ""}`);
+it("edits a saved entry: the window opens filled and sends which payment it replaces", async () => {
+  permitFixturePayment = true;
+  savedPayments = [{ id: "77777777-7777-4777-8777-777777777777", kind: "remaining", loading_record_id: loading.id, entry_date: "2026-11-20", amount: 3670, currency_code: "AED", exchange_rate: 3.67, base_currency_amount: 3670,
+    applied_purchase_amount: 1000, debit_ledger_id: ledgers[0].id, credit_ledger_id: ledgers[1].id, status: "posted",
+    entry: { category: "cash", receiverName: "Old Receiver", files: [] } }];
+  render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
+  openNewEntry(within((await screen.findByText("AE-001-0007")).closest("tr")!));
+  const row = await screen.findByTestId("bpe-entry-row");
+  expect(row.textContent).toContain("Old Receiver");
+  fireEvent.click(within(row).getByTestId("bpe-row-menu"));
+  for (const item of ["view", "edit", "print"]) expect(screen.getByTestId(`bpe-menu-${item}`)).toBeTruthy();
+  fireEvent.click(screen.getByTestId("bpe-menu-edit"));
+  const dialog = await screen.findByRole("dialog", { name: "Edit Roznamcha entry" });
+  expect((within(dialog).getByTestId("bpe-amount") as HTMLInputElement).value).toBe("1000");
+  expect((within(dialog).getByTestId("bpe-receiverName") as HTMLInputElement).value).toBe("Old Receiver");
+  fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "900" } });
+  fireEvent.click(within(dialog).getByTestId("bpe-save"));
+  await waitFor(() => expect(postedPayload).toMatchObject({ replacePaymentId: savedPayments[0].id, purchaseAppliedAmount: 900, entryDate: "2026-11-20", entry: { category: "cash", receiverName: "Old Receiver" } }));
+});
+
+it.each([["credit", "Credit", "Credit payment"], ["endorsement", "Endorsement", "Advance payment"], ["advance", "Cash", "Advance payment"]] as const)(
+  "opens the bill payment screen and the New window for %s without posting",
+  async (mode, sourceType, label) => {
+    permitFixturePayment = true;
+    fixtureOrder = { ...order, advance_paid: 0, form_data: { ...order.form_data, form: { ...order.form_data.form, paymentType: sourceType, advancePercent: sourceType === "Endorsement" ? 10 : 0 } } };
+    window.history.replaceState({}, "", `/dashboard/journal/purchase-order-payment/${mode}?purchaseOrderNo=${order.purchase_order_no}${sourceType === "Cash" ? "&paymentType=cash" : ""}`);
     render(<PurchaseOrderPaymentJournal mode={mode} paymentPage />);
-    const trigger = mode === "credit" ? await screen.findByRole("button", { name: "Add Payment Entry" }) : await screen.findByTestId("ppe-new-payment");
-    fireEvent.click(trigger);
-    const dialog = await screen.findByRole("dialog", { name: "New Roznamcha Entry" });
+    await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false), { timeout: 10000 });
+    fireEvent.click(screen.getByTestId("bpe-new"));
+    const dialog = await screen.findByRole("dialog", { name: "New Roznamcha entry" });
     expect(dialog.textContent).toContain(label);
     expect(dialog.textContent).toContain(order.purchase_order_no);
     expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);

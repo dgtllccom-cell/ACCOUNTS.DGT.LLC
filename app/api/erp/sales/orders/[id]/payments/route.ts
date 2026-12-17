@@ -1,3 +1,5 @@
+import { entryNarration, paymentEntrySchema, roznamchaCategoryOf } from "@/lib/payments/entry-details";
+import { loadPaymentEntries, reversePaymentJournal, savePaymentEntry } from "@/lib/payments/entry-store";
 import { assertBankRecordNotDemo, assertPayableBankId } from "@/lib/services/payment-bank-guard";
 import { issuedSalesPaymentReceipt } from "@/lib/sales/payment-receipt";
 import { convertReviewedSalesReceipt, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, planSalesWorkflowReceipt, reviewedSalesSettlement, salesReceiptPaymentKind, SALES_RECEIPT_INVOICE_TYPES } from "@/lib/sales/payment-workflow";
@@ -33,7 +35,13 @@ const salesOrderPaymentPostSchema = z.object({
       mobile: z.string().trim().max(32).regex(/^[+\d\s().-]+$/).refine(v => v.replace(/\D/g, "").length >= 5),
       idTail: z.string().trim().max(4).optional() }),
     z.object({ channel: z.literal("bank"), bankId: uuidSchema, mode: z.string().trim().max(100).optional() }),
+    // exchange house / business customer: the names are in `entry`
+    z.object({ channel: z.literal("transfer") }),
+    z.object({ channel: z.literal("business") }),
   ]).optional(),
+  entry: paymentEntrySchema.optional(),
+  // editing a posted receipt: reverse this one and post the corrected one in the same transaction
+  replacePaymentId: uuidSchema.optional(),
   entryDate: z.string(),
   amount: z.coerce.number().min(0.01),
   currencyCode: z.string(),
@@ -44,6 +52,34 @@ const salesOrderPaymentPostSchema = z.object({
   narration: z.string().optional().nullable(),
   typeDetails: z.record(z.string(), z.unknown()).optional().nullable()
 });
+
+type ReplacedReceipt = { id: string; payment_kind: string; amount: string; currency_code: string; roznamcha_entry_id: string | null };
+
+async function readReplacedReceipt(sql: any, orderId: string, paymentId: string, lock: boolean): Promise<ReplacedReceipt> {
+  const rows = await sql`
+    select id::text as id, payment_kind, amount, upper(currency_code) as currency_code, roznamcha_entry_id::text as roznamcha_entry_id
+    from sales_order_payments
+    where id = ${paymentId}::uuid and sales_order_id = ${orderId}::uuid and deleted_at is null and status = 'posted' and payment_kind <> 'booking'
+    ${lock ? sql`for update` : sql``}
+  `;
+  if (!rows[0]) throw new ApiClientError("This payment was already changed or removed. Refresh the bill and try again.", { status: 409, code: "PAYMENT_EDIT_STALE" });
+  return rows[0];
+}
+
+/** The bill as it stood before the receipt that is being edited. Balances are kept in the original bill currency. */
+function withoutReceipt<T extends { paid_amount?: unknown; remaining_amount?: unknown; payment_status?: unknown; form_data?: any }>(order: T, old: ReplacedReceipt): T {
+  const approved = reviewedSalesSettlement(order.form_data?.transferTrace?.settlement);
+  if (!approved || approved.currency !== old.currency_code) {
+    throw new ApiClientError("This older receipt has no verified settlement and cannot be edited here. Ask Accounts to correct it.", { status: 409, code: "SALES_RECEIPT_EDIT_UNAVAILABLE" });
+  }
+  const paid = Number(order.paid_amount ?? 0);
+  const back = Math.min(paid, Math.round((Number(old.amount) * approved.original / approved.final) * 10000) / 10000);
+  const nextPaid = Math.round((paid - back) * 10000) / 10000;
+  // the last receipt of a bill absorbs the rounding: with nothing else paid the whole bill is due again
+  const total = Math.round((paid + Number(order.remaining_amount ?? 0)) * 10000) / 10000;
+  const clean = nextPaid < 0.01 ? 0 : nextPaid;
+  return { ...order, paid_amount: clean, remaining_amount: Math.round((total - clean) * 10000) / 10000, payment_status: clean > 0 ? "partially_paid" : "pending" };
+}
 
 function buildSalesTrace(orderRow: any, fallbackReference?: string | null) {
   const data = orderRow.form_data ?? {};
@@ -179,7 +215,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         )
         select
           p.id, p.sales_order_id, p.payment_kind, p.payment_date, p.amount, p.currency_code, p.exchange_rate,
-          p.roznamcha_entry_id, p.status, p.remarks, p.created_at,
+          p.roznamcha_entry_id, p.status, p.remarks, p.created_at, to_jsonb(p)->>'entry_serial' as entry_serial,
           case when re.id is not null then jsonb_build_object(
             'id', re.id,
             'status', re.status,
@@ -217,8 +253,16 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       lang
     );
 
+    const entries = await loadPaymentEntries("sales", localizedRows.map((row) => row.id));
+    const side = (lines: any[] | null, key: "debit" | "credit") => {
+      const line = lines?.find((item) => Number(item[key]) > 0);
+      return line ? { id: line.ledger_id, name: line.ledger_name, code: line.account_number || line.ledger_code } : null;
+    };
     const mapped = localizedRows.map(({ voucher_lines, ...row }: any) => ({
       ...row,
+      entry: entries[row.id] ?? null,
+      debit_account: side(voucher_lines, "debit"),
+      credit_account: side(voucher_lines, "credit"),
       receipt: order ? issuedSalesPaymentReceipt(order, row, row.roznamcha_entries, canViewFinancials, voucher_lines) : null,
       kind: row.payment_kind,
       entry_date: row.payment_date,
@@ -302,7 +346,13 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       return apiError("NOT_FOUND", "Sales order not found.", 404);
     }
 
-    const orderRow = order as any;
+    let orderRow = order as any;
+    if (body.replacePaymentId) {
+      if (!body.linkedBalanceReceipt) throw new ApiClientError("Edit this receipt from its payment screen.", { status: 409, code: "SALES_RECEIPT_EDIT_UNAVAILABLE" });
+      const old = await withLocalPg((sql) => readReplacedReceipt(sql, params.id, body.replacePaymentId!, false)) as ReplacedReceipt;
+      orderRow = withoutReceipt(orderRow, old);
+      body.kind = old.payment_kind as typeof body.kind;
+    }
     const form = orderRow.form_data?.form || {};
     const receiptDetails = body.linkedBalanceReceipt ? body.receiptDetails : undefined;
     let receiptBankId: string | null = null;
@@ -310,12 +360,19 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
     const cleanDetail = (value: string) => value.replace(/[|\r\n]/g, " ").trim();
     if (body.linkedBalanceReceipt && (!receiptDetails ||
         (body.salesWorkflowQueue === "cash" && receiptDetails.channel !== "cash") ||
-        (body.salesWorkflowQueue === "account-transfer" && receiptDetails.channel !== "bank"))) {
+        (body.salesWorkflowQueue === "account-transfer" && receiptDetails.channel !== "bank" && receiptDetails.channel !== "transfer") ||
+        ((receiptDetails.channel === "transfer" || receiptDetails.channel === "business") && !body.entry))) {
       throw new ApiClientError("Enter the details for the selected Cash or Bank receipt.", { status: 422, code: "SALES_RECEIPT_DETAILS_REQUIRED" });
     }
     if (receiptDetails?.channel === "cash") {
       receiptDetailSummary = `Cash | Receiver/Sender: ${cleanDetail(receiptDetails.partyName)} | Mobile: ${cleanDetail(receiptDetails.mobile)}` +
         (receiptDetails.idTail ? ` | ID: •••• ${cleanDetail(receiptDetails.idTail)}` : "");
+    }
+    if (body.entry) {
+      if (roznamchaCategoryOf(body.entry.category) !== receiptDetails?.channel) {
+        throw new ApiClientError("Enter the details for the selected Cash or Bank receipt.", { status: 422, code: "SALES_RECEIPT_DETAILS_REQUIRED" });
+      }
+      receiptDetailSummary = entryNarration(body.entry);
     }
     if (!body.linkedBalanceReceipt) await assertPayableBankId(body.typeDetails?.bankId);
     if (receiptDetails?.channel === "bank") {
@@ -333,7 +390,8 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       receiptBankId = bank.id;
       const ending = String(bank.account_number || bank.iban_number).trim().slice(-4);
       receiptDetailSummary = `Bank: ${cleanDetail(bank.bank_name)} | Bank Account: •••• ${cleanDetail(ending)}` +
-        (receiptDetails.mode ? ` | Transfer Type: ${cleanDetail(receiptDetails.mode)}` : "");
+        (receiptDetails.mode ? ` | Transfer Type: ${cleanDetail(receiptDetails.mode)}` : "") +
+        (body.entry?.number ? ` | No: ${cleanDetail(body.entry.number)}` : "");
     }
     const reviewedSettlement = orderRow.form_data?.transferTrace?.settlement;
     const reviewedReceipt = Boolean(body.linkedBalanceReceipt || body.salesWorkflowQueue || (body.kind === "credit" && reviewedSettlement));
@@ -446,6 +504,14 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       const lockedRows = await sql`
         select paid_amount, remaining_amount, form_data, payment_status, ledger_posting_status from sales_orders where id = ${params.id}::uuid and deleted_at is null for update
       `;
+      if (body.replacePaymentId && lockedRows[0]) {
+        const old = await readReplacedReceipt(sql, params.id, body.replacePaymentId, true);
+        lockedRows[0] = withoutReceipt(lockedRows[0], old);
+        await reversePaymentJournal(sql, { journalId: old.roznamcha_entry_id, userId: session.userId, reason: "Edited payment entry" });
+        await sql`update sales_order_payments set deleted_at = now() where id = ${old.id}::uuid`;
+        await sql`update sales_orders set paid_amount = ${lockedRows[0].paid_amount}, remaining_amount = ${lockedRows[0].remaining_amount},
+          payment_status = ${lockedRows[0].payment_status} where id = ${params.id}::uuid`;
+      }
       const paidLocked = Number(lockedRows[0]?.paid_amount ?? 0);
       const remainingLocked = Number(lockedRows[0]?.remaining_amount ?? 0);
       if (!reviewedReceipt && body.kind === "advance" && advancePercent > 0) {
@@ -454,7 +520,7 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
         if (bodyAmountUSD > remAdv + tolerance) throw new Error(`Advance receipt amount cannot exceed remaining advance balance (${remAdv.toFixed(2)}).`);
       }
       const locked = lockedRows[0];
-      if (body.linkedBalanceReceipt) {
+      if (body.linkedBalanceReceipt && !body.replacePaymentId) {
         const advance = body.kind === "advance" && locked ? linkedSalesAdvanceReceipt(locked) : null;
         const stage = body.kind === "advance" ? advance : locked && linkedSalesBalanceReceipt(locked);
         if (!stage || stage.kind !== body.kind || stage.queue !== body.salesWorkflowQueue) {
@@ -560,6 +626,10 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
           operational_domain = coalesce(operational_domain, 'business')
         where id = ${paymentRecord.roznamcha_entry_id}::uuid
       `;
+
+      if (body.entry) {
+        await savePaymentEntry(sql, { source: "sales", paymentId, journalId: paymentRecord.roznamcha_entry_id, entry: body.entry, userId: session.userId, replaces: body.replacePaymentId ?? null });
+      }
 
       const journalRows = await sql`
         select id, status, voucher_no, source_reference_no, entry_category, deleted_at, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number

@@ -1,5 +1,10 @@
 "use client";
  
+import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
+import { PaymentEntryDialog, type PaymentEntryValues, type PickAccount } from "@/features/journal/components/bill-payment/payment-entry-dialog";
+import { billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
+import { findPartyLedger, savedPartyLedger } from "@/lib/payments/bill-party-ledger";
+import { roznamchaCategoryOf, type PaymentCategory } from "@/lib/payments/entry-details";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { TableCellLabeler } from "@/components/layout/table-cell-labeler";
 import { PaymentSummaryStrip } from "@/features/journal/components/payment-summary-strip";
@@ -68,10 +73,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
-import { LinkedSalesRoznamchaForm } from "@/features/roznamcha/components/linked-sales-roznamcha-form";
-import { RoznamchaEntryDialog } from "@/features/roznamcha/components/roznamcha-entry-dialog";
 import { salesSourceFilter, type PaymentSource } from "@/lib/journal/payment-options";
-import { convertReviewedSalesReceipt, reviewedSalesReceiptCurrencies, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, planSalesWorkflowReceipt, reviewedSalesPayableAmount, reviewedSalesSettlement, salesInvoiceReceiptHref, salesReceiptPaymentKind, salesWorkflowDestination, type SalesReceiptQueue } from "@/lib/sales/payment-workflow";
+import { convertReviewedSalesReceipt, reviewedSalesReceiptCurrencies, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, reviewedSalesPayableAmount, reviewedSalesSettlement, salesInvoiceReceiptHref, salesReceiptPaymentKind, salesWorkflowDestination, type SalesReceiptQueue } from "@/lib/sales/payment-workflow";
 import { useRouter } from "next/navigation";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -79,12 +82,10 @@ import { SimpleModal } from "@/components/ui/simple-modal";
 import { OpenFullBillModal } from "@/components/invoices/open-full-bill-modal";
 import { GoodsPopoverCell } from "@/components/ui/goods-popover-cell";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { openPurchaseA4ReportWindow, type PurchaseReportData } from "@/lib/reports/open-purchase-a4-report-window";
-import { PaymentEditModal } from "./payment-edit-modal";
 import { VoiceDictateButton } from "@/components/voice-dictate-button";
 import { BankPicker } from "@/features/banks/components/bank-picker";
 import { getBankById } from "@/features/banks/bank-api";
@@ -2596,12 +2597,14 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const [orders, setOrders] = useState<PurchaseOrderRow[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [classicPaymentId, setClassicPaymentId] = useState("");
+  const [openedBillId, setOpenedBillId] = useState("");
   const scrollToOrderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (scrollToOrderTimer.current !== null) clearTimeout(scrollToOrderTimer.current);
   }, []);
   const selectOrder = (id: string) => {
     setClassicPaymentId("");
+    setOpenedBillId(id);
     setReviewedReceiptInput(emptyReviewedReceipt());
     setSelectedId(id);
     if (scrollToOrderTimer.current !== null) clearTimeout(scrollToOrderTimer.current);
@@ -2696,12 +2699,15 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const [expandedCountries, setExpandedCountries] = useState<Record<string, boolean>>({});
   const [selectedCountryForSummary, setSelectedCountryForSummary] = useState<string | null>(null);
   
-  // Edit Payment State
-  const [editingPayment, setEditingPayment] = useState<{payment: any, row: any} | null>(null);
-
+  // "Edit" on a receipt line of the register: open that bill with the Edit window of that receipt.
   useEffect(() => {
     const handleOpenEdit = (e: any) => {
-      setEditingPayment(e.detail);
+      const { payment, row } = e.detail || {};
+      const billId = row?.id || payment?.sales_order_id;
+      if (!billId || !payment?.id) return;
+      selectOrder(String(billId));
+      setPaymentError("");
+      setEntryWindow(String(payment.id));
     };
     window.addEventListener("open-edit-payment", handleOpenEdit);
     return () => window.removeEventListener("open-edit-payment", handleOpenEdit);
@@ -2767,19 +2773,19 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   };
 
   // Ledger Entry Panel state
-  const [reviewedReceiptInput, setReviewedReceiptInput] = useState(() => emptyReviewedReceipt());
+  const [, setReviewedReceiptInput] = useState(() => emptyReviewedReceipt());
   const [paymentSourceLedgerId, setPaymentSourceLedgerId] = useState("");
-  const [roznamchaType, setRoznamchaType] = useState("Cash Book No.");
-  const [roznamchaNumber, setRoznamchaNumber] = useState("000123");
-  const [paymentType, setPaymentType] = useState<"" | "bank" | "business" | "invoice" | "cash" | "transfer">("");
+  const [, setRoznamchaType] = useState("Cash Book No.");
+  const [, setRoznamchaNumber] = useState("000123");
+  const [, setPaymentType] = useState<"" | "bank" | "business" | "invoice" | "cash" | "transfer">("");
   const [currency, setCurrency] = useState("USD");
   const [calcAmount, setCalcAmount] = useState("");
   const [exchangeRate, setExchangeRate] = useState("1");
   const [calcOp, setCalcOp] = useState<"mul" | "div">("mul");
   const [finalPayment, setFinalPayment] = useState("");
-  const [remarks, setRemarks] = useState("");
+  const [, setRemarks] = useState("");
   const [typeDetails, setTypeDetails] = useState<Record<string, string>>({});
-  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [] = useState<File | null>(null);
   const [pageSize, setPageSize] = useState(10);
   const [pageIndex, setPageIndex] = useState(0);
   // Container state moved below 'selected' declaration to prevent ReferenceError
@@ -2824,9 +2830,13 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const [addOptionValue, setAddOptionValue] = useState("");
   const [addOptionAddress, setAddOptionAddress] = useState("");
 
-  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [] = useState(() => new Date().toISOString().slice(0, 10));
   const [processingPayment, setProcessingPayment] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState("");
+  const [paymentsTick, setPaymentsTick] = useState(0);
+  /** "new", the id of the receipt being edited, or null */
+  const [entryWindow, setEntryWindow] = useState<string | null>(null);
+  const [loadingAmount, setLoadingAmount] = useState<number | null>(null);
   const [postedReceipt, setPostedReceipt] = useState<SalesPaymentReceipt | null>(null);
   const [paymentError, setPaymentError] = useState("");
   const [selectedOrderPayments, setSelectedOrderPayments] = useState<any[]>([]);
@@ -2862,7 +2872,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     }
     void fetchPayments();
     return () => { cancelled = true; };
-  }, [selectedId, currentLanguage]);
+  }, [selectedId, currentLanguage, paymentsTick]);
   useEffect(() => {
     if (!viewingRow?.id) {
       setViewingRowPayments([]);
@@ -3290,7 +3300,11 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       };
     }), [orders, countryFilter, branchFilter, countryNameById]);
 
-  const selected = selectedId ? (filtered.find((row) => row.id === selectedId && mayOpenPayment(row)) ?? null) : null;
+  // A bill that was opened stays open after its last payment is saved, although it leaves this list: its entries can still be seen, printed, corrected.
+  const selected = selectedId
+    ? filtered.find((row) => row.id === selectedId && mayOpenPayment(row))
+      ?? (openedBillId === selectedId ? orders.find((row) => row.id === selectedId && Boolean(reviewedSalesSettlement(row.form_data?.transferTrace?.settlement))) : null) ?? null
+    : null;
 
   // Container Selection local state (moved here to allow access to 'selected' initialization)
   const [selectedLoadingRecord, setSelectedLoadingRecord] = useState<any>(null);
@@ -3759,7 +3773,6 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   }, [ledgers, session, selected]);
 
   // Calculate dynamic currency values
-  const isLocalCurrency = currency === baseCurrency;
   const isPOCurrencyLocal = useMemo(() => {
     const poCurr = (selected?.currency_code || "USD").toUpperCase();
     return poCurr === baseCurrency.toUpperCase();
@@ -3788,15 +3801,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     return Number(finalPayment || 0);
   }, [showCalcPanel, calcFinal, finalPayment]);
 
-  const payloadAmount = useMemo(() => {
-    return showCalcPanel
-      ? (isLocalCurrency ? Number(calcFinal || 0) : Number(calcAmount || 0))
-      : Number(finalPayment || 0);
-  }, [showCalcPanel, isLocalCurrency, calcFinal, calcAmount, finalPayment]);
 
-  const canSave = useMemo(() => {
-    return Boolean(paymentSourceLedgerId && roznamchaNumber && paymentType && amount > 0);
-  }, [paymentSourceLedgerId, roznamchaNumber, paymentType, amount]);
 
   // Dynamic double entry preview values
   const doubleEntry = useMemo(() => {
@@ -3858,6 +3863,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     if (activeMode === "advance_completed" || activeMode === "history") return false;
     const approved = reviewedSalesSettlement(row.form_data?.transferTrace?.settlement);
     if (approved) {
+      // a settled bill has no payment button; "Edit" on one of its entries still opens it (openedBillId)
       if (!(Number(reviewedSalesPayableAmount(row)) > 0)) return false;
       if (activeMode === "advance" && !receiptQueue && !salesReceiptPaymentKind(row)) return Boolean(linkedSalesAdvanceReceipt(row));
       const stage = linkedSalesBalanceReceipt(row);
@@ -3889,237 +3895,171 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const selectedLinkedStage = selected ? (advanceReceipt ? selectedAdvanceStage : linkedSalesBalanceReceipt(selected)) : null;
   const paymentQueue = receiptQueue ?? (useReviewedReceiptForm ? selectedLinkedStage?.queue : undefined);
   const receiptQueueLabel = paymentQueue === "cash" ? "Cash Payment" : paymentQueue === "account-transfer" ? "Account Transfer" : null;
-  const receiptLabel = receiptQueueLabel ?? (selected && salesReceiptPaymentKind(selected) === "invoice" ? "Invoice Payment" :
-    selectedLinkedStage?.kind === "credit" || activeMode === "credit" ? "Credit Payment / Receipt" :
-    activeMode === "advance" ? "Advance Payment / Receipt" : activeMode === "final" ? "Final Payment" : "Remaining Payment");
   const acceptedSettlement = reviewedSalesSettlement(reviewedSettlement);
   const confirmedReceiptCurrency = acceptedSettlement?.currency ?? "";
   const reviewedParty = String(selected?.form_data?.form?.customerAccountName || selected?.form_data?.form?.customerName || "");
-  const reviewedMobile = String(selected?.form_data?.form?.customerMobile || selected?.form_data?.form?.customerPhone || "");
-  const reviewedDraft = reviewedReceiptInput.orderId === selectedId ? reviewedReceiptInput : {
-    ...emptyReviewedReceipt(selectedId), cash: { name: reviewedParty, mobile: reviewedMobile, idDocument: "" },
-  };
   const receiptCurrencies = reviewedSalesReceiptCurrencies(reviewedSettlement);
-  const receiptInputCurrency = reviewedDraft.currency === receiptCurrencies?.foreign?.currency
-    ? reviewedDraft.currency : confirmedReceiptCurrency;
-  const receiptConverted = convertReviewedSalesReceipt(reviewedSettlement, {
-    amount: Number(reviewedDraft.amount), currency: receiptInputCurrency,
-  });
-  const reviewedChannel = paymentQueue === "cash" ? "cash" : paymentQueue === "account-transfer" ? "bank" : reviewedDraft.method;
-  const reviewedReceiptLedgers = ledgers.filter(l => {
-    if (!ledgerId(l) || ledgerCurrency(l).toUpperCase() !== confirmedReceiptCurrency) return false;
-    const description = [ledgerCode(l), ledgerName(l), l.account_type, l.type].map(String).join(" ").toLowerCase();
-    const cash = /cash|petty/.test(description);
-    const bank = /bank|current account/.test(description);
-    const country = l.country_id || l.countryId;
-    const countryBranch = l.country_branch_id || l.countryBranchId;
-    const cityBranch = l.city_branch_id || l.cityBranchId;
-    if ((selected?.country_id && country && selected.country_id !== country) ||
-        (selected?.country_branch_id && countryBranch && selected.country_branch_id !== countryBranch) ||
-        (selected?.city_branch_id && cityBranch && selected.city_branch_id !== cityBranch)) return false;
-    return reviewedChannel === "cash" ? cash : bank;
-  });
-  const reviewedLedger = reviewedReceiptLedgers.find(l => ledgerId(l) === reviewedDraft.ledgerId);
-  const reviewedMethod = reviewedChannel === "cash" ? "cash" : paymentQueue === "account-transfer" ? "transfer" : "bank";
-  const reviewedDetails = reviewedChannel === "cash"
-    ? { channel: "cash" as const, partyName: reviewedDraft.cash.name.trim(), mobile: reviewedDraft.cash.mobile.trim(),
-      idTail: reviewedDraft.cash.idDocument.trim().slice(-4) || undefined }
-    : { channel: "bank" as const, bankId: reviewedDraft.bank.id, mode: reviewedDraft.bank.mode.trim() || undefined };
-  const readyDetails = reviewedDetails.channel === "cash"
-    ? Boolean(reviewedDetails.partyName && /^[+\d\s().-]+$/.test(reviewedDetails.mobile) && reviewedDetails.mobile.replace(/\D/g, "").length >= 5)
-    : Boolean(reviewedDetails.bankId && reviewedDraft.bank.account);
-  const canSaveReviewed = Boolean(selectedLinkedStage && reviewedLedger && receiptConverted && (!selectedAdvanceStage || receiptConverted.amount <= selectedAdvanceStage.limit) && readyDetails && reviewedDraft.reference.trim() && /^\d{4}-\d{2}-\d{2}$/.test(paymentDate) &&
-    planSalesWorkflowReceipt(reviewedSettlement, { currency: confirmedReceiptCurrency, amount: receiptConverted.amount,
-      paidOriginal: Number(selected?.paid_amount ?? 0), remainingOriginal: Number(selected?.remaining_amount ?? 0) }));
 
-  // Final Action POST handler
-  async function handleProcessPayment() {
-    if (processingPayment || !selected || !(useReviewedReceiptForm ? acceptedSettlement && canSaveReviewed : canSave)) return false;
-    const submittedMethod = useReviewedReceiptForm ? reviewedMethod : paymentType;
-    const submittedLedger = useReviewedReceiptForm ? reviewedDraft.ledgerId : paymentSourceLedgerId;
-    const submittedReference = useReviewedReceiptForm ? reviewedDraft.reference.trim() : roznamchaNumber;
+  const ledgerAccount = (l: any): PickAccount => ({
+    id: ledgerId(l) || "", no: ledgerCode(l), name: ledgerName(l), company: l?.companyName ?? l?.company_name ?? "",
+    type: String(l?.accountKind || l?.account_type || l?.accountType || l?.nature || l?.type || ""),
+    branch: l?.cityBranchName ?? l?.city_branch_name ?? l?.countryBranchName ?? l?.country_branch_name ?? l?.branchName ?? l?.branch_name ?? "",
+    currency: ledgerCurrency(l) || "", balance: Number(l?.currentBalance ?? l?.current_balance ?? l?.balance ?? 0) || 0,
+  });
+
+  /** The account the money arrives in: the approved currency and this bill's branch, the matching kind (bank / cash). */
+  function receivingAccounts(category: PaymentCategory, partyId?: string | null): PickAccount[] {
+    const usable = (ledgers as any[]).filter((l) => {
+      if (!ledgerId(l) || ledgerId(l) === partyId || ledgerCurrency(l).toUpperCase() !== confirmedReceiptCurrency) return false;
+      return ([[selected?.country_id, l.country_id ?? l.countryId], [selected?.country_branch_id, l.country_branch_id ?? l.countryBranchId], [selected?.city_branch_id, l.city_branch_id ?? l.cityBranchId]])
+        .every(([bill, account]) => !bill || !account || bill === account);
+    });
+    const wanted = category === "cash" ? /cash|petty/i : category === "bank" ? /bank|current account/i : null;
+    const kind = wanted ? usable.filter((l) => wanted.test([ledgerCode(l), ledgerName(l), l.account_type, l.type].join(" "))) : usable;
+    return [...(kind.length ? kind : usable)].sort((a, b) => ledgerName(a).localeCompare(ledgerName(b))).map(ledgerAccount);
+  }
+
+  /** Save from the New / Edit window. The customer pays in the bill's own currency; the receipt posts in the approved final currency. */
+  async function postBillReceipt(values: PaymentEntryValues, context: { another: boolean; bill: BillPaymentBill; partyId: string; replaces: { id: string; date: string } | null }) {
+    if (processingPayment || !selected || !acceptedSettlement) return false;
     setProcessingPayment(true);
     setPaymentSuccess("");
     setPaymentError("");
-
-    if (!paymentIdempotencyKeyRef.current) {
-      paymentIdempotencyKeyRef.current =
-        typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    }
-    const idempotencyKey = paymentIdempotencyKeyRef.current;
-
+    if (!paymentIdempotencyKeyRef.current) paymentIdempotencyKeyRef.current = crypto.randomUUID();
     try {
-      const reviewedSelection = useReviewedReceiptForm;
-      const finalRemarks = remarks.trim() || `Automated payment settlement for Sales Order No: ${selected.sales_order_no}. Roznamcha Category: ${submittedMethod.toUpperCase()}.`;
-      const formData = new FormData();
-
-      // Helper to check if a string is a valid UUID
-      // Helper to check if a string is a valid UUID
-      const isUuid = (val: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(val || "").trim());
-
-      const form = selected.form_data?.form || {};
-
-      // 1. Resolve debit ledger ID (Receiving Bank / Cash account)
-      let debitLedgerId = "";
-      if (isUuid(submittedLedger)) {
-        debitLedgerId = submittedLedger;
-      } else if (!reviewedSelection) {
-        const matchedDebit = ledgers.find((l) => {
-          const id = ledgerId(l);
-          if (!id || !isUuid(id)) return false;
-          const c = ledgerCode(l).toLowerCase();
-          const n = ledgerName(l).toLowerCase();
-          return c === doubleEntry.creditCode?.toLowerCase() || n === doubleEntry.creditName?.toLowerCase() || n.includes("cash") || n.includes("bank");
-        }) || ledgers.find((l) => isUuid(ledgerId(l) || ""));
-
-        if (matchedDebit) {
-          debitLedgerId = ledgerId(matchedDebit) || "";
-        }
-      }
-
-      // 2. Resolve credit ledger ID (Customer / Receivable Account)
-      let creditLedgerId = "";
-      const candidateCreditIds = [
-        (selected as any).form_data?.transferTrace?.debitLedgerId,
-        (selected as any).customer_ledger_id,
-        (selected as any).customerLedgerId,
-        form.customerAccountLedgerId,
-        form.customerAccountId,
-        form.customerId,
-        selectedForm.customerAccountLedgerId,
-        ...(!reviewedSelection ? [form.salesAccountLedgerId, form.salesAccountId, selectedForm.salesAccountLedgerId] : []),
-      ].filter(Boolean);
-
-      for (const candidate of candidateCreditIds) {
-        if (isUuid(String(candidate))) {
-          creditLedgerId = String(candidate).trim();
-          break;
-        }
-      }
-
-      if (!creditLedgerId && !reviewedSelection) {
-        const customerCode = String(form.customerAccountNo || form.customerCode || form.salesAccountNo || doubleEntry.debitCode || "").trim().toLowerCase();
-        const customerName = String(form.customerAccountName || form.customerName || form.salesAccountName || doubleEntry.debitName || "").trim().toLowerCase();
-
-        const matchedLedger = ledgers.find((l) => {
-          const id = ledgerId(l);
-          if (!id || !isUuid(id) || id === debitLedgerId) return false;
-          const c = ledgerCode(l).toLowerCase();
-          const n = ledgerName(l).toLowerCase();
-          if (customerCode && (c === customerCode || c.includes(customerCode))) return true;
-          if (customerName && (n === customerName || n.includes(customerName))) return true;
-          return false;
-        });
-
-        if (matchedLedger) {
-          creditLedgerId = ledgerId(matchedLedger) || "";
-        }
-      }
-
-      if (!creditLedgerId && !reviewedSelection) {
-        const targetCountry = selected.country_id;
-        const matchedReceivable = ledgers.find((l) => {
-          const id = ledgerId(l);
-          if (!id || !isUuid(id) || id === debitLedgerId) return false;
-          const lCountry = l.country_id || l.countryId;
-          if (targetCountry && lCountry && lCountry !== targetCountry) return false;
-          const n = ledgerName(l).toLowerCase();
-          const type = String(l.account_type || l.nature || "").toLowerCase();
-          return type.includes("asset") || type.includes("receivable") || n.includes("receivable") || n.includes("customer") || n.includes("client");
-        });
-
-        if (matchedReceivable) {
-          creditLedgerId = ledgerId(matchedReceivable) || "";
-        }
-      }
-
-      if (!creditLedgerId && !reviewedSelection) {
-        const valid = ledgers.find((l) => isUuid(ledgerId(l) || "") && ledgerId(l) !== debitLedgerId) || ledgers.find((l) => isUuid(ledgerId(l) || ""));
-        if (valid) creditLedgerId = ledgerId(valid) || "";
-      }
-
-      // Do NOT guess a ledger here â picking an arbitrary ledger could silently post this
-      // payment against the wrong account. If the customer/payment-source ledger genuinely
-      // couldn't be resolved, fail loudly so the order's account link can be corrected.
-      if (!isUuid(debitLedgerId) || !isUuid(creditLedgerId)) {
-        throw new Error(
-          !isUuid(creditLedgerId)
-            ? "Could not determine the customer account's ledger for this order. Please reselect the customer/sales account on this order and try again."
-            : "Could not determine the payment source (bank/cash) ledger. Please select a payment account and try again."
-        );
-      }
-      
-      const searchParams = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-      const fromLoading = searchParams.get("fromLoading") === "true";
-      const loadingRecordId = searchParams.get("loadingRecordId") || "";
-
+      const receiptInput = { currency: context.bill.billCurrency, amount: values.amount };
+      const converted = convertReviewedSalesReceipt(reviewedSettlement, receiptInput);
+      if (!converted) throw new Error(tGlobal(currentLanguage, "bpe.bad_amount", "Write the amount with up to four decimals and a correct rate."));
+      const { entry } = values;
+      const channel = roznamchaCategoryOf(entry.category);
+      const queue = context.replaces ? undefined : paymentQueue;
+      const now = new Date();
       const payload = {
-        purchaseOrderId: selected.id,
-        salesOrderNo: selected.sales_order_no,
-        kind: useReviewedReceiptForm ? selectedLinkedStage?.kind : activeMode === "credit" ? "credit" : activeMode === "advance" ? "advance" : "remaining",
-        ...(useReviewedReceiptForm ? { linkedBalanceReceipt: true, receiptDetails: reviewedDetails, receiptInput: { currency: receiptInputCurrency, amount: Number(reviewedDraft.amount) } } : {}),
-        ...(paymentQueue ? { salesWorkflowQueue: paymentQueue } : {}),
-        ...(invoiceReceipt ? { salesInvoiceId: invoiceReceipt.invoiceId } : {}),
-        debitLedgerId,
-        creditLedgerId,
-        paymentType: submittedMethod,
-        roznamchaType: useReviewedReceiptForm && submittedMethod !== "cash" ? "Roznamcha Book No." : roznamchaType,
-        roznamchaNumber: submittedReference,
-        currencyCode: useReviewedReceiptForm ? confirmedReceiptCurrency : currency,
-        exchangeRate: useReviewedReceiptForm ? (receiptConverted?.rate ?? 1) : Number(exchangeRate || 1),
-        amount: useReviewedReceiptForm ? receiptConverted?.amount : payloadAmount,
-        amountLocal: useReviewedReceiptForm ? receiptConverted?.amount : amount,
-        narration: finalRemarks,
-        entryDate: paymentDate,
-        referenceNo: submittedReference || undefined,
-        typeDetails: {
-          ...(!useReviewedReceiptForm ? typeDetails : {}),
-          ...(useReviewedReceiptForm ? { paymentMethod: submittedMethod } : {}),
-          ...(fromLoading && loadingRecordId ? { loadingRecordId } : {})
-        },
-        doubleEntry,
-        countryId: selected.country_id || null,
-        countryBranchId: selected.country_branch_id || null,
-        cityBranchId: selected.city_branch_id || selected.country_branch_id || null
+        kind: context.replaces ? context.bill.kind : selectedLinkedStage?.kind,
+        linkedBalanceReceipt: true,
+        receiptDetails: channel === "cash"
+          ? { channel, partyName: entry.receiverName, mobile: entry.receiverMobile, idTail: entry.idNumber?.trim().slice(-4) || undefined }
+          : channel === "bank" ? { channel, bankId: entry.bankId, mode: entry.transferType } : { channel },
+        receiptInput, entry,
+        ...(queue ? { salesWorkflowQueue: queue } : {}),
+        ...(invoiceReceipt && !context.replaces ? { salesInvoiceId: invoiceReceipt.invoiceId } : {}),
+        ...(context.replaces ? { replacePaymentId: context.replaces.id } : {}),
+        debitLedgerId: values.accountId, creditLedgerId: context.partyId,
+        currencyCode: confirmedReceiptCurrency, exchangeRate: converted.rate, amount: converted.amount,
+        narration: entry.remarks || undefined,
+        entryDate: context.replaces?.date || localToday(now),
+        // every receipt of a bill needs its own reference; without a typed one the time of saving is used
+        referenceNo: entry.reference || entry.number || `RCV-${localToday(now).replace(/-/g, "")}-${now.toTimeString().slice(0, 8).replace(/:/g, "")}`,
+        typeDetails: { paymentMethod: channel === "cash" ? "cash" : channel === "bank" ? "bank" : "transfer" },
       };
-
-      formData.append("payload", JSON.stringify(payload));
-      if (attachmentFile) {
-        formData.append("attachment", attachmentFile);
-      }
-      const postUrl = `/api/erp/sales/orders/${selected.id}/payments${fromLoading ? "?fromLoading=true" : ""}`;
-
-      const res = await fetch(postUrl, {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-        headers: { "X-Idempotency-Key": idempotencyKey }
+      const res = await fetch(`/api/erp/sales/orders/${selected.id}/payments`, {
+        method: "POST", body: JSON.stringify(payload), credentials: "include",
+        headers: { "Content-Type": "application/json", "X-Idempotency-Key": paymentIdempotencyKeyRef.current },
       });
       const body = await res.json();
-      if (!res.ok || body?.ok === false) {
-        throw new Error(body?.error?.message ?? body?.message ?? "Execution failure on backend server.");
-      }
-
-      setPostedReceipt(body.data?.receipt ?? null);
-      const allSerials = [body.data?.superAdminSerialNumber, body.data?.countryTransactionSerialNumber, body.data?.branchTransactionSerialNumber, body.data?.serialNumber].filter(Boolean).join(" | ");
-      setPaymentSuccess(`Double-entry ledger voucher successfully balanced! Journal Serial Number: ${allSerials || "N/A"}.`);
+      if (!res.ok || body?.ok === false) throw new Error(body?.error?.message ?? body?.message ?? "");
       paymentIdempotencyKeyRef.current = "";
-      setReviewedReceiptInput(emptyReviewedReceipt());
-      setCalcAmount("");
-      setFinalPayment("");
-      setRemarks("");
-      setTypeDetails({});
-      setAttachmentFile(null);
-      
-      // Auto-reload data
+      setPaymentSuccess(context.replaces ? tGlobal(currentLanguage, "bpe.saved_edit", "The payment entry was corrected.") : tGlobal(currentLanguage, "bpe.saved", "The payment entry was saved."));
+      setLoadingAmount(null);
+      setOpenedBillId(selected.id);
+      if (!context.another) setEntryWindow(null);
+      setPaymentsTick((n) => n + 1);
       await loadOrders();
       return true;
     } catch (err: any) {
-      setPaymentError(translateHeader(currentLanguage, err?.message || "Failed to process payment settlement. Please try again."));
+      setPaymentError(translateHeader(currentLanguage, err?.message || "") || tGlobal(currentLanguage, "bpe.not_saved", "The payment was not saved. Please try again."));
       return false;
     } finally {
       setProcessingPayment(false);
     }
+  }
+
+  /** Sales Booking and Local Sales: the same screen as Purchase, with the customer as the locked CR account. */
+  function renderBillPayment(order: PurchaseOrderRow) {
+    const row = order as any;
+    const form = (order.form_data?.form || {}) as Record<string, any>;
+    const goods = (order.form_data?.goodsEntries || []) as Record<string, any>[];
+    const foreign = receiptCurrencies?.foreign ?? null;
+    const billCurrency = foreign?.currency ?? (confirmedReceiptCurrency || String(form.salesCurrency || order.currency_code || "").toUpperCase());
+    const finalCurrency = confirmedReceiptCurrency || billCurrency;
+    const operator = foreign?.operator === "/" ? "div" as const : "mul" as const;
+    const factor = foreign ? (operator === "div" ? 1 / foreign.rate : foreign.rate) : 1;
+    // saved balances are in the original bill currency; without a verified rate the screen stays in the approved final currency
+    const scale = acceptedSettlement && !foreign ? acceptedSettlement.final / acceptedSettlement.original : 1;
+    const goodsTotal = goods.reduce((sum, g) => sum + Number(g.totalAmount || 0), 0) || Number(form.totalAmount || 0);
+    const total = acceptedSettlement ? (foreign ? acceptedSettlement.original : acceptedSettlement.final) : goodsTotal;
+    const paid = Number(order.paid_amount || 0) * scale;
+    const balance = Number(order.remaining_amount || 0) * scale;
+    const totalFinal = acceptedSettlement?.final ?? total;
+    const balanceFinal = reviewedSalesPayableAmount(order) ?? balance * factor;
+    const party = findPartyLedger(ledgers as any[], {
+      ids: [row.form_data?.transferTrace?.debitLedgerId, row.customer_ledger_id, row.customerLedgerId, form.customerAccountLedgerId, form.customerAccountId, form.customerId],
+      codes: [form.customerAccountNo, form.customerCode], names: [form.customerAccountName, form.customerName],
+    }, { id: ledgerId, accountIds: (l) => [l.account_id, l.accountId, l.enterprise_account_id, l.enterpriseAccountId], code: ledgerCode, name: ledgerName })
+      ?? savedPartyLedger([row.form_data?.transferTrace?.debitLedgerId, row.customer_ledger_id, form.customerAccountLedgerId], form.customerAccountNo, reviewedParty);
+    const customer: BillAccount = party ? ledgerAccount(party) : { no: String(form.customerAccountNo || ""), name: reviewedParty };
+    const bill: BillPaymentBill = {
+      side: "sales", kind: selectedLinkedStage?.kind === "credit" || activeMode === "credit" ? "credit" : (selectedLinkedStage?.kind ?? activeMode) === "advance" ? "advance" : "remaining",
+      billNo: order.sales_order_no || "", country: rowCountryName(order) || "", branch: rowBranchName(order) || "", user: order.audit?.userName || "", role: String((order.audit as any)?.userRole || "").replace(/_/g, " "),
+      date: String(form.saleDate || form.bookingDate || order.created_at || "").slice(0, 10),
+      quantity: goods.reduce((sum, g) => sum + Number(g.qtyNo || g.quantity || 0), 0), unit: String(goods[0]?.qtyName || goods[0]?.unit || ""),
+      gross: goods.reduce((sum, g) => sum + Number(g.grossWeight || g.qtyKgs || 0), 0), net: goods.reduce((sum, g) => sum + Number(g.netWeight || g.netKgs || 0), 0),
+      // DR = the customer who buys, CR = our sales account: the two sides the bill itself was posted to
+      purchaseAccount: { no: customer.no, name: customer.name, company: customer.company || String(form.customerCompanyName || form.purchaseCompanyName || ""), currency: customer.currency || billCurrency },
+      salesAccount: { no: String(form.salesAccountNo || ""), name: String(form.salesAccountName || ""), company: String(form.salesCompanyName || ""), currency: String(form.salesAccountCurrency || billCurrency).toUpperCase() },
+      paymentType: /credit/i.test(String(form.paymentType || form.paymentCondition || "")) ? tGlobal(currentLanguage, "bpe.kind_credit_s", "Credit receipt") : translateHeader(currentLanguage, String(form.paymentType || form.paymentCondition || "")),
+      billCurrency, finalCurrency, factor, operator, total, totalFinal, paid, paidFinal: Math.max(0, totalFinal - balanceFinal), balance, balanceFinal,
+      goods: goods.map((g) => ({ ...billGoodsLine(g, factor * scale), ...(scale === 1 ? {} : { amount: Number(g.totalAmount || 0) * scale }) })),
+    };
+    const payments = selectedOrderPayments.filter((p: any) => p.kind !== "booking" && String(p.status || "posted") === "posted");
+    const toBill = acceptedSettlement && foreign ? acceptedSettlement.original / acceptedSettlement.final : 1;
+    const rows: BillPaymentRow[] = withBalances(payments.map((p: any) => ({
+      id: String(p.id), kind: String(p.kind || ""), date: String(p.entry_date || p.created_at || ""), serial: String(p.entry_serial || p.receipt?.number || ""),
+      user: String(p.roznamcha_entries?.profiles?.full_name || ""), rozSerial: String(p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.super_admin_serial_number || ""),
+      dr: { no: p.debit_account?.code || "", name: p.debit_account?.name || "" }, cr: { no: p.credit_account?.code || "", name: p.credit_account?.name || "" },
+      category: categoryOfSaved(p.entry, p.roznamcha_entries?.entry_category, p.debit_account?.name),
+      amount: Math.round(Number(p.amount || 0) * toBill * 100) / 100, factor, final: Number(p.amount || 0), narration: String(p.narration || p.roznamcha_entries?.source_reference_no || ""), entry: p.entry ?? null,
+    })), total);
+    const edited = entryWindow && entryWindow !== "new" ? rows.find((item) => item.id === entryWindow) : null;
+    const editedPayment = edited ? payments.find((p: any) => String(p.id) === edited.id) : null;
+    // an advance is collected only up to the agreed advance
+    const stageLimit = selectedAdvanceStage && !edited ? selectedAdvanceStage.limit / factor : undefined;
+    const open = (id: string) => { setPaymentError(""); setPaymentSuccess(""); setEntryWindow(id); };
+    const close = () => { setEntryWindow(null); setPaymentSuccess(""); setLoadingAmount(null); setOpenedBillId(""); setSelectedId(""); };
+    const queueCategories: readonly PaymentCategory[] | undefined = edited ? undefined : paymentQueue === "cash" ? ["cash"] : paymentQueue === "account-transfer" ? ["bank", "exchange"] : undefined;
+    const note = "rounded-lg border p-3 text-sm font-semibold";
+    return (
+      <>
+        <BillPaymentScreen lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={Boolean(party && acceptedSettlement && selectedLinkedStage)}
+          onBack={close} onPrintBill={() => void handleOpenA4PDF(order, true)} onNew={() => open("new")} onEdit={(item) => open(item.id)}
+          onPrintEntry={(item) => {
+            const receipt = payments.find((p: any) => String(p.id) === item.id)?.receipt;
+            if (receipt) printSalesReceiptCopies(receipt, currentLanguage);
+            else setPaymentError(tGlobal(currentLanguage, "bpe.no_print", "This entry has no verified receipt to print."));
+          }}
+          notice={<>
+            <LoadingPayableBanner salesOrderNo={order.sales_order_no} lang={currentLanguage} onUse={(amount, currency) => { setLoadingAmount(currency.toUpperCase() === billCurrency ? amount : amount / factor); open("new"); }} />
+            {paymentSuccess && !entryWindow && <p role="status" className={cn(note, "border-emerald-300 bg-emerald-50 text-emerald-900")}>{paymentSuccess}</p>}
+            {paymentError && !entryWindow && <p role="alert" className={cn(note, "border-red-300 bg-red-50 text-red-800")}>{paymentError}</p>}
+            {acceptedSettlement && !party && ledgers.length > 0 && <p role="alert" className={cn(note, "border-amber-300 bg-amber-50 text-amber-900")}>{tGlobal(currentLanguage, "bpe.no_party", "The party account of this bill was not found, so no payment can be entered. Correct the account on the bill first.")}</p>}
+            {acceptedSettlement && !selectedLinkedStage && <p role="status" className={cn(note, "border-slate-300 bg-white text-slate-800")}>
+              {translateHeader(currentLanguage, Number(order.remaining_amount) <= 0 ? "No outstanding balance" : "Receipt is not available for this sales bill and payment stage.")}</p>}
+            {!acceptedSettlement && <section role="alert" className={cn(note, "space-y-2 border-amber-300 bg-amber-50 text-amber-900")}>
+              <p>{translateHeader(currentLanguage, "Receipt paused: ask Accounts to verify the original bill and its posted settlement before recording payment.")}</p>
+              <button type="button" className="min-h-10 underline" onClick={() => router.push(`/dashboard/sales/sales-order/view?id=${encodeURIComponent(order.id)}&transfer=1${isLocalSalesFormData(order.form_data) ? "&source=local" : ""}`)}>{translateHeader(currentLanguage, "View Original Sales Bill")}</button>
+              {hasClassicReceipt && <button type="button" className="ms-4 min-h-10 underline" onClick={() => setClassicPaymentId(order.id)}>{translateHeader(currentLanguage, "Open Existing Payment Form")}</button>}
+            </section>}
+          </>}
+        />
+        {entryWindow && party && acceptedSettlement && (entryWindow === "new" || edited) && (
+          <PaymentEntryDialog key={entryWindow} lang={currentLanguage} bill={edited ? { ...bill, kind: edited.kind === "advance" || edited.kind === "credit" ? edited.kind : "remaining" } : bill} fixedAccount={customer} countryId={order.country_id ?? undefined}
+            accounts={(category) => receivingAccounts(category, ledgerId(party))} categories={queueCategories} masterBankOnly mobileRequired rateLocked limit={stageLimit} startAmount={entryWindow === "new" ? loadingAmount : null}
+            editing={edited ? { id: edited.id, accountId: String(editedPayment?.debit_account?.id || ""), amount: edited.amount, factor, entry: edited.entry ?? { category: edited.category ?? "bank", files: [] } } : null}
+            busy={processingPayment} error={paymentError} saved={paymentSuccess} onClose={() => setEntryWindow(null)}
+            onSave={(values, another) => postBillReceipt(values, { another, bill: edited ? { ...bill, kind: edited.kind === "advance" || edited.kind === "credit" ? edited.kind : "remaining" } : bill, partyId: ledgerId(party) || "", replaces: edited ? { id: edited.id, date: edited.date.slice(0, 10) } : null })} />
+        )}
+      </>
+    );
   }
 
   const renderRow = (row: PurchaseOrderRow, index: number) => {
@@ -4479,6 +4419,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   // getTableHeader hoisted to module scope (getSalesOrderTableHeader) to avoid a
   // webpack chunk-splitting bug where the in-component const became undefined.
 
+  if (selected && useReviewedReceiptForm) return renderBillPayment(selected);
+
   return (
     <div data-responsive-tables dir={isRtl ? "rtl" : "ltr"} className={cn("flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950", isRtl ? "text-right" : "text-left")}>
       <TableCellLabeler />
@@ -4766,93 +4708,6 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         </div>
       </div>
 
-
-      {selected && useReviewedReceiptForm && (
-        <RoznamchaEntryDialog
-          title={translateHeader(currentLanguage, "New Roznamcha Entry")}
-          description={`${translateHeader(currentLanguage, receiptLabel)} · ${selected.sales_order_no}`}
-          closeLabel={translateHeader(currentLanguage, "Close")}
-          onClose={() => setSelectedId("")}
-          busy={processingPayment}
-        >
-          {/* Opened from a transferred Sales loading: pay only that loading (owner 06-Dec-2026). */}
-          <LoadingPayableBanner salesOrderNo={selected.sales_order_no} lang={currentLanguage}
-            onUse={(amount, currency) => setReviewedReceiptInput({ ...reviewedDraft, amount: String(amount), currency })} />
-          <LinkedSalesRoznamchaForm
-            lang={currentLanguage}
-            bill={selected.sales_order_no}
-            country={rowCountryName(selected) || ""}
-            branch={rowBranchName(selected) || ""}
-            city={String(selected.form_data?.form?.cityName || selected.form_data?.form?.branchCity || "")}
-            currency={confirmedReceiptCurrency}
-            originalCurrency={String(reviewedSettlement?.originalCurrency || selected.form_data?.form?.salesCurrency || selected.currency_code || "")}
-            party={reviewedParty}
-            countryId={selected.country_id ?? undefined}
-            method={reviewedChannel}
-            paymentCondition={selectedLinkedStage?.kind === "advance"
-              ? (/endorse/i.test(String(selected.form_data?.form?.paymentType || selected.form_data?.form?.paymentCondition || "")) ? "Endorsement" : "Advance Payment") :
-              selectedLinkedStage?.kind === "credit" || activeMode === "credit" ? "Credit Payment" :
-              activeMode === "final" ? "Final Payment" : "Remaining Payment"}
-            methodLocked={Boolean(paymentQueue)}
-            cash={reviewedDraft.cash}
-            bank={reviewedDraft.bank}
-            onMethod={value => setReviewedReceiptInput({ ...reviewedDraft, method: value, ledgerId: "", reference: "" })}
-            onCash={(field, value) => setReviewedReceiptInput({ ...reviewedDraft, cash: { ...reviewedDraft.cash, [field]: value } })}
-            onBankRecord={(bank, label) => setReviewedReceiptInput({ ...reviewedDraft, bank: { ...reviewedDraft.bank,
-              id: bank?.id || "", label: label || bank?.bank_name || "", account: bank?.account_number || bank?.iban || "" } })}
-            onBankMode={value => setReviewedReceiptInput({ ...reviewedDraft, bank: { ...reviewedDraft.bank, mode: value } })}
-            receiptInputCurrency={receiptInputCurrency}
-            foreignCurrency={receiptCurrencies?.foreign ?? null}
-            postingAmount={receiptConverted?.amount ?? null}
-            advanceLimit={selectedAdvanceStage?.limit ?? null}
-            onCurrency={value => setReviewedReceiptInput({ ...reviewedDraft, currency: value, amount: "" })}
-            approvedFinal={acceptedSettlement?.final ?? null}
-            paidOriginal={selected.paid_amount ?? null}
-            remainingOriginal={selected.remaining_amount ?? null}
-            payableFinal={reviewedSalesPayableAmount(selected)}
-            accounts={reviewedReceiptLedgers.map(l => ({ id: ledgerId(l) || "", name: ledgerName(l), code: ledgerCode(l),
-              type: String(l.account_type || l.type || ""), parent: String(l.parentAccountName || l.parent_account_name || "") }))}
-            ledgerId={reviewedDraft.ledgerId} reference={reviewedDraft.reference} amount={reviewedDraft.amount} date={paymentDate} remarks={remarks}
-            onLedger={value => setReviewedReceiptInput({ ...reviewedDraft, ledgerId: value })}
-            onReference={value => setReviewedReceiptInput({ ...reviewedDraft, reference: value })}
-            onAmount={value => setReviewedReceiptInput({ ...reviewedDraft, amount: value })}
-            onDate={setPaymentDate}
-            onRemarks={setRemarks}
-            onClear={() => { setReviewedReceiptInput(emptyReviewedReceipt()); setRemarks(""); setPaymentError(""); setPaymentSuccess(""); }}
-            onClose={() => setSelectedId("")}
-            onSave={startNew => void handleProcessPayment().then(saved => { if (saved && !startNew) setSelectedId(""); })}
-            disabled={!acceptedSettlement || !selectedLinkedStage} busy={processingPayment} canSave={canSaveReviewed}
-            notice={<>
-              {acceptedSettlement && !selectedLinkedStage && (
-                <p role="status" className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                  {translateHeader(currentLanguage, Number(selected.remaining_amount) <= 0 ? "No outstanding balance" : "Receipt is not available for this sales bill and payment stage.")}
-                </p>
-              )}
-              {!acceptedSettlement && (
-                <section role="alert" className="mt-2 space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                  <p className="text-sm font-semibold">{translateHeader(currentLanguage, "Receipt paused: ask Accounts to verify the original bill and its posted settlement before recording payment.")}</p>
-                  <button type="button" className="text-sm font-bold underline" onClick={() => {
-                    const local = isLocalSalesFormData(selected.form_data);
-                    router.push(`/dashboard/sales/sales-order/view?id=${encodeURIComponent(selected.id)}&transfer=1${local ? "&source=local" : ""}`);
-                  }}>{translateHeader(currentLanguage, "View Original Sales Bill")}</button>
-                  {hasClassicReceipt && <button type="button" className="ms-3 text-sm font-bold underline"
-                    onClick={() => setClassicPaymentId(selected.id)}>
-                    {translateHeader(currentLanguage, "Open Existing Payment Form")}
-                  </button>}
-                </section>
-              )}
-              {paymentError && <p role="alert" className="mt-2 text-red-700">{paymentError}</p>}
-              {paymentSuccess && <div className="mt-2 text-emerald-700">
-                <p role="status">{paymentSuccess}</p>
-                {postedReceipt?.orderId === selected.id && <Button type="button" size="sm" className="mt-2"
-                  onClick={() => printSalesReceiptCopies(postedReceipt, currentLanguage)}>
-                  <Printer className="me-1 h-4 w-4" />{tGlobal(currentLanguage, "pay.print_receipt", "Print Receipt")}
-                </Button>}
-              </div>}
-            </>}
-          />
-        </RoznamchaEntryDialog>
-      )}
 
       {/* Existing payment tools for legacy records without reviewed posting data. */}
       {selected && !useReviewedReceiptForm && mayOpenPayment(selected) && (
@@ -6456,21 +6311,6 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         />
       )}
 
-      {editingPayment && (
-        <PaymentEditModal
-          open={!!editingPayment}
-          onOpenChange={(open) => !open && setEditingPayment(null)}
-          payment={editingPayment.payment}
-          row={editingPayment.row}
-          session={session}
-          ledgers={ledgers}
-          baseCurrency={baseCurrency}
-          onSuccess={() => {
-            const el = document.getElementById("refresh-btn");
-            if (el) el.click();
-          }}
-        />
-      )}
     </div>
   );
 }
