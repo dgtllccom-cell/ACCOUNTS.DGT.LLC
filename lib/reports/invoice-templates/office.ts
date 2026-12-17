@@ -113,6 +113,7 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
     ...d.metaRows.slice(2), ...d.deliveryRows, ...d.transportRows,
     ...(isReal(tr?.placeOfDelivery) ? [{ label: tt("place_delivery"), value: String(tr?.placeOfDelivery) }] : []),
     ...(isReal(tr?.finalDestination) ? [{ label: tt("final_destination"), value: String(tr?.finalDestination) }] : []),
+    ...(input.extraLines ?? []),
   ].filter((f) => isReal(f.value) && !seen.has(f.label) && seen.add(f.label));
 
   const b = flags.showBankDetails && withPrice ? input.bank : null;
@@ -150,8 +151,8 @@ export function renderOfficeInvoice(input: TradeDocumentInput, flags: InvoiceTem
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
   const lang = (input.lang || "en") as PrintLang;
   const orientation = input.orientation ?? design.orientation ?? "portrait";
-  const doc = leaveOutParts(officeInvoiceDocument(input, flags), chosen.hideParts);
-  if (flags.finalColumns) {
+  const doc = leaveOutParts(officeInvoiceDocument(input, flags), chosen);
+  if (flags.finalColumns && doc.columns?.length) {
     // nobody can change the columns here any more, so a column left out of the print is left out of the page itself
     doc.columns = chosenColumns((doc.columns ?? []).map((c) => ({ ...c, key: design.hideColumns?.some((h) => sameHeading(h, c.label.replace("\n", " / "))) ? `off:${c.key}` : c.key })), { hideColumns: (doc.columns ?? []).map((c) => `off:${c.key}`), addColumns: design.addColumns });
   }

@@ -38,9 +38,10 @@ export function LoadingDocumentsMenuItems({ onPick, itemClassName }: { onPick: (
       <div className="px-2.5 pb-1 pt-2 text-[10px] font-black uppercase tracking-wider text-slate-500" title={t(lang, "ldoc.help", "Printed for this loading only, with the template chosen in Invoice Templates.")}>
         {t(lang, "ldoc.menu", "Loading Documents")}
       </div>
-      {LOADING_DOCUMENTS.map((d) => (
+      {LOADING_DOCUMENTS.map((d, i) => (
+        <React.Fragment key={d.docType}>
+        {d.group !== LOADING_DOCUMENTS[i - 1]?.group && <div className="px-2.5 pb-0.5 pt-1.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">{t(lang, `dname.g_${d.group}` as never)}</div>}
         <button
-          key={d.docType}
           type="button"
           role="menuitem"
           data-testid={`loading-doc-${d.docType}`}
@@ -50,6 +51,7 @@ export function LoadingDocumentsMenuItems({ onPick, itemClassName }: { onPick: (
           <FileText className="h-3.5 w-3.5 text-indigo-600" />
           <span>{t(lang, d.labelKey as never)}</span>
         </button>
+        </React.Fragment>
       ))}
     </div>
   );
@@ -74,7 +76,7 @@ export function LoadingDocumentsButton({ onPick }: { onPick: (docType: LoadingDo
     if (!r) return;
     const width = 208;
     const left = Math.max(8, Math.min(window.innerWidth - width - 8, r.right - width));
-    const top = r.bottom + 260 > window.innerHeight ? Math.max(8, r.top - 262) : r.bottom + 4;
+    const top = r.bottom + 372 > window.innerHeight ? Math.max(8, r.top - 374) : r.bottom + 4;
     setPos((p) => (p ? null : { top, left }));
   };
   return (
