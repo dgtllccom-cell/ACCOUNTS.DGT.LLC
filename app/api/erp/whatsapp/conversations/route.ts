@@ -3,7 +3,9 @@ import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { limitToViewer } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 
@@ -23,7 +25,7 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit") ?? 25)));
     const offset = (page - 1) * limit;
 
-    const supabase = await createServerSupabaseClient();
+    const supabase = createSupabaseAdminClient();
 
     let query = (supabase as any)
       .from("whatsapp_conversations")
@@ -43,13 +45,7 @@ export async function GET(request: NextRequest) {
       .range(offset, offset + limit - 1);
 
     // Scope filters
-    if (!session.isSuperAdmin) {
-      if (session.cityBranchIds.length > 0) {
-        query = query.in("city_branch_id", session.cityBranchIds);
-      } else if (session.countryIds.length > 0) {
-        query = query.in("country_id", session.countryIds);
-      }
-    }
+    query = limitToViewer(query, session);
 
     // Optional filters
     if (status && status !== "all") query = query.eq("status", status);
@@ -115,7 +111,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { phone } = z.object({ phone: z.string().min(7).max(25) }).parse(body);
 
-    const supabase = await createServerSupabaseClient();
+    const supabase = createSupabaseAdminClient();
 
     // 1. Find the active/default WhatsApp account matching the user's scope
     let accountQuery = (supabase as any)
@@ -124,13 +120,7 @@ export async function POST(request: NextRequest) {
       .eq("is_active", true)
       .is("deleted_at", null);
 
-    if (!session.isSuperAdmin) {
-      if (session.cityBranchIds.length > 0) {
-        accountQuery = accountQuery.in("city_branch_id", session.cityBranchIds);
-      } else if (session.countryIds.length > 0) {
-        accountQuery = accountQuery.in("country_id", session.countryIds);
-      }
-    }
+    accountQuery = limitToViewer(accountQuery, session);
     
     const { data: accounts } = await accountQuery;
     const account = accounts?.find((a: any) => a.is_default) ?? accounts?.[0] ?? null;
@@ -145,13 +135,14 @@ export async function POST(request: NextRequest) {
     let { data: contact } = await (supabase as any)
       .from("whatsapp_contacts")
       .select("id, customer_id")
+      .eq("whatsapp_account_id", account.id)
       .ilike("phone_number", `%${digits}`)
       .is("deleted_at", null)
       .maybeSingle();
 
     if (!contact) {
       // Look up ERP customer by phone/whatsapp
-      const { data: customers } = await (supabase as any)
+      const { data: customers } = await ((await createServerSupabaseClient()) as any)
         .from("customers")
         .select("id, customer_name")
         .or(`mobile.ilike.%${digits},whatsapp.ilike.%${digits}`)
