@@ -10,6 +10,7 @@ import { blankDocument, sampleDocument } from "@/lib/print-templates/samples";
 import type { PaginateReport } from "@/lib/print-templates/paginate";
 import type { PrintDocument, PrintLang, PrintOptions } from "@/lib/print-templates/types";
 import { PRINT_LANGS, printName } from "@/lib/i18n/print-documents";
+import { translateHeader } from "@/lib/i18n/table-headers";
 import { studioWord, type StudioWordKey } from "@/lib/i18n/office-studio";
 import { qrCodeSvgMarkup } from "@/lib/qr/qr-core";
 import { barcodeSvgMarkup } from "@/components/ui/barcode";
@@ -115,7 +116,7 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
               </div>
               <label className={s.f}>{w("paper")}
                 <select value={options.paper} onChange={(e) => set({ paper: e.target.value })}>
-                  {PAPERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {PAPERS.map((p) => <option key={p.id} value={p.id}>{translateHeader(lang, p.name)}</option>)}
                   <option value={CUSTOM_PAPER}>{w("custom")}</option>
                 </select>
               </label>

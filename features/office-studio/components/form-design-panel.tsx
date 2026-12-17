@@ -7,6 +7,7 @@ import { CUSTOM_PAPER } from "@/lib/print-templates/paper";
 import { ALL_FORMS, FORM_PAPERS, MAX_ADDED_COLUMNS, pageColourOf, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, PRINT_PARTS, type FormDesign, type PrintPart } from "@/lib/print-templates/form-design";
 import type { DocumentParts, PrintOrientation } from "@/lib/print-templates/types";
 import { sameHeading, printName } from "@/lib/i18n/print-documents";
+import { translateHeader } from "@/lib/i18n/table-headers";
 import { useStudioWords } from "../use-studio";
 import type { useFormDesign } from "../use-form-design";
 import { DesignSketch } from "./design-sketch";
@@ -169,13 +170,13 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
       {!canDesign ? <p className="text-sm text-slate-300">{w("fixed_form")}</p> : (
         <>
           <PanelSection id="design" title={w("design")} note={!own ? w("original") : printName("d", design.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : design.design, lang)} testId="sec-design"><DesignPicker form={form} hasOriginal={hasOriginal} /></PanelSection>
-          <PanelSection id="paper" title={w("sec_paper")} note={FORM_PAPERS.find((p) => p.id === design.paper)?.name ?? w("custom")} testId="sec-paper">
+          <PanelSection id="paper" title={w("sec_paper")} note={translateHeader(lang, FORM_PAPERS.find((p) => p.id === design.paper)?.name ?? "") || w("custom")} testId="sec-paper">
           <div role="group" aria-label={w("direction")} className="grid grid-cols-2 gap-2">
             {(["portrait", "landscape"] as const).map((o) => <button key={o} type="button" className={button} aria-pressed={orientation === o} onClick={() => onOrientation(o)}>{w(o)}</button>)}
           </div>
           <label className={field}>{w("paper")}
             <select className={input} value={design.paper} onChange={(e) => change({ paper: e.target.value, ...(e.target.value === CUSTOM_PAPER ? { customWidthMm: design.customWidthMm ?? 210, customHeightMm: design.customHeightMm ?? 297 } : {}) })}>
-              {FORM_PAPERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {FORM_PAPERS.map((p) => <option key={p.id} value={p.id}>{translateHeader(lang, p.name)}</option>)}
               <option value={CUSTOM_PAPER}>{w("custom")}</option>
             </select>
           </label>

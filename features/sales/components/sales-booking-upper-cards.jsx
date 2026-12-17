@@ -16,6 +16,7 @@ import {
   Eye
 } from "lucide-react";
 import { t as tUi } from "@/lib/i18n/ui";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
 import { AccountDetailsModal } from "./account-details-modal";
 
@@ -33,12 +34,12 @@ export function getCurrencyFlag(currency) {
   return "🌐";
 }
 
-export function formatDisplayDate(dateStr) {
-  if (!dateStr) return "16 Oct 2026";
+export function formatDisplayDate(dateStr, lang = "en") {
+  if (!dateStr) return "";
   try {
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
   } catch {
     return dateStr;
@@ -67,7 +68,7 @@ export function SalesBookingUpperCards({
   const [viewModalAccount, setViewModalAccount] = useState(null);
   const [viewModalType, setViewModalType] = useState("customer");
 
-  const bookingDateFormatted = formatDisplayDate(form.salesDate || form.bookingDate);
+  const bookingDateFormatted = formatDisplayDate(form.salesDate || form.bookingDate, lang);
   const bookingNo = form.salesOrderNo || "—";
   const serialNo = form.billNo || "—";
   const paymentType = form.paymentType || "Cash";

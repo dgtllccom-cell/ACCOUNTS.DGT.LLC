@@ -18,6 +18,9 @@ function getInitialThemeMode(): ThemeMode {
 
 function getInitialLanguage(): SupportedLanguage {
   if (typeof document === "undefined") return "en";
+  const storedRaw = (localStorage.getItem("erp_lang") || "").trim();
+  const storedLang = storedRaw.split("-")[0] as SupportedLanguage;
+  if (supportedLanguages.some((l) => l.code === storedLang)) return storedLang;
   const htmlLang = document.documentElement.lang || "en";
   const lang = htmlLang.split("-")[0] as SupportedLanguage;
   return supportedLanguages.some((l) => l.code === lang) ? lang : "en";

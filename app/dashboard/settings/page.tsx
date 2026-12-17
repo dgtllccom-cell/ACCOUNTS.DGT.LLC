@@ -72,9 +72,9 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Existing ERP color preference restored to the production Settings page. */}
-      <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label="ERP appearance and theme colors">
-        <h2 className="text-sm font-semibold">{t(lang, "common.settings", "Settings")} — Theme Colors</h2>
-        <p className="mb-3 text-xs text-muted-foreground">Choose one of 10 ERP colors. Your selection is saved automatically.</p>
+      <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label={t(lang, "setmenu.theme_colors", "Theme Colors")}>
+        <h2 className="text-sm font-semibold">{t(lang, "common.settings", "Settings")} — {t(lang, "setmenu.theme_colors", "Theme Colors")}</h2>
+        <p className="mb-3 text-xs text-muted-foreground">{t(lang, "setmenu.theme_colors_desc", "Choose one of 10 ERP colors. Your selection is saved automatically.")}</p>
         <TemplateColorPicker lang={lang} />
       </section>
       {/* Design Options Switcher Toolbar — dev-only */}
@@ -407,7 +407,7 @@ export default function SettingsPage() {
           <div>
             <h2 className="font-bold text-sm">{t(lang, "setmenu.core_configuration", "Core Configuration")}</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              All settings modules are synced with role-based access permissions. Super Admins have full access across all countries and branch networks.
+              {t(lang, "setmenu.core_configuration_desc", "All settings modules are synced with role-based access permissions. Super Admins have full access across all countries and branch networks.")}
             </p>
           </div>
         </div>

@@ -55,6 +55,8 @@ import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateCountry } from "@/lib/i18n/table-values";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
+import { formatCompactMoney } from "@/lib/i18n/screen-text";
 
 export type CountryFinancialSummary = {
   id: string;
@@ -78,12 +80,6 @@ type Props = {
   countrySummaries: CountryFinancialSummary[];
   monthlyFinancials: MonthlyFinancialSummary[];
 };
-
-function compact(value: number) {
-  if (Math.abs(value) >= 1e6) return `$${(value / 1e6).toFixed(1)}M`;
-  if (Math.abs(value) >= 1e3) return `$${(value / 1e3).toFixed(0)}K`;
-  return `$${value}`;
-}
 
 const COUNTRY_FLAGS: Record<string, string> = {
   afghanistan: "🇦🇫",
@@ -115,8 +111,8 @@ function getCountryFlag(name: string) {
   return COUNTRY_FLAGS[key] || "🌐";
 }
 
-// 12-month synthetic base to guarantee the Jan-Dec presentation matching the desktop & mobile screenshot
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// Lookup keys matching server-generated monthlyFinancials entries
+const EN_MONTH_KEYS = MONTHS_SHORT.en;
 
 export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }: Props) {
   const lang = useActiveLanguage();
@@ -170,23 +166,26 @@ export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }
     return () => observer.disconnect();
   }, []);
 
-  // Format 12-month data matching the screenshot
+  // Format 12-month data with localized month ticks for the active language
   const fullYearChartData = useMemo(() => {
     const map = new Map<string, { sales: number; purchases: number }>();
     for (const m of monthlyFinancials) {
       const shortMonth = m.name.split(" ")[0];
       map.set(shortMonth, { sales: m.sales, purchases: m.purchases });
     }
-    return MONTH_NAMES.map((month) => {
+    const localizedMonths = MONTHS_SHORT[lang] ?? EN_MONTH_KEYS;
+    return EN_MONTH_KEYS.map((month, idx) => {
       const existing = map.get(month);
       return {
-        name: month,
+        name: localizedMonths[idx] ?? month,
         Sales: existing?.sales ?? 0,
         Purchase: existing?.purchases ?? 0,
         Profit: (existing?.sales ?? 0) - (existing?.purchases ?? 0)
       };
     });
-  }, [monthlyFinancials]);
+  }, [monthlyFinancials, lang]);
+
+  const compactTick = (v: number) => formatCompactMoney(v, lang);
 
   // The real monthly figures only — no sample curve when nothing is posted yet (a flat line is the truth then).
   const profitTrendData = fullYearChartData;
@@ -252,7 +251,7 @@ export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }
                       tickLine={false}
                       axisLine={false}
                       style={{ fontSize: 10 }}
-                      tickFormatter={compact}
+                      tickFormatter={compactTick}
                       ticks={[0, 250000, 500000, 750000, 1000000]}
                       domain={[0, 1000000]}
                     />
@@ -260,8 +259,8 @@ export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }
                       formatter={(value: any) => [`$${Number(value).toLocaleString()}`]}
                       contentStyle={tooltipStyle}
                     />
-                    <Bar dataKey="Sales" fill="#2563eb" radius={[3, 3, 0, 0]} maxBarSize={14} />
-                    <Bar dataKey="Purchase" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                    <Bar dataKey="Sales" name={t(lang, "cdash.col_sales", "Sales")} fill="#2563eb" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                    <Bar dataKey="Purchase" name={t(lang, "cdash.col_purchase", "Purchase")} fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={14} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -306,7 +305,7 @@ export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }
                       tickLine={false}
                       axisLine={false}
                       style={{ fontSize: 10 }}
-                      tickFormatter={compact}
+                      tickFormatter={compactTick}
                       ticks={[0, 250000, 500000, 750000, 1000000]}
                       domain={[0, 1000000]}
                     />

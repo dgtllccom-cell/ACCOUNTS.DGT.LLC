@@ -9,6 +9,7 @@ import { NumericInputLocaleGuard } from "@/components/i18n/numeric-input-locale-
 import { legacyThemeMode, themeModes } from "@/lib/ui/theme-modes";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { getHtmlLanguage, getLanguageDirection } from "@/lib/i18n/languages";
+import { ServerLanguageProvider } from "@/lib/i18n/use-active-language";
 
 /** iPhone / iPad launch screens, portrait: CSS width × height @ pixel ratio (matches SPLASHES in the generator script). */
 const APPLE_STARTUP_IMAGES = [
@@ -198,11 +199,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body suppressHydrationWarning>
-        <GoogleTranslateScript />
-        {children}
-        <PdfPreviewModal />
-        <GlobalHoverDetails />
-        <NumericInputLocaleGuard />
+        <ServerLanguageProvider initialLang={lang}>
+          <GoogleTranslateScript />
+          {children}
+          <PdfPreviewModal />
+          <GlobalHoverDetails />
+          <NumericInputLocaleGuard />
+        </ServerLanguageProvider>
       </body>
     </html>
   );

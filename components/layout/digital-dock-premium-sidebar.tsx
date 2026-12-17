@@ -1363,7 +1363,7 @@ function DigitalDockPremiumSidebarContent({
               DGT LLC
             </h1>
             <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 tracking-wider uppercase truncate mt-0.5">
-              ERP SYSTEM
+              {translateHeader(lang, "ERP SYSTEM")}
             </p>
           </div>
         </Link>

@@ -12,7 +12,8 @@ const SKIP = "script,style,textarea,input,code,pre,svg,[contenteditable='true'],
 export function ScreenTextTranslator({ lang }: { lang: string }) {
   useEffect(() => {
     const seen = shownTexts;
-    const apply = (node: Node) => {
+    const seenPh = shownPlaceholders;
+    const applyText = (node: Node) => {
       if (node.nodeType !== Node.TEXT_NODE) return;
       const current = node.nodeValue ?? "";
       const known = seen.get(node);
@@ -25,21 +26,43 @@ export function ScreenTextTranslator({ lang }: { lang: string }) {
       else seen.delete(node);
       if (next !== current) node.nodeValue = next;
     };
+    const applyPlaceholder = (el: Element) => {
+      if (el.closest("[translate='no'],[data-no-translate]")) return;
+      const current = el.getAttribute("placeholder") ?? "";
+      if (!current.trim()) return;
+      const known = seenPh.get(el);
+      const source = known && known.shown === current ? known.source : current;
+      const next = translateScreenText(lang, source);
+      if (next !== source) seenPh.set(el, { source, shown: next });
+      else seenPh.delete(el);
+      if (next !== current) el.setAttribute("placeholder", next);
+    };
     const walk = (root: Node) => {
-      if (root.nodeType === Node.TEXT_NODE) return apply(root);
+      if (root.nodeType === Node.TEXT_NODE) return applyText(root);
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) apply(node);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) applyText(node);
+      if (root instanceof Element) {
+        if (root.matches("input[placeholder],textarea[placeholder]")) applyPlaceholder(root);
+        root.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(applyPlaceholder);
+      }
     };
     const observer = new MutationObserver((changes) => {
       for (const change of changes) {
-        if (change.type === "characterData") apply(change.target);
+        if (change.type === "characterData") applyText(change.target);
+        else if (change.type === "attributes" && change.target instanceof Element) applyPlaceholder(change.target);
         else change.addedNodes.forEach(walk);
       }
     });
     // after hydration has settled
     const start = window.setTimeout(() => {
       walk(document.body);
-      observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+      observer.observe(document.body, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["placeholder"],
+      });
     }, 300);
     return () => {
       window.clearTimeout(start);
@@ -51,3 +74,4 @@ export function ScreenTextTranslator({ lang }: { lang: string }) {
 
 /** What each translated node said before, so a language change starts again from the original wording. */
 const shownTexts = new WeakMap<Node, { source: string; shown: string }>();
+const shownPlaceholders = new WeakMap<Element, { source: string; shown: string }>();
