@@ -79,9 +79,9 @@ const TONES = {
   slate: { card: "border-slate-200 dark:border-slate-800", head: "bg-slate-50 dark:bg-slate-900/60 text-blue-800 dark:text-blue-200", icon: "text-blue-600 dark:text-blue-300" },
 } as const;
 
-function Card({ title, icon: Icon, tone = "slate", children, testId, className }: {
+function Card({ title, icon: Icon, tone = "slate", children, testId, className, flush = false }: {
   title: string; icon: React.ComponentType<{ className?: string }>; tone?: keyof typeof TONES;
-  children: React.ReactNode; testId?: string; className?: string;
+  children: React.ReactNode; testId?: string; className?: string; /** a table that reaches the edges of the card */ flush?: boolean;
 }) {
   const c = TONES[tone];
   return (
@@ -90,7 +90,7 @@ function Card({ title, icon: Icon, tone = "slate", children, testId, className }
         <Icon className={cn("h-4 w-4 shrink-0", c.icon)} />
         <h3 className="truncate text-xs font-black uppercase tracking-wide">{title}</h3>
       </header>
-      <div className="px-3 py-2">{children}</div>
+      <div className={flush ? undefined : "px-3 py-2"}>{children}</div>
     </section>
   );
 }
@@ -148,9 +148,6 @@ function BillCard({ t, bill }: { t: T; bill: BookingBillInfo }) {
           </span>
         ), "pbk-bill-booking-no"],
         [t("booking_date", "Booking Date"), formatBookingDate(bill.bookingDate)],
-        [t("payment_condition", "Payment Condition"), paymentConditionLabel(t, bill.paymentCondition), "pbk-bill-payment-condition"],
-        [t("ship_type", "Ship Type"), shipTypeLabel(t, bill.shipType), "pbk-bill-ship-type"],
-        [t("purchase_currency", "Purchase Currency"), dash(bill.purchaseCurrency)],
         [t("user_admin", "User / Admin"), dash(bill.userName)],
       ]} />
     </Card>
@@ -201,8 +198,8 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
     <th scope="col" className={cn(th, align)}>{label}{unit ? <><br /><span className="font-bold text-slate-500">({unit})</span></> : null}</th>
   );
   return (
-    <Card title={t("goods_table", "Goods Table")} icon={Box} testId="pbk-goods-table">
-      <div ref={ref} className="-mx-3 -my-2 overflow-x-auto">
+    <Card title={t("goods_table", "Goods Table")} icon={Box} testId="pbk-goods-table" flush>
+      <div ref={ref} className="overflow-x-auto">
         <table className="w-full min-w-[860px] border-collapse text-[13px]">
           <thead className="bg-slate-50 dark:bg-slate-800/60">
             <tr className="border-b border-slate-200 dark:border-slate-700">
@@ -219,7 +216,7 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
               {head(t("col_exchange_rate", "Exchange Rate"))}
               {head(t("col_final_amount", "Final Amount"), fc || undefined)}
               {head(t("col_per_unit", "Per Unit Amount"), fc ? `${fc}/${qtyUnit || t("col_qty", "Qty")}` : undefined)}
-              {head(t("col_action", "Action"))}
+              {head(t("col_action", "Action"), undefined, "text-center sticky end-0 bg-slate-50 dark:bg-slate-800")}
             </tr>
           </thead>
           <tbody>
@@ -245,7 +242,7 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
                 <td className="px-1.5 py-2 text-center font-mono">{line.op === "/" ? "÷ " : ""}{Number(line.exchangeRate || 0).toLocaleString("en-US", { maximumFractionDigits: 6 })}</td>
                 <td className="px-1.5 py-2 text-center font-mono font-black text-emerald-700 dark:text-emerald-400">{money(line.finalAmount)}</td>
                 <td className="px-1.5 py-2 text-center font-mono font-bold">{money(line.perUnitAmount)}</td>
-                <td className="relative px-2 py-2 text-center">
+                <td className={cn("sticky end-0 px-2 py-2 text-center", menu === i && "z-10", editingIndex === i ? "bg-amber-50 dark:bg-amber-950" : "bg-white dark:bg-slate-900")}>
                   <button type="button" aria-label={t("col_action", "Action")} data-testid="pbk-goods-row-menu"
                     onClick={() => setMenu(menu === i ? null : i)}
                     className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
