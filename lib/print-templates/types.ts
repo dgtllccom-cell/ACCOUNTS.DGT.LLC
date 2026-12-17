@@ -55,7 +55,11 @@ export type PrintDocument = {
   qrSvg?: string | null;
   barcodeSvg?: string | null;
   barcodeText?: string | null;
+  /** what this document is made of, before anything was left out: the choices offered to the user */
+  made?: DocumentParts;
 };
+
+export type DocumentParts = { parts: Array<{ id: string; /** the document's own word, when it has one */ label?: string }>; /** headings of the details box and of the extra tables */ lines: string[] };
 
 export type PrintOptions = {
   paper: string;

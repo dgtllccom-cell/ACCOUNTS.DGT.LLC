@@ -15,8 +15,9 @@ const rec = {
 const input = (docType: TradeDocType) => purchaseOrderToTradeInput(rec, { docType, lang: "en", branding: { entityName: "Damaan Business Group" } as any });
 
 describe("loading documents", () => {
-  it("lists the six documents in the owner's order", () => {
-    expect(LOADING_DOCUMENTS.map((d) => d.docType)).toEqual(["commercial_invoice", "packing_list", "bl_receipt", "truck_receipt", "bilty", "loading_slip"]);
+  it("lists the seven documents, each file together, in the owner's order", () => {
+    expect(LOADING_DOCUMENTS.map((d) => d.docType)).toEqual(["commercial_invoice", "packing_list", "bl_receipt", "air_waybill", "truck_receipt", "bilty", "loading_slip"]);
+    expect(LOADING_DOCUMENTS.map((d) => d.group)).toEqual(["bill", "bill", "sea", "air", "road", "road", "other"]);
     expect(isShippingDocType("bilty")).toBe(true);
     expect(isShippingDocType("commercial_invoice")).toBe(false);
   });
@@ -38,7 +39,7 @@ describe("loading documents", () => {
   });
 
   it("prints a Bilty / Truck Receipt with its own title and no prices", () => {
-    for (const [dt, title] of [["bilty", "Bilty"], ["truck_receipt", "Truck Receipt"], ["bl_receipt", "BL Receipt"], ["loading_slip", "Loading Slip"]] as const) {
+    for (const [dt, title] of [["bilty", "Bilty"], ["truck_receipt", "Truck Receipt"], ["bl_receipt", "BL Receipt"], ["air_waybill", "Air Waybill Receipt"], ["loading_slip", "Loading Slip"]] as const) {
       const html = getInvoiceTemplate("damaan_a4").render(applyLoadingOverride(input(dt), { quantity: 2, vehicleNo: "DXB-1234", driver: "Ali" }), DEFAULT_TEMPLATE_FLAGS);
       expect(html, dt).toContain(title);
       expect(html, dt).not.toMatch(/class="summary"/);

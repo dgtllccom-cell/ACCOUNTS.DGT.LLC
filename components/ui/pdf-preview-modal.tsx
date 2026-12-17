@@ -8,7 +8,7 @@ import React, { useEffect, useRef, useState, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { usePrintStore } from "@/lib/store/print-store";
 import { Button } from "@/components/ui/button";
-import { X, Palette, Printer, Download, Mail, Share2, Menu, FileText, LayoutList, ZoomIn, ZoomOut, Maximize, MoveHorizontal } from "lucide-react";
+import { X, SlidersHorizontal, Printer, Download, Mail, Share2, Menu, FileText, LayoutList, ZoomIn, ZoomOut, Maximize, MoveHorizontal } from "lucide-react";
 import {
   PAGE_GAP_PX,
   PAGINATED_ATTR,
@@ -24,13 +24,13 @@ import {
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { localizeDocumentCurrencies } from "@/lib/i18n/currency-label";
-import { applyFormDesign, canChangeDesign, markTitles, designMargin, formKeyOf, formNameOf, formSheetMm, isRedesigned } from "@/lib/print-templates/form-design";
+import { applyFormDesign, canChangeDesign, markTitles, designMargin, formKeyOf, formNameOf, formSheetMm, isRedesigned, readParts } from "@/lib/print-templates/form-design";
 import { PAPERS } from "@/lib/print-templates/paper";
 import { applyColumns, columnHeadings } from "@/lib/print-templates/form-columns";
 import { englishTitle, sameHeading } from "@/lib/i18n/print-documents";
 import { studioWord } from "@/lib/i18n/office-studio";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
-import { FormDesignPanel, useSidePanel } from "@/features/office-studio/components/form-design-panel";
+import { FormDesignPanel, PanelButtons, useSidePanel } from "@/features/office-studio/components/form-design-panel";
 import { applyPrintTemplateStyle, isPrintTemplateStyle, type PrintTemplateStyle } from "@/lib/reports/print-template-style";
 
 const DOC_LANGS: Array<{ code: string; label: string }> = [
@@ -69,7 +69,8 @@ export function PdfPreviewModal() {
   const redesigned = canDesign && (drawsDesign === true || isRedesigned(design));
   const [headings, setHeadings] = useState<string[]>([]);
   useEffect(() => { setHeadings([]); }, [isOpen, title]);
-  const [designOpen, setDesignOpen] = useSidePanel(isOpen);
+  const sidePanel = useSidePanel(isOpen);
+  const { open: designOpen, setOpen: setDesignOpen } = sidePanel;
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
   const [previewLang, setPreviewLang] = useState<string>(docLang || "en");
   const htmlContent = useMemo(() => {
@@ -79,6 +80,7 @@ export function PdfPreviewModal() {
     const styled = applyPrintTemplateStyle(reportHtml, usePrintTemplates && design.design === "original" ? printTemplate : "original");
     return canDesign ? applyFormDesign(styled, design) : styled;
   }, [reportHtml, usePrintTemplates, printTemplate, canDesign, design, drawsDesign, rebuild, previewLang, orientation]);
+  const parts = useMemo(() => (drawsDesign ? readParts(htmlContent ?? "") : null), [drawsDesign, htmlContent]);
   const firstPath = useRef(pathname);
   useEffect(() => {
     if (pathname !== firstPath.current) {
@@ -631,7 +633,7 @@ export function PdfPreviewModal() {
   `;
 
   const designPanel = designOpen && (
-    <FormDesignPanel form={form} headings={headings} hasOriginal={!drawsDesign} canHideParts={drawsDesign === true} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
+    <FormDesignPanel form={form} headings={headings} hasOriginal={!drawsDesign} panel={sidePanel} parts={parts} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
           {usePrintTemplates && design.design === "original" && (
             <select
               value={printTemplate}
@@ -698,9 +700,10 @@ export function PdfPreviewModal() {
             onClick={() => setDesignOpen(!designOpen)}
             className="flex items-center gap-1.5 rounded bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 aria-expanded:bg-blue-600 aria-expanded:text-white"
           >
-            <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{studioWord("settings", lang)}</span>
           </button>
+          {canDesign && <PanelButtons panel={sidePanel} className="flex items-center gap-1.5 rounded bg-slate-800 px-2 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 aria-expanded:bg-blue-600 aria-expanded:text-white" />}
 
           {!scrollPreview && <div className="hidden text-xs font-medium text-slate-300 px-2 border-x border-slate-700 sm:block">
             {tt("pdfprev.page_of", "Page {current} of {total}").replace("{current}", String(currentPage)).replace("{total}", String(paginate ? Math.max(1, paginatedCount) : pages.length))}

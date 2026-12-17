@@ -1,6 +1,5 @@
 /** Screen words of DGT Office Studio. The words themselves are in the central dictionary, lib/i18n/ui.ts, under ostudio.* */
 import { t } from "@/lib/i18n/ui";
-import type { PrintPart } from "@/lib/print-templates/form-design";
 
 export const STUDIO_KEYS = [
   "hub_title", "hub_intro", "templates", "templates_d", "pdf", "pdf_d", "labels", "labels_d", "documents", "documents_d", "scan", "scan_d", "open",
@@ -14,7 +13,7 @@ export const STUDIO_KEYS = [
   "b_check_digit", "b_expected", "b_characters", "b_gs1_format", "b_too_long", "labels_skipped", "company", "company_note", "co_name", "co_address",
   "co_phone", "co_email", "co_website", "co_tax", "co_logo", "co_stamp", "co_no_logo", "co_no_stamp", "co_clear", "co_example", "co_bad_picture",
   "original", "close", "fixed_form", "keep_form", "share_form", "share_all", "forget_form", "shared", "share_failed",
-  "columns", "col_new", "col_add", "col_remove", "col_note", "hidden_design", "page_colour", "settings", "sec_paper", "sec_look", "parts", "parts_note", ...["logo", "contact", "tax_no", "details", "words", "qr", "bank", "terms", "notes", "signatures", "stamp"].map((p) => `part_${p}` as `part_${PrintPart}`),
+  "columns", "col_new", "col_add", "col_remove", "col_note", "hidden_design", "page_colour", "settings", "sec_paper", "sec_look", "parts", "parts_note", ...(["logo", "contact", "tax_no", "number", "date", "details", "goods", "totals", "words", "qr", "bank", "terms", "notes", "signatures", "stamp"] as const).map((p) => `part_${p}` as const), "part_lines", "parts_all",
 ] as const;
 
 export type StudioWordKey = (typeof STUDIO_KEYS)[number];

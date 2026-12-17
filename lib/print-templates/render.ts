@@ -246,6 +246,6 @@ html{--m:0mm;--strip:0mm}
 .band .hd{margin:0 0 1em;padding:1em 1.1em}
 @media screen{html:not([data-erp-paginated]) body{background:${isHexColour(o.pageColour) ? o.pageColour : design.page ?? "#fff"};max-width:${size.w}mm;margin:0 auto;padding:${o.marginMm}mm}}
 @media screen and (max-width:640px){html:not([data-erp-paginated]) body{padding:4mm}html:not([data-erp-paginated]) :is(.hd,.end){flex-direction:column}html:not([data-erp-paginated]) .pts{grid-auto-flow:row}html:not([data-erp-paginated]) .tb{display:block;overflow-x:auto}}`;
-  return `<!doctype html><html lang="${HTML_LANG[o.lang]}" dir="${rtl ? "rtl" : "ltr"}" data-print-template="${esc(design.id)}" data-erp-paginate="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc([title, doc.number].filter(Boolean).join(" "))}</title>`
+  return `<!doctype html><html lang="${HTML_LANG[o.lang]}" dir="${rtl ? "rtl" : "ltr"}" data-print-template="${esc(design.id)}" data-erp-paginate="true"><head><meta charset="utf-8">${doc.made ? `<meta name="erp-parts" content="${encodeURIComponent(JSON.stringify(doc.made))}">` : ""}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc([title, doc.number].filter(Boolean).join(" "))}</title>`
     + `${FONTS}<style>${css(o, size, size, k.family)}${flow}${extraCss}</style></head><body class="${rtl ? "rtl" : "ltr"} ${design.head}">${blocks(doc, title, chosenColumns(doc.columns ?? columnsFor(k, o.lang), o), doc.rows ?? [], o)}</body></html>`;
 }
