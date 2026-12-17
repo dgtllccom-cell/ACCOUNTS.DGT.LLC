@@ -621,6 +621,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     children: [
       { label: nt("Email"), href: "/dashboard/messages/email", icon: Mail },
       { label: nt("WhatsApp"), href: "/dashboard/messages/whatsapp", icon: MessageCircle },
+      { label: nt("WhatsApp Contacts"), href: "/dashboard/messages/whatsapp/contacts", icon: Users },
       { label: nt("Communication Center Hub"), href: "/dashboard/communication-center", icon: MessageSquare },
       { label: nt("Customer Inquiries & Calls"), href: "/dashboard/customer-inquiries", icon: PhoneCall },
       { label: nt("Inquiry Follow-ups"), href: "/dashboard/customer-inquiries/follow-ups", icon: Clock },

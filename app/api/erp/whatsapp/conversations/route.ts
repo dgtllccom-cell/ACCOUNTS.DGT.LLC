@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { limitToViewer } from "@/lib/whatsapp/visibility";
@@ -143,15 +144,8 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (!contact) {
-      // Look up ERP customer by phone/whatsapp
-      const { data: customers } = await ((await createServerSupabaseClient()) as any)
-        .from("customers")
-        .select("id, customer_name")
-        .or(`mobile.ilike.%${digits},whatsapp.ilike.%${digits}`)
-        .is("deleted_at", null)
-        .limit(1);
-      
-      const erpCustomer = customers?.[0] ?? null;
+      // Look up ERP customer by phone/whatsapp (ERP sessions are not database sessions)
+      const erpCustomer = await matchCustomerByPhone(createSupabaseAdminClient(), normalizedPhone, account.country_id ?? null);
 
       // Create new contact
       const { data: newContact, error: createContactErr } = await (supabase as any)
