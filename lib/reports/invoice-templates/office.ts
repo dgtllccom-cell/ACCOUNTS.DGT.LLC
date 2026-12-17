@@ -5,7 +5,7 @@
  */
 import { t } from "@/lib/i18n/ui";
 import { printWord, sameHeading } from "@/lib/i18n/print-documents";
-import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign } from "@/lib/print-templates/form-design";
+import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign, leaveOutParts } from "@/lib/print-templates/form-design";
 import { chosenColumns, defaultOptions, renderFlowDocument } from "@/lib/print-templates/render";
 import type { PrintColumn, PrintDocument, PrintField, PrintLang } from "@/lib/print-templates/types";
 import { localLineAmount, priceBasisLabel } from "@/lib/reports/trade-documents/line-money";
@@ -150,7 +150,7 @@ export function renderOfficeInvoice(input: TradeDocumentInput, flags: InvoiceTem
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
   const lang = (input.lang || "en") as PrintLang;
   const orientation = input.orientation ?? design.orientation ?? "portrait";
-  const doc = officeInvoiceDocument(input, flags);
+  const doc = leaveOutParts(officeInvoiceDocument(input, flags), chosen.hideParts);
   if (flags.finalColumns) {
     // nobody can change the columns here any more, so a column left out of the print is left out of the page itself
     doc.columns = chosenColumns((doc.columns ?? []).map((c) => ({ ...c, key: design.hideColumns?.some((h) => sameHeading(h, c.label.replace("\n", " / "))) ? `off:${c.key}` : c.key })), { hideColumns: (doc.columns ?? []).map((c) => `off:${c.key}`), addColumns: design.addColumns });

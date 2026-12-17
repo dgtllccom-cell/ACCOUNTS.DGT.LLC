@@ -29,7 +29,7 @@ import { applyColumns, columnHeadings } from "@/lib/print-templates/form-columns
 import { englishTitle, sameHeading } from "@/lib/i18n/print-documents";
 import { studioWord } from "@/lib/i18n/office-studio";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
-import { FormDesignPanel } from "@/features/office-studio/components/form-design-panel";
+import { FormDesignPanel, useSidePanel } from "@/features/office-studio/components/form-design-panel";
 import { applyPrintTemplateStyle, isPrintTemplateStyle, type PrintTemplateStyle } from "@/lib/reports/print-template-style";
 
 const DOC_LANGS: Array<{ code: string; label: string }> = [
@@ -68,8 +68,7 @@ export function PdfPreviewModal() {
   const redesigned = canDesign && (drawsDesign === true || isRedesigned(design));
   const [headings, setHeadings] = useState<string[]>([]);
   useEffect(() => { setHeadings([]); }, [isOpen, title]);
-  const [designOpen, setDesignOpen] = useState(false);
-  useEffect(() => { setDesignOpen(false); }, [isOpen]);
+  const [designOpen, setDesignOpen] = useSidePanel(isOpen);
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
   const [previewLang, setPreviewLang] = useState<string>(docLang || "en");
   const htmlContent = useMemo(() => {
@@ -624,7 +623,7 @@ export function PdfPreviewModal() {
   `;
 
   const designPanel = designOpen && (
-    <FormDesignPanel form={form} headings={headings} hasOriginal={!drawsDesign} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
+    <FormDesignPanel form={form} headings={headings} hasOriginal={!drawsDesign} canHideParts={drawsDesign === true} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
           {usePrintTemplates && design.design === "original" && (
             <select
               value={printTemplate}
@@ -688,11 +687,11 @@ export function PdfPreviewModal() {
           <button
             type="button"
             aria-expanded={designOpen}
-            onClick={() => setDesignOpen((v) => !v)}
+            onClick={() => setDesignOpen(!designOpen)}
             className="flex items-center gap-1.5 rounded bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 aria-expanded:bg-blue-600 aria-expanded:text-white"
           >
             <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{studioWord("design", lang)}</span>
+            <span>{studioWord("settings", lang)}</span>
           </button>
 
           {!scrollPreview && <div className="hidden text-xs font-medium text-slate-300 px-2 border-x border-slate-700 sm:block">
@@ -817,7 +816,7 @@ export function PdfPreviewModal() {
       {paginate ? (
         <div className="flex min-h-0 flex-1 overflow-hidden max-md:flex-col">
           {/* Start-side page list: real thumbnails of the paginated sheets (flips to the right in RTL) */}
-          <aside className="hidden w-44 shrink-0 flex-col border-e border-slate-700 bg-[#0f172a] md:flex" aria-label={tt("pdfprev.pages", "Pages")}>
+          <aside className="hidden w-44 shrink-0 flex-col border-e border-slate-700 bg-[#0f172a] md:flex rtl:md:order-last rtl:md:border-e-0 rtl:md:border-s" aria-label={tt("pdfprev.pages", "Pages")}>
             <div className="flex items-center justify-between border-b border-slate-700 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
               <span>{tt("pdfprev.pages", "Pages")}</span>
               <span className="rounded bg-slate-800 px-1.5 py-0.5 tabular-nums text-slate-200" dir="ltr">{paginatedCount || "…"}</span>

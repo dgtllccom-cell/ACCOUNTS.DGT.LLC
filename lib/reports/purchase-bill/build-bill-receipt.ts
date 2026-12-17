@@ -9,7 +9,7 @@
 import { t } from "@/lib/i18n/ui";
 import { localizeUom } from "@/lib/i18n/uom";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
-import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign } from "@/lib/print-templates/form-design";
+import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign, leaveOutParts } from "@/lib/print-templates/form-design";
 import { defaultOptions, renderFlowDocument } from "@/lib/print-templates/render";
 import type { PrintColumn, PrintDocument, PrintOrientation } from "@/lib/print-templates/types";
 import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
@@ -74,7 +74,7 @@ export function billReceiptDocument(i: ReceiptInput): PrintDocument {
 export function renderBillReceipt(i: ReceiptInput): string {
   const chosen = cleanFormDesign(i.design) ?? DEFAULT_FORM_DESIGN;
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
-  return renderFlowDocument(billReceiptDocument(i), {
+  return renderFlowDocument(leaveOutParts(billReceiptDocument(i), chosen.hideParts), {
     ...defaultOptions("commercial-invoice", i.lang), textSize: 90, design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
     customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false,
   }, frameCss(design));
