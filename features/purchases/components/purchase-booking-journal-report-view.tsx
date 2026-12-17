@@ -82,6 +82,7 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 import { fetchBranding, brandingName } from "@/lib/branding/client";
 import { PostingDetailsPanel } from "@/features/purchases/components/posting-details-panel";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 
 type PurchaseReport = {
   [key: string]: any;
@@ -384,11 +385,11 @@ function date(value: string | null | undefined) {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString("en-GB");
 }
 
-function formatShortDate(value: string | null | undefined) {
+function formatShortDate(value: string | null | undefined, lang: string = "en") {
   if (!value) return "N/A";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
   const day = String(date.getDate()).padStart(2, '0');
   const month = months[date.getMonth()];
   const year = String(date.getFullYear()).slice(-2);
@@ -2960,7 +2961,7 @@ export function PurchaseBookingJournalReportView({
                   const supplierName = report.supplierName || report.form_data?.form?.supplierName || report.form_data?.form?.partyName || "-";
                   const purchaseAcc = report.purchaseAccountNumber || report.form_data?.form?.purchaseAccountNo || (report as any).purchaseAccountCode || "-";
                   const salesAcc = report.salesAccountNumber || report.form_data?.form?.salesAccountNo || (report as any).salesAccountCode || "-";
-                  const bookingDateStr = formatShortDate(report.bookingDate || report.purchaseDate);
+                  const bookingDateStr = formatShortDate(report.bookingDate || report.purchaseDate, activeLang);
                   const totalAmountNum = Number(report.totalPurchaseAmount || report.purchaseAmount || 0);
 
                   const isPosted = 
@@ -3088,7 +3089,7 @@ export function PurchaseBookingJournalReportView({
                 const purchaseAccName = report.purchaseAccountName || report.form_data?.form?.purchaseAccountName || report.supplierName || "-";
                 const salesAccCode = report.salesAccountNumber || report.form_data?.form?.salesAccountNo || "-";
                 const salesAccName = report.salesAccountName || report.form_data?.form?.salesAccountName || report.buyerName || "-";
-                const dateStr = formatShortDate(report.purchaseDate || report.bookingDate);
+                const dateStr = formatShortDate(report.purchaseDate || report.bookingDate, activeLang);
                 const goodsName = goods.map((g: any) => g.goodsName).filter(Boolean).join(", ") || report.productName || "-";
                 const brand = g0?.brand || (report.form_data?.form as any)?.brand || "";
                 const size = g0?.size || (report.form_data?.form as any)?.size || "";
@@ -3123,10 +3124,10 @@ export function PurchaseBookingJournalReportView({
                 const payCondition = f.paymentType || (report as any).paymentStatus || "Advance Payment";
                 const loadCountry = f.loadingCountry || f.originCountry || report.countryName || ctyName;
                 const loadPort = f.loadingPort || f.loadingCountryPort || "—";
-                const loadDate = formatShortDate(f.loadingDate || report.purchaseDate || report.bookingDate);
+                const loadDate = formatShortDate(f.loadingDate || report.purchaseDate || report.bookingDate, activeLang);
                 const rcvCountry = f.receivedCountry || f.destinationCountry || report.countryName || ctyName;
                 const rcvPort = f.receivedPort || f.receivedCountryPort || "—";
-                const rcvDate = formatShortDate(f.receivedDate || report.purchaseDate || report.bookingDate);
+                const rcvDate = formatShortDate(f.receivedDate || report.purchaseDate || report.bookingDate, activeLang);
 
                 return (
                   <tr key={report.id} onClick={() => { setSelectedId(report.id); setIsDrawerOpen(true); }} className={cn("cursor-pointer border-b border-slate-200 transition-colors", rowBgClass)}>

@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-
-const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 
 export function defaultAugToToday(): { from: string; to: string } {
   const now = new Date();
@@ -14,10 +13,11 @@ export function defaultAugToToday(): { from: string; to: string } {
   return { from: augFirst, to: today };
 }
 
-function formatDisplayDate(iso: string): string {
+function formatDisplayDate(iso: string, lang: string = "en"): string {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "—";
   const [y, m, d] = iso.split("-");
-  const monthName = SHORT_MONTHS[Number(m) - 1] || m;
+  const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
+  const monthName = months[Number(m) - 1] || m;
   return `${d} ${monthName} ${y}`;
 }
 
@@ -178,7 +178,7 @@ export function DateRangePresetPicker({
       >
         <Calendar className="h-3.5 w-3.5 text-rose-600" aria-hidden />
         <span dir="ltr" className="font-mono">
-          {formatDisplayDate(dateFrom)} → {formatDisplayDate(dateTo)}
+          {formatDisplayDate(dateFrom, s.lang)} → {formatDisplayDate(dateTo, s.lang)}
         </span>
         <ChevronDown className="h-3.5 w-3.5 text-slate-500" aria-hidden />
       </button>

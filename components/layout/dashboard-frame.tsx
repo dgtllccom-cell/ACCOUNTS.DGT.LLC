@@ -1,6 +1,7 @@
 "use client";
 
 import { ScreenTextTranslator } from "@/components/i18n/screen-text-translator";
+import { translateScreenText } from "@/lib/i18n/screen-text";
 import { useEffect, useMemo, useState, useRef, Suspense } from "react";
 import Link from "next/link";
 import { 
@@ -106,6 +107,9 @@ export function DashboardFrame({
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
   const lang: SupportedLanguage = mounted ? activeLang : (langProp || activeLang || "en");
+  const displayUserName = userName
+    ? translateScreenText(lang, userName)
+    : t(lang, "role.super_admin", "Super Admin");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -690,14 +694,14 @@ export function DashboardFrame({
                   type="button"
                   onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                   className={cn("flex text-start text-xs items-center gap-2 sm:gap-2.5 hover:bg-muted/50 p-1 sm:p-1.5 rounded-lg transition-colors cursor-pointer focus:outline-none")}
-                  aria-label={userName || t(lang, "common.user", "User")}
+                  aria-label={displayUserName}
                 >
                   <div className="h-8 w-8 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs shadow-sm">
                     {userName ? userName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : "SA"}
                   </div>
                   {/* name + scope only from xl: with the view toggle in the bar, 640–1279px had no room and the text was cut at the screen edge */}
                   <div className="min-w-0 max-w-[260px] hidden xl:block">
-                    <p className="font-bold text-foreground leading-none truncate">{userName || t(lang, "role.super_admin", "Super Admin")}</p>
+                    <p className="font-bold text-foreground leading-none truncate">{displayUserName}</p>
                     <p className="text-[11px] text-muted-foreground font-medium mt-0.5 truncate" title={fullRoleScopeLabel}>
                       {fullRoleScopeLabel}
                     </p>
@@ -707,7 +711,7 @@ export function DashboardFrame({
               {profileMenuOpen && (
                 <div className="absolute top-full end-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 z-50">
                   <div className="p-4 border-b border-border bg-muted/30">
-                    <p className="font-bold text-sm text-foreground truncate">{userName || t(lang, "common.user", "User")}</p>
+                    <p className="font-bold text-sm text-foreground truncate">{userName ? translateScreenText(lang, userName) : t(lang, "common.user", "User")}</p>
                     <p className="text-xs text-muted-foreground mt-0.5 truncate">{userEmail}</p>
                     <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                       <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary border border-primary/20 whitespace-nowrap">

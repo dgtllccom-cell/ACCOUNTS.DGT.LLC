@@ -1,5 +1,6 @@
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { buildRbacRoleSummary } from "@/lib/permissions/rbac-matrix-builder";
 import type { EnterpriseRole } from "@/lib/permissions/enterprise-roles";
 
@@ -63,13 +64,13 @@ function escapeHtml(value: string | undefined | null) {
     .replace(/'/g, "&#39;");
 }
 
-function formatDate(value: string | undefined | null) {
+function formatDate(value: string | undefined | null, lang: string = "en") {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   
   const day = String(date.getDate()).padStart(2, "0");
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
   const month = months[date.getMonth()];
   const year = date.getFullYear();
   return `${day}-${month}-${year}`;
@@ -208,7 +209,7 @@ export function openUserA4ReportWindow(input: {
 
   const rbac = buildRbacRoleSummary(u.role as EnterpriseRole, u.permissions || []);
   const now = new Date();
-  const stampDate = formatDate(now.toISOString());
+  const stampDate = formatDate(now.toISOString(), lang);
   const stampTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   const domainLabel = u.operationalDomain === "shipping" 
@@ -551,7 +552,7 @@ export function openUserA4ReportWindow(input: {
     </div>
     <div class="info-card">
       <div class="info-row"><span class="info-label">National ID / Passport:</span><span class="info-val font-mono">${escapeHtml(u.cnicPassportNo || "Verified")}</span></div>
-      <div class="info-row"><span class="info-label">Document Expiry:</span><span class="info-val">${formatDate(u.idExpiryDate)}</span></div>
+      <div class="info-row"><span class="info-label">Document Expiry:</span><span class="info-val">${formatDate(u.idExpiryDate, lang)}</span></div>
       <div class="info-row"><span class="info-label">Account Status:</span><span class="tag tag-active">${escapeHtml(u.status || "Active")}</span></div>
     </div>
     <div class="info-card">
@@ -674,7 +675,7 @@ export function openUserHandoverSlipWindow(input: {
   const format = input.format || "a4";
 
   const now = new Date();
-  const stampDate = formatDate(now.toISOString());
+  const stampDate = formatDate(now.toISOString(), lang);
   const stampTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   const domainLabel = u.operationalDomain === "shipping" 

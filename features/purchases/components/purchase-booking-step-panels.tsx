@@ -6,6 +6,7 @@ import {
   Trash2, Truck, UserRound, Warehouse,
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import {
@@ -57,12 +58,12 @@ export function priceTypeLabel(t: T, priceType: unknown, qtyName?: unknown): str
 
 /* ---------------------------------------------------------------- formatting (data, not labels) */
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export function formatBookingDate(value: unknown): string {
+export function formatBookingDate(value: unknown, lang: string = "en"): string {
   const s = String(value ?? "").slice(0, 10);
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!m) return s || "—";
-  return `${m[3]}-${MONTHS[Number(m[2]) - 1] ?? m[2]}-${m[1]}`;
+  const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
+  return `${m[3]}-${months[Number(m[2]) - 1] ?? m[2]}-${m[1]}`;
 }
 const money = (n: unknown) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const weight = (n: unknown) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -135,7 +136,7 @@ export type BookingStepPanelsProps = {
 
 /* ---------------------------------------------------------------- top cards */
 
-function BillCard({ t, bill }: { t: T; bill: BookingBillInfo }) {
+function BillCard({ t, lang, bill }: { t: T; lang: string; bill: BookingBillInfo }) {
   return (
     <Card title={t("bill_details", "Bill Details")} icon={FileText} tone="blue" testId="pbk-bill-card">
       <Rows rows={[
@@ -147,7 +148,7 @@ function BillCard({ t, bill }: { t: T; bill: BookingBillInfo }) {
             {bill.saved && <CheckCircle2 aria-label={t("saved", "Saved")} className="h-4 w-4 text-blue-600" />}
           </span>
         ), "pbk-bill-booking-no"],
-        [t("booking_date", "Booking Date"), formatBookingDate(bill.bookingDate)],
+        [t("booking_date", "Booking Date"), formatBookingDate(bill.bookingDate, lang)],
         [t("user_admin", "User / Admin"), dash(bill.userName)],
       ]} />
     </Card>
@@ -277,22 +278,22 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
 
 /* ---------------------------------------------------------------- bottom summary cards */
 
-function LoadingReceivingCard({ t, form }: { t: T; form: Record<string, unknown> }) {
+function LoadingReceivingCard({ t, lang, form }: { t: T; lang: string; form: Record<string, unknown> }) {
   const modes = shipModesOf(form);
   const rows: Array<[string, React.ReactNode]> = [
     [t("loading_country", "Loading Country"), dash(form.loadingCountry)],
     [t("loading_port", "Loading Port / Border"), dash(form.loadingPort || form.loadingBorder || form.airportName)],
-    [t("loading_date", "Loading Date"), formatBookingDate(form.loadingDate)],
+    [t("loading_date", "Loading Date"), formatBookingDate(form.loadingDate, lang)],
     ...(form.hasTransit === "yes" || form.transitCountry
       ? ([
           [t("transit_country", "Transit Country"), dash(form.transitCountry)],
           [t("transit_port", "Transit Port / Border"), dash(form.transitPort)],
-          [t("transit_date", "Transit Date"), formatBookingDate(form.transitDate)],
+          [t("transit_date", "Transit Date"), formatBookingDate(form.transitDate, lang)],
         ] as Array<[string, React.ReactNode]>)
       : []),
     [t("receiving_country", "Receiving Country"), dash(form.receivingCountry || form.receivedCountry)],
     [t("receiving_port", "Receiving Port / Border"), dash(form.receivingPort || form.receivedPort || form.receivingBorder)],
-    [t("receiving_date", "Receiving Date"), formatBookingDate(form.receivedDate)],
+    [t("receiving_date", "Receiving Date"), formatBookingDate(form.receivedDate, lang)],
     [t("shipping_mode", "Shipping Mode"), shipTypeLabel(t, routeOf(form).name)],
   ];
   if (modes.includes("By Sea")) {
@@ -317,7 +318,7 @@ function LoadingReceivingCard({ t, form }: { t: T; form: Record<string, unknown>
   );
 }
 
-function PaymentDetailsCard({ t, form, totals }: { t: T; form: Record<string, unknown>; totals: BookingTotals }) {
+function PaymentDetailsCard({ t, lang, form, totals }: { t: T; lang: string; form: Record<string, unknown>; totals: BookingTotals }) {
   const kind = paymentConditionKind(form.paymentType);
   const pc = String(form.currencyType || form.purchaseCurrency || "");
   const fc = String(form.secondaryCurrency || "");
@@ -335,14 +336,14 @@ function PaymentDetailsCard({ t, form, totals }: { t: T; form: Record<string, un
     rows.push([t("advance_percent", "Advance %"), `${a.percent}%`, "pbk-pay-advance-pct"]);
     rows.push([t("advance_amount_purchase", "Advance Amount"), `${money(a.advancePurchase)} ${pc}`, "pbk-pay-advance-purchase"]);
     rows.push([t("advance_amount_final", "Advance Amount (Final)"), `${money(a.advanceFinal)} ${fc}`, "pbk-pay-advance-final"]);
-    rows.push([t("advance_payment_date", "Advance Payment Date"), formatBookingDate(form.advancePaymentDate)]);
+    rows.push([t("advance_payment_date", "Advance Payment Date"), formatBookingDate(form.advancePaymentDate, lang)]);
     rows.push([t("remaining_amount", "Remaining Amount"), `${money(a.remainingFinal)} ${fc}`, "pbk-pay-remaining"]);
-    rows.push([t("remaining_payment_date", "Remaining Payment Date"), formatBookingDate(form.paymentDate)]);
+    rows.push([t("remaining_payment_date", "Remaining Payment Date"), formatBookingDate(form.paymentDate, lang)]);
   } else if (kind === "endorse") {
-    rows.push([t("endorse_date", "Endorse Date"), formatBookingDate(form.endorseDate)]);
-    rows.push([t("remaining_payment_date", "Remaining Payment Date"), formatBookingDate(form.paymentDate)]);
+    rows.push([t("endorse_date", "Endorse Date"), formatBookingDate(form.endorseDate, lang)]);
+    rows.push([t("remaining_payment_date", "Remaining Payment Date"), formatBookingDate(form.paymentDate, lang)]);
   } else if (kind !== "none") {
-    rows.push([t("payment_due_date", "Payment Due Date"), formatBookingDate(form.paymentDate), "pbk-pay-due-date"]);
+    rows.push([t("payment_due_date", "Payment Due Date"), formatBookingDate(form.paymentDate, lang), "pbk-pay-due-date"]);
   }
   return (
     <Card title={t("payment_details", "Payment Details")} icon={CreditCard} testId="pbk-payment-card">
@@ -381,15 +382,15 @@ export function PurchaseBookingStepPanels(props: BookingStepPanelsProps) {
   return (
     <div dir={s.dir} className="w-full min-w-0 space-y-3" data-testid="pbk-step-panels">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <BillCard t={t} bill={props.bill} />
+        <BillCard t={t} lang={s.lang} bill={props.bill} />
         <AccountCard t={t} side="purchase" account={props.purchaseAccount} />
         <AccountCard t={t} side="sales" account={props.salesAccount} />
       </div>
       <GoodsTable t={t} lang={s.lang} lines={props.lines} form={props.form} editingIndex={props.editingIndex} readOnly={props.readOnly}
         onViewLine={props.onViewLine} onEditLine={props.onEditLine} onDeleteLine={props.onDeleteLine} />
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <LoadingReceivingCard t={t} form={props.form} />
-        <PaymentDetailsCard t={t} form={props.form} totals={props.totals} />
+        <LoadingReceivingCard t={t} lang={s.lang} form={props.form} />
+        <PaymentDetailsCard t={t} lang={s.lang} form={props.form} totals={props.totals} />
         <GoodsDetailsCard t={t} lang={s.lang} form={props.form} totals={props.totals} lines={props.lines} />
       </div>
     </div>

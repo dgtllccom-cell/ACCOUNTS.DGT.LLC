@@ -43,6 +43,7 @@ import { t } from "@/lib/i18n/ui";
 import { normalizeSupportedLanguage } from "@/lib/i18n/languages";
 import { bookingCountryKey, bookingCountryTotals, MISSING_BOOKING_COUNTRY } from "@/lib/purchase-ui/booking-country-totals";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
 import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
@@ -399,7 +400,7 @@ export function PurchaseBookingGlobalRegisterView({
     const d = new Date(val);
     if (isNaN(d.getTime())) return String(val).slice(0, 10) || "—";
     const day = String(d.getDate()).padStart(2, "0");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     const mon = months[d.getMonth()];
     const yr = d.getFullYear();
     return `${day}-${mon}-${yr}`;

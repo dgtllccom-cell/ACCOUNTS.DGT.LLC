@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
 import { apiFetch, apiGet } from "@/lib/api/client";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
@@ -410,7 +411,7 @@ export function SalesBookingGlobalRegisterView({
     const d = new Date(val);
     if (isNaN(d.getTime())) return String(val).slice(0, 10) || "—";
     const day = String(d.getDate()).padStart(2, "0");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     return `${day}-${months[d.getMonth()]}-${d.getFullYear()}`;
   };
 
