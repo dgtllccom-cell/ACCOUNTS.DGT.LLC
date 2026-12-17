@@ -4,7 +4,7 @@
  */
 import { PAGE_COLOURS, PRINT_DESIGNS, findDesign, isHexColour, textOn, tintOf } from "./designs";
 import { CUSTOM_PAPER, PAPERS, sheetSize } from "./paper";
-import type { PrintOrientation } from "./types";
+import type { PrintDocument, PrintOrientation } from "./types";
 
 export const ORIGINAL_DESIGN = "original";
 /** The look of purchase and sales documents until one is chosen: they have no look of their own. */
@@ -27,7 +27,24 @@ export type FormDesign = {
   hideColumns?: string[];
   /** headings of empty columns added at the end of the main table */
   addColumns?: string[];
+  /** parts of an office document left out of the print (PRINT_PARTS) */
+  hideParts?: string[];
 };
+
+/** Parts the user may leave out. Goods, parties, totals and the heading always print: a bill without them would mislead. */
+export const PRINT_PARTS = ["logo", "contact", "tax_no", "details", "words", "qr", "bank", "terms", "notes", "signatures", "stamp"] as const;
+export type PrintPart = (typeof PRINT_PARTS)[number];
+
+export function leaveOutParts(doc: PrintDocument, hide: string[] | undefined): PrintDocument {
+  if (!hide?.length) return doc;
+  const off = (p: PrintPart) => hide.includes(p);
+  return {
+    ...doc,
+    company: { ...doc.company, ...(off("logo") ? { logoUrl: null } : {}), ...(off("stamp") ? { stampUrl: null } : {}), ...(off("contact") ? { address: null, phone: null, email: null, website: null } : {}), ...(off("tax_no") ? { taxNumber: null } : {}) },
+    ...(off("details") ? { fields: [] } : {}), ...(off("words") ? { amountWords: null } : {}), ...(off("qr") ? { qrSvg: null } : {}), ...(off("bank") ? { bank: [] } : {}),
+    ...(off("terms") ? { terms: [] } : {}), ...(off("notes") ? { notes: null } : {}), ...(off("signatures") ? { signatures: [] } : {}),
+  };
+}
 
 export const MAX_ADDED_COLUMNS = 4;
 export const DEFAULT_FORM_DESIGN: FormDesign = { design: ORIGINAL_DESIGN, paper: "a4", textSize: 100, marginMm: 8 };
@@ -58,6 +75,8 @@ export function cleanFormDesign(value: unknown): FormDesign | null {
   const hide = list(v.hideColumns, 60, 80), add = list(v.addColumns, MAX_ADDED_COLUMNS, 40);
   if (hide.length) out.hideColumns = hide;
   if (add.length) out.addColumns = add;
+  const parts = PRINT_PARTS.filter((p) => Array.isArray(v.hideParts) && v.hideParts.includes(p));
+  if (parts.length) out.hideParts = parts;
   return out;
 }
 
