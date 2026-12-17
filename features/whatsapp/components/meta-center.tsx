@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n/ui";
 
 type Account = { id: string; scope: string; display_name: string; phone_number: string; phone_number_id: string; country_id: string | null; city_branch_id: string | null };
 type Branch = { id: string; name: string; country_id: string; countryName: string };
-type Data = { wabaId: string | null; tokenWorks: boolean; numbers: { id: string; phone: string; verifiedName: string }[]; accounts: Account[]; branches: Branch[] };
+type Data = { wabaId: string | null; tokenWorks: boolean; numbers: { id: string; phone: string; verifiedName: string }[]; accounts: Account[]; branches: Branch[]; repliesOn: boolean };
 
 const input = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 const card = "space-y-3 rounded-xl border border-border bg-card p-4";
@@ -22,9 +22,11 @@ export function MetaCenter() {
   const [wabaId, setWabaId] = useState("");
   const [token, setToken] = useState("");
   const [origin, setOrigin] = useState("");
+  const [secret, setSecret] = useState("");
 
   const explain = (code: string | undefined) =>
     code === "META_REJECTED" ? tt("meta.rejected", "Meta did not accept the business account ID and token.")
+    : code === "BAD_SECRET" ? tt("meta.bad_secret", "Meta did not accept the app secret.")
     : code === "CHOOSE_PLACE" ? tt("meta.choose_place", "Choose the country or branch.")
     : tt("meta.failed", "That did not work. Please try again.");
 
@@ -97,6 +99,28 @@ export function MetaCenter() {
           {tt("meta.save_token", "Save token")}
         </button>
       </form>
+
+      {data.wabaId && (
+        <form
+          className={card}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await send("POST", "/api/erp/whatsapp/meta/inbound", { appSecret: secret, origin })) setSecret("");
+          }}
+        >
+          <p className="text-sm font-semibold">
+            {tt("meta.replies", "Incoming replies")}{" · "}
+            <span className={data.repliesOn ? "text-emerald-600" : "text-destructive"}>
+              {data.repliesOn ? tt("meta.replies_on", "On") : tt("meta.replies_off", "Off")}
+            </span>
+          </p>
+          <input className={input} dir="ltr" type="password" autoComplete="off" required value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={tt("meta.paste_secret", "Paste the Meta app secret")} />
+          <button type="submit" disabled={busy} className={primary}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {tt("meta.replies_start", "Turn on replies")}
+          </button>
+        </form>
+      )}
 
       {data.numbers.length > 0 && (
         <section className={card}>

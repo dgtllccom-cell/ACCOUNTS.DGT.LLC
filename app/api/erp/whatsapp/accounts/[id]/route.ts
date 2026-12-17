@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiOk, handleApiError } from "@/lib/api/response";
+import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -10,8 +10,7 @@ const accountUpdateSchema = z.object({
   displayName: z.string().min(2).max(100).optional(),
   isActive: z.boolean().optional(),
   isDefault: z.boolean().optional(),
-  accessToken: z.string().min(1).optional(),
-  settings: z.record(z.unknown()).optional()
+  accessToken: z.string().min(1).optional()
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -33,6 +32,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       .maybeSingle();
 
     if (fetchError || !account) return apiOk({ error: "Not found" });
+    if (!account.country_id && !session.isSuperAdmin) return apiError("FORBIDDEN", "Only the Super Admin can change the company-wide number", 403);
 
     authorizeApiScope(session, {
       resource: "whatsapp",
@@ -47,7 +47,6 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (body.isActive !== undefined) updates.is_active = body.isActive;
     if (body.isDefault !== undefined) updates.is_default = body.isDefault;
     if (body.accessToken !== undefined) updates.access_token = body.accessToken;
-    if (body.settings !== undefined) updates.settings = body.settings;
 
     const { error } = await (supabase as any)
       .from("whatsapp_accounts")
@@ -77,6 +76,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
       .maybeSingle();
 
     if (!account) return apiOk({ error: "Not found" });
+    if (!account.country_id && !session.isSuperAdmin) return apiError("FORBIDDEN", "Only the Super Admin can change the company-wide number", 403);
 
     authorizeApiScope(session, {
       resource: "whatsapp",

@@ -6,6 +6,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 import { fetchMetaNumbers, loadMetaConnection } from "@/lib/whatsapp/meta-connection";
+import { loadWebhookSecrets } from "@/lib/whatsapp/webhook-config";
 
 // The company's Meta connection is the Super Admin's alone. The token is written here and never sent back.
 export const dynamic = "force-dynamic";
@@ -48,6 +49,7 @@ export async function GET(request: NextRequest) {
       numbers: numbers ?? [],
       accounts: accounts.data ?? [],
       branches,
+      repliesOn: !!(await loadWebhookSecrets(supabase)).appSecret,
     });
   } catch (error) {
     return handleApiError(error);

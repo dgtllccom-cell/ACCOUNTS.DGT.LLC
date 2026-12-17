@@ -4447,6 +4447,12 @@ export type UiKey =
   | "wa.return_inbox"
   | "wa.back_inbox"
   | "wa.setup_title"
+  | "meta.replies"
+  | "meta.replies_on"
+  | "meta.replies_off"
+  | "meta.paste_secret"
+  | "meta.replies_start"
+  | "meta.bad_secret"
   | "nav.meta"
   | "meta.intro"
   | "meta.connection"
@@ -36362,6 +36368,12 @@ const en: Dict = {
 
 
   "wa.setup_title": "WhatsApp Account Setup",
+  "meta.replies": "Incoming replies",
+  "meta.replies_on": "On",
+  "meta.replies_off": "Off",
+  "meta.paste_secret": "Paste the Meta app secret",
+  "meta.replies_start": "Turn on replies",
+  "meta.bad_secret": "Meta did not accept the app secret.",
   "nav.meta": "Meta",
   "meta.intro": "Save the Meta token here once. Then give each number to the Super Admin, a country or a branch.",
   "meta.connection": "Connection",
@@ -66856,6 +66868,12 @@ const ur: Dict = {
 
 
   "wa.setup_title": "واٹس ایپ اکاؤنٹ سیٹ اپ",
+  "meta.replies": "آنے والے جواب",
+  "meta.replies_on": "چالو",
+  "meta.replies_off": "بند",
+  "meta.paste_secret": "Meta کا ایپ سیکرٹ پیسٹ کریں",
+  "meta.replies_start": "جواب چالو کریں",
+  "meta.bad_secret": "Meta نے ایپ سیکرٹ قبول نہیں کیا۔",
   "nav.meta": "میتا",
   "meta.intro": "Meta کی چابی یہاں ایک بار محفوظ کریں، پھر ہر نمبر سپر ایڈمن، ملک یا برانچ کو دیں۔",
   "meta.connection": "کنکشن",
@@ -97746,6 +97764,12 @@ const ar: Dict = {
 
 
   "wa.setup_title": "إعداد حساب واتساب",
+  "meta.replies": "الردود الواردة",
+  "meta.replies_on": "مفعّلة",
+  "meta.replies_off": "متوقفة",
+  "meta.paste_secret": "الصق المفتاح السري لتطبيق Meta",
+  "meta.replies_start": "تفعيل الردود",
+  "meta.bad_secret": "لم تقبل Meta المفتاح السري للتطبيق.",
   "nav.meta": "میتا",
   "meta.intro": "احفظ رمز Meta هنا مرة واحدة، ثم أعطِ كل رقم للمشرف العام أو لدولة أو لفرع.",
   "meta.connection": "الاتصال",
@@ -128686,6 +128710,12 @@ const fa: Dict = {
 
 
   "wa.setup_title": "راه‌اندازی حساب واتساپ",
+  "meta.replies": "پاسخ‌های دریافتی",
+  "meta.replies_on": "روشن",
+  "meta.replies_off": "خاموش",
+  "meta.paste_secret": "کلید محرمانه برنامه Meta را بچسبانید",
+  "meta.replies_start": "روشن کردن پاسخ‌ها",
+  "meta.bad_secret": "Meta کلید محرمانه برنامه را نپذیرفت.",
   "nav.meta": "میتا",
   "meta.intro": "کلید Meta را یک بار اینجا ذخیره کنید، سپس هر شماره را به مدیر کل، کشور یا شعبه بدهید.",
   "meta.connection": "اتصال",
@@ -159622,6 +159652,12 @@ const ps: Dict = {
 
 
   "wa.setup_title": "د واټساپ حساب تنظیم",
+  "meta.replies": "راتلونکي ځوابونه",
+  "meta.replies_on": "فعال",
+  "meta.replies_off": "بند",
+  "meta.paste_secret": "د Meta د اپ پټه کیلي پېسټ کړئ",
+  "meta.replies_start": "ځوابونه فعال کړئ",
+  "meta.bad_secret": "Meta د اپ پټه کیلي ونه منله.",
   "nav.meta": "میتا",
   "meta.intro": "د Meta کیلي دلته یو ځل خوندي کړئ، بیا هره شمېره سوپر اډمین، هېواد یا څانګې ته ورکړئ.",
   "meta.connection": "نښلون",
