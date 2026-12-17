@@ -304,7 +304,7 @@ export function KeyValRow({
   iconAfter?: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,42%)_auto_minmax(0,1fr)] items-baseline gap-x-1.5 text-[11px] leading-5">
+    <div className="grid grid-cols-[minmax(0,42%)_auto_minmax(0,1fr)] items-baseline gap-x-1.5 text-[13px] leading-6">
       <span className="min-w-0 break-words font-semibold text-slate-600 dark:text-slate-400">{label}</span>
       <span className="font-bold text-slate-400">:</span>
       <span
@@ -336,7 +336,7 @@ export function StatusPillBadge({ status, lang }: { status: string; lang: string
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide",
+        "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-black uppercase tracking-wide",
         isPosted
           ? "border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
           : isCancelled
@@ -371,7 +371,7 @@ export function StepSummaryCardsGrid({
     >
       <header className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-2 text-white">
         <FileText className="h-4 w-4 shrink-0" />
-        <h3 className="truncate text-xs font-black tracking-wide">
+        <h3 className="truncate text-sm font-black tracking-wide">
           {t(lang, "pbrep.booking_bill_details", "Booking & Bill Details")}
         </h3>
       </header>
@@ -423,7 +423,7 @@ export function StepSummaryCardsGrid({
     >
       <header className="flex items-center gap-2 bg-gradient-to-r from-sky-600 to-blue-600 px-3 py-2 text-white">
         <Building2 className="h-4 w-4 shrink-0" />
-        <h3 className="truncate text-xs font-black tracking-wide">
+        <h3 className="truncate text-sm font-black tracking-wide">
           {t(lang, "pbrep.branch_details", "Branch Details")}
         </h3>
       </header>
@@ -451,14 +451,14 @@ export function StepSummaryCardsGrid({
     >
       <header className="flex items-center gap-2 bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-2 text-white">
         <Coins className="h-4 w-4 shrink-0" />
-        <h3 className="truncate text-xs font-black tracking-wide">
+        <h3 className="truncate text-sm font-black tracking-wide">
           {t(lang, "purchase.purchase_account_dr_badge", "Purchase Account (DR)")}
         </h3>
       </header>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <KeyValRow label={t(lang, "pbrep.account_no", "Account No.")} value={safeVal(data.purchaseAccount.code)} mono />
         <KeyValRow label={t(lang, "pbrep.account_name", "Account Name")} value={safeVal(data.purchaseAccount.name)} />
-        <div className="mt-1 flex items-center gap-1.5 border-t border-orange-100 pt-1 text-[11px] font-black text-orange-700 dark:border-orange-900/50 dark:text-orange-300">
+        <div className="mt-1 flex items-center gap-1.5 border-t border-orange-100 pt-1 text-[13px] font-black text-orange-700 dark:border-orange-900/50 dark:text-orange-300">
           <Building2 className="h-3.5 w-3.5" />
           <span>{t(lang, "pbrep.company_details", "Company Details")}</span>
         </div>
@@ -482,14 +482,14 @@ export function StepSummaryCardsGrid({
     >
       <header className="flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-green-600 px-3 py-2 text-white">
         <Coins className="h-4 w-4 shrink-0" />
-        <h3 className="truncate text-xs font-black tracking-wide">
+        <h3 className="truncate text-sm font-black tracking-wide">
           {t(lang, "purchase.sales_account_cr_badge", "Sales Account (CR)")}
         </h3>
       </header>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <KeyValRow label={t(lang, "pbrep.account_no", "Account No.")} value={safeVal(data.salesAccount.code)} mono />
         <KeyValRow label={t(lang, "pbrep.account_name", "Account Name")} value={safeVal(data.salesAccount.name)} />
-        <div className="mt-1 flex items-center gap-1.5 border-t border-emerald-100 pt-1 text-[11px] font-black text-emerald-700 dark:border-emerald-900/50 dark:text-emerald-300">
+        <div className="mt-1 flex items-center gap-1.5 border-t border-emerald-100 pt-1 text-[13px] font-black text-emerald-700 dark:border-emerald-900/50 dark:text-emerald-300">
           <Building2 className="h-3.5 w-3.5" />
           <span>{t(lang, "pbrep.company_details", "Company Details")}</span>
         </div>
@@ -549,7 +549,7 @@ export function StepGoodsDetailsTable({
         </h3>
       </header>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-[11px]">
+        <table className="w-full min-w-[760px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/90 text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
               <th className="px-2.5 py-2 text-start font-bold">#</th>

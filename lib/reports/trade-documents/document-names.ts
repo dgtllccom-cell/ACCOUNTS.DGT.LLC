@@ -10,16 +10,16 @@ export type DocumentName = { id: string; docType: TradeDocType; titleKey: string
 const GROUP_OF: Partial<Record<TradeDocType, DocumentGroup>> = { bl_receipt: "sea", air_waybill: "air", truck_receipt: "road", bilty: "road", loading_slip: "other" };
 /** which file a document belongs to: the bill, or the paper of the truck, the ship or the plane */
 export const groupOf = (docType: TradeDocType): DocumentGroup => GROUP_OF[docType] ?? "bill";
-/** how a loading travels, from the words saved on the bill ("By Sea", "Truck", "by air") */
-export function travelGroup(mode: string | null | undefined): DocumentGroup | null {
+/** how a loading travels, from the words saved on the bill ("By Sea", "Truck", "By Road and By Sea") */
+export function travelGroups(mode: string | null | undefined): DocumentGroup[] {
   const m = String(mode ?? "").toLowerCase();
-  return /\bair\b|plane|flight/.test(m) ? "air" : /road|truck/.test(m) ? "road" : /sea|ship|vessel/.test(m) ? "sea" : null;
+  return ([["road", /road|truck/], ["sea", /sea|ship|vessel/], ["air", /\bair\b|plane|flight/]] as const).filter(([, re]) => re.test(m)).map(([g]) => g);
 }
 /** the names in their files; the papers of this loading's own transport come right after the bills */
 export function groupedNames(names: readonly DocumentName[], mode?: string | null): Array<{ group: DocumentGroup; names: DocumentName[]; own: boolean }> {
-  const own = travelGroup(mode);
-  const order: DocumentGroup[] = ["bill", ...(own ? [own] : []), ...(["road", "sea", "air"] as const).filter((g) => g !== own), "other"];
-  return order.map((group) => ({ group, own: group === own, names: names.filter((d) => groupOf(d.docType) === group) })).filter((g) => g.names.length);
+  const own = travelGroups(mode);
+  const order: DocumentGroup[] = ["bill", ...own, ...(["road", "sea", "air"] as const).filter((g) => !own.includes(g)), "other"];
+  return order.map((group) => ({ group, own: own.includes(group), names: names.filter((d) => groupOf(d.docType) === group) })).filter((g) => g.names.length);
 }
 
 const n = (id: string, docType: TradeDocType, titleKey = `tdoc.t_${id}`): DocumentName => ({ id, docType, titleKey });

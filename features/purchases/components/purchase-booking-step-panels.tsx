@@ -9,7 +9,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { cn } from "@/lib/utils";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import {
-  advanceSplit, normalizeShipType, paymentConditionKind, transportQuantity,
+  SHIP_ROUTES, SHIP_TYPES, advanceSplit, normalizeShipType, paymentConditionKind, routeOf, sameRoute, shipModesOf, transportQuantity,
   type BookingTotals, type PricedGoodsLine,
 } from "@/lib/purchases/booking-steps";
 
@@ -31,6 +31,10 @@ export function paymentConditionLabel(t: T, value: unknown): string {
 }
 
 export function shipTypeLabel(t: T, value: unknown): string {
+  const route = SHIP_ROUTES.find((r) => r.key && sameRoute(r.name, value));
+  if (route && (route.modes.length > 1 || route.transit)) return t(route.key!, route.name);
+  const own = String(value ?? "").trim();
+  if (own && !route && !SHIP_TYPES.some((m) => sameRoute(m, own)) && !/^by ship$/i.test(own)) return own;
   switch (normalizeShipType(value)) {
     case "By Road": return t("ship_road", "By Road");
     case "By Train": return t("ship_train", "By Train");
@@ -93,7 +97,7 @@ function Card({ title, icon: Icon, tone = "slate", children, testId, className }
 
 function Rows({ rows }: { rows: Array<[string, React.ReactNode, string?]> }) {
   return (
-    <dl className="grid grid-cols-[minmax(0,42%)_auto_minmax(0,1fr)] gap-x-1.5 gap-y-1 text-[12px] leading-snug">
+    <dl className="grid grid-cols-[minmax(0,42%)_auto_minmax(0,1fr)] gap-x-1.5 gap-y-1.5 text-[13px] leading-snug">
       {rows.map(([label, value, testId]) => (
         <React.Fragment key={label}>
           <dt className="font-semibold text-slate-600 dark:text-slate-400">{label}</dt>
@@ -199,7 +203,7 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
   return (
     <Card title={t("goods_table", "Goods Table")} icon={Box} testId="pbk-goods-table">
       <div ref={ref} className="-mx-3 -my-2 overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-[12px]">
+        <table className="w-full min-w-[860px] border-collapse text-[13px]">
           <thead className="bg-slate-50 dark:bg-slate-800/60">
             <tr className="border-b border-slate-200 dark:border-slate-700">
               {head("#")}
@@ -277,7 +281,7 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
 /* ---------------------------------------------------------------- bottom summary cards */
 
 function LoadingReceivingCard({ t, form }: { t: T; form: Record<string, unknown> }) {
-  const mode = normalizeShipType(form.shippingMode);
+  const modes = shipModesOf(form);
   const rows: Array<[string, React.ReactNode]> = [
     [t("loading_country", "Loading Country"), dash(form.loadingCountry)],
     [t("loading_port", "Loading Port / Border"), dash(form.loadingPort || form.loadingBorder || form.airportName)],
@@ -292,18 +296,21 @@ function LoadingReceivingCard({ t, form }: { t: T; form: Record<string, unknown>
     [t("receiving_country", "Receiving Country"), dash(form.receivingCountry || form.receivedCountry)],
     [t("receiving_port", "Receiving Port / Border"), dash(form.receivingPort || form.receivedPort || form.receivingBorder)],
     [t("receiving_date", "Receiving Date"), formatBookingDate(form.receivedDate)],
-    [t("shipping_mode", "Shipping Mode"), shipTypeLabel(t, mode)],
+    [t("shipping_mode", "Shipping Mode"), shipTypeLabel(t, routeOf(form).name)],
   ];
-  if (mode === "By Sea") {
+  if (modes.includes("By Sea")) {
     rows.push([t("container_size", "Container Size"), dash(form.containerSize)]);
     rows.push([t("container_name", "Container Name"), dash(form.containerName)]);
     rows.push([t("container_qty", "Container Qty"), dash(form.containerCount)]);
-  } else if (mode === "By Road") {
+  }
+  if (modes.includes("By Road")) {
     rows.push([t("truck_name", "Truck Name"), dash(form.truckName)]);
     rows.push([t("truck_qty", "Truck Qty"), dash(form.truckCount)]);
-  } else if (mode === "By Train") {
+  }
+  if (modes.includes("By Train")) {
     rows.push([t("train_name", "Train Name"), dash(form.trainName)]);
-  } else {
+  }
+  if (modes.includes("By Air")) {
     rows.push([t("cargo_plane_name", "Cargo Plane Name"), dash(form.cargoPlaneName)]);
   }
   return (
