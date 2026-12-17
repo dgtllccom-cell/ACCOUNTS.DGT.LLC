@@ -1,5 +1,6 @@
 "use client";
 
+import { DocumentEmailDialog, type EmailDocument } from "@/features/email/components/document-email-dialog";
 import { documentShareMessage } from "@/lib/whatsapp/share-messages";
 import { renderPaginatedPdf } from "@/lib/reports/pdf-paginate";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -116,6 +117,7 @@ export function PdfPreviewModal() {
   const [pages, setPages] = useState<number[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [emailDoc, setEmailDoc] = useState<EmailDocument | null>(null);
   const fixedA4Pages = wantsFixedA4Pages(htmlContent || "");
   const linkedPaymentStatement = /^\s*(?:<!doctype html>\s*)?<html\b[^>]*\bdata-erp-linked-payment-statement=["']true["']/i.test(htmlContent || "");
   const strictDownload = fixedA4Pages || linkedPaymentStatement;
@@ -319,7 +321,19 @@ export function PdfPreviewModal() {
     }
   };
 
-  const handleDownloadPdf = async () => {
+  // Every finished PDF is saved (unless it is only wanted for email) and then offered in the email window.
+  const handleDownloadPdf = async (saveToDisk = true) => {
+    const sink = (blob: Blob, name: string) => {
+      if (saveToDisk) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }
+      setEmailDoc({ blob, filename: name, title: title || "ERP Document" });
+    };
     // Generate PDF from the bundled html2pdf.js dependency. Keeping this local
     // avoids a CDN/network dependency in offline/VPS environments.
     const safeName = (title || "ERP-Report").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "erp-report";
@@ -346,7 +360,7 @@ export function PdfPreviewModal() {
             content.right > inner.right + 2 || content.left < inner.left - 2 ||
             body.scrollWidth > body.clientWidth + 2;
         })) throw new Error("Statement content exceeds its paginated sheet");
-        await downloadPaginatedSheetsPdf(doc, orientation, filename);
+        await downloadPaginatedSheetsPdf(doc, orientation, filename, { sink });
         setFixedPdfStatus("idle");
       } catch (err) {
         console.error("Local Purchase statement PDF download failed", err);
@@ -363,7 +377,7 @@ export function PdfPreviewModal() {
         const doc = iframeRef.current?.contentDocument;
         if (!doc) throw new Error("Fixed A4 print preview is not ready");
         await waitForDocumentAssets(doc);
-        await downloadPaginatedSheetsPdf(doc, "portrait", filename, { fixedA4Pages: true });
+        await downloadPaginatedSheetsPdf(doc, "portrait", filename, { fixedA4Pages: true, sink });
         setFixedPdfStatus("idle");
       } catch (err) {
         console.error("Fixed A4 PDF download failed", err);
@@ -375,7 +389,7 @@ export function PdfPreviewModal() {
     try {
       // Paginated preview: rasterise exactly the sheets on screen.
       if (paginate && iframeRef.current?.contentDocument?.documentElement.hasAttribute(PAGINATED_ATTR)) {
-        await downloadPaginatedSheetsPdf(iframeRef.current.contentDocument, orientation, filename, { sheet: sheetMm });
+        await downloadPaginatedSheetsPdf(iframeRef.current.contentDocument, orientation, filename, { sheet: sheetMm, sink });
         return;
       }
       // Preferred path: paginate the report's data table into real A4 pages (all rows, repeated
@@ -385,6 +399,7 @@ export function PdfPreviewModal() {
           html: sanitizedHtml,
           orientation,
           filename,
+          sink,
           pageWord: translateHeader(previewLang, "PAGE"),
           rtl: ["ur", "ar", "fa", "ps"].includes(previewLang),
         });
@@ -410,7 +425,7 @@ export function PdfPreviewModal() {
 
           const html2pdfModule: any = await import("html2pdf.js");
           const html2pdf = html2pdfModule.default || html2pdfModule;
-          await html2pdf().set(opt).from(element).save();
+          sink(await html2pdf().set(opt).from(element).outputPdf("blob"), filename);
       }
     } catch (error) {
       console.error("PDF download error:", error);
@@ -488,6 +503,7 @@ export function PdfPreviewModal() {
     // 1. Download/prepare the PDF first so the user has the official file ready to attach
     try {
       await handleDownloadPdf();
+      setEmailDoc(null); // WhatsApp was chosen, not email
     } catch {
       // Continue to messaging window
     }
@@ -502,16 +518,8 @@ export function PdfPreviewModal() {
       window.open(`mailto:?subject=${subject}&body=${encodeURIComponent(linkedStatementDraft())}`, "_blank");
       return;
     }
-    // 1. Ensure verified PDF document is generated/downloaded for the user
-    try {
-      await handleDownloadPdf();
-    } catch {
-      // Continue to mail client
-    }
-    // 2. Open verified email client with standardized ERP reference
-    const subject = encodeURIComponent(`ERP Document: ${title}`);
-    const body = encodeURIComponent(`Dear Recipient,\n\nPlease find attached the verified ERP report for ${title}.\n\nThe PDF file has been prepared from the Digital Dock ERP system.\n\nBest regards,\nERP Operations Team`);
-    window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
+    // Build the PDF and open the email window with it attached; nothing is sent until the user presses Send.
+    await handleDownloadPdf(false);
   };
 
   // Inject dynamic styles into the iframe for orientation and paper size.
@@ -950,6 +958,7 @@ export function PdfPreviewModal() {
           background: #475569; 
         }
       `}} />
+      {emailDoc && <DocumentEmailDialog doc={emailDoc} onClose={() => setEmailDoc(null)} />}
     </div>
   );
 }

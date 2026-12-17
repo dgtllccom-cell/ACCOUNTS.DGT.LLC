@@ -2,8 +2,10 @@ import { canAccessScopedMailbox } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { ImapFlow } from "imapflow";
-import { resolveMailboxAccount } from "@/lib/email/resolve-mailbox-account";
+import { resolveMailboxAccount, mailboxUnavailableReason, MAILBOX_NO_PASSWORD_MESSAGE } from "@/lib/email/resolve-mailbox-account";
 import { logIncomingMail } from "@/lib/email/log-mail-activity";
+import { isKnownFolder, openFolder } from "@/lib/email/imap-folders";
+import { htmlToText, mailParts, type MailAttachment } from "@/lib/email/mail-mime";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,7 @@ export interface EmailMessage {
   isRead: boolean;
   isStarred: boolean;
   hasAttachment: boolean;
+  attachments: MailAttachment[];
   folder: string;
 }
 
@@ -35,14 +38,17 @@ export async function GET(
 
     const account = await resolveMailboxAccount(accountId);
     if (!account) {
-      return NextResponse.json({ error: "Account not found or credentials missing" }, { status: 404 });
+      const reason = await mailboxUnavailableReason(accountId, session);
+      return reason === "no_password"
+        ? NextResponse.json({ error: MAILBOX_NO_PASSWORD_MESSAGE, code: "no_password" }, { status: 400 })
+        : NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
     // Check RBAC - user must have access to this mailbox
     const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      return NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
     // Connect to IMAP (Titan: 993/SSL)
@@ -60,86 +66,64 @@ export async function GET(
 
     await client.connect();
 
-    // Map folder names — try Titan-specific names first
-    const folderMap: Record<string, string[]> = {
-      inbox:    ["INBOX"],
-      sent:     ["Sent", "Sent Items", "[Gmail]/Sent Mail", "INBOX.Sent"],
-      drafts:   ["Drafts", "Draft", "INBOX.Drafts"],
-      trash:    ["Trash", "Deleted Items", "Deleted Messages", "INBOX.Trash"],
-      archive:  ["Archive", "Archived", "INBOX.Archive"],
-      archived: ["Archive", "Archived", "INBOX.Archive"],
-      spam:     ["Spam", "Junk", "Junk Email", "INBOX.Spam"],
-      starred:  ["INBOX"]
-    };
-
-    const candidates = folderMap[folder] || ["INBOX"];
-    if (folder === "sent") {
-      const providerSent = await client.list().then((list) => list.find((mb) => mb.specialUse === "\\Sent")?.path).catch(() => undefined);
-      if (providerSent) candidates.unshift(providerSent);
+    if (!isKnownFolder(folder)) {
+      await client.logout();
+      return NextResponse.json({ error: "Unknown folder" }, { status: 400 });
     }
-
-    let opened = false;
-    for (const candidate of candidates) {
-      try {
-        await client.mailboxOpen(candidate);
-        opened = true;
-        break;
-      } catch {
-        // try next candidate
-      }
-    }
-    if (!opened) {
+    if (!(await openFolder(client, folder))) {
       await client.logout();
       return NextResponse.json({ messages: [] });
     }
 
-    // Fetch recent messages
-    const searchCriteria = folder === "starred" ? { flagged: true } : { all: true };
-    const searchResult = await client.search(searchCriteria);
-    const uids: number[] = Array.isArray(searchResult) ? searchResult.slice(-50).reverse() : [];
+    // Recent messages, addressed by UID so later moves cannot shift onto another mail.
+    // Only the text of each mail is read here; files are fetched when someone opens or downloads them.
+    const searchResult = await client.search(folder === "starred" ? { flagged: true } : { all: true }, { uid: true });
+    const uids: number[] = Array.isArray(searchResult) ? searchResult.slice(-50) : [];
+    const headers = uids.length
+      ? await client.fetchAll(uids.join(","), { envelope: true, flags: true, bodyStructure: true }, { uid: true })
+      : [];
 
     const messages: EmailMessage[] = [];
 
-    for (const uid of uids) {
+    for (const message of headers.reverse()) {
+      const uid = message.uid;
       try {
-        const message = await client.fetchOne(uid, {
-          source: true,
-          envelope: true,
-          flags: true
-        });
-
-        if (message && typeof message === "object") {
-          const raw = message.source ? message.source.toString() : "";
-          const bodyIndex = raw.indexOf("\r\n\r\n") !== -1 ? raw.indexOf("\r\n\r\n") + 4 : raw.indexOf("\n\n") !== -1 ? raw.indexOf("\n\n") + 2 : -1;
-          const body = bodyIndex !== -1 ? raw.slice(bodyIndex) : "";
-
-          const subject = message.envelope?.subject || "(no subject)";
-          const from = message.envelope?.from?.[0]?.address || "unknown";
-          const fromName = message.envelope?.from?.[0]?.name || from.split("@")[0] || "Unknown";
-          const to = message.envelope?.to?.[0]?.address || account.emailAddress;
-          const dateRaw = message.envelope?.date;
-          const date = dateRaw instanceof Date ? dateRaw.toISOString() : typeof dateRaw === "string" ? dateRaw : new Date().toISOString();
-
-          const hasAttachment = raw.toLowerCase().includes("content-disposition: attachment") || raw.toLowerCase().includes("filename=");
-          const isRead = message.flags ? !message.flags.has("\\Unseen") : true;
-          const isStarred = message.flags ? message.flags.has("\\Flagged") : false;
-
-          messages.push({
-            id: `${account.id}-${uid}`,
-            uid,
-            from,
-            fromName,
-            to,
-            subject,
-            date,
-            preview: body.slice(0, 140).replace(/\s+/g, " ").trim() || subject,
-            body,
-            isRead,
-            isStarred,
-            hasAttachment,
-            folder
-          });
+        const { textPart, htmlPart, attachments } = mailParts(message.bodyStructure);
+        let body = "";
+        const part = textPart ?? htmlPart;
+        if (part) {
+          const { content } = await client.download(String(uid), part, { uid: true, maxBytes: 100_000 });
+          if (content) {
+            const chunks: Buffer[] = [];
+            for await (const chunk of content) chunks.push(chunk as Buffer);
+            body = Buffer.concat(chunks).toString("utf8");
+            if (!textPart) body = htmlToText(body);
+          }
         }
+
+        const subject = message.envelope?.subject || "(no subject)";
+        const from = message.envelope?.from?.[0]?.address || "unknown";
+        const fromName = message.envelope?.from?.[0]?.name || from.split("@")[0] || "Unknown";
+        const to = message.envelope?.to?.[0]?.address || account.emailAddress;
+        const dateRaw = message.envelope?.date;
+        const date = dateRaw instanceof Date ? dateRaw.toISOString() : typeof dateRaw === "string" ? dateRaw : new Date().toISOString();
+
+        messages.push({
+          id: `${account.id}-${uid}`,
+          uid,
+          from,
+          fromName,
+          to,
+          subject,
+          date,
+          preview: body.slice(0, 140).replace(/\s+/g, " ").trim() || subject,
+          body,
+          isRead: message.flags ? message.flags.has("\\Seen") : true,
+          isStarred: message.flags ? message.flags.has("\\Flagged") : false,
+          hasAttachment: attachments.length > 0,
+          attachments,
+          folder
+        });
       } catch (msgErr) {
         console.warn(`Failed to fetch message UID ${uid}:`, msgErr);
       }

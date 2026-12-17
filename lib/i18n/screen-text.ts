@@ -80,6 +80,12 @@ function screenWords() {
   return table;
 }
 
+/** A further approved list, registered when it has been loaded (it is large, so English viewers never download it). */
+export function registerScreenWords(words: Record<string, readonly string[]>) {
+  const map = screenWords();
+  for (const [english, rest] of Object.entries(words)) if (!map.has(key(english))) map.set(key(english), [...rest]);
+}
+
 /**
  * A fixed English label as the viewer should read it. Leading icons/numbers, a trailing ":" or "(" and the surrounding
  * spaces are kept. Text without an approved translation is returned exactly as it was.
@@ -89,6 +95,10 @@ export function translateScreenText(lang: string, text: string): string {
   if (index === undefined) return text;
   const dateLocalized = localizeDateLiteral(lang, text);
   if (dateLocalized !== text) return dateLocalized;
+  // the whole text as approved (it may start with a number or an icon, or be a full sentence)
+  const trimmed = text.trim();
+  const exact = trimmed ? screenWords().get(key(trimmed))?.[index] : undefined;
+  if (exact) return text.replace(trimmed, () => exact);
   const parts = text.match(/^([^A-Za-z]*)([A-Za-z][\s\S]*?)(\s*[:(]*\s*)$/);
   if (!parts) return text;
   const [, before, label, after] = parts;

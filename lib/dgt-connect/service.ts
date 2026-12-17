@@ -1,5 +1,5 @@
 import type { ErpSession } from "@/lib/auth/session";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withPooledPg } from "@/lib/db/local-postgres";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { dgtCanReach, dgtReachableUserIds, directKeyFor } from "./access";
 import { getMessageTranslation } from "./translate";
@@ -30,7 +30,7 @@ function presenceFrom(status: string | null, last: string | null): "online" | "a
 
 /** Membership guard — every conversation read/write funnels through this. */
 export async function requireMembership(session: ErpSession, conversationId: string): Promise<void> {
-  const rows = await withLocalPg(async (sql) => {
+  const rows = await withPooledPg(async (sql) => {
     return (await sql`
       select 1 from public.dgt_conversation_participants
       where conversation_id = ${conversationId}::uuid
@@ -48,7 +48,7 @@ export async function openDirectConversation(session: ErpSession, targetUserId: 
     throw new DgtAccessError("You are not allowed to message this user");
   }
   const key = directKeyFor(session.userId, targetUserId);
-  const id = await withLocalPg(async (sql) => {
+  const id = await withPooledPg(async (sql) => {
     const existing = (await sql`select id from public.dgt_conversations where direct_key = ${key} limit 1`) as unknown as { id: string }[];
     if (existing[0]) return existing[0].id;
 
@@ -83,7 +83,7 @@ export async function createGroupConversation(
   }
   if (members.length === 0) throw new DgtAccessError("Select at least one participant");
 
-  const id = await withLocalPg(async (sql) => {
+  const id = await withPooledPg(async (sql) => {
     const created = (await sql`
       insert into public.dgt_conversations (kind, title, created_by)
       values ('group', ${title.trim().slice(0, 120)}, ${session.userId}::uuid)
@@ -108,7 +108,7 @@ export async function createGroupConversation(
 }
 
 export async function listConversations(session: ErpSession): Promise<DgtConversation[]> {
-  const rows = await withLocalPg(async (sql) => {
+  const rows = await withPooledPg(async (sql) => {
     const convs = (await sql`
       select c.id, c.kind, c.title, c.last_message_at, c.last_message_preview,
              cp.last_read_at
@@ -180,7 +180,7 @@ export async function listMessages(
   await requireMembership(session, conversationId);
   const limit = Math.min(Math.max(opts.limit ?? 40, 1), 100);
 
-  const rows = await withLocalPg(async (sql) => {
+  const rows = await withPooledPg(async (sql) => {
     const msgs = (await sql`
       select m.id, m.conversation_id, m.sender_id, m.kind, m.body, m.body_lang,
              m.attachment, m.shared_record, m.reply_to_id, m.created_at, m.edited_at, m.deleted_at,
@@ -245,7 +245,7 @@ export async function sendMessage(
   if (kind === "text" && !body.trim()) throw new DgtAccessError("Empty message");
   const bodyLang = input.bodyLang ?? (session.preferredLanguage as SupportedLanguage) ?? "en";
 
-  const messageId = await withLocalPg(async (sql) => {
+  const messageId = await withPooledPg(async (sql) => {
     const inserted = (await sql`
       insert into public.dgt_messages (conversation_id, sender_id, kind, body, body_lang, attachment, shared_record, reply_to_id)
       values (
@@ -291,7 +291,7 @@ export async function sendMessage(
 
 export async function markRead(session: ErpSession, conversationId: string): Promise<void> {
   await requireMembership(session, conversationId);
-  await withLocalPg(async (sql) => {
+  await withPooledPg(async (sql) => {
     await sql`
       update public.dgt_conversation_participants
       set last_read_at = now()
@@ -311,7 +311,7 @@ export async function markRead(session: ErpSession, conversationId: string): Pro
 
 export async function setTyping(session: ErpSession, conversationId: string | null): Promise<void> {
   if (conversationId) await requireMembership(session, conversationId);
-  await withLocalPg(async (sql) => {
+  await withPooledPg(async (sql) => {
     await sql`
       insert into public.dgt_presence (user_id, status, last_seen_at, typing_in_conversation, typing_since)
       values (${session.userId}::uuid, 'online', now(), ${conversationId}, ${conversationId ? sql`now()` : null})
@@ -324,7 +324,7 @@ export async function setTyping(session: ErpSession, conversationId: string | nu
 }
 
 export async function heartbeat(session: ErpSession, status: "online" | "away" = "online"): Promise<void> {
-  await withLocalPg(async (sql) => {
+  await withPooledPg(async (sql) => {
     await sql`
       insert into public.dgt_presence (user_id, status, last_seen_at)
       values (${session.userId}::uuid, ${status}, now())
@@ -334,7 +334,7 @@ export async function heartbeat(session: ErpSession, status: "online" | "away" =
 }
 
 export async function unreadSummary(session: ErpSession): Promise<{ total: number; byConversation: Record<string, number>; typing: Record<string, string[]> }> {
-  const res = await withLocalPg(async (sql) => {
+  const res = await withPooledPg(async (sql) => {
     const rows = (await sql`
       select m.conversation_id, count(*)::int as n
       from public.dgt_messages m
@@ -373,7 +373,7 @@ export async function unreadSummary(session: ErpSession): Promise<{ total: numbe
 export async function searchMessages(session: ErpSession, q: string): Promise<Array<{ conversationId: string; messageId: string; body: string; senderName: string; createdAt: string; displayName: string }>> {
   const term = q.trim();
   if (term.length < 2) return [];
-  const rows = await withLocalPg(async (sql) => {
+  const rows = await withPooledPg(async (sql) => {
     return (await sql`
       select m.id as message_id, m.conversation_id, m.body, m.created_at,
              sp.full_name as sender_name, c.kind, c.title,

@@ -2,6 +2,8 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ppe.opening_type"
+  | "ppe.opening_details"
   | "war.wh_brand_size"
   | "lent.f_remarks"
   | "lent.menu_driver_slip"
@@ -24,8 +26,6 @@ export type UiKey =
   | "pbk.transit_port"
   | "pbk.transit_date"
   | "brl.auto_text"
-  | "ppe.opening_type"
-  | "ppe.opening_details"
   | "pbk.param_value_required"
   | "pbk.param_existing"
   | "pbk.param_none_yet"
@@ -1145,6 +1145,9 @@ export type UiKey =
   | "ls.step_goods"
   | "ls.step_n_of_3"
   | "ls.step_n_of_4"
+  | "ls.local_sales"
+  | "ls.steps_hint"
+  | "ls.select_account"
   | "ls.step_reports"
   | "ls.step_bill_a4"
   | "ls.tax_pct"
@@ -2643,6 +2646,8 @@ export type UiKey =
   | "mgmt.err_create_country"
   | "mgmt.err_add_country"
   | "mgmt.country_added"
+  | "aiassist.pages_found"
+  | "aiassist.ex_where"
   | "aiassist.ex_profit"
   | "aiassist.ex_balance"
   | "aiassist.ex_cash"
@@ -4438,7 +4443,7 @@ export type UiKey =
   | "wa.f_phone_id"
   | "wa.f_waba_id"
   | "wa.f_token"
-  | "wa.access_denied"
+  | "wa.admins_only"
   | "wa.return_inbox"
   | "wa.back_inbox"
   | "wa.setup_title"
@@ -9395,6 +9400,7 @@ export type UiKey =
   | "dgtc.title"
   | "dgtc.subtitle"
   | "dgtc.open"
+  | "dgtc.new_message"
   | "dgtc.close"
   | "dgtc.search_placeholder"
   | "dgtc.new_chat"
@@ -11546,6 +11552,36 @@ export type UiKey =
   | "mail_activity.col_subject"
   | "mail_activity.empty"
   | "email_system.confirm_delete"
+  | "email_system.doc_message"
+  | "email_system.new_message"
+  | "email_system.from_label"
+  | "email_system.to_label"
+  | "email_system.mail_app"
+  | "email_system.doc_sent"
+  | "email_system.external_attach_note"
+  | "email_system.total_received"
+  | "email_system.total_sent"
+  | "email_system.received"
+  | "email_system.unread"
+  | "email_system.box_no_password"
+  | "email_system.box_no_connect"
+  | "email_system.attachments"
+  | "email_system.preview"
+  | "email_system.download"
+  | "email_system.attach_limit"
+  | "email_system.remove"
+  | "email_system.role_super_title"
+  | "email_system.role_super_note"
+  | "email_system.role_country_title"
+  | "email_system.role_country_note"
+  | "email_system.role_branch_title"
+  | "email_system.role_branch_note"
+  | "email_system.role_user_title"
+  | "email_system.role_user_note"
+  | "email_system.system_users"
+  | "email_system.search_users"
+  | "email_system.write_to_selected"
+  | "email_system.no_users"
   | "com.shipment_type_fcl"
   | "com.shipment_type_lcl"
   | "com.shipment_type_loose"
@@ -16527,6 +16563,8 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ppe.opening_type": "Purchase Booking",
+  "ppe.opening_details": "Purchase invoice — total payable",
   "war.wh_brand_size": "BRAND / SIZE",
   "lent.f_remarks": "Remarks",
   "lent.menu_driver_slip": "Print driver slip",
@@ -16549,8 +16587,6 @@ const en: Dict = {
   "pbk.transit_port": "Transit Port / Border",
   "pbk.transit_date": "Transit Date",
   "brl.auto_text": "Auto text from this bill",
-  "ppe.opening_type": "Purchase Booking",
-  "ppe.opening_details": "Purchase invoice — total payable",
   "pbk.param_value_required": "Enter a value.",
   "pbk.param_existing": "Already in Goods Management",
   "pbk.param_none_yet": "None yet.",
@@ -23368,6 +23404,9 @@ const en: Dict = {
   "ls.step_goods": "Goods",
   "ls.step_n_of_3": "Step {n} of 3",
   "ls.step_n_of_4": "Step {n} of 4",
+  "ls.local_sales": "Local Sales",
+  "ls.steps_hint": "1 Choose accounts · 2 Add goods · 3 Check reports · 4 Print bill",
+  "ls.select_account": "Select account…",
   "ls.step_reports": "Reports",
   "ls.step_bill_a4": "Bill (A4)",
   "ls.tax_pct": "Tax %",
@@ -30383,6 +30422,7 @@ const en: Dict = {
   "dgtc.title": "DGT Connect",
   "dgtc.subtitle": "Internal ERP chat",
   "dgtc.open": "Open chat",
+  "dgtc.new_message": "New message",
   "dgtc.close": "Close",
   "dgtc.search_placeholder": "Search people and messages",
   "dgtc.new_chat": "New chat",
@@ -32511,6 +32551,8 @@ const en: Dict = {
 
 
 
+  "aiassist.ex_where": "Where is the cash entry form?",
+  "aiassist.pages_found": "Open one of these pages. On the page press New (or +), fill the fields and save.",
   "aiassist.ex_profit": "What is our net profit this year?",
 
 
@@ -32527,7 +32569,7 @@ const en: Dict = {
   "aiassist.open": "Ask the AI Business Assistant",
 
 
-  "aiassist.placeholder": "Ask about profit, balance sheet, cash, purchases, sales, outstanding…",
+  "aiassist.placeholder": "Ask where a form is, or about profit, cash, sales…",
 
 
   "aiassist.send": "Ask",
@@ -34960,7 +35002,7 @@ const en: Dict = {
   "rsms.banner_live_webhook": "Live Webhook",
 
 
-  "rsms.banner_connect_hint": "Click Connect Official WhatsApp, then enter your branch phone number to receive a 6-digit verification code.",
+  "rsms.banner_connect_hint": "Click Connect Official WhatsApp, choose your branch and enter the number's details from Meta.",
 
 
   "rsms.connect_btn": "Connect Official WhatsApp",
@@ -36275,7 +36317,7 @@ const en: Dict = {
   "wa.f_token": "Permanent System User Access Token",
 
 
-  "wa.access_denied": "Access Denied — WhatsApp Business Account Configuration is strictly restricted to Super Admin.",
+  "wa.admins_only": "Only an administrator can connect a WhatsApp number.",
 
 
   "wa.return_inbox": "Return to Inbox",
@@ -40532,6 +40574,36 @@ const en: Dict = {
   "mail_activity.col_subject": "Subject",
   "mail_activity.empty": "No mail activity yet.",
   "email_system.confirm_delete": "Move this email to Trash?",
+  "email_system.doc_message": "Please find the attached document.",
+  "email_system.new_message": "New message",
+  "email_system.from_label": "From",
+  "email_system.to_label": "To",
+  "email_system.mail_app": "Mail app",
+  "email_system.doc_sent": "Email sent",
+  "email_system.external_attach_note": "Gmail, Outlook and the mail app do not receive the file automatically: attach the downloaded PDF there.",
+  "email_system.total_received": "Total received",
+  "email_system.total_sent": "Total sent",
+  "email_system.received": "Received",
+  "email_system.unread": "Unread",
+  "email_system.box_no_password": "Password not saved yet",
+  "email_system.box_no_connect": "Could not connect",
+  "email_system.attachments": "Attachments",
+  "email_system.preview": "Preview",
+  "email_system.download": "Download",
+  "email_system.attach_limit": "Up to 3 files, 7 MB in total.",
+  "email_system.remove": "Remove",
+  "email_system.role_super_title": "Super Admin Mail Centre",
+  "email_system.role_super_note": "Every country and branch mailbox in one place.",
+  "email_system.role_country_title": "Country Admin Mail",
+  "email_system.role_country_note": "Mailboxes and users of your country.",
+  "email_system.role_branch_title": "Branch Admin Mail",
+  "email_system.role_branch_note": "Your branch mailbox and branch team.",
+  "email_system.role_user_title": "My Mail",
+  "email_system.role_user_note": "Send and receive mail for your branch.",
+  "email_system.system_users": "System users",
+  "email_system.search_users": "Search users by name or email",
+  "email_system.write_to_selected": "Email selected",
+  "email_system.no_users": "No users found",
   "com.shipment_type_fcl": "FCL — Full Container Load",
   "com.shipment_type_lcl": "LCL — Less than Container Load",
   "com.shipment_type_loose": "Loose Cargo / General Freight",
@@ -47429,6 +47501,8 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ppe.opening_type": "پرچیز بکنگ",
+  "ppe.opening_details": "خریداری انوائس — کل قابلِ ادائیگی",
   "war.wh_brand_size": "برانڈ / سائز",
   "lent.f_remarks": "ریمارکس",
   "lent.menu_driver_slip": "ڈرائیور سلپ پرنٹ کریں",
@@ -47451,8 +47525,6 @@ const ur: Dict = {
   "pbk.transit_port": "ٹرانزٹ پورٹ / بارڈر",
   "pbk.transit_date": "ٹرانزٹ کی تاریخ",
   "brl.auto_text": "اس بل کی خودکار تحریر",
-  "ppe.opening_type": "پرچیز بکنگ",
-  "ppe.opening_details": "خریداری انوائس — کل قابلِ ادائیگی",
   "pbk.param_value_required": "قدر درج کریں۔",
   "pbk.param_existing": "گڈز مینجمنٹ میں پہلے سے موجود",
   "pbk.param_none_yet": "ابھی کوئی نہیں۔",
@@ -61130,6 +61202,7 @@ const ur: Dict = {
   "dgtc.title": "ڈی جی ٹی کنیکٹ",
   "dgtc.subtitle": "اندرونی ای آر پی چیٹ",
   "dgtc.open": "چیٹ کھولیں",
+  "dgtc.new_message": "نیا پیغام",
   "dgtc.close": "بند کریں",
   "dgtc.search_placeholder": "لوگ اور پیغامات تلاش کریں",
   "dgtc.new_chat": "نئی چیٹ",
@@ -63236,6 +63309,8 @@ const ur: Dict = {
 
 
 
+  "aiassist.ex_where": "کیش انٹری کا فارم کہاں ہے؟",
+  "aiassist.pages_found": "ان میں سے صفحہ کھولیں۔ وہاں نیا (یا +) دبائیں، خانے بھریں اور محفوظ کریں۔",
   "aiassist.ex_profit": "اس سال ہمارا خالص منافع کیا ہے؟",
 
 
@@ -63252,7 +63327,7 @@ const ur: Dict = {
   "aiassist.open": "اے آئی بزنس اسسٹنٹ سے پوچھیں",
 
 
-  "aiassist.placeholder": "منافع، بیلنس شیٹ، کیش، خریداری، فروخت، بقایا کے بارے میں پوچھیں…",
+  "aiassist.placeholder": "پوچھیں کہ فارم کہاں ہے، یا منافع، کیش، فروخت کے بارے میں…",
 
 
   "aiassist.send": "پوچھیں",
@@ -65386,7 +65461,7 @@ const ur: Dict = {
   "rsms.banner_live_webhook": "لائیو ویب ہک",
 
 
-  "rsms.banner_connect_hint": "Connect Official WhatsApp پر کلک کریں، پھر 6 ہندسوں کا تصدیقی کوڈ حاصل کرنے کے لیے اپنی برانچ کا فون نمبر درج کریں۔",
+  "rsms.banner_connect_hint": "Connect Official WhatsApp پر کلک کریں، اپنی برانچ چنیں اور Meta سے ملی ہوئی نمبر کی تفصیل درج کریں۔",
 
 
   "rsms.connect_btn": "آفیشل واٹس ایپ منسلک کریں",
@@ -66701,7 +66776,7 @@ const ur: Dict = {
   "wa.f_token": "مستقل سسٹم یوزر ایکسیس ٹوکن",
 
 
-  "wa.access_denied": "رسائی مسترد — واٹس ایپ بزنس اکاؤنٹ کنفیگریشن سختی سے صرف سپر ایڈمن تک محدود ہے۔",
+  "wa.admins_only": "صرف ایڈمن ہی واٹس ایپ نمبر جوڑ سکتا ہے۔",
 
 
   "wa.return_inbox": "اِن باکس پر واپس جائیں",
@@ -71176,6 +71251,36 @@ const ur: Dict = {
   "mail_activity.col_subject": "موضوع",
   "mail_activity.empty": "ابھی کوئی ای میل ریکارڈ نہیں۔",
   "email_system.confirm_delete": "کیا یہ ای میل ٹریش میں ڈالیں؟",
+  "email_system.doc_message": "منسلک دستاویز ملاحظہ فرمائیں۔",
+  "email_system.new_message": "نیا پیغام",
+  "email_system.from_label": "بھیجنے والا",
+  "email_system.to_label": "وصول کنندہ",
+  "email_system.mail_app": "میل ایپ",
+  "email_system.doc_sent": "ای میل بھیج دی گئی",
+  "email_system.external_attach_note": "Gmail، Outlook اور میل ایپ میں فائل خود نہیں لگتی: ڈاؤن لوڈ شدہ PDF وہاں منسلک کریں۔",
+  "email_system.total_received": "کل موصول",
+  "email_system.total_sent": "کل ارسال",
+  "email_system.received": "موصول",
+  "email_system.unread": "ان پڑھی",
+  "email_system.box_no_password": "پاس ورڈ ابھی محفوظ نہیں",
+  "email_system.box_no_connect": "رابطہ نہ ہو سکا",
+  "email_system.attachments": "منسلک فائلیں",
+  "email_system.preview": "پیش منظر",
+  "email_system.download": "ڈاؤن لوڈ",
+  "email_system.attach_limit": "زیادہ سے زیادہ 3 فائلیں، کل 7 MB۔",
+  "email_system.remove": "ہٹائیں",
+  "email_system.role_super_title": "سپر ایڈمن میل سینٹر",
+  "email_system.role_super_note": "تمام ممالک اور برانچوں کے میل باکس ایک جگہ۔",
+  "email_system.role_country_title": "کنٹری ایڈمن میل",
+  "email_system.role_country_note": "آپ کے ملک کے میل باکس اور صارفین۔",
+  "email_system.role_branch_title": "برانچ ایڈمن میل",
+  "email_system.role_branch_note": "آپ کی برانچ کا میل باکس اور ٹیم۔",
+  "email_system.role_user_title": "میری میل",
+  "email_system.role_user_note": "اپنی برانچ کی ای میل بھیجیں اور وصول کریں۔",
+  "email_system.system_users": "سسٹم صارفین",
+  "email_system.search_users": "نام یا ای میل سے صارف تلاش کریں",
+  "email_system.write_to_selected": "منتخب کو ای میل کریں",
+  "email_system.no_users": "کوئی صارف نہیں ملا",
   "com.shipment_type_fcl": "FCL — مکمل کنٹینر لوڈ",
   "com.shipment_type_lcl": "LCL — جزوی کنٹینر لوڈ",
   "com.shipment_type_loose": "کھلا سامان / عام مال برداری",
@@ -77265,6 +77370,9 @@ const ur: Dict = {
   "ls.step_goods": "مال",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
   "ls.step_n_of_4": "مرحلہ {n} از 4",
+  "ls.local_sales": "لوکل سیلز",
+  "ls.steps_hint": "1 اکاؤنٹ منتخب کریں · 2 مال شامل کریں · 3 رپورٹ دیکھیں · 4 بل پرنٹ کریں",
+  "ls.select_account": "اکاؤنٹ منتخب کریں…",
   "ls.step_reports": "ریپورتس",
   "ls.step_bill_a4": "بل (A4)",
   "ls.tax_pct": "ٹیکس %",
@@ -78298,6 +78406,8 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ppe.opening_type": "حجز شراء",
+  "ppe.opening_details": "فاتورة الشراء — إجمالي المستحق",
   "war.wh_brand_size": "العلامة / المقاس",
   "lent.f_remarks": "ملاحظات",
   "lent.menu_driver_slip": "طباعة إيصال السائق",
@@ -78320,8 +78430,6 @@ const ar: Dict = {
   "pbk.transit_port": "ميناء / حدود العبور",
   "pbk.transit_date": "تاريخ العبور",
   "brl.auto_text": "نص تلقائي من هذه الفاتورة",
-  "ppe.opening_type": "حجز شراء",
-  "ppe.opening_details": "فاتورة الشراء — إجمالي المستحق",
   "pbk.param_value_required": "أدخل قيمة.",
   "pbk.param_existing": "موجود مسبقاً في إدارة البضائع",
   "pbk.param_none_yet": "لا يوجد بعد.",
@@ -91949,6 +92057,7 @@ const ar: Dict = {
   "dgtc.title": "DGT كونكت",
   "dgtc.subtitle": "دردشة ERP الداخلية",
   "dgtc.open": "فتح المحادثة",
+  "dgtc.new_message": "رسالة جديدة",
   "dgtc.close": "إغلاق",
   "dgtc.search_placeholder": "ابحث عن الأشخاص والرسائل",
   "dgtc.new_chat": "محادثة جديدة",
@@ -94055,6 +94164,8 @@ const ar: Dict = {
 
 
 
+  "aiassist.ex_where": "أين نموذج قيد النقدية؟",
+  "aiassist.pages_found": "افتح إحدى هذه الصفحات. اضغط على جديد (أو +)، ثم املأ الحقول واحفظ.",
   "aiassist.ex_profit": "ما هو صافي ربحنا هذا العام؟",
 
 
@@ -94071,7 +94182,7 @@ const ar: Dict = {
   "aiassist.open": "اسأل المساعد التجاري بالذكاء الاصطناعي",
 
 
-  "aiassist.placeholder": "اسأل عن الربح والميزانية والنقد والمشتريات والمبيعات والمستحقات…",
+  "aiassist.placeholder": "اسأل عن مكان النموذج أو عن الربح والنقد والمبيعات…",
 
 
   "aiassist.send": "اسأل",
@@ -96205,7 +96316,7 @@ const ar: Dict = {
   "rsms.banner_live_webhook": "خطاف ويب مباشر",
 
 
-  "rsms.banner_connect_hint": "انقر على ربط WhatsApp الرسمي، ثم أدخل رقم هاتف فرعك لتلقّي رمز تحقق من 6 أرقام.",
+  "rsms.banner_connect_hint": "انقر على ربط WhatsApp الرسمي، ثم اختر فرعك وأدخل بيانات الرقم من Meta.",
 
 
   "rsms.connect_btn": "ربط WhatsApp الرسمي",
@@ -97520,7 +97631,7 @@ const ar: Dict = {
   "wa.f_token": "رمز وصول مستخدم النظام الدائم",
 
 
-  "wa.access_denied": "تم رفض الوصول — إعداد حساب واتساب للأعمال مقيّد بشدة على المشرف العام فقط.",
+  "wa.admins_only": "يمكن للمسؤول فقط ربط رقم واتساب.",
 
 
   "wa.return_inbox": "العودة إلى صندوق الوارد",
@@ -102046,6 +102157,36 @@ const ar: Dict = {
   "mail_activity.col_subject": "الموضوع",
   "mail_activity.empty": "لا يوجد نشاط بريد بعد.",
   "email_system.confirm_delete": "نقل هذه الرسالة إلى سلة المهملات؟",
+  "email_system.doc_message": "يرجى الاطلاع على المستند المرفق.",
+  "email_system.new_message": "رسالة جديدة",
+  "email_system.from_label": "من",
+  "email_system.to_label": "إلى",
+  "email_system.mail_app": "تطبيق البريد",
+  "email_system.doc_sent": "تم إرسال الرسالة",
+  "email_system.external_attach_note": "لا يصل الملف تلقائيًا إلى Gmail وOutlook وتطبيق البريد: أرفق ملف PDF الذي تم تنزيله.",
+  "email_system.total_received": "إجمالي الوارد",
+  "email_system.total_sent": "إجمالي المرسل",
+  "email_system.received": "الوارد",
+  "email_system.unread": "غير مقروءة",
+  "email_system.box_no_password": "لم تُحفظ كلمة المرور بعد",
+  "email_system.box_no_connect": "تعذر الاتصال",
+  "email_system.attachments": "المرفقات",
+  "email_system.preview": "معاينة",
+  "email_system.download": "تنزيل",
+  "email_system.attach_limit": "3 ملفات كحد أقصى، بإجمالي 7 ميغابايت.",
+  "email_system.remove": "إزالة",
+  "email_system.role_super_title": "مركز بريد المدير العام",
+  "email_system.role_super_note": "صناديق بريد كل الدول والفروع في مكان واحد.",
+  "email_system.role_country_title": "بريد مدير الدولة",
+  "email_system.role_country_note": "صناديق البريد ومستخدمو دولتك.",
+  "email_system.role_branch_title": "بريد مدير الفرع",
+  "email_system.role_branch_note": "صندوق بريد فرعك وفريقه.",
+  "email_system.role_user_title": "بريدي",
+  "email_system.role_user_note": "أرسل واستقبل بريد فرعك.",
+  "email_system.system_users": "مستخدمو النظام",
+  "email_system.search_users": "ابحث عن مستخدم بالاسم أو البريد",
+  "email_system.write_to_selected": "مراسلة المحددين",
+  "email_system.no_users": "لم يتم العثور على مستخدمين",
   "com.shipment_type_fcl": "FCL — حمولة حاوية كاملة",
   "com.shipment_type_lcl": "LCL — أقل من حمولة حاوية",
   "com.shipment_type_loose": "بضائع سائبة / شحن عام",
@@ -108135,6 +108276,9 @@ const ar: Dict = {
   "ls.step_goods": "البضائع",
   "ls.step_n_of_3": "ستیب {n} وف 3",
   "ls.step_n_of_4": "الخطوة {n} من 4",
+  "ls.local_sales": "المبيعات المحلية",
+  "ls.steps_hint": "1 اختر الحسابات · 2 أضف البضائع · 3 راجع التقارير · 4 اطبع الفاتورة",
+  "ls.select_account": "اختر الحساب…",
   "ls.step_reports": "ریبورتس",
   "ls.step_bill_a4": "الفاتورة (A4)",
   "ls.tax_pct": "الضريبة %",
@@ -109168,6 +109312,8 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ppe.opening_type": "رزرو خرید",
+  "ppe.opening_details": "فاکتور خرید — کل قابل پرداخت",
   "war.wh_brand_size": "برند / اندازه",
   "lent.f_remarks": "توضیحات",
   "lent.menu_driver_slip": "چاپ رسید راننده",
@@ -109190,8 +109336,6 @@ const fa: Dict = {
   "pbk.transit_port": "بندر / مرز ترانزیت",
   "pbk.transit_date": "تاریخ ترانزیت",
   "brl.auto_text": "متن خودکار از این صورت‌حساب",
-  "ppe.opening_type": "رزرو خرید",
-  "ppe.opening_details": "فاکتور خرید — کل قابل پرداخت",
   "pbk.param_value_required": "یک مقدار وارد کنید.",
   "pbk.param_existing": "از قبل در مدیریت کالا",
   "pbk.param_none_yet": "هنوز هیچ.",
@@ -122818,6 +122962,7 @@ const fa: Dict = {
   "dgtc.title": "DGT کانکت",
   "dgtc.subtitle": "چت داخلی ERP",
   "dgtc.open": "باز کردن گفتگو",
+  "dgtc.new_message": "پیام جدید",
   "dgtc.close": "بستن",
   "dgtc.search_placeholder": "جستجوی افراد و پیام‌ها",
   "dgtc.new_chat": "گفتگوی جدید",
@@ -124924,6 +125069,8 @@ const fa: Dict = {
 
 
 
+  "aiassist.ex_where": "فرم ثبت نقدی کجاست؟",
+  "aiassist.pages_found": "یکی از این صفحه‌ها را باز کنید. دکمهٔ جدید (یا +) را بزنید، خانه‌ها را پر کنید و ذخیره کنید.",
   "aiassist.ex_profit": "سود خالص ما امسال چقدر است؟",
 
 
@@ -124940,7 +125087,7 @@ const fa: Dict = {
   "aiassist.open": "از دستیار تجاری هوش مصنوعی بپرسید",
 
 
-  "aiassist.placeholder": "درباره سود، ترازنامه، نقد، خرید، فروش، معوقه بپرسید…",
+  "aiassist.placeholder": "بپرسید فرم کجاست، یا دربارهٔ سود، نقد، فروش…",
 
 
   "aiassist.send": "بپرس",
@@ -127074,7 +127221,7 @@ const fa: Dict = {
   "rsms.banner_live_webhook": "وب‌هوک زنده",
 
 
-  "rsms.banner_connect_hint": "روی اتصال WhatsApp رسمی کلیک کنید، سپس شماره تلفن شعبه خود را برای دریافت کد تأیید ۶ رقمی وارد کنید.",
+  "rsms.banner_connect_hint": "روی اتصال WhatsApp رسمی کلیک کنید، شعبهٔ خود را انتخاب کنید و مشخصات شماره از Meta را وارد کنید.",
 
 
   "rsms.connect_btn": "اتصال WhatsApp رسمی",
@@ -128389,7 +128536,7 @@ const fa: Dict = {
   "wa.f_token": "توکن دسترسی دائمی کاربر سیستم",
 
 
-  "wa.access_denied": "دسترسی رد شد — پیکربندی حساب تجاری واتساپ به‌شدت فقط به سوپر ادمین محدود است.",
+  "wa.admins_only": "فقط مدیر می‌تواند شمارهٔ واتساپ را وصل کند.",
 
 
   "wa.return_inbox": "بازگشت به صندوق ورودی",
@@ -132915,6 +133062,36 @@ const fa: Dict = {
   "mail_activity.col_subject": "موضوع",
   "mail_activity.empty": "هنوز فعالیتی ثبت نشده است.",
   "email_system.confirm_delete": "این ایمیل به سطل زباله منتقل شود؟",
+  "email_system.doc_message": "سند پیوست را ملاحظه کنید.",
+  "email_system.new_message": "پیام جدید",
+  "email_system.from_label": "از",
+  "email_system.to_label": "به",
+  "email_system.mail_app": "برنامه ایمیل",
+  "email_system.doc_sent": "ایمیل ارسال شد",
+  "email_system.external_attach_note": "فایل به‌طور خودکار به Gmail، Outlook و برنامه ایمیل نمی‌رود: PDF دانلودشده را آنجا پیوست کنید.",
+  "email_system.total_received": "کل دریافتی",
+  "email_system.total_sent": "کل ارسالی",
+  "email_system.received": "دریافتی",
+  "email_system.unread": "خوانده‌نشده",
+  "email_system.box_no_password": "رمز عبور هنوز ذخیره نشده",
+  "email_system.box_no_connect": "اتصال برقرار نشد",
+  "email_system.attachments": "پیوست‌ها",
+  "email_system.preview": "پیش‌نمایش",
+  "email_system.download": "دانلود",
+  "email_system.attach_limit": "حداکثر ۳ فایل، مجموعاً ۷ مگابایت.",
+  "email_system.remove": "حذف",
+  "email_system.role_super_title": "مرکز ایمیل مدیر کل",
+  "email_system.role_super_note": "صندوق‌های ایمیل همه کشورها و شعبه‌ها در یک جا.",
+  "email_system.role_country_title": "ایمیل مدیر کشور",
+  "email_system.role_country_note": "صندوق‌ها و کاربران کشور شما.",
+  "email_system.role_branch_title": "ایمیل مدیر شعبه",
+  "email_system.role_branch_note": "صندوق ایمیل و تیم شعبه شما.",
+  "email_system.role_user_title": "ایمیل من",
+  "email_system.role_user_note": "ایمیل شعبه خود را بفرستید و دریافت کنید.",
+  "email_system.system_users": "کاربران سیستم",
+  "email_system.search_users": "جستجوی کاربر با نام یا ایمیل",
+  "email_system.write_to_selected": "ایمیل به انتخاب‌شده‌ها",
+  "email_system.no_users": "کاربری پیدا نشد",
   "com.shipment_type_fcl": "FCL — بار کانتینر کامل",
   "com.shipment_type_lcl": "LCL — کمتر از بار کانتینر",
   "com.shipment_type_loose": "بار فله / باربری عمومی",
@@ -139004,6 +139181,9 @@ const fa: Dict = {
   "ls.step_goods": "کالا",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
   "ls.step_n_of_4": "مرحله {n} از 4",
+  "ls.local_sales": "فروش محلی",
+  "ls.steps_hint": "1 حساب‌ها را انتخاب کنید · 2 کالا اضافه کنید · 3 گزارش‌ها را بررسی کنید · 4 صورتحساب را چاپ کنید",
+  "ls.select_account": "انتخاب حساب…",
   "ls.step_reports": "ریپورتس",
   "ls.step_bill_a4": "صورت‌حساب (A4)",
   "ls.tax_pct": "مالیات %",
@@ -140037,6 +140217,8 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ppe.opening_type": "د پیرود بکنګ",
+  "ppe.opening_details": "د پیرود بل — ټول د ورکړې وړ",
   "war.wh_brand_size": "برانډ / اندازه",
   "lent.f_remarks": "تبصرې",
   "lent.menu_driver_slip": "د چلوونکي رسید چاپ کړئ",
@@ -140059,8 +140241,6 @@ const ps: Dict = {
   "pbk.transit_port": "د ټرانزیټ بندر / پوله",
   "pbk.transit_date": "د ټرانزیټ نېټه",
   "brl.auto_text": "د دې بل اتومات متن",
-  "ppe.opening_type": "د پیرود بکنګ",
-  "ppe.opening_details": "د پیرود بل — ټول د ورکړې وړ",
   "pbk.param_value_required": "یو ارزښت ولیکئ.",
   "pbk.param_existing": "مخکې په توکو مدیریت کې شته",
   "pbk.param_none_yet": "تر اوسه هیڅ نشته.",
@@ -153685,6 +153865,7 @@ const ps: Dict = {
   "dgtc.title": "DGT کنیکټ",
   "dgtc.subtitle": "دننی ERP چیټ",
   "dgtc.open": "چیټ خلاص کړئ",
+  "dgtc.new_message": "نوی پیغام",
   "dgtc.close": "بند کړئ",
   "dgtc.search_placeholder": "خلک او پیغامونه ولټوئ",
   "dgtc.new_chat": "نوی چیټ",
@@ -155789,6 +155970,8 @@ const ps: Dict = {
 
 
 
+  "aiassist.ex_where": "د نغدو انټري فورمه چیرته ده؟",
+  "aiassist.pages_found": "له دې پاڼو یوه پرانیزئ. هلته نوی (یا +) کېکاږئ، خانې ډکې کړئ او خوندي یې کړئ.",
   "aiassist.ex_profit": "زموږ خالص ګټه پدې کال کومه ده؟",
 
 
@@ -155805,7 +155988,7 @@ const ps: Dict = {
   "aiassist.open": "د بزنس AI مرستیال نه پوښتنه وکړئ",
 
 
-  "aiassist.placeholder": "د ګټې، بیلانس، نغدو، پیرودنې، پلور، پاتې کالاو په اړه وپوښتئ…",
+  "aiassist.placeholder": "وپوښتئ چې فورمه چیرته ده، یا د ګټې، نغدو، پلور په اړه…",
 
 
   "aiassist.send": "وپوښتئ",
@@ -157939,7 +158122,7 @@ const ps: Dict = {
   "rsms.banner_live_webhook": "ژوندی ویب هوک",
 
 
-  "rsms.banner_connect_hint": "په Connect Official WhatsApp کلیک وکړئ، بیا د ۶ عددي تایید کوډ ترلاسه کولو لپاره د خپلې څانګې د تلیفون شمیره دننه کړئ.",
+  "rsms.banner_connect_hint": "په Connect Official WhatsApp کلیک وکړئ، خپله څانګه وټاکئ او د Meta څخه د شمېرې معلومات دننه کړئ.",
 
 
   "rsms.connect_btn": "رسمي WhatsApp وصل کړئ",
@@ -159254,7 +159437,7 @@ const ps: Dict = {
   "wa.f_token": "د سیسټم کاروونکي دایمي لاسرسي ټوکن",
 
 
-  "wa.access_denied": "لاسرسی رد شو — د واټساپ بزنس حساب تنظیم په کلکه یوازې سوپر اډمین ته محدود دی.",
+  "wa.admins_only": "یوازې اډمین کولی شي د واټساپ شمېره ونښلوي.",
 
 
   "wa.return_inbox": "بیرته صندوق ته",
@@ -163789,6 +163972,36 @@ const ps: Dict = {
   "mail_activity.col_subject": "موضوع",
   "mail_activity.empty": "تر اوسه هیڅ ایمیل فعالیت نشته.",
   "email_system.confirm_delete": "دا ایمیل ټراش ته واچوو؟",
+  "email_system.doc_message": "ضمیمه شوی سند وګورئ.",
+  "email_system.new_message": "نوی پیغام",
+  "email_system.from_label": "لېږونکی",
+  "email_system.to_label": "ترلاسه کوونکی",
+  "email_system.mail_app": "د برېښنالیک اپ",
+  "email_system.doc_sent": "برېښنالیک ولېږل شو",
+  "email_system.external_attach_note": "Gmail، Outlook او د برېښنالیک اپ ته فایل پخپله نه ځي: ډاونلوډ شوی PDF هلته ضمیمه کړئ.",
+  "email_system.total_received": "ټول ترلاسه شوي",
+  "email_system.total_sent": "ټول لېږل شوي",
+  "email_system.received": "ترلاسه شوي",
+  "email_system.unread": "نالوستي",
+  "email_system.box_no_password": "پټنوم لا نه دی خوندي شوی",
+  "email_system.box_no_connect": "اړیکه ونه شوه",
+  "email_system.attachments": "ضمیمې",
+  "email_system.preview": "مخکتنه",
+  "email_system.download": "ډاونلوډ",
+  "email_system.attach_limit": "تر ۳ فایلونو پورې، ټولټال ۷ MB.",
+  "email_system.remove": "لرې کول",
+  "email_system.role_super_title": "د سوپر اډمین د برېښنالیک مرکز",
+  "email_system.role_super_note": "د ټولو هېوادونو او څانګو میل بکسونه په یو ځای کې.",
+  "email_system.role_country_title": "د هېواد اډمین برېښنالیک",
+  "email_system.role_country_note": "ستاسو د هېواد میل بکسونه او کاروونکي.",
+  "email_system.role_branch_title": "د څانګې اډمین برېښنالیک",
+  "email_system.role_branch_note": "ستاسو د څانګې میل بکس او ټیم.",
+  "email_system.role_user_title": "زما برېښنالیک",
+  "email_system.role_user_note": "د خپلې څانګې برېښنالیک ولېږئ او ترلاسه کړئ.",
+  "email_system.system_users": "د سیسټم کاروونکي",
+  "email_system.search_users": "کاروونکی په نوم یا برېښنالیک ولټوئ",
+  "email_system.write_to_selected": "ټاکلو ته برېښنالیک",
+  "email_system.no_users": "هیڅ کاروونکی ونه موندل شو",
   "com.shipment_type_fcl": "FCL — د بشپړ کانټینر بار",
   "com.shipment_type_lcl": "LCL — د کانټینر څخه کم بار",
   "com.shipment_type_loose": "خوشې بار / عمومي بار وړل",
@@ -169878,6 +170091,9 @@ const ps: Dict = {
   "ls.step_goods": "توکي",
   "ls.step_n_of_3": "ستیپ {n} وف 3",
   "ls.step_n_of_4": "{n} ګام له 4 څخه",
+  "ls.local_sales": "ځایي پلور",
+  "ls.steps_hint": "1 حسابونه وټاکئ · 2 مال ورزیات کړئ · 3 راپورونه وګورئ · 4 بل چاپ کړئ",
+  "ls.select_account": "حساب وټاکئ…",
   "ls.step_reports": "ریپورتس",
   "ls.step_bill_a4": "بل (A4)",
   "ls.tax_pct": "مالیه %",

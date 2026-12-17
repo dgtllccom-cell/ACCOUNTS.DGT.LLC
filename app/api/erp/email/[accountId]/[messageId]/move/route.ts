@@ -49,7 +49,7 @@ export async function PATCH(
     const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      return NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
     if (!account.imapPass) {
@@ -105,7 +105,7 @@ export async function PATCH(
       const uid = parseInt(messageId.split('-').pop() || '0', 10);
 
       if (uid > 0) {
-        await client.messageMove(uid, toMailbox);
+        await client.messageMove(String(uid), toMailbox, { uid: true });
       }
 
       await client.logout();

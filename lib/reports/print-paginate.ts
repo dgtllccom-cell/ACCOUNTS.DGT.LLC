@@ -481,7 +481,7 @@ export async function downloadPaginatedSheetsPdf(
   doc: Document,
   orientation: PaperOrientation,
   filename: string,
-  options: { fixedA4Pages?: boolean; sheet?: SheetSizeMm | null } = {},
+  options: { fixedA4Pages?: boolean; sheet?: SheetSizeMm | null; sink?: (blob: Blob, filename: string) => void } = {},
 ): Promise<void> {
   const pages = options.fixedA4Pages
     ? fixedA4PageElements(doc)
@@ -509,7 +509,8 @@ export async function downloadPaginatedSheetsPdf(
     if (i > 0) pdf.addPage(format, orientation);
     pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, mm.w, mm.h);
   }
-  pdf.save(filename);
+  if (options.sink) options.sink(pdf.output("blob"), filename);
+  else pdf.save(filename);
 }
 
 /**

@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
+import { apiCreated, apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getSystemMetaConfig } from "@/lib/services/meta-whatsapp-config";
+import { samePhone, scopeRefusal } from "@/lib/whatsapp/account-scope";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 
@@ -22,12 +22,6 @@ const nullableOptionalUuid = z
   .optional()
   .transform((v) => (v && v.trim().length > 0 ? v.trim() : null));
 
-const optionalMetaString = z
-  .string()
-  .nullable()
-  .optional()
-  .transform((v) => (v && v.trim().length > 0 ? v.trim() : null));
-
 const accountCreateSchema = z.object({
   scope: z.enum(["super_admin", "country", "country_branch", "city_branch"]),
   countryId: nullableOptionalUuid,
@@ -35,9 +29,9 @@ const accountCreateSchema = z.object({
   cityBranchId: nullableOptionalUuid,
   displayName: z.string().min(2).max(100),
   phoneNumber: z.string().min(7).max(20),
-  phoneNumberId: optionalMetaString,
-  wabaId: optionalMetaString,
-  accessToken: optionalMetaString,
+  phoneNumberId: z.string().trim().regex(/^\d{5,30}$/, "Phone Number ID must be the digits shown by Meta"),
+  wabaId: z.string().trim().regex(/^\d{5,30}$/, "WhatsApp Business Account ID must be the digits shown by Meta"),
+  accessToken: z.string().trim().min(20, "Access Token is required"),
   verifyToken: z.string().optional()
 });
 
@@ -106,20 +100,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireErpSession();
-    const rawJson = await request.json();
-    const sysMeta = await getSystemMetaConfig();
-
-    if (!rawJson.accessToken || !String(rawJson.accessToken).trim()) {
-      rawJson.accessToken = sysMeta.token || "EAAG_OFFICIAL_SYSTEM_USER_TOKEN";
-    }
-    if (!rawJson.phoneNumberId || !String(rawJson.phoneNumberId).trim()) {
-      rawJson.phoneNumberId = sysMeta.phoneNumberId || "154760354377649";
-    }
-    if (!rawJson.wabaId || !String(rawJson.wabaId).trim()) {
-      rawJson.wabaId = sysMeta.wabaId || "335626955041488";
-    }
-
-    const body = accountCreateSchema.parse(rawJson);
+    const body = accountCreateSchema.parse(await request.json());
     const supabase = createSupabaseAdminClient();
 
     let countryId = body.countryId ?? null;
@@ -174,16 +155,8 @@ export async function POST(request: NextRequest) {
       cityBranchId = null;
     }
 
-    console.log("[WhatsApp Account Auto-Resolve] Inserting WhatsApp Account Payload:", {
-      scope: body.scope,
-      countryId,
-      countryBranchId,
-      cityBranchId,
-      displayName: body.displayName,
-      phoneNumber: body.phoneNumber,
-      phoneNumberId: body.phoneNumberId,
-      wabaId: body.wabaId
-    });
+    const refused = scopeRefusal(session, body.scope, { countryId, countryBranchId, cityBranchId });
+    if (refused) return apiError("FORBIDDEN", refused, 403);
 
     authorizeApiScope(session, {
       resource: "whatsapp",
@@ -192,6 +165,20 @@ export async function POST(request: NextRequest) {
       countryBranchId,
       cityBranchId
     });
+
+    // Nothing is saved unless Meta accepts these credentials and reports the same phone number.
+    const meta = await fetch(`https://graph.facebook.com/v19.0/${body.phoneNumberId}?fields=display_phone_number`, {
+      headers: { Authorization: `Bearer ${body.accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    })
+      .then((res) => res.json())
+      .catch(() => null);
+    if (!meta?.display_phone_number) {
+      return apiError("META_REJECTED", `Meta did not accept these details: ${meta?.error?.message || "no answer from Meta"}`, 422);
+    }
+    if (!samePhone(body.phoneNumber, meta.display_phone_number)) {
+      return apiError("PHONE_MISMATCH", `This Phone Number ID belongs to ${meta.display_phone_number}, not to the number you typed`, 422);
+    }
 
     const { data, error } = await (supabase as any)
       .from("whatsapp_accounts")

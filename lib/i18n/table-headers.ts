@@ -5,6 +5,9 @@ import { HEADER_EXTRA, HEADER_EN_SHORT } from "@/lib/i18n/table-headers-extra";
 type Row = { ur: string; ar: string; fa: string; ps: string };
 
 export const HEADER_TRANSLATIONS: Record<string, Row> = {
+  // ── menu names that had no translation (found by the five-language search test) ──
+  "CONFIRM PURCHASE": { ur: "خریداری کی تصدیق", ar: "تأكيد الشراء", fa: "تأیید خرید", ps: "د پېرود تایید" },
+  "SUPER OPERATIONS": { ur: "سپر آپریشنز", ar: "العمليات العليا", fa: "عملیات ارشد", ps: "لوړ عملیات" },
   // ── DGT Office Studio menu ──
   "DGT OFFICE STUDIO": { ur: "DGT آفس اسٹوڈیو", ar: "استوديو DGT المكتبي", fa: "استودیو اداری DGT", ps: "د DGT دفتري سټوډیو" },
   "OFFICE STUDIO HOME": { ur: "آفس اسٹوڈیو ہوم", ar: "الصفحة الرئيسية للاستوديو", fa: "صفحه اصلی استودیو", ps: "د سټوډیو کور پاڼه" },
@@ -3392,13 +3395,11 @@ export const HEADER_TRANSLATIONS: Record<string, Row> = {
   "NEW BOOKING": { ur: "نئی بکنگ", ar: "حجز جديد", fa: "رزرو جدید", ps: "نوی بکنګ" },
   "PURCHASE LOADING BOOKING": { ur: "خریداری لوڈنگ بکنگ", ar: "حجز تحميل الشراء", fa: "رزرو بارگیری خرید", ps: "د پېرود بارولو بکنګ" },
   "CONFIRMED BOOKING": { ur: "تصدیق شدہ بکنگ", ar: "حجز مؤكد", fa: "رزرو تأییدشده", ps: "تایید شوی بکنګ" },
-  "CONFIRM PURCHASE": { ur: "خریداری کی تصدیق", ar: "تأكيد الشراء", fa: "تأیید خرید", ps: "د پېرود تایید" },
   "P/S GENERAL TRANSFER JOURNAL": { ur: "خرید و فروخت جنرل ٹرانسفر جرنل", ar: "دفتر يومية التحويل العام للمشتريات والمبيعات", fa: "دفتر روزنامه انتقال عمومی خرید و فروش", ps: "د پېرود او پلور عمومي لېږد ژورنال" },
   "STOCK": { ur: "اسٹاک", ar: "المخزون", fa: "موجودی", ps: "ذخیره" },
   "WAREHOUSE ACCOUNT REGISTER": { ur: "گودام اکاؤنٹ رجسٹر", ar: "سجل حساب المستودع", fa: "دفتر حساب انبار", ps: "د ګودام حساب راجستر" },
   "INVOICES": { ur: "انوائسز / بل", ar: "الفواتير", fa: "صورت‌حساب‌ها", ps: "بلونه / انوایسونه" },
   "COMPANY SETTINGS": { ur: "کمپنی کی ترتیبات", ar: "إعدادات الشركة", fa: "تنظیمات شرکت", ps: "د شرکت ترتیبات" },
-  "SUPER OPERATIONS": { ur: "سپر آپریشنز", ar: "العمليات الفائقة", fa: "عملیات ویژه", ps: "سوپر عملیات" },
   "BRANCH USER REGISTRATION": { ur: "برانچ صارف رجسٹریشن", ar: "تسجيل مستخدم الفرع", fa: "ثبت کاربر شعبه", ps: "د څانګې کاروونکي راجستریشن" },
   "BRANCH ACCOUNT SETUP": { ur: "برانچ اکاؤنٹ سیٹ اپ", ar: "إعداد حساب الفرع", fa: "تنظیم حساب شعبه", ps: "د څانګې حساب تنظیم" },
   "DGT LLC ERP SYSTEM": { ur: "ڈی جی ٹی ایل ایل سی ای آر پی سسٹم", ar: "نظام ERP لمجموعة DGT LLC", fa: "سامانه ERP شرکت DGT LLC", ps: "د DGT LLC د ERP سیسټم" },

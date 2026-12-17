@@ -35,7 +35,7 @@ import { rtlLanguages } from "@/lib/i18n/languages";
 import { accountInBookingScope, isCustomerAccount } from "@/lib/sales/ledger-scope";
 import {
   ArrowLeft, Save, Printer, ChevronRight, ChevronLeft, Package, Users, Receipt,
-  Truck, Wallet, FileText, Plus, Mic, CheckCircle2, Loader2, AlertTriangle, X, Search, Send
+  Truck, Wallet, FileText, Plus, CheckCircle2, Loader2, AlertTriangle, X, Search, Send
 } from "lucide-react";
 
 type AccountRow = {
@@ -386,7 +386,10 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const sellerOptions: SearchSelectOption[] = useMemo(() => {
     const list = accounts.filter((a) => a.id && a.status === "active" && accountInBookingScope(a, userScope));
     const bought = list.filter((a) => a.accountCode && purchaseAccountCodes.has(a.accountCode));
-    const rest = list.filter((a) => !(a.accountCode && purchaseAccountCodes.has(a.accountCode)) && !isCustomerAccount(a));
+    const isTradeAccount = (a: AccountRow) => String(a.category || "").trim().toLowerCase() === "p/s";
+    const rest = list
+      .filter((a) => !(a.accountCode && purchaseAccountCodes.has(a.accountCode)) && (isTradeAccount(a) || !isCustomerAccount(a)))
+      .sort((a, b) => Number(isTradeAccount(b)) - Number(isTradeAccount(a)));
     const label = (a: AccountRow) => `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}`;
     return [
       ...bought.map((a) => ({ value: a.id || "", label: label(a), description: tt("ls.purchased_stock_account", "Purchase account of this branch's stock") })),
@@ -775,7 +778,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-3 min-w-0">
           <div className="min-w-0">
-            <h1 className="text-base font-black text-slate-900 dark:text-white truncate">{tt("ls.title", "Local Sales · Sales Booking Order")}{draftSavedNo && <> · <bdi data-testid="ls-bill-no" className="font-mono text-blue-700">{draftSavedNo}</bdi></>}</h1>
+            <h1 className="text-base font-black text-slate-900 dark:text-white truncate">{tt("ls.local_sales", "Local Sales")}{draftSavedNo && <> · <bdi data-testid="ls-bill-no" className="font-mono text-blue-700">{draftSavedNo}</bdi></>}</h1>
             <p className="text-[11px] font-medium text-slate-400">{draftSavedNo ? <>{tt("ls.editing", "Editing")} <bdi className="font-mono font-bold text-blue-700">{draftSavedNo}</bdi></> : AUTO} · {branchName}</p>
             {editError && <p role="alert" className="text-[11px] font-semibold text-rose-600">{editError}</p>}
             {editLocked && <p role="status" data-testid="ls-edit-locked" className="text-[11px] font-semibold text-amber-700">{tt("sreg.edit_locked", "Transferred bookings are locked")}</p>}
@@ -791,7 +794,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       {/* Stepper */}
       <div className="flex items-center justify-between gap-2 px-4 py-2">
         <div>
-          <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">{tt("ls.order_step", "Sales Booking Order")} · {tt("ls.step_n_of_4", "Step {n} of 4").replace("{n}", String(step))}</h2>
+          <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">{tt("ls.step_n_of_4", "Step {n} of 4").replace("{n}", String(step))}</h2>
+          <p className="text-[11px] text-slate-500">{tt("ls.steps_hint", "1 Choose accounts · 2 Add goods · 3 Check reports · 4 Print bill")}</p>
         </div>
         <div className="flex items-center gap-1">
           {steps.map((s) => (
@@ -809,16 +813,11 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           {step === 1 && (
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-black text-blue-700 dark:text-blue-400"><Receipt className="h-4 w-4" />{tt("ls.booking_bill_info", "Sales booking / bill info")}</div>
-              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-800/50">
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Mic className="h-3.5 w-3.5" />{tt("ls.voice_fill", "Voice fill · 5 languages")}</span>
-                <Button size="sm" className="h-6 px-2 text-[11px]">{tt("ls.start", "Start")}</Button>
-              </div>
-
-              <Field label={tt("ls.customer_company_dr", "Customer company (Dr)") + " *"}>
-                <SearchSelect label="" options={customerOptions} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_company", "Select company…")} />
+              <Field label={tt("ls.customer_account_dr", "Customer account (Dr)") + " *"}>
+                <SearchSelect label="" options={customerOptions} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_account", "Select account…")} />
               </Field>
-              <Field label={tt("ls.sales_company_cr", "Sales company (Cr)") + " *"}>
-                <SearchSelect label="" options={sellerOptions} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_company", "Select company…")} />
+              <Field label={tt("ls.sales_account_cr", "Sales account (Cr)") + " *"}>
+                <SearchSelect label="" options={sellerOptions} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_account", "Select account…")} />
               </Field>
 
               <div className="flex items-center gap-2 text-xs font-black text-slate-700 dark:text-slate-300 pt-1"><Truck className="h-4 w-4 text-amber-500" />{tt("ls.delivery", "Delivery")}</div>
@@ -1437,7 +1436,7 @@ const LocalSaleA4Bill = forwardRef<HTMLDivElement, A4Props>(function LocalSaleA4
       <div className="flex items-start justify-between gap-4 border-b-4 border-blue-900 pb-3">
         <div>
           <div className="text-[20px] font-black tracking-tight text-blue-900">{tt("ls.sales_bill", "Sales Bill")}</div>
-          <div className="text-[11px] font-semibold text-slate-500">{tt("ls.title", "Local Sales · Sales Booking Order")}</div>
+          <div className="text-[11px] font-semibold text-slate-500">{tt("ls.local_sales", "Local Sales")}</div>
           <div className="text-[11px] text-slate-500">{branchName}</div>
         </div>
         <div className="min-w-[60mm] rounded-md bg-blue-900 px-3 py-2 text-[11px] text-white">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { translateScreenText } from "@/lib/i18n/screen-text";
+import { registerScreenWords, translateScreenText } from "@/lib/i18n/screen-text";
 
 /**
  * Screens that still hold fixed English wording show it in the viewer's language: only whole labels that have an approved
@@ -9,11 +9,14 @@ import { translateScreenText } from "@/lib/i18n/screen-text";
  */
 const SKIP = "script,style,textarea,input,code,pre,svg,[contenteditable='true'],[translate='no'],[data-no-translate],option:not([value])";
 
+/** Hint texts that are read from attributes rather than from the page text. */
+const ATTRIBUTES = ["placeholder", "title", "aria-label"];
+const ATTRIBUTE_SKIP = "[translate='no'],[data-no-translate]";
+
 export function ScreenTextTranslator({ lang }: { lang: string }) {
   useEffect(() => {
     const seen = shownTexts;
-    const seenPh = shownPlaceholders;
-    const applyText = (node: Node) => {
+    const apply = (node: Node) => {
       if (node.nodeType !== Node.TEXT_NODE) return;
       const current = node.nodeValue ?? "";
       const known = seen.get(node);
@@ -26,45 +29,62 @@ export function ScreenTextTranslator({ lang }: { lang: string }) {
       else seen.delete(node);
       if (next !== current) node.nodeValue = next;
     };
-    const applyPlaceholder = (el: Element) => {
-      if (el.closest("[translate='no'],[data-no-translate]")) return;
-      const current = el.getAttribute("placeholder") ?? "";
-      if (!current.trim()) return;
-      const known = seenPh.get(el);
+    const applyAttribute = (element: Element, name: string) => {
+      if (element.closest(ATTRIBUTE_SKIP)) return;
+      const current = element.getAttribute(name);
+      const known = shownAttributes.get(element)?.[name];
       const source = known && known.shown === current ? known.source : current;
+      if (!source?.trim()) return;
       const next = translateScreenText(lang, source);
-      if (next !== source) seenPh.set(el, { source, shown: next });
-      else seenPh.delete(el);
-      if (next !== current) el.setAttribute("placeholder", next);
-    };
-    const walk = (root: Node) => {
-      if (root.nodeType === Node.TEXT_NODE) return applyText(root);
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) applyText(node);
-      if (root instanceof Element) {
-        if (root.matches("input[placeholder],textarea[placeholder]")) applyPlaceholder(root);
-        root.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(applyPlaceholder);
+      if (next !== source) {
+        shownAttributes.set(element, { ...shownAttributes.get(element), [name]: { source, shown: next } });
+      } else {
+        const prev = shownAttributes.get(element);
+        if (prev && name in prev) delete prev[name];
       }
+      if (next !== current) element.setAttribute(name, next);
+    };
+    const applyAttributes = (element: Element) => ATTRIBUTES.forEach((name) => applyAttribute(element, name));
+    const walk = (root: Node) => {
+      if (root.nodeType === Node.TEXT_NODE) return apply(root);
+      if (root instanceof Element) {
+        applyAttributes(root);
+        root.querySelectorAll("[placeholder],[title],[aria-label]").forEach(applyAttributes);
+      }
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) apply(node);
     };
     const observer = new MutationObserver((changes) => {
       for (const change of changes) {
-        if (change.type === "characterData") applyText(change.target);
-        else if (change.type === "attributes" && change.target instanceof Element) applyPlaceholder(change.target);
-        else change.addedNodes.forEach(walk);
+        if (change.type === "attributes" && change.target instanceof Element && change.attributeName) {
+          applyAttribute(change.target, change.attributeName);
+        } else if (change.type === "characterData") {
+          apply(change.target);
+        } else {
+          change.addedNodes.forEach(walk);
+        }
       }
     });
+    let left = false;
+    const options: MutationObserverInit = {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ATTRIBUTES,
+    };
     // after hydration has settled
     const start = window.setTimeout(() => {
       walk(document.body);
-      observer.observe(document.body, {
-        childList: true,
-        characterData: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["placeholder"],
+      observer.observe(document.body, options);
+      if (lang === "en") return;
+      void import("@/lib/i18n/screen-words-extra").then(({ SCREEN_WORDS_EXTRA }) => {
+        registerScreenWords(SCREEN_WORDS_EXTRA);
+        if (!left) walk(document.body);
       });
     }, 300);
     return () => {
+      left = true;
       window.clearTimeout(start);
       observer.disconnect();
     };
@@ -74,4 +94,4 @@ export function ScreenTextTranslator({ lang }: { lang: string }) {
 
 /** What each translated node said before, so a language change starts again from the original wording. */
 const shownTexts = new WeakMap<Node, { source: string; shown: string }>();
-const shownPlaceholders = new WeakMap<Element, { source: string; shown: string }>();
+const shownAttributes = new WeakMap<Element, Record<string, { source: string; shown: string }>>();
