@@ -1,5 +1,4 @@
 'use client';
-import { translateHeader } from "@/lib/i18n/table-headers";
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
@@ -10,33 +9,26 @@ import {
   Trash2,
   Star,
   Plus,
-  ChevronDown,
   CheckSquare,
   Square,
   RotateCw,
-  MoreHorizontal,
   Search,
   Paperclip,
   Reply,
-  ReplyAll,
   Forward,
   FileText,
-  Download,
-  Clock,
-  Building2,
-  Shield,
-  User,
   X,
-  CornerUpLeft,
   CheckCheck,
-  SendHorizontal,
-  FileSpreadsheet
+  SendHorizontal
 } from 'lucide-react';
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 import type { ErpSession } from '@/lib/auth/session';
 import { MailNavTabs } from '@/components/mail-management/mail-nav-tabs';
 import { mailRoleOf } from '@/lib/email/recipient-scope';
 import { EmailRolePanel } from './email-role-panel';
+import { MailboxOverview } from './mailbox-overview';
+import { MessageAttachments } from './message-attachments';
+import type { MailAttachment } from '@/lib/email/mail-mime';
 
 export interface EmailWorkspaceProps {
   session?: ErpSession | null;
@@ -67,24 +59,16 @@ interface EmailItem {
   isRead: boolean;
   isStarred: boolean;
   hasAttachment: boolean;
-  folder: 'inbox' | 'sent' | 'drafts' | 'starred' | 'archive' | 'important' | 'trash';
+  folder: 'inbox' | 'sent' | 'drafts' | 'starred' | 'archive' | 'trash';
   avatarInitials: string;
   avatarBg: string;
   body: string;
-  attachments?: { name: string; size: string; type: 'pdf' | 'excel' | 'doc' }[];
+  attachments: MailAttachment[];
 }
 
 
 export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   const s = useErpScreen('email_system');
-
-  // Role detection:
-  // Super Admin: sees all mailboxes across all countries & branches
-  // Country Admin: scoped to their specific country branches
-  // City Branch: locked strictly to their assigned single branch
-  const isSuperAdmin = session?.isSuperAdmin === true;
-  const isCountryAdmin = !isSuperAdmin && (session?.roles?.includes('country_admin') ?? false);
-  const isBranchUser = !isSuperAdmin && !isCountryAdmin;
 
   // Load accounts from API
   const [allMailboxes, setAllMailboxes] = useState<MailboxAccount[]>([]);
@@ -110,22 +94,11 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
   // The API is authoritative; display only its active, already-scoped rows.
   const availableMailboxes = useMemo(() => allMailboxes.filter(m => m.isActive), [allMailboxes]);
-  const mailboxGroups = useMemo(() => {
-    const groups = new Map<string, MailboxAccount[]>();
-    for (const mb of availableMailboxes) {
-      const label = [mb.countryName, mb.countryBranchName, mb.cityBranchName].filter(Boolean).join(" / ") || mb.displayName;
-      const group = groups.get(label) ?? [];
-      group.push(mb);
-      groups.set(label, group);
-    }
-    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [availableMailboxes]);
-
   // Selected Mailbox state - default to first available
   const [selectedMailboxId, setSelectedMailboxId] = useState<string>('');
 
   // Active folder tab
-  const [activeFolder, setActiveFolder] = useState<'inbox' | 'sent' | 'drafts' | 'starred' | 'archive' | 'important' | 'trash'>('inbox');
+  const [activeFolder, setActiveFolder] = useState<'inbox' | 'sent' | 'drafts' | 'starred' | 'archive' | 'trash'>('inbox');
 
   // Search query
   const [searchQuery, setSearchQuery] = useState('');
@@ -213,16 +186,12 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
           fullDate: msg.date ? new Date(msg.date).toLocaleString() : 'Recent',
           isRead: msg.isRead !== false,
           isStarred: msg.isStarred || false,
-          hasAttachment: Boolean(msg.attachments && msg.attachments.length > 0),
+          hasAttachment: Boolean(msg.hasAttachment),
           folder: activeFolder,
           avatarInitials: initials,
           avatarBg: bgColors[idx % bgColors.length],
           body: msg.body || msg.preview || '(Empty message body)',
-          attachments: msg.attachments?.map((att: any) => ({
-            name: att.name || 'attachment',
-            size: att.size ? `${(att.size / 1024).toFixed(1)} KB` : '',
-            type: att.type || 'file'
-          }))
+          attachments: msg.attachments ?? []
         };
       });
 
@@ -293,8 +262,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
   // Dynamic counts for header and folder badges
   const unreadCount = useMemo(() => emails.filter(e => !e.isRead).length, [emails]);
-  const starredCount = useMemo(() => emails.filter(e => e.isStarred).length, [emails]);
-  const attachmentCount = useMemo(() => emails.filter(e => e.hasAttachment).length, [emails]);
+  const [countsKey, setCountsKey] = useState(0);
 
   // Active email object
   const activeEmail = useMemo(() => {
@@ -323,18 +291,60 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
       }
       setEmails(prev => prev.filter(item => item.id !== activeEmail.id));
       setSelectedEmailId(null);
+      setCountsKey(k => k + 1);
     } catch {
       setEmailError('Could not move the email');
     }
   };
 
-  // Toggle Star handler
+  const patchMail = (id: string, action: 'flag' | 'read', body: Record<string, unknown>) =>
+    fetch(`/api/erp/email/${selectedMailboxId}/${encodeURIComponent(id)}/${action}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, folder: activeFolder === 'starred' ? 'inbox' : activeFolder })
+    }).catch(() => null);
+
   const handleToggleStar = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setEmails(prev =>
-      prev.map(item => (item.id === id ? { ...item, isStarred: !item.isStarred } : item))
-    );
+    const starred = !emails.find(item => item.id === id)?.isStarred;
+    setEmails(prev => prev.map(item => (item.id === id ? { ...item, isStarred: starred } : item)));
+    void patchMail(id, 'flag', { isFlagged: starred });
   };
+
+  const openEmail = (email: EmailItem) => {
+    setSelectedEmailId(email.id);
+    setReplyExpanded(false);
+    if (email.isRead) return;
+    setEmails(prev => prev.map(item => (item.id === email.id ? { ...item, isRead: true } : item)));
+    void patchMail(email.id, 'read', { isRead: true });
+  };
+
+  const startForward = () => {
+    if (!activeEmail) return;
+    setComposeTo('');
+    setComposeSubject(activeEmail.subject.startsWith('Fwd:') ? activeEmail.subject : `Fwd: ${activeEmail.subject}`);
+    setComposeBody(`\n\n---\n${activeEmail.senderName} <${activeEmail.senderEmail}>\n${activeEmail.fullDate}\n\n${activeEmail.body}`);
+    setShowCompose(true);
+  };
+
+  // Files picked for a new mail: at most 3 and 7 MB together (the send route's limit).
+  const [composeFiles, setComposeFiles] = useState<File[]>([]);
+  const addFiles = (list: FileList | null) => {
+    const next = [...composeFiles, ...Array.from(list ?? [])];
+    if (next.length > 3 || next.reduce((sum, f) => sum + f.size, 0) > 7 * 1024 * 1024) {
+      setComposeError(s.t('attach_limit', 'Up to 3 files, 7 MB in total.'));
+      return;
+    }
+    setComposeError(null);
+    setComposeFiles(next);
+  };
+  const toBase64 = (file: File) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 
   // Select all checkbox handler
   const handleSelectAll = () => {
@@ -362,6 +372,9 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
     setComposeError(null);
     try {
       if (!composeMailbox) return;
+      const attachments = await Promise.all(composeFiles.map(async (file) => ({
+        filename: file.name, contentType: file.type || 'application/octet-stream', content: await toBase64(file)
+      })));
       const response = await fetch(`/api/erp/email/${composeMailbox.id}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -370,7 +383,8 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
           subject: composeSubject,
           body: composeBody,
           text: composeBody,
-          html: `<div style="font-family: sans-serif; line-height: 1.6; color: #1e293b;">${composeBody.replace(/\n/g, '<br/>')}</div>`
+          html: `<div style="font-family: sans-serif; line-height: 1.6; color: #1e293b;">${composeBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br/>')}</div>`,
+          ...(attachments.length ? { attachments } : {})
         })
       });
 
@@ -386,6 +400,8 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         setComposeTo('');
         setComposeSubject('');
         setComposeBody('');
+        setComposeFiles([]);
+        setCountsKey(k => k + 1);
         fetchRealEmails();
       }, 1000);
     } catch (err: any) {
@@ -419,6 +435,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
       setReplyText('');
       setReplyExpanded(false);
+      setCountsKey(k => k + 1);
       fetchRealEmails();
     } catch (err) {
       console.error('Quick reply error:', err);
@@ -438,103 +455,22 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         mailboxCount={availableMailboxes.length}
         onWrite={(list) => { setComposeTo(list.join(', ')); setShowCompose(true); }}
       />
-      {/* ========================================================================= */}
-      {/* 1. TOP HEADER SECTION & DYNAMIC METRICS BAR                               */}
-      {/* ========================================================================= */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 md:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
-        {/* Left Title & Branch Select */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                {s.t('email_title', 'Email Workspace')}
-              </h1>
-              {isSuperAdmin && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800 whitespace-nowrap">
-                  <Shield className="w-3 h-3 text-red-600" />
-                  Super Admin
-                </span>
-              )}
-              {isCountryAdmin && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800 whitespace-nowrap">
-                  <Building2 className="w-3 h-3 text-blue-600" />
-                  {translateHeader(s.lang, "Country Admin")}
-                </span>
-              )}
-              {isBranchUser && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 whitespace-nowrap">
-                  <User className="w-3 h-3 text-emerald-600" />
-                  {translateHeader(s.lang, "Branch Scope")}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {s.t('email_subtitle', 'Live multi-branch business email accounts (Titan IMAP/SMTP)')}
-            </p>
-          </div>
-
-          {/* Select Mailbox / Branch Dropdown */}
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {s.t('mailboxes', 'Mailboxes')}
-            </label>
-            <div className="relative">
-              <select
-                value={selectedMailboxId}
-                onChange={e => setSelectedMailboxId(e.target.value)}
-                disabled={availableMailboxes.length <= 1}
-                className="w-[min(62vw,18rem)] ps-9 pe-8 py-2 text-xs md:text-sm font-bold border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs hover:border-slate-300 focus:border-red-500 focus:ring-2 focus:ring-red-500/20 appearance-none cursor-pointer transition-all"
-              >
-                {mailboxGroups.map(([label, mailboxes]) => (
-                  <optgroup key={label} label={label}>
-                    {mailboxes.map(mb => (
-                      <option key={mb.id} value={mb.id}>{mb.displayName} ({mb.emailAddress})</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <Building2 className="w-4 h-4 text-slate-400 absolute start-3 top-2.5 pointer-events-none" />
-              <ChevronDown className="w-4 h-4 text-slate-400 absolute end-3 top-2.5 pointer-events-none" />
-            </div>
-          </div>
-        </div>
-
-        {/* Dynamic Metric Cards Row */}
-        <div className="flex items-center gap-2 overflow-x-auto w-full lg:w-auto pb-1 lg:pb-0">
-          {/* Total */}
-          <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3.5 py-2 text-center min-w-[70px] shadow-xs">
-            <div className="text-lg font-bold text-slate-900 dark:text-white">{emails.length}</div>
-            <div className="text-[11px] font-medium text-slate-500">Total</div>
-          </div>
-
-          {/* Unread */}
-          <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3.5 py-2 text-center min-w-[70px] shadow-xs flex flex-col items-center">
-            <Mail className="w-4 h-4 text-red-500 mb-0.5" />
-            <div className="text-xs font-bold text-red-600">Unread ({unreadCount})</div>
-          </div>
-
-          {/* Starred */}
-          <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3.5 py-2 text-center min-w-[70px] shadow-xs">
-            <div className="text-lg font-bold text-teal-600">{starredCount}</div>
-            <div className="text-[11px] font-medium text-slate-500">Starred</div>
-          </div>
-
-          {/* Files / Attachments */}
-          <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3.5 py-2 text-center min-w-[70px] shadow-xs">
-            <div className="text-lg font-bold text-blue-600">{attachmentCount}</div>
-            <div className="text-[11px] font-medium text-slate-500">Files</div>
-          </div>
-        </div>
-      </div>
+      <MailboxOverview
+        mailboxes={availableMailboxes}
+        selectedId={selectedMailboxId}
+        onSelect={setSelectedMailboxId}
+        screen={s}
+        refreshKey={countsKey}
+      />
 
       {/* ========================================================================= */}
       {/* 2. MAIN 3-COLUMN EMAIL WORKSPACE                                          */}
       {/* ========================================================================= */}
-      <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden flex flex-col md:flex-row min-h-[700px]">
+      <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden flex flex-col md:flex-row md:h-[720px]">
         {/* ----------------------------------------------------------------------- */}
         {/* COLUMN 1: NAVIGATION & MAILBOXES LIST (WIDTH: 260px)                    */}
         {/* ----------------------------------------------------------------------- */}
-        <div className="w-full md:w-64 border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-800 p-4 flex flex-col gap-4 bg-slate-50/40 dark:bg-slate-900/50">
+        <div className="w-full md:w-48 shrink-0 border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-800 p-4 flex flex-col gap-4 bg-slate-50/40 dark:bg-slate-900/50">
           {/* Prominent Compose Email Button */}
           <button
             onClick={() => setShowCompose(true)}
@@ -609,9 +545,6 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
                 <Star className="w-4 h-4 text-amber-500" />
                 <span>{s.t('starred', 'Starred')}</span>
               </div>
-              {starredCount > 0 && (
-                <span className="text-amber-500 text-xs font-bold">{starredCount}</span>
-              )}
             </button>
 
             {/* Archive */}
@@ -626,21 +559,6 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
               <div className="flex items-center gap-2.5">
                 <Archive className="w-4 h-4" />
                 <span>{s.t('archive', 'Archive')}</span>
-              </div>
-            </button>
-
-            {/* Important */}
-            <button
-              onClick={() => setActiveFolder('important')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                activeFolder === 'important'
-                  ? 'bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-indigo-500" />
-                <span>{s.t('important', 'Important')}</span>
               </div>
             </button>
 
@@ -660,45 +578,12 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
             </button>
           </div>
 
-          <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
-
-          {/* Mailboxes Section (Role-Based Filtered) */}
-          <div className="flex-1">
-            <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200 tracking-wider uppercase px-2 mb-2 flex items-center justify-between">
-              <span>{s.t('mailboxes', 'Mailboxes')}</span>
-              <span className="text-[11px] text-slate-400 lowercase">{availableMailboxes.length} active</span>
-            </div>
-
-            <div className="space-y-1">
-              {availableMailboxes
-                .map(mb => {
-                  const isSelected = selectedMailboxId === mb.id;
-                  return (
-                    <button
-                      key={mb.id}
-                      onClick={() => setSelectedMailboxId(mb.id)}
-                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-all ${
-                        isSelected
-                          ? 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold border border-red-200 dark:border-red-900/50 shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <Mail className={`w-3.5 h-3.5 flex-shrink-0 ${isSelected ? 'text-red-600' : 'text-slate-400'}`} />
-                        <span className="truncate">{mb.emailAddress}</span>
-                      </div>
-                      <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-red-500 ring-2 ring-red-200' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                    </button>
-                  );
-                })}
-            </div>
-          </div>
         </div>
 
         {/* ----------------------------------------------------------------------- */}
         {/* COLUMN 2: EMAIL LIST PANEL (WIDTH: 360px - 400px)                       */}
         {/* ----------------------------------------------------------------------- */}
-        <div className="w-full md:w-[380px] lg:w-[420px] border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-800 flex flex-col">
+        <div className="w-full md:w-[320px] lg:w-[360px] shrink-0 min-h-0 border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-800 flex flex-col">
           {/* Toolbar */}
           <div className="p-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/20 dark:bg-slate-900/20">
             <div className="flex items-center gap-1.5">
@@ -720,12 +605,6 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
               >
                 <RotateCw className={`w-4 h-4 ${loadingEmails ? 'animate-spin text-red-600' : ''}`} />
               </button>
-              <div className="relative">
-                <button className="flex items-center gap-1 px-2 py-1 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors font-medium">
-                  <span>{s.t('more', 'More')}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-              </div>
             </div>
 
             {/* Search Emails Input */}
@@ -786,7 +665,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
                 return (
                   <div
                     key={item.id}
-                    onClick={() => setSelectedEmailId(item.id)}
+                    onClick={() => openEmail(item)}
                     className={`p-3.5 flex items-start gap-3 cursor-pointer transition-all ${
                       isSelected
                         ? 'bg-red-50/70 dark:bg-red-950/25 border-l-4 border-l-red-600'
@@ -858,12 +737,12 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         {/* ----------------------------------------------------------------------- */}
         {/* COLUMN 3: EMAIL DETAIL / READING PANE                                  */}
         {/* ----------------------------------------------------------------------- */}
-        <div className="flex-1 flex flex-col bg-white dark:bg-slate-900 overflow-y-auto">
+        <div className="flex-1 min-w-0 flex flex-col bg-white dark:bg-slate-900 overflow-y-auto">
           {activeEmail ? (
             <div className="flex-1 flex flex-col p-5 md:p-6">
               {/* Top Action Bar */}
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
-                <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
+                <div className="flex flex-wrap items-center gap-1">
                   <button
                     onClick={() => setReplyExpanded(true)}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -872,14 +751,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
                     <span>{s.t('reply', 'Reply')}</span>
                   </button>
                   <button
-                    onClick={() => setReplyExpanded(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <ReplyAll className="w-3.5 h-3.5" />
-                    <span>{s.t('reply_all', 'Reply All')}</span>
-                  </button>
-                  <button
-                    onClick={() => setShowCompose(true)}
+                    onClick={startForward}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                   >
                     <Forward className="w-3.5 h-3.5" />
@@ -931,9 +803,6 @@ ${activeEmail.body}`,
                       <span>{s.t('delete', 'Delete')}</span>
                     </button>
                   )}
-                  <button className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <MoreHorizontal className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
 
@@ -982,56 +851,23 @@ ${activeEmail.body}`,
               </div>
 
               {/* Formatted Email Body */}
-              <div className="prose dark:prose-invert text-xs md:text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line mb-8 font-normal">
+              <div className="prose dark:prose-invert text-xs md:text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words max-w-none mb-6 font-normal" dir="auto">
                 {activeEmail.body}
               </div>
 
-              {/* Attachments Section */}
-              {activeEmail.attachments && activeEmail.attachments.length > 0 && (
-                <div className="mb-8 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {activeEmail.attachments.length} Attachments
-                    </span>
-                    <button className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700">
-                      <Download className="w-3.5 h-3.5" />
-                      <span>{s.t('download_all', 'Download All')}</span>
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-3">
-                    {activeEmail.attachments.map((att, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center gap-3 p-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-xl hover:shadow-sm transition-all"
-                      >
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400">
-                          {att.type === 'excel' ? (
-                            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                          ) : (
-                            <FileText className="w-4 h-4 text-red-600" />
-                          )}
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            {att.name}
-                          </div>
-                          <div className="text-[11px] text-slate-400">{att.size}</div>
-                        </div>
-                        <button className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg">
-                          <Download className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <MessageAttachments
+                mailboxId={selectedMailboxId}
+                messageId={activeEmail.id}
+                folder={activeFolder === 'starred' ? 'inbox' : activeFolder}
+                files={activeEmail.attachments}
+                screen={s}
+              />
 
               {/* Inline Quick Reply Box */}
               <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex items-start gap-3">
                   <div className="w-8 h-8 rounded-full bg-red-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
-                    AA
+                    {(session?.fullName || 'ME').slice(0, 2).toUpperCase()}
                   </div>
                   <div className="flex-1">
                     {!replyExpanded ? (
@@ -1178,15 +1014,27 @@ ${activeEmail.body}`,
                 />
               </div>
 
+              {composeFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {composeFiles.map((file, idx) => (
+                    <span key={`${file.name}-${idx}`} className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold">
+                      <Paperclip className="w-3 h-3" /><span dir="ltr" className="truncate max-w-[14rem]">{file.name}</span>
+                      <button type="button" aria-label={s.t('remove', 'Remove')} onClick={() => setComposeFiles(list => list.filter((_, i) => i !== idx))}>
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
               {/* Action Buttons */}
               <div className="flex items-center justify-between pt-2">
-                <button
-                  type="button"
-                  className="p-2 text-slate-400 hover:text-slate-600 rounded-xl border border-slate-200 dark:border-slate-700"
-                  title={s.t('attach_file', 'Attach File')}
-                >
+                <label className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
                   <Paperclip className="w-4 h-4" />
-                </button>
+                  {s.t('attach_file', 'Attach File')}
+                  <input type="file" multiple className="sr-only" data-testid="compose-files"
+                    onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
+                </label>
 
                 <div className="flex items-center gap-2">
                   <button
