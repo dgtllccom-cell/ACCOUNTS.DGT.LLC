@@ -16,6 +16,7 @@ it("offers only accounts the transfer route would accept", () => {
 });
 
 it("offers only customer accounts in the Local / International Sales Customer picker", () => {
+  expect(isCustomerAccount({ category: "C", kind: "asset" })).toBe(true);
   expect(isCustomerAccount({ category: "S", kind: "asset" })).toBe(true);
   expect(isCustomerAccount({ category: "P/S", kind: "income" })).toBe(true);
   expect(isCustomerAccount({ category: "Customer", kind: "asset" })).toBe(true);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MessageCircle, X, Search, Plus, Users, ChevronLeft, Send, Paperclip,
   Check, CheckCheck, Languages, Circle,
@@ -9,6 +9,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { useDgtConnect } from "./use-dgt-connect";
+import { IncomingPopup } from "./incoming-popup";
 import { DGT_SHARE_EVENT } from "./share-bridge";
 import type { DgtConversation, DgtDirectoryUser, DgtMessage, DgtSharedRecord } from "@/lib/dgt-connect/types";
 
@@ -33,6 +34,11 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
   const [view, setView] = useState<"list" | "thread" | "new">("list");
   const [pendingShare, setPendingShare] = useState<DgtSharedRecord | null>(null);
   const [search, setSearch] = useState("");
+
+  // Closing also leaves the thread, so messages arriving afterwards stay unread and pop up.
+  const closeWidget = () => { setOpen(false); setView("list"); c.setActiveId(null); };
+  const { refreshConversations } = c;
+  const onArrive = useCallback(() => { void refreshConversations(); }, [refreshConversations]);
 
   // any ERP screen can push a record in via shareToDgtConnect()
   useEffect(() => {
@@ -94,7 +100,7 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
                 <Plus className="h-4 w-4" />
               </button>
             )}
-            <button onClick={() => setOpen(false)} className="rounded-lg p-1 hover:bg-slate-200 dark:hover:bg-slate-800" aria-label={tt("dgtc.close", "Close")}>
+            <button onClick={closeWidget} className="rounded-lg p-1 hover:bg-slate-200 dark:hover:bg-slate-800" aria-label={tt("dgtc.close", "Close")}>
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -163,10 +169,19 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
         </div>
       )}
 
+      <IncomingPopup
+        unreadByConv={c.unreadByConv}
+        conversations={c.conversations}
+        hidden={open}
+        onArrive={onArrive}
+        onOpen={(id) => { setOpen(true); setView("thread"); c.openConversation(id); }}
+        labels={{ newMessage: tt("dgtc.new_message", "New message"), open: tt("dgtc.open", "Open chat"), close: tt("dgtc.close", "Close") }}
+      />
+
       {/* floating button */}
       <button
-        onClick={() => setOpen((v) => !v)}
-        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/30 transition hover:bg-blue-500 active:scale-95"
+        onClick={() => (open ? closeWidget() : setOpen(true))}
+        className="relative ms-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/30 transition hover:bg-blue-500 active:scale-95"
         aria-label={tt("dgtc.open", "Open chat")}
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}

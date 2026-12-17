@@ -48,7 +48,7 @@ export async function GET(
     const canAccess = canAccessScopedMailbox(session, account);
 
     if (!canAccess) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      return NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
     if (!account.imapPass) {
@@ -96,13 +96,13 @@ export async function GET(
         ["OR", ["SUBJECT", q], ["TEXT", q]]
       ];
 
-      const searchResult = await client.search(searchCriteria as any);
+      const searchResult = await client.search(searchCriteria as any, { uid: true });
       const uids = Array.isArray(searchResult) ? searchResult.slice(-30) : [];
 
       const results = [];
       for (const uid of uids) {
         try {
-          const message = await client.fetchOne(uid, { source: true, envelope: true });
+          const message = await client.fetchOne(String(uid), { source: true, envelope: true }, { uid: true });
           if (message && typeof message === "object" && "source" in message && message.source) {
             const raw = message.source.toString();
             const bodyIndex = raw.indexOf("\r\n\r\n") !== -1 ? raw.indexOf("\r\n\r\n") + 4 : raw.indexOf("\n\n") !== -1 ? raw.indexOf("\n\n") + 2 : -1;

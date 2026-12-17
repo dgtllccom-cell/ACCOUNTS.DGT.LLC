@@ -1,4 +1,4 @@
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withPooledPg } from "@/lib/db/local-postgres";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateErp } from "@/lib/i18n/erp-translator";
 
@@ -16,7 +16,7 @@ export async function getMessageTranslation(
   messageId: string,
   targetLang: SupportedLanguage
 ): Promise<{ lang: SupportedLanguage; text: string; engine: string } | null> {
-  const rows = await withLocalPg(async (sql) => {
+  const rows = await withPooledPg(async (sql) => {
     const existing = (await sql`
       select t.text, t.engine
       from public.dgt_message_translations t
@@ -45,7 +45,7 @@ export async function getMessageTranslation(
   const result = await translateErp(msg.body, sourceLang, { targetLang, domain: "general" });
   if (!result.text || result.engine === "identity") return null;
 
-  await withLocalPg(async (sql) => {
+  await withPooledPg(async (sql) => {
     await sql`
       insert into public.dgt_message_translations (message_id, lang, text, engine)
       values (${messageId}::uuid, ${targetLang}, ${result.text}, ${result.engine})
