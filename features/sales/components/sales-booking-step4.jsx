@@ -34,7 +34,7 @@ export function SalesBookingProcessStatus({ lang, current, savedSteps = [] }) {
 
 export function SalesBookingStep4({
   form, setForm, goodsEntries = [], lang = "en", onNext, onBack, onSaveDraft, onPrint, onDownloadPdf,
-  stepHeader, savedSteps = [], busy = false, readOnly = false,
+  stepHeader, savedSteps = [], busy = false, readOnly = false, reportsReadOnly = readOnly, saved = null,
 }) {
   const s = useSbk(lang);
   const set = (key, value) => setForm((p) => ({ ...p, [key]: value }));
@@ -62,11 +62,11 @@ export function SalesBookingStep4({
         <textarea id="sbk-notify-address" rows={2} value={form.notifyPartyAddress || ""} readOnly={readOnly} placeholder={s("sbk.address_ph")} onChange={(e) => set("notifyPartyAddress", e.target.value)} className={textArea} />
       </SbkField>
       <SbkField label={s("sbk.notify_party_report")} htmlFor="sbk-notify-report">
-        <textarea id="sbk-notify-report" rows={2} value={form.notifyPartyReport || ""} readOnly={readOnly} placeholder={s("sbk.notify_report_ph")} onChange={(e) => set("notifyPartyReport", e.target.value)} className={textArea} />
+        <textarea id="sbk-notify-report" rows={2} value={form.notifyPartyReport || ""} readOnly={reportsReadOnly} placeholder={s("sbk.notify_report_ph")} onChange={(e) => set("notifyPartyReport", e.target.value)} className={textArea} />
       </SbkField>
 
       <SbkSection icon={NotebookPen} tone="purple">{s("sbk.final_sales_remarks")}</SbkSection>
-      <textarea aria-label={s("sbk.final_sales_remarks")} rows={3} value={form.salesReportRemarks || ""} readOnly={readOnly} placeholder={s("sbk.final_remarks_ph")}
+      <textarea aria-label={s("sbk.final_sales_remarks")} rows={3} value={form.salesReportRemarks || ""} readOnly={reportsReadOnly} placeholder={s("sbk.final_remarks_ph")}
         onChange={(e) => set("salesReportRemarks", e.target.value)} className={textArea} />
 
       <div className="grid grid-cols-2 gap-2">
@@ -80,14 +80,15 @@ export function SalesBookingStep4({
     </>
   );
 
-  const reports = { mode: readOnly ? "view" : "edit", setField: set, onSave: onSaveDraft, busy };
+  // after the transfer the notify party is fixed, but an administrator still writes the reports
+  const reports = { mode: reportsReadOnly ? "view" : "edit", setField: set, onSave: onSaveDraft, busy, saved };
   const btn = "inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
   return (
     <SbkFrame testId="sbk-step-4" left={left} header={stepHeader}>
       <SbkRightSide form={form} goodsEntries={goodsEntries} lang={lang} reports={reports}>
         <SbkCard testId="sbk-final-booking-report" title={s("sbk.final_booking_report")} icon={FileText} tone="amber">
-          <SbkReportBox lang={lang} value={form.finalBookingReport} rows={4} readOnly={readOnly} placeholder={s("sbk.goods_report_long_ph")}
+          <SbkReportBox lang={lang} value={form.finalBookingReport} rows={4} readOnly={reportsReadOnly} saved={saved} placeholder={s("sbk.goods_report_long_ph")}
             onChange={(value) => set("finalBookingReport", value)} onSave={onSaveDraft} busy={busy} saveLabel={s("sbk.save_report")}
             extraButtons={<>
               <button type="button" onClick={onPrint} className={btn}><Printer className="h-3.5 w-3.5" aria-hidden="true" />{s("sbk.print")}</button>

@@ -93,7 +93,16 @@ export function routeOf(form: Record<string, unknown>): ShipRoute {
   return SHIP_ROUTES.find((r) => r.modes.length === 1 && r.modes[0] === normalizeShipType(form.shippingMode) && r.transit === transit) ?? SHIP_ROUTES.find((r) => r.modes.length === 1 && r.modes[0] === normalizeShipType(form.shippingMode))!;
 }
 /** What choosing a way writes on the booking form. */
-export const routePatch = (r: ShipRoute) => ({ shippingMode: mainMode(r.modes), shipRoute: r.name, shipModes: [...r.modes], hasTransit: r.transit ? "yes" : "no" });
+export const routePatch = (r: ShipRoute) => ({ shippingMode: mainMode(r.modes), shipRoute: r.name, shipModes: [...r.modes], hasTransit: r.transit ? "yes" : "no",
+  // a new way starts every part with its own mode again
+  loadingMode: "", transitMode: "", receivingMode: "" });
+
+/** How one part of the way is travelled: the mode asked for that part, else the booking's own ship type (bills saved before this question). */
+export type RouteLegKey = "loading" | "transit" | "receiving";
+export function legMode(form: Record<string, unknown> | null | undefined, leg: RouteLegKey): ShipType {
+  const saved = form?.[`${leg}Mode`];
+  return (SHIP_TYPES as readonly unknown[]).includes(saved) ? saved as ShipType : normalizeShipType(form?.shippingMode);
+}
 
 /** Transport quantity for the current ship type (containers or trucks); null when the mode has none. */
 export function transportQuantity(form: Record<string, unknown>): { kind: "container" | "truck"; qty: number } | null {

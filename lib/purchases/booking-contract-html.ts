@@ -313,6 +313,10 @@ export function renderBookingContractHtml(
   </section>`;
 
   /* ---------- page 2 ---------- */
+  // how a part of the way goes, printed only when it was asked on the bill
+  const MODE_KEY: Record<string, string> = { "By Sea": "ship_sea", "By Road": "ship_road", "By Train": "ship_train", "By Air": "ship_air" };
+  const by = (key: string, fallback: string, mode?: string): [string, string][] =>
+    mode ? [[t(lang, `pbk.${key}` as never, fallback), val(MODE_KEY[mode] ? t(lang, `pbk.${MODE_KEY[mode]}` as never, mode) : mode)]] : [];
   const step = (n: number, title: string, rows: [string, string][], remarkLabel: string, remark: string) => `
     <div class="box">${boxHead(String(n), title)}
       <table class="kv">${rows.map(([k, v]) => kvRow(k, v)).join("")}</table>
@@ -334,6 +338,7 @@ export function renderBookingContractHtml(
     </div>
     <div class="g2 z">
       ${step(1, L("step1", "Step 1 — Loading & Shipping Report"), [
+        ...by("loading_by", "Loading by", data.loading.by),
         [L("loading_country", "Loading Country"), val(data.loading.fromCountry)],
         [L("loading_port", "Loading Port"), val(data.loading.fromPort)],
         [L("loading_date", "Loading Date"), ltr(dmy(data.loading.date))],
@@ -341,6 +346,7 @@ export function renderBookingContractHtml(
         [L("vessel_name", "Vessel Name"), val(data.loading.vesselName)],
         [L("voyage_no", "Voyage No."), ltr(val(data.loading.voyageNo))],
         ...(data.transit ? [
+          ...by("transit_by", "Transit by", data.transit.by),
           [t(lang, "pbk.transit_country", "Transit Country"), val(data.transit.country)],
           [t(lang, "pbk.transit_port", "Transit Port / Border"), val(data.transit.port)],
           [t(lang, "pbk.transit_date", "Transit Date"), ltr(dmy(data.transit.date))],

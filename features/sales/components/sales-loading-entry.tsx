@@ -25,7 +25,7 @@ const blank = (order: LoadingOrder, truck = false) => ({
   containerNumber: "", containerType: (truck ? "Truck" : "40 FT") as (typeof CONTAINER_TYPES)[number], loadingDate: "", receivedDate: "",
   loadingCountry: order.loadingCountry, loadingPort: order.loadingPort, receivedCountry: order.receivedCountry,
   receivedPort: order.receivedPort, loadingCountryId: order.loadingCountryId, loadingLocationId: order.loadingLocationId,
-  receivedCountryId: order.receivedCountryId, receivedLocationId: order.receivedLocationId, vessel: order.vessel, bl: order.bl, shippingLine: order.shippingLine,
+  receivedCountryId: order.receivedCountryId, receivedLocationId: order.receivedLocationId, loadingMode: order.loadingMode, receivingMode: order.receivingMode, vessel: order.vessel, bl: order.bl, shippingLine: order.shippingLine,
   voyage: order.voyage, seal: "", vehicle: "", driver: "", driverMobile: "", flight: "", awb: "", rail: "", remarks: "",
   truckRegistrationType: (truck ? "registered" : "") as "registered" | "temporary" | "", truckId: "", truckOwner: "", transportCompany: "",
   parties: undefined as LoadingParties | undefined,
@@ -154,11 +154,11 @@ function BookingLoadingEntry({ source = "booking", order, records, tt, onBack, o
             })}/>}
             {/* Loading / receiving route — defaulted from the booking, changeable per container via the Route & Location Master */}
             {source !== "local" && <div className="grid gap-3 sm:grid-cols-2">
-              <BookingRouteFields side="loading" testId={`sales-loading-route-${index}`} className="grid gap-2" shippingMode={order.shippingMode || (truckLoading ? "By Road" : "By Sea")}
+              <BookingRouteFields side="loading" testId={`sales-loading-route-${index}`} className="grid gap-2" onModeChange={mode => patch(index, { loadingMode: mode })} shippingMode={c.loadingMode || order.shippingMode || (truckLoading ? "By Road" : "By Sea")}
                 countryLabel={tt("sales_loading.loading_country", "Loading Country")} disabled={saving}
                 value={{ countryId: c.loadingCountryId, countryName: c.loadingCountry, locationId: c.loadingLocationId, locationName: c.loadingPort }}
                 onChange={leg => patch(index, { loadingCountryId: leg.countryId, loadingCountry: leg.countryName, loadingLocationId: leg.locationId, loadingPort: leg.locationName })}/>
-              <BookingRouteFields side="receiving" testId={`sales-receiving-route-${index}`} className="grid gap-2" shippingMode={order.shippingMode || (truckLoading ? "By Road" : "By Sea")}
+              <BookingRouteFields side="receiving" testId={`sales-receiving-route-${index}`} className="grid gap-2" onModeChange={mode => patch(index, { receivingMode: mode })} shippingMode={c.receivingMode || order.shippingMode || (truckLoading ? "By Road" : "By Sea")}
                 countryLabel={tt("sales_loading.received_country", "Receiving Country")} disabled={saving}
                 value={{ countryId: c.receivedCountryId, countryName: c.receivedCountry, locationId: c.receivedLocationId, locationName: c.receivedPort }}
                 onChange={leg => patch(index, { receivedCountryId: leg.countryId, receivedCountry: leg.countryName, receivedLocationId: leg.locationId, receivedPort: leg.locationName })}/>

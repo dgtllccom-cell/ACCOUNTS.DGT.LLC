@@ -52,13 +52,20 @@ describe("Sales Booking — shipping step", () => {
     expect(latest).toMatchObject({ loadingCountryId: "c-ae", loadingCountry: "United Arab Emirates", loadingPort: "Jebel Ali Port",
       receivedCountryId: "c-pk", receivedLocationId: "l-khi", receivedPort: "Karachi Port" });
 
-    fireEvent.change(screen.getByLabelText(/^Ship Type/), { target: { value: "By Road" } });
+    fireEvent.click(screen.getByLabelText(/^Ship Type/));
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Ship Type" })).getByRole("option", { name: "By Road" }));
     const recv = within(screen.getByTestId("sales-booking-receiving-route"));
     await waitFor(() => expect(latest).toMatchObject({ receivedLocationId: "", receivedPort: "", loadingLocationId: "", loadingPort: "" }));
     await waitFor(() => expect(optionTexts(recv.getByLabelText("Receiving Border"))).toContain("Torkham Border"));
     fireEvent.change(recv.getByLabelText("Receiving Border"), { target: { value: "l-tor" } });
     expect(latest).toMatchObject({ receivedLocationId: "l-tor", receivedPort: "Torkham Border", receivingBorder: "Torkham Border" });
     expect(loading.getByLabelText("Loading Border")).toBeTruthy();
+
+    // each part asks for itself: loading goes by sea again while receiving stays by road
+    fireEvent.change(screen.getByTestId("sales-booking-loading-route-mode"), { target: { value: "By Sea" } });
+    await waitFor(() => expect(loading.getByLabelText("Loading Port")).toBeTruthy());
+    expect(latest).toMatchObject({ loadingMode: "By Sea", shippingMode: "By Road", receivedLocationId: "l-tor", receivedPort: "Torkham Border" });
+    expect(recv.getByLabelText("Receiving Border")).toBeTruthy();
   });
 });
 

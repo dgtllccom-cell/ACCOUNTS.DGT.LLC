@@ -122,6 +122,7 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/settings/bank": ["banks:read", "route:/dashboard/settings/bank"],
   "/dashboard/settings/transfer-modes": ["settings:read", "route:/dashboard/settings/transfer-modes"],
   "/dashboard/settings/bill-report-details": ["settings:read", "route:/dashboard/settings/bill-report-details"],
+  "/dashboard/settings/loading-types": ["settings:read", "route:/dashboard/settings/loading-types"],
   "/dashboard/roznamcha/reports/bank": ["banks:read", "roznamcha:read", "route:/dashboard/roznamcha/reports/bank"],
   "/dashboard/roznamcha/money-exchange": ["exchange_rates:read", "route:/dashboard/roznamcha/money-exchange"],
   "/dashboard/reports/exchange-rate": ["exchange_rates:read", "roznamcha:read", "route:/dashboard/reports/exchange-rate"],

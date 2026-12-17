@@ -17,7 +17,16 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SearchSelect } from "@/components/ui/search-select";
 import { t, type UiKey } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { normalizeShipType, SHIP_TYPES, type ShipType } from "@/lib/purchases/booking-steps";
 import { LocationPicker, LEGACY_LOCATION_PREFIX, type LegTransportMode } from "./location-picker";
+import type { LocationMasterStart } from "./location-master-view";
+
+/** The management window is large and rarely needed: loaded only when "New" is pressed. */
+const RouteMasterWindow = React.lazy(() => import("./route-master-window"));
+const MAIN_PLACE = { by_sea: "seaport", by_road: "land_border", by_air: "airport", by_rail: "railway_terminal" } as const;
+const MODE_LABEL: Record<ShipType, [UiKey, string]> = {
+  "By Sea": ["pbk.ship_sea", "By Sea"], "By Road": ["pbk.ship_road", "By Road"], "By Train": ["pbk.ship_train", "By Train"], "By Air": ["pbk.ship_air", "By Air"]
+};
 
 export type RouteLeg = {
   countryId: string;
@@ -131,6 +140,8 @@ export type BookingRouteFieldsProps = {
   shippingMode: string | null | undefined;
   value: RouteLeg;
   onChange: (next: RouteLeg) => void;
+  /** Ask how the goods travel on this part of the way (sea / road / train / air). The port or border list follows the answer. */
+  onModeChange?: (mode: ShipType) => void;
   countryLabel?: string;
   locationLabel?: string;
   disabled?: boolean;
@@ -148,6 +159,7 @@ export function BookingRouteFields({
   shippingMode,
   value,
   onChange,
+  onModeChange,
   countryLabel,
   locationLabel,
   disabled,
@@ -160,6 +172,8 @@ export function BookingRouteFields({
   const [lists, setLists] = useState<CountryLists>({ canonical: countriesProp || [], localized: {} });
   const [loading, setLoading] = useState(!countriesProp);
   const mode = shippingModeToLegMode(shippingMode);
+  const [managing, setManaging] = useState<"countries" | "locations" | null>(null);
+  const [added, setAdded] = useState(0);
 
   useEffect(() => {
     if (countriesProp) {
@@ -178,7 +192,7 @@ export function BookingRouteFields({
     return () => {
       cancelled = true;
     };
-  }, [lang, countriesProp]);
+  }, [lang, countriesProp, added]);
 
   const current = value || EMPTY_ROUTE_LEG;
   const matched = useMemo(
@@ -227,6 +241,15 @@ export function BookingRouteFields({
 
   return (
     <div className={className ?? "grid grid-cols-1 gap-2 sm:grid-cols-2"} data-testid={testId} data-route-mode={mode}>
+      {onModeChange && (
+        <label className="col-span-full block min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-300">
+          {t(lang, "locmaster.leg_mode", "How will it go?")}
+          <select data-testid={testId ? `${testId}-mode` : undefined} disabled={disabled} value={normalizeShipType(shippingMode)} onChange={(e) => onModeChange(e.target.value as ShipType)}
+            className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-[13px] font-semibold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+            {SHIP_TYPES.map((item) => <option key={item} value={item}>{t(lang, MODE_LABEL[item][0], MODE_LABEL[item][1])}</option>)}
+          </select>
+        </label>
+      )}
       <div data-testid={testId ? `${testId}-country` : undefined} className="min-w-0">
         <SearchSelect
           label={countryLabel ?? t(lang, sideCountry[0], sideCountry[1])}
@@ -235,6 +258,9 @@ export function BookingRouteFields({
           loading={loading}
           disabled={disabled}
           placeholder={t(lang, "locmaster.route_select_country", "Select Country")}
+          createButtonPlacement="inside"
+          createLabel={t(lang, "locmaster.add_new_country", "+ Add New Country")}
+          onCreateNew={() => setManaging("countries")}
           onValueChange={(val) => {
             if (val.startsWith(LEGACY_LOCATION_PREFIX)) return;
             const picked = lists.canonical.find((c) => c.id === val);
@@ -252,6 +278,8 @@ export function BookingRouteFields({
           value={current.locationId}
           valueName={current.locationName || undefined}
           canonicalNames
+          refreshKey={added}
+          onAddNew={() => setManaging("locations")}
           autoPickFirst={autoPickLocation}
           disabled={disabled}
           label={locationLabel ?? t(lang, locKey, locFallback)}
@@ -270,6 +298,26 @@ export function BookingRouteFields({
           }}
         />
       </div>
+      {managing && (
+        <React.Suspense fallback={null}>
+          <RouteMasterWindow lang={lang} onClose={() => setManaging(null)} start={{
+            tab: managing, countryId: matched?.id, locationType: MAIN_PLACE[mode],
+            onCountry: (country) => {
+              resetRouteCountryCache();
+              setAdded((n) => n + 1);
+              setManaging(null);
+              onChange({ countryId: country.id, countryName: country.name, locationId: "", locationName: "" });
+            },
+            onLocation: (place) => {
+              setAdded((n) => n + 1);
+              setManaging(null);
+              // a port of another country brings its country along, so the two can never disagree
+              const owner = lists.canonical.find((c) => c.id === place.countryId);
+              onChange({ countryId: place.countryId, countryName: place.countryId === matched?.id ? current.countryName : owner?.name || current.countryName, locationId: place.id, locationName: place.name });
+            }
+          } satisfies LocationMasterStart} />
+        </React.Suspense>
+      )}
     </div>
   );
 }
