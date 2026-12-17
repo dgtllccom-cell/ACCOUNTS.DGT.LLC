@@ -6,7 +6,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { cn } from "@/lib/utils";
 import {
-  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, sbkInput, useAccountScopeIssues, useSbk,
+  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, sbkInput, useAccountScopeIssues, useSbk,
 } from "./sales-booking-shell";
 
 const CURRENCIES = ["AED", "USD", "EUR", "GBP", "PKR", "AFN", "INR", "CNY", "SAR", "IRR"];
@@ -163,7 +163,7 @@ export function SalesBookingStep1({
           <SbkSelect lang={lang} list="pay" id="sbk-payment-type" testId="sbk-payment-type" value={form.paymentType} onChange={(v) => setForm((p) => ({ ...p, paymentType: v }))} />
         </SbkField>
         <SbkField label={s("sbk.ship_option")} required htmlFor="sbk-ship-option">
-          <SbkSelect lang={lang} list="ship" id="sbk-ship-option" testId="sbk-ship-option" value={form.shippingMode} onChange={(v) => setForm((p) => ({ ...p, shippingMode: v, shipmentType: v }))} />
+          <SbkShipType lang={lang} id="sbk-ship-option" form={form} setForm={setForm} />
         </SbkField>
       </div>
       <SbkField label={s("sbk.status")} htmlFor="sbk-status">

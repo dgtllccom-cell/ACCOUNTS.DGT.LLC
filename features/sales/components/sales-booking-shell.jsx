@@ -10,6 +10,9 @@
  * Company details come ONLY from the company linked to the chosen account (/api/erp/sales/account-profile);
  * when the account has no linked company the card says so — the branch company is never shown instead.
  */
+import { shipTypeLabel } from "@/features/purchases/components/purchase-booking-step-panels";
+import { routeOf, routePatch } from "@/lib/purchases/booking-steps";
+import { ShipTypeField } from "@/components/forms/ship-type-field";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -297,7 +300,7 @@ export function SbkStepHeader({ lang, step, savedSteps = [], canOpen, onOpen, va
 /** Page grid: left entry panel + right content. Phones stack them. */
 export function SbkFrame({ left, header, children, testId }) {
   return (
-    <div data-testid={testId} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+    <div data-testid={testId} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(320px,24%)_minmax(0,1fr)]">
       <aside className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-2 print:hidden">{left}</aside>
       <div className="min-w-0 space-y-3">
         {header}
@@ -454,7 +457,7 @@ export function SbkTopCards({ form, lang }) {
           [s("sbk.bill_date"), form.salesDate],
           [s("sbk.branch_name"), form.branchName || form.cityBranchName],
           [s("sbk.payment_type"), form.paymentType ? optionLabel(lang, "pay", form.paymentType) : null],
-          [s("sbk.ship_type"), form.shippingMode ? optionLabel(lang, "ship", form.shippingMode) : null],
+          [s("sbk.ship_type"), form.shippingMode ? (form.shipRoute && form.shippingMode !== "Transit" ? shipTypeLabel((k, f) => t(lang, `pbk.${k}`, f), routeOf(form).name) : optionLabel(lang, "ship", form.shippingMode)) : null],
           [s("sbk.sales_currency"), sales],
           [s("sbk.final_currency"), final],
         ]} />
@@ -659,6 +662,16 @@ export function SbkSelect({ lang, list, value, onChange, id, disabled = false, p
       {options.map(([v, key]) => <option key={v} value={v}>{t(lang, key)}</option>)}
     </select>
   );
+}
+
+/** Ship Type of a sales booking. With transit chosen, Step 3 opens its first transit stop. */
+export function SbkShipType({ lang, id, form, setForm, disabled }) {
+  return <ShipTypeField lang={lang} id={id} testId={id} form={form} className={sbkInput} disabled={disabled}
+    onPick={(route) => setForm((p) => {
+      const patch = routePatch(route);
+      const stops = Array.isArray(p.transitStops) ? p.transitStops : [];
+      return { ...p, ...patch, shipmentType: patch.shippingMode, ...(route.transit && !stops.length ? { transitStops: [{ mode: patch.shippingMode }] } : {}) };
+    })} />;
 }
 
 export const SBK_ICONS = { FilePlus2, Printer, Download, Save, Send, Menu, Eye };

@@ -15232,6 +15232,16 @@ export type UiKey =
   | "dname.line_value"
   | "tdoc.truck_no"
   | "tdoc.bilty_no"
+  | "pbk.ship_sea_direct"
+  | "pbk.ship_sea_transit"
+  | "pbk.ship_road_transit"
+  | "pbk.ship_road_sea"
+  | "pbk.ship_select"
+  | "pbk.ship_new"
+  | "pbk.ship_new_name"
+  | "pbk.ship_new_modes"
+  | "pbk.ship_new_transit"
+  | "pbk.ship_new_cancel"
   | "sbr.edited_times"
   | "sbr.title_short"
   | "sbr.search"
@@ -44040,6 +44050,16 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "pbk.ship_sea_direct": "By Sea (direct)",
+  "pbk.ship_sea_transit": "By Sea with Transit",
+  "pbk.ship_road_transit": "By Road with Transit",
+  "pbk.ship_road_sea": "By Road and By Sea",
+  "pbk.ship_select": "Select",
+  "pbk.ship_new": "New ship type",
+  "pbk.ship_new_name": "Name of the ship type",
+  "pbk.ship_new_modes": "How the goods travel",
+  "pbk.ship_new_transit": "With transit in between",
+  "pbk.ship_new_cancel": "Cancel",
   "tdoc.truck_no": "Truck No.",
   "tdoc.bilty_no": "Bilty No.",
   "ostudio.part_number": "Document number",
@@ -74686,6 +74706,16 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "pbk.ship_sea_direct": "بذریعہ سمندر (ڈائریکٹ)",
+  "pbk.ship_sea_transit": "بذریعہ سمندر، بیچ میں ٹرانزٹ",
+  "pbk.ship_road_transit": "بذریعہ سڑک، بیچ میں ٹرانزٹ",
+  "pbk.ship_road_sea": "بذریعہ سڑک اور سمندر",
+  "pbk.ship_select": "منتخب کریں",
+  "pbk.ship_new": "نیا شپ ٹائپ",
+  "pbk.ship_new_name": "شپ ٹائپ کا نام",
+  "pbk.ship_new_modes": "مال کیسے جائے گا",
+  "pbk.ship_new_transit": "بیچ میں ٹرانزٹ ہے",
+  "pbk.ship_new_cancel": "منسوخ کریں",
   "tdoc.truck_no": "ٹرک نمبر",
   "tdoc.bilty_no": "بلٹی نمبر",
   "ostudio.part_number": "بل نمبر",
@@ -105561,6 +105591,16 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "pbk.ship_sea_direct": "بحرًا (مباشر)",
+  "pbk.ship_sea_transit": "بحرًا مع ترانزيت",
+  "pbk.ship_road_transit": "برًا مع ترانزيت",
+  "pbk.ship_road_sea": "برًا وبحرًا",
+  "pbk.ship_select": "اختر",
+  "pbk.ship_new": "نوع شحن جديد",
+  "pbk.ship_new_name": "اسم نوع الشحن",
+  "pbk.ship_new_modes": "كيف تُنقل البضاعة",
+  "pbk.ship_new_transit": "مع ترانزيت في الطريق",
+  "pbk.ship_new_cancel": "إلغاء",
   "tdoc.truck_no": "رقم الشاحنة",
   "tdoc.bilty_no": "رقم بوليصة النقل البري",
   "ostudio.part_number": "رقم المستند",
@@ -136435,6 +136475,16 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "pbk.ship_sea_direct": "دریایی (مستقیم)",
+  "pbk.ship_sea_transit": "دریایی با ترانزیت",
+  "pbk.ship_road_transit": "زمینی با ترانزیت",
+  "pbk.ship_road_sea": "زمینی و دریایی",
+  "pbk.ship_select": "انتخاب کنید",
+  "pbk.ship_new": "نوع حمل جدید",
+  "pbk.ship_new_name": "نام نوع حمل",
+  "pbk.ship_new_modes": "کالا چگونه می‌رود",
+  "pbk.ship_new_transit": "با ترانزیت در میان راه",
+  "pbk.ship_new_cancel": "لغو",
   "tdoc.truck_no": "شماره کامیون",
   "tdoc.bilty_no": "شماره بارنامه زمینی",
   "ostudio.part_number": "شماره سند",
@@ -167314,6 +167364,16 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "pbk.ship_sea_direct": "د سمندر له لارې (مستقیم)",
+  "pbk.ship_sea_transit": "د سمندر له لارې، له ټرانزیټ سره",
+  "pbk.ship_road_transit": "د سړک له لارې، له ټرانزیټ سره",
+  "pbk.ship_road_sea": "د سړک او سمندر له لارې",
+  "pbk.ship_select": "وټاکئ",
+  "pbk.ship_new": "د لېږد نوې بڼه",
+  "pbk.ship_new_name": "د لېږد د بڼې نوم",
+  "pbk.ship_new_modes": "توکي څنګه لېږدول کېږي",
+  "pbk.ship_new_transit": "په منځ کې ټرانزیټ",
+  "pbk.ship_new_cancel": "لغوه",
   "tdoc.truck_no": "د ټرک شمېره",
   "tdoc.bilty_no": "د بلټۍ شمېره",
   "ostudio.part_number": "د سند شمېره",

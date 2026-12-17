@@ -20,6 +20,9 @@ export const OPTION_LABEL_KEYS: Record<string, string> = {
   Credit: "purchase.opt_credit",
   // shipping mode
   "By Sea": "purchase.opt_by_sea",
+  "By Sea with Transit": "pbk.ship_sea_transit",
+  "By Road with Transit": "pbk.ship_road_transit",
+  "By Road and By Sea": "pbk.ship_road_sea",
   "By Road": "purchase.opt_by_road",
   "By Air": "purchase.opt_by_air",
   // document / order status

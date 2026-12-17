@@ -3,7 +3,7 @@ import React, { useRef, useState } from "react";
 import { CreditCard, Plus, Ship, Trash2, Truck } from "lucide-react";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import {
-  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkStepNav, sbkInput, sbkTotals, useSbk, useSbkTopActionsSlot,
+  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, SbkStepNav, sbkInput, sbkTotals, useSbk, useSbkTopActionsSlot,
 } from "./sales-booking-shell";
 
 const SHIPPING_LINES = ["MSC", "Maersk", "CMA CGM", "Hapag-Lloyd", "COSCO", "ONE", "Evergreen", "PIL", "Emirates Shipping Line"];
@@ -98,7 +98,7 @@ export function SalesBookingStep3({
           <input id="sbk-receiving-date" data-testid="sbk-receiving-date" type="date" value={form.receivedDate || ""} onChange={(e) => set({ receivedDate: e.target.value })} className={sbkInput} />
         </SbkField>
         <SbkField label={s("sbk.ship_type")} required htmlFor="sbk-ship-type" className="col-span-2">
-          <SbkSelect lang={lang} list="ship" id="sbk-ship-type" testId="sbk-ship-type" value={form.shippingMode} onChange={(v) => set({ shippingMode: v, shipmentType: v })} />
+          <SbkShipType lang={lang} id="sbk-ship-type" form={form} setForm={setForm} />
         </SbkField>
       </div>
 
