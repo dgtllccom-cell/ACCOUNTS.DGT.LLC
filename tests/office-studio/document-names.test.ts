@@ -18,7 +18,7 @@ describe("document names", () => {
   it("every name has its own heading in five languages, and its own design", () => {
     const all = [...PURCHASE_NAMES, ...SALES_NAMES, ...LOADING_NAMES];
     for (const list of [PURCHASE_NAMES, SALES_NAMES, LOADING_NAMES]) expect(new Set(list.map((d) => t("en", d.titleKey as never))).size).toBe(list.length);
-    for (const d of all) for (const lang of ["en", "ur", "ar", "fa", "ps"] as const) expect(html({ ...base, lang, docType: d.docType, nameId: d.id })).toContain(`<h1 class="ti">${t(lang, d.titleKey as never)}</h1>`);
+    for (const d of all) for (const lang of ["en", "ur", "ar", "fa", "ps"] as const) expect(html({ ...base, lang, docType: d.docType, nameId: d.id })).toContain(`<h1 class="ti">${t(lang, d.titleKey as never).replace("&", "&amp;")}</h1>`);
     expect(invoiceFormKey("commercial_invoice", "import_invoice")).toBe("invoice|import_invoice");
     expect(invoiceFormKey("commercial_invoice")).toBe("invoice|commercial_invoice");
   });

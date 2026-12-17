@@ -250,7 +250,7 @@ export function BookingRouteFields({
           countryId={matched?.id || ""}
           transportMode={mode}
           value={current.locationId}
-          valueName={current.locationId ? undefined : current.locationName}
+          valueName={current.locationName || undefined}
           canonicalNames
           autoPickFirst={autoPickLocation}
           disabled={disabled}

@@ -5,10 +5,11 @@
  */
 import { t } from "@/lib/i18n/ui";
 import { printWord, sameHeading } from "@/lib/i18n/print-documents";
-import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign, leaveOutParts } from "@/lib/print-templates/form-design";
+import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, officeDesignOf, ORIGINAL_DESIGN, type FormDesign, leaveOutParts } from "@/lib/print-templates/form-design";
 import { chosenColumns, defaultOptions, renderFlowDocument } from "@/lib/print-templates/render";
 import type { PrintColumn, PrintDocument, PrintField, PrintLang } from "@/lib/print-templates/types";
 import { localLineAmount, priceBasisLabel } from "@/lib/reports/trade-documents/line-money";
+import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
 import { documentName } from "@/lib/reports/trade-documents/document-names";
 import type { TradeDocumentInput, TradeLineItem, TradeParty } from "@/lib/reports/trade-documents/types";
 import { invoiceQrSvg, isReal, money, num, prepareInvoiceData } from "./shared";
@@ -43,18 +44,20 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
   const cur = input.currency || "";
   const taxWord = input.taxTerms?.taxLabel || tt("tax");
   const taxIdWord = input.taxTerms?.taxIdLabel || tt("tax_id");
-  const isPurchaseBill = input.docType === "purchase_invoice";
   // a branch without a company profile has its country's name in the branding: that is never printed as a company
   const company = br.legalName || (isReal(br.entityName) && br.entityName !== br.countryName ? br.entityName : "") || "";
 
+  const same = (a?: string | null, b?: string | null) => isReal(a) && String(a).trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  // our own address and name fill the gaps of our own side only: the seller of a sale, the buyer of a purchase.
+  // A supplier without a saved address is printed without one, never with ours.
   const party = (role: string, p: TradeParty | null | undefined, ours = false) => {
-    const own = ours && !p?.other;
-    const name = p?.name || (own && !isPurchaseBill ? company : p?.accountName) || "";
+    const own = ours && !p?.other && (input.txnKind === "sales" || !isReal(p?.name) || same(p?.name, company));
+    const name = p?.name || (own ? company : p?.accountName) || p?.accountName || "";
     const lines = [
       name || "—",
       [p?.accountCode, p?.accountName !== name ? p?.accountName : null].filter(isReal).join(" — "),
       isReal(p?.accountNumber) && p?.accountNumber !== p?.accountCode ? `${tt("account_number")}: ${p?.accountNumber}` : "",
-      p?.address || (own && !isPurchaseBill ? br.address : "") || p?.country || "",
+      p?.address || (own ? br.address : "") || p?.country || "",
       isReal(p?.phone) ? `${tt("phone")}: ${p?.phone}` : "",
       p?.email || "",
       isReal(p?.registrationNumber) ? `${t(lang, "ledger.registration_number")}: ${p?.registrationNumber}` : "",
@@ -120,35 +123,66 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
   const bank = b ? ([["account_title", b.accountTitle], ["bank_name", b.bankName], ["bank_branch", b.branchName], ["account_number", b.accountNumber], ["iban", b.iban], ["swift", b.swift], ["account_currency", b.currency]] as const)
     .filter(([, v]) => isReal(v)).map(([k, v]) => ({ label: tt(k), value: String(v) }))
     .concat(isReal(b.bankAddress) ? [{ label: printWord("address", lang), value: String(b.bankAddress) }] : []) : [];
-  const reports = d.isContract && input.bookingReports
-    ? ([["sec_transport", input.bookingReports.loading], ["col_qty", input.bookingReports.quantity], ["payment_terms", input.bookingReports.payment], ["notes", input.bookingReports.final]] as const).filter(([, v]) => isReal(v)).map(([k, v]) => `${tt(k)}: ${v}`)
+  // a contract: the terms numbered one by one, and each written report under its own heading
+  const route = new Set(d.isContract ? [...d.deliveryRows, ...d.transportRows].map((r) => r.label) : []);
+  const terms = d.isContract ? fields.filter((f) => route.has(f.label)).map((f) => `${f.label}: ${f.value}`) : [];
+  const sections: NonNullable<PrintDocument["sections"]> = d.isContract && input.bookingReports
+    ? ([["sec_transport", input.bookingReports.loading], ["col_qty", input.bookingReports.quantity], ["payment_terms", input.bookingReports.payment], ["notes", input.bookingReports.final]] as const).filter(([, v]) => isReal(v)).map(([k, v]) => ({ title: tt(k), columns: [], rows: [], empty: String(v) }))
     : [];
+  if (input.docType === "tax_invoice" && showTax) {
+    // the tax of the lines added up by HS code, as the bill saved them
+    const byCode = new Map<string, { taxable: number; tax: number }>();
+    for (const g of goods) {
+      const code = isReal(g.hsCode) ? String(g.hsCode) : "—", now = byCode.get(code) ?? { taxable: 0, tax: 0 };
+      byCode.set(code, { taxable: now.taxable + (Number(g.amount) || 0), tax: now.tax + (Number(g.taxAmount) || 0) });
+    }
+    const all = [...byCode.entries()], added = (k: "taxable" | "tax") => all.reduce((s, [, v]) => s + v[k], 0);
+    const word = (key: string) => t(lang, `itpl.tx_${key}` as never);
+    sections.push({
+      title: tt("tax_summary"),
+      columns: [{ key: "code", label: tt("col_hs"), width: 30 }, { key: "taxable", label: word("taxable_value"), align: "end", width: 25 }, { key: "rate", label: word("tax_rate"), align: "end", width: 15 }, { key: "tax", label: word("tax_amount"), align: "end", width: 30 }],
+      rows: all.map(([code, v]) => ({ code, taxable: money(v.taxable), rate: v.taxable > 0 ? `${Math.round((v.tax / v.taxable) * 10000) / 100}%` : "", tax: `${money(v.tax)} ${cur}` })),
+      foot: { code: word("total"), taxable: money(added("taxable")), rate: "", tax: `${money(added("tax"))} ${cur}` },
+      note: `${tt("tax_in_words")}: ${documentAmountInWords(added("tax"), cur, input.lang)}`,
+    });
+  }
+  if (input.nameId === "invoice_packing_list" && goods.length) {
+    const PACK = COLUMNS.map((c) => (["packing", "packages"].includes(c[0]) ? ([...c.slice(0, 4), has(goods, c[0] as keyof TradeLineItem), ...c.slice(5)] as unknown as typeof c) : c))
+      .filter((c) => c[4] && ["sn", "goods", "packing", "packages", "qty", "weight"].includes(c[0]));
+    sections.push({
+      title: tt("t_packing_list"), columns: PACK.map(([key, label, align, width]) => ({ key, label, align, width })),
+      rows: goods.map((g, i) => Object.fromEntries(PACK.map((c) => [c[0], c[5](g, i)]))),
+      foot: goods.length > 1 ? Object.fromEntries(PACK.map((c) => [c[0], c[6] ?? ""])) : undefined,
+    });
+  }
 
   return {
     kind: d.isPacking ? "packing-list" : "commercial-invoice",
     title: d.docTitle, number: input.docNo, date: d.docDate,
     company: { name: company, address: br.address, phone: br.phone, email: br.email, website: br.website, taxNumber: br.taxNumber, taxLabel: input.taxTerms?.taxIdLabel, logoUrl: br.logoUrl, stampUrl: br.stampUrl },
     parties: [
-      party(tt(d.isPacking ? "shipper" : "seller"), input.seller, true), party(tt(d.isPacking ? "consignee" : "buyer"), input.buyer),
+      party(tt(d.isPacking ? "shipper" : "seller"), input.seller, input.txnKind === "sales"), party(tt(d.isPacking ? "consignee" : "buyer"), input.buyer, input.txnKind === "purchase"),
       ...(isReal(input.notifyParty?.name) ? [party(tt("notify_party"), input.notifyParty)] : []),
     ],
-    fields,
+    fields: d.isContract ? fields.filter((f) => !route.has(f.label)) : fields,
+    sections,
     columns: used.map(([key, label, align, width]) => ({ key, label, align, width })),
     rows: goods.length ? goods.map((g, i) => Object.fromEntries(used.map((c) => [c[0], c[5](g, i)]))) : [{ goods: tt("no_goods") }],
     foot: goods.length > 1 ? Object.fromEntries(used.map((c) => [c[0], c[6] ?? ""])) : undefined,
     totals: sums,
     amountWords: withPrice ? (d.amountInWords ?? "").replace(/^[^:]*:\s*/, "") : null,
     bank,
-    terms: reports,
+    terms,
     notes: isReal(input.notes) ? { label: tt(d.isContract ? "contract_terms" : "notes"), text: String(input.notes) } : { label: tt("declaration"), text: tt("declaration_text") },
     signatures: [d.signLeft, d.signRight],
+    closing: input.docType === "tax_invoice" ? t(lang, "itpl.tx_computer_generated") : null,
     qrSvg: flags.showQr ? invoiceQrSvg(input.publicUrl, 90) : null,
   };
 }
 
 export function renderOfficeInvoice(input: TradeDocumentInput, flags: InvoiceTemplateFlags): string {
   const chosen: FormDesign = cleanFormDesign(flags.design) ?? DEFAULT_FORM_DESIGN;
-  const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
+  const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? officeDesignOf(invoiceFormKey(input.docType, input.nameId)) : chosen.design };
   const lang = (input.lang || "en") as PrintLang;
   const orientation = input.orientation ?? design.orientation ?? "portrait";
   const doc = leaveOutParts(officeInvoiceDocument(input, flags), chosen);

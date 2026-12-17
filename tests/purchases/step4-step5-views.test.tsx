@@ -152,6 +152,10 @@ describe("Step 4 & Step 5 Redesigned Purchase Views", () => {
     const transferSummary = within(screen.getByTestId("step5-transfer-summary"));
     expect(transferSummary.getByText("Transferred & Posted")).toBeTruthy();
     expect(transferSummary.getByText("Super Admin (Global Group)")).toBeTruthy();
+    expect(transferSummary.getByText("ROZ-00000008")).toBeTruthy();
+    const history = within(screen.getByTestId("step5-history"));
+    expect(history.getByText(/Edited/)).toBeTruthy();
+    expect(history.getByText(/Transferred & Posted/)).toBeTruthy();
 
     const transferBtn = screen.getAllByText("Transferred & Posted")[0].closest("button") as HTMLButtonElement;
     expect(transferBtn.disabled).toBe(true);

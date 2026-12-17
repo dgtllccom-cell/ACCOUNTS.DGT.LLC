@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Box, CheckCircle2, CreditCard, Edit3, Eye, FileText, Layers, MoreVertical, Package, ShoppingCart,
+  Box, CheckCircle2, CreditCard, Edit3, Eye, FileText, Layers, Package, ShoppingCart,
   Trash2, Truck, UserRound, Warehouse,
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -183,14 +183,6 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
   t: T; lang: string; lines: PricedGoodsLine[]; form: Record<string, unknown>; editingIndex?: number | null; readOnly?: boolean;
   onViewLine?: (i: number) => void; onEditLine?: (i: number) => void; onDeleteLine?: (i: number) => void;
 }) {
-  const [menu, setMenu] = useState<number | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (menu === null) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(null); };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [menu]);
   const pc = String(form.currencyType || form.purchaseCurrency || "");
   const fc = String(form.secondaryCurrency || "");
   const qtyUnit = lines[0]?.qtyName ? translateOptionLabel(lang, String(lines[0].qtyName)) : "";
@@ -200,8 +192,8 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
   );
   return (
     <Card title={t("goods_table", "Goods Table")} icon={Box} testId="pbk-goods-table" flush>
-      <div ref={ref} className="overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-[13px]">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[940px] border-collapse text-[13px]">
           <thead className="bg-slate-50 dark:bg-slate-800/60">
             <tr className="border-b border-slate-200 dark:border-slate-700">
               {head("#")}
@@ -243,29 +235,20 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
                 <td className="px-1.5 py-2 text-center font-mono">{line.op === "/" ? "÷ " : ""}{Number(line.exchangeRate || 0).toLocaleString("en-US", { maximumFractionDigits: 6 })}</td>
                 <td className="px-1.5 py-2 text-center font-mono font-black text-emerald-700 dark:text-emerald-400">{money(line.finalAmount)}</td>
                 <td className="px-1.5 py-2 text-center font-mono font-bold">{money(line.perUnitAmount)}</td>
-                <td className={cn("sticky end-0 px-2 py-2 text-center", menu === i && "z-10", editingIndex === i ? "bg-amber-50 dark:bg-amber-950" : "bg-white dark:bg-slate-900")}>
-                  <button type="button" aria-label={t("col_action", "Action")} data-testid="pbk-goods-row-menu"
-                    onClick={() => setMenu(menu === i ? null : i)}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
-                    <MoreVertical className="h-4 w-4" />
-                  </button>
-                  {menu === i && (
-                    <div role="menu" className="absolute end-2 top-9 z-50 w-32 rounded-xl border border-slate-200 bg-white py-1 text-start shadow-xl dark:border-slate-700 dark:bg-slate-900">
-                      <button type="button" role="menuitem" onClick={() => { setMenu(null); onViewLine?.(i); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">
-                        <Eye className="h-3.5 w-3.5 text-blue-500" />{t("view", "View")}
-                      </button>
-                      {!readOnly && (
-                        <>
-                          <button type="button" role="menuitem" onClick={() => { setMenu(null); onEditLine?.(i); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">
-                            <Edit3 className="h-3.5 w-3.5 text-amber-500" />{t("edit", "Edit")}
-                          </button>
-                          <button type="button" role="menuitem" onClick={() => { setMenu(null); onDeleteLine?.(i); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30">
-                            <Trash2 className="h-3.5 w-3.5" />{t("delete", "Delete")}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
+                <td className={cn("sticky end-0 px-2 py-1.5 text-center", editingIndex === i ? "bg-amber-50 dark:bg-amber-950" : "bg-white dark:bg-slate-900")}>
+                  {/* the buttons stand in the row: a pop-up menu was cut off by the table's own scroll box */}
+                  <div className="inline-flex items-center gap-1">
+                    {([["view", t("view", "View"), Eye, onViewLine, "text-blue-700 hover:bg-blue-50 dark:text-blue-300"],
+                      ["edit", t("edit", "Edit"), Edit3, onEditLine, "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"],
+                      ["delete", t("delete", "Delete"), Trash2, onDeleteLine, "text-red-700 hover:bg-red-50 dark:text-red-300"]] as const)
+                      .filter(([id]) => id === "view" || !readOnly)
+                      .map(([id, word, Icon, act, look]) => (
+                        <button key={id} type="button" data-testid={`pbk-goods-row-${id}`} aria-label={`${word} ${i + 1}`} title={word} onClick={() => act?.(i)}
+                          className={cn("inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2 text-xs font-bold dark:border-slate-700", look)}>
+                          <Icon className="h-4 w-4" aria-hidden="true" />{id === "edit" && word}
+                        </button>
+                      ))}
+                  </div>
                 </td>
               </tr>
             ))}
