@@ -1308,3 +1308,15 @@ button, a {
   /* the tables' horizontal-scroll wrappers must not clip or scroll the cards */
   [data-responsive-tables] :has(> table[data-cells-labelled]) { overflow-x: visible !important; min-width: 0 !important; max-width: 100%; }
 }
+
+/* ── Every page uses the whole width of the screen ──
+   Pages used to stop at their own width (1024px on one form, 1900px on the next). Papers (A4 previews), windows and any box
+   marked data-page-width="fixed" keep theirs. */
+@media screen {
+  [data-erp-content] .mx-auto:is(.max-w-5xl, .max-w-6xl, .max-w-7xl, .max-w-screen-lg, .max-w-screen-xl, .max-w-screen-2xl, [class*="max-w-[14"], [class*="max-w-[16"], [class*="max-w-[17"], [class*="max-w-[18"], [class*="max-w-[19"], [class*="max-w-[1500px]"]):not([role="dialog"], [data-page-width="fixed"], [role="dialog"] *, [aria-modal="true"] *, .fixed *, [data-page-width="fixed"] *) { max-width: none; width: 100%; }
+}
+/* ── The field a message is about (lib/ui/field-errors.ts) ── */
+[data-field-error] { border-color: #dc2626 !important; background-color: #fef2f2 !important; box-shadow: 0 0 0 2px rgb(220 38 38 / 0.35) !important; }
+.dark [data-field-error] { background-color: #450a0a !important; border-color: #f87171 !important; }
+[data-field-error-label], [data-field-error-label] * { color: #b91c1c !important; }
+.dark [data-field-error-label], .dark [data-field-error-label] * { color: #fca5a5 !important; }

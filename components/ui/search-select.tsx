@@ -247,6 +247,7 @@ export function SearchSelect({
           <button
             type="button"
             disabled={disabled}
+            data-empty={!selectedLabel}
             aria-labelledby={footerCreate && label ? labelId : undefined}
             title={selectedLabel || resolvedPlaceholder}
             className={cn(

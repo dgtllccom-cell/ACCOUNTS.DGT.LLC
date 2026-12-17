@@ -387,16 +387,16 @@ export function PurchaseBookingStep4View({
         }
       />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+      <div className="flex flex-col gap-3">
         {/* Left Sidebar */}
-        <aside className="w-full shrink-0 space-y-3 lg:w-[255px]">
+        <aside className="grid w-full shrink-0 items-stretch gap-3 lg:grid-cols-2">
           {/* ACTIONS — shown here only when the page has no unified top bar (the buttons live up there otherwise) */}
-          <section className={cn(topBarSlot && "hidden", "rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900")}>
+          <section className={cn(topBarSlot && "hidden", "rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-2")}>
             <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
               <Star className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
               <span>{t(lang, "purchase.actions_short", "ACTIONS")}</span>
             </h3>
-            <div className="space-y-2">
+            <div className="grid gap-2 sm:grid-cols-4">
               <button
                 type="button"
                 onClick={onBackToEdit}
@@ -441,26 +441,26 @@ export function PurchaseBookingStep4View({
                 <FileText className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <h3 className="text-xs font-black text-slate-900 dark:text-white">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
                   {t(lang, "pbrep.report_status_title", "Report Status")}
                 </h3>
-                <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {t(lang, "pbrep.step4_progress_sub", "(Step 4 Progress)")}
                 </p>
               </div>
             </div>
-            <div className="space-y-2">
+            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
               {statusItems.map((item) => {
                 const ok = isSaved(item.kind);
                 return (
-                  <div key={item.kind} className="flex items-center justify-between gap-2 text-[11px]">
+                  <div key={item.kind} className="flex items-center justify-between gap-2 text-[13px]">
                     <span className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                       <CheckCircle2 className={cn("h-3.5 w-3.5 shrink-0", ok ? "text-emerald-600" : "text-slate-400")} />
                       <span className="truncate">{item.label}</span>
                     </span>
                     <span
                       className={cn(
-                        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold",
                         ok
                           ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                           : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
@@ -474,8 +474,8 @@ export function PurchaseBookingStep4View({
             </div>
           </section>
 
-          <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="flex items-center gap-2 text-xs font-black"><BookOpen className="h-4 w-4 text-blue-600" />{t(lang, "pbrep.business_roznamcha_title", "Business Roznamcha")}</h3>
+          <section className="grid content-start gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
+            <h3 className="col-span-full flex min-h-9 items-center gap-2 border-b border-slate-100 pb-2 text-sm font-black dark:border-slate-800"><BookOpen className="h-4 w-4 text-blue-600" />{t(lang, "pbrep.business_roznamcha_title", "Business Roznamcha")}</h3>
             <KeyValRow label={t(lang, "pbrep.transfer_status", "Transfer Status")} value={isTransferred ? t(lang, "pbrep.status_transferred", "Transferred") : t(lang, "pbrep.status_pending", "Pending")} />
             <KeyValRow label={t(lang, "pbrep.dr_roznamcha_no", "DR Roznamcha No.")} value={safeVal(isTransferred ? roznamchaDetails?.drRoznamchaNo : null)} mono />
             <KeyValRow label={t(lang, "pbrep.cr_roznamcha_no", "CR Roznamcha No.")} value={safeVal(isTransferred ? roznamchaDetails?.crRoznamchaNo : null)} mono />
@@ -484,7 +484,7 @@ export function PurchaseBookingStep4View({
         </aside>
 
         {/* Main Content Column */}
-        <div className="min-w-0 flex-1 space-y-3">
+        <div className="w-full min-w-0 space-y-3">
           <StepBanner
             icon={<FileText className="h-5 w-5" />}
             title={t(lang, "pbrep.step4_banner_title", "Step 4 – Reports (Write & Save)")}
@@ -510,7 +510,7 @@ export function PurchaseBookingStep4View({
           )}
 
           {data.locked && orderId && (
-            <p role="status" data-testid="report-locked-note" className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-[11px] font-semibold text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+            <p role="status" data-testid="report-locked-note" className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-[13px] font-semibold text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
               {t(lang, "pbrep.locked_note", "This bill is posted / transferred: the report is read-only. Remarks cannot be changed here because editing a posted bill reverses its posting.")}
             </p>
           )}
@@ -532,7 +532,7 @@ export function PurchaseBookingStep4View({
                   <header className={cn("flex items-center justify-between gap-2 bg-gradient-to-r px-3 py-2 text-white", card.headerCls)}>
                     <div className="flex min-w-0 items-center gap-2">
                       {card.icon}
-                      <h3 className="truncate text-xs font-black tracking-wide">{card.title}</h3>
+                      <h3 className="truncate text-sm font-black tracking-wide">{card.title}</h3>
                     </div>
                     <BillReportLibraryPicker kind={libraryKindForRemark(card.kind)} lang={lang} disabled={isReadOnly} onPick={(text) => updateField(card.kind, text)} />
                   </header>
@@ -543,14 +543,14 @@ export function PurchaseBookingStep4View({
                     <div className="relative flex-1">
                       <textarea
                         ref={card.ref}
-                        rows={4}
+                        rows={6}
                         maxLength={SMALL_CARD_LIMIT}
                         value={val}
                         disabled={isReadOnly}
                         data-testid={card.testId}
                         onChange={(e) => updateField(card.kind, e.target.value)}
                         placeholder={autoDrafts[card.kind]}
-                        className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 pe-8 text-[11px] font-medium leading-relaxed text-slate-800 outline-none focus:border-blue-500 focus:bg-white disabled:cursor-not-allowed disabled:opacity-75 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:focus:bg-slate-900"
+                        className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 pe-8 text-[13px] font-medium leading-relaxed text-slate-800 outline-none focus:border-blue-500 focus:bg-white disabled:cursor-not-allowed disabled:opacity-75 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:focus:bg-slate-900"
                       />
                       {!isReadOnly && (
                         // Pencil = the drop-down of this report type's saved texts (Settings → Bill Report Details),
@@ -565,7 +565,7 @@ export function PurchaseBookingStep4View({
                         />
                       )}
                     </div>
-                    <div className="text-end text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    <div className="text-end text-xs font-semibold text-slate-500 dark:text-slate-400">
                       {t(lang, "pbrep.characters_count", "Characters")}: {val.length.toLocaleString("en-US")} / 2,000
                     </div>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -574,7 +574,7 @@ export function PurchaseBookingStep4View({
                         data-testid={card.saveTestId}
                         disabled={isReadOnly || savingKind !== null}
                         onClick={() => handleSaveOne(card.kind)}
-                        className="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-blue-600 to-sky-600 px-2 text-[11px] font-bold text-white shadow-2xs transition hover:from-blue-700 hover:to-sky-700 disabled:opacity-50"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-600 px-2 text-[13px] font-bold text-white shadow-2xs transition hover:from-blue-700 hover:to-sky-700 disabled:opacity-50"
                       >
                         {savingKind === card.kind ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
                         <span>{t(lang, "common.save", "Save")}</span>
@@ -582,7 +582,7 @@ export function PurchaseBookingStep4View({
                       <button
                         type="button"
                         onClick={() => setViewOpen(true)}
-                        className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-[13px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <Eye className="h-3 w-3" />
                         <span>{t(lang, "pbrep.view", "View")}</span>
@@ -591,7 +591,7 @@ export function PurchaseBookingStep4View({
                         type="button"
                         disabled={isReadOnly}
                         onClick={() => handleClear(card.kind)}
-                        className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-rose-950/30"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-[13px] font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-rose-950/30"
                       >
                         <Trash2 className="h-3 w-3" />
                         <span>{t(lang, "pbrep.clear", "Clear")}</span>
@@ -617,7 +617,7 @@ export function PurchaseBookingStep4View({
               </div>
               <div className="flex items-center gap-1.5">
                 <BillReportLibraryPicker kind="final" lang={lang} disabled={data.locked && Boolean(orderId)} onPick={(text) => updateField("journal", text)} />
-                <span className="inline-flex items-center gap-1 rounded bg-white/20 px-2 py-0.5 text-[10px] font-bold">
+                <span className="inline-flex items-center gap-1 rounded bg-white/20 px-2 py-0.5 text-xs font-bold">
                   <Clock className="h-3 w-3" />
                   {isSaved("journal") ? t(lang, "pbrep.badge_saved", "Saved") : t(lang, "pbrep.badge_not_saved", "Not Saved")}
                 </span>
@@ -683,7 +683,7 @@ export function PurchaseBookingStep4View({
               </div>
 
               <div className="flex shrink-0 flex-col justify-between gap-2 lg:w-[145px]">
-                <div className="text-end text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="text-end text-[13px] font-semibold text-slate-500 dark:text-slate-400">
                   {t(lang, "pbrep.characters_count", "Characters")}: {drafts.journal.length.toLocaleString("en-US")} / 5,000
                 </div>
                 <div className="flex flex-row gap-2 lg:flex-col">
