@@ -15173,6 +15173,22 @@ export type UiKey =
   | "rc.serial.country"
   | "rc.serial.branch"
   | "rc.serial.entry"
+  | "ostudio.settings"
+  | "ostudio.sec_paper"
+  | "ostudio.sec_look"
+  | "ostudio.parts"
+  | "ostudio.parts_note"
+  | "ostudio.part_logo"
+  | "ostudio.part_contact"
+  | "ostudio.part_tax_no"
+  | "ostudio.part_details"
+  | "ostudio.part_words"
+  | "ostudio.part_qr"
+  | "ostudio.part_bank"
+  | "ostudio.part_terms"
+  | "ostudio.part_notes"
+  | "ostudio.part_signatures"
+  | "ostudio.part_stamp"
   | "sbr.edited_times"
   | "sbr.title_short"
   | "sbr.search"
@@ -43959,6 +43975,22 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "ostudio.settings": "Settings",
+  "ostudio.sec_paper": "Paper and margins",
+  "ostudio.sec_look": "Colour and text",
+  "ostudio.parts": "What to show",
+  "ostudio.parts_note": "Goods, parties and totals always print.",
+  "ostudio.part_logo": "Logo",
+  "ostudio.part_contact": "Company address and phone",
+  "ostudio.part_tax_no": "Tax number (TRN)",
+  "ostudio.part_details": "Details box (ports, currency, terms)",
+  "ostudio.part_words": "Amount in words",
+  "ostudio.part_qr": "QR code",
+  "ostudio.part_bank": "Bank details",
+  "ostudio.part_terms": "Terms",
+  "ostudio.part_notes": "Notes and declaration",
+  "ostudio.part_signatures": "Signature lines",
+  "ostudio.part_stamp": "Stamp",
   "rc.kpi.daily": "Daily entries",
   "rc.kpi.day": "This day",
   "rc.kpi.all": "All in this list",
@@ -74549,6 +74581,22 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "ostudio.settings": "سیٹنگ",
+  "ostudio.sec_paper": "کاغذ اور حاشیہ",
+  "ostudio.sec_look": "رنگ اور لکھائی",
+  "ostudio.parts": "کیا دکھانا ہے",
+  "ostudio.parts_note": "مال، پارٹی اور ٹوٹل ہمیشہ پرنٹ ہوتے ہیں۔",
+  "ostudio.part_logo": "لوگو",
+  "ostudio.part_contact": "کمپنی کا پتہ اور فون",
+  "ostudio.part_tax_no": "ٹیکس نمبر (TRN)",
+  "ostudio.part_details": "تفصیل کا ڈبہ (بندرگاہ، کرنسی، شرائط)",
+  "ostudio.part_words": "رقم لفظوں میں",
+  "ostudio.part_qr": "کیو آر کوڈ",
+  "ostudio.part_bank": "بینک کی تفصیل",
+  "ostudio.part_terms": "شرائط",
+  "ostudio.part_notes": "نوٹ اور اقرارنامہ",
+  "ostudio.part_signatures": "دستخط کی جگہ",
+  "ostudio.part_stamp": "مہر",
   "rc.kpi.daily": "روزانہ کی انٹریاں",
   "rc.kpi.day": "اس دن",
   "rc.kpi.all": "اس لسٹ کا ٹوٹل",
@@ -105365,6 +105413,22 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "ostudio.settings": "الإعدادات",
+  "ostudio.sec_paper": "الورق والهوامش",
+  "ostudio.sec_look": "اللون والنص",
+  "ostudio.parts": "ما الذي يظهر",
+  "ostudio.parts_note": "تُطبع البضاعة والأطراف والإجماليات دائماً.",
+  "ostudio.part_logo": "الشعار",
+  "ostudio.part_contact": "عنوان الشركة وهاتفها",
+  "ostudio.part_tax_no": "الرقم الضريبي (TRN)",
+  "ostudio.part_details": "مربع التفاصيل (الموانئ والعملة والشروط)",
+  "ostudio.part_words": "المبلغ كتابةً",
+  "ostudio.part_qr": "رمز QR",
+  "ostudio.part_bank": "تفاصيل البنك",
+  "ostudio.part_terms": "الشروط",
+  "ostudio.part_notes": "الملاحظات والإقرار",
+  "ostudio.part_signatures": "خطوط التوقيع",
+  "ostudio.part_stamp": "الختم",
   "rc.kpi.daily": "القيود اليومية",
   "rc.kpi.day": "هذا اليوم",
   "rc.kpi.all": "إجمالي هذه القائمة",
@@ -136180,6 +136244,22 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "ostudio.settings": "تنظیمات",
+  "ostudio.sec_paper": "کاغذ و حاشیه",
+  "ostudio.sec_look": "رنگ و نوشته",
+  "ostudio.parts": "چه چیزی نشان داده شود",
+  "ostudio.parts_note": "کالا، طرف‌ها و جمع‌ها همیشه چاپ می‌شوند.",
+  "ostudio.part_logo": "لوگو",
+  "ostudio.part_contact": "نشانی و تلفن شرکت",
+  "ostudio.part_tax_no": "شماره مالیاتی (TRN)",
+  "ostudio.part_details": "کادر جزئیات (بندر، ارز، شرایط)",
+  "ostudio.part_words": "مبلغ به حروف",
+  "ostudio.part_qr": "کد QR",
+  "ostudio.part_bank": "جزئیات بانک",
+  "ostudio.part_terms": "شرایط",
+  "ostudio.part_notes": "یادداشت و اظهارنامه",
+  "ostudio.part_signatures": "محل امضا",
+  "ostudio.part_stamp": "مهر",
   "rc.kpi.daily": "ثبت‌های روزانه",
   "rc.kpi.day": "این روز",
   "rc.kpi.all": "جمع این فهرست",
@@ -167000,6 +167080,22 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "ostudio.settings": "تنظیمات",
+  "ostudio.sec_paper": "کاغذ او حاشیې",
+  "ostudio.sec_look": "رنګ او لیک",
+  "ostudio.parts": "څه باید وښودل شي",
+  "ostudio.parts_note": "توکي، اړخونه او ټولټال تل چاپېږي.",
+  "ostudio.part_logo": "لوګو",
+  "ostudio.part_contact": "د شرکت پته او ټلیفون",
+  "ostudio.part_tax_no": "د مالیې شمېره (TRN)",
+  "ostudio.part_details": "د جزئیاتو بکس (بندر، اسعار، شرایط)",
+  "ostudio.part_words": "اندازه په ټکو",
+  "ostudio.part_qr": "د QR کوډ",
+  "ostudio.part_bank": "د بانک جزئیات",
+  "ostudio.part_terms": "شرایط",
+  "ostudio.part_notes": "یادښت او اقرار",
+  "ostudio.part_signatures": "د لاسلیک ځای",
+  "ostudio.part_stamp": "مهر",
   "rc.kpi.daily": "ورځنۍ انټرۍ",
   "rc.kpi.day": "دا ورځ",
   "rc.kpi.all": "د دې لېست ټولټال",
