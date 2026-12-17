@@ -2646,6 +2646,8 @@ export type UiKey =
   | "mgmt.err_create_country"
   | "mgmt.err_add_country"
   | "mgmt.country_added"
+  | "aiassist.pages_found"
+  | "aiassist.ex_where"
   | "aiassist.ex_profit"
   | "aiassist.ex_balance"
   | "aiassist.ex_cash"
@@ -4441,7 +4443,7 @@ export type UiKey =
   | "wa.f_phone_id"
   | "wa.f_waba_id"
   | "wa.f_token"
-  | "wa.access_denied"
+  | "wa.admins_only"
   | "wa.return_inbox"
   | "wa.back_inbox"
   | "wa.setup_title"
@@ -32532,6 +32534,8 @@ const en: Dict = {
 
 
 
+  "aiassist.ex_where": "Where is the cash entry form?",
+  "aiassist.pages_found": "Open one of these pages. On the page press New (or +), fill the fields and save.",
   "aiassist.ex_profit": "What is our net profit this year?",
 
 
@@ -32548,7 +32552,7 @@ const en: Dict = {
   "aiassist.open": "Ask the AI Business Assistant",
 
 
-  "aiassist.placeholder": "Ask about profit, balance sheet, cash, purchases, sales, outstanding…",
+  "aiassist.placeholder": "Ask where a form is, or about profit, cash, sales…",
 
 
   "aiassist.send": "Ask",
@@ -34981,7 +34985,7 @@ const en: Dict = {
   "rsms.banner_live_webhook": "Live Webhook",
 
 
-  "rsms.banner_connect_hint": "Click Connect Official WhatsApp, then enter your branch phone number to receive a 6-digit verification code.",
+  "rsms.banner_connect_hint": "Click Connect Official WhatsApp, choose your branch and enter the number's details from Meta.",
 
 
   "rsms.connect_btn": "Connect Official WhatsApp",
@@ -36296,7 +36300,7 @@ const en: Dict = {
   "wa.f_token": "Permanent System User Access Token",
 
 
-  "wa.access_denied": "Access Denied — WhatsApp Business Account Configuration is strictly restricted to Super Admin.",
+  "wa.admins_only": "Only an administrator can connect a WhatsApp number.",
 
 
   "wa.return_inbox": "Return to Inbox",
@@ -63269,6 +63273,8 @@ const ur: Dict = {
 
 
 
+  "aiassist.ex_where": "کیش انٹری کا فارم کہاں ہے؟",
+  "aiassist.pages_found": "ان میں سے صفحہ کھولیں۔ وہاں نیا (یا +) دبائیں، خانے بھریں اور محفوظ کریں۔",
   "aiassist.ex_profit": "اس سال ہمارا خالص منافع کیا ہے؟",
 
 
@@ -63285,7 +63291,7 @@ const ur: Dict = {
   "aiassist.open": "اے آئی بزنس اسسٹنٹ سے پوچھیں",
 
 
-  "aiassist.placeholder": "منافع، بیلنس شیٹ، کیش، خریداری، فروخت، بقایا کے بارے میں پوچھیں…",
+  "aiassist.placeholder": "پوچھیں کہ فارم کہاں ہے، یا منافع، کیش، فروخت کے بارے میں…",
 
 
   "aiassist.send": "پوچھیں",
@@ -65419,7 +65425,7 @@ const ur: Dict = {
   "rsms.banner_live_webhook": "لائیو ویب ہک",
 
 
-  "rsms.banner_connect_hint": "Connect Official WhatsApp پر کلک کریں، پھر 6 ہندسوں کا تصدیقی کوڈ حاصل کرنے کے لیے اپنی برانچ کا فون نمبر درج کریں۔",
+  "rsms.banner_connect_hint": "Connect Official WhatsApp پر کلک کریں، اپنی برانچ چنیں اور Meta سے ملی ہوئی نمبر کی تفصیل درج کریں۔",
 
 
   "rsms.connect_btn": "آفیشل واٹس ایپ منسلک کریں",
@@ -66734,7 +66740,7 @@ const ur: Dict = {
   "wa.f_token": "مستقل سسٹم یوزر ایکسیس ٹوکن",
 
 
-  "wa.access_denied": "رسائی مسترد — واٹس ایپ بزنس اکاؤنٹ کنفیگریشن سختی سے صرف سپر ایڈمن تک محدود ہے۔",
+  "wa.admins_only": "صرف ایڈمن ہی واٹس ایپ نمبر جوڑ سکتا ہے۔",
 
 
   "wa.return_inbox": "اِن باکس پر واپس جائیں",
@@ -94103,6 +94109,8 @@ const ar: Dict = {
 
 
 
+  "aiassist.ex_where": "أين نموذج قيد النقدية؟",
+  "aiassist.pages_found": "افتح إحدى هذه الصفحات. اضغط على جديد (أو +)، ثم املأ الحقول واحفظ.",
   "aiassist.ex_profit": "ما هو صافي ربحنا هذا العام؟",
 
 
@@ -94119,7 +94127,7 @@ const ar: Dict = {
   "aiassist.open": "اسأل المساعد التجاري بالذكاء الاصطناعي",
 
 
-  "aiassist.placeholder": "اسأل عن الربح والميزانية والنقد والمشتريات والمبيعات والمستحقات…",
+  "aiassist.placeholder": "اسأل عن مكان النموذج أو عن الربح والنقد والمبيعات…",
 
 
   "aiassist.send": "اسأل",
@@ -96253,7 +96261,7 @@ const ar: Dict = {
   "rsms.banner_live_webhook": "خطاف ويب مباشر",
 
 
-  "rsms.banner_connect_hint": "انقر على ربط WhatsApp الرسمي، ثم أدخل رقم هاتف فرعك لتلقّي رمز تحقق من 6 أرقام.",
+  "rsms.banner_connect_hint": "انقر على ربط WhatsApp الرسمي، ثم اختر فرعك وأدخل بيانات الرقم من Meta.",
 
 
   "rsms.connect_btn": "ربط WhatsApp الرسمي",
@@ -97568,7 +97576,7 @@ const ar: Dict = {
   "wa.f_token": "رمز وصول مستخدم النظام الدائم",
 
 
-  "wa.access_denied": "تم رفض الوصول — إعداد حساب واتساب للأعمال مقيّد بشدة على المشرف العام فقط.",
+  "wa.admins_only": "يمكن للمسؤول فقط ربط رقم واتساب.",
 
 
   "wa.return_inbox": "العودة إلى صندوق الوارد",
@@ -124987,6 +124995,8 @@ const fa: Dict = {
 
 
 
+  "aiassist.ex_where": "فرم ثبت نقدی کجاست؟",
+  "aiassist.pages_found": "یکی از این صفحه‌ها را باز کنید. دکمهٔ جدید (یا +) را بزنید، خانه‌ها را پر کنید و ذخیره کنید.",
   "aiassist.ex_profit": "سود خالص ما امسال چقدر است؟",
 
 
@@ -125003,7 +125013,7 @@ const fa: Dict = {
   "aiassist.open": "از دستیار تجاری هوش مصنوعی بپرسید",
 
 
-  "aiassist.placeholder": "درباره سود، ترازنامه، نقد، خرید، فروش، معوقه بپرسید…",
+  "aiassist.placeholder": "بپرسید فرم کجاست، یا دربارهٔ سود، نقد، فروش…",
 
 
   "aiassist.send": "بپرس",
@@ -127137,7 +127147,7 @@ const fa: Dict = {
   "rsms.banner_live_webhook": "وب‌هوک زنده",
 
 
-  "rsms.banner_connect_hint": "روی اتصال WhatsApp رسمی کلیک کنید، سپس شماره تلفن شعبه خود را برای دریافت کد تأیید ۶ رقمی وارد کنید.",
+  "rsms.banner_connect_hint": "روی اتصال WhatsApp رسمی کلیک کنید، شعبهٔ خود را انتخاب کنید و مشخصات شماره از Meta را وارد کنید.",
 
 
   "rsms.connect_btn": "اتصال WhatsApp رسمی",
@@ -128452,7 +128462,7 @@ const fa: Dict = {
   "wa.f_token": "توکن دسترسی دائمی کاربر سیستم",
 
 
-  "wa.access_denied": "دسترسی رد شد — پیکربندی حساب تجاری واتساپ به‌شدت فقط به سوپر ادمین محدود است.",
+  "wa.admins_only": "فقط مدیر می‌تواند شمارهٔ واتساپ را وصل کند.",
 
 
   "wa.return_inbox": "بازگشت به صندوق ورودی",
@@ -155867,6 +155877,8 @@ const ps: Dict = {
 
 
 
+  "aiassist.ex_where": "د نغدو انټري فورمه چیرته ده؟",
+  "aiassist.pages_found": "له دې پاڼو یوه پرانیزئ. هلته نوی (یا +) کېکاږئ، خانې ډکې کړئ او خوندي یې کړئ.",
   "aiassist.ex_profit": "زموږ خالص ګټه پدې کال کومه ده؟",
 
 
@@ -155883,7 +155895,7 @@ const ps: Dict = {
   "aiassist.open": "د بزنس AI مرستیال نه پوښتنه وکړئ",
 
 
-  "aiassist.placeholder": "د ګټې، بیلانس، نغدو، پیرودنې، پلور، پاتې کالاو په اړه وپوښتئ…",
+  "aiassist.placeholder": "وپوښتئ چې فورمه چیرته ده، یا د ګټې، نغدو، پلور په اړه…",
 
 
   "aiassist.send": "وپوښتئ",
@@ -158017,7 +158029,7 @@ const ps: Dict = {
   "rsms.banner_live_webhook": "ژوندی ویب هوک",
 
 
-  "rsms.banner_connect_hint": "په Connect Official WhatsApp کلیک وکړئ، بیا د ۶ عددي تایید کوډ ترلاسه کولو لپاره د خپلې څانګې د تلیفون شمیره دننه کړئ.",
+  "rsms.banner_connect_hint": "په Connect Official WhatsApp کلیک وکړئ، خپله څانګه وټاکئ او د Meta څخه د شمېرې معلومات دننه کړئ.",
 
 
   "rsms.connect_btn": "رسمي WhatsApp وصل کړئ",
@@ -159332,7 +159344,7 @@ const ps: Dict = {
   "wa.f_token": "د سیسټم کاروونکي دایمي لاسرسي ټوکن",
 
 
-  "wa.access_denied": "لاسرسی رد شو — د واټساپ بزنس حساب تنظیم په کلکه یوازې سوپر اډمین ته محدود دی.",
+  "wa.admins_only": "یوازې اډمین کولی شي د واټساپ شمېره ونښلوي.",
 
 
   "wa.return_inbox": "بیرته صندوق ته",

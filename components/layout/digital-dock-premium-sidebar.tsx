@@ -1134,6 +1134,24 @@ function filterByRolesAndPermissions<T extends { key?: string; roles?: string[];
     .filter((it) => it.children === undefined || (it as any).href || (it.children as any[]).length > 0) as T[];
 }
 
+/** Every page in this login's own menu, flattened - the top-bar search and the assistant offer exactly these. */
+export function allowedMenuPages(
+  roles: string[] | null | undefined,
+  permissions: string[] | null | undefined,
+  shippingContext?: ShippingContext
+): { href: string; label: string; section: string }[] {
+  const tree = filterByRolesAndPermissions(DAMAN_SIDEBAR_ITEMS as any[], new Set((roles ?? []).map(String)), new Set((permissions ?? []).map(String)), shippingContext);
+  const pages = new Map<string, { href: string; label: string; section: string }>();
+  const walk = (list: any[], above: string[]) => {
+    for (const item of list) {
+      if (item.href && !pages.has(item.href)) pages.set(item.href, { href: item.href, label: item.label, section: above.join(" ") });
+      if (item.children) walk(item.children, [...above, item.label]);
+    }
+  };
+  walk(tree, []);
+  return [...pages.values()];
+}
+
 function DigitalDockPremiumSidebarContent({
   onNavigate,
   onToggleCollapse,

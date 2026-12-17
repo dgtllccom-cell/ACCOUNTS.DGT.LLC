@@ -30,7 +30,6 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { cn } from "@/lib/utils";
-import { WhatsAppWizardModal } from "@/features/whatsapp/components/whatsapp-wizard-modal";
 
 type ConversationItem = {
   id: string;
@@ -110,7 +109,6 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
   const [isSending, setIsSending] = useState(false);
   const [aiDraft, setAiDraft] = useState<string | null>(null);
   const [showConfigModal, setShowConfigModal] = useState(false);
-  const [showQrModal, setShowQrModal] = useState(false);
   const [selectedBranchScope, setSelectedBranchScope] = useState("global");
   const [branchScopeOptions, setBranchScopeOptions] = useState<BranchScopeOption[]>([]);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -401,7 +399,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
             {isSuperAdmin && (
               <>
                 <button
-                  onClick={() => setShowQrModal(true)}
+                  onClick={() => window.location.assign("/dashboard/messages/whatsapp/setup")}
                   className="h-10 px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 font-black text-xs flex items-center gap-2 shadow-lg shadow-emerald-950/50 border border-emerald-300/40 transition-all active:scale-95 cursor-pointer"
                 >
                   <QrCode className="h-4 w-4 text-slate-950" /> {_("rsms.connect_btn", "Connect Official WhatsApp")}
@@ -852,23 +850,6 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
         </div>
       )}
 
-      {/* WhatsApp Device Link & Connection Wizard Modal */}
-      <WhatsAppWizardModal
-        isOpen={showQrModal}
-        onClose={() => setShowQrModal(false)}
-        defaultPhoneNumber={whatsappConfig.officialNumber ?? undefined}
-        defaultScope={selectedBranchScope}
-        onConnected={(acc) => {
-          setWhatsappConfig((prev) => ({
-            ...prev,
-            officialNumber: acc.phoneNumber || prev.officialNumber,
-            accountName: acc.displayName || prev.accountName,
-            isConnected: true
-          }));
-          fetchWhatsAppStatus();
-          fetchConversations();
-        }}
-      />
     </div>
   );
 }

@@ -76,6 +76,17 @@ export async function withReadPg<T>(fn: (sql: ReturnType<typeof postgres>) => Pr
 }
 
 /**
+ * Single-statement reads and writes on the {@link getSharedPg} pool, for small calls that run every few seconds
+ * (chat unread counts, presence, typing). Each statement commits on its own, so never use it for a transaction.
+ * Returns null when DATABASE_URL isn't set.
+ */
+export async function withPooledPg<T>(fn: (sql: ReturnType<typeof postgres>) => Promise<T>): Promise<T | null> {
+  const sql = getSharedPg();
+  if (!sql) return null;
+  return await fn(sql);
+}
+
+/**
  * Runs `fn` with a short-lived direct-Postgres connection when DATABASE_URL is configured,
  * always closing the connection afterward. Returns null if DATABASE_URL isn't set, so
  * callers can fall back to the Supabase client path.
