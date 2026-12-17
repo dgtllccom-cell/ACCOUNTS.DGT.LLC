@@ -105,7 +105,7 @@ export async function PATCH(
       const uid = parseInt(messageId.split('-').pop() || '0', 10);
 
       if (uid > 0) {
-        await client.messageMove(uid, toMailbox);
+        await client.messageMove(String(uid), toMailbox, { uid: true });
       }
 
       await client.logout();

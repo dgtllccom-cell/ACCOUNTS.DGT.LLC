@@ -9398,6 +9398,7 @@ export type UiKey =
   | "dgtc.title"
   | "dgtc.subtitle"
   | "dgtc.open"
+  | "dgtc.new_message"
   | "dgtc.close"
   | "dgtc.search_placeholder"
   | "dgtc.new_chat"
@@ -11556,6 +11557,17 @@ export type UiKey =
   | "email_system.mail_app"
   | "email_system.doc_sent"
   | "email_system.external_attach_note"
+  | "email_system.total_received"
+  | "email_system.total_sent"
+  | "email_system.received"
+  | "email_system.unread"
+  | "email_system.box_no_password"
+  | "email_system.box_no_connect"
+  | "email_system.attachments"
+  | "email_system.preview"
+  | "email_system.download"
+  | "email_system.attach_limit"
+  | "email_system.remove"
   | "email_system.role_super_title"
   | "email_system.role_super_note"
   | "email_system.role_country_title"
@@ -30357,6 +30369,7 @@ const en: Dict = {
   "dgtc.title": "DGT Connect",
   "dgtc.subtitle": "Internal ERP chat",
   "dgtc.open": "Open chat",
+  "dgtc.new_message": "New message",
   "dgtc.close": "Close",
   "dgtc.search_placeholder": "Search people and messages",
   "dgtc.new_chat": "New chat",
@@ -40513,6 +40526,17 @@ const en: Dict = {
   "email_system.mail_app": "Mail app",
   "email_system.doc_sent": "Email sent",
   "email_system.external_attach_note": "Gmail, Outlook and the mail app do not receive the file automatically: attach the downloaded PDF there.",
+  "email_system.total_received": "Total received",
+  "email_system.total_sent": "Total sent",
+  "email_system.received": "Received",
+  "email_system.unread": "Unread",
+  "email_system.box_no_password": "Password not saved yet",
+  "email_system.box_no_connect": "Could not connect",
+  "email_system.attachments": "Attachments",
+  "email_system.preview": "Preview",
+  "email_system.download": "Download",
+  "email_system.attach_limit": "Up to 3 files, 7 MB in total.",
+  "email_system.remove": "Remove",
   "email_system.role_super_title": "Super Admin Mail Centre",
   "email_system.role_super_note": "Every country and branch mailbox in one place.",
   "email_system.role_country_title": "Country Admin Mail",
@@ -61069,6 +61093,7 @@ const ur: Dict = {
   "dgtc.title": "ڈی جی ٹی کنیکٹ",
   "dgtc.subtitle": "اندرونی ای آر پی چیٹ",
   "dgtc.open": "چیٹ کھولیں",
+  "dgtc.new_message": "نیا پیغام",
   "dgtc.close": "بند کریں",
   "dgtc.search_placeholder": "لوگ اور پیغامات تلاش کریں",
   "dgtc.new_chat": "نئی چیٹ",
@@ -71122,6 +71147,17 @@ const ur: Dict = {
   "email_system.mail_app": "میل ایپ",
   "email_system.doc_sent": "ای میل بھیج دی گئی",
   "email_system.external_attach_note": "Gmail، Outlook اور میل ایپ میں فائل خود نہیں لگتی: ڈاؤن لوڈ شدہ PDF وہاں منسلک کریں۔",
+  "email_system.total_received": "کل موصول",
+  "email_system.total_sent": "کل ارسال",
+  "email_system.received": "موصول",
+  "email_system.unread": "ان پڑھی",
+  "email_system.box_no_password": "پاس ورڈ ابھی محفوظ نہیں",
+  "email_system.box_no_connect": "رابطہ نہ ہو سکا",
+  "email_system.attachments": "منسلک فائلیں",
+  "email_system.preview": "پیش منظر",
+  "email_system.download": "ڈاؤن لوڈ",
+  "email_system.attach_limit": "زیادہ سے زیادہ 3 فائلیں، کل 7 MB۔",
+  "email_system.remove": "ہٹائیں",
   "email_system.role_super_title": "سپر ایڈمن میل سینٹر",
   "email_system.role_super_note": "تمام ممالک اور برانچوں کے میل باکس ایک جگہ۔",
   "email_system.role_country_title": "کنٹری ایڈمن میل",
@@ -91856,6 +91892,7 @@ const ar: Dict = {
   "dgtc.title": "DGT كونكت",
   "dgtc.subtitle": "دردشة ERP الداخلية",
   "dgtc.open": "فتح المحادثة",
+  "dgtc.new_message": "رسالة جديدة",
   "dgtc.close": "إغلاق",
   "dgtc.search_placeholder": "ابحث عن الأشخاص والرسائل",
   "dgtc.new_chat": "محادثة جديدة",
@@ -101960,6 +101997,17 @@ const ar: Dict = {
   "email_system.mail_app": "تطبيق البريد",
   "email_system.doc_sent": "تم إرسال الرسالة",
   "email_system.external_attach_note": "لا يصل الملف تلقائيًا إلى Gmail وOutlook وتطبيق البريد: أرفق ملف PDF الذي تم تنزيله.",
+  "email_system.total_received": "إجمالي الوارد",
+  "email_system.total_sent": "إجمالي المرسل",
+  "email_system.received": "الوارد",
+  "email_system.unread": "غير مقروءة",
+  "email_system.box_no_password": "لم تُحفظ كلمة المرور بعد",
+  "email_system.box_no_connect": "تعذر الاتصال",
+  "email_system.attachments": "المرفقات",
+  "email_system.preview": "معاينة",
+  "email_system.download": "تنزيل",
+  "email_system.attach_limit": "3 ملفات كحد أقصى، بإجمالي 7 ميغابايت.",
+  "email_system.remove": "إزالة",
   "email_system.role_super_title": "مركز بريد المدير العام",
   "email_system.role_super_note": "صناديق بريد كل الدول والفروع في مكان واحد.",
   "email_system.role_country_title": "بريد مدير الدولة",
@@ -122693,6 +122741,7 @@ const fa: Dict = {
   "dgtc.title": "DGT کانکت",
   "dgtc.subtitle": "چت داخلی ERP",
   "dgtc.open": "باز کردن گفتگو",
+  "dgtc.new_message": "پیام جدید",
   "dgtc.close": "بستن",
   "dgtc.search_placeholder": "جستجوی افراد و پیام‌ها",
   "dgtc.new_chat": "گفتگوی جدید",
@@ -132797,6 +132846,17 @@ const fa: Dict = {
   "email_system.mail_app": "برنامه ایمیل",
   "email_system.doc_sent": "ایمیل ارسال شد",
   "email_system.external_attach_note": "فایل به‌طور خودکار به Gmail، Outlook و برنامه ایمیل نمی‌رود: PDF دانلودشده را آنجا پیوست کنید.",
+  "email_system.total_received": "کل دریافتی",
+  "email_system.total_sent": "کل ارسالی",
+  "email_system.received": "دریافتی",
+  "email_system.unread": "خوانده‌نشده",
+  "email_system.box_no_password": "رمز عبور هنوز ذخیره نشده",
+  "email_system.box_no_connect": "اتصال برقرار نشد",
+  "email_system.attachments": "پیوست‌ها",
+  "email_system.preview": "پیش‌نمایش",
+  "email_system.download": "دانلود",
+  "email_system.attach_limit": "حداکثر ۳ فایل، مجموعاً ۷ مگابایت.",
+  "email_system.remove": "حذف",
   "email_system.role_super_title": "مرکز ایمیل مدیر کل",
   "email_system.role_super_note": "صندوق‌های ایمیل همه کشورها و شعبه‌ها در یک جا.",
   "email_system.role_country_title": "ایمیل مدیر کشور",
@@ -153528,6 +153588,7 @@ const ps: Dict = {
   "dgtc.title": "DGT کنیکټ",
   "dgtc.subtitle": "دننی ERP چیټ",
   "dgtc.open": "چیټ خلاص کړئ",
+  "dgtc.new_message": "نوی پیغام",
   "dgtc.close": "بند کړئ",
   "dgtc.search_placeholder": "خلک او پیغامونه ولټوئ",
   "dgtc.new_chat": "نوی چیټ",
@@ -163639,6 +163700,17 @@ const ps: Dict = {
   "email_system.mail_app": "د برېښنالیک اپ",
   "email_system.doc_sent": "برېښنالیک ولېږل شو",
   "email_system.external_attach_note": "Gmail، Outlook او د برېښنالیک اپ ته فایل پخپله نه ځي: ډاونلوډ شوی PDF هلته ضمیمه کړئ.",
+  "email_system.total_received": "ټول ترلاسه شوي",
+  "email_system.total_sent": "ټول لېږل شوي",
+  "email_system.received": "ترلاسه شوي",
+  "email_system.unread": "نالوستي",
+  "email_system.box_no_password": "پټنوم لا نه دی خوندي شوی",
+  "email_system.box_no_connect": "اړیکه ونه شوه",
+  "email_system.attachments": "ضمیمې",
+  "email_system.preview": "مخکتنه",
+  "email_system.download": "ډاونلوډ",
+  "email_system.attach_limit": "تر ۳ فایلونو پورې، ټولټال ۷ MB.",
+  "email_system.remove": "لرې کول",
   "email_system.role_super_title": "د سوپر اډمین د برېښنالیک مرکز",
   "email_system.role_super_note": "د ټولو هېوادونو او څانګو میل بکسونه په یو ځای کې.",
   "email_system.role_country_title": "د هېواد اډمین برېښنالیک",

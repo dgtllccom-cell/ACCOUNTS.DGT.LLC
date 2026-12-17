@@ -87,9 +87,9 @@ export async function PATCH(
 
       if (uid > 0) {
         if (validation.data.isFlagged) {
-          await client.messageFlagsAdd(uid, ["\\Flagged"]);
+          await client.messageFlagsAdd(String(uid), ["\\Flagged"], { uid: true });
         } else {
-          await client.messageFlagsRemove(uid, ["\\Flagged"]);
+          await client.messageFlagsRemove(String(uid), ["\\Flagged"], { uid: true });
         }
       }
 

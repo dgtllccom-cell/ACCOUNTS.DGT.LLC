@@ -93,9 +93,9 @@ export async function PATCH(
       if (uid > 0) {
         // Mark flag
         if (validation.data.isRead) {
-          await client.messageFlagsAdd(uid, ["\\Seen"]);
+          await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
         } else {
-          await client.messageFlagsRemove(uid, ["\\Seen"]);
+          await client.messageFlagsRemove(String(uid), ["\\Seen"], { uid: true });
         }
       }
 

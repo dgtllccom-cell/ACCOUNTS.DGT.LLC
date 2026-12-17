@@ -25,6 +25,7 @@
     "app/api/erp/document-intelligence/route.ts": "AI extraction drafts — raw extracted text shown verbatim / via View Original; never auto-localised",
     "app/api/erp/email/accounts/route.ts": "SMTP/email account configuration (admin setup), not business record data",
     "app/api/erp/email/config/route.ts": "returns routing scope and contact email addresses only, no translatable text",
+    "app/api/erp/email/stats/route.ts": "per-mailbox mail counts: ids, state and numbers only, no translatable text",
     "app/api/erp/general-office/attendance/route.ts": "employee_name is a COALESCE-derived value with no direct id key on the row's own scope; designation/department are plain text with no FK; reason/notes are free-form",
     "app/api/erp/general-office/leave/route.ts": "employee_name is a COALESCE-derived value with no direct id key on the row's own scope; designation/department are plain text with no FK; reason/notes are free-form",
     "app/api/erp/hr/attendance-corrections/route.ts": "only a free-form reason field, no name fields, delegates to a service",

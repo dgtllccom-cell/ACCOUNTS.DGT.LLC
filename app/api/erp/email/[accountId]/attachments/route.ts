@@ -1,131 +1,79 @@
-import { canAccessScopedMailbox } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
-import { requireErpSession } from "@/lib/auth/session";
 import { ImapFlow } from "imapflow";
+import { requireErpSession } from "@/lib/auth/session";
+import { canAccessScopedMailbox } from "@/lib/email/mailbox-scope";
 import { resolveMailboxAccount } from "@/lib/email/resolve-mailbox-account";
+import { isKnownFolder, openFolder } from "@/lib/email/imap-folders";
+import { canPreview, mailParts } from "@/lib/email/mail-mime";
 
 export const dynamic = "force-dynamic";
 
+const MAX_BYTES = 30 * 1024 * 1024;
+
 /**
- * GET /api/erp/email/[accountId]/attachments?folder=...&messageId=...
- * Fetch attachments from IMAP message
+ * GET ?folder&messageId            → list the files of one message
+ * GET ?folder&messageId&part[&inline=1] → the file itself (inline only for PDF and pictures)
  */
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ accountId: string }> }
-) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ accountId: string }> }) {
+  let client: ImapFlow | null = null;
   try {
     const session = await requireErpSession();
     const { accountId } = await params;
-    const { searchParams } = new URL(request.url);
-    const folder = searchParams.get("folder") || "INBOX";
-    const messageId = searchParams.get("messageId");
+    const search = new URL(request.url).searchParams;
+    const folder = (search.get("folder") || "inbox").toLowerCase();
+    const messageId = search.get("messageId");
+    const part = search.get("part");
 
-    if (!messageId) {
-      return NextResponse.json({ error: "messageId required" }, { status: 400 });
-    }
+    if (!messageId) return NextResponse.json({ error: "messageId required" }, { status: 400 });
 
     const account = await resolveMailboxAccount(accountId);
-
-    if (!account) {
-      return NextResponse.json({ error: "Account not found" }, { status: 404 });
-    }
-
-    // RBAC check
-    const canAccess = canAccessScopedMailbox(session, account);
-
-    if (!canAccess) {
+    if (!account || !canAccessScopedMailbox(session, account)) {
       return NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
+    if (!account.imapPass) return NextResponse.json({ error: "IMAP password not configured" }, { status: 400 });
 
-    if (!account.imapPass) {
-      return NextResponse.json(
-        { error: "IMAP password not configured" },
-        { status: 400 }
-      );
-    }
+    const uid = parseInt(messageId.split("-").pop() || "0", 10);
+    if (!(uid > 0) || !isKnownFolder(folder)) return NextResponse.json({ error: "Invalid message ID" }, { status: 400 });
 
-    const imapHost = account.imapHost;
-    const imapPort = account.imapPort;
-    const imapUser = account.imapUser;
-    const imapPass = account.imapPass;
-
-    const client = new ImapFlow({
-      host: imapHost,
-      port: imapPort,
+    client = new ImapFlow({
+      host: account.imapHost,
+      port: account.imapPort,
       secure: true,
-      auth: { user: imapUser, pass: imapPass }
+      auth: { user: account.imapUser, pass: account.imapPass },
+      logger: false,
+      tls: { rejectUnauthorized: false }
     });
+    await client.connect();
+    if (!(await openFolder(client, folder))) return NextResponse.json({ error: "Message not found" }, { status: 404 });
 
-    try {
-      await client.connect();
+    const message = await client.fetchOne(String(uid), { bodyStructure: true }, { uid: true });
+    if (!message) return NextResponse.json({ error: "Message not found" }, { status: 404 });
+    const { attachments } = mailParts(message.bodyStructure);
 
-      // Map folder names (Titan uses simple folder names, not Gmail-style)
-      const folderMap: Record<string, string> = {
-        inbox: "INBOX",
-        sent: "Sent",
-        drafts: "Drafts",
-        trash: "Trash",
-        archived: "Archive",
-        spam: "Spam"
-      };
+    if (!part) return NextResponse.json({ attachments });
 
-      const mailboxName = folderMap[folder] || "INBOX";
-      await client.mailboxOpen(mailboxName).catch(() =>
-        client.mailboxOpen(folder)
-      );
+    const file = attachments.find((a) => a.part === part);
+    if (!file) return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
 
-      const uid = parseInt(messageId.split('-').pop() || '0', 10);
-      if (uid <= 0) {
-        return NextResponse.json({ error: "Invalid message ID" }, { status: 400 });
+    const { content } = await client.download(String(uid), file.part, { uid: true, maxBytes: MAX_BYTES });
+    if (!content) return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
+    const chunks: Buffer[] = [];
+    for await (const chunk of content) chunks.push(chunk as Buffer);
+
+    const inline = search.get("inline") === "1" && canPreview(file.contentType);
+    const ascii = file.filename.replace(/[^\x20-\x7e]|["\\]/g, "_");
+    return new NextResponse(new Uint8Array(Buffer.concat(chunks)), {
+      headers: {
+        "Content-Type": canPreview(file.contentType) ? file.contentType : "application/octet-stream",
+        "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store"
       }
-
-      const message = await client.fetchOne(uid, { bodyStructure: true });
-      if (!message) {
-        return NextResponse.json({ error: "Message not found" }, { status: 404 });
-      }
-
-      const attachments: Array<{ filename: string; size: number; mimeType: string }> = [];
-
-      // Parse MIME structure for attachments
-      const parseStructure = (struct: any): void => {
-        if (Array.isArray(struct)) {
-          for (const part of struct) {
-            if (Array.isArray(part)) {
-              parseStructure(part);
-            } else if (part && typeof part === 'object') {
-              const disposition = part.disposition?.type || '';
-              if (disposition === 'attachment' || (disposition === 'inline' && part.filename)) {
-                attachments.push({
-                  filename: part.filename || 'unknown',
-                  size: part.size || 0,
-                  mimeType: part.type ? `${part.type}/${part.subtype}` : 'application/octet-stream'
-                });
-              }
-            }
-          }
-        }
-      };
-
-      if (message.bodyStructure) {
-        parseStructure(message.bodyStructure);
-      }
-
-      await client.logout();
-
-      return NextResponse.json({ attachments });
-
-    } finally {
-      if (client.mailbox) {
-        try { await client.logout(); } catch (e) { /* ignore */ }
-      }
-    }
-
+    });
   } catch (error) {
     console.error("Attachment fetch error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to fetch attachments" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to fetch attachments" }, { status: 500 });
+  } finally {
+    await client?.logout().catch(() => undefined);
   }
 }
