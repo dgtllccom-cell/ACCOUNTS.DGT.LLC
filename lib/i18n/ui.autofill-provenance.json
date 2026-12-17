@@ -20254,5 +20254,37 @@
     "engine": "local-phrase",
     "confidence": 0.6,
     "at": "2026-12-12T21:51:49.536Z"
+  },
+  {
+    "key": "nav.meta",
+    "lang": "ur",
+    "value": "میتا",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-17T18:55:34.950Z"
+  },
+  {
+    "key": "nav.meta",
+    "lang": "ar",
+    "value": "میتا",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-17T18:55:34.950Z"
+  },
+  {
+    "key": "nav.meta",
+    "lang": "fa",
+    "value": "میتا",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-17T18:55:34.950Z"
+  },
+  {
+    "key": "nav.meta",
+    "lang": "ps",
+    "value": "میتا",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-17T18:55:34.950Z"
   }
 ]

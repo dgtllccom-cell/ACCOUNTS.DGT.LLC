@@ -4447,6 +4447,31 @@ export type UiKey =
   | "wa.return_inbox"
   | "wa.back_inbox"
   | "wa.setup_title"
+  | "meta.replies"
+  | "meta.replies_on"
+  | "meta.replies_off"
+  | "meta.paste_secret"
+  | "meta.replies_start"
+  | "meta.bad_secret"
+  | "nav.meta"
+  | "meta.intro"
+  | "meta.connection"
+  | "meta.working"
+  | "meta.token_expired"
+  | "meta.not_connected"
+  | "meta.paste_token"
+  | "meta.save_token"
+  | "meta.numbers"
+  | "meta.for_meta"
+  | "meta.open_meta"
+  | "meta.copy"
+  | "meta.remove"
+  | "meta.confirm_remove"
+  | "meta.country"
+  | "meta.assign"
+  | "meta.rejected"
+  | "meta.choose_place"
+  | "meta.failed"
   | "wa.setup_desc"
   | "email_mgmt.tpl_quotation"
   | "email_mgmt.tpl_invoice"
@@ -36501,6 +36526,31 @@ const en: Dict = {
 
 
   "wa.setup_title": "WhatsApp Account Setup",
+  "meta.replies": "Incoming replies",
+  "meta.replies_on": "On",
+  "meta.replies_off": "Off",
+  "meta.paste_secret": "Paste the Meta app secret",
+  "meta.replies_start": "Turn on replies",
+  "meta.bad_secret": "Meta did not accept the app secret.",
+  "nav.meta": "Meta",
+  "meta.intro": "Save the Meta token here once. Then give each number to the Super Admin, a country or a branch.",
+  "meta.connection": "Connection",
+  "meta.working": "Working",
+  "meta.token_expired": "Token no longer works",
+  "meta.not_connected": "Not connected",
+  "meta.paste_token": "Paste the Meta token",
+  "meta.save_token": "Save token",
+  "meta.numbers": "Numbers in Meta",
+  "meta.for_meta": "To copy into Meta",
+  "meta.open_meta": "Open Meta",
+  "meta.copy": "Copy",
+  "meta.remove": "Remove",
+  "meta.confirm_remove": "Take this number away?",
+  "meta.country": "Country",
+  "meta.assign": "Give this number",
+  "meta.rejected": "Meta did not accept the business account ID and token.",
+  "meta.choose_place": "Choose the country or branch.",
+  "meta.failed": "That did not work. Please try again.",
 
 
   "wa.setup_desc": "Connect and manage WhatsApp Business numbers for each country and branch. Uses the official Meta WhatsApp Cloud API — numbers are safe from being blocked.",
@@ -67134,6 +67184,31 @@ const ur: Dict = {
 
 
   "wa.setup_title": "واٹس ایپ اکاؤنٹ سیٹ اپ",
+  "meta.replies": "آنے والے جواب",
+  "meta.replies_on": "چالو",
+  "meta.replies_off": "بند",
+  "meta.paste_secret": "Meta کا ایپ سیکرٹ پیسٹ کریں",
+  "meta.replies_start": "جواب چالو کریں",
+  "meta.bad_secret": "Meta نے ایپ سیکرٹ قبول نہیں کیا۔",
+  "nav.meta": "میتا",
+  "meta.intro": "Meta کی چابی یہاں ایک بار محفوظ کریں، پھر ہر نمبر سپر ایڈمن، ملک یا برانچ کو دیں۔",
+  "meta.connection": "کنکشن",
+  "meta.working": "چل رہا ہے",
+  "meta.token_expired": "چابی اب کام نہیں کرتی",
+  "meta.not_connected": "جڑا ہوا نہیں",
+  "meta.paste_token": "Meta کی چابی پیسٹ کریں",
+  "meta.save_token": "چابی محفوظ کریں",
+  "meta.numbers": "Meta میں موجود نمبر",
+  "meta.for_meta": "Meta میں کاپی کرنے کے لیے",
+  "meta.open_meta": "Meta کھولیں",
+  "meta.copy": "کاپی کریں",
+  "meta.remove": "ہٹائیں",
+  "meta.confirm_remove": "یہ نمبر واپس لیں؟",
+  "meta.country": "ملک",
+  "meta.assign": "یہ نمبر دیں",
+  "meta.rejected": "Meta نے بزنس اکاؤنٹ ID اور چابی قبول نہیں کی۔",
+  "meta.choose_place": "ملک یا برانچ منتخب کریں۔",
+  "meta.failed": "یہ نہیں ہو سکا، دوبارہ کوشش کریں۔",
 
 
   "wa.setup_desc": "ہر ملک اور برانچ کے لیے واٹس ایپ بزنس نمبرز منسلک اور منظم کریں۔ آفیشل Meta WhatsApp Cloud API استعمال کرتا ہے — نمبرز بلاک ہونے سے محفوظ ہیں۔",
@@ -98163,6 +98238,31 @@ const ar: Dict = {
 
 
   "wa.setup_title": "إعداد حساب واتساب",
+  "meta.replies": "الردود الواردة",
+  "meta.replies_on": "مفعّلة",
+  "meta.replies_off": "متوقفة",
+  "meta.paste_secret": "الصق المفتاح السري لتطبيق Meta",
+  "meta.replies_start": "تفعيل الردود",
+  "meta.bad_secret": "لم تقبل Meta المفتاح السري للتطبيق.",
+  "nav.meta": "میتا",
+  "meta.intro": "احفظ رمز Meta هنا مرة واحدة، ثم أعطِ كل رقم للمشرف العام أو لدولة أو لفرع.",
+  "meta.connection": "الاتصال",
+  "meta.working": "يعمل",
+  "meta.token_expired": "الرمز لم يعد يعمل",
+  "meta.not_connected": "غير متصل",
+  "meta.paste_token": "الصق رمز Meta",
+  "meta.save_token": "حفظ الرمز",
+  "meta.numbers": "الأرقام في Meta",
+  "meta.for_meta": "للنسخ إلى Meta",
+  "meta.open_meta": "فتح Meta",
+  "meta.copy": "نسخ",
+  "meta.remove": "إزالة",
+  "meta.confirm_remove": "هل تريد سحب هذا الرقم؟",
+  "meta.country": "الدولة",
+  "meta.assign": "منح هذا الرقم",
+  "meta.rejected": "لم تقبل Meta معرف حساب الأعمال والرمز.",
+  "meta.choose_place": "اختر الدولة أو الفرع.",
+  "meta.failed": "لم ينجح ذلك. حاول مرة أخرى.",
 
 
   "wa.setup_desc": "قم بربط وإدارة أرقام واتساب للأعمال لكل دولة وفرع. يستخدم واجهة Meta WhatsApp Cloud API الرسمية — الأرقام آمنة من الحظر.",
@@ -129242,6 +129342,31 @@ const fa: Dict = {
 
 
   "wa.setup_title": "راه‌اندازی حساب واتساپ",
+  "meta.replies": "پاسخ‌های دریافتی",
+  "meta.replies_on": "روشن",
+  "meta.replies_off": "خاموش",
+  "meta.paste_secret": "کلید محرمانه برنامه Meta را بچسبانید",
+  "meta.replies_start": "روشن کردن پاسخ‌ها",
+  "meta.bad_secret": "Meta کلید محرمانه برنامه را نپذیرفت.",
+  "nav.meta": "میتا",
+  "meta.intro": "کلید Meta را یک بار اینجا ذخیره کنید، سپس هر شماره را به مدیر کل، کشور یا شعبه بدهید.",
+  "meta.connection": "اتصال",
+  "meta.working": "فعال است",
+  "meta.token_expired": "کلید دیگر کار نمی‌کند",
+  "meta.not_connected": "متصل نیست",
+  "meta.paste_token": "کلید Meta را بچسبانید",
+  "meta.save_token": "ذخیره کلید",
+  "meta.numbers": "شماره‌های موجود در Meta",
+  "meta.for_meta": "برای کپی در Meta",
+  "meta.open_meta": "باز کردن Meta",
+  "meta.copy": "کپی",
+  "meta.remove": "حذف",
+  "meta.confirm_remove": "این شماره پس گرفته شود؟",
+  "meta.country": "کشور",
+  "meta.assign": "دادن این شماره",
+  "meta.rejected": "Meta شناسه حساب تجاری و کلید را نپذیرفت.",
+  "meta.choose_place": "کشور یا شعبه را انتخاب کنید.",
+  "meta.failed": "انجام نشد. دوباره تلاش کنید.",
 
 
   "wa.setup_desc": "شماره‌های تجاری واتساپ را برای هر کشور و شعبه متصل و مدیریت کنید. از Meta WhatsApp Cloud API رسمی استفاده می‌کند — شماره‌ها از مسدود شدن ایمن هستند.",
@@ -160317,6 +160442,31 @@ const ps: Dict = {
 
 
   "wa.setup_title": "د واټساپ حساب تنظیم",
+  "meta.replies": "راتلونکي ځوابونه",
+  "meta.replies_on": "فعال",
+  "meta.replies_off": "بند",
+  "meta.paste_secret": "د Meta د اپ پټه کیلي پېسټ کړئ",
+  "meta.replies_start": "ځوابونه فعال کړئ",
+  "meta.bad_secret": "Meta د اپ پټه کیلي ونه منله.",
+  "nav.meta": "میتا",
+  "meta.intro": "د Meta کیلي دلته یو ځل خوندي کړئ، بیا هره شمېره سوپر اډمین، هېواد یا څانګې ته ورکړئ.",
+  "meta.connection": "نښلون",
+  "meta.working": "کار کوي",
+  "meta.token_expired": "کیلي نور کار نه کوي",
+  "meta.not_connected": "نښلول شوی نه دی",
+  "meta.paste_token": "د Meta کیلي پېسټ کړئ",
+  "meta.save_token": "کیلي خوندي کړئ",
+  "meta.numbers": "په Meta کې شمېرې",
+  "meta.for_meta": "Meta ته د کاپي لپاره",
+  "meta.open_meta": "Meta پرانیزئ",
+  "meta.copy": "کاپي",
+  "meta.remove": "لرې کړئ",
+  "meta.confirm_remove": "دا شمېره بېرته واخیستل شي؟",
+  "meta.country": "هېواد",
+  "meta.assign": "دا شمېره ورکړئ",
+  "meta.rejected": "Meta د سوداګرۍ حساب پېژند او کیلي ونه منله.",
+  "meta.choose_place": "هېواد یا څانګه وټاکئ.",
+  "meta.failed": "ونه شو. بیا هڅه وکړئ.",
 
 
   "wa.setup_desc": "د هر هېواد او څانګې لپاره د واټساپ بزنس شمېرې ونښلوئ او اداره کړئ. رسمي Meta WhatsApp Cloud API کاروي — شمېرې د بلاک کیدو څخه خوندي دي.",
