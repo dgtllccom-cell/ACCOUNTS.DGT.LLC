@@ -11,6 +11,8 @@
  * when the account has no linked company the card says so — the branch company is never shown instead.
  */
 import { shipTypeLabel } from "@/features/purchases/components/purchase-booking-step-panels";
+import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
+import { ReportTextWindow } from "@/components/reports/report-text-window";
 import { routeOf, routePatch } from "@/lib/purchases/booking-steps";
 import { ShipTypeField } from "@/components/forms/ship-type-field";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -380,42 +382,29 @@ export function SbkField({ label, required = false, htmlFor, children, className
 }
 
 /* ───────────────────────────── report editor + viewer ───────────────────────────── */
-export function SbkReportView({ lang, title, text, onClose }) {
-  const s = useSbk(lang);
-  return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-          <h3 className="text-sm font-bold">{title}</h3>
-          <button type="button" onClick={onClose} aria-label={s("sbk.close")} className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" aria-hidden="true" /></button>
-        </div>
-        <p className="max-h-[60vh] min-h-24 overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 text-sm">{text?.trim() ? text : <span className="text-slate-400">{s("sbk.report_empty")}</span>}</p>
-      </div>
-    </div>
-  );
-}
-
-export function SbkReportBox({ lang, label, value, onChange, readOnly = false, placeholder, onSave, saveLabel, rows = 2, testId, busy = false, extraButtons = null, labelTone = "amber" }) {
+export function SbkReportBox({ lang, label, value, onChange, readOnly = false, placeholder, onSave, saveLabel, rows = 2, testId, busy = false, extraButtons = null, labelTone = "amber", kind = "final", saved = null }) {
   const s = useSbk(lang);
   const [viewing, setViewing] = useState(false);
   return (
     <div data-testid={testId} className="space-y-1.5">
       {label && <div className={cn("rounded-md border px-2.5 py-1.5 text-xs font-bold", TONES[labelTone])}>{label}</div>}
+      <div className="relative">
       <textarea rows={rows} value={value || ""} readOnly={readOnly} placeholder={placeholder} aria-label={label || placeholder}
         onChange={(e) => onChange?.(e.currentTarget.value)}
-        className="w-full resize-y rounded-lg border border-slate-200 bg-white p-2.5 text-base text-slate-900 outline-none focus:border-blue-500 read-only:bg-slate-50 sm:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:read-only:bg-slate-900" />
-      {(!readOnly || extraButtons) && (
+        className="w-full resize-y pe-10 rounded-lg border border-slate-200 bg-white p-2.5 text-base text-slate-900 outline-none focus:border-blue-500 read-only:bg-slate-50 sm:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:read-only:bg-slate-900" />
+      {!readOnly && <BillReportLibraryPicker className="absolute end-1.5 top-1.5 print:hidden" variant="icon" kind={kind} lang={lang} onPick={(text) => onChange?.(text)} />}
+      </div>
         <div className="flex flex-wrap justify-end gap-2 print:hidden">
           {extraButtons}
-          {!readOnly && <button type="button" onClick={() => setViewing(true)} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-            <Eye className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{s("sbk.view")}
-          </button>}
+          <button type="button" onClick={() => setViewing(true)} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <Eye className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{t(lang, "pbrep.open_report", "Open")}
+          </button>
           {!readOnly && onSave && <button type="button" disabled={busy} onClick={onSave} className="h-8 rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
             <Save className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{saveLabel || s("sbk.save_draft")}
           </button>}
         </div>
-      )}
-      {viewing && <SbkReportView lang={lang} title={label || placeholder} text={value} onClose={() => setViewing(false)} />}
+      {viewing && <ReportTextWindow lang={lang} title={label || s("sbk.final_booking_report")} kind={kind} value={value || ""} placeholder={placeholder} readOnly={readOnly || !onSave} saving={busy}
+        notice={saved} onChange={onChange} onSave={onSave} onClose={() => setViewing(false)} />}
     </div>
   );
 }
@@ -561,13 +550,15 @@ export function SbkBottomCards({ form, goodsEntries = [], lang, reports = null }
     <div className="mt-auto pt-2">
       <SbkReportBox lang={lang} testId={`sbk-report-${field}`} label={s(labelKey)} value={form[field]}
         readOnly={reports.mode !== "edit"} placeholder={s(reports.mode === "edit" ? phKey : "sbk.report_from_step4")}
-        onChange={(value) => reports.setField?.(field, value)} onSave={reports.onSave} busy={reports.busy} />
+        onChange={(value) => reports.setField?.(field, value)} onSave={reports.onSave} busy={reports.busy} saved={reports.saved}
+        kind={{ loadingReport: "loading", paymentReport: "payment" }[field] || "goods"} />
     </div>
   );
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       <SbkCard testId="sbk-card-loading" title={s("sbk.loading_receiving")} icon={Truck} tone="blue">
         <SbkRows rows={[
+          ...(form.loadingMode ? [[t(lang, "pbk.loading_by", "Loading by"), optionLabel(lang, "leg", form.loadingMode)]] : []),
           [s("sbk.loading_country"), form.loadingCountry],
           [s("sbk.loading_port"), form.loadingPort || form.loadingBorder || form.airportName],
           [s("sbk.loading_date"), form.loadingDate],
@@ -575,6 +566,7 @@ export function SbkBottomCards({ form, goodsEntries = [], lang, reports = null }
             `${s("sbk.transit_stop")} ${i + 1}`,
             [t.mode ? optionLabel(lang, "leg", t.mode) : "", t.countryName, t.locationName, t.date].filter(Boolean).join(" · ") || null,
           ]),
+          ...(form.receivingMode ? [[t(lang, "pbk.receiving_by", "Receiving by"), optionLabel(lang, "leg", form.receivingMode)]] : []),
           [s("sbk.receiving_country"), form.receivedCountry || form.receivingCountry],
           [s("sbk.receiving_port"), form.receivedPort || form.receivingPort],
           [s("sbk.receiving_date"), form.receivedDate || form.receivingDate],

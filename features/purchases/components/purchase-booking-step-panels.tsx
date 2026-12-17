@@ -12,6 +12,7 @@ import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import {
   SHIP_ROUTES, SHIP_TYPES, advanceSplit, normalizeShipType, paymentConditionKind, routeOf, sameRoute, shipModesOf, transportQuantity,
   type BookingTotals, type PricedGoodsLine,
+  legMode,
 } from "@/lib/purchases/booking-steps";
 
 type T = (key: string, fallback: string) => string;
@@ -263,17 +264,23 @@ function GoodsTable({ t, lang, lines, form, editingIndex, readOnly, onViewLine, 
 
 function LoadingReceivingCard({ t, lang, form }: { t: T; lang: string; form: Record<string, unknown> }) {
   const modes = shipModesOf(form);
+  // the answer to "How will it go?" of each part, once it was given
+  const by = (leg: "loading" | "transit" | "receiving", key: string, fallback: string): Array<[string, React.ReactNode]> =>
+    form[`${leg}Mode`] ? [[t(key, fallback), shipTypeLabel(t, legMode(form, leg))]] : [];
   const rows: Array<[string, React.ReactNode]> = [
+    ...by("loading", "loading_by", "Loading by"),
     [t("loading_country", "Loading Country"), dash(form.loadingCountry)],
     [t("loading_port", "Loading Port / Border"), dash(form.loadingPort || form.loadingBorder || form.airportName)],
     [t("loading_date", "Loading Date"), formatBookingDate(form.loadingDate, lang)],
     ...(form.hasTransit === "yes" || form.transitCountry
       ? ([
+          ...by("transit", "transit_by", "Transit by"),
           [t("transit_country", "Transit Country"), dash(form.transitCountry)],
           [t("transit_port", "Transit Port / Border"), dash(form.transitPort)],
           [t("transit_date", "Transit Date"), formatBookingDate(form.transitDate, lang)],
         ] as Array<[string, React.ReactNode]>)
       : []),
+    ...by("receiving", "receiving_by", "Receiving by"),
     [t("receiving_country", "Receiving Country"), dash(form.receivingCountry || form.receivedCountry)],
     [t("receiving_port", "Receiving Port / Border"), dash(form.receivingPort || form.receivedPort || form.receivingBorder)],
     [t("receiving_date", "Receiving Date"), formatBookingDate(form.receivedDate, lang)],

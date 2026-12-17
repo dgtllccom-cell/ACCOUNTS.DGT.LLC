@@ -39,11 +39,12 @@ it("reviews lot amounts in their currencies and saves the per-card reports throu
   for (const title of ["Loading Report", "Payment Report", "Goods Report"]) {
     const field = screen.getByLabelText(title);
     fireEvent.change(field, { target: { value: title + " example" } });
-    const box = field.parentElement!;
-    fireEvent.click(within(box).getByRole("button", { name: "View" }));
-    const dialog = screen.getByRole("dialog", { name: title });
-    expect(within(dialog).getByText(title + " example")).toBeTruthy();
-    fireEvent.click(dialog);
+    const box = field.parentElement!.parentElement!;
+    fireEvent.click(within(box).getByRole("button", { name: "Open" }));
+    const opened = screen.getByTestId("report-window-input") as HTMLTextAreaElement;
+    expect(opened.value).toBe(title + " example");
+    fireEvent.change(opened, { target: { value: title + " example" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
   }
   fireEvent.change(screen.getByLabelText("Notify Party Report"), { target: { value: "Notify Party Report example" } });
   fireEvent.click(screen.getAllByRole("button", { name: "Save Draft" })[0]);

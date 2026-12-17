@@ -42,6 +42,8 @@ export type TransitStop = {
   locationId: string;
   locationName: string;
   date: string;
+  /** By Sea / By Road / By Train / By Air, when it was asked for this stop */
+  mode?: string;
 };
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
@@ -89,11 +91,11 @@ export function readTransitStops(payload: Record<string, unknown> | null | undef
   const list = Array.isArray(p.transitStops) ? p.transitStops : [];
   const stops = list
     .map((x) => (x && typeof x === "object" ? (x as Record<string, unknown>) : {}))
-    .map((x) => ({ countryId: s(x.countryId), countryName: s(x.countryName), locationId: s(x.locationId), locationName: s(x.locationName), date: s(x.date).slice(0, 10) }))
+    .map((x) => ({ countryId: s(x.countryId), countryName: s(x.countryName), locationId: s(x.locationId), locationName: s(x.locationName), date: s(x.date).slice(0, 10), ...(s(x.mode) ? { mode: s(x.mode) } : {}) }))
     .filter((x) => x.countryName || x.locationName);
   if (stops.length) return stops.slice(0, 10);
   // older entries / the booking itself: one flat transit
-  const flat = { countryId: s(p.transitCountryId), countryName: s(p.transitCountry), locationId: s(p.transitLocationId), locationName: s(p.transitPort), date: s(p.transitDate).slice(0, 10) };
+  const flat = { countryId: s(p.transitCountryId), countryName: s(p.transitCountry), locationId: s(p.transitLocationId), locationName: s(p.transitPort), date: s(p.transitDate).slice(0, 10), ...(s(p.transitMode) ? { mode: s(p.transitMode) } : {}) };
   return flat.countryName || flat.locationName ? [flat] : [];
 }
 
@@ -101,7 +103,7 @@ export function readTransitStops(payload: Record<string, unknown> | null | undef
 export function bookingTransitStops(form: Record<string, unknown> | null | undefined): TransitStop[] {
   const f = form || {};
   if (s(f.hasTransit) !== "yes" && !s(f.transitCountry)) return [];
-  return readTransitStops({ transitCountryId: f.transitCountryId, transitCountry: f.transitCountry, transitLocationId: f.transitLocationId, transitPort: f.transitPort, transitDate: f.transitDate });
+  return readTransitStops({ transitCountryId: f.transitCountryId, transitCountry: f.transitCountry, transitLocationId: f.transitLocationId, transitPort: f.transitPort, transitDate: f.transitDate, transitMode: f.transitMode });
 }
 
 /** report_payload keys for the stops: the full list plus the flat first stop older readers know. */

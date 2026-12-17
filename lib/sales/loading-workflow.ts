@@ -30,6 +30,8 @@ export const loadContainerSchema = receivingSchema.extend({
   loadingCountry: safeText(160), loadingPort: safeText(160), vessel: safeText(160), bl: safeText(120),
   // Route & Location Master ids (country + port / border / airport); the names above stay the readers' source.
   loadingCountryId: safeText(80), loadingLocationId: safeText(80), receivedCountryId: safeText(80), receivedLocationId: safeText(80),
+  // how each part goes (By Sea / By Road / By Train / By Air); empty = the booking's own ship type
+  loadingMode: safeText(20), receivingMode: safeText(20),
   shippingLine: safeText(160), seal: safeText(120), voyage: safeText(120),
   vehicle: safeText(120), driver: safeText(160), driverMobile: safeText(40), flight: safeText(160),
   awb: safeText(120), rail: safeText(120), remarks: safeText(1000),
@@ -138,6 +140,7 @@ export function toLoadingOrder(row: Record<string, unknown>, viewFinancials: boo
     receivedCountry: text(form.receivedCountry) || text(form.destinationCountry), receivedPort: text(form.receivedPort) || text(form.receivingPort) || text(form.destinationPort),
     loadingCountryId: text(form.loadingCountryId), loadingLocationId: text(form.loadingLocationId),
     receivedCountryId: text(form.receivedCountryId), receivedLocationId: text(form.receivedLocationId),
+    loadingMode: text(form.loadingMode), receivingMode: text(form.receivingMode),
     shippingMode: text(form.shippingMode), shippingLine: text(form.shippingLine), vessel: text(form.vesselName),
     voyage: text(form.voyageNo), bl: text(form.blNumber) || text(form.billOfLadingNo), finalCurrency, goods,
   };

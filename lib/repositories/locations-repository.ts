@@ -380,7 +380,8 @@ export class LocationsRepository {
       .from("countries")
       .select("id, name, iso2, iso3, currency_code, default_language_code, phone_code, is_active, official_email, admin_email, whatsapp_number")
       .is("deleted_at", null)
-      .or(`name.ilike.%${nameClean}%,iso2.eq.${iso2Clean}`)
+      // the whole name, not a part of it: "Oman" must never be taken for "Romania"
+      .or(`name.ilike.${nameClean},iso2.eq.${iso2Clean}`)
       .maybeSingle();
 
     if (existingCountry?.id) {

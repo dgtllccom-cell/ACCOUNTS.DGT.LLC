@@ -43,23 +43,27 @@ it("a message turns its field and the other empty required fields red; filling o
   expect([toneOf("Could not be saved. Please try again."), toneOf("Saved successfully")]).toEqual(["error", "good"]);
 });
 
-it("ship types: direct, transit, road and sea, and one of the user's own; old bills keep their mode", () => {
+it("ship types: direct, transit, road and sea, and one of the user's own; old bills keep their mode", async () => {
   expect(shipModesOf({ shippingMode: "By Road" })).toEqual(["By Road"]);
   expect(routeOf({ shippingMode: "By Sea", hasTransit: "yes" }).name).toBe("By Sea with Transit");
   expect(routeOf({ ...routePatch({ name: "By Road and By Sea", modes: ["By Sea", "By Road"], transit: false }), shippingMode: "By Air" }).name).toBe("By Air");
   let form: any = { shippingMode: "By Sea" };
   const pick = vi.fn((r) => { form = { ...form, ...routePatch(r) }; });
   const view = render(<ShipTypeField form={form} onPick={pick} className="" testId="st" />);
-  expect(Array.from(screen.getByTestId("st").querySelectorAll("option"), (o) => o.textContent)).toEqual(["By Sea (direct)", "By Sea with Transit", "By Road", "By Road with Transit", "By Road and By Sea", "By Train", "By Air"]);
-  fireEvent.change(screen.getByTestId("st"), { target: { value: "By Road and By Sea" } });
+  const open = () => fireEvent.click(screen.getByTestId("st"));
+  open();
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["By Sea (direct)", "By Sea with Transit", "By Road", "By Road with Transit", "By Road and By Sea", "By Train", "By Air"]);
+  expect(screen.getByRole("option", { name: "By Sea (direct)" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("option", { name: "By Road and By Sea" }));
   expect(form).toMatchObject({ shippingMode: "By Sea", shipModes: ["By Sea", "By Road"], hasTransit: "no" });
-  fireEvent.click(screen.getByTestId("ship-type-new"));
+  open();
+  fireEvent.click(screen.getByTestId("ship-type-new")); // the last row of the list
   fireEvent.change(screen.getByTestId("ship-type-name"), { target: { value: "Chaman truck" } });
-  fireEvent.click(screen.getByRole("button", { name: "By Sea" })); fireEvent.click(screen.getByRole("button", { name: "By Road" })); fireEvent.click(screen.getByRole("button", { name: /transit/i }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "By Sea" })); fireEvent.click(screen.getByRole("checkbox", { name: "By Road" })); fireEvent.click(screen.getByRole("checkbox", { name: /transit/i }));
   fireEvent.click(screen.getByTestId("ship-type-save"));
-  expect(form).toMatchObject({ shippingMode: "By Road", shipRoute: "Chaman truck", shipModes: ["By Road"], hasTransit: "yes" });
+  await waitFor(() => expect(form).toMatchObject({ shippingMode: "By Road", shipRoute: "Chaman truck", shipModes: ["By Road"], hasTransit: "yes" }));
   view.rerender(<ShipTypeField form={form} onPick={pick} className="" testId="st" />);
-  expect((screen.getByTestId("st") as HTMLSelectElement).value).toBe("Chaman truck");
+  expect(screen.getByTestId("st").getAttribute("data-value")).toBe("Chaman truck");
 });
 
 it("New keeps a branch login's own country and leaves the opened bill, so saving asks for the account and not for a country", async () => {

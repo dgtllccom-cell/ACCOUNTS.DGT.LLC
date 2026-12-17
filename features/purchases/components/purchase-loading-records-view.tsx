@@ -353,7 +353,9 @@ export function LoadDetailsModal({
     loadingCountryId: String(form.loadingCountryId || ""),
     loadingLocationId: record.loading_location && record.loading_location !== form.loadingPort ? "" : String(form.loadingLocationId || ""),
     receivingCountryId: String(form.receivedCountryId || ""),
-    receivingLocationId: record.receiving_location && record.receiving_location !== form.receivedPort ? "" : String(form.receivedLocationId || "")
+    receivingLocationId: record.receiving_location && record.receiving_location !== form.receivedPort ? "" : String(form.receivedLocationId || ""),
+    // how each part goes: asked on the booking, changeable for this loading; empty = the loading's own transport mode
+    loadingMode: String(form.loadingMode || ""), receivingMode: String(form.receivingMode || "")
   };
   const [routeIds, setRouteIds] = useState(bookingRouteIds);
   const [receivingDateState, setReceivingDateState] = useState(form.receivedDate || form.arrivalDate || "");
@@ -595,7 +597,8 @@ export function LoadDetailsModal({
       loadingCountryId: String(h.report_payload?.loadingCountryId || ""),
       loadingLocationId: String(h.report_payload?.loadingLocationId || ""),
       receivingCountryId: String(h.report_payload?.receivingCountryId || ""),
-      receivingLocationId: String(h.report_payload?.receivingLocationId || "")
+      receivingLocationId: String(h.report_payload?.receivingLocationId || ""),
+      loadingMode: String(h.report_payload?.loadingMode || ""), receivingMode: String(h.report_payload?.receivingMode || "")
     });
     setNewLoadingDate(h.report_payload?.loadingDate || (h.loaded_at ? h.loaded_at.slice(0, 10) : new Date().toISOString().slice(0, 10)));
     setReceivingCountryState(h.report_payload?.receivingCountry || "");
@@ -977,6 +980,8 @@ export function LoadDetailsModal({
             loadingLocationId: routeIds.loadingLocationId || null,
             receivingCountryId: routeIds.receivingCountryId || null,
             receivingLocationId: routeIds.receivingLocationId || null,
+            loadingMode: routeIds.loadingMode || null,
+            receivingMode: routeIds.receivingMode || null,
             loadingDate: newLoadingDate,
             receivingCountry: receivingCountryState,
             receivingPort: receivingPortState,
@@ -1454,7 +1459,8 @@ export function LoadDetailsModal({
                           side="loading"
                           testId="purchase-loading-route"
                           className="col-span-2 grid grid-cols-2 gap-3"
-                          shippingMode={transportMode || form.shippingMode || "By Sea"}
+                          shippingMode={routeIds.loadingMode || transportMode || form.shippingMode || "By Sea"}
+                                onModeChange={(mode) => setRouteIds((prev) => ({ ...prev, loadingMode: mode }))}
                           countryLabel={tt("plr.loading_country", "Loading Country")}
                           value={{ countryId: routeIds.loadingCountryId, countryName: loadingCountryState, locationId: routeIds.loadingLocationId, locationName: loadingPortState }}
                           onChange={(leg) => {
@@ -1486,7 +1492,8 @@ export function LoadDetailsModal({
                                 side="loading"
                                 testId={`purchase-transit-route-${i}`}
                                 className="col-span-2 grid grid-cols-2 gap-2"
-                                shippingMode={transportMode || form.shippingMode || "By Sea"}
+                                shippingMode={stop.mode || transportMode || form.shippingMode || "By Sea"}
+                                onModeChange={(mode) => setTransitStops((prev) => prev.map((x, j) => (j === i ? { ...x, mode } : x)))}
                                 countryLabel={tt("plr.transit_country", "Transit Country")}
                                 locationLabel={tt("plr.transit_port", "Transit Port / Border")}
                                 value={{ countryId: stop.countryId, countryName: stop.countryName, locationId: stop.locationId, locationName: stop.locationName }}
@@ -1504,7 +1511,8 @@ export function LoadDetailsModal({
                           side="receiving"
                           testId="purchase-receiving-route"
                           className="col-span-2 grid grid-cols-2 gap-3"
-                          shippingMode={transportMode || form.shippingMode || "By Sea"}
+                          shippingMode={routeIds.receivingMode || transportMode || form.shippingMode || "By Sea"}
+                                onModeChange={(mode) => setRouteIds((prev) => ({ ...prev, receivingMode: mode }))}
                           countryLabel={tt("plr.receiving_country", "Receiving Country")}
                           value={{ countryId: routeIds.receivingCountryId, countryName: receivingCountryState, locationId: routeIds.receivingLocationId, locationName: receivingPortState }}
                           onChange={(leg) => {

@@ -1,6 +1,7 @@
 "use client";
 import React, { useRef, useState } from "react";
 import { CreditCard, Plus, Ship, Trash2, Truck } from "lucide-react";
+import { legMode } from "@/lib/purchases/booking-steps";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import {
   SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, SbkStepNav, sbkInput, sbkTotals, useSbk, useSbkTopActionsSlot,
@@ -105,11 +106,11 @@ export function SalesBookingStep3({
       {!isLocalSale && (
         <>
           <BookingRouteFields side="loading" testId="sales-booking-loading-route" className="grid grid-cols-2 gap-2"
-            shippingMode={mode || "By Sea"} countryLabel={`${s("sbk.loading_country")} *`} autoPickLocation
+            shippingMode={legMode(form, "loading")} onModeChange={(v) => set({ loadingMode: v })} countryLabel={`${s("sbk.loading_country")} *`} autoPickLocation
             value={{ countryId: form.loadingCountryId || "", countryName: form.loadingCountry || "", locationId: form.loadingLocationId || "",
               locationName: form.loadingPort || form.airportName || form.loadingBorder || "" }}
             onChange={(leg) => setForm((p) => {
-              const m = p.shippingMode || "By Sea";
+              const m = legMode(p, "loading");
               return {
                 ...p, loadingCountryId: leg.countryId, loadingCountry: leg.countryName,
                 loadingLocationId: leg.locationId, loadingPort: leg.locationName, loadingLocation: leg.locationName,
@@ -149,11 +150,11 @@ export function SalesBookingStep3({
             ))}
           </div>
           <BookingRouteFields side="receiving" testId="sales-booking-receiving-route" className="grid grid-cols-2 gap-2"
-            shippingMode={mode || "By Sea"} countryLabel={`${s("sbk.receiving_country")} *`} autoPickLocation
+            shippingMode={legMode(form, "receiving")} onModeChange={(v) => set({ receivingMode: v })} countryLabel={`${s("sbk.receiving_country")} *`} autoPickLocation
             value={{ countryId: form.receivedCountryId || "", countryName: form.receivedCountry || form.destinationCountry || "",
               locationId: form.receivedLocationId || "", locationName: form.receivedPort || form.receivingPort || form.destinationPort || "" }}
             onChange={(leg) => setForm((p) => {
-              const m = p.shippingMode || "By Sea";
+              const m = legMode(p, "receiving");
               const countryChanged = (p.receivedCountryId || "") !== (leg.countryId || "");
               return {
                 ...p, receivedCountryId: leg.countryId, receivedCountry: leg.countryName, receivingCountry: leg.countryName,

@@ -1,6 +1,7 @@
 "use client";
 
 import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
+import { ReportTextWindow } from "@/components/reports/report-text-window";
 import { libraryKindForRemark } from "@/lib/reports/bill-report-library";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -71,6 +72,7 @@ export function PurchaseBookingStep4View({
   roznamchaDetails,
   savedRemarks,
   isTransferred = false,
+  canEditPosted = false,
   onUpdateFormFields,
   onSaveRemark,
   onSaveAllRemarks,
@@ -97,6 +99,8 @@ export function PurchaseBookingStep4View({
   /** The remarks as saved on the server. A card shows "Saved" only when its text equals this. */
   savedRemarks?: RemarkDrafts;
   isTransferred?: boolean;
+  /** An administrator may still write the reports of a posted bill (text only: amounts and postings stay). */
+  canEditPosted?: boolean;
   onUpdateFormFields: (patch: Record<string, string>) => void;
   onSaveRemark: (kind: BookingReportRemarkKind, value: string) => Promise<boolean>;
   onSaveAllRemarks: (values: RemarkDrafts) => Promise<boolean>;
@@ -109,6 +113,8 @@ export function PurchaseBookingStep4View({
   saving?: boolean;
 }) {
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
+  const locked = data.locked && Boolean(orderId) && !(canEditPosted && String(data.status).toLowerCase() !== "cancelled");
+  const [openReport, setOpenReport] = useState<BookingReportRemarkKind | null>(null);
   const autoDrafts = useMemo(
     () => suggestedRemarks(data, (k, fb) => t(lang, k as never, fb)),
     [data, lang]
@@ -193,7 +199,7 @@ export function PurchaseBookingStep4View({
 
 
   const handleSaveOne = async (kind: BookingReportRemarkKind) => {
-    if (data.locked && orderId) return;
+    if (locked) return;
     setSavingKind(kind);
     setStatusNotice(null);
     try {
@@ -219,7 +225,7 @@ export function PurchaseBookingStep4View({
   };
 
   const handleSaveAll = async () => {
-    if (data.locked && orderId) return;
+    if (locked) return;
     setSavingKind("all");
     setStatusNotice(null);
     try {
@@ -244,7 +250,7 @@ export function PurchaseBookingStep4View({
   };
 
   const handleClear = (kind: BookingReportRemarkKind) => {
-    if (data.locked && orderId) return;
+    if (locked) return;
     updateField(kind, "");
   };
 
@@ -255,7 +261,7 @@ export function PurchaseBookingStep4View({
   };
 
   const insertFormat = (prefix: string, suffix = "", placeholder = "") => {
-    if (data.locked && orderId) return;
+    if (locked) return;
     const el = journalRef.current;
     const current = drafts.journal;
     if (!el) {
@@ -377,7 +383,7 @@ export function PurchaseBookingStep4View({
             <button type="button" onClick={onBackToEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
               <ArrowLeft className={cn("h-3.5 w-3.5", isRtl && "rotate-180")} /> {t(lang, "pbrep.back_to_edit", "Back to Edit")}
             </button>
-            <button type="button" data-testid="step4-top-save" onClick={handleSaveAll} disabled={saving || savingKind !== null || (data.locked && Boolean(orderId))} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <button type="button" data-testid="step4-top-save" onClick={handleSaveAll} disabled={saving || savingKind !== null || (locked)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
               {savingKind === "all" || saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5 text-slate-500" />} {t(lang, "pbk.save", "Save")}
             </button>
             <button type="button" data-testid="step4-top-next" onClick={onNext} className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700">
@@ -425,7 +431,7 @@ export function PurchaseBookingStep4View({
               <button
                 type="button"
                 onClick={handleSaveAll}
-                disabled={saving || savingKind !== null || (data.locked && Boolean(orderId))}
+                disabled={saving || savingKind !== null || (locked)}
                 className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 {savingKind === "all" || saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />}
@@ -509,7 +515,13 @@ export function PurchaseBookingStep4View({
             </div>
           )}
 
-          {data.locked && orderId && (
+          {data.locked && Boolean(orderId) && !locked && (
+            <p role="status" data-testid="report-posted-note" className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-[13px] font-semibold text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+              {t(lang, "pbrep.posted_can_write", "This bill is posted. You can still write its reports: the amounts and the posting stay as they are.")}
+            </p>
+          )}
+
+          {locked && (
             <p role="status" data-testid="report-locked-note" className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-[13px] font-semibold text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
               {t(lang, "pbrep.locked_note", "This bill is posted / transferred: the report is read-only. Remarks cannot be changed here because editing a posted bill reverses its posting.")}
             </p>
@@ -523,7 +535,7 @@ export function PurchaseBookingStep4View({
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
             {smallCards.map((card) => {
               const val = drafts[card.kind];
-              const isReadOnly = data.locked && Boolean(orderId);
+              const isReadOnly = locked;
               return (
                 <section
                   key={card.kind}
@@ -581,11 +593,12 @@ export function PurchaseBookingStep4View({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setViewOpen(true)}
+                        data-testid={`remark-open-${card.kind}`}
+                        onClick={() => setOpenReport(card.kind)}
                         className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-[13px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <Eye className="h-3 w-3" />
-                        <span>{t(lang, "pbrep.view", "View")}</span>
+                        <span>{t(lang, "pbrep.open_report", "Open")}</span>
                       </button>
                       <button
                         type="button"
@@ -616,7 +629,7 @@ export function PurchaseBookingStep4View({
                 </h3>
               </div>
               <div className="flex items-center gap-1.5">
-                <BillReportLibraryPicker kind="final" lang={lang} disabled={data.locked && Boolean(orderId)} onPick={(text) => updateField("journal", text)} />
+                <BillReportLibraryPicker kind="final" lang={lang} disabled={locked} onPick={(text) => updateField("journal", text)} />
                 <span className="inline-flex items-center gap-1 rounded bg-white/20 px-2 py-0.5 text-xs font-bold">
                   <Clock className="h-3 w-3" />
                   {isSaved("journal") ? t(lang, "pbrep.badge_saved", "Saved") : t(lang, "pbrep.badge_not_saved", "Not Saved")}
@@ -666,20 +679,23 @@ export function PurchaseBookingStep4View({
                   </button>
                 </div>
 
+                <div className={cn("relative", contractExpanded && "flex flex-1")}>
                 <textarea
                   ref={journalRef}
                   rows={contractExpanded ? 16 : 6}
                   maxLength={FULL_REPORT_LIMIT}
                   value={drafts.journal}
-                  disabled={data.locked && Boolean(orderId)}
+                  disabled={locked}
                   data-testid="remark-journal"
                   onChange={(e) => updateField("journal", e.target.value)}
                   placeholder={autoDrafts.journal}
                   className={cn(
-                    "w-full resize-y bg-white p-3 text-xs font-medium leading-relaxed text-slate-900 outline-none disabled:cursor-not-allowed disabled:opacity-75 dark:bg-slate-900 dark:text-slate-100",
+                    "w-full resize-y bg-white p-3 pe-11 text-[13px] font-medium leading-relaxed text-slate-900 outline-none disabled:cursor-not-allowed disabled:opacity-75 dark:bg-slate-900 dark:text-slate-100",
                     contractExpanded && "flex-1 h-full"
                   )}
                 />
+                  {!locked && <BillReportLibraryPicker className="absolute end-2 top-2" variant="icon" kind="final" lang={lang} suggestion={autoDrafts.journal} onPick={(text) => { updateField("journal", text); journalRef.current?.focus(); }} />}
+                </div>
               </div>
 
               <div className="flex shrink-0 flex-col justify-between gap-2 lg:w-[145px]">
@@ -690,7 +706,7 @@ export function PurchaseBookingStep4View({
                   <button
                     type="button"
                     data-testid="remark-save-journal"
-                    disabled={(data.locked && Boolean(orderId)) || savingKind !== null}
+                    disabled={locked || savingKind !== null}
                     onClick={() => handleSaveOne("journal")}
                     className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-600 px-3 text-xs font-bold text-white shadow-2xs transition hover:from-blue-700 hover:to-sky-700 disabled:opacity-50 lg:flex-none"
                   >
@@ -699,15 +715,16 @@ export function PurchaseBookingStep4View({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setViewOpen(true)}
+                    data-testid="remark-open-journal"
+                    onClick={() => setOpenReport("journal")}
                     className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 lg:flex-none"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    <span>{t(lang, "pbrep.view", "View")}</span>
+                    <span>{t(lang, "pbrep.open_report", "Open")}</span>
                   </button>
                   <button
                     type="button"
-                    disabled={data.locked && Boolean(orderId)}
+                    disabled={locked}
                     onClick={() => handleClear("journal")}
                     className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-rose-950/30 lg:flex-none"
                   >
@@ -720,6 +737,24 @@ export function PurchaseBookingStep4View({
           </section>
         </div>
       </div>
+
+      {openReport && (
+        <ReportTextWindow
+          lang={lang}
+          title={statusItems.find((x) => x.kind === openReport)?.label ?? ""}
+          kind={libraryKindForRemark(openReport)}
+          value={drafts[openReport]}
+          suggestion={autoDrafts[openReport]}
+          limit={openReport === "journal" ? FULL_REPORT_LIMIT : SMALL_CARD_LIMIT}
+          readOnly={locked}
+          saving={savingKind !== null}
+          notice={statusNotice && { ok: statusNotice.type === "ok", text: statusNotice.text }}
+          facts={facts[openReport].length ? facts[openReport].map(([label, value]) => <KeyValRow key={label} label={label} value={safeVal(value)} />) : undefined}
+          onChange={(value) => { setStatusNotice(null); updateField(openReport, value); }}
+          onSave={() => void handleSaveOne(openReport)}
+          onClose={() => setOpenReport(null)}
+        />
+      )}
 
       <PurchaseBookingReportViewer
         isOpen={viewOpen}

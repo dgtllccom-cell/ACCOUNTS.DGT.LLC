@@ -169,7 +169,7 @@ export function PurchaseBookingStep5View({
   const narrationText = data.remarks.journal?.trim() || autoDrafts.journal;
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} data-page-width="fixed" className="mx-auto w-full max-w-[1120px] space-y-4 rounded-2xl border border-slate-200/80 bg-[#edf3fb] p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4">
+    <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-4 rounded-2xl border border-slate-200/80 bg-[#edf3fb] p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4">
       <StepTopStrip
         lang={lang}
         isRtl={isRtl}
@@ -252,56 +252,9 @@ export function PurchaseBookingStep5View({
             </div>
           </section>
 
-          {/* Roznamcha numbers and who did what: the full width of the sheet, so a number is never cut */}
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <section data-testid="step5-transfer-summary" className="rounded-xl border border-blue-200 bg-white p-4 dark:border-blue-900/60 dark:bg-slate-900">
-              <h3 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
-                <BookOpen className="h-4 w-4 text-blue-600" aria-hidden="true" />
-                {t(lang, "pbrep.business_roznamcha_title", "Business Roznamcha")}
-                <span className={cn("ms-auto inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold",
-                  isTransferred ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200")}>
-                  {isTransferred ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Clock className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {isTransferred ? t(lang, "pbrep.transferred_and_posted", "Transferred & Posted") : t(lang, "pbrep.status_pending", "Pending")}
-                </span>
-              </h3>
-              <dl className="grid gap-3 sm:grid-cols-2">
-                {([[t(lang, "pbrep.dr_roznamcha_no", "DR Roznamcha No."), drSerial], [t(lang, "pbrep.cr_roznamcha_no", "CR Roznamcha No."), crSerial]] as const).map(([label, serial]) => (
-                  <div key={label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60">
-                    <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</dt>
-                    <dd className="mt-0.5 text-base font-black" dir="ltr">
-                      {serial ? <Link href={roznamchaHref(serial)} className="inline-flex items-center gap-1.5 break-all font-mono text-blue-700 hover:underline dark:text-blue-300"><span>{serial}</span><ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link> : STEP_DASH}
-                    </dd>
-                  </div>
-                ))}
-                {([[t(lang, "pbrep.transfer_date", "Transfer Date"), transferParts.date === STEP_DASH ? STEP_DASH : transferParts.combined], [t(lang, "pbrep.transferred_by", "Transferred By"), safeVal(transferredByStr)]] as const).map(([label, value], i) => (
-                  <div key={label} className="px-3">
-                    <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</dt>
-                    <dd className={cn("text-sm font-bold text-slate-900 dark:text-slate-100", i === 0 && "font-mono")}><bdi>{value}</bdi></dd>
-                  </div>
-                ))}
-              </dl>
-              {!isTransferred && <p className="mt-3 text-xs font-semibold text-amber-900 dark:text-amber-200">{t(lang, "pbrep.numbers_after_transfer", "The DR and CR Roznamcha numbers are made when the bill is transferred and posted.")}</p>}
-            </section>
-
-            <section data-testid="step5-history" className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <h3 className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white"><Clock className="h-4 w-4 text-indigo-600" aria-hidden="true" />{t(lang, "pbrep.action_history", "Action History")}</h3>
-              <ol className="space-y-2.5">
-                {history.map((h) => (
-                  <li key={h.key} className="flex items-start gap-2 text-[13px]">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <div className="font-bold text-slate-900 dark:text-slate-100">{h.word}{h.by ? <> — <bdi>{h.by}</bdi></> : null}</div>
-                      {h.at && <div className="font-mono text-xs text-slate-600 dark:text-slate-300"><bdi dir="ltr">{formatDateTimeParts(h.at).combined}</bdi></div>}
-                    </div>
-                  </li>
-                ))}
-                {history.length === 0 && <li className="text-[13px] text-slate-600 dark:text-slate-300">{STEP_DASH}</li>}
-              </ol>
-            </section>
-          </div>
-
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
         {/* Main Content Column */}
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 max-xl:order-2">
           <StepBanner
             icon={<CheckCircle2 className="h-5 w-5" />}
             title={t(lang, "pbrep.step5_banner_title", "Step 5 – Final Verification")}
@@ -479,6 +432,54 @@ export function PurchaseBookingStep5View({
               </p>
             </div>
           </section>
+        </div>
+          {/* Beside the bill: the Roznamcha numbers and who did what. On a phone they come first. */}
+          <aside data-testid="step5-side" className="grid content-start gap-3 sm:grid-cols-2 xl:sticky xl:top-3 xl:grid-cols-1 xl:self-start">
+            <section data-testid="step5-transfer-summary" className="rounded-xl border border-blue-200 bg-white p-4 dark:border-blue-900/60 dark:bg-slate-900">
+              <h3 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
+                <BookOpen className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                {t(lang, "pbrep.business_roznamcha_title", "Business Roznamcha")}
+                <span className={cn("ms-auto inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold",
+                  isTransferred ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200")}>
+                  {isTransferred ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Clock className="h-3.5 w-3.5" aria-hidden="true" />}
+                  {isTransferred ? t(lang, "pbrep.transferred_and_posted", "Transferred & Posted") : t(lang, "pbrep.status_pending", "Pending")}
+                </span>
+              </h3>
+              <dl className="grid gap-3">
+                {([[t(lang, "pbrep.dr_roznamcha_no", "DR Roznamcha No."), drSerial], [t(lang, "pbrep.cr_roznamcha_no", "CR Roznamcha No."), crSerial]] as const).map(([label, serial]) => (
+                  <div key={label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60">
+                    <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</dt>
+                    <dd className="mt-0.5 text-base font-black" dir="ltr">
+                      {serial ? <Link href={roznamchaHref(serial)} className="inline-flex items-center gap-1.5 break-all font-mono text-blue-700 hover:underline dark:text-blue-300"><span>{serial}</span><ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link> : STEP_DASH}
+                    </dd>
+                  </div>
+                ))}
+                {([[t(lang, "pbrep.transfer_date", "Transfer Date"), transferParts.date === STEP_DASH ? STEP_DASH : transferParts.combined], [t(lang, "pbrep.transferred_by", "Transferred By"), safeVal(transferredByStr)]] as const).map(([label, value], i) => (
+                  <div key={label} className="px-3">
+                    <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</dt>
+                    <dd className={cn("text-sm font-bold text-slate-900 dark:text-slate-100", i === 0 && "font-mono")}><bdi>{value}</bdi></dd>
+                  </div>
+                ))}
+              </dl>
+              {!isTransferred && <p className="mt-3 text-xs font-semibold text-amber-900 dark:text-amber-200">{t(lang, "pbrep.numbers_after_transfer", "The DR and CR Roznamcha numbers are made when the bill is transferred and posted.")}</p>}
+            </section>
+
+            <section data-testid="step5-history" className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white"><Clock className="h-4 w-4 text-indigo-600" aria-hidden="true" />{t(lang, "pbrep.action_history", "Action History")}</h3>
+              <ol className="space-y-2.5">
+                {history.map((h) => (
+                  <li key={h.key} className="flex items-start gap-2 text-[13px]">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 dark:text-slate-100">{h.word}{h.by ? <> — <bdi>{h.by}</bdi></> : null}</div>
+                      {h.at && <div className="font-mono text-xs text-slate-600 dark:text-slate-300"><bdi dir="ltr">{formatDateTimeParts(h.at).combined}</bdi></div>}
+                    </div>
+                  </li>
+                ))}
+                {history.length === 0 && <li className="text-[13px] text-slate-600 dark:text-slate-300">{STEP_DASH}</li>}
+              </ol>
+            </section>
+          </aside>
         </div>
       </div>
 
