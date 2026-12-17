@@ -4,7 +4,7 @@ import { markFirst } from "@/features/journal/components/marked-bill";
 import { BookingLedgerTransferDialog } from "@/features/purchases/components/booking-ledger-transfer-dialog";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
-import { billDividesByRate, billToLocalFactor } from "@/lib/purchases/bill-fx";
+import { billDividesByRate, billToLocalFactor, paymentShownAmounts } from "@/lib/purchases/bill-fx";
 import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
 import { TableCellLabeler } from "@/components/layout/table-cell-labeler";
 import { purchaseSourceFilter, withPaymentSource, type PaymentSource } from "@/lib/journal/payment-options";
@@ -4136,7 +4136,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     // payment rows hold the PAYMENT currency (e.g. AED); the balance above is in the order's purchase currency
     const orderCcyForPayments = String(selected.currency_code || "").toUpperCase();
     const totalRemainingPaid = remainingPaymentsForThisLoading.reduce(
-      (sum: number, p: any) => sum + (orderCcyForPayments ? paymentInPurchaseCurrency(p, orderCcyForPayments, exRate) : Number(p.amount || 0)),
+      (sum: number, p: any) => sum + (orderCcyForPayments ? paymentInPurchaseCurrency(p, orderCcyForPayments, billToLocalFactor(exRate, selected.form_data?.goodsEntries, form)) : Number(p.amount || 0)),
       0
     );
 
@@ -5852,13 +5852,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             let runningTotalUSD = 0;
             let runningTotalAED = 0;
             const historyWithBalance = chronological.map((p: any, idx: number) => {
-              const isPayLocal = p.currency_code?.toUpperCase() === baseCurrency.toUpperCase();
-              const amtUSD = isPayLocal
-                ? Number(p.amount || 0) / billToLocalFactor(Number(p.exchange_rate || exRate || 1), goods, form)
-                : Number(p.amount || 0);
-              const amtAED = isPayLocal
-                ? Number(p.amount || 0)
-                : Number(p.amount || 0) * billToLocalFactor(Number(p.exchange_rate || exRate || 1), goods, form);
+              // amtUSD = the bill's own currency (PKR, USD, ...), amtAED = the branch currency; the names are older than the other currencies
+              const { bill: amtUSD, local: amtAED } = paymentShownAmounts(p, poCurrencyHeader, baseCurrency, toLocal);
 
               runningTotalUSD += amtUSD;
               runningTotalAED += amtAED;
@@ -6364,11 +6359,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                                   </td>
                                   <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">
                                     {Number(tx.amtUSD || tx.amountUSD || 0) > 0
-                                      ? `$${Number(tx.amtUSD || tx.amountUSD || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+                                      ? `${poCurrencyHeader} ${Number(tx.amtUSD || tx.amountUSD || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
                                       : "—"}
                                   </td>
                                   <td className="px-3 py-2 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                                    AED {Number(tx.amtAED ?? tx.amountAED ?? tx.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    <CurrencyName code={baseCurrency} /> {Number(tx.amtAED ?? tx.amountAED ?? tx.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                   </td>
                                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300 font-medium">
                                     {tx.payment_method || tx.method || tx.credit_account_name || "—"}
@@ -6382,7 +6377,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                                     {tx.journal_no || tx.rozNo || "—"}
                                   </td>
                                   <td className="px-3 py-2 text-right font-mono font-black text-rose-600 dark:text-rose-400">
-                                    AED {Number(tx.showRemainAED ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    <CurrencyName code={baseCurrency} /> {Number(tx.showRemainAED ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                   </td>
                                   <td className="px-3 py-2 text-center whitespace-nowrap">
                                     {renderTransactionPrint(tx)}
@@ -6423,11 +6418,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "User")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Branch")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Roz #")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Total Amount (AED)")}</Th>
+                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Total Amount (AED)").replace("AED", baseCurrency)}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Percent")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Advance (AED)")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Balance (AED)")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Total (AED)")}</Th>
+                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Advance (AED)").replace("AED", baseCurrency)}</Th>
+                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Balance (AED)").replace("AED", baseCurrency)}</Th>
+                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Total (AED)").replace("AED", baseCurrency)}</Th>
                               <Th className="px-3 py-2 text-center">{t("transfer_label", currentLanguage)}</Th>
                             </tr>
                           </thead>
@@ -6478,7 +6473,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               <Th className="px-3 py-2 text-rose-600 dark:text-rose-400 font-bold">{translateHeader(currentLanguage, "Dr.")}</Th>
                               <Th className="px-3 py-2 text-blue-600 dark:text-blue-400 font-bold">{translateHeader(currentLanguage, "Cr.")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Details")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Amount (AED)")}</Th>
+                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Amount (AED)").replace("AED", baseCurrency)}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Action")}</Th>
                             </tr>
                           </thead>
@@ -6537,7 +6532,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                               <Th className="px-3 py-2 text-rose-600 dark:text-rose-400 font-bold">{translateHeader(currentLanguage, "Dr.")}</Th>
                               <Th className="px-3 py-2 text-blue-600 dark:text-blue-400 font-bold">{translateHeader(currentLanguage, "Cr.")}</Th>
                               <Th className="px-3 py-2">{translateHeader(currentLanguage, "Details")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Amount (AED)")}</Th>
+                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Amount (AED)").replace("AED", baseCurrency)}</Th>
                               <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Action")}</Th>
                             </tr>
                           </thead>
