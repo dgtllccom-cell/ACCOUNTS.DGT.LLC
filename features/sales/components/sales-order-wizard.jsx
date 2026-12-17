@@ -2125,7 +2125,8 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   };
 
   const handleReset = () => {
-    setForm(newOrderForm());
+    // the login's own country and branch stay: without them the new bill could not be saved
+    setForm((prev) => ({ ...newOrderForm(), ...(isSuperAdmin ? {} : Object.fromEntries(["countryId", "countryBranchId", "cityBranchId", "branchName", "branchCode", "branchCity", "branchCountry", "parentBranch"].filter((k) => prev[k]).map((k) => [k, prev[k]]))), ...(prev.userId ? { userId: prev.userId, userName: prev.userName } : {}) }));
     setGoodsEntries([]);
     setReportsList([]);
     setSavedOrderId("");
@@ -3241,7 +3242,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
   }
 
   return (
-    <div id="wizard-root-print" className="space-y-2 text-foreground bg-background mt-[-10px] w-full max-w-[1920px] mx-auto">
+    <div id="wizard-root-print" className="space-y-2 text-foreground bg-background mt-[-10px] w-full">
       {activeHandover && (
         <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-4 shadow-sm dark:border-blue-900/60 dark:bg-blue-950/30 animate-in fade-in duration-200">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3376,7 +3377,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       ) : (
         <>
           {true ? (
-            <div data-testid="sales-booking-5step" className="mx-auto mt-2 w-full max-w-[1800px] space-y-3 animate-in fade-in duration-200">
+            <div data-testid="sales-booking-5step" className="mt-2 w-full space-y-3 animate-in fade-in duration-200">
               <SbkTopBar
                 lang={lang}
                 step={stepOfTab(activeTab)}

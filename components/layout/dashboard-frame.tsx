@@ -57,6 +57,7 @@ import { PreferencesControls } from "@/components/layout/preferences-controls";
 import { ErpPageActions } from "@/components/layout/erp-page-actions";
 import { TableCardViewController, TOPBAR_VIEW_SLOT_ID } from "@/components/layout/table-card-view-controller";
 import { FitToScreenGuard } from "@/components/layout/fit-to-screen-guard";
+import { FieldErrorGuard } from "@/components/layout/field-error-guard";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { fetchBranding, brandingName } from "@/lib/branding/client";
 import { ActiveRecordProvider } from "@/lib/support/active-record-context";
@@ -751,6 +752,7 @@ export function DashboardFrame({
           <ErpPageActions />
           <Suspense fallback={null}><TableCardViewController /></Suspense>
           <FitToScreenGuard />
+          <FieldErrorGuard />
           <DashboardContentGate
             pathname={pathname}
             permissions={permissions}

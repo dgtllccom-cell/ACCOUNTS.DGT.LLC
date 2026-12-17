@@ -228,7 +228,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   };
 
   const transport = scope === "international" ? {
-    mode: pick(form, "shippingMode", "transportMode"),
+    mode: pick(form, "shipRoute", "shippingMode", "transportMode"),
     vessel: pick(form, "vesselName", "vessel"),
     portOfLoading: pick(form, "loadingPort", "loadingBorder", "airportName"),
     loadingCountry: pick(form, "loadingCountry"),

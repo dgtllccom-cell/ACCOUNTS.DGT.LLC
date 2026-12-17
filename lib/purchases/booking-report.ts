@@ -299,7 +299,7 @@ export function buildPurchaseBookingReport(
     invoiceDate: first(form.invoiceDate, form.billDate),
     status: normalizeBookingStatus(r),
     paymentType: first(form.paymentType),
-    shipType: first(form.shipmentType, form.shipType, form.shippingMode),
+    shipType: first(form.shipRoute, form.shipmentType, form.shipType, form.shippingMode),
     loadingType: first(form.loadingType, form.incoterm, form.deliveryTerms),
     branch: {
       name: first(form.branchName),
