@@ -47,8 +47,8 @@ const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
-  <div className="flex items-center border-b border-border/80 px-4 py-1.5 bg-slate-50/70 dark:bg-slate-900/60" cmdk-input-wrapper="">
-    <Search className="mr-3 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+  <div className="flex items-center border-b border-border/80 px-4 rtl:pr-12 py-1.5 bg-slate-50/70 dark:bg-slate-900/60" cmdk-input-wrapper="">
+    <Search className="me-3 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
     <CommandPrimitive.Input
       ref={ref}
       className={cn(

@@ -50,6 +50,7 @@ import { PremiumSidebarNav } from "@/components/layout/premium-sidebar-nav";
 import { DigitalDockPremiumSidebar, DAMAN_SIDEBAR_ITEMS, allowedMenuPages } from "@/components/layout/digital-dock-premium-sidebar";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { findPages } from "@/lib/search/page-finder";
+import { SUPPORTED_LANGUAGES_FOR_SEARCH, pageNames } from "@/lib/search/page-names";
 import { evaluateRouteAccess } from "@/lib/navigation/route-policy";
 import { DashboardContentGate } from "@/components/layout/dashboard-content-gate";
 import { dashboardForRoles } from "@/lib/permissions/enterprise-roles";
@@ -456,7 +457,7 @@ export function DashboardFrame({
       { title: t(lang, "cmd.settings_location" as any, "Settings - Location Nodes Setup"), titleKey: "cmd.settings_location", category: "Settings" as const, href: "/dashboard/settings/location", keywords: "settings location setup country state city area", icon: Compass, tone: "slate" as const },
       { title: t(lang, "cmd.settings_company" as any, "Settings - Enterprise Company Profile"), titleKey: "cmd.settings_company", category: "Settings" as const, href: "/dashboard/settings/company", keywords: "settings company setup legal profile tax registry", icon: Briefcase, tone: "slate" as const }
     ];
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -477,6 +478,7 @@ export function DashboardFrame({
       allowedMenuPages(roles, permissions ?? null, { isShippingScoped, operationalDomains, ledgerVisibility, canViewFinancials }).map((p) => ({
         ...p,
         title: translateHeader(lang, p.label),
+        names: pageNames(p.label),
       })),
     [roles, permissions, isShippingScoped, operationalDomains, ledgerVisibility, canViewFinancials, lang]
   );
@@ -508,15 +510,21 @@ export function DashboardFrame({
   const filteredSearchItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return allSearchItems;
-    // words in Urdu, Arabic, Farsi, Pashto or Roman Urdu find the same page as the English label
-    const byMeaning = new Set(findPages(q, menuPages, 20).map((p) => p.href));
-    return allSearchItems.filter(
-      (item) =>
-        byMeaning.has(item.href) ||
-        item.title.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q) ||
-        item.keywords.toLowerCase().includes(q)
-    );
+    // a page is found by its name in any of the five languages (or Roman Urdu); best match first
+    const searchable = allSearchItems.map((item) => ({
+      href: item.href,
+      label: item.title,
+      title: item.title,
+      section: item.keywords,
+      names: [
+        ...(menuPages.find((p) => p.href === item.href)?.names ?? []),
+        ...(item.titleKey ? SUPPORTED_LANGUAGES_FOR_SEARCH.map((l) => t(l, item.titleKey as any, item.title)) : []),
+      ],
+    }));
+    const rank = new Map(findPages(q, searchable, 30).map((p, i) => [p.href, i] as const));
+    return allSearchItems
+      .filter((item) => rank.has(item.href) || item.title.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q))
+      .sort((a, b) => (rank.get(a.href) ?? 99) - (rank.get(b.href) ?? 99));
   }, [searchQuery, allSearchItems, menuPages]);
 
   const categories = ["All", "Navigation", "Modules", "Actions", "Settings"] as const;
