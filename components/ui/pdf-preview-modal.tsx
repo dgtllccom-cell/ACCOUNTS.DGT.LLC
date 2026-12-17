@@ -702,7 +702,7 @@ export function PdfPreviewModal() {
           </div>}
 
           <span className="hidden text-[11px] font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700 select-none sm:inline">
-            {sheetMm ? PAPERS.find((p) => p.id === design.paper)?.name ?? `${sheetMm.w} × ${sheetMm.h}` : "A4"}
+            {sheetMm ? translateHeader(previewLang || lang, PAPERS.find((p) => p.id === design.paper)?.name ?? `${sheetMm.w} × ${sheetMm.h}`) : "A4"}
           </span>
 
           {paginate && (

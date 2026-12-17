@@ -36,6 +36,7 @@ import {
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
@@ -162,7 +163,7 @@ export function LocalPurchaseGlobalRegisterView({
     const d = new Date(val);
     if (isNaN(d.getTime())) return String(val).slice(0, 10) || "—";
     const day = String(d.getDate()).padStart(2, "0");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     const mon = months[d.getMonth()];
     const yr = d.getFullYear();
     return `${day}-${mon}-${yr}`;

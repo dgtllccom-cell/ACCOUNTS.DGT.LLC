@@ -1,7 +1,28 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import React, { createContext, useContext, useSyncExternalStore } from "react";
 import type { SupportedLanguage } from "./languages";
+
+/**
+ * Provides the SSR-resolved request language (from `erp_lang` cookie in app/layout.tsx)
+ * so every client component renders in the active language during SSR and first client
+ * hydration without an English flash or React hydration mismatch (#418).
+ */
+const ServerLanguageContext = createContext<SupportedLanguage | null>(null);
+
+export function ServerLanguageProvider({
+  initialLang,
+  children,
+}: {
+  initialLang: SupportedLanguage;
+  children: React.ReactNode;
+}) {
+  return React.createElement(
+    ServerLanguageContext.Provider,
+    { value: initialLang },
+    children
+  );
+}
 
 /**
  * Single source of truth for "what language is active right now", shared by every
@@ -114,6 +135,10 @@ const serverSnapshots: Record<SupportedLanguage, () => SupportedLanguage> = {
 };
 
 export function useActiveLanguage(ssrFallback: SupportedLanguage = "en"): SupportedLanguage {
-  const ssrFn = serverSnapshots[ssrFallback] || serverSnapshots.en;
-  return useSyncExternalStore(subscribe, getSnapshot, ssrFn);
+  const serverCtxLang = useContext(ServerLanguageContext);
+  const effectiveFallback: SupportedLanguage =
+    ssrFallback !== "en" ? ssrFallback : serverCtxLang ?? ssrFallback;
+  const ssrFn = serverSnapshots[effectiveFallback] || serverSnapshots.en;
+  const clientSnapshot = () => (initialized ? currentLang : effectiveFallback);
+  return useSyncExternalStore(subscribe, clientSnapshot, ssrFn);
 }
