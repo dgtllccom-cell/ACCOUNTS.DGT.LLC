@@ -1,0 +1,182 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Paperclip, X } from "lucide-react";
+import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { t } from "@/lib/i18n/ui";
+import { ACCEPT, checkFile } from "@/lib/whatsapp/files";
+import type { DirectoryRow } from "@/lib/whatsapp/directory";
+import { sendBroadcast, type BroadcastResult } from "../api";
+
+const BATCH = 10;
+
+/** Sends one message, and optionally one file, to many people at once. Each person gets it in their own chat. */
+export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onClose: () => void; onSent: () => void }) {
+  const lang = useActiveLanguage();
+  const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
+  const [rows, setRows] = useState<DirectoryRow[] | null>(null);
+  const [failedToLoad, setFailedToLoad] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [search, setSearch] = useState("");
+  const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(0);
+  const [results, setResults] = useState<BroadcastResult[] | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open || rows) return;
+    fetch(`/api/erp/whatsapp/directory?lang=${lang}`)
+      .then((r) => r.json())
+      .then((res) => (res?.ok ? setRows(res.data.rows) : setFailedToLoad(true)))
+      .catch(() => setFailedToLoad(true));
+  }, [open, rows, lang]);
+
+  const shown = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return (rows ?? []).filter((r) => !needle || [...r.numbers, ...r.names].join(" ").toLowerCase().includes(needle));
+  }, [rows, search]);
+
+  if (!open) return null;
+  // One number per person: the first is the WhatsApp one when the account lists it.
+  const key = (r: DirectoryRow) => r.numbers[0];
+  const toggle = (k: string) => setPicked((prev) => { const next = new Set(prev); if (!next.delete(k)) next.add(k); return next; });
+  const allShown = shown.length > 0 && shown.every((r) => picked.has(key(r)));
+
+  function choose(f: File | undefined) {
+    if (!f) return;
+    const checked = checkFile(f.name, f.size);
+    if (!checked.ok) {
+      setProblem(checked.code === "FILE_SIZE" ? tt("wa.file_big", "This file is too large. Pictures up to 5 MB, documents up to 16 MB.") : tt("wa.file_type", "This file type is not supported. Use a picture (JPG, PNG), PDF, Word, Excel, PowerPoint, TXT or CSV."));
+      return;
+    }
+    setProblem(null);
+    setFile(f);
+  }
+
+  async function send() {
+    const numbers = [...picked];
+    setSending(true);
+    setProblem(null);
+    setDone(0);
+    const all: BroadcastResult[] = [];
+    try {
+      for (let i = 0; i < numbers.length; i += BATCH) {
+        const { results: part } = await sendBroadcast(numbers.slice(i, i + BATCH), text.trim(), file);
+        all.push(...part);
+        setDone(Math.min(numbers.length, i + BATCH));
+      }
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : tt("wa.bc_failed", "Sending failed."));
+    }
+    setResults(all);
+    setSending(false);
+    onSent();
+  }
+
+  function close() {
+    setPicked(new Set());
+    setText("");
+    setFile(null);
+    setResults(null);
+    setProblem(null);
+    onClose();
+  }
+
+  const okCount = results?.filter((r) => r.ok).length ?? 0;
+  const nameOf = (phone: string) => rows?.find((r) => r.numbers[0] === phone)?.names[0] ?? phone;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold">{tt("wa.bc_title", "Send to many")}</h2>
+          <button type="button" onClick={close} className="rounded-md p-1 hover:bg-accent" title={tt("common.close", "Close")}><X className="h-4 w-4" /></button>
+        </div>
+
+        {results ? (
+          <div className="flex-1 space-y-2 overflow-y-auto p-4 text-sm">
+            <p className="font-semibold">
+              {okCount} / {results.length} {tt("wa.bc_sent", "sent")}
+            </p>
+            {results.filter((r) => !r.ok).map((r) => (
+              <div key={r.phone} className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <p className="font-medium">{nameOf(r.phone)} <span dir="ltr">{r.phone}</span></p>
+                <p>{r.error}</p>
+              </div>
+            ))}
+            {results.some((r) => !r.ok) && (
+              <p className="text-xs text-muted-foreground">
+                {tt("wa.bc_window", "WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. Others need an approved template.")}
+              </p>
+            )}
+            <button type="button" onClick={close} className="mt-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{tt("common.close", "Close")}</button>
+          </div>
+        ) : (
+          <>
+            <div className="space-y-2 border-b border-border p-3">
+              <input
+                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={tt("wa.dir_search", "Search name or number")}
+              />
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={allShown} onChange={() => setPicked((prev) => { const next = new Set(prev); shown.forEach((r) => (allShown ? next.delete(key(r)) : next.add(key(r)))); return next; })} />
+                {tt("wa.bc_all", "Select all")} <span className="text-muted-foreground" dir="ltr">({picked.size})</span>
+              </label>
+            </div>
+            <div className="min-h-[140px] flex-1 overflow-y-auto p-2">
+              {failedToLoad && <p className="p-3 text-sm text-destructive">{tt("wa.dir_failed", "The list could not be loaded.")}</p>}
+              {!rows && !failedToLoad && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+              {shown.map((r) => (
+                <label key={key(r)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-accent">
+                  <input type="checkbox" checked={picked.has(key(r))} onChange={() => toggle(key(r))} />
+                  <span className="min-w-0 flex-1 truncate">{r.names.join(", ")}</span>
+                  <span className="text-xs text-muted-foreground" dir="ltr">{key(r)}</span>
+                </label>
+              ))}
+            </div>
+            <div className="space-y-2 border-t border-border p-3">
+              {file && (
+                <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-1.5 text-xs">
+                  <span className="truncate">{file.name}</span>
+                  <button type="button" onClick={() => setFile(null)}><X className="h-3.5 w-3.5" /></button>
+                </div>
+              )}
+              <textarea
+                className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                rows={3}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={tt("wa.bc_message", "Write the message…")}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {tt("wa.bc_window", "WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. Others need an approved template.")}
+              </p>
+              {problem && <p className="text-xs text-destructive">{problem}</p>}
+              <div className="flex items-center gap-2">
+                <input ref={fileInput} type="file" accept={ACCEPT} className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
+                <button type="button" onClick={() => fileInput.current?.click()} disabled={sending} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm hover:bg-accent disabled:opacity-50">
+                  <Paperclip className="h-4 w-4" />
+                  {tt("wa.attach", "Attach")}
+                </button>
+                <button
+                  type="button"
+                  onClick={send}
+                  disabled={sending || picked.size === 0 || (!text.trim() && !file)}
+                  className="ms-auto inline-flex items-center gap-2 rounded-lg bg-[#25D366] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {sending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {sending ? `${done} / ${picked.size}` : `${tt("wa.bc_send", "Send")} (${picked.size})`}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

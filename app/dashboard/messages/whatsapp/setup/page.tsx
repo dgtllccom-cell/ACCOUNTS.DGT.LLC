@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { MobileAppLinkCard } from "@/features/mobile-messages/components/mobile-app-link-card";
 import { AccountSetup } from "@/features/whatsapp/components/account-setup";
 import { fetchWhatsAppAccounts, createWhatsAppAccount } from "@/features/whatsapp/api";
 import type { WhatsAppAccount } from "@/features/whatsapp/types";
@@ -236,6 +237,8 @@ export default function WhatsAppSetupPage() {
           {tw(lang, "wa.setup_desc", "Connect and manage WhatsApp Business numbers for each country and branch. Uses the official Meta WhatsApp Cloud API — numbers are safe from being blocked.")}
         </p>
       </div>
+
+      <MobileAppLinkCard />
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12">

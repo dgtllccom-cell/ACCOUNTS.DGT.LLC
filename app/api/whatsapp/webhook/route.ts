@@ -212,6 +212,7 @@ function buildMessageRecord(scope: ScopeColumns, conversationId: string, msg: Me
     status: "delivered",
     body,
     media_mime_type: mediaMime,
+    media_filename: msg.document?.filename ?? null,
     media_url: mediaUrl,
     external_message_id: msg.id,
     context_message_id: msg.context?.id ?? null,

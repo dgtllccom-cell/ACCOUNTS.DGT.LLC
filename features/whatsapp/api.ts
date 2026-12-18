@@ -114,6 +114,32 @@ export async function sendMessage(
   });
 }
 
+async function sendForm<T>(url: string, form: FormData): Promise<T> {
+  const res = await fetch(url, { method: "POST", body: form });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.ok) throw new Error(json?.error?.message ?? "API error");
+  return json.data as T;
+}
+
+/** A picture or document into one chat; the text becomes its caption. */
+export async function sendFile(conversationId: string, file: File, caption: string): Promise<{ messageId: string }> {
+  const form = new FormData();
+  form.set("file", file);
+  if (caption) form.set("caption", caption);
+  return sendForm(`${BASE}/conversations/${conversationId}/messages/file`, form);
+}
+
+export type BroadcastResult = { phone: string; ok: boolean; error?: string; code?: number };
+
+/** One message (and optionally one file) to up to ten numbers. */
+export async function sendBroadcast(numbers: string[], text: string, file: File | null): Promise<{ results: BroadcastResult[] }> {
+  const form = new FormData();
+  form.set("numbers", JSON.stringify(numbers));
+  form.set("text", text);
+  if (file) form.set("file", file);
+  return sendForm(`${BASE}/broadcast`, form);
+}
+
 // ─── Contacts ─────────────────────────────────────────────────────────────────
 
 export async function fetchContactByPhone(phone: string, countryId?: string) {

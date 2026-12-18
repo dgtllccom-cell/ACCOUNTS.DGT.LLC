@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
-import { Send, StickyNote, Paperclip, Smile, X, FileText, Image } from "lucide-react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { Send, StickyNote, Paperclip, X, FileText, Image as ImageIcon } from "lucide-react";
+import { ACCEPT, checkFile } from "@/lib/whatsapp/files";
 import type { SendMessagePayload, ConversationStatus } from "../types";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -9,6 +10,7 @@ import { t } from "@/lib/i18n/ui";
 
 type Props = {
   onSend: (payload: SendMessagePayload) => Promise<void>;
+  onSendFile: (file: File, caption: string) => Promise<void>;
   isSending: boolean;
   conversationStatus: ConversationStatus;
   windowExpiresAt: string | null;
@@ -16,19 +18,62 @@ type Props = {
 
 type Mode = "text" | "note";
 
-export function SendMessageForm({ onSend, isSending, conversationStatus, windowExpiresAt }: Props) {
+export function SendMessageForm({ onSend, onSendFile, isSending, conversationStatus, windowExpiresAt }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [mode, setMode] = useState<Mode>("text");
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const documentInput = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file || !file.type.startsWith("image/")) return setPreview(null);
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  function choose(chosen: File | undefined) {
+    setMenuOpen(false);
+    if (!chosen) return;
+    const checked = checkFile(chosen.name, chosen.size);
+    if (!checked.ok) {
+      setFile(null);
+      setFileProblem(
+        checked.code === "FILE_SIZE"
+          ? tt("wa.file_big", "This file is too large. Pictures up to 5 MB, documents up to 16 MB.")
+          : tt("wa.file_type", "This file type is not supported. Use a picture (JPG, PNG), PDF, Word, Excel, PowerPoint, TXT or CSV.")
+      );
+      return;
+    }
+    setFileProblem(null);
+    setFile(chosen);
+    textareaRef.current?.focus();
+  }
 
   const isResolved = conversationStatus === "resolved";
   const windowExpired = windowExpiresAt ? new Date(windowExpiresAt) < new Date() : false;
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
-    if (!trimmed || isSending) return;
+    if ((!trimmed && !file) || isSending) return;
+
+    if (file && mode === "text") {
+      try {
+        await onSendFile(file, trimmed);
+        setFile(null);
+        setText("");
+        if (textareaRef.current) textareaRef.current.style.height = "auto";
+      } catch {
+        // Error displayed by parent
+      }
+      return;
+    }
 
     const payload: SendMessagePayload =
       mode === "note"
@@ -42,7 +87,7 @@ export function SendMessageForm({ onSend, isSending, conversationStatus, windowE
     } catch {
       // Error displayed by parent
     }
-  }, [text, mode, isSending, onSend]);
+  }, [text, mode, isSending, onSend, onSendFile, file]);
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -95,6 +140,26 @@ export function SendMessageForm({ onSend, isSending, conversationStatus, windowE
         </div>
       )}
 
+      {/* Chosen file */}
+      {file && mode === "text" && (
+        <div className="mb-2 flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-2">
+          {preview ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={preview} alt="" className="h-10 w-10 rounded object-cover" />
+          ) : (
+            <FileText className="h-6 w-6 flex-shrink-0 text-muted-foreground" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-medium">{file.name}</p>
+            <p className="text-[11px] text-muted-foreground">{Math.max(1, Math.round(file.size / 1024))} KB</p>
+          </div>
+          <button type="button" onClick={() => setFile(null)} className="rounded p-1 hover:bg-accent" title={tt("wa.remove_file", "Remove file")}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      {fileProblem && <p className="mb-2 text-[11px] text-destructive">{fileProblem}</p>}
+
       {/* Compose area */}
       <div
         className={cn(
@@ -104,6 +169,31 @@ export function SendMessageForm({ onSend, isSending, conversationStatus, windowE
             : "border-border bg-background"
         )}
       >
+        {mode === "text" && (
+          <div className="relative mb-2 ms-2">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              disabled={isSending}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+              title={tt("wa.attach", "Attach")}
+            >
+              <Paperclip className="h-4 w-4" />
+            </button>
+            {menuOpen && (
+              <div className="absolute bottom-10 start-0 z-20 w-40 overflow-hidden rounded-lg border border-border bg-card text-xs shadow-lg">
+                <button type="button" onClick={() => photoInput.current?.click()} className="flex w-full items-center gap-2 px-3 py-2 hover:bg-accent">
+                  <ImageIcon className="h-4 w-4" /> {tt("wa.photo", "Photo")}
+                </button>
+                <button type="button" onClick={() => documentInput.current?.click()} className="flex w-full items-center gap-2 px-3 py-2 hover:bg-accent">
+                  <FileText className="h-4 w-4" /> {tt("wa.document", "Document")}
+                </button>
+              </div>
+            )}
+            <input ref={photoInput} type="file" accept="image/jpeg,image/png" className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
+            <input ref={documentInput} type="file" accept={ACCEPT} className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           value={text}
@@ -125,10 +215,10 @@ export function SendMessageForm({ onSend, isSending, conversationStatus, windowE
         {/* Send button */}
         <button
           onClick={handleSend}
-          disabled={!text.trim() || isSending}
+          disabled={(!text.trim() && !(file && mode === "text")) || isSending}
           className={cn(
             "me-2 mb-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-all",
-            text.trim() && !isSending
+            (text.trim() || (file && mode === "text")) && !isSending
               ? mode === "note"
                 ? "bg-amber-500 text-white shadow-sm hover:bg-amber-600"
                 : "bg-[#25D366] text-white shadow-sm hover:bg-[#20ba59]"
