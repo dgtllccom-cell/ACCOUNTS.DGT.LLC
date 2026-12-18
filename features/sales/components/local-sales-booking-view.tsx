@@ -309,6 +309,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   }, []);
 
   const isSuperAdmin = Boolean(session?.scopes?.isSuperAdmin || (session?.roles ?? []).includes("super_admin"));
+  // Same roles the server allows to edit a posted bill (the server decides; this only opens the screen for them).
+  const canEditPosted = isSuperAdmin || (session?.roles ?? []).some((r) => r === "admin" || r === "country_admin");
   const roleLabel = isSuperAdmin
     ? tt("ls.role_super", "Super Admin")
     : (session?.roles ?? []).some((r) => r.includes("country"))
@@ -746,8 +748,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const headerActions = (
     <div className="flex flex-wrap items-center gap-1.5" data-testid="ls-header-actions">
       <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
-      <Button variant="outline" size="sm" className="h-8 gap-1.5" data-testid="ls-save-top" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted) || editLocked}>
-        {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{tt("ls.save_draft", "Save draft")}
+      <Button variant="outline" size="sm" className="h-8 gap-1.5" data-testid="ls-save-top" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted) || (editLocked && !canEditPosted)}>
+        {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{editLocked ? tt("ls.save_changes", "Save changes") : tt("ls.save_draft", "Save draft")}
       </Button>
       <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" data-testid="ls-print-top" onClick={() => {
         // the A4 bill is on step 4: show it first, then print what is there
@@ -782,7 +784,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   }
 
   // ---- render helpers (owner-approved design, 18 Dec 2026: same look as Local Purchase; fields, formulas and posting unchanged) ----
-  const finished = Boolean(posted) || editLocked;
+  // A posted bill stays editable for the roles that may post an adjustment; everyone else sees it locked.
+  const finished = Boolean(posted) || (editLocked && !canEditPosted);
   const editable = !finished;
   const steps = [
     { n: 1, label: tt("ls.step_booking", "Booking") },
@@ -800,10 +803,10 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const userName = session?.user?.fullName || session?.user?.email || "—";
   const initials = String(userName).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "—";
   const payHref = salesWorkflowDestination(paymentCondition, { billNo: billNoShown || null, orderId: savedOrderId, local: true })?.href ?? null;
-  const goStep = (n: number) => { if (n === 5 && !finished) return; setStep(n); };
+  const goStep = (n: number) => { if (n === 5 && !finished && !editLocked) return; setStep(n); };
   const statusBadge = (
-    <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold ${finished ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>
-      {finished ? tt("ls.posted", "Posted") : tt("ls.draft", "Draft")}
+    <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold ${finished || editLocked ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>
+      {finished || editLocked ? tt("ls.posted", "Posted") : tt("ls.draft", "Draft")}
     </span>
   );
   const partyRows = (a: AccountRow | null): Array<[React.ReactNode, React.ReactNode]> => [
@@ -1018,7 +1021,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
             </div>
             <p className="truncate text-[11.5px] text-slate-500">{draftSavedNo ? <>{tt("ls.editing", "Editing")} <bdi className="font-mono font-bold text-blue-700">{draftSavedNo}</bdi></> : AUTO} · {branchName}</p>
             {editError && <p role="alert" className="text-[11px] font-semibold text-rose-600">{editError}</p>}
-            {editLocked && <p role="status" data-testid="ls-edit-locked" className="text-[11px] font-semibold text-amber-700">{tt("sreg.edit_locked", "Transferred bookings are locked")}</p>}
+            {editLocked && <p role="status" data-testid="ls-edit-locked" className="text-[11px] font-semibold text-amber-700">{canEditPosted ? tt("ls.posted_edit_hint", "Posted bill: a changed amount is posted to the ledger as an adjustment. Goods, accounts and branch stay fixed.") : tt("sreg.edit_locked", "Transferred bookings are locked")}</p>}
           </div>
           {/* Save / Print / Invoice Templates live in the page's top bar (Back … ✕); shown here only when there is no top bar */}
           {topBarSlot ? createPortal(headerActions, topBarSlot) : headerActions}
@@ -1030,8 +1033,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
               const done = st.n < step || (finished && st.n < 5);
               return (
                 <button key={st.n} type="button" onClick={() => goStep(st.n)} data-testid={`ls-tab-${st.n}`} aria-label={`${st.n} ${st.label}`}
-                  aria-current={active ? "step" : undefined} disabled={st.n === 5 && !finished}
-                  title={st.n === 5 && !finished ? tt("ls.s5_locked_hint", "Opens after the bill is transferred") : undefined}
+                  aria-current={active ? "step" : undefined} disabled={st.n === 5 && !finished && !editLocked}
+                  title={st.n === 5 && !finished && !editLocked ? tt("ls.s5_locked_hint", "Opens after the bill is transferred") : undefined}
                   className={`flex h-10 min-w-0 items-center justify-center gap-2 rounded-xl border px-2 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${active ? "flex-[3] border-blue-700 bg-blue-700 text-white shadow-sm sm:flex-none" : "flex-1 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 sm:flex-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"}`}>
                   <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] ${active ? "bg-white text-blue-700" : done ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
                     {done && !active ? <CheckCircle2 className="h-3 w-3" /> : st.n}
@@ -1368,7 +1371,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
               <div data-testid="ls-step4-footer" className={`${bkCardClass} flex flex-wrap items-center justify-end gap-2 p-2`}>
                 <Button type="button" variant="outline" onClick={() => setStep(3)} className="h-10 min-w-[130px] flex-1 gap-1.5 rounded-xl sm:flex-none"><ChevronLeft className="h-4 w-4 rtl:rotate-180" />{tt("ls.back_to_edit", "Back to Edit")}</Button>
-                <Button type="button" variant="outline" onClick={saveDraft} disabled={savingDraft || posting || finished} className="h-10 min-w-[130px] flex-1 gap-1.5 rounded-xl sm:flex-none">{savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{tt("ls.save_draft", "Save draft")}</Button>
+                <Button type="button" variant="outline" onClick={saveDraft} disabled={savingDraft || posting || finished} className="h-10 min-w-[130px] flex-1 gap-1.5 rounded-xl sm:flex-none">{savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{editLocked ? tt("ls.save_changes", "Save changes") : tt("ls.save_draft", "Save draft")}</Button>
                 <Button type="button" variant="outline" onClick={() => printA4()} className="h-10 min-w-[130px] flex-1 gap-1.5 rounded-xl sm:flex-none" data-testid="ls-print-a4"><Printer className="h-4 w-4" />{tt("ls.print_a4", "Print / PDF (A4)")}</Button>
                 <Button type="button" data-testid="ls-transfer" onClick={postTransfer} disabled={postDisabled} className="h-10 min-w-[200px] flex-1 gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 sm:flex-none">
                   {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : posted ? <CheckCircle2 className="h-4 w-4" /> : <Send className="h-4 w-4" />}

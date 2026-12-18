@@ -835,6 +835,9 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   const [localSession, setLocalSession] = useState(session || null);
   const activeSession = session || localSession;
   const isSuperAdmin = activeSession?.isSuperAdmin || activeSession?.scopes?.isSuperAdmin || false;
+  // A transferred bill is saved through the server's "posted bill" path (amount difference posted as an adjustment) for the
+  // same roles that may correct a posted Purchase Booking. Everyone else keeps the lock.
+  const canEditPostedBill = canEditTransferredPurchaseBooking({ isSuperAdmin, roles: activeSession?.roles });
   const isCountryAdmin = activeSession?.roles?.includes("country_admin") || activeSession?.scopes?.isCountryAdmin || (activeSession?.countryIds?.length > 0) || (activeSession?.scopes?.countryIds?.length > 0) || false;
   const [countries, setCountries] = useState([]);
   const [allCountries, setAllCountries] = useState([]); // unscoped — for transit pickers
@@ -1896,7 +1899,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   };
 
   const handleSaveSalesOrder = async (shouldClose = false, bookingStep = null) => {
-    if (isSubmittingRef.current || isTransferred) return false;
+    if (isSubmittingRef.current || (isTransferred && !canEditPostedBill)) return false;
     const bookingSteps = bookingStep && !savedBookingSteps.includes(bookingStep)
       ? [...savedBookingSteps, bookingStep]
       : savedBookingSteps;
@@ -3425,8 +3428,8 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 stepNav={<SbkStepHeader variant="bar" lang={lang} step={stepOfTab(activeTab)} savedSteps={savedBookingSteps}
                   canOpen={canOpenBookingStep} onOpen={openBookingStep} />}
                 actions={[
-                  { key: "save", label: t(lang, "sbk.save_draft"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep() },
-                  { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep(true) },
+                  { key: "save", label: isTransferred ? t(lang, "ls.save_changes", "Save changes") : t(lang, "sbk.save_draft"), icon: SBK_ICONS.Save, disabled: (isTransferred && !canEditPostedBill) || savingOrder, onClick: () => saveBookingStep() },
+                  { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: (isTransferred && !canEditPostedBill) || savingOrder, onClick: () => saveBookingStep(true) },
                   { key: "print", label: t(lang, "sbk.print"), icon: SBK_ICONS.Printer, onClick: printBookingA4 },
                   { key: "pdf", label: t(lang, "sbk.download_pdf"), icon: SBK_ICONS.Download, onClick: printBookingA4 },
                   ...(savedOrderId ? [{ key: "invoice-templates", label: t(lang, "invtpl.invoice_templates", "Invoice Templates"), icon: SBK_ICONS.Printer, onClick: () => setTradeDocsOpen(true) }] : []),
@@ -3471,7 +3474,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       }
                       return saveAndOpenBookingStep("shipping");
                     }}
-                    onSaveDraft={isTransferred ? undefined : () => saveBookingStep()}
+                    onSaveDraft={isTransferred && !canEditPostedBill ? undefined : () => saveBookingStep()}
                   />
                 );
                 if (activeTab === "shipping" || activeTab === "others") return (

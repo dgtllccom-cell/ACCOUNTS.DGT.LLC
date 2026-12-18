@@ -92,3 +92,22 @@ describe("Local Sales transfer verification report", () => {
     expect(view({ order: { ...order, loadingRecords: [] } })).toContain("No loading recorded yet.");
   });
 });
+
+describe("Local Sales transfer report: tax", () => {
+  const taxed = { ...order, order_total: 94500, form_data: { ...order.form_data, totals: { subtotal: 90000, tax: 4500 } } };
+  const taxedGoods = [{ ...goods[0], vatRate: 5 }];
+  it("shows the taxable amount, the VAT with its rate, and the final amount", () => {
+    const text = view({ order: taxed, goods: taxedGoods });
+    expect(text).toContain("Taxable Amount");
+    expect(text).toContain("AED 90,000");
+    expect(text).toContain("VAT Amount (5%)");
+    expect(text).toContain("AED 4,500");
+    expect(text).toContain("AED 94,500");
+  });
+  it("shows no tax lines for a bill without tax", () => {
+    expect(view({})).not.toContain("VAT Amount");
+  });
+  it("does not flash the checklist before the bill's data has loaded", () => {
+    expect(view({ order: { id: "o1", order_total: 0 }, goods: [] })).not.toContain("Complete the checklist first.");
+  });
+});

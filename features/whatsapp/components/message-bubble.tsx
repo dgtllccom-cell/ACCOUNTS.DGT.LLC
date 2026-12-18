@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDateTime } from "../utils/date";
-import { Check, CheckCheck, Clock, AlertCircle, FileText, Mic, Image, Video, MapPin, StickerIcon } from "lucide-react";
+import { Check, CheckCheck, Clock, AlertCircle, Download, FileText, Mic, Image, Video, MapPin, StickerIcon } from "lucide-react";
 import type { WhatsAppMessage } from "../types";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -26,13 +26,22 @@ function MediaPreview({ message }: { message: WhatsAppMessage }) {
   if (type === "image") {
     if (message.mediaUrl) {
       return (
-        <div className="mb-1 overflow-hidden rounded-lg">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={message.mediaUrl}
-            alt={t(lang, "wa.image_alt", "Image")}
-            className="max-h-48 max-w-[240px] rounded-lg object-cover"
-          />
+        <div className="relative mb-1 overflow-hidden rounded-lg">
+          <a href={message.mediaUrl} target="_blank" rel="noreferrer">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={message.mediaUrl}
+              alt={t(lang, "wa.image_alt", "Image")}
+              className="max-h-48 max-w-[240px] rounded-lg object-cover"
+            />
+          </a>
+          <a
+            href={`${message.mediaUrl}?download=1`}
+            title={t(lang, "wa.download", "Download")}
+            className="absolute bottom-1 end-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/75"
+          >
+            <Download className="h-3.5 w-3.5" />
+          </a>
         </div>
       );
     }
@@ -44,10 +53,14 @@ function MediaPreview({ message }: { message: WhatsAppMessage }) {
   }
   if (type === "document") {
     return (
-      <div className="mb-1 flex items-center gap-2 rounded-lg bg-black/10 px-2.5 py-2">
+      <a
+        href={message.mediaUrl ? `${message.mediaUrl}?download=1` : undefined}
+        className="mb-1 flex items-center gap-2 rounded-lg bg-black/10 px-2.5 py-2 hover:bg-black/15"
+      >
         <FileText className="h-5 w-5 flex-shrink-0" />
-        <span className="truncate text-[11px]">{message.mediaFilename ?? "Document"}</span>
-      </div>
+        <span className="min-w-0 flex-1 truncate text-[11px]">{message.mediaFilename ?? t(lang, "wa.document", "Document")}</span>
+        <Download className="h-4 w-4 flex-shrink-0" />
+      </a>
     );
   }
   if (type === "audio") {

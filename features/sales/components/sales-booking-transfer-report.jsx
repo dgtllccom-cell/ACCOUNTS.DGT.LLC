@@ -12,6 +12,7 @@ import { SalesTransferScopeSerials } from "./sales-transfer-scope-serials";
 import { salesWorkflowDestination } from "@/lib/sales/payment-workflow";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
+import { localTransferReadiness } from "@/lib/sales/local-transfer-readiness";
 
 function ReportSection({ title, entries, children, className = "", green = false }) {
   return (
@@ -108,6 +109,18 @@ export function SalesBookingTransferReport({
   const localSettlement = localSale ? salesPaymentTransferReport(order) : null;
   const debitAmount = posted && trace.debitCurrency ? money(trace.debitAmount, trace.debitCurrency) : null;
   const creditAmount = posted && trace.creditCurrency ? money(trace.creditAmount, trace.creditCurrency) : null;
+  // Local Sales: what the Transfer needs, shown before it is pressed (and why it may be closed).
+  // only once the bill's own data has loaded: before that every item would flash as missing
+  const readiness = localSale && !transferred && !confirmation && order.form_data ? localTransferReadiness(order) : null;
+  // VAT / tax as saved on the bill (totals.tax); shown beside the taxable amount so the final amount can be followed.
+  const taxAmount = Number(data.totals?.tax);
+  const hasTax = Number.isFinite(taxAmount) && taxAmount > 0;
+  const taxRates = [...new Set(goods.map(item => Number(item.vatRate)).filter(rate => rate > 0))];
+  const taxLines = hasTax ? [
+    ["Taxable Amount", money(data.totals?.subtotal ?? (finalAmount != null ? Number(finalAmount) - taxAmount : null), final)],
+    [taxRates.length ? `${tr("VAT Amount")} (${taxRates.map(rate => `${number(rate, 2)}%`).join(", ")})` : "VAT Amount", money(taxAmount, final)],
+  ] : [];
+  const billReport = String(data.reports?.bill ?? form.billReport ?? "").trim();
   const previewSummary = [
     [ArrowDownLeft, "Customer Account (DR)", [debitCode, debit].filter(Boolean).join(" · "), debitAmount, "text-blue-700 dark:text-blue-300"],
     [ArrowUpRight, "Sales Account (CR)", [creditCode, credit].filter(Boolean).join(" · "), creditAmount, "text-violet-700 dark:text-violet-300"],
@@ -139,6 +152,11 @@ export function SalesBookingTransferReport({
         {!confirmation && halfPosted && <p role="status" className="bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">
           {tr("This booking was already posted to the Roznamcha; its status was not completed. Do not post it again; ask Accounts to review it.")}
         </p>}
+        {readiness && <div role="status" data-testid="sbtr-readiness" className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm ${readiness.ready ? "bg-emerald-50 text-emerald-950" : "bg-amber-50 text-amber-950"}`}>
+          <strong>{readiness.ready ? tr("Ready to transfer") : tr("Complete the checklist first.")}</strong>
+          {[["Customer Account (DR)", readiness.accounts], ["Sales Account (CR)", readiness.accounts], ["Goods selected", readiness.goods], ["Final Amount", readiness.amount], ["Bill report written", readiness.bill], ["Stock available", readiness.stock]]
+            .map(([label, ok]) => <span key={label} className={`inline-flex items-center gap-1 font-semibold ${ok ? "text-emerald-800" : "text-red-700"}`}><span aria-hidden="true">{ok ? "✓" : "✗"}</span>{tr(label)}</span>)}
+        </div>}
         {!confirmation && !transferred && onPost && goods.length > 0 && <div className="space-y-0.5 bg-amber-50 px-4 py-2 text-sm text-amber-950">
           <p className="font-bold">{tr("On Transfer / Post:")}</p>
           {goods.map((item, i) => <p key={i}><bdi>{fill("{qty} {goods} will leave {warehouse} (Lot {lot}).", {
@@ -205,7 +223,7 @@ export function SalesBookingTransferReport({
                   </div>
                 </ReportSection>
                 {section("Loading & Route Information", [["Loading Country", form.loadingCountry], ["Loading Port", form.loadingPort || form.loadingBorder], ["Loading Date", form.loadingDate || loadingRecords[0]?.loadingDate], ["Received Country", form.receivedCountry || form.receivingCountry || form.destinationCountry], ["Received Port", form.receivedPort || form.receivingPort || form.receivedPortName], ["Receiving Date", form.receivedDate || form.receivingDate], ["Ship Type", form.shippingMode || form.shipmentType], ["Container Size", form.containerSize || form.containerType], ["Container Count", loadingRecords.length || form.containerCount], ["Container No.", loadingRecords.map(r => r.containerNumber).join(", ") || form.containerNumbers || form.containerNo]])}
-                {section("Payment Information", [["Payment Type", form.paymentType], ["Payment Condition", form.paymentCondition || form.paymentTerms], ["Sales Currency", sales], ["Exchange Rate", rate.ok ? `${sales} ${rate.operator === "/" ? "÷" : "×"} ${rate.rate} → ${final}` : null], ["Final Amount", money(finalAmount, final)], ["Paid Amount", money(localSale ? localSettlement?.received : confirmation?.paidAmount ?? order.paid_amount, final)], ["Remaining Amount", money(localSale ? localSettlement?.remaining : confirmation?.remainingAmount ?? order.remaining_amount, final)], ["Payment Account", form.paymentAccountName]])}
+                {section("Payment Information", [["Payment Type", form.paymentType], ["Payment Condition", form.paymentCondition || form.paymentTerms], ["Sales Currency", sales], ["Exchange Rate", rate.ok ? `${sales} ${rate.operator === "/" ? "÷" : "×"} ${rate.rate} → ${final}` : null], ...taxLines, ["Final Amount", money(finalAmount, final)], ["Paid Amount", money(localSale ? localSettlement?.received : confirmation?.paidAmount ?? order.paid_amount, final)], ["Remaining Amount", money(localSale ? localSettlement?.remaining : confirmation?.remainingAmount ?? order.remaining_amount, final)], ["Payment Account", form.paymentAccountName]])}
                 <ReportSection title={tr("Loading Records")} className="sm:col-span-2">
                   {loadingRecords.length === 0 ? <p className="p-3 text-slate-600">{tr("No loading recorded yet.")}</p> : <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-[11px]">
@@ -217,6 +235,7 @@ export function SalesBookingTransferReport({
                     </table>
                   </div>}
                 </ReportSection>
+                {localSale && billReport && <ReportSection title={tr("Bill Report")} className="sm:col-span-2"><p className="whitespace-pre-wrap break-words p-3 text-sm font-semibold leading-relaxed">{billReport}</p></ReportSection>}
                 {section("Accounting Posting (Transfer Result)", [["Debit", debitAmount], ["Credit", creditAmount]])}
                 <ReportSection title={tr("Remarks")}><p className="whitespace-pre-wrap break-words p-3">{form.salesReportRemarks || form.remarks || "—"}</p></ReportSection>
               </div>
@@ -227,7 +246,7 @@ export function SalesBookingTransferReport({
                   ["Transfer Date & Time", (trace.postedAt || audit.transferDate) && new Date(trace.postedAt || audit.transferDate).toLocaleString(lang, { timeZone: "Asia/Dubai" })], ["Transferred By", trace.userName || audit.userName], ["Final Status", status, true],
                 ], { green: true })}
                 <SalesTransferScopeSerials serials={trace.scopeSerials} booking={bookingScopeSerials(order, form)} lang={lang} />
-                {section("Posting Summary", [["Debit Account", debitCode], ["Debit Amount", debitAmount], ["Credit Account", creditCode], ["Credit Amount", creditAmount], ["Final Currency", final], ["Final Amount", money(finalAmount, final)]])}
+                {section("Posting Summary", [["Debit Account", debitCode], ["Debit Amount", debitAmount], ["Credit Account", creditCode], ["Credit Amount", creditAmount], ["Final Currency", final], ...taxLines, ["Final Amount", money(finalAmount, final)]])}
               </aside>
             </div>
           </div>
