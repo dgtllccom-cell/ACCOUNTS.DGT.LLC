@@ -67,6 +67,8 @@ export interface BookingReportData {
   invoiceDate: string;
   status: BookingReportStatus;
   paymentType: string;
+  /** How the payment is received (cash / bank / transfer_account) — a label only. */
+  paymentMethod: string;
   shipType: string;
   loadingType: string;
   branch: { name: string; code: string; type: string; parent: string; userName: string; userRole: string };
@@ -299,6 +301,7 @@ export function buildPurchaseBookingReport(
     invoiceDate: first(form.invoiceDate, form.billDate),
     status: normalizeBookingStatus(r),
     paymentType: first(form.paymentType),
+    paymentMethod: first(form.paymentMethod),
     shipType: first(form.shipRoute, form.shipmentType, form.shipType, form.shippingMode),
     loadingType: first(form.loadingType, form.incoterm, form.deliveryTerms),
     branch: {

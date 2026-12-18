@@ -629,7 +629,7 @@ export function PurchaseBookingGlobalRegisterView({
           // The page draws its own complete top bar, so the generic "← Back" page-actions strip above it is not shown.
           data-page-chrome="true"
           className={cn(
-            "relative z-30 flex-col gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95",
+            "relative z-30 flex-col gap-2 rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_-10px_rgba(16,24,40,0.18)] backdrop-blur dark:border-slate-800 dark:from-slate-900 dark:to-slate-900",
             "flex",
           )}
         >
@@ -645,7 +645,7 @@ export function PurchaseBookingGlobalRegisterView({
             <div id="pbk-top-actions-slot" className="flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden" />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-2 dark:border-slate-800">
-            <div id="pbk-top-steps-slot" className="min-w-0 empty:hidden" />
+            <div id="pbk-top-steps-slot" className="min-w-0 flex-1 empty:hidden" />
             <div id="pbk-top-stepactions-slot" className="flex items-center gap-1.5 empty:hidden" />
           </div>
         </div>

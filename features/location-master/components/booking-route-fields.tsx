@@ -142,6 +142,8 @@ export type BookingRouteFieldsProps = {
   onChange: (next: RouteLeg) => void;
   /** Ask how the goods travel on this part of the way (sea / road / train / air). The port or border list follows the answer. */
   onModeChange?: (mode: ShipType) => void;
+  /** the "How will it go?" field takes the whole row (default) or one column of a two-column form */
+  modeSpan?: boolean;
   countryLabel?: string;
   locationLabel?: string;
   disabled?: boolean;
@@ -160,6 +162,7 @@ export function BookingRouteFields({
   value,
   onChange,
   onModeChange,
+  modeSpan = true,
   countryLabel,
   locationLabel,
   disabled,
@@ -248,7 +251,7 @@ export function BookingRouteFields({
   return (
     <div className={className ?? "grid grid-cols-1 gap-2 sm:grid-cols-2"} data-testid={testId} data-route-mode={mode}>
       {onModeChange && (
-        <label className="col-span-full block min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-300">
+        <label className={`${modeSpan ? "col-span-full " : ""}block min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-300`}>
           {t(lang, "locmaster.leg_mode", "How will it go?")}
           <select data-testid={testId ? `${testId}-mode` : undefined} disabled={disabled} value={normalizeShipType(shippingMode)} onChange={(e) => onModeChange(e.target.value as ShipType)}
             className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-[13px] font-semibold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
