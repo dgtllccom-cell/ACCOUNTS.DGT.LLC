@@ -70,7 +70,7 @@ import { SalesBookingStep3 } from "./sales-booking-step3";
 import { SalesBookingStep4 } from "./sales-booking-step4";
 import { SalesBookingStep5 } from "./sales-booking-step5";
 import { accountInBookingScope } from "@/lib/sales/ledger-scope";
-import { SbkStepHeader, SbkTopBar, SBK_ICONS, stepOfTab } from "./sales-booking-shell";
+import { SbkFormContext, SbkStepHeader, SbkTopBar, SBK_ICONS, stepOfTab } from "./sales-booking-shell";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
@@ -224,6 +224,7 @@ const DEFAULT_FORM = {
   userName: "Admin User",
   userId: "",
   paymentType: "Cash",
+  paymentMethod: "",
   shipmentType: "By Sea",
   shippingMode: "By Sea",
   customerId: "CU-001",
@@ -3403,6 +3404,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       ) : (
         <>
           {true ? (
+            <SbkFormContext.Provider value={{ setForm, readOnly: isTransferred }}>
             <div data-testid="sales-booking-5step" className="mt-2 w-full space-y-3 animate-in fade-in duration-200">
               <SbkTopBar
                 lang={lang}
@@ -3548,6 +3550,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 </div>
               </div>
             </div>
+            </SbkFormContext.Provider>
           ) : (activeTab === "shipping" || activeTab === "others") ? (
             <div className="w-full mt-4 space-y-4 animate-in fade-in duration-200">
               {/* Global Info Cards at top */}
