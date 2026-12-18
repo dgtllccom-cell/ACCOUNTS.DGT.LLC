@@ -15365,6 +15365,20 @@ export type UiKey =
   | "pbk.reason_needed"
   | "pbk.posted_edit_yes"
   | "pbk.posted_edit_no"
+  | "pbk.acc_fix_open"
+  | "pbk.acc_fix_title"
+  | "pbk.acc_fix_help"
+  | "pbk.acc_fix_debit"
+  | "pbk.acc_fix_credit"
+  | "pbk.acc_fix_keep"
+  | "pbk.acc_fix_search"
+  | "pbk.acc_fix_reason"
+  | "pbk.acc_fix_save"
+  | "pbk.acc_fix_saving"
+  | "pbk.acc_fix_done"
+  | "pbk.acc_fix_choose"
+  | "pbk.acc_fix_cancel"
+  | "pbk.acc_fix_none"
   | "email_system.mailboxes_failed"
   | "email_system.mailboxes_none"
   | "email_system.mailboxes_no_password"
@@ -45074,6 +45088,20 @@ const en: Dict = {
   "pbk.reason_needed": "Nothing was saved: write the reason for the correction, then save again.",
   "pbk.posted_edit_yes": "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Accounts and currency stay as posted.",
   "pbk.posted_edit_no": "This bill is already posted. Only an admin can correct it.",
+  "pbk.acc_fix_open": "Correct accounts",
+  "pbk.acc_fix_title": "Correct the accounts of this posted bill",
+  "pbk.acc_fix_help": "The posted amount moves to the account you choose with one correcting entry; the original entry stays. Possible only while the bill has no payment, loading, stock movement or sale.",
+  "pbk.acc_fix_debit": "Purchase (DR) account",
+  "pbk.acc_fix_credit": "Payable / Sales (CR) account",
+  "pbk.acc_fix_keep": "Keep current account",
+  "pbk.acc_fix_search": "Search ledger name or code",
+  "pbk.acc_fix_reason": "Reason for the correction",
+  "pbk.acc_fix_save": "Post correction",
+  "pbk.acc_fix_saving": "Posting...",
+  "pbk.acc_fix_done": "Accounts corrected. The correcting entry is posted.",
+  "pbk.acc_fix_choose": "Choose a new Purchase (DR) or Payable (CR) account.",
+  "pbk.acc_fix_cancel": "Cancel",
+  "pbk.acc_fix_none": "No ledger found",
   "email_system.mailboxes_failed": "The mailboxes could not be read. Close this window and try again.",
   "email_system.mailboxes_none": "No mailbox is linked to your branch yet. The Super Admin adds it in Mail Management.",
   "email_system.mailboxes_no_password": "Your mailbox has no saved password yet, so it cannot send. The Super Admin saves it in Mail Management.",
@@ -76249,6 +76277,20 @@ const ur: Dict = {
   "pbk.reason_needed": "کچھ محفوظ نہیں ہوا: تبدیلی کی وجہ لکھیں، پھر دوبارہ محفوظ کریں۔",
   "pbk.posted_edit_yes": "یہ بل پوسٹ ہو چکا ہے۔ آپ مال، قیمت، وزن، تاریخ اور شپنگ درست کر سکتے ہیں؛ محفوظ کرتے وقت وجہ پوچھی جائے گی۔ اکاؤنٹ اور کرنسی نہیں بدلے گی۔",
   "pbk.posted_edit_no": "یہ بل پوسٹ ہو چکا ہے۔ اسے صرف ایڈمن درست کر سکتا ہے۔",
+  "pbk.acc_fix_open": "اکاؤنٹ درست کریں",
+  "pbk.acc_fix_title": "اس پوسٹ شدہ بل کے اکاؤنٹ درست کریں",
+  "pbk.acc_fix_help": "پوسٹ شدہ رقم ایک تصحیحی اندراج کے ذریعے آپ کے چنے ہوئے اکاؤنٹ میں منتقل ہو جاتی ہے؛ اصل اندراج برقرار رہتی ہے۔ یہ صرف تب ممکن ہے جب بل پر کوئی ادائیگی، لوڈنگ، اسٹاک کی حرکت یا فروخت نہ ہو۔",
+  "pbk.acc_fix_debit": "خریداری (ڈیبٹ) اکاؤنٹ",
+  "pbk.acc_fix_credit": "قابل ادائیگی / سیلز (کریڈٹ) اکاؤنٹ",
+  "pbk.acc_fix_keep": "موجودہ اکاؤنٹ برقرار رکھیں",
+  "pbk.acc_fix_search": "لیجر کا نام یا کوڈ تلاش کریں",
+  "pbk.acc_fix_reason": "درستی کی وجہ",
+  "pbk.acc_fix_save": "درستی پوسٹ کریں",
+  "pbk.acc_fix_saving": "پوسٹ ہو رہا ہے...",
+  "pbk.acc_fix_done": "اکاؤنٹ درست ہو گئے۔ تصحیحی اندراج پوسٹ ہو گئی۔",
+  "pbk.acc_fix_choose": "نیا خریداری (ڈیبٹ) یا قابل ادائیگی (کریڈٹ) اکاؤنٹ منتخب کریں۔",
+  "pbk.acc_fix_cancel": "منسوخ کریں",
+  "pbk.acc_fix_none": "کوئی لیجر نہیں ملا",
   "email_system.mailboxes_failed": "میل باکس نہیں کھل سکے۔ یہ ونڈو بند کر کے دوبارہ کوشش کریں۔",
   "email_system.mailboxes_none": "آپ کی برانچ کے ساتھ ابھی کوئی میل باکس نہیں جڑا۔ سپر ایڈمن اسے میل مینجمنٹ میں شامل کرتا ہے۔",
   "email_system.mailboxes_no_password": "آپ کے میل باکس کا پاس ورڈ ابھی محفوظ نہیں، اس لیے ای میل نہیں جا سکتی۔ سپر ایڈمن اسے میل مینجمنٹ میں محفوظ کرتا ہے۔",
@@ -107653,6 +107695,20 @@ const ar: Dict = {
   "pbk.reason_needed": "لم يُحفظ شيء: اكتب سبب التصحيح ثم احفظ مرة أخرى.",
   "pbk.posted_edit_yes": "هذه الفاتورة مُرحّلة. يمكنك تصحيح البضائع والسعر والوزن والتواريخ والشحن، ويُطلب السبب عند الحفظ. تبقى الحسابات والعملة كما هي.",
   "pbk.posted_edit_no": "هذه الفاتورة مُرحّلة. يمكن للمدير فقط تصحيحها.",
+  "pbk.acc_fix_open": "تصحيح الحسابات",
+  "pbk.acc_fix_title": "تصحيح حسابات هذه الفاتورة المُرحّلة",
+  "pbk.acc_fix_help": "ينتقل المبلغ المُرحّل إلى الحساب الذي تختاره بقيد تصحيحي واحد، ويبقى القيد الأصلي كما هو. ممكن فقط ما دامت الفاتورة بلا دفعة أو تحميل أو حركة مخزون أو بيع.",
+  "pbk.acc_fix_debit": "حساب المشتريات (مدين)",
+  "pbk.acc_fix_credit": "حساب الدائنين / المبيعات (دائن)",
+  "pbk.acc_fix_keep": "الإبقاء على الحساب الحالي",
+  "pbk.acc_fix_search": "ابحث عن اسم الدفتر أو رمزه",
+  "pbk.acc_fix_reason": "سبب التصحيح",
+  "pbk.acc_fix_save": "ترحيل التصحيح",
+  "pbk.acc_fix_saving": "جارٍ الترحيل...",
+  "pbk.acc_fix_done": "تم تصحيح الحسابات. تم ترحيل القيد التصحيحي.",
+  "pbk.acc_fix_choose": "اختر حساب مشتريات (مدين) أو دائنين (دائن) جديدًا.",
+  "pbk.acc_fix_cancel": "إلغاء",
+  "pbk.acc_fix_none": "لم يتم العثور على دفتر",
   "email_system.mailboxes_failed": "تعذرت قراءة صناديق البريد. أغلق هذه النافذة وحاول مرة أخرى.",
   "email_system.mailboxes_none": "لا يوجد صندوق بريد مرتبط بفرعك بعد. يضيفه المشرف العام في إدارة البريد.",
   "email_system.mailboxes_no_password": "لا توجد كلمة مرور محفوظة لصندوق بريدك، لذلك لا يمكنه الإرسال. يحفظها المشرف العام في إدارة البريد.",
@@ -139056,6 +139112,20 @@ const fa: Dict = {
   "pbk.reason_needed": "چیزی ذخیره نشد: دلیل اصلاح را بنویسید و دوباره ذخیره کنید.",
   "pbk.posted_edit_yes": "این سند ثبت شده است. می‌توانید کالا، قیمت، وزن، تاریخ و حمل را اصلاح کنید؛ هنگام ذخیره دلیل پرسیده می‌شود. حساب‌ها و ارز تغییر نمی‌کنند.",
   "pbk.posted_edit_no": "این سند ثبت شده است. فقط مدیر می‌تواند آن را اصلاح کند.",
+  "pbk.acc_fix_open": "اصلاح حساب‌ها",
+  "pbk.acc_fix_title": "اصلاح حساب‌های این سند ثبت‌شده",
+  "pbk.acc_fix_help": "مبلغ ثبت‌شده با یک سند اصلاحی به حسابی که انتخاب می‌کنید منتقل می‌شود؛ سند اصلی باقی می‌ماند. فقط تا زمانی ممکن است که سند پرداخت، بارگیری، حرکت موجودی یا فروش نداشته باشد.",
+  "pbk.acc_fix_debit": "حساب خرید (بدهکار)",
+  "pbk.acc_fix_credit": "حساب پرداختنی / فروش (بستانکار)",
+  "pbk.acc_fix_keep": "حفظ حساب فعلی",
+  "pbk.acc_fix_search": "جستجوی نام یا کد دفتر",
+  "pbk.acc_fix_reason": "دلیل اصلاح",
+  "pbk.acc_fix_save": "ثبت اصلاحیه",
+  "pbk.acc_fix_saving": "در حال ثبت...",
+  "pbk.acc_fix_done": "حساب‌ها اصلاح شد. سند اصلاحی ثبت شد.",
+  "pbk.acc_fix_choose": "حساب خرید (بدهکار) یا پرداختنی (بستانکار) جدید را انتخاب کنید.",
+  "pbk.acc_fix_cancel": "انصراف",
+  "pbk.acc_fix_none": "دفتری یافت نشد",
   "email_system.mailboxes_failed": "صندوق‌های پستی خوانده نشد. این پنجره را ببندید و دوباره تلاش کنید.",
   "email_system.mailboxes_none": "هنوز صندوق پستی به شعبه شما وصل نشده است. مدیر ارشد آن را در مدیریت ایمیل اضافه می‌کند.",
   "email_system.mailboxes_no_password": "برای صندوق پستی شما هنوز رمزی ذخیره نشده، پس نمی‌تواند ارسال کند. مدیر ارشد آن را در مدیریت ایمیل ذخیره می‌کند.",
@@ -170464,6 +170534,20 @@ const ps: Dict = {
   "pbk.reason_needed": "هېڅ خوندي نه شول: د سمون دلیل ولیکئ، بیا یې خوندي کړئ.",
   "pbk.posted_edit_yes": "دا بل پوسټ شوی دی. تاسو مال، بیه، وزن، نېټې او بار وړل سمولی شئ؛ د خوندي کولو پر مهال دلیل پوښتل کېږي. حسابونه او اسعار نه بدلېږي.",
   "pbk.posted_edit_no": "دا بل پوسټ شوی دی. یوازې اډمین یې سمولی شي.",
+  "pbk.acc_fix_open": "حسابونه سم کړئ",
+  "pbk.acc_fix_title": "د دې پوسټ شوي بل حسابونه سم کړئ",
+  "pbk.acc_fix_help": "پوسټ شوې پیسې د یو سمونکي ثبت له لارې ستاسو ټاکل شوي حساب ته لېږدول کېږي؛ اصلي ثبت پاتې کېږي. یوازې هغه مهال ممکن دی چې بل تادیه، بارونه، د ذخیرې حرکت یا پلور ونه لري.",
+  "pbk.acc_fix_debit": "د پېرود (ډیبټ) حساب",
+  "pbk.acc_fix_credit": "د تادیې وړ / پلور (کرېډټ) حساب",
+  "pbk.acc_fix_keep": "اوسنی حساب وساتئ",
+  "pbk.acc_fix_search": "د لیجر نوم یا کوډ ولټوئ",
+  "pbk.acc_fix_reason": "د سمون لامل",
+  "pbk.acc_fix_save": "سمون پوسټ کړئ",
+  "pbk.acc_fix_saving": "پوسټ کېږي...",
+  "pbk.acc_fix_done": "حسابونه سم شول. سمونکی ثبت پوسټ شو.",
+  "pbk.acc_fix_choose": "نوی د پېرود (ډیبټ) یا د تادیې وړ (کرېډټ) حساب وټاکئ.",
+  "pbk.acc_fix_cancel": "لغوه کړئ",
+  "pbk.acc_fix_none": "هیڅ لیجر ونه موندل شو",
   "email_system.mailboxes_failed": "مېل بکسونه ونه لوستل شول. دا کړکۍ وتړئ او بیا هڅه وکړئ.",
   "email_system.mailboxes_none": "ستاسو له څانګې سره لا مېل بکس نه دی نښلول شوی. ستر اډمین یې د مېل مدیریت کې زیاتوي.",
   "email_system.mailboxes_no_password": "ستاسو د مېل بکس پاسورډ لا خوندي نه دی، نو لېږلی نه شي. ستر اډمین یې د مېل مدیریت کې خوندي کوي.",
