@@ -1,3 +1,6 @@
+import { isSalesBookingEditLocked } from "./booking-edit-state";
+import { isLocalSalesFormData } from "./local-sales-source";
+
 /**
  * The one scope rule for Sales Booking accounts: an account may be used by a booking only when every location level it is
  * tied to (country, main branch, city branch) is the booking's own. A level left empty on the account is shared by all.
@@ -28,4 +31,28 @@ export function isCustomerAccount(account: { category?: string | null; customerI
   if (!account) return false;
   if (CUSTOMER_CATEGORIES.has(String(account.category || "").trim().toLowerCase())) return true;
   return Boolean(account.customerId) && ["asset", "liability"].includes(String(account.kind || "").toLowerCase());
+}
+
+/** Local warehouse delivery may debit a warehouse Account Master without reclassifying it as a customer.
+ * The international/customer rule is unchanged, and warehouse accounts must match the selling Business scope.
+ */
+export function isLocalSalesDebitAccount(
+  account: (BookingScope & { category?: string | null; customerId?: string | null; kind?: string | null; operationalDomain?: string | null }) | null | undefined,
+  deliveryType: string,
+  sellingScope: BookingScope,
+): boolean {
+  if (!account || !["business", "both"].includes(account.operationalDomain || "business")) return false;
+  if (isCustomerAccount(account)) return true;
+  const category = String(account.category || "").trim().toLowerCase();
+  return deliveryType === "warehouse_transfer" && ["wh", "warehouse"].includes(category) && accountInBookingScope(account, sellingScope);
+}
+
+/** Only a wholly unassigned, unposted Local Sales draft is eligible for a scope repair.
+ * The route additionally verifies both original account/ledger records and the branch in the database. */
+export function canRepairMissingLocalSalesScope(superAdmin: boolean, before: Parameters<typeof isSalesBookingEditLocked>[0] & {
+  country_id?: string | null; country_branch_id?: string | null; city_branch_id?: string | null;
+}): boolean {
+  return superAdmin && !before.country_id && !before.country_branch_id && !before.city_branch_id
+    && String(before.sales_status || "").toLowerCase() === "draft"
+    && isLocalSalesFormData(before.form_data) && !isSalesBookingEditLocked(before);
 }
