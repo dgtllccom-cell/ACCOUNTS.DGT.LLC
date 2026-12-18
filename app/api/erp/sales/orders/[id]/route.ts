@@ -10,6 +10,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { canViewSalesFx, redactSalesFx } from "@/lib/sales/fx-visibility";
 import { t } from "@/lib/i18n/ui";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
+import { canRepairMissingLocalSalesScope } from "@/lib/sales/ledger-scope";
 import { assertFinancialAccess } from "@/lib/permissions/middleware";
 import { authorizeApiScope, authorizeApiScopeEither } from "@/lib/api/scope-middleware";
 import { createApiSupabaseClient, requireSupabaseData, writeAuditLog } from "@/lib/api/supabase";
@@ -41,7 +42,7 @@ const salesOrderUpdateSchema = z.object({
   purchaseOrderId: uuidSchema.optional().nullable(),
   salesOrderNo: z.string().optional(),
   salesContractNo: z.string().optional().nullable(),
-  orderDate: z.string().optional(),
+  orderDate: z.string().date().optional(),
   customerName: z.string().optional().nullable(),
   accountNumber: z.string().optional().nullable(),
   manualReferenceNumber: z.string().optional().nullable(),
@@ -195,11 +196,52 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       throw new ApiClientError(t(session.preferredLanguage, "so.bill_number_immutable", "The original sales booking number cannot be changed."), { status: 400, code: "SALES_BILL_NUMBER_IMMUTABLE" });
     }
     const sameScope = (incoming: unknown, saved: unknown) => incoming === undefined || (incoming || null) === (saved || null);
-    if (!sameScope(body.countryId, (before as any).country_id) || !sameScope(body.countryBranchId, (before as any).country_branch_id)
-      || !sameScope(body.cityBranchId, (before as any).city_branch_id)) {
-      throw new ApiClientError(t(session.preferredLanguage, "so.bill_scope_immutable", "The issuing country and branches cannot be changed on an existing sales booking."), {
-        status: 400, code: "SALES_BILL_SCOPE_IMMUTABLE"
-      });
+    let repairsMissingLocalScope = false;
+    if (!sameScope(body.countryId, before.country_id) || !sameScope(body.countryBranchId, before.country_branch_id)
+      || !sameScope(body.cityBranchId, before.city_branch_id)) {
+      // Legacy Local Sales from a global login could be saved with all three location levels absent.
+      // Fill the missing scope only for the same two active Business accounts in a still-unposted draft.
+      // Never move an assigned booking or accept a different account as proof of its original location.
+      const savedForm = before.form_data?.form;
+      const incomingForm = (body.formData as any)?.form;
+      const debit = uuidSchema.safeParse(before.customer_account_id);
+      const credit = uuidSchema.safeParse(savedForm?.salesAccountId);
+      if (canRepairMissingLocalSalesScope(session.isSuperAdmin, before)
+        && body.countryId && body.countryBranchId && body.cityBranchId
+        && debit.success && credit.success && debit.data !== credit.data
+        && body.customerAccountId === debit.data && incomingForm?.customerAccountId === debit.data
+        && incomingForm?.salesAccountId === credit.data && isLocalSalesFormData(body.formData)) {
+        const verified = await withLocalPg(async sql => {
+          const rows = await sql`
+            select count(distinct ea.id)::int as matches
+            from public.enterprise_accounts ea
+            join public.ledgers l on l.enterprise_account_id = ea.id
+            join public.city_branches cb on cb.id = ${body.cityBranchId}::uuid
+            where ea.id in (${debit.data}::uuid, ${credit.data}::uuid)
+              and ea.deleted_at is null and lower(ea.status::text) = 'active'
+              and coalesce(ea.operational_domain, 'business') in ('business', 'both')
+              and ea.country_id = ${body.countryId}::uuid
+              and ea.country_branch_id = ${body.countryBranchId}::uuid
+              and ea.city_branch_id = ${body.cityBranchId}::uuid
+              and l.deleted_at is null and l.is_active
+              and (l.country_id is null or l.country_id = ea.country_id)
+              and (l.country_branch_id is null or l.country_branch_id = ea.country_branch_id)
+              and (l.city_branch_id is null or l.city_branch_id = ea.city_branch_id)
+              and cb.deleted_at is null and cb.is_business_branch is distinct from false
+              and cb.country_id = ea.country_id and cb.country_branch_id = ea.country_branch_id
+              and not exists (select 1 from public.sales_order_payments p where p.sales_order_id = ${params.id}::uuid)
+              and not exists (select 1 from public.roznamcha_entries r where r.source_module = 'sales'
+                and r.source_transaction_id = ${params.id}::uuid and r.deleted_at is null)
+          `;
+          return Number(rows[0]?.matches) === 2;
+        });
+        repairsMissingLocalScope = verified === true;
+      }
+      if (!repairsMissingLocalScope) {
+        throw new ApiClientError(t(session.preferredLanguage, "so.bill_scope_immutable", "The issuing country and branches cannot be changed on an existing sales booking."), {
+          status: 400, code: "SALES_BILL_SCOPE_IMMUTABLE"
+        });
+      }
     }
 
     authorizeApiScope(session, {
@@ -341,9 +383,23 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     // when DATABASE_URL/local pg isn't available — no behavior change.
     let updated: any;
     const viaPgUpdate = await withLocalPg(async (sql) => {
-      const rows = await sql`UPDATE public.sales_orders SET ${sql(patch as any)} WHERE id = ${params.id} RETURNING *`;
+      const rows = repairsMissingLocalScope
+        ? await sql`UPDATE public.sales_orders SET ${sql(patch as any)} WHERE id = ${params.id}
+            AND country_id IS NULL AND country_branch_id IS NULL AND city_branch_id IS NULL
+            AND lower(sales_status) = 'draft' AND coalesce(paid_amount, 0) = 0
+            AND coalesce(ledger_posting_status, '') NOT IN ('posted', 'transferred')
+            AND coalesce(form_data->'workflow'->>'transferClaimAt', '') = ''
+            AND updated_at IS NOT DISTINCT FROM ${before.updated_at}::timestamptz
+            RETURNING *`
+        : await sql`UPDATE public.sales_orders SET ${sql(patch as any)} WHERE id = ${params.id} RETURNING *`;
+      if (repairsMissingLocalScope && rows.length !== 1) {
+        throw new ApiClientError("The Sales Booking changed. Refresh and try again.", { status: 409, code: "SALES_BOOKING_CHANGED" });
+      }
       return rows[0] ?? null;
     });
+    if (repairsMissingLocalScope && !viaPgUpdate) {
+      throw new ApiClientError("The Sales Booking changed. Refresh and try again.", { status: 409, code: "SALES_BOOKING_CHANGED" });
+    }
     if (viaPgUpdate) {
       updated = viaPgUpdate;
     } else {
