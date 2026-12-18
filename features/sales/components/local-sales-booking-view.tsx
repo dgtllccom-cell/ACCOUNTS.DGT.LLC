@@ -32,7 +32,7 @@ import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
-import { accountInBookingScope, isCustomerAccount } from "@/lib/sales/ledger-scope";
+import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount } from "@/lib/sales/ledger-scope";
 import {
   ArrowLeft, Save, Printer, ChevronRight, ChevronLeft, Package, Users, Receipt,
   Truck, Wallet, FileText, Plus, CheckCircle2, Loader2, AlertTriangle, X, Search, Send
@@ -371,15 +371,24 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         label: `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}`,
       })), [accounts, userScope]);
 
-  // Customer (Dr): every customer account of this country (not only this branch).
+  // A warehouse-transfer debit is additionally allowed only within the seller’s Business scope.
+  const sellingScope = useMemo(() => ({
+    countryId: salesAcc?.countryId || userScope.countryId,
+    countryBranchId: salesAcc?.countryBranchId || userScope.countryBranchId,
+    cityBranchId: salesAcc?.cityBranchId || userScope.cityBranchId,
+  }), [salesAcc, userScope]);
+
+  // Customer (Dr): every customer account of this country, plus scoped warehouse accounts for warehouse transfer.
   const customerOptions: SearchSelectOption[] = useMemo(() =>
     accounts
-      .filter((a) => a.id && a.status === "active" && ["business", "both"].includes(a.operationalDomain || "business") && isCustomerAccount(a))
+      .filter((a) => a.id && a.status === "active" && isLocalSalesDebitAccount(a, deliveryType, sellingScope))
       .filter((a) => !userScope.countryId || !a.countryId || a.countryId === userScope.countryId)
       .map((a) => ({
         value: a.id || "",
         label: `${a.accountCode ? a.accountCode + " · " : ""}${a.accountName}${a.companyName ? ` (${a.companyName})` : ""}`,
-      })), [accounts, userScope]);
+      })), [accounts, userScope, deliveryType, sellingScope]);
+  const debitAccountEligible = customerOptions.some((option) => option.value === customerAccId);
+  const warehouseDebit = !!customerAcc && !isCustomerAccount(customerAcc) && debitAccountEligible;
 
   // Seller / Sales (Cr): this branch's accounts — the accounts its stock was purchased into come first.
   const purchaseAccountCodes = useMemo(() => new Set(goods.map((g) => g.purchaseAccountNo).filter(Boolean) as string[]), [goods]);
@@ -637,6 +646,11 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   }, [items, customerAcc, salesAcc, paymentCondition, payBy, deliveryType, deliveryDate, deliverTo, costPaidBy, creditDays, creditFrom, creditToDate, advancePct, advanceAmount, remainingAmount, brokerYes, brokerAcc, remarks, billReport, totals, deliveryReport, paymentReport, goodsReport]);
 
   const buildOrderPayload = useCallback((forPost: boolean) => ({
+    ...(warehouseDebit ? {
+      countryId: sellingScope.countryId || undefined,
+      countryBranchId: sellingScope.countryBranchId || undefined,
+      cityBranchId: sellingScope.cityBranchId || undefined,
+    } : {}),
     customerAccountId: customerAcc?.id || undefined,
     customerName: customerAcc?.accountName || undefined,
     accountNumber: customerAcc?.accountCode || undefined,
@@ -649,12 +663,12 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
     productSummary: items.map((i) => i.name).join(", ") || undefined,
     formData: buildFormData(),
     originalLanguage: langForApi,
-  }), [customerAcc, totals, branchCurrency, items, buildFormData, langForApi]);
+  }), [customerAcc, totals, branchCurrency, items, buildFormData, langForApi, warehouseDebit, sellingScope]);
 
-  const postDisabled = !billReport.trim() || items.length === 0 || !customerAcc || !salesAcc || posting || Boolean(posted) || editLocked;
+  const postDisabled = !billReport.trim() || items.length === 0 || !customerAcc || !debitAccountEligible || !salesAcc || posting || Boolean(posted) || editLocked;
 
   async function saveDraft() {
-    if (!customerAcc || !salesAcc || items.length === 0) { setPostError(tt("ls.err_incomplete", "Select customer, sales account and at least one item first.")); return; }
+    if (!customerAcc || !debitAccountEligible || !salesAcc || items.length === 0) { setPostError(tt("ls.err_incomplete", "Select customer, sales account and at least one item first.")); return; }
     setSavingDraft(true); setPostError(""); setJustSaved(false);
     try {
       if (savedOrderId) {
