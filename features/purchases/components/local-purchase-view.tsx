@@ -3072,22 +3072,6 @@ export function LocalPurchaseView({
                         placeholder={t(lang, "lp.select_cr_account", "Select Credit Account...")}
                         accountCards
                       />
-                      {selectedSalesAccount && (
-                        <div className="mt-2">
-                          <CustomerAccountCard
-                            account={{
-                              id: selectedSalesAccount.id,
-                              name: selectedSalesAccount.name,
-                              code: selectedSalesAccount.code,
-                              category: selectedSalesAccount.category || selectedSalesAccount.operational_domain,
-                              currency: selectedSalesAccount.currency,
-                              city: selectedSalesAccount.city_name,
-                              status: selectedSalesAccount.status === "inactive" ? "Inactive" : "Active"
-                            }}
-                            selected
-                          />
-                        </div>
-                      )}
                     </div>
 
                     {/* 2. Purchase Account (DR) */}
@@ -3100,22 +3084,6 @@ export function LocalPurchaseView({
                         placeholder={t(lang, "lp.select_dr_account", "Select Debit Account...")}
                         accountCards
                       />
-                      {selectedPurchaseAccount && (
-                        <div className="mt-2">
-                          <CustomerAccountCard
-                            account={{
-                              id: selectedPurchaseAccount.id,
-                              name: selectedPurchaseAccount.name,
-                              code: selectedPurchaseAccount.code,
-                              category: selectedPurchaseAccount.category || selectedPurchaseAccount.operational_domain,
-                              currency: selectedPurchaseAccount.currency,
-                              city: selectedPurchaseAccount.city_name,
-                              status: selectedPurchaseAccount.status === "inactive" ? "Inactive" : "Active"
-                            }}
-                            selected
-                          />
-                        </div>
-                      )}
                     </div>
                   </BkFormPart>
 
