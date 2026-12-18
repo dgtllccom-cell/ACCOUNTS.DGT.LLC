@@ -79,6 +79,7 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/purchase/purchase-loading-records": ["purchases:read", "purchases:update", "purchase_logistics:read", "route:/dashboard/purchase/purchase-loading-records"],
   "/dashboard/purchase/transport-payment": ["purchases:read", "expenses:read", "expenses:create", "route:/dashboard/purchase/transport-payment"],
   "/dashboard/purchase/purchase-transit-lane": ["purchases:read", "sales:read", "purchase_logistics:read", "route:/dashboard/purchase/purchase-transit-lane"],
+  "/dashboard/purchase/purchase-status-journal": ["purchases:read", "purchase_logistics:read", "route:/dashboard/purchase/purchase-status-journal"],
   "/dashboard/purchase/local-purchase": ["purchases:read", "purchases:create", "route:/dashboard/purchase/local-purchase"],
   "/dashboard/purchase/local-goods-received": ["purchases:read", "inventory:read", "route:/dashboard/purchase/local-goods-received"],
   "/dashboard/purchase/local-purchase-transfer-payment": ["purchases:read", "transactions:read", "route:/dashboard/purchase/local-purchase-transfer-payment"],

@@ -459,6 +459,12 @@ export const sidebarTree: SidebarNode[] = [
         href: "/dashboard/purchase/purchase-order-tracking" as Route
       },
       {
+        key: "purchase-status-journal",
+        labelKey: "pstj.title",
+        iconKey: "truck",
+        href: "/dashboard/purchase/purchase-status-journal" as Route
+      },
+      {
         key: "bill-expenses",
         labelKey: "nav.bill_expenses",
         iconKey: "coins",

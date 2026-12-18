@@ -351,6 +351,11 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         icon: ArrowRightLeft,
       },
       {
+        label: nt("Purchase Status Journal"),
+        href: "/dashboard/purchase/purchase-status-journal",
+        icon: Truck,
+      },
+      {
         key: "sub-trade",
         label: nt("Other Country Trade"),
         icon: Globe,
@@ -1188,7 +1193,8 @@ function DigitalDockPremiumSidebarContent({
     : s === "Print Templates" ? tUi(lang, "invtpl.print_templates", "Print Templates")
     : s === "Loading Types" ? tUi(lang, "pbk.ltypes_title", "Loading Types")
     : s === "Bill Report Details" ? tUi(lang, "brl.title", "Bill Report Details")
-    : s === "Sales Loading" ? tUi(lang, "nav.sales_loading") : translateHeader(lang, s);
+    : s === "Sales Loading" ? tUi(lang, "nav.sales_loading")
+    : s === "Purchase Status Journal" ? tUi(lang, "pstj.title", "Purchase Status Journal") : translateHeader(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);
   const userPermsSet = useMemo(() => new Set((permissions ?? []).map(String)), [permissions]);
