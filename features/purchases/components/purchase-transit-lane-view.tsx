@@ -81,6 +81,8 @@ import { printStore } from "@/lib/store/print-store";
 import { escapeHtml } from "@/lib/reports/erp-report-template-builder";
 import { LanePaymentPreview } from "./lane-payment-preview";
 import { LaneExpenseBillsPanel } from "./lane-expense-bills-panel";
+import { JournalCards, TxChip, TxCurtain, buildTxEntries, expenseDestinationOf, type TxEntry } from "./transfer-journal-parts";
+import { RegisterHero, RegisterListBar, regGhostBtn, registerLevelOf, registerViewLevel, soleOf, useRegisterScope } from "@/components/registers/register-chrome";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
@@ -264,6 +266,43 @@ export function PurchaseTransitLaneView({
   const billExpensesLabel = s.tGlobal("nav.bill_expenses", "Bill Expenses");
   const transferBillExpensesLabel = `${T("transfer_to", "Transfer to")} ${billExpensesLabel}`;
   const unknownExpenseDestinationLabel = `${T("transfer_to", "Transfer to")}: ${s.tGlobal("common.unknown", "Unknown")}`;
+
+  // ── Owner design 18-Dec-2026 (display only): view level + country / branch drill-down, TX numbering, bill grouping.
+  const baseLevel = registerLevelOf(session);
+  const [countryPick, setCountryPick] = useState("");
+  const [branchPick, setBranchPick] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [txOpen, setTxOpen] = useState(false);
+  const [txPick, setTxPick] = useState<number | null>(null);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
+  const viewLevel = registerViewLevel(baseLevel, countryPick || "all", branchPick || "all");
+  const byBranch = viewLevel !== "super";
+  // Two journals in one: Purchase Transfer (Purchase Booking + Local Purchase) and Sales Transfer (Sales Booking + Local Sales).
+  const [side, setSide] = useState<"all" | "purchase" | "sales">("all");
+  const sideRows = useMemo(() => (side === "all" ? rows : rows.filter((r) => ((r.source_type === "sales_booking" || r.source_type === "local_sales") ? "sales" : "purchase") === side)), [rows, side]);
+  const groupRows = useMemo(() => (countryPick ? sideRows.filter((r) => String(r.country_name || "—") === countryPick) : sideRows), [sideRows, countryPick]);
+  const viewRows = useMemo(() => (branchPick ? groupRows.filter((r) => String(r.branch_name || r.owner_country_branch_name || "—") === branchPick) : groupRows), [groupRows, branchPick]);
+  const scopeLabel = useRegisterScope(s.lang, viewLevel, countryPick || soleOf(rows.map((r) => String(r.country_name || ""))), branchPick || soleOf(viewRows.map((r) => String(r.branch_name || ""))));
+  const txEntries = useMemo(() => buildTxEntries(viewRows, {
+    bill: billExpensesLabel, general: generalExpensesLabel,
+    generalHref: (r) => loadingJournalLinks(r.id, r.purchase_order_id, r.local_purchase_id).expenses,
+  }), [viewRows, billExpensesLabel, generalExpensesLabel]);
+  const txByLane = useMemo(() => new Map(txEntries.map((e) => [String(e.row.id), e])), [txEntries]);
+  const openTx = useCallback((no: number) => { setTxOpen(true); setTxPick(no); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); }, []);
+  // Entry 1, Entry 2 … = the bill's loadings in date order (a bill loaded twice shows twice, same bill no.).
+  const entryNoByLane = useMemo(() => {
+    const m = new Map<string, Row[]>();
+    for (const r of rows) {
+      const key = r.purchase_ref_no ? `${r.source_type}:${r.purchase_ref_no}` : `id:${r.id}`;
+      m.set(key, [...(m.get(key) ?? []), r]);
+    }
+    const out = new Map<string, number>();
+    for (const list of m.values()) {
+      list.sort((a, b) => String(a.loading_date || a.created_at || "").localeCompare(String(b.loading_date || b.created_at || "")) || String(a.loading_record_no || "").localeCompare(String(b.loading_record_no || "")));
+      list.forEach((r, i) => out.set(String(r.id), i + 1));
+    }
+    return out;
+  }, [rows]);
 
 
   // Deep links from other modules: ?po=<id>&laneIds=a,b&action=transfer&focus=<id>
@@ -468,28 +507,31 @@ export function PurchaseTransitLaneView({
       data-testid="plane-general-transfer"
     >
       <div className="w-full space-y-3 px-1 py-4 sm:px-2">
-        {/* Header */}
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-3 dark:border-slate-800">
-          <div>
-            <h1 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-900 dark:text-white">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-500/30">
-                <ArrowRightLeft className="h-4 w-4" />
-              </span>
-              {T("title_journal", "P/S General Transfer Journal")}
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {T(
-                "subtitle",
-                "Central register for Purchase Booking, Local Purchase, Sales Booking, and Local Sales after loading. Route bills to General Expenses, Remaining Payment, JC, PC, or branches with audit history."
-              )}
-            </p>
-          </div>
-
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        {/* Top bar (owner design 18-Dec-2026): title, view level, search, filter, refresh */}
+        <RegisterHero
+          lang={s.lang}
+          view={viewLevel}
+          title={T("title_journal", "P/S General Transfer Journal")}
+          scopeLabel={scopeLabel}
+          crumbs={[s.tGlobal("nav.dashboard", "Dashboard"), T("src_all", "All 4 Bill Types")]}
+          icon={<ArrowRightLeft className="h-5 w-5" aria-hidden="true" />}
+          search={q}
+          onSearch={setQ}
+          searchPlaceholder={T("search_ph", "Search bill no., container, BL, supplier, goods…")}
+          filterCount={(sourceType ? 1 : 0) + (status ? 1 : 0)}
+          onFilter={() => setFiltersOpen((v) => !v)}
+          testId="lane-hero"
+          below={filtersOpen ? <>
+            <div className="inline-flex overflow-hidden rounded-lg border border-white/35" role="tablist" data-testid="lane-side">
+              {([["all", T("side_all", "All transfers")], ["purchase", T("side_purchase", "Purchase Transfer")], ["sales", T("side_sales", "Sales Transfer")]] as const).map(([k, label]) => (
+                <button key={k} type="button" role="tab" aria-selected={side === k} data-testid={`lane-side-${k}`} onClick={() => setSide(k)}
+                  className={`h-9 px-3 text-xs font-bold ${side === k ? "bg-white text-slate-900" : "text-white hover:bg-white/15"}`}>{label}</button>
+              ))}
+            </div>
             <select
               value={sourceType}
               onChange={(e) => setSourceType(e.target.value)}
-              className={`${inputCls} !w-auto min-w-0 max-w-full flex-1 sm:flex-none font-bold`}
+              className="h-9 rounded-lg border-0 bg-white px-2.5 text-xs font-bold text-slate-800"
               aria-label={T("source", "Source")}
               data-testid="lane-source"
             >
@@ -499,54 +541,15 @@ export function PurchaseTransitLaneView({
               <option value="sales_booking">{T("src_sales_booking", "Sales Booking")}</option>
               <option value="local_sales">{T("src_local_sales", "Local Sales")}</option>
             </select>
-
-            <button
-              type="button"
-              onClick={() => void load()}
-              className={`${btnCls} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 shadow-sm`}
-              data-testid="lane-refresh"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {T("refresh", "Refresh")}
-            </button>
-          </div>
-        </header>
-
-        {/* Summary cards: real totals of the loads listed below (owner 09-Dec-2026) */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="lane-cards-summary" title={T("card_note", "Real totals of the loads listed below")}>
-          <div className="rounded-xl border border-blue-200 bg-white p-3 shadow-sm dark:border-blue-900 dark:bg-slate-900" data-testid="lane-card-total">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">{T("card_in_journal", "Loads in journal")}</p>
-            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.total.toLocaleString()}</p>
-            <p className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
-              {(["purchase_booking", "local_purchase", "sales_booking", "local_sales"] as const).map((k) => (
-                <span key={k}>{billTypeLabel(k)}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.bySource[k] ?? 0}</b></span>
-              ))}
-            </p>
-          </div>
-          <div className="rounded-xl border border-amber-200 bg-white p-3 shadow-sm dark:border-amber-900 dark:bg-slate-900" data-testid="lane-card-awaiting">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">{T("card_awaiting", "Awaiting onward transfer")}</p>
-            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.awaiting.toLocaleString()}</p>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{T("card_qty", "Quantity")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.awaitingQty.toLocaleString()}</b></p>
-          </div>
-          <div className="rounded-xl border border-emerald-200 bg-white p-3 shadow-sm dark:border-emerald-900 dark:bg-slate-900" data-testid="lane-card-onward">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{T("card_transferred", "Transferred onward")}</p>
-            <p className="mt-1 text-2xl font-black tabular-nums" dir="ltr">{cards.onward.toLocaleString()}</p>
-            <p className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
-              <span>{T("card_qty", "Quantity")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.onwardQty.toLocaleString()}</b></span>
-              <span>{T("card_completed", "Completed")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.completed}</b></span>
-            </p>
-          </div>
-        </div>
-
         {/* Status Chips */}
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>button]:shrink-0 [&>button]:min-h-9" data-testid="lane-chips">
+        <div className="flex w-full gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible [&>button]:shrink-0 [&>button]:min-h-9" data-testid="lane-chips">
           <button
             type="button"
             onClick={() => setStatus("")}
             className={`${btnCls} ${
               status === ""
-                ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "border border-white/35 bg-white/10 text-white hover:bg-white/20"
             }`}
           >
             {T("all", "All")} ({rows.length})
@@ -559,66 +562,36 @@ export function PurchaseTransitLaneView({
               data-testid={`chip-${st}`}
               className={`${btnCls} ${
                 status === st
-                  ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "border border-white/35 bg-white/10 text-white hover:bg-white/20"
               }`}
             >
               {stLabel(st)}{" "}
-              <span className="rounded-full bg-black/10 px-1.5 text-[11px] font-mono font-bold dark:bg-white/10">
+              <span className="rounded-full bg-black/15 px-1.5 text-[11px] font-mono font-bold dark:bg-white/10">
                 {summary[st] ?? 0}
               </span>
             </button>
           ))}
         </div>
+          </> : undefined}
+        >
+          <button type="button" onClick={() => void load()} className={regGhostBtn} data-testid="lane-refresh">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {T("refresh", "Refresh")}
+          </button>
+        </RegisterHero>
 
-        {/* Search & Bulk Transfer Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-[240px] flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-            <Search className="h-3.5 w-3.5 text-slate-400" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void load()}
-              placeholder={T("search_ph", "Search bill no., container, BL, supplier, goods…")}
-              className="w-full bg-transparent py-2.5 text-sm font-semibold outline-none sm:py-2 sm:text-xs"
-              data-testid="lane-search"
-            />
-          </div>
+        {/* Transfer Expenses curtain: every load sent to Expenses gets the next TX number */}
+        <TxCurtain T={T} entries={txEntries} notYet={viewRows.filter((r) => expenseDestinationOf(r) === null)}
+          open={txOpen} onOpen={setTxOpen} pick={txPick} onPick={setTxPick} />
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-            <span
-              className="rounded-lg bg-blue-50 px-2.5 py-1 text-blue-900 border border-blue-200/60 dark:bg-blue-950/40 dark:text-blue-200 dark:border-blue-900"
-              data-testid="lane-stock"
-            >
-              {T("lane_stock", "Quantity in lane")}: <b>{laneStock.toLocaleString()}</b>
-            </span>
-
-            <button
-              type="button"
-              disabled={selected.size === 0}
-              onClick={() => {
-                const targets = rows.filter((r) => selected.has(r.id));
-                setTransferTargetLoads(targets);
-              }}
-              className={`${btnCls} bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm shadow-indigo-500/20`}
-              data-testid="bulk-selected"
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-              {T("act_transfer_selected", "Transfer Selected Containers")} ({selected.size})
-            </button>
-
-            <button
-              type="button"
-              disabled={untransferred.length === 0}
-              onClick={() => setTransferTargetLoads(untransferred)}
-              className={`${btnCls} border border-indigo-300 bg-white text-indigo-700 hover:bg-indigo-50 dark:bg-slate-900 dark:border-indigo-800 dark:text-indigo-300 shadow-sm`}
-              data-testid="bulk-all"
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-              {T("act_transfer_all", "Transfer All Untransferred Loads")} ({untransferred.length})
-            </button>
-          </div>
-        </div>
+        {/* Summary · movement status · country-wise (branch-wise for a country) */}
+        <JournalCards T={T} rows={viewRows} allRows={groupRows} byBranch={byBranch}
+          pick={byBranch ? branchPick : countryPick}
+          onPick={(k) => { if (byBranch) setBranchPick(branchPick === k ? "" : k); else { setCountryPick(k); setBranchPick(""); } }}
+          onBack={branchPick ? () => setBranchPick("") : countryPick && baseLevel === "super" ? () => { setCountryPick(""); setBranchPick(""); } : null}
+          backLabel={branchPick ? T("all_branches", "All Branches") : T("all_countries", "All Countries")}
+          statusLabel={stLabel} />
 
         {/* Status Alerts */}
         {error && (
@@ -708,6 +681,43 @@ export function PurchaseTransitLaneView({
             setNotice(message);
             await load();
           }} />}
+        {/* List title in the coloured bar right above the table */}
+        <RegisterListBar lang={s.lang} view={viewLevel} title={T("lane_title", "Transfer Lane — Loads")} suffix={scopeLabel} count={viewRows.length} testId="lane-list-bar">
+          <span className="flex flex-wrap items-center gap-2" data-testid="lane-stock-wrap">
+            <span
+              className="text-[11.5px] font-bold text-white/85"
+              data-testid="lane-stock"
+            >
+              {T("lane_stock", "Quantity in lane")}: <b>{laneStock.toLocaleString()}</b>
+            </span>
+
+            <button
+              type="button"
+              disabled={selected.size === 0}
+              onClick={() => {
+                const targets = rows.filter((r) => selected.has(r.id));
+                setTransferTargetLoads(targets);
+              }}
+              className={`${btnCls} bg-white text-blue-700 hover:bg-blue-50 shadow-sm disabled:opacity-60`}
+              data-testid="bulk-selected"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5" />
+              {T("act_transfer_selected", "Transfer Selected Containers")} ({selected.size})
+            </button>
+
+            <button
+              type="button"
+              disabled={untransferred.length === 0}
+              onClick={() => setTransferTargetLoads(untransferred)}
+              className={`${btnCls} bg-emerald-500 text-white hover:bg-emerald-600 shadow-sm disabled:opacity-60`}
+              data-testid="bulk-all"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5" />
+              {T("act_transfer_all", "Transfer All Untransferred Loads")} ({untransferred.length})
+            </button>
+          </span>
+        </RegisterListBar>
+
         {/* Content Body */}
         {loading ? (
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -728,62 +738,44 @@ export function PurchaseTransitLaneView({
                 <thead className="border-b border-slate-200/80 bg-slate-50 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
                   <tr>
                     <Th className="p-2.5 w-8" />
-                    <Th className="p-2.5 text-start">{T("col_bill_no", "Bill No.")}</Th>
-                    <Th className="p-2.5 text-start">{T("col_loading_no_date", "Loading No. & Date")}</Th>
-                    <Th className="p-2.5 text-start">{T("col_source", "Source")}</Th>
-                    {isSuperAdmin && <Th className="p-2.5 text-start">{T("col_country", "Country")}</Th>}
-                    {(isSuperAdmin || isCountryAdmin) && <Th className="p-2.5 text-start">{T("col_branch", "Branch")}</Th>}
-                    <Th className="p-2.5 text-start">{T("col_goods", "Goods")}</Th>
-                    <Th className="p-2.5 text-end">{T("col_qty", "Loaded Qty")}</Th>
-                    <Th className="p-2.5 text-end">{T("col_weights", "Gross / Net (KG)")}</Th>
-                    <Th className="p-2.5 text-start">{T("col_truck_container", "Truck / Container No")}</Th>
-                    <Th className="p-2.5 text-start">{T("col_driver", "Driver Details")}</Th>
-                    <Th className="p-2.5 text-start">{T("col_route", "Origin → Destination")}</Th>
-                    <Th className="p-2.5 text-center">{T("col_movement_status", "Movement Status")}</Th>
-                    <Th className="p-2.5 text-center">{T("col_payment_status", "Payment Status")}</Th>
-                    <Th className="p-2.5 text-center">{T("col_expense_status", "Expense Status")}</Th>
+                    <Th className="p-2.5 w-8" />
+                    <Th className="p-2.5 text-start">{T("col_bill_entry", "Bill No. · Entry")}</Th>
+                    <Th className="p-2.5 text-start">{T("col_date", "Date")}<span className="block text-[10px] font-medium normal-case">{T("col_loading_sno", "Loading S.No.")}</span></Th>
+                    <Th className="p-2.5 text-start">{T("col_serials", "4 Serials")}<span className="block text-[10px] font-medium normal-case">{T("col_serials_sub", "Super Admin · Country · Branch · Entry")}</span></Th>
+                    <Th className="p-2.5 text-start">{T("col_account", "Account")}<span className="block text-[10px] font-medium normal-case">{T("col_account_sub", "Purchase bill → Purchase A/c · Sales bill → Sales A/c")}</span></Th>
+                    <Th className="p-2.5 text-start">{T("col_goods2", "Goods Name")}<span className="block text-[10px] font-medium normal-case">{T("col_goods_sub", "Size · Brand")}</span></Th>
+                    <Th className="p-2.5 text-end">{T("col_qty2", "Qty")}<span className="block text-[10px] font-medium normal-case">{T("col_qty_sub", "Qty name")}</span></Th>
+                    <Th className="p-2.5 text-end">{T("col_weight2", "Gross Wt")}<span className="block text-[10px] font-medium normal-case">{T("col_weight_sub", "Net Wt (kg)")}</span></Th>
+                    <Th className="p-2.5 text-start">{T("col_tx", "Transferred (TX)")}</Th>
                     <Th className="p-2.5 text-end">{T("col_action", "Action")}</Th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {rows.map((r) => {
-                    const na = nextAction(r);
-                    const rawPayStatus = String(r.payment_status || "pending").toLowerCase();
-                    // purchase rows: the badge follows the ledger-verified balance the Transfer rule uses (a Credit bill is not "Paid")
-                    const verified = r.pay_total != null;
-                    const verifiedOpen = verified && Number(r.pay_outstanding) > 0.005;
-                    const isPaid = verified ? !verifiedOpen : rawPayStatus.includes("paid") || rawPayStatus.includes("completed");
-                    const isCredit = verified ? verifiedOpen && String(r.payment_condition ?? "").toLowerCase().includes("credit") : rawPayStatus.includes("credit");
-                    const isRemaining = verified ? verifiedOpen && Number(r.pay_paid) > 0 : rawPayStatus.includes("remaining") || rawPayStatus.includes("partial");
-                    const payBadgeTone = isPaid
-                      ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300"
-                      : isCredit
-                      ? "bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-300"
-                      : isRemaining
-                      ? "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300"
-                      : "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300";
-                    const payLabel = r.payment_details_visible === false ? "—" : isPaid
-                      ? T("st_paid", "Paid")
-                      : isCredit
-                      ? T("st_credit", "Credit")
-                      : isRemaining
-                      ? T("st_remaining", "Remaining")
-                      : T("st_pending", "Pending");
-
-                    const expenseDestination = r.expense_transfer_destination === "bill_expenses" ? "bill_expenses"
-                      : r.expense_transfer_destination === "general_expenses" || ["general_purchase_expenses", "general_sales_expenses"].includes(r.transfer_destination)
-                        ? "general_expenses" : null;
-                    const isTransferredExp = r.expense_status === "transferred" || expenseDestination !== null;
-                    const expenseDestinationLabel = expenseDestination === "bill_expenses" ? billExpensesLabel
-                      : expenseDestination === "general_expenses" ? generalExpensesLabel : isTransferredExp ? unknownExpenseDestinationLabel : undefined;
-                    return (
+                  {(() => {
+                    const n = (v: unknown) => Number(v) || 0;
+                    const txChips = (list: Row[]) => {
+                      const mine = list.map((x) => txByLane.get(x.id)).filter(Boolean) as TxEntry[];
+                      return mine.length
+                        ? <span className="flex flex-wrap gap-1">{mine.map((e) => <TxChip key={e.no} T={T} e={e} onOpen={openTx} />)}</span>
+                        : <span className="inline-block rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-rose-700" data-testid="tx-not-yet">{T("tx_not_yet_short", "Not yet")}</span>;
+                    };
+                    const isSalesRow = (r: Row) => r.source_type === "sales_booking" || r.source_type === "local_sales";
+                    const renderRow = (r: Row) => {
+                      const expenseDestination = expenseDestinationOf(r);
+                      const isTransferredExp = r.expense_status === "transferred" || expenseDestination !== null;
+                      const expenseDestinationLabel = expenseDestination === "bill_expenses" ? billExpensesLabel
+                        : expenseDestination === "general_expenses" ? generalExpensesLabel : isTransferredExp ? unknownExpenseDestinationLabel : undefined;
+                      const entryNo = entryNoByLane.get(String(r.id)) ?? 1;
+                      const open = openGroups.has(String(r.id));
+                      const sales = isSalesRow(r);
+                      const serial = (label: string, v: unknown) => <span className="whitespace-nowrap">{label} <b className="font-mono text-slate-900 dark:text-slate-100">{v ? String(v) : "—"}</b></span>;
+                      return [
                       <tr
                         key={r.id}
-                        className="hover:bg-slate-50/70 transition-colors dark:hover:bg-slate-800/40"
+                        className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                         data-testid={`lane-row-${r.container_number || r.id}`}
                       >
-                        {/* Checkbox */}
                         <td className="p-2.5" data-label={HL("select", "Select")}>
                           <input
                             type="checkbox"
@@ -794,161 +786,122 @@ export function PurchaseTransitLaneView({
                             className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           />
                         </td>
-
-                        {/* Bill No. */}
-                        <td data-label={HL("col_bill_no", "Bill No.")} className="p-2.5 font-mono font-bold text-blue-700 dark:text-blue-400 text-xs" dir="ltr">
-                          {r.purchase_ref_no || "—"}
+                        <td className="p-2.5">
+                          <button type="button" aria-expanded={open} data-testid="lane-entry-toggle" aria-label={T("entry_details", "Loading details")}
+                            onClick={() => setOpenGroups((prev) => { const x = new Set(prev); const k = String(r.id); if (x.has(k)) x.delete(k); else x.add(k); return x; })}
+                            className={`inline-grid h-6 w-6 place-items-center rounded-md text-[11px] font-black ${open ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"}`}>{open ? "▾" : "▸"}</button>
                         </td>
-
-                        {/* Loading No. & Date */}
-                        <td data-label={HL("col_loading_no_date", "Loading No. & Date")} className="p-2.5" dir="ltr">
-                          <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                            {r.loading_record_no || r.container_number || r.bl_number || "—"}
+                        <td data-label={HL("col_bill_entry", "Bill No. · Entry")} className="p-2.5">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400" dir="ltr">{r.purchase_ref_no || "—"}</span>
+                            <span className="rounded bg-blue-600 px-1.5 py-px text-[10px] font-extrabold text-white" data-testid="lane-entry-no">{T("entry", "Entry {n}").replace("{n}", String(entryNo))}</span>
                           </div>
-                          <div className="font-mono text-[10px] text-slate-400">
-                            {r.loading_date ? String(r.loading_date).slice(0, 10) : (r.created_at ? String(r.created_at).slice(0, 10) : "—")}
-                          </div>
-                        </td>
-
-                        {/* Source */}
-                        <td data-label={HL("col_source", "Source")} className="p-2.5">
-                          <span
-                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                              SOURCE_TONE[r.source_type] || "bg-slate-100 text-slate-700 border-slate-200"
-                            }`}
-                          >
-                            {billTypeLabel(r.source_type)}
-                          </span>
-                        </td>
-
-                        {/* Country (Super Admin only) */}
-                        {isSuperAdmin && (
-                          <td data-label={HL("col_country", "Country")} className="p-2.5 font-semibold text-slate-800 dark:text-slate-100 text-[11px]" dir="auto">
-                            {r.country_name || (r.country_iso2 ? r.country_iso2.toUpperCase() : "—")}
-                          </td>
-                        )}
-
-                        {/* Branch (Super Admin & Country Admin only) */}
-                        {(isSuperAdmin || isCountryAdmin) && (
-                          <td data-label={HL("col_branch", "Branch")} className="p-2.5 text-slate-600 dark:text-slate-300 text-[11px]" dir="auto">
-                            {r.branch_name || r.owner_country_branch_name || "—"}
-                          </td>
-                        )}
-
-                        {/* Goods */}
-                        <td data-label={HL("col_goods", "Goods")} className="p-2.5 text-xs" dir="auto">
-                          <span className="font-medium text-slate-700 dark:text-slate-200">{r.goods_name || "—"}</span>
-                        </td>
-
-                        {/* Loaded Qty */}
-                        <td data-label={HL("col_qty", "Loaded Qty")} className="p-2.5 text-end font-mono font-bold text-slate-900 dark:text-white text-xs">
-                          {Number(r.loaded_quantity || 0).toLocaleString()} <span className="text-[10px] font-normal text-slate-400">{r.unit || ""}</span>
-                        </td>
-
-                        {/* Gross / Net (KG) */}
-                        <td data-label={HL("col_weights", "Gross / Net (KG)")} className="p-2.5 text-end font-mono text-xs whitespace-nowrap">
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{Number(r.gross_weight || 0).toLocaleString()}</span>
-                          <span className="text-slate-400 mx-1">/</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{Number(r.net_weight || 0).toLocaleString()}</span>
-                        </td>
-
-                        {/* Truck / Container No */}
-                        <td data-label={HL("col_truck_container", "Truck / Container No")} className="p-2.5 text-xs font-mono" dir="ltr">
-                          <div className="font-bold text-slate-800 dark:text-slate-200">
-                            {r.truck_number || r.container_number || r.vehicle_no || "—"}
-                          </div>
-                          {r.container_number && r.truck_number && r.container_number !== r.truck_number && (
-                            <div className="text-[10px] text-slate-400">Cont: {r.container_number}</div>
-                          )}
-                        </td>
-
-                        {/* Driver Details */}
-                        <td data-label={HL("col_driver", "Driver Details")} className="p-2.5 text-xs" dir="auto">
-                          <div className="font-medium text-slate-700 dark:text-slate-200">{r.driver_name || "—"}</div>
-                          {r.driver_phone && <div className="font-mono text-[10px] text-slate-400" dir="ltr">{r.driver_phone}</div>}
-                        </td>
-
-                        {/* Origin → Destination */}
-                        <td data-label={HL("col_route", "Origin → Destination")} className="p-2.5 text-xs" dir="auto">
-                          <div className="font-medium text-slate-700 dark:text-slate-300 max-w-[170px] truncate" title={`${r.origin_text || "—"} → ${r.destination_text || "—"}`}>
-                            {r.origin_text || "—"} <span className="text-slate-400">→</span> {r.destination_text || "—"}
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                            <span className={`inline-flex rounded border px-1.5 py-px text-[9.5px] font-bold uppercase ${SOURCE_TONE[r.source_type] || "bg-slate-100 text-slate-700 border-slate-200"}`}>{billTypeLabel(r.source_type)}</span>
+                            <span className={`inline-flex rounded-full border px-1.5 py-px text-[9.5px] font-black uppercase ${STATUS_TONE[r.lane_status] || "bg-slate-100 text-slate-700 border-slate-300"}`}>{stLabel(r.lane_status)}</span>
                           </div>
                         </td>
-
-                        {/* Movement Status */}
-                        <td data-label={HL("col_movement_status", "Movement Status")} className="p-2.5 text-center">
-                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${STATUS_TONE[r.lane_status] || "bg-slate-100 text-slate-700 border-slate-300"}`}>
-                            {stLabel(r.lane_status)}
-                          </span>
+                        <td data-label={HL("col_date", "Date")} className="p-2.5 text-xs">
+                          <div className="font-mono" dir="ltr">{r.loading_date ? String(r.loading_date).slice(0, 10) : (r.created_at ? String(r.created_at).slice(0, 10) : "—")}</div>
+                          <div className="font-mono text-[10.5px] font-bold text-slate-600 dark:text-slate-300" dir="ltr">{r.loading_record_no || r.container_number || r.bl_number || "—"}</div>
                         </td>
-
-                        {/* Payment Status (READ-ONLY) */}
-                        <td data-label={HL("col_payment_status", "Payment Status")} className="p-2.5 text-center">
-                          <div className="inline-block min-w-[150px] rounded-lg border border-slate-200 bg-slate-50/80 p-2 text-start dark:border-slate-700 dark:bg-slate-800/40">
-                            <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${payBadgeTone}`}>
-                              {payLabel}
-                            </span>
-                            <PayLines p={rowPay(r, payInfo[payKey(r)])} sourceId={r.source_id} T={T} lang={s.lang} />
-                          </div>
+                        <td data-label={HL("col_serials", "4 Serials")} className="p-2.5 text-[10.5px] leading-relaxed text-slate-500" dir="ltr">
+                          <div className="flex flex-wrap gap-x-2">{serial("SA", r.sa_serial)}{serial("CTY", r.country_serial_no)}</div>
+                          <div className="flex flex-wrap gap-x-2">{serial("BR", r.branch_serial_no)}{serial("ENT", r.entry_serial_no)}</div>
                         </td>
-
-                        {/* Expense Status */}
-                        <td data-label={HL("col_expense_status", "Expense Status")} className="p-2.5 text-center">
-                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
-                            isTransferredExp
-                              ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300"
-                              : "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300"
-                          }`}>
-                            {isTransferredExp ? T("st_transferred", "Transferred") : T("st_pending", "Pending")}
-                          </span>
+                        <td data-label={HL("col_account", "Account")} className="p-2.5 text-xs">
+                          <div className="font-semibold text-slate-800 dark:text-slate-100"><bdi>{(sales ? r.cr_name : r.dr_name) || "—"}</bdi></div>
+                          <div className="text-[10px] text-slate-500">{sales ? T("col_cr", "Sales Account") : T("col_dr", "Purchase Account")}{(sales ? r.cr_no : r.dr_no) ? <> · <bdi className="font-mono">{sales ? r.cr_no : r.dr_no}</bdi></> : null}</div>
                         </td>
-
+                        <td data-label={HL("col_goods2", "Goods Name")} className="p-2.5 text-xs">
+                          <div className="font-semibold text-slate-800 dark:text-slate-100"><bdi>{r.goods_name || "—"}</bdi></div>
+                          {(r.goods_size || r.goods_brand) && <div className="text-[10px] text-slate-500"><bdi>{[r.goods_size, r.goods_brand].filter(Boolean).join(" · ")}</bdi></div>}
+                        </td>
+                        <td data-label={HL("col_qty2", "Qty")} className="p-2.5 text-end text-xs">
+                          <div className="font-mono font-bold text-slate-900 dark:text-white" dir="ltr">{n(r.loaded_quantity).toLocaleString()}</div>
+                          <div className="text-[10px] text-slate-500"><bdi>{r.unit || ""}</bdi></div>
+                        </td>
+                        <td data-label={HL("col_weight2", "Gross Wt")} className="p-2.5 text-end font-mono text-xs" dir="ltr">
+                          <div className="font-semibold text-slate-800 dark:text-slate-200">{n(r.gross_weight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                          <div className="text-[10px] text-slate-500">{n(r.net_weight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        </td>
+                        <td data-label={HL("col_tx", "Transferred (TX)")} className="p-2.5">{txChips([r])}</td>
                         {/* Actions */}
-                        <td data-label={HL("col_action", "Action")} className="p-2.5 text-end">
-                          <div className="flex flex-col items-end gap-1">
-                            <Popover open={openActionId === r.id} onOpenChange={(open) => setOpenActionId(open ? r.id : null)}>
-                              <PopoverTrigger asChild>
-                                <button type="button" aria-label={`${s.tGlobal("common.actions", "Actions")}: ${r.purchase_ref_no || r.loading_record_no || r.id}`}
-                                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                                  <MoreVertical aria-hidden="true" className="h-4 w-4" />
-                                </button>
-                              </PopoverTrigger>
-                              <PopoverContent align="end" collisionPadding={8} dir={s.dir} aria-label={s.tGlobal("common.actions", "Actions")}
-                                className="w-64 max-w-[calc(100vw-1rem)] p-1.5">
-                                <p className="px-3 py-1 text-[11px] text-slate-500"><bdi>{r.purchase_ref_no || r.loading_record_no || "—"}</bdi></p>
-                                <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); void openDetail(r.id); }}>
-                                  <Eye aria-hidden="true" className="h-4 w-4 shrink-0" /> {T("act_view", "View")}
-                                </button>
-                                <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); printLaneRow(r, expenseDestinationLabel); }}>
-                                  <Printer aria-hidden="true" className="h-4 w-4 shrink-0" /> {s.tGlobal("common.print", "Print")}
-                                </button>
-                                <div className="my-1 border-t dark:border-slate-800" />
-                                <button type="button" className={journalAction} disabled={isTransferredExp || busy}
-                                  onClick={() => { setOpenActionId(null); setTransferTargetLoads([r]); }}
-                                  data-testid="transfer-general-expenses">
-                                  {expenseDestination === "general_expenses" ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600" /> : <ArrowRightLeft aria-hidden="true" className="h-4 w-4 shrink-0" />}
-                                  {T("act_transfer_to_general_expenses", "Transfer to General Expenses")}
-                                </button>
-                                <button type="button" className={journalAction} disabled={isTransferredExp || busy || billExpenseBusy || (!isSuperAdmin && !session?.canViewFinancials)}
-                                  onClick={() => { setOpenActionId(null); setBillExpenseError(null); setBillExpenseTarget(r); }}>
-                                  {expenseDestination === "bill_expenses" ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600" /> : <Receipt aria-hidden="true" className="h-4 w-4 shrink-0" />}
-                                  {transferBillExpensesLabel}
-                                </button>
-                              </PopoverContent>
-                            </Popover>
-                            {expenseDestinationLabel && <span className="max-w-32 text-[10px] text-slate-600 dark:text-slate-300">{expenseDestinationLabel}</span>}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          <td data-label={HL("col_action", "Action")} className="p-2.5 text-end">
+                            <div className="flex flex-col items-end gap-1">
+                              <Popover open={openActionId === r.id} onOpenChange={(open) => setOpenActionId(open ? r.id : null)}>
+                                <PopoverTrigger asChild>
+                                  <button type="button" aria-label={`${s.tGlobal("common.actions", "Actions")}: ${r.purchase_ref_no || r.loading_record_no || r.id}`}
+                                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg border bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                                    <MoreVertical aria-hidden="true" className="h-4 w-4" />
+                                  </button>
+                                </PopoverTrigger>
+                                <PopoverContent align="end" collisionPadding={8} dir={s.dir} aria-label={s.tGlobal("common.actions", "Actions")}
+                                  className="w-64 max-w-[calc(100vw-1rem)] p-1.5">
+                                  <p className="px-3 py-1 text-[11px] text-slate-500"><bdi>{r.purchase_ref_no || r.loading_record_no || "—"}</bdi></p>
+                                  <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); void openDetail(r.id); }}>
+                                    <Eye aria-hidden="true" className="h-4 w-4 shrink-0" /> {T("act_view", "View")}
+                                  </button>
+                                  <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); printLaneRow(r, expenseDestinationLabel); }}>
+                                    <Printer aria-hidden="true" className="h-4 w-4 shrink-0" /> {s.tGlobal("common.print", "Print")}
+                                  </button>
+                                  <div className="my-1 border-t dark:border-slate-800" />
+                                  <button type="button" className={journalAction} disabled={isTransferredExp || busy}
+                                    onClick={() => { setOpenActionId(null); setTransferTargetLoads([r]); }}
+                                    data-testid="transfer-general-expenses">
+                                    {expenseDestination === "general_expenses" ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600" /> : <ArrowRightLeft aria-hidden="true" className="h-4 w-4 shrink-0" />}
+                                    {T("act_transfer_to_general_expenses", "Transfer to General Expenses")}
+                                  </button>
+                                  <button type="button" className={journalAction} disabled={isTransferredExp || busy || billExpenseBusy || (!isSuperAdmin && !session?.canViewFinancials)}
+                                    onClick={() => { setOpenActionId(null); setBillExpenseError(null); setBillExpenseTarget(r); }}>
+                                    {expenseDestination === "bill_expenses" ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600" /> : <Receipt aria-hidden="true" className="h-4 w-4 shrink-0" />}
+                                    {transferBillExpensesLabel}
+                                  </button>
+                                </PopoverContent>
+                              </Popover>
+                              {expenseDestinationLabel && <span className="max-w-32 text-[10px] text-slate-600 dark:text-slate-300">{expenseDestinationLabel}</span>}
+                            </div>
+                          </td>
+                      </tr>,
+                      ...(open ? [
+                        <tr key={`${r.id}-detail`} className="bg-blue-50/40 dark:bg-slate-800/30" data-testid="lane-entry-detail">
+                          <td />
+                          <td className="border-s-4 border-blue-300 p-2.5 text-center text-[11px] font-bold text-slate-500">1</td>
+                          <td colSpan={4} className="p-2.5 text-xs">
+                            <span aria-hidden="true">🚛 </span>
+                            <b><bdi>{r.truck_number || r.container_number || r.vehicle_no || "—"}</bdi></b>
+                            {r.driver_name && <> · <bdi>{r.driver_name}</bdi></>}{r.driver_phone && <> · <bdi dir="ltr">{r.driver_phone}</bdi></>}
+                            {r.bl_number && <> · BL <bdi dir="ltr">{r.bl_number}</bdi></>}
+                            <div className="text-[10.5px] text-slate-500"><bdi>{r.origin_text || "—"}</bdi> → <bdi>{r.destination_text || "—"}</bdi></div>
+                          </td>
+                          <td className="p-2.5 text-xs"><bdi>{r.goods_name || "—"}</bdi></td>
+                          <td className="p-2.5 text-end text-xs" dir="ltr">{n(r.loaded_quantity).toLocaleString()}<div className="text-[10px] text-slate-500">{r.unit || ""}</div></td>
+                          <td className="p-2.5 text-end font-mono text-xs" dir="ltr">{n(r.gross_weight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}<div className="text-[10px] text-slate-500">{n(r.net_weight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></td>
+                          <td colSpan={2} className="p-2.5 text-[10.5px] text-slate-400">{T("inside_entry", "inside this entry · no TX")}</td>
+                        </tr>,
+                      ] : []),
+                      ];
+                    };
+                    return viewRows.flatMap((r) => renderRow(r));
+                  })()}
                 </tbody>
+                <tfoot className="border-t-2 border-slate-200 bg-slate-50 text-xs font-black dark:border-slate-700 dark:bg-slate-800/60">
+                  <tr>
+                    <td colSpan={7} className="p-2.5 text-end">{T("total_row", "Total")} ({T("entries", "{n} entries").replace("{n}", String(viewRows.length))})</td>
+                    <td className="p-2.5 text-end font-mono" dir="ltr">{viewRows.reduce((a, r) => a + (Number(r.loaded_quantity) || 0), 0).toLocaleString()}</td>
+                    <td className="p-2.5 text-end font-mono" dir="ltr">
+                      <div>{viewRows.reduce((a, r) => a + (Number(r.gross_weight) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                      <div className="text-[10px] font-semibold text-slate-500">{viewRows.reduce((a, r) => a + (Number(r.net_weight) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                    </td>
+                    <td colSpan={2} />
+                  </tr>
+                </tfoot>
               </table>
             </div>
 
             {/* Mobile Cards */}
             <div className="space-y-2 md:hidden" data-testid="lane-cards">
-              {rows.map((r) => {
+              {viewRows.map((r) => {
                 const na = nextAction(r);
                 return (
                   <div

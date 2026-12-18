@@ -464,6 +464,13 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
              (select count(*)::int from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null) as expense_count,
              (select coalesce(sum(e.amount),0) from public.purchase_lane_expenses e where e.lane_load_id = l.id and e.deleted_at is null and e.status <> 'cancelled') as expense_total,
              expense_route.destination as expense_transfer_destination,
+             -- read-only display fields for the journal (owner design 18-Dec-2026): when / by whom the load went to Expenses,
+             -- the bill's DR / CR accounts and the goods' size / brand. Nothing here is written.
+             expense_ev.created_at as expense_routed_at,
+             expense_ev.actor_name as expense_routed_by,
+             expense_ev.detail->>'billExpenseId' as expense_bill_id,
+             src_view.dr_name, src_view.dr_no, src_view.cr_name, src_view.cr_no, src_view.goods_size, src_view.goods_brand,
+             src_view.sa_serial, src_view.country_serial_no, src_view.branch_serial_no, src_view.entry_serial_no,
              case when expense_route.destination is not null or ${reviewedLaneExpenseSql(sql, sql`l.id`)}
                then 'transferred' else 'pending' end as expense_status,
              coalesce(
@@ -502,6 +509,42 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
       cross join lateral (
         select ${expenseDestinationSql(sql, sql`l.id`, sql`l.transfer_destination`)} as destination
       ) expense_route
+      left join lateral (
+        select ev.created_at, ev.actor_name, ev.detail
+        from public.purchase_lane_events ev
+        where ev.lane_load_id = l.id
+          and ev.created_at > coalesce((select max(rj.created_at) from public.purchase_lane_events rj
+            where rj.lane_load_id = l.id and rj.event_type = 'returned_to_journal'), '-infinity'::timestamptz)
+          and (ev.event_type = 'bill_expenses_routed'
+            or (ev.event_type = 'transferred_destination' and ev.detail->>'transferType' in ('general_purchase_expenses', 'general_sales_expenses')))
+        order by ev.created_at desc, ev.id desc limit 1
+      ) expense_ev on true
+      left join lateral (
+        select
+          coalesce(nullif(po.form_data->'form'->>'purchaseAccountName', ''), lp_dr.name, nullif(so.form_data->'form'->>'customerName', ''), so_dr.name) as dr_name,
+          coalesce(nullif(po.form_data->'form'->>'purchaseAccountNo', ''), nullif(lp.purchase_account_no, ''), so_dr.code) as dr_no,
+          coalesce(nullif(po.form_data->'form'->>'salesAccountName', ''), lp_cr.name, nullif(lp.supplier_name, ''), nullif(so.form_data->'form'->>'salesAccountName', ''), so_cr.name) as cr_name,
+          coalesce(nullif(po.form_data->'form'->>'salesAccountNo', ''), nullif(lp.sales_account_no, ''), nullif(so.form_data->'form'->>'salesAccountNo', '')) as cr_no,
+          coalesce(nullif(po.form_data->'goodsEntries'->0->>'size', ''), nullif(lp.size, ''), nullif(so.form_data->'goodsEntries'->0->>'size', '')) as goods_size,
+          coalesce(nullif(po.form_data->'goodsEntries'->0->>'brand', ''), nullif(lp.brand, ''), nullif(so.form_data->'goodsEntries'->0->>'brand', '')) as goods_brand,
+          coalesce(nullif(po.super_admin_serial_number, ''), nullif(po.super_admin_serial, ''), nullif(lp.super_admin_serial, ''), nullif(so.super_admin_serial_number, ''), nullif(so.super_admin_serial, '')) as sa_serial,
+          coalesce(nullif(po.country_transaction_serial_number, ''), nullif(po.country_serial, ''), nullif(lp.country_serial, ''), nullif(so.country_transaction_serial_number, ''), nullif(so.country_serial, '')) as country_serial_no,
+          coalesce(nullif(po.branch_transaction_serial_number, ''), nullif(po.branch_serial, ''), nullif(lp.branch_serial, ''), nullif(so.branch_transaction_serial_number, ''), nullif(so.branch_serial, '')) as branch_serial_no,
+          coalesce(nullif(po.entry_serial, ''), nullif(lp.entry_serial, ''), nullif(so.entry_serial, '')) as entry_serial_no
+        from (select 1) one
+        left join public.purchase_orders po on po.id = po_scope.id
+        left join public.local_purchases lp on lp.id = lp_scope.id
+        left join public.sales_orders so on so.id = so_scope.id
+        left join lateral (select ea.name from public.enterprise_accounts ea
+          where nullif(lp.purchase_account_no, '') is not null and (ea.code = lp.purchase_account_no or ea.account_number = lp.purchase_account_no) limit 1) lp_dr on true
+        left join lateral (select ea.name from public.enterprise_accounts ea
+          where nullif(lp.sales_account_no, '') is not null and (ea.code = lp.sales_account_no or ea.account_number = lp.sales_account_no) limit 1) lp_cr on true
+        left join lateral (select ea.name, ea.code from public.enterprise_accounts ea
+          where so.id is not null and ea.id::text = so.form_data->'form'->>'customerAccountId' limit 1) so_dr on true
+        left join lateral (select ea.name from public.enterprise_accounts ea
+          where so.id is not null and nullif(so.form_data->'form'->>'salesAccountNo', '') is not null
+            and (ea.code = so.form_data->'form'->>'salesAccountNo' or ea.account_number = so.form_data->'form'->>'salesAccountNo') limit 1) so_cr on true
+      ) src_view on true
       where l.deleted_at is null and ${laneScopeSql(sql, session, "l")}
         ${f.status && (LANE_STATUSES as readonly string[]).includes(f.status) ? sql`and l.lane_status = ${f.status}` : sql``}
         ${f.purchaseOrderId ? sql`and l.purchase_order_id = ${f.purchaseOrderId}::uuid` : sql``}
