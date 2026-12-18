@@ -32,6 +32,7 @@ import {
   BOOKING_REPORT_REMARK_FIELDS,
 } from "@/lib/purchases/booking-report";
 import { t } from "@/lib/i18n/ui";
+import { PostedAccountCorrection } from "./posted-account-correction";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { Th } from "@/components/ui/translated-th";
 import { buildPurchaseBookingTransferUrl } from "@/lib/services/purchase-booking-transfer-routing";
@@ -5174,6 +5175,15 @@ export function PurchaseOrderWizard({
                         ? t(lang, "pbk.posted_edit_yes", "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Accounts and currency stay as posted.")
                         : t(lang, "pbk.posted_edit_no", "This bill is already posted. Only an admin can correct it.")}
                     </p>
+                  )}
+                  {(isTransferred || loadedBillSerials?.posted) && canEditPosted && savedOrderId && savedOrderVersion && (loadedOrderRecord?.country_id || form.countryId) && (
+                    <div className="flex justify-end">
+                      <PostedAccountCorrection lang={lang} orderId={savedOrderId} version={savedOrderVersion}
+                        countryId={loadedOrderRecord?.country_id || form.countryId}
+                        debitName={[form.purchaseAccountNo, form.purchaseAccountName].filter(Boolean).join(" · ")}
+                        creditName={[form.salesAccountNo, form.salesAccountName].filter(Boolean).join(" · ")}
+                        onDone={() => setTimeout(() => window.location.reload(), 1800)} />
+                    </div>
                   )}
                   {/* ================= MAIN 2-COLUMN WORKSPACE ================= */}
                   <div className="grid w-full min-w-0 items-start gap-2 rounded-xl bg-[#f2f6f7] p-2 dark:bg-slate-950 lg:grid-cols-[minmax(340px,28%)_minmax(0,1fr)]">

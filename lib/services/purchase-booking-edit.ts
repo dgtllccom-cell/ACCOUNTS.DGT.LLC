@@ -10,6 +10,7 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { purchaseOrderTranslationFields } from "@/lib/i18n/purchase-order-translations";
 import { calculateBookingEditTotals, bookingAdjustmentLines, roundBookingAmount } from "@/lib/purchases/booking-edit-totals";
 import { BOOKING_REPORT_REMARK_FIELDS } from "@/lib/purchases/booking-report";
+import { accountCorrectionBlockers, accountCorrectionLines } from "@/lib/purchases/account-correction";
 import { billFxOperator, effectiveFxRate } from "@/lib/purchases/fx-operator";
 import { isLedgerPosted, paymentInPurchaseCurrency, verifiedPaid } from "@/lib/purchases/loaded-payable";
 import { canEditTransferredPurchaseBooking } from "./purchase-booking-transfer-routing";
@@ -64,14 +65,17 @@ async function postAdjustment(tx: TransactionSql, order: Row, payments: Row[], o
   `;
   const net = (ledger: string) => roundBookingAmount(lines.filter((line) => line.ledger_id === ledger)
     .reduce((total, line) => total + Number(line.debit) - Number(line.credit), 0));
+  // After an account correction the booking lives on its corrected ledgers; the abandoned ones must net to zero.
+  const ledgers = currentBookingLedgers(original, order.form_data);
   if (!lines.length || lines.some((line) => String(line.currency).toUpperCase() !== baseCurrency ||
-    ![original.debit_ledger_id, original.credit_ledger_id].includes(line.ledger_id)) ||
-    !sameMoney(net(original.debit_ledger_id), oldBase) ||
-    !sameMoney(net(original.credit_ledger_id), -oldBase)) {
+    !ledgers.everUsed.has(String(line.ledger_id))) ||
+    !sameMoney(net(ledgers.debit), oldBase) ||
+    !sameMoney(net(ledgers.credit), -oldBase) ||
+    [...ledgers.everUsed].some((id) => id !== ledgers.debit && id !== ledgers.credit && !sameMoney(net(id), 0))) {
     conflict("The original journal and its adjustments do not reconcile to the saved booking total.");
   }
 
-  const plan = bookingAdjustmentLines(oldBase, newBase, original.debit_ledger_id, original.credit_ledger_id);
+  const plan = bookingAdjustmentLines(oldBase, newBase, ledgers.debit, ledgers.credit);
   if (!plan) return null;
   const { delta, amount, debitLedger, creditLedger } = plan;
   const ref = `PB-ADJ-${randomUUID()}`;
@@ -357,6 +361,162 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
     `;
     return { purchaseOrderId: saved.id, purchaseOrderNo: saved.purchase_order_no,
       updatedAt: saved.version, ledgerPostingStatus: saved.ledger_posting_status, adjustment };
+  }));
+  if (!result) throw new ApiClientError("Transactional booking edits are unavailable.", { status: 503, code: "BOOKING_WRITE_UNAVAILABLE" });
+  return result;
+}
+
+/** The booking's current Purchase (DR) / Payable (CR) ledgers: the original posting, moved by any earlier account correction. */
+export function currentBookingLedgers(original: Row, formData: unknown) {
+  const corrections = Array.isArray(object(object(formData).workflow).accountCorrections) ? object(object(formData).workflow).accountCorrections : [];
+  const last = corrections[corrections.length - 1];
+  return {
+    debit: String(last?.to?.debit ?? original.debit_ledger_id),
+    credit: String(last?.to?.credit ?? original.credit_ledger_id),
+    everUsed: new Set<string>([original.debit_ledger_id, original.credit_ledger_id,
+      ...corrections.flatMap((c: Row) => [c?.from?.debit, c?.from?.credit, c?.to?.debit, c?.to?.credit]).filter(Boolean)].map(String)),
+  };
+}
+
+/**
+ * Correct the Purchase (DR) and/or Payable (CR) account of a POSTED Purchase Booking.
+ * The original journal is never edited: one correcting entry moves the booking amount from the old ledger(s) to the new one(s),
+ * in the same transaction that repoints the booking and its booking payment. Allowed only while nothing else depends on the
+ * old accounts (no other posted payment, loading, stock movement, sale or stock transfer). Administrators only.
+ */
+export async function correctPurchaseBookingAccounts({ session, orderId, body, ipAddress }: {
+  session: ErpSession; orderId: string; ipAddress: string | null;
+  body: { expectedUpdatedAt: string; reason: string; debitLedgerId?: string | null; creditLedgerId?: string | null };
+}) {
+  if (!session.userId) throw new ApiClientError("An authenticated editor is required.", { status: 403, code: "EDITOR_REQUIRED" });
+  if (!canEditTransferredPurchaseBooking(session)) {
+    throw new ApiClientError("Only an administrator can correct the accounts of a posted booking.", { status: 403, code: "BOOKING_EDIT_FORBIDDEN" });
+  }
+  const result = await withLocalPg((sql) => sql.begin(async (tx) => {
+    await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: session.userId, role: "authenticated" })}, true)`;
+    const [order] = await tx`
+      select po.*, po.updated_at::text as edit_version,
+        (select upper(currency_code) from public.countries where id = po.country_id) as base_currency
+      from public.purchase_orders po where po.id = ${orderId}::uuid and po.deleted_at is null for update`;
+    if (!order) throw new ApiClientError("Purchase Booking not found.", { status: 404, code: "BOOKING_NOT_FOUND" });
+    authorizeApiScope(session, { resource: "purchases", action: "update", countryId: order.country_id,
+      countryBranchId: order.country_branch_id, cityBranchId: order.city_branch_id });
+    const [version] = await tx`select ${order.edit_version}::timestamptz = ${body.expectedUpdatedAt}::timestamptz as matches`;
+    if (!version.matches) conflict("This booking changed after it was opened. Reload it before saving.", "BOOKING_CHANGED");
+    const data = object(order.form_data);
+    const posted = ["posted", "transferred"].includes(order.ledger_posting_status);
+    if (!posted || order.ledger_posting_status === "cancelled") conflict("Only a posted booking needs an account correction; edit a draft directly.");
+    if (!order.base_currency) conflict("The booking country has no ledger currency.");
+
+    const payments = await tx`select * from public.purchase_order_payments where purchase_order_id = ${orderId}::uuid and deleted_at is null`;
+    const booking = payments.filter((row) => row.kind === "booking" && row.status === "posted");
+    const original = booking[0];
+    if (booking.length !== 1 || !isLedgerPosted(original) || original.debit_ledger_id === original.credit_ledger_id) {
+      conflict("The original booking posting could not be identified. Reconcile its journal before correcting accounts.");
+    }
+    const current = currentBookingLedgers(original, data);
+    const next = { debit: body.debitLedgerId || current.debit, credit: body.creditLedgerId || current.credit };
+
+    const [dependencies] = await tx`
+      select exists (select 1 from public.stock_movements where purchase_order_id = ${orderId}::uuid)
+        or exists (select 1 from public.sales_orders where purchase_order_id = ${orderId}::uuid)
+        or exists (select 1 from public.journal_stock_transfers where purchase_order_id = ${orderId}::uuid) as downstream`;
+    const [loading] = await tx`
+      select count(*)::int as n from public.purchase_loading_records where deleted_at is null and loading_status <> 'cancelled'
+        and (purchase_order_id = ${orderId}::uuid or purchase_order_no = ${order.purchase_order_no})`;
+    const blockers = accountCorrectionBlockers({
+      postedPaymentsOtherThanBooking: payments.filter((p) => p.kind !== "booking" && p.status === "posted").length,
+      downstream: Boolean(dependencies.downstream), loadingRecords: Number(loading.n),
+      sameAccounts: next.debit === current.debit && next.credit === current.credit, sameLedgers: next.debit === next.credit,
+    });
+    if (blockers.length) conflict(`The accounts of this booking cannot be corrected here (${blockers.join(", ")}).`, `BOOKING_ACCOUNT_CORRECTION_${blockers[0]}`);
+
+    const targets = await tx`
+      select id, code, name, country_id, enterprise_account_id from public.ledgers
+      where id = any(${[next.debit, next.credit]}::uuid[]) and deleted_at is null`;
+    for (const id of [next.debit, next.credit]) {
+      const ledger = targets.find((row) => row.id === id);
+      if (!ledger) conflict("The selected ledger was not found.", "LEDGER_NOT_FOUND");
+      if (id !== current.debit && id !== current.credit && ledger.country_id !== order.country_id) {
+        conflict("The selected ledger belongs to another country.", "LEDGER_COUNTRY_MISMATCH");
+      }
+    }
+
+    // The ledger must really carry the booking amount today: original journal + earlier adjustments/corrections reconcile.
+    const journals = await tx`
+      select id, type, country_id, country_branch_id, city_branch_id, status from public.roznamcha_entries
+      where deleted_at is null and (id = ${original.roznamcha_entry_id}::uuid
+        or (source_module = 'purchase' and source_transaction_type = 'purchase_booking_adjustment' and source_reference_no = ${order.purchase_order_no}))`;
+    const entry = journals.find((journal) => journal.id === original.roznamcha_entry_id);
+    if (!entry || journals.some((journal) => journal.status !== "posted")) {
+      conflict("The booking journal contains an inactive posting. Reconcile it before correcting accounts.");
+    }
+    const lines = await tx`
+      select ledger_id, debit, credit, currency, usd_rate from public.roznamcha_lines
+      where roznamcha_entry_id = any(${journals.map((journal) => journal.id)}::uuid[])`;
+    const net = (ledger: string) => roundBookingAmount(lines.filter((line) => line.ledger_id === ledger)
+      .reduce((total, line) => total + Number(line.debit) - Number(line.credit), 0));
+    const amount = Number(order.order_total);
+    if (!(amount > 0) || !sameMoney(net(current.debit), amount) || !sameMoney(net(current.credit), -amount) ||
+      lines.some((line) => String(line.currency).toUpperCase() !== order.base_currency || !current.everUsed.has(String(line.ledger_id)))) {
+      conflict("The original journal and its adjustments do not reconcile to the saved booking total.");
+    }
+
+    const plan = accountCorrectionLines(current, next, amount);
+    const ref = `PB-ACC-${randomUUID()}`;
+    const description = `Purchase Booking ${order.purchase_order_no} account correction: ${body.reason}`;
+    const sourceRate = Number(lines[0]?.usd_rate || 1);
+    const postingLines = plan.map((line) => ({ ledgerId: line.ledgerId, paymentEntryType: line.side, description,
+      debit: line.side === "debit" ? line.amount : 0, credit: line.side === "credit" ? line.amount : 0,
+      currency: order.base_currency, usdRate: sourceRate }));
+    const [posted2] = await tx`
+      select public.post_roznamcha_entry(${entry.type}::roznamcha_type, ${entry.country_id}::uuid,
+        ${entry.country_branch_id}::uuid, ${entry.city_branch_id}::uuid,
+        ${ref}, ${ref}, current_date, null, ${order.purchase_order_no}, ${description},
+        ${tx.json(postingLines)}, false) as id`;
+    const correctionId = posted2?.id;
+    if (!correctionId) throw new Error("Account correction was not posted.");
+    const [correctionEntry] = await tx`
+      update public.roznamcha_entries
+      set source_module = 'purchase', source_transaction_type = 'purchase_booking_adjustment',
+          source_transaction_id = ${correctionId}::uuid, source_reference_no = ${order.purchase_order_no},
+          original_currency_code = ${order.base_currency}, currency_name = ${order.base_currency}, base_currency_amount = ${amount},
+          entry_category = 'business', operational_domain = 'business'
+      where id = ${correctionId}::uuid returning super_admin_serial_number`;
+
+    // Verify the result before anything is committed: the booking now sits on the new ledgers and the old ones net to zero.
+    const after = await tx`select ledger_id, debit, credit from public.roznamcha_lines
+      where roznamcha_entry_id = any(${[...journals.map((journal) => journal.id), correctionId]}::uuid[])`;
+    const netAfter = (ledger: string) => roundBookingAmount(after.filter((line) => line.ledger_id === ledger)
+      .reduce((total, line) => total + Number(line.debit) - Number(line.credit), 0));
+    if (!sameMoney(netAfter(next.debit), amount) || !sameMoney(netAfter(next.credit), -amount) ||
+      [current.debit, current.credit].filter((id) => id !== next.debit && id !== next.credit).some((id) => !sameMoney(netAfter(id), 0))) {
+      throw new Error("Account correction failed debit and credit verification.");
+    }
+
+    const names = new Map(targets.map((row) => [row.id, row]));
+    const form = object(data.form);
+    const debitLedger = names.get(next.debit)!;
+    const creditLedger = names.get(next.credit)!;
+    const correction = { at: new Date().toISOString(), by: session.userId, reason: body.reason, entryId: correctionId, serial: correctionEntry?.super_admin_serial_number ?? ref,
+      amount, currency: order.base_currency, from: { debit: current.debit, credit: current.credit }, to: next };
+    const workflow = object(data.workflow);
+    const formData = { ...data,
+      form: { ...form,
+        ...(next.debit !== current.debit ? { purchaseAccountLedgerId: next.debit, purchaseAccountId: debitLedger.enterprise_account_id ?? form.purchaseAccountId,
+          purchaseAccountNo: debitLedger.code, purchaseAccountName: debitLedger.name } : {}),
+        ...(next.credit !== current.credit ? { salesAccountLedgerId: next.credit, salesAccountId: creditLedger.enterprise_account_id ?? form.salesAccountId,
+          salesAccountNo: creditLedger.code, salesAccountName: creditLedger.name } : {}) },
+      workflow: { ...workflow, accountCorrections: [...(Array.isArray(workflow.accountCorrections) ? workflow.accountCorrections : []), correction] } };
+    await tx`update public.purchase_order_payments set debit_ledger_id = ${next.debit}::uuid, credit_ledger_id = ${next.credit}::uuid
+      where id = ${original.id}::uuid`;
+    await tx`update public.purchase_orders set form_data = ${tx.json(formData as never)}, updated_at = clock_timestamp() where id = ${orderId}::uuid`;
+    const [saved] = await tx`select id, purchase_order_no, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version from public.purchase_orders where id = ${orderId}::uuid`;
+    await tx`
+      insert into public.audit_logs (actor_id, action, entity_table, entity_id, before, after, ip_address)
+      values (${session.userId}::uuid, 'purchase_booking.account_correction', 'purchase_orders', ${orderId}::uuid,
+        ${tx.json({ debit: current.debit, credit: current.credit } as never)}, ${tx.json({ ...correction } as never)}, ${ipAddress})`;
+    return { purchaseOrderId: saved.id, purchaseOrderNo: saved.purchase_order_no, updatedAt: saved.version, correction };
   }));
   if (!result) throw new ApiClientError("Transactional booking edits are unavailable.", { status: 503, code: "BOOKING_WRITE_UNAVAILABLE" });
   return result;
