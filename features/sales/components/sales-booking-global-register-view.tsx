@@ -38,6 +38,7 @@ import {
 import { apiFetch, apiGet } from "@/lib/api/client";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
+import { isDraftSale, localTransferReadiness } from "@/lib/sales/local-transfer-readiness";
 import { isSavedLocalSale, LOCAL_SALES_PATH } from "@/lib/sales/local-sales-route";
 import { t } from "@/lib/i18n/ui";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
@@ -226,6 +227,14 @@ export function SalesBookingGlobalRegisterView({
     setReviewBusy(true);
     setReviewError("");
     try {
+      // A Local Sale still in draft is confirmed first, exactly as the Local Sales form's own Transfer button does,
+      // and only when its bill report, accounts, goods, amount and stock are all in place.
+      if (review.local && isDraftSale(reviewOrder)) {
+        if (!localTransferReadiness(reviewOrder).ready) throw new Error(tr("Complete the checklist first."));
+        await apiFetch<unknown>(`/api/erp/sales/orders/${encodeURIComponent(review.id)}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ salesStatus: "confirmed" }),
+        });
+      }
       const url = `/api/erp/sales/orders/${encodeURIComponent(review.id)}/transfer`;
       const result = await apiFetch<unknown>(url, {
         method: "POST",
@@ -1435,9 +1444,11 @@ export function SalesBookingGlobalRegisterView({
         open onClose={() => setReview(null)} lang={lang} order={reviewOrder ?? undefined}
         form={reviewOrder?.form_data?.form} goods={Array.isArray(reviewOrder?.form_data?.goodsEntries) ? reviewOrder.form_data.goodsEntries : []}
         confirmation={reviewConfirmation} busy={reviewBusy} error={reviewError} localSale={review.local}
-        onPost={reviewOrder && review.allowPost && !reviewConfirmation && reviewOrder.sales_status && !["draft", "cancelled", "canceled", "void"].includes(String(reviewOrder.sales_status).toLowerCase()) ? postReviewedOrder : undefined}
+        onPost={reviewOrder && review.allowPost && !reviewConfirmation && ((reviewOrder.sales_status && !["draft", "cancelled", "canceled", "void"].includes(String(reviewOrder.sales_status).toLowerCase()))
+          || (review.local && isDraftSale(reviewOrder) && localTransferReadiness(reviewOrder).ready)) ? postReviewedOrder : undefined}
         postBlockedReason={reviewOrder && review.allowPost && !reviewConfirmation
           && (!reviewOrder.sales_status || String(reviewOrder.sales_status).toLowerCase() === "draft")
+          && !(review.local && localTransferReadiness(reviewOrder).ready)
           ? t(lang as any, "sreg.transfer_needs_complete" as any, "This booking is still a draft. Open it, finish the last step (Confirm) and save — then Transfer is enabled.")
           : ""}
         onEdit={reviewOrder?.id ? () => { const id = reviewOrder.id; setReview(null); openEditOrder(id); } : undefined}
