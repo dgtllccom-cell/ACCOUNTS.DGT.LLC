@@ -4457,6 +4457,27 @@ export type UiKey =
   | "ls.save_changes"
   | "ls.posted_edit_hint"
   | "wa.bc_title"
+  | "wa.acc_title"
+  | "wa.acc_search"
+  | "wa.acc_number"
+  | "wa.acc_numbers"
+  | "wa.acc_add"
+  | "wa.acc_save"
+  | "wa.acc_saved"
+  | "wa.acc_owner"
+  | "wa.acc_contracts"
+  | "wa.acc_none"
+  | "wa.acc_chat"
+  | "wa.acc_remove"
+  | "wa.acc_no_results"
+  | "wa.acc_view_only"
+  | "wa.acc_expiry"
+  | "wa.ct_whatsapp"
+  | "wa.ct_mobile"
+  | "wa.ct_landline"
+  | "wa.ct_office"
+  | "wa.ct_email"
+  | "wa.ct_phone"
   | "mm.title"
   | "mm.whatsapp"
   | "mm.email"
@@ -36814,6 +36835,27 @@ const en: Dict = {
   "ls.save_changes": "Save changes",
   "ls.posted_edit_hint": "Posted bill: a changed amount is posted to the ledger as an adjustment. Goods, accounts and branch stay fixed.",
   "wa.bc_title": "Send to many",
+  "wa.acc_title": "Accounts",
+  "wa.acc_search": "Search by name or account number",
+  "wa.acc_number": "Account number",
+  "wa.acc_numbers": "Numbers and emails",
+  "wa.acc_add": "Add number or email",
+  "wa.acc_save": "Save",
+  "wa.acc_saved": "Saved",
+  "wa.acc_owner": "Owner",
+  "wa.acc_contracts": "Contracts",
+  "wa.acc_none": "Nothing saved yet",
+  "wa.acc_chat": "Message",
+  "wa.acc_remove": "Remove",
+  "wa.acc_no_results": "No accounts found",
+  "wa.acc_view_only": "Only an admin can change numbers.",
+  "wa.acc_expiry": "Expires",
+  "wa.ct_whatsapp": "WhatsApp",
+  "wa.ct_mobile": "Mobile",
+  "wa.ct_landline": "Landline",
+  "wa.ct_office": "Office",
+  "wa.ct_email": "Email",
+  "wa.ct_phone": "Phone",
   "mm.title": "Messages",
   "mm.whatsapp": "WhatsApp",
   "mm.email": "Email",
@@ -67750,6 +67792,27 @@ const ur: Dict = {
   "ls.save_changes": "تبدیلیاں محفوظ کریں",
   "ls.posted_edit_hint": "پوسٹ شدہ بل: رقم بدلنے پر فرق لیجر میں adjustment کے طور پر پوسٹ ہو گا۔ مال، اکاؤنٹ اور برانچ وہی رہیں گے۔",
   "wa.bc_title": "کئی لوگوں کو بھیجیں",
+  "wa.acc_title": "اکاؤنٹس",
+  "wa.acc_search": "نام یا اکاؤنٹ نمبر سے تلاش کریں",
+  "wa.acc_number": "اکاؤنٹ نمبر",
+  "wa.acc_numbers": "نمبر اور ای میل",
+  "wa.acc_add": "نمبر یا ای میل شامل کریں",
+  "wa.acc_save": "محفوظ کریں",
+  "wa.acc_saved": "محفوظ ہو گیا",
+  "wa.acc_owner": "اونر",
+  "wa.acc_contracts": "کانٹریکٹس",
+  "wa.acc_none": "ابھی کچھ محفوظ نہیں",
+  "wa.acc_chat": "پیغام بھیجیں",
+  "wa.acc_remove": "ہٹائیں",
+  "wa.acc_no_results": "کوئی اکاؤنٹ نہیں ملا",
+  "wa.acc_view_only": "نمبر صرف ایڈمن بدل سکتا ہے۔",
+  "wa.acc_expiry": "ختم ہوتا ہے",
+  "wa.ct_whatsapp": "واٹس ایپ",
+  "wa.ct_mobile": "موبائل",
+  "wa.ct_landline": "لینڈ لائن",
+  "wa.ct_office": "دفتر",
+  "wa.ct_email": "ای میل",
+  "wa.ct_phone": "فون",
   "mm.title": "پیغامات",
   "mm.whatsapp": "واٹس ایپ",
   "mm.email": "ای میل",
@@ -99082,6 +99145,27 @@ const ar: Dict = {
   "ls.save_changes": "حفظ التعديلات",
   "ls.posted_edit_hint": "فاتورة مرحّلة: يُرحَّل فرق المبلغ إلى الدفتر كتسوية. تبقى البضاعة والحسابات والفرع كما هي.",
   "wa.bc_title": "إرسال لعدة أشخاص",
+  "wa.acc_title": "الحسابات",
+  "wa.acc_search": "ابحث بالاسم أو رقم الحساب",
+  "wa.acc_number": "رقم الحساب",
+  "wa.acc_numbers": "الأرقام والبريد الإلكتروني",
+  "wa.acc_add": "إضافة رقم أو بريد",
+  "wa.acc_save": "حفظ",
+  "wa.acc_saved": "تم الحفظ",
+  "wa.acc_owner": "المالك",
+  "wa.acc_contracts": "العقود",
+  "wa.acc_none": "لا شيء محفوظ بعد",
+  "wa.acc_chat": "مراسلة",
+  "wa.acc_remove": "إزالة",
+  "wa.acc_no_results": "لم يتم العثور على حسابات",
+  "wa.acc_view_only": "يمكن للمسؤول فقط تغيير الأرقام.",
+  "wa.acc_expiry": "ينتهي",
+  "wa.ct_whatsapp": "واتساب",
+  "wa.ct_mobile": "جوال",
+  "wa.ct_landline": "هاتف أرضي",
+  "wa.ct_office": "المكتب",
+  "wa.ct_email": "البريد الإلكتروني",
+  "wa.ct_phone": "هاتف",
   "mm.title": "الرسائل",
   "mm.whatsapp": "واتساب",
   "mm.email": "البريد الإلكتروني",
@@ -130464,6 +130548,27 @@ const fa: Dict = {
   "ls.save_changes": "ذخیره تغییرات",
   "ls.posted_edit_hint": "صورتحساب ثبت‌شده: تفاوت مبلغ به‌عنوان تعدیل در دفتر ثبت می‌شود. کالا، حساب‌ها و شعبه ثابت می‌مانند.",
   "wa.bc_title": "ارسال به چند نفر",
+  "wa.acc_title": "حساب‌ها",
+  "wa.acc_search": "جستجو با نام یا شماره حساب",
+  "wa.acc_number": "شماره حساب",
+  "wa.acc_numbers": "شماره‌ها و ایمیل‌ها",
+  "wa.acc_add": "افزودن شماره یا ایمیل",
+  "wa.acc_save": "ذخیره",
+  "wa.acc_saved": "ذخیره شد",
+  "wa.acc_owner": "مالک",
+  "wa.acc_contracts": "قراردادها",
+  "wa.acc_none": "هنوز چیزی ذخیره نشده",
+  "wa.acc_chat": "پیام",
+  "wa.acc_remove": "حذف",
+  "wa.acc_no_results": "حسابی یافت نشد",
+  "wa.acc_view_only": "فقط مدیر می‌تواند شماره‌ها را تغییر دهد.",
+  "wa.acc_expiry": "انقضا",
+  "wa.ct_whatsapp": "واتساپ",
+  "wa.ct_mobile": "موبایل",
+  "wa.ct_landline": "تلفن ثابت",
+  "wa.ct_office": "دفتر",
+  "wa.ct_email": "ایمیل",
+  "wa.ct_phone": "تلفن",
   "mm.title": "پیام‌ها",
   "mm.whatsapp": "واتساپ",
   "mm.email": "ایمیل",
@@ -161842,6 +161947,27 @@ const ps: Dict = {
   "ls.save_changes": "بدلونونه خوندي کړئ",
   "ls.posted_edit_hint": "پوسټ شوی بل: د پیسو توپیر د تعدیل په توګه په لیجر کې پوسټ کېږي. توکي، حسابونه او څانګه ثابت پاتې کېږي.",
   "wa.bc_title": "ګڼو کسانو ته ولېږئ",
+  "wa.acc_title": "حسابونه",
+  "wa.acc_search": "په نوم یا د حساب شمېره لټون وکړئ",
+  "wa.acc_number": "د حساب شمېره",
+  "wa.acc_numbers": "شمېرې او بریښنالیکونه",
+  "wa.acc_add": "شمېره یا بریښنالیک زیات کړئ",
+  "wa.acc_save": "خوندي کړئ",
+  "wa.acc_saved": "خوندي شو",
+  "wa.acc_owner": "مالک",
+  "wa.acc_contracts": "قراردادونه",
+  "wa.acc_none": "تر اوسه څه نه دي خوندي",
+  "wa.acc_chat": "پیغام",
+  "wa.acc_remove": "لرې کړئ",
+  "wa.acc_no_results": "هیڅ حساب ونه موندل شو",
+  "wa.acc_view_only": "شمېرې یوازې اډمین بدلولای شي.",
+  "wa.acc_expiry": "پای ته رسیږي",
+  "wa.ct_whatsapp": "واټس اپ",
+  "wa.ct_mobile": "موبایل",
+  "wa.ct_landline": "لینډ لاین",
+  "wa.ct_office": "دفتر",
+  "wa.ct_email": "بریښنالیک",
+  "wa.ct_phone": "تلیفون",
   "mm.title": "پیغامونه",
   "mm.whatsapp": "واټس اپ",
   "mm.email": "بریښنالیک",
