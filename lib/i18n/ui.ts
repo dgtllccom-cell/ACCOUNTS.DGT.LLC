@@ -4447,6 +4447,15 @@ export type UiKey =
   | "wa.return_inbox"
   | "wa.back_inbox"
   | "wa.setup_title"
+  | "so.posted_edit_account"
+  | "so.posted_edit_scope"
+  | "so.posted_edit_currency"
+  | "so.posted_edit_number"
+  | "so.posted_edit_stock"
+  | "so.posted_edit_paid_above_total"
+  | "so.posted_edit_changed"
+  | "ls.save_changes"
+  | "ls.posted_edit_hint"
   | "wa.bc_title"
   | "mm.title"
   | "mm.whatsapp"
@@ -36707,6 +36716,15 @@ const en: Dict = {
 
 
   "wa.setup_title": "WhatsApp Account Setup",
+  "so.posted_edit_account": "The customer or sales account of a posted bill cannot be changed here. Cancel it with a reversal and enter a new bill.",
+  "so.posted_edit_scope": "The country or branch of a posted bill cannot be changed here.",
+  "so.posted_edit_currency": "The currency of a posted bill cannot be changed here.",
+  "so.posted_edit_number": "The original bill number cannot be changed.",
+  "so.posted_edit_stock": "The goods, quantity or stock source of a posted bill cannot be changed here, because its stock has already moved. Cancel it with a reversal and enter a new bill.",
+  "so.posted_edit_paid_above_total": "The new total is below what has already been received. Use the settlement correction first.",
+  "so.posted_edit_changed": "This bill changed after it was opened. Reload it before saving.",
+  "ls.save_changes": "Save changes",
+  "ls.posted_edit_hint": "Posted bill: a changed amount is posted to the ledger as an adjustment. Goods, accounts and branch stay fixed.",
   "wa.bc_title": "Send to many",
   "mm.title": "Messages",
   "mm.whatsapp": "WhatsApp",
@@ -67546,6 +67564,15 @@ const ur: Dict = {
 
 
   "wa.setup_title": "واٹس ایپ اکاؤنٹ سیٹ اپ",
+  "so.posted_edit_account": "پوسٹ شدہ بل کا کسٹمر یا سیلز اکاؤنٹ یہاں نہیں بدلا جا سکتا۔ اسے الٹی انٹری سے منسوخ کر کے نیا بل بنائیں۔",
+  "so.posted_edit_scope": "پوسٹ شدہ بل کا ملک یا برانچ یہاں نہیں بدلی جا سکتی۔",
+  "so.posted_edit_currency": "پوسٹ شدہ بل کی کرنسی یہاں نہیں بدلی جا سکتی۔",
+  "so.posted_edit_number": "بل کا اصل نمبر نہیں بدلا جا سکتا۔",
+  "so.posted_edit_stock": "پوسٹ شدہ بل کا مال، مقدار یا اسٹاک کا ذریعہ یہاں نہیں بدلا جا سکتا، کیونکہ اس کا اسٹاک پہلے ہی نکل چکا ہے۔ اسے الٹی انٹری سے منسوخ کر کے نیا بل بنائیں۔",
+  "so.posted_edit_paid_above_total": "نئی کل رقم وصول شدہ رقم سے کم ہے۔ پہلے سیٹلمنٹ کی درستی کریں۔",
+  "so.posted_edit_changed": "یہ بل کھولنے کے بعد بدل چکا ہے۔ محفوظ کرنے سے پہلے دوبارہ کھولیں۔",
+  "ls.save_changes": "تبدیلیاں محفوظ کریں",
+  "ls.posted_edit_hint": "پوسٹ شدہ بل: رقم بدلنے پر فرق لیجر میں adjustment کے طور پر پوسٹ ہو گا۔ مال، اکاؤنٹ اور برانچ وہی رہیں گے۔",
   "wa.bc_title": "کئی لوگوں کو بھیجیں",
   "mm.title": "پیغامات",
   "mm.whatsapp": "واٹس ایپ",
@@ -98781,6 +98808,15 @@ const ar: Dict = {
 
 
   "wa.setup_title": "إعداد حساب واتساب",
+  "so.posted_edit_account": "لا يمكن تغيير حساب العميل أو المبيعات في فاتورة مرحّلة هنا. ألغِها بقيد عكسي وأنشئ فاتورة جديدة.",
+  "so.posted_edit_scope": "لا يمكن تغيير الدولة أو الفرع في فاتورة مرحّلة هنا.",
+  "so.posted_edit_currency": "لا يمكن تغيير عملة فاتورة مرحّلة هنا.",
+  "so.posted_edit_number": "لا يمكن تغيير رقم الفاتورة الأصلي.",
+  "so.posted_edit_stock": "لا يمكن تغيير البضاعة أو الكمية أو مصدر المخزون في فاتورة مرحّلة هنا لأن مخزونها خرج بالفعل. ألغِها بقيد عكسي وأنشئ فاتورة جديدة.",
+  "so.posted_edit_paid_above_total": "الإجمالي الجديد أقل من المبلغ المستلم بالفعل. استخدم تصحيح التسوية أولاً.",
+  "so.posted_edit_changed": "تغيّرت هذه الفاتورة بعد فتحها. أعد تحميلها قبل الحفظ.",
+  "ls.save_changes": "حفظ التعديلات",
+  "ls.posted_edit_hint": "فاتورة مرحّلة: يُرحَّل فرق المبلغ إلى الدفتر كتسوية. تبقى البضاعة والحسابات والفرع كما هي.",
   "wa.bc_title": "إرسال لعدة أشخاص",
   "mm.title": "الرسائل",
   "mm.whatsapp": "واتساب",
@@ -130066,6 +130102,15 @@ const fa: Dict = {
 
 
   "wa.setup_title": "راه‌اندازی حساب واتساپ",
+  "so.posted_edit_account": "حساب مشتری یا فروش در صورتحساب ثبت‌شده اینجا قابل تغییر نیست. آن را با سند معکوس لغو کنید و صورتحساب تازه بسازید.",
+  "so.posted_edit_scope": "کشور یا شعبه صورتحساب ثبت‌شده اینجا قابل تغییر نیست.",
+  "so.posted_edit_currency": "ارز صورتحساب ثبت‌شده اینجا قابل تغییر نیست.",
+  "so.posted_edit_number": "شماره اصلی صورتحساب قابل تغییر نیست.",
+  "so.posted_edit_stock": "کالا، مقدار یا منبع موجودی صورتحساب ثبت‌شده اینجا قابل تغییر نیست زیرا موجودی آن خارج شده است. آن را با سند معکوس لغو کنید و صورتحساب تازه بسازید.",
+  "so.posted_edit_paid_above_total": "مبلغ کل جدید کمتر از مبلغ دریافت‌شده است. ابتدا اصلاح تسویه را انجام دهید.",
+  "so.posted_edit_changed": "این صورتحساب پس از باز شدن تغییر کرده است. پیش از ذخیره دوباره بارگذاری کنید.",
+  "ls.save_changes": "ذخیره تغییرات",
+  "ls.posted_edit_hint": "صورتحساب ثبت‌شده: تفاوت مبلغ به‌عنوان تعدیل در دفتر ثبت می‌شود. کالا، حساب‌ها و شعبه ثابت می‌مانند.",
   "wa.bc_title": "ارسال به چند نفر",
   "mm.title": "پیام‌ها",
   "mm.whatsapp": "واتساپ",
@@ -161347,6 +161392,15 @@ const ps: Dict = {
 
 
   "wa.setup_title": "د واټساپ حساب تنظیم",
+  "so.posted_edit_account": "د پوسټ شوي بل د پېرودونکي یا پلور حساب دلته نه شي بدلېدای. دا په معکوس ثبت لغوه کړئ او نوی بل جوړ کړئ.",
+  "so.posted_edit_scope": "د پوسټ شوي بل هېواد یا څانګه دلته نه شي بدلېدای.",
+  "so.posted_edit_currency": "د پوسټ شوي بل اسعار دلته نه شي بدلېدای.",
+  "so.posted_edit_number": "د بل اصلي شمېره نه شي بدلېدای.",
+  "so.posted_edit_stock": "د پوسټ شوي بل توکي، اندازه یا د زېرمې سرچینه دلته نه شي بدلېدای، ځکه زېرمه یې دمخه وتلې ده. دا په معکوس ثبت لغوه کړئ او نوی بل جوړ کړئ.",
+  "so.posted_edit_paid_above_total": "نوې ټوله پیسې له تر اوسه ترلاسه شوې پیسو کمې دي. لومړی د تسویې سمون وکړئ.",
+  "so.posted_edit_changed": "دا بل له پرانیستلو وروسته بدل شوی دی. مخکې له خوندي کولو بیا یې پرانیزئ.",
+  "ls.save_changes": "بدلونونه خوندي کړئ",
+  "ls.posted_edit_hint": "پوسټ شوی بل: د پیسو توپیر د تعدیل په توګه په لیجر کې پوسټ کېږي. توکي، حسابونه او څانګه ثابت پاتې کېږي.",
   "wa.bc_title": "ګڼو کسانو ته ولېږئ",
   "mm.title": "پیغامونه",
   "mm.whatsapp": "واټس اپ",
