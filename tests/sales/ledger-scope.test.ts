@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accountInBookingScope, isCustomerAccount } from "@/lib/sales/ledger-scope";
+import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount } from "@/lib/sales/ledger-scope";
 
 const booking = { countryId: "ae", countryBranchId: "ae-main", cityBranchId: "deira" };
 
@@ -28,4 +28,17 @@ it("offers only customer accounts in the Local / International Sales Customer pi
   expect(isCustomerAccount({ category: null, kind: "asset" })).toBe(false);
   expect(isCustomerAccount({ category: null, customerId: "c1", kind: "expense" })).toBe(false);
   expect(isCustomerAccount(null)).toBe(false);
+});
+
+it("allows a warehouse debit only for a Local Sales warehouse transfer within the seller’s Business scope", () => {
+  const warehouse = { ...booking, category: "WH", kind: "asset", operationalDomain: "business" };
+  expect(isCustomerAccount(warehouse)).toBe(false);
+  expect(isLocalSalesDebitAccount(warehouse, "warehouse_transfer", booking)).toBe(true);
+  expect(isLocalSalesDebitAccount({ ...warehouse, category: "Warehouse" }, "warehouse_transfer", booking)).toBe(true);
+  expect(isLocalSalesDebitAccount(warehouse, "direct", booking)).toBe(false);
+  expect(isLocalSalesDebitAccount({ ...warehouse, operationalDomain: "shipping" }, "warehouse_transfer", booking)).toBe(false);
+  expect(isLocalSalesDebitAccount({ ...warehouse, cityBranchId: "other" }, "warehouse_transfer", booking)).toBe(false);
+  expect(isLocalSalesDebitAccount({ ...warehouse, countryId: "pk" }, "warehouse_transfer", booking)).toBe(false);
+  expect(isLocalSalesDebitAccount({ ...warehouse, category: "CAP" }, "warehouse_transfer", booking)).toBe(false);
+  expect(isLocalSalesDebitAccount({ category: "C", kind: "asset" }, "direct", booking)).toBe(true);
 });
