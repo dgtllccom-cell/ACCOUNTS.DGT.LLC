@@ -12,6 +12,7 @@ import { SalesTransferScopeSerials } from "./sales-transfer-scope-serials";
 import { salesWorkflowDestination } from "@/lib/sales/payment-workflow";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
+import { localTransferReadiness } from "@/lib/sales/local-transfer-readiness";
 
 function ReportSection({ title, entries, children, className = "", green = false }) {
   return (
@@ -108,6 +109,9 @@ export function SalesBookingTransferReport({
   const localSettlement = localSale ? salesPaymentTransferReport(order) : null;
   const debitAmount = posted && trace.debitCurrency ? money(trace.debitAmount, trace.debitCurrency) : null;
   const creditAmount = posted && trace.creditCurrency ? money(trace.creditAmount, trace.creditCurrency) : null;
+  // Local Sales: what the Transfer needs, shown before it is pressed (and why it may be closed).
+  const readiness = localSale && !transferred && !confirmation ? localTransferReadiness(order) : null;
+  const billReport = String(data.reports?.bill ?? form.billReport ?? "").trim();
   const previewSummary = [
     [ArrowDownLeft, "Customer Account (DR)", [debitCode, debit].filter(Boolean).join(" · "), debitAmount, "text-blue-700 dark:text-blue-300"],
     [ArrowUpRight, "Sales Account (CR)", [creditCode, credit].filter(Boolean).join(" · "), creditAmount, "text-violet-700 dark:text-violet-300"],
@@ -139,6 +143,11 @@ export function SalesBookingTransferReport({
         {!confirmation && halfPosted && <p role="status" className="bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">
           {tr("This booking was already posted to the Roznamcha; its status was not completed. Do not post it again; ask Accounts to review it.")}
         </p>}
+        {readiness && <div role="status" data-testid="sbtr-readiness" className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm ${readiness.ready ? "bg-emerald-50 text-emerald-950" : "bg-amber-50 text-amber-950"}`}>
+          <strong>{readiness.ready ? tr("Ready to transfer") : tr("Complete the checklist first.")}</strong>
+          {[["Customer Account (DR)", readiness.accounts], ["Sales Account (CR)", readiness.accounts], ["Goods selected", readiness.goods], ["Final Amount", readiness.amount], ["Bill report written", readiness.bill], ["Stock available", readiness.stock]]
+            .map(([label, ok]) => <span key={label} className={`inline-flex items-center gap-1 font-semibold ${ok ? "text-emerald-800" : "text-red-700"}`}><span aria-hidden="true">{ok ? "✓" : "✗"}</span>{tr(label)}</span>)}
+        </div>}
         {!confirmation && !transferred && onPost && goods.length > 0 && <div className="space-y-0.5 bg-amber-50 px-4 py-2 text-sm text-amber-950">
           <p className="font-bold">{tr("On Transfer / Post:")}</p>
           {goods.map((item, i) => <p key={i}><bdi>{fill("{qty} {goods} will leave {warehouse} (Lot {lot}).", {
@@ -217,6 +226,7 @@ export function SalesBookingTransferReport({
                     </table>
                   </div>}
                 </ReportSection>
+                {localSale && billReport && <ReportSection title={tr("Bill Report")} className="sm:col-span-2"><p className="whitespace-pre-wrap break-words p-3 text-sm font-semibold leading-relaxed">{billReport}</p></ReportSection>}
                 {section("Accounting Posting (Transfer Result)", [["Debit", debitAmount], ["Credit", creditAmount]])}
                 <ReportSection title={tr("Remarks")}><p className="whitespace-pre-wrap break-words p-3">{form.salesReportRemarks || form.remarks || "—"}</p></ReportSection>
               </div>
