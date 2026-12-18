@@ -15,10 +15,12 @@ import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { cn } from "@/lib/utils";
 import type { LpReport, LpSerials, LpStage } from "@/lib/purchases/local-purchase-wizard";
+import { bkCardClass, bkHeaderClass, BkRowMenu, CompanyPickButton, chosenCompany, useAccountCompanies } from "@/components/booking/booking-ui";
 
 type Lang = SupportedLanguage;
 
-const CARD = "rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_0_rgba(15,23,42,0.04),0_8px_18px_-12px_rgba(15,23,42,0.28)] dark:border-slate-800 dark:bg-slate-900";
+// One look with Purchase / Sales Booking (owner-approved design, 18 Dec 2026): white card, thin blue accent, light shadow.
+const CARD = bkCardClass;
 
 export function fmtAmount(n: unknown): string {
   const v = Number(n);
@@ -33,23 +35,17 @@ export function PanelCard({ title, icon, accent = "blue", right, className, chil
   title: React.ReactNode; icon?: React.ReactNode; accent?: "blue" | "amber" | "emerald" | "violet" | "slate";
   right?: React.ReactNode; className?: string; children: React.ReactNode; testId?: string;
 }) {
-  const tone: Record<string, string> = {
-    blue: "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300",
-    amber: "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-    emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300",
-    violet: "bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300",
-    slate: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-  };
+  void accent; // one colour for every card now (kept in the props so callers do not change)
   return (
     <section className={cn(CARD, "flex min-w-0 flex-col", className)} data-testid={testId}>
-      <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
-        <h3 className="flex min-w-0 items-center gap-2 text-[12px] font-extrabold text-slate-800 dark:text-slate-100">
-          {icon ? <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg", tone[accent])}>{icon}</span> : null}
+      <header className={cn(bkHeaderClass, "justify-between")}>
+        <h3 className="flex min-w-0 items-center gap-2 text-sm font-bold">
+          {icon ? <span className="flex shrink-0 items-center text-blue-700 dark:text-blue-300">{icon}</span> : null}
           <span className="min-w-0 break-words leading-tight">{title}</span>
         </h3>
         {right}
       </header>
-      <div className="min-w-0 flex-1 px-3 py-2">{children}</div>
+      <div className="min-w-0 flex-1 px-4 py-3">{children}</div>
     </section>
   );
 }
@@ -61,9 +57,9 @@ export function KV({ label, value, mono, strong, tone }: {
     : tone === "rose" ? "text-rose-600 dark:text-rose-300" : tone === "amber" ? "text-amber-700 dark:text-amber-300" : "text-slate-800 dark:text-slate-100";
   const empty = value === null || value === undefined || value === "";
   return (
-    <div className="grid grid-cols-[minmax(0,42%)_minmax(0,1fr)] items-baseline gap-2 py-[3px] text-[11.5px] leading-snug">
+    <div className="grid grid-cols-[minmax(0,42%)_minmax(0,1fr)] items-baseline gap-2 py-[3px] text-[12.5px] leading-snug">
       <span className="text-slate-500 dark:text-slate-400">{label}</span>
-      <span className={cn("min-w-0 break-words text-end", strong ? "font-extrabold" : "font-semibold", mono && "font-mono", empty ? "text-slate-400" : toneCls)}>
+      <span className={cn("min-w-0 break-words text-start", strong ? "font-bold" : "font-semibold", mono && "font-mono", empty ? "text-slate-400" : toneCls)}>
         {empty ? "—" : value}
       </span>
     </div>
@@ -149,13 +145,17 @@ export function useAccountProfile(code: string, lang: Lang): { profile: AccountP
   return state;
 }
 
-export function AccountCard({ lang, side, code, fallbackName, testId }: {
+export function AccountCard({ lang, side, code, fallbackName, testId, companyId, onPickCompany }: {
   lang: Lang; side: "dr" | "cr"; code: string; fallbackName?: string | null; testId?: string;
+  /** the company chosen for this bill (saved with the bill); the account's own company when none was chosen */
+  companyId?: string | null; onPickCompany?: (c: { id: string; name: string }) => void;
 }) {
   const { profile, loading } = useAccountProfile(code, lang);
+  const companies = useAccountCompanies(onPickCompany ? code : null, lang);
+  const picked = companyId ? chosenCompany(companies, companyId) : null;
   const isDr = side === "dr";
   const a = profile?.account;
-  const co = profile?.company;
+  const co = picked ? { id: picked.id, name: picked.name, address: picked.address || null, phone: picked.phone || null, country: profile?.company?.country ?? null } : profile?.company;
   return (
     <PanelCard
       testId={testId}
@@ -171,7 +171,15 @@ export function AccountCard({ lang, side, code, fallbackName, testId }: {
           <KV label={t(lang, "lpw.account_no", "Account No.")} value={a?.code || code} mono strong />
           <KV label={t(lang, "lpw.account_name", "Account Name")} value={a?.name || fallbackName || null} strong />
           <div className="my-1.5 border-t border-dashed border-slate-200 dark:border-slate-700" />
-          <KV label={t(lang, "lpw.company_name", "Company")} value={co?.name ?? (profile ? <span className="text-slate-400">{t(lang, "lpw.no_linked_company", "No company linked to this account")}</span> : null)} />
+          <KV label={t(lang, "lpw.company_name", "Company")} value={
+            <span className="flex items-start gap-2">
+              <span className="min-w-0 flex-1">{co?.name ?? (profile ? <span className="text-slate-400">{t(lang, "lpw.no_linked_company", "No company linked to this account")}</span> : "—")}</span>
+              {onPickCompany ? (
+                <CompanyPickButton lang={lang} accountCode={code} accountName={a?.name || fallbackName || code}
+                  sideLabel={isDr ? t(lang, "lpw.card_purchase_dr", "Purchase Account (DR)") : t(lang, "lpw.card_sales_cr", "Sales Account (CR)")}
+                  value={co?.id ?? null} onPick={(c) => onPickCompany({ id: c.id, name: c.name })} testId={`${testId}-company-pick`} />
+              ) : null}
+            </span>} />
           <KV label={t(lang, "lpw.address", "Address")} value={co?.address || a?.address || null} />
           <KV label={t(lang, "lpw.contact", "Contact No.")} value={co?.phone || a?.phone || null} mono />
           <KV label={t(lang, "lpw.country", "Country")} value={co?.country || a?.country || null} />
@@ -191,8 +199,10 @@ export type BillInfo = {
 
 export function BillCard({ lang, bill }: { lang: Lang; bill: BillInfo }) {
   const badge = bill.statusTone === "emerald" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : bill.statusTone === "blue" ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-amber-50 text-amber-700 border-amber-200";
+  const initials = String(bill.userName || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "—";
   return (
-    <PanelCard testId="lpw-card-bill" accent="blue" icon={<FileText className="h-3.5 w-3.5" />} title={t(lang, "lpw.card_bill", "Bill Details")}>
+    <PanelCard testId="lpw-card-bill" accent="blue" icon={<FileText className="h-4 w-4" />} title={t(lang, "lpw.card_bill", "Bill Details")}
+      right={<span data-testid="lpw-bill-status" className={cn("inline-block rounded-full border px-2 py-0.5 text-[11px] font-bold", badge)}>{bill.status}</span>}>
       <KV label={t(lang, "lpw.booking_no", "Booking No.")} value={<SerialPopover lang={lang} bookingNo={bill.bookingNo} serials={bill.serials} />} />
       <KV label={t(lang, "lpw.bill_no", "Bill No.")} value={bill.billNo} mono />
       <KV label={t(lang, "lpw.booking_date_time", "Booking Date & Time")} value={`${bill.date}${bill.time ? ` · ${bill.time}` : ""}`} mono />
@@ -201,22 +211,32 @@ export function BillCard({ lang, bill }: { lang: Lang; bill: BillInfo }) {
       <KV label={t(lang, "lpw.payment_type", "Payment Type")} value={bill.paymentType} />
       <KV label={t(lang, "lpw.loading_type", "Shipment / Loading Type")} value={bill.loadingType} />
       <KV label={t(lang, "lpw.origin_country", "Origin Country")} value={bill.origin} />
-      <KV label={t(lang, "lpw.country_branch", "Country & Branch")} value={bill.countryBranch} />
-      <KV label={t(lang, "lpw.branch_code", "Branch Code")} value={bill.branchCode} mono />
-      <KV label={t(lang, "lpw.user_name", "User Name")} value={bill.userName} />
-      <KV label={t(lang, "lpw.bill_status", "Bill Status")} value={<span className={cn("inline-block rounded-md border px-1.5 py-0.5 text-[10.5px] font-bold", badge)}>{bill.status}</span>} />
+      <div data-testid="lpw-bill-user" className="mt-2 flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0b1f44] text-[11px] font-bold text-white">{initials}</span>
+        <div className="min-w-0 flex-1">
+          <b className="block truncate text-[12.5px] text-slate-900 dark:text-slate-100">{bill.userName || "—"}</b>
+          <small className="block text-[11px] text-slate-500">{t(lang, "lpw.user_name", "User Name")}</small>
+        </div>
+        <div className="shrink-0 border-s border-slate-200 ps-3 text-end dark:border-slate-700">
+          <small className="block text-[10.5px] text-slate-500">{t(lang, "lpw.branch_code", "Branch Code")}</small>
+          <b className="block font-mono text-[12px] text-blue-700 dark:text-blue-300">{bill.branchCode || "—"}</b>
+          <small className="block max-w-[160px] truncate text-[10.5px] text-slate-500">{bill.countryBranch}</small>
+        </div>
+      </div>
     </PanelCard>
   );
 }
 
-export function InfoCards({ lang, bill, drCode, drName, crCode, crName }: {
+export function InfoCards({ lang, bill, drCode, drName, crCode, crName, companies, onPickCompany }: {
   lang: Lang; bill: BillInfo; drCode: string; drName?: string | null; crCode: string; crName?: string | null;
+  /** companies chosen for this bill (pencil on the account cards); saved with the bill, no posting change */
+  companies?: { dr?: string | null; cr?: string | null }; onPickCompany?: (side: "dr" | "cr", c: { id: string; name: string }) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="lpw-info-cards">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-[1.25fr_1fr_1fr]" data-testid="lpw-info-cards">
       <BillCard lang={lang} bill={bill} />
-      <AccountCard lang={lang} side="dr" code={drCode} fallbackName={drName} testId="lpw-card-dr" />
-      <AccountCard lang={lang} side="cr" code={crCode} fallbackName={crName} testId="lpw-card-cr" />
+      <AccountCard lang={lang} side="dr" code={drCode} fallbackName={drName} testId="lpw-card-dr" companyId={companies?.dr} onPickCompany={onPickCompany ? (c) => onPickCompany("dr", c) : undefined} />
+      <AccountCard lang={lang} side="cr" code={crCode} fallbackName={crName} testId="lpw-card-cr" companyId={companies?.cr} onPickCompany={onPickCompany ? (c) => onPickCompany("cr", c) : undefined} />
     </div>
   );
 }
@@ -232,12 +252,12 @@ export function GoodsTable({ lang, items, currency, onEdit, onDelete, title, com
   const head = "px-2 py-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300 whitespace-nowrap";
   return (
     <section className={cn(CARD, "overflow-hidden")} data-testid="lpw-goods-table">
-      <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
-        <h3 className="flex items-center gap-2 text-[12px] font-extrabold text-slate-800 dark:text-slate-100">
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"><Package className="h-3.5 w-3.5" /></span>
+      <header className={cn(bkHeaderClass, "justify-between")}>
+        <h3 className="flex items-center gap-2 text-sm font-bold">
+          <Package className="h-4 w-4 text-blue-700 dark:text-blue-300" />
           {title ?? t(lang, "lpw.goods_table", "Goods Table")}
         </h3>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
           {items.length} {t(lang, "lpw.lines", "lines")}
         </span>
       </header>
@@ -287,19 +307,13 @@ export function GoodsTable({ lang, items, currency, onEdit, onDelete, title, com
                       : <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10.5px] font-bold text-slate-500">{t(lang, "lpw.no", "No")}</span>}
                   </td>
                 )}
-                <td className="px-2 py-1.5 text-end font-mono font-extrabold text-emerald-700 dark:text-emerald-300">{fmtAmount(item.finalCost ?? (Number(item.purchaseCost) || 0) + (Number(item.taxAmount) || 0))}</td>
+                <td className="px-2 py-1.5 text-end font-mono font-extrabold text-[#0b1f44] dark:text-slate-100">{fmtAmount(item.finalCost ?? (Number(item.purchaseCost) || 0) + (Number(item.taxAmount) || 0))}</td>
                 {actions && (
-                  <td className="px-2 py-1.5">
-                    <div className="flex items-center justify-center gap-1">
-                      {onEdit ? (
-                        <button type="button" onClick={() => onEdit(item)} data-testid="lpw-goods-edit" title={t(lang, "lpw.edit", "Edit")}
-                          className="rounded-md p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"><Pencil className="h-3.5 w-3.5" /></button>
-                      ) : null}
-                      {onDelete ? (
-                        <button type="button" onClick={() => onDelete(item)} data-testid="lpw-goods-delete" title={t(lang, "lpw.delete", "Delete")}
-                          className="rounded-md p-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"><X className="h-3.5 w-3.5" /></button>
-                      ) : null}
-                    </div>
+                  <td className="px-2 py-1.5 text-center">
+                    <BkRowMenu lang={lang} testId={`lpw-goods-menu-${idx}`} items={[
+                      onEdit && { key: "edit", label: t(lang, "lpw.edit", "Edit"), icon: Pencil, onClick: () => onEdit(item), testId: "lpw-goods-edit" },
+                      onDelete && { key: "delete", label: t(lang, "lpw.delete", "Delete"), icon: X, onClick: () => onDelete(item), danger: true, testId: "lpw-goods-delete" },
+                    ]} />
                   </td>
                 )}
               </tr>
@@ -314,7 +328,7 @@ export function GoodsTable({ lang, items, currency, onEdit, onDelete, title, com
           [t(lang, "lpw.gross_weight", "Gross Weight"), `${fmtQty(sum("totalGrossWeight"), 3)} kg`, ""],
           [t(lang, "lpw.net_weight", "Net Weight"), `${fmtQty(sum("netWeight"), 3)} kg`, "text-blue-700 dark:text-blue-300"],
           [t(lang, "lpw.total_tax", "Total Tax"), `${currency} ${fmtAmount(sum("taxAmount"))}`, ""],
-          [t(lang, "lpw.final_amount", "Final Amount"), `${currency} ${fmtAmount(total)}`, "text-emerald-700 dark:text-emerald-300"],
+          [t(lang, "lpw.final_amount", "Final Amount"), `${currency} ${fmtAmount(total)}`, "text-blue-700 dark:text-blue-300"],
         ].map(([label, value, cls]) => (
           <div key={label} className="bg-slate-50/90 px-3 py-2 dark:bg-slate-900">
             <span className="block text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{label}</span>
@@ -357,13 +371,14 @@ export function ReportCard({ lang, title, icon, accent, rows, report, editable, 
             <button type="button" onClick={() => { setEditing(false); setDraft(report.text); }} className={cn(btn, "border border-slate-200 text-slate-600 hover:bg-slate-50")}>
               {t(lang, "lpw.cancel", "Cancel")}
             </button>
-            <button type="button" disabled={saving} onClick={save} data-testid={testId ? `${testId}-save` : undefined} className={cn(btn, "bg-emerald-600 text-white hover:bg-emerald-700")}>
+            <button type="button" disabled={saving} onClick={save} data-testid={testId ? `${testId}-save` : undefined} className={cn(btn, "bg-blue-700 text-white hover:bg-blue-800")}>
               {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />} {t(lang, "lpw.save", "Save")}
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => setEditing(true)} data-testid={testId ? `${testId}-edit` : undefined} className={cn(btn, "border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200")}>
-            <Pencil className="h-3 w-3" /> {t(lang, "lpw.edit", "Edit")}
+          <button type="button" onClick={() => setEditing(true)} data-testid={testId ? `${testId}-edit` : undefined} title={t(lang, "lpw.edit", "Edit")} aria-label={t(lang, "lpw.edit", "Edit")}
+            className="grid h-8 w-8 place-items-center rounded-lg border border-blue-100 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+            <Pencil className="h-3.5 w-3.5" />
           </button>
         )
       ) : null}
@@ -385,7 +400,7 @@ export function ReportCard({ lang, title, icon, accent, rows, report, editable, 
         ) : report.text ? (
           <p className="whitespace-pre-wrap text-[12px] leading-relaxed text-slate-700 dark:text-slate-200" data-testid={testId ? `${testId}-saved` : undefined}>{report.text}</p>
         ) : (
-          <p className="text-[11.5px] italic text-slate-400">{canEdit ? t(lang, "lpw.report_empty_edit", "No report yet. Click Edit to write one.") : t(lang, "lpw.report_empty", "No report saved.")}</p>
+          <p className="text-[11.5px] italic text-slate-400">{canEdit ? t(lang, "lpw.report_empty_pencil", "No report yet. Press the pencil to write one.") : t(lang, "lpw.report_empty", "No report saved.")}</p>
         )}
         {report.savedAt && !editing ? (
           <p className="mt-1 text-[10.5px] text-slate-400">
@@ -506,10 +521,13 @@ export function PostingHistoryCard({ lang, purchaseId, refreshKey, paymentHref, 
  * Everything comes from the posting-history API (DB only): posting serials, Roznamcha DR/CR, payments, loading.
  * Nothing here posts or changes the bill; the "next" buttons open the existing payment and loading pages.
  */
-export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, currency, conditionLabel, payable, paymentHref, loadingHref, loadingLabel, onPrint, onViewVoucher, onBackToRegister, debitAccount, creditAccount }: {
+export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, currency, conditionLabel, payable, paymentHref, loadingHref, loadingLabel, onPrint, onViewVoucher, onBackToRegister, debitAccount, creditAccount, branchName, branchCode, onEditBill, children }: {
   lang: Lang; purchaseId: string | null; refreshKey: number; billNo: string | null; amount: number; currency: string;
   conditionLabel: string; payable: number; paymentHref: string | null; loadingHref: string | null; loadingLabel: string;
   onPrint: () => void; onViewVoucher: (() => void) | null; onBackToRegister: () => void;
+  /** where the bill was posted (side panel) */ branchName?: string | null; branchCode?: string | null;
+  /** "Edit this bill" in the side panel (administrators, posted bills only) */ onEditBill?: (() => void) | null;
+  /** the bill itself (top cards + goods table), shown in the main column */ children?: React.ReactNode;
   /** the bill's own DR / CR accounts — shown when a Roznamcha line does not carry its account */
   debitAccount?: { code: string | null; name: string | null }; creditAccount?: { code: string | null; name: string | null };
 }) {
@@ -547,15 +565,6 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
     { key: "posted", label: t(lang, "lpw.posted", "Posted"), sub: fmtDateTime(data?.postedAt), done: posted },
     { key: "next", label: t(lang, "lpw.s5_pay_load", "Pay & Load"), sub: openCount ? `${openCount} ${t(lang, "lpw.s5_open_items", "open items")}` : t(lang, "lpw.s5_all_done", "All done"), done: openCount === 0 },
   ];
-  const ref = (label: string, value: string | null | undefined, tone?: "dr" | "cr") => (
-    <div className={cn("rounded-xl border px-3 py-2",
-      tone === "dr" ? "border-blue-200 bg-blue-50/70 dark:border-blue-900 dark:bg-blue-950/30"
-      : tone === "cr" ? "border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/30"
-      : "border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900")}>
-      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="break-all font-mono text-[12.5px] font-extrabold text-slate-900 dark:text-white">{value || "—"}</div>
-    </div>
-  );
   const money = (n: number) => `${currency} ${fmtAmount(n)}`;
   const lines = (data?.voucherLines ?? []).map((l) => {
     const own = l.side === "credit" ? creditAccount : debitAccount;
@@ -583,177 +592,210 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
       done: true,
     })),
   ];
-  const btn = "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-extrabold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
+  const btn = "inline-flex h-10 min-w-[150px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-[13px] font-bold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
+  const side = "rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_-10px_rgba(16,24,40,0.18)] dark:border-slate-800 dark:bg-slate-900";
+  const sideHead = (small: string, big: React.ReactNode) => (
+    <div className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+      <small className="block text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{small}</small>
+      <b className="block text-[14px] text-[#0b1f44] dark:text-slate-100">{big}</b>
+    </div>
+  );
+  const corrections = data?.corrections ?? [];
 
   return (
-    <div className="space-y-3" data-testid="lpw-step5" data-stage={data?.stage ?? (error ? "error" : "loading")}>
-      <div className={cn("flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3",
-        posted ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30" : "border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30")}>
-        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white", posted ? "bg-emerald-600" : "bg-amber-500")}>
-          {posted ? <CheckCircle2 className="h-6 w-6" /> : data || error ? <Clock className="h-6 w-6" /> : <Loader2 className="h-6 w-6 animate-spin" />}
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)]" data-testid="lpw-step5" data-stage={data?.stage ?? (error ? "error" : "loading")}>
+      {/* Side panel: status (when / where / by), Business Roznamcha DR / CR, bill history and Edit this bill */}
+      <aside className="space-y-3 xl:sticky xl:top-3" data-testid="lpw-step5-side">
+        <section className={side} data-testid="lpw-step5-status">
+          {sideHead(t(lang, "lpw.s5_status", "Status"), <span className="flex items-center gap-1.5">{posted ? <CheckCircle2 className="h-4 w-4 text-blue-700" /> : <Clock className="h-4 w-4 text-amber-500" />}{posted ? t(lang, "lpw.posted", "Posted") : t(lang, "lpw.awaiting_posting", "Awaiting Posting")}</span>)}
+          <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-2 px-4 py-3 text-[12.5px]">
+            <dt className="text-slate-500">{t(lang, "lpw.s5_when", "When")}</dt><dd className="font-semibold">{fmtDateTime(data?.postedAt) || "—"}</dd>
+            <dt className="text-slate-500">{t(lang, "lpw.s5_where", "Where")}</dt><dd className="font-semibold">{branchName || "—"}{branchCode ? <span className="block font-mono text-[11px] font-normal text-slate-500">{branchCode}</span> : null}</dd>
+            <dt className="text-slate-500">{t(lang, "lpw.s5_by", "By")}</dt><dd className="font-semibold">{data?.postedBy || "—"}</dd>
+          </dl>
+        </section>
+        <section className={side} data-testid="lpw-step5-roz-side">
+          {sideHead(t(lang, "lpw.s5_voucher", "Business Roznamcha Voucher"), data?.roznamcha?.voucherNo || data?.roznamcha?.journalNo || "—")}
+          <div className="space-y-2 px-4 py-3">
+            {([["DR", data?.roznamcha?.debitSerial, debitAccount?.name], ["CR", data?.roznamcha?.creditSerial, creditAccount?.name]] as const).map(([k, serial, name]) => (
+              <div key={k} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800/40">
+                <span className="rounded-md bg-blue-700 px-1.5 py-0.5 text-[10.5px] font-black text-white">{k}</span>
+                <div className="min-w-0">
+                  {data?.roznamcha?.path && serial ? <Link href={data.roznamcha.path} className="block font-mono text-[13px] font-bold text-blue-700 underline underline-offset-2">{serial}</Link> : <b className="block font-mono text-[13px] text-slate-500">{serial || "—"}</b>}
+                  <small className="block truncate text-[11px] text-slate-500">{name || ""}</small>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className={side} data-testid="lpw-step5-history">
+          {sideHead(t(lang, "lpw.s5_bill_history", "Bill History"), <span data-testid="lpw-edit-count">✎ {t(lang, "lpw.s5_edited_times", "Edited {n} times").replace("{n}", String(corrections.length))}</span>)}
+          <ol className="space-y-2.5 px-4 py-3">
+            {historyItems.map((h) => (
+              <li key={h.key} className="flex gap-2" data-done={h.done ? "1" : "0"}>
+                <span className={cn("mt-1 h-3 w-3 shrink-0 rounded-full border-2", h.done ? "border-blue-700 bg-blue-700" : "border-amber-500 bg-white dark:bg-slate-950")} />
+                <div className="min-w-0">
+                  <div className="text-[12.5px] font-bold text-slate-900 dark:text-white">{h.label}</div>
+                  <div className="break-words text-[11px] text-slate-500">{h.sub || "—"}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {posted ? (
+            <p className="mx-4 mb-3 flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              <ShieldCheck className="h-3.5 w-3.5 text-blue-700" /> {t(lang, "lpw.duplicate_guard", "Posted once. Transfer is locked to prevent duplicate posting.")}
+            </p>
+          ) : null}
+          {onEditBill ? (
+            <div className="px-4 pb-3">
+              <button type="button" onClick={onEditBill} data-testid="lpw-edit-posted-step5" className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-[13px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                <Pencil className="h-4 w-4" /> {t(lang, "lpw.edit_this_bill", "Edit this bill")}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      </aside>
+
+      <div className="min-w-0 space-y-3">
+      <div className={cn(CARD, "flex flex-wrap items-center gap-3 px-4 py-3")}>
+        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white", posted ? "bg-blue-700" : "bg-amber-500")}>
+          {posted ? <CheckCircle2 className="h-5 w-5" /> : data || error ? <Clock className="h-5 w-5" /> : <Loader2 className="h-5 w-5 animate-spin" />}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-black text-slate-900 dark:text-white">
+          <div className="text-[15px] font-bold text-[#0b1f44] dark:text-white">
             {posted ? t(lang, "lpw.posted_ok", "Transferred and posted to Business Roznamcha.")
               : error ? t(lang, "lpw.history_error", "The posting history could not be loaded.")
               : t(lang, "lpw.awaiting_posting", "Awaiting Posting")}
           </div>
-          <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
+          <div className="text-[11.5px] text-slate-500 dark:text-slate-300">
             <span className="font-mono font-bold">{billNo || "—"}</span>
             {data?.postedAt ? <> · {fmtDateTime(data.postedAt)}</> : null}
-            {data?.postedBy ? <> · {data.postedBy}</> : null}
             {posted ? <> · {t(lang, "lpw.s5_locked", "posted once, transfer locked")}</> : null}
           </div>
         </div>
         <div className="text-end">
-          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.total_amount", "Total Amount")}</div>
-          <div dir="ltr" className="text-[20px] font-black tabular-nums text-slate-900 dark:text-white">{money(amount)}</div>
-          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10.5px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-200">{conditionLabel}</span>
+          <div className="text-[10.5px] font-bold uppercase text-slate-500">{t(lang, "lpw.total_amount", "Total Amount")}</div>
+          <div dir="ltr" className="text-[20px] font-black tabular-nums text-[#0b1f44] dark:text-white">{money(amount)}</div>
+          <span className="text-[11px] font-semibold text-slate-500">{conditionLabel}</span>
         </div>
       </div>
 
-      <ol className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-950" data-testid="lpw-step5-progress">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="lpw-step5-progress">
         {steps.map((st) => (
-          <li key={st.key} className="flex items-start gap-2" data-done={st.done ? "1" : "0"}>
-            {st.done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />}
+          <li key={st.key} className={cn(CARD, "flex items-start gap-2 px-3 py-2")} data-done={st.done ? "1" : "0"}>
+            <span className={cn("mt-1 h-2.5 w-2.5 shrink-0 rounded-full", st.done ? "bg-blue-700" : "bg-amber-500")} />
             <div className="min-w-0">
-              <div className="text-[12px] font-extrabold text-slate-800 dark:text-slate-100">{st.label}</div>
-              <div className="truncate text-[10.5px] text-slate-500">{st.sub || "—"}</div>
+              <div className="text-[12.5px] font-bold text-slate-800 dark:text-slate-100">{st.label}</div>
+              <div className="truncate text-[11px] text-slate-500">{st.sub || "—"}</div>
             </div>
           </li>
         ))}
       </ol>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="lpw-step5-tiles">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_paid", "Paid")}</div>
-          <div dir="ltr" className="text-[18px] font-black tabular-nums text-slate-900 dark:text-white">{paidText}</div>
-          <div className="text-[10.5px] text-slate-500"><span dir="ltr">/ {money(payable)}</span></div>
+        <div className={cn(CARD, "p-4")}>
+          <div className="text-[10.5px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_paid", "Paid")}</div>
+          <div dir="ltr" className="text-[20px] font-black tabular-nums text-[#0b1f44] dark:text-white">{paidText}</div>
+          <div className="text-[11px] text-slate-500"><span dir="ltr">/ {money(payable)}</span></div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_remaining", "Remaining")}</div>
-          <div dir="ltr" className={cn("text-[18px] font-black tabular-nums", payOpen ? "text-rose-600" : "text-emerald-700")}>{otherCurrencyPaid ? "—" : money(Math.max(0, payable - paid))}</div>
-          <div className="text-[10.5px] text-slate-500">{conditionLabel}</div>
+        <div className={cn(CARD, "p-4")}>
+          <div className="text-[10.5px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_remaining", "Remaining")}</div>
+          <div dir="ltr" className="text-[20px] font-black tabular-nums text-[#0b1f44] dark:text-white">{otherCurrencyPaid ? "—" : money(Math.max(0, payable - paid))}</div>
+          <div className="text-[11px] text-slate-500">{conditionLabel}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[10px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_loading", "Loading")}</div>
-          <div className="text-[15px] font-black text-slate-900 dark:text-white">{loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading")}</div>
-          <div className="text-[10.5px] text-slate-500">{loadingLabel}</div>
+        <div className={cn(CARD, "p-4")}>
+          <div className="text-[10.5px] font-bold uppercase text-slate-500">{t(lang, "lpw.s5_loading", "Loading")}</div>
+          <div className="text-[17px] font-black text-[#0b1f44] dark:text-white">{loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading")}</div>
+          <div className="text-[11px] text-slate-500">{loadingLabel}</div>
         </div>
       </div>
 
-      {/* Design B — Posting Record: bill history + the Business Roznamcha voucher exactly as posted */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <PanelCard testId="lpw-step5-history" accent="blue" icon={<Clock className="h-3.5 w-3.5" />} title={t(lang, "lpw.s5_bill_history", "Bill History")}
-          right={data?.corrections?.length ? <span data-testid="lpw-edit-count" className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">✎ +{data.corrections.length}</span> : undefined}>
-          <ol className="space-y-2.5 pt-1">
-            {historyItems.map((h) => (
-              <li key={h.key} className="flex gap-2" data-done={h.done ? "1" : "0"}>
-                <span className={cn("mt-1 h-3 w-3 shrink-0 rounded-full border-2", h.done ? "border-emerald-500 bg-emerald-500" : "border-amber-500 bg-white dark:bg-slate-950")} />
-                <div className="min-w-0">
-                  <div className="text-[12px] font-extrabold text-slate-900 dark:text-white">{h.label}</div>
-                  <div className="break-words text-[10.5px] text-slate-500">{h.sub || "—"}</div>
-                </div>
-              </li>
-            ))}
-          </ol>
-          {posted ? (
-            <p className="mt-2 flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-              <ShieldCheck className="h-3.5 w-3.5" /> {t(lang, "lpw.duplicate_guard", "Posted once. Transfer is locked to prevent duplicate posting.")}
-            </p>
-          ) : null}
-        </PanelCard>
+      {children}
 
-        <section data-testid="lpw-step5-voucher-card" className="rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_1px_0_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-slate-950">
-          <div className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-slate-800 pb-2 dark:border-slate-300">
+      <section data-testid="lpw-step5-voucher-card" className={CARD}>
+          <div className={cn(bkHeaderClass, "flex-wrap justify-between")}>
             <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t(lang, "lpw.s5_voucher", "Business Roznamcha Voucher")}</div>
-              <div className="break-all font-mono text-[14px] font-black text-slate-900 dark:text-white">{data?.roznamcha?.voucherNo || data?.roznamcha?.journalNo || billNo || "—"}</div>
-              <div className="text-[10.5px] text-slate-500">{fmtDateTime(data?.postedAt) || "—"}</div>
+              <div className="text-sm font-bold">{t(lang, "lpw.s5_voucher", "Business Roznamcha Voucher")}</div>
+              <div className="break-all font-mono text-[12px] text-slate-500">{data?.roznamcha?.voucherNo || data?.roznamcha?.journalNo || billNo || "—"} · {fmtDateTime(data?.postedAt) || "—"}</div>
             </div>
-            {posted ? <span className="-rotate-3 rounded-lg border-2 border-emerald-700 px-2 py-0.5 text-[12px] font-black uppercase tracking-widest text-emerald-700">{t(lang, "lpw.posted", "Posted")}</span> : null}
+            {posted ? <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold uppercase text-emerald-700">{t(lang, "lpw.posted", "Posted")}</span> : null}
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-[11.5px]" data-testid="lpw-step5-voucher-table">
+            <table className="w-full min-w-[520px] text-[12px]" data-testid="lpw-step5-voucher-table">
               <thead>
-                <tr className="bg-slate-50 text-[10px] uppercase text-slate-500 dark:bg-slate-900">
-                  <th className="px-2 py-1.5 text-start">{t(lang, "lpw.s5_serial", "Serial")}</th>
-                  <th className="px-2 py-1.5 text-start">{t(lang, "lpw.s5_account", "Account")}</th>
-                  <th className="px-2 py-1.5 text-start">{t(lang, "lpw.s5_narration", "Narration")}</th>
-                  <th className="px-2 py-1.5 text-end">{t(lang, "lpw.s5_debit", "Debit")} ({voucherCurrency})</th>
-                  <th className="px-2 py-1.5 text-end">{t(lang, "lpw.s5_credit", "Credit")} ({voucherCurrency})</th>
+                <tr className="bg-slate-50 text-[10.5px] uppercase text-slate-500 dark:bg-slate-900">
+                  <th className="px-3 py-2 text-start">{t(lang, "lpw.s5_serial", "Serial")}</th>
+                  <th className="px-3 py-2 text-start">{t(lang, "lpw.s5_account", "Account")}</th>
+                  <th className="px-3 py-2 text-start">{t(lang, "lpw.s5_narration", "Narration")}</th>
+                  <th className="px-3 py-2 text-end">{t(lang, "lpw.s5_debit", "Debit")} ({voucherCurrency})</th>
+                  <th className="px-3 py-2 text-end">{t(lang, "lpw.s5_credit", "Credit")} ({voucherCurrency})</th>
                 </tr>
               </thead>
               <tbody>
                 {lines.length ? lines.map((l, i) => (
                   <tr key={i} className="border-b border-slate-100 align-top dark:border-slate-800">
-                    <td className="px-2 py-1.5 font-mono">
+                    <td className="px-3 py-2 font-mono">
                       {data?.roznamcha?.path && l.serial ? <Link href={data.roznamcha.path} className="text-blue-700 underline underline-offset-2">{l.serial}</Link> : (l.serial || "—")}
                     </td>
-                    <td className="px-2 py-1.5"><div className="font-bold text-slate-900 dark:text-white">{l.accountCode || "—"}</div><div className="text-[10.5px] text-slate-500">{l.accountName || ""}</div></td>
-                    <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300">{l.narration || "—"}</td>
-                    <td dir="ltr" className="px-2 py-1.5 text-end font-bold tabular-nums">{l.debit ? fmtAmount(l.debit) : "—"}</td>
-                    <td dir="ltr" className="px-2 py-1.5 text-end font-bold tabular-nums">{l.credit ? fmtAmount(l.credit) : "—"}</td>
+                    <td className="px-3 py-2"><div className="font-bold text-slate-900 dark:text-white">{l.accountCode || "—"}</div><div className="text-[11px] text-slate-500">{l.accountName || ""}</div></td>
+                    <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{l.narration || "—"}</td>
+                    <td dir="ltr" className="px-3 py-2 text-end font-bold tabular-nums">{l.debit ? fmtAmount(l.debit) : "—"}</td>
+                    <td dir="ltr" className="px-3 py-2 text-end font-bold tabular-nums">{l.credit ? fmtAmount(l.credit) : "—"}</td>
                   </tr>
                 )) : (
-                  <tr><td colSpan={5} className="px-2 py-3 text-center text-slate-500">{data ? t(lang, "lpw.s5_no_lines", "No voucher lines yet") : <Loader2 className="mx-auto h-4 w-4 animate-spin" />}</td></tr>
+                  <tr><td colSpan={5} className="px-3 py-3 text-center text-slate-500">{data ? t(lang, "lpw.s5_no_lines", "No voucher lines yet") : <Loader2 className="mx-auto h-4 w-4 animate-spin" />}</td></tr>
                 )}
               </tbody>
               {lines.length ? (
                 <tfoot>
-                  <tr className="border-t-2 border-slate-800 font-black dark:border-slate-300" data-testid="lpw-step5-balance" data-balanced={balanced ? "1" : "0"}>
-                    <td colSpan={3} className={cn("px-2 py-1.5", balanced ? "text-emerald-700" : "text-rose-700")}>{balanced ? t(lang, "lpw.s5_balanced", "Balanced") : t(lang, "lpw.s5_not_balanced", "Not balanced")}</td>
-                    <td dir="ltr" className="px-2 py-1.5 text-end tabular-nums">{fmtAmount(drTotal)}</td>
-                    <td dir="ltr" className="px-2 py-1.5 text-end tabular-nums">{fmtAmount(crTotal)}</td>
+                  <tr className="bg-slate-50 font-black dark:bg-slate-900" data-testid="lpw-step5-balance" data-balanced={balanced ? "1" : "0"}>
+                    <td colSpan={3} className={cn("px-3 py-2", balanced ? "text-blue-700" : "text-rose-700")}>{balanced ? t(lang, "lpw.s5_balanced", "Balanced") : t(lang, "lpw.s5_not_balanced", "Not balanced")}</td>
+                    <td dir="ltr" className="px-3 py-2 text-end tabular-nums">{fmtAmount(drTotal)}</td>
+                    <td dir="ltr" className="px-3 py-2 text-end tabular-nums">{fmtAmount(crTotal)}</td>
                   </tr>
                 </tfoot>
               ) : null}
             </table>
           </div>
-        </section>
-      </div>
+      </section>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <PanelCard testId="lpw-step5-refs" accent="violet" icon={<Landmark className="h-3.5 w-3.5" />} title={t(lang, "lpw.s5_refs", "Posting References")}
+        <PanelCard testId="lpw-step5-refs" accent="violet" icon={<Landmark className="h-4 w-4" />} title={t(lang, "lpw.s5_refs", "Posting References")}
           right={data?.roznamcha?.path ? <Link href={data.roznamcha.path} className="text-[11px] font-bold text-blue-700 underline underline-offset-2" data-testid="lpw-step5-roz-link">{t(lang, "lpw.s5_open_roz", "Open Roznamcha entry")}</Link> : null}>
-          <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
-            {ref(t(lang, "lpw.s5_global_serial", "Global Serial"), data?.roznamcha?.superAdminSerial)}
-            {ref(t(lang, "lpw.s5_country_serial", "Country Serial"), data?.bookingSerials?.country)}
-            {ref(t(lang, "lpw.s5_branch_serial", "Branch Serial"), data?.bookingSerials?.branch)}
-            {ref(t(lang, "lpw.roz_dr_serial", "Roznamcha DR Serial"), data?.roznamcha?.debitSerial, "dr")}
-            {ref(t(lang, "lpw.roz_cr_serial", "Roznamcha CR Serial"), data?.roznamcha?.creditSerial, "cr")}
-            {ref(t(lang, "lpw.gl_reference", "General Ledger Ref."), data?.generalLedger?.entryNo || data?.roznamcha?.journalNo || data?.roznamcha?.voucherNo)}
-          </div>
+          <KV label={t(lang, "lpw.s5_global_serial", "Global Serial")} value={data?.roznamcha?.superAdminSerial ?? null} mono />
+          <KV label={t(lang, "lpw.s5_country_serial", "Country Serial")} value={data?.bookingSerials?.country ?? null} mono />
+          <KV label={t(lang, "lpw.s5_branch_serial", "Branch Serial")} value={data?.bookingSerials?.branch ?? null} mono />
+          <KV label={t(lang, "lpw.roz_dr_serial", "Roznamcha DR Serial")} value={data?.roznamcha?.debitSerial ?? null} mono tone="blue" />
+          <KV label={t(lang, "lpw.roz_cr_serial", "Roznamcha CR Serial")} value={data?.roznamcha?.creditSerial ?? null} mono tone="blue" />
+          <KV label={t(lang, "lpw.gl_reference", "General Ledger Ref.")} value={data?.generalLedger?.entryNo || data?.roznamcha?.journalNo || data?.roznamcha?.voucherNo || null} mono />
         </PanelCard>
 
-        <PanelCard testId="lpw-step5-next" accent="emerald" icon={<ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />} title={t(lang, "lpw.s5_next", "What happens next")}
-          right={<span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-bold text-amber-700">{openCount} {t(lang, "lpw.s5_open", "open")}</span>}>
+        <PanelCard testId="lpw-step5-next" accent="emerald" icon={<ArrowRight className="h-4 w-4 rtl:rotate-180" />} title={t(lang, "lpw.s5_next", "What happens next")}
+          right={<span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{openCount} {t(lang, "lpw.s5_open", "open")}</span>}>
           <div className="space-y-2 pt-1">
-            <div data-testid="lpw-step5-pay" data-open={payOpen ? "1" : "0"} className={cn("flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2",
-              payOpen ? "border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30" : "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30")}>
-              <Wallet className="h-4 w-4 shrink-0 text-slate-500" />
+            <div data-testid="lpw-step5-pay" data-open={payOpen ? "1" : "0"} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700">
+              <Wallet className="h-4 w-4 shrink-0 text-blue-700" />
               <div className="min-w-0 flex-1">
-                <div className="text-[12.5px] font-extrabold text-slate-900 dark:text-white">{t(lang, "lpw.s5_payment", "Payment")} — <span dir="ltr">{money(payable)}</span></div>
-                <div className="text-[10.5px] text-slate-500">
+                <div className="text-[12.5px] font-bold text-slate-900 dark:text-white">{t(lang, "lpw.s5_payment", "Payment")} — <span dir="ltr">{money(payable)}</span></div>
+                <div className="text-[11px] text-slate-500">
                   <span dir="ltr">{t(lang, "lpw.s5_paid", "Paid")} {paidText}</span> · {otherCurrencyPaid ? t(lang, "lpw.s5_pay_check", "check the payment page") : payOpen ? t(lang, "lpw.s5_pay_open", "not fully paid yet") : t(lang, "lpw.s5_pay_done", "paid")}
                 </div>
               </div>
               {paymentHref ? (
-                <Link href={paymentHref} data-testid="lpw-step5-pay-btn" className={cn("inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3 text-[12px] font-extrabold",
-                  payOpen ? "bg-teal-700 text-white hover:bg-teal-800" : "border border-slate-300 text-slate-700 dark:text-slate-200")}>
+                <Link href={paymentHref} data-testid="lpw-step5-pay-btn" className={cn("inline-flex h-9 items-center gap-1 rounded-xl px-3 text-[12.5px] font-bold",
+                  payOpen ? "bg-blue-700 text-white hover:bg-blue-800" : "border border-slate-300 text-slate-700 dark:text-slate-200")}>
                   {payOpen ? t(lang, "lpw.s5_pay_now", "Pay now") : t(lang, "lpw.open_payment", "Open payment")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                 </Link>
               ) : null}
             </div>
-            <div data-testid="lpw-step5-load" data-open={loadOpen ? "1" : "0"} className={cn("flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2",
-              loadOpen ? "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950" : "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30")}>
-              <Truck className="h-4 w-4 shrink-0 text-slate-500" />
+            <div data-testid="lpw-step5-load" data-open={loadOpen ? "1" : "0"} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700">
+              <Truck className="h-4 w-4 shrink-0 text-blue-700" />
               <div className="min-w-0 flex-1">
-                <div className="text-[12.5px] font-extrabold text-slate-900 dark:text-white">{loadingLabel}</div>
-                <div className="text-[10.5px] text-slate-500">{loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading")}</div>
+                <div className="text-[12.5px] font-bold text-slate-900 dark:text-white">{loadingLabel}</div>
+                <div className="text-[11px] text-slate-500">{loadStatus || t(lang, "lpw.loading_waiting", "Waiting for loading")}</div>
               </div>
               {loadingHref ? (
-                <Link href={loadingHref} data-testid="lpw-step5-load-btn" className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-300 px-3 text-[12px] font-extrabold text-slate-700 hover:bg-slate-50 dark:text-slate-200">
+                <Link href={loadingHref} data-testid="lpw-step5-load-btn" className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-300 px-3 text-[12.5px] font-bold text-slate-700 hover:bg-slate-50 dark:text-slate-200">
                   {t(lang, "lpw.s5_open_loading", "Open loading")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                 </Link>
               ) : null}
@@ -762,7 +804,7 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
         </PanelCard>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn(CARD, "flex flex-wrap items-center justify-end gap-2 p-2")}>
         <button type="button" onClick={onPrint} data-testid="lpw-step5-print" className={btn}>
           <Printer className="h-4 w-4" /> {t(lang, "lpw.print_pdf", "Print / PDF")}
         </button>
@@ -771,9 +813,10 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
             <Eye className="h-4 w-4" /> {t(lang, "lpw.view_voucher", "View Voucher")}
           </button>
         ) : null}
-        <button type="button" onClick={onBackToRegister} data-testid="lpw-step5-register" className="ms-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-[12px] font-extrabold text-white hover:bg-blue-800">
+        <button type="button" onClick={onBackToRegister} data-testid="lpw-step5-register" className="inline-flex h-10 min-w-[150px] items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-4 text-[13px] font-bold text-white hover:bg-blue-800">
           {t(lang, "lpw.s5_back_register", "Back to register")}
         </button>
+      </div>
       </div>
     </div>
   );
