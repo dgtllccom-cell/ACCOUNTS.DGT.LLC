@@ -4447,6 +4447,20 @@ export type UiKey =
   | "wa.return_inbox"
   | "wa.back_inbox"
   | "wa.setup_title"
+  | "wa.bc_title"
+  | "wa.bc_all"
+  | "wa.bc_message"
+  | "wa.bc_send"
+  | "wa.bc_sent"
+  | "wa.bc_failed"
+  | "wa.bc_window"
+  | "wa.attach"
+  | "wa.photo"
+  | "wa.document"
+  | "wa.download"
+  | "wa.remove_file"
+  | "wa.file_big"
+  | "wa.file_type"
   | "nav.whatsapp_contacts"
   | "wa.dir_number"
   | "wa.dir_name"
@@ -36561,6 +36575,20 @@ const en: Dict = {
 
 
   "wa.setup_title": "WhatsApp Account Setup",
+  "wa.bc_title": "Send to many",
+  "wa.bc_all": "Select all",
+  "wa.bc_message": "Write the message…",
+  "wa.bc_send": "Send",
+  "wa.bc_sent": "sent",
+  "wa.bc_failed": "Sending failed.",
+  "wa.bc_window": "WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. Others need an approved template.",
+  "wa.attach": "Attach",
+  "wa.photo": "Photo",
+  "wa.document": "Document",
+  "wa.download": "Download",
+  "wa.remove_file": "Remove file",
+  "wa.file_big": "This file is too large. Pictures up to 5 MB, documents up to 16 MB.",
+  "wa.file_type": "This file type is not supported. Use a picture (JPG, PNG), PDF, Word, Excel, PowerPoint, TXT or CSV.",
   "nav.whatsapp_contacts": "WhatsApp Contacts",
   "wa.dir_number": "WhatsApp number",
   "wa.dir_name": "Name",
@@ -67254,6 +67282,20 @@ const ur: Dict = {
 
 
   "wa.setup_title": "واٹس ایپ اکاؤنٹ سیٹ اپ",
+  "wa.bc_title": "کئی لوگوں کو بھیجیں",
+  "wa.bc_all": "سب منتخب کریں",
+  "wa.bc_message": "پیغام لکھیں…",
+  "wa.bc_send": "بھیجیں",
+  "wa.bc_sent": "بھیجے گئے",
+  "wa.bc_failed": "بھیجنا ناکام رہا۔",
+  "wa.bc_window": "واٹس ایپ سادہ پیغام صرف انہیں پہنچاتا ہے جنہوں نے پچھلے 24 گھنٹوں میں آپ کو لکھا ہو۔ باقیوں کے لیے منظور شدہ ٹیمپلیٹ چاہیے۔",
+  "wa.attach": "منسلک کریں",
+  "wa.photo": "تصویر",
+  "wa.document": "دستاویز",
+  "wa.download": "ڈاؤن لوڈ",
+  "wa.remove_file": "فائل ہٹائیں",
+  "wa.file_big": "یہ فائل بہت بڑی ہے۔ تصویر 5 MB تک، دستاویز 16 MB تک۔",
+  "wa.file_type": "اس قسم کی فائل نہیں چلتی۔ تصویر (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV استعمال کریں۔",
   "nav.whatsapp_contacts": "واٹس ایپ رابطے",
   "wa.dir_number": "واٹس ایپ نمبر",
   "wa.dir_name": "نام",
@@ -98343,6 +98385,20 @@ const ar: Dict = {
 
 
   "wa.setup_title": "إعداد حساب واتساب",
+  "wa.bc_title": "إرسال لعدة أشخاص",
+  "wa.bc_all": "تحديد الكل",
+  "wa.bc_message": "اكتب الرسالة…",
+  "wa.bc_send": "إرسال",
+  "wa.bc_sent": "تم الإرسال",
+  "wa.bc_failed": "فشل الإرسال.",
+  "wa.bc_window": "يوصل واتساب الرسالة العادية فقط لمن راسلك خلال آخر 24 ساعة. غيرهم يحتاجون قالباً معتمداً.",
+  "wa.attach": "إرفاق",
+  "wa.photo": "صورة",
+  "wa.document": "مستند",
+  "wa.download": "تنزيل",
+  "wa.remove_file": "إزالة الملف",
+  "wa.file_big": "الملف كبير جداً. الصور حتى 5 ميغابايت والمستندات حتى 16 ميغابايت.",
+  "wa.file_type": "نوع الملف غير مدعوم. استخدم صورة (JPG, PNG) أو PDF أو Word أو Excel أو PowerPoint أو TXT أو CSV.",
   "nav.whatsapp_contacts": "جهات اتصال واتساب",
   "wa.dir_number": "رقم واتساب",
   "wa.dir_name": "الاسم",
@@ -129482,6 +129538,20 @@ const fa: Dict = {
 
 
   "wa.setup_title": "راه‌اندازی حساب واتساپ",
+  "wa.bc_title": "ارسال به چند نفر",
+  "wa.bc_all": "انتخاب همه",
+  "wa.bc_message": "پیام را بنویسید…",
+  "wa.bc_send": "ارسال",
+  "wa.bc_sent": "ارسال شد",
+  "wa.bc_failed": "ارسال ناموفق بود.",
+  "wa.bc_window": "واتس‌اپ پیام ساده را فقط به کسانی می‌رساند که در ۲۴ ساعت گذشته به شما نوشته‌اند. بقیه به قالب تأییدشده نیاز دارند.",
+  "wa.attach": "پیوست",
+  "wa.photo": "عکس",
+  "wa.document": "سند",
+  "wa.download": "دانلود",
+  "wa.remove_file": "حذف فایل",
+  "wa.file_big": "این فایل بسیار بزرگ است. عکس تا ۵ مگابایت و سند تا ۱۶ مگابایت.",
+  "wa.file_type": "این نوع فایل پشتیبانی نمی‌شود. عکس (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV بفرستید.",
   "nav.whatsapp_contacts": "مخاطبان واتس‌اپ",
   "wa.dir_number": "شماره واتس‌اپ",
   "wa.dir_name": "نام",
@@ -160617,6 +160687,20 @@ const ps: Dict = {
 
 
   "wa.setup_title": "د واټساپ حساب تنظیم",
+  "wa.bc_title": "ګڼو کسانو ته ولېږئ",
+  "wa.bc_all": "ټول وټاکئ",
+  "wa.bc_message": "پیغام ولیکئ…",
+  "wa.bc_send": "ولېږئ",
+  "wa.bc_sent": "ولېږل شول",
+  "wa.bc_failed": "لېږل ناکام شول.",
+  "wa.bc_window": "واټساپ ساده پیغام یوازې هغو ته رسوي چې په تېرو ۲۴ ساعتونو کې تاسو ته لیکلي وي. نورو ته منظور شوی ټیمپلیټ پکار دی.",
+  "wa.attach": "ضمیمه کړئ",
+  "wa.photo": "انځور",
+  "wa.document": "سند",
+  "wa.download": "ډاونلوډ",
+  "wa.remove_file": "فایل لرې کړئ",
+  "wa.file_big": "دا فایل ډیر لوی دی. انځور تر ۵ MB او سند تر ۱۶ MB پورې.",
+  "wa.file_type": "دا ډول فایل نه منل کېږي. انځور (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV وکاروئ.",
   "nav.whatsapp_contacts": "د واټساپ اړیکې",
   "wa.dir_number": "د واټساپ شمېره",
   "wa.dir_name": "نوم",

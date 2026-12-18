@@ -97,6 +97,10 @@ export async function GET(request: NextRequest, { params }: Params) {
       // keep original names
     }
 
+    // Pictures and documents are served by the media route, which checks who may see them.
+    const MEDIA = new Set(["image", "document", "audio", "video", "sticker"]);
+    localizedMessages = localizedMessages.map((m: any) => (MEDIA.has(m.message_type) ? { ...m, media_url: `/api/erp/whatsapp/media/${m.id}` } : m));
+
     return apiOk({
       messages: localizedMessages,
       pagination: { page, limit, total: count ?? 0, pages: Math.ceil((count ?? 0) / limit) }

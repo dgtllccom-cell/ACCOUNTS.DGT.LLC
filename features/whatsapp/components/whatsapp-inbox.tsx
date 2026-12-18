@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { MessageSquare, RefreshCw, Settings, Plus } from "lucide-react";
+import { MessageSquare, RefreshCw, Settings, Plus, Users } from "lucide-react";
+import { BroadcastDialog } from "./broadcast-dialog";
 import Link from "next/link";
 import { ConversationList } from "./conversation-list";
 import { ChatPanel } from "./chat-panel";
@@ -25,6 +26,7 @@ export function WhatsAppInbox({ session }: Props) {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [showContact, setShowContact] = useState(true);
   const [accounts, setAccounts] = useState<WhatsAppAccount[]>([]);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
 
   useEffect(() => {
     fetchWhatsAppAccounts()
@@ -60,6 +62,7 @@ export function WhatsAppInbox({ session }: Props) {
     isSending,
     error: msgError,
     send,
+    sendAttachment,
     loadMore
   } = useMessages(activeConversationId);
 
@@ -119,6 +122,13 @@ export function WhatsAppInbox({ session }: Props) {
               <Plus className="h-3.5 w-3.5" />
             </button>
             <button
+              onClick={() => setBroadcastOpen(true)}
+              title={tt("wa.bc_title", "Send to many")}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
+            >
+              <Users className="h-3.5 w-3.5" />
+            </button>
+            <button
               onClick={() => refreshConversations()}
               title={tt("common.refresh", "Refresh")}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
@@ -158,6 +168,7 @@ export function WhatsAppInbox({ session }: Props) {
             isSending={isSending}
             error={msgError}
             onSend={send}
+            onSendFile={sendAttachment}
             onLoadMore={loadMore}
             onToggleContact={() => setShowContact((v) => !v)}
             showContact={showContact}
@@ -184,6 +195,8 @@ export function WhatsAppInbox({ session }: Props) {
           <ContactPanel detail={detail} />
         </div>
       )}
+
+      <BroadcastDialog open={broadcastOpen} onClose={() => setBroadcastOpen(false)} onSent={() => refreshConversations()} />
     </div>
   );
 }
