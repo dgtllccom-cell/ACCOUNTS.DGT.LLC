@@ -2,7 +2,7 @@ import { convertedSalesAmount, getBookingCurrencies } from "@/lib/sales/booking-
 import { NextRequest } from "next/server";
 import { issueForSalesOrder } from "@/lib/services/stock-journal-service";
 import { assertReservationsReady, usesManagedLots } from "@/lib/sales/managed-lot-sales";
-import { finalizeSaleStock } from "@/lib/services/goods-transfer-service";
+import { deductPlainLotSale, finalizeSaleStock } from "@/lib/services/goods-transfer-service";
 import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
@@ -583,7 +583,20 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         };
       }
 
-      if (isStockSale && !alreadyDeducted && (!managedDeduction || (localPosting && legacyStockLines.length > 0))) {
+      // Local Sale lines picked straight from a managed lot (saleSource "lot", no reservation): the stock leaves here, in this
+      // transaction, or the posting is refused. Before this, such a bill posted to the ledger and its stock never moved.
+      const plainLotLines: any[] = !localPosting || managedDeduction || alreadyDeducted || (journalIssued && journalIssued.length > 0) ? []
+        : (Array.isArray(formData?.goodsEntries) ? formData.goodsEntries : []).filter((g: any) => g && !g.managedLotId
+          && String(g.saleSource || g.stockSource || "").toLowerCase() === "lot" && String(g.selectedLotId || g.stockLotNo || g.lotNo || "").trim());
+      if (plainLotLines.length > 0) {
+        const deducted = await deductPlainLotSale(tx, {
+          salesOrderId: params.id, salesOrderNo: orderRow.sales_order_no ?? null, userId: session.userId,
+          lines: plainLotLines.map((g: any) => ({ lotId: g.selectedLotId || null, lotRef: g.stockLotNo || g.lotNo || null, qty: Number(g.qtyNo ?? g.quantity ?? 0) })),
+        });
+        stockDeductionAudit = { deducted: true, plainLots: true, deductedAt: now, deductedBy: session.userId, lines: deducted };
+      }
+
+      if (isStockSale && !alreadyDeducted && !stockDeductionAudit?.deducted && (!managedDeduction || (localPosting && legacyStockLines.length > 0))) {
         // Legacy stock: one deduction per saved goods line (its own lot, quantity and source). A booking that carries no goods-line
         // stock falls back to the form-level pick, as before.
         const stockLines = legacyStockLines.length > 0
@@ -744,7 +757,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
           transferVerification,
           ...(registerPosting ? { transferTrace: { ...updatedFormData.transferTrace, paymentId,
             roznamchaEntryId: journalRecord.id, voucherNo: journalRecord.voucher_no, debitLedgerId, creditLedgerId } } : {}),
-          stockDeducted: (isStockSale || managedDeduction) ? true : (alreadyDeducted ? true : false),
+          stockDeducted: (isStockSale || managedDeduction || stockDeductionAudit?.plainLots) ? true : (alreadyDeducted ? true : false),
           isEndorseSale: isEndorse,
           stockDeductionAudit: stockDeductionAudit || formData.stockDeductionAudit || null,
           endorseFulfillment: isEndorse ? {
