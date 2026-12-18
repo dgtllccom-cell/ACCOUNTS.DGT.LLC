@@ -102,16 +102,14 @@ describe("Step 4 & Step 5 Redesigned Purchase Views", () => {
       />
     );
 
-    expect(screen.getByText("Step 4 – Reports (Write & Save)")).toBeTruthy();
-    expect(screen.getByText("Booking & Bill Details")).toBeTruthy();
-    expect(screen.getByText("Branch Details")).toBeTruthy();
-    expect(screen.getByText("Purchase Account (DR)")).toBeTruthy();
-    expect(screen.getByText("Sales Account (CR)")).toBeTruthy();
-    expect(screen.getByText("Goods Details")).toBeTruthy();
+    expect(screen.getByTestId("step-card-bill")).toBeTruthy();
+    expect(screen.getByTestId("step-card-dr")).toBeTruthy();
+    expect(screen.getByTestId("step-card-cr")).toBeTruthy();
+    expect(screen.getByTestId("step4-report-status")).toBeTruthy();
     expect(screen.getByText("Black Matpe")).toBeTruthy();
     expect(screen.getByText("Final Contract & Purchase Report (Full Report)")).toBeTruthy();
 
-    fireEvent.click(screen.getByText("Next (Step 5)"));
+    fireEvent.click(screen.getByTestId("step4-top-next"));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
@@ -149,15 +147,15 @@ describe("Step 4 & Step 5 Redesigned Purchase Views", () => {
     expect(screen.getByRole("heading", { name: "Final Contract Report" })).toBeTruthy();
     expect(screen.getByText("Purchase contract confirmed.")).toBeTruthy();
     expect(screen.queryByText("Verified", { exact: true })).toBeNull();
+    const status = within(screen.getByTestId("step5-status"));
+    expect(status.getByText("Super Admin (Global Group)")).toBeTruthy();
     const transferSummary = within(screen.getByTestId("step5-transfer-summary"));
-    expect(transferSummary.getByText("Transferred & Posted")).toBeTruthy();
-    expect(transferSummary.getByText("Super Admin (Global Group)")).toBeTruthy();
     expect(transferSummary.getByText("ROZ-00000008")).toBeTruthy();
+    expect(transferSummary.getByText("ROZ-00000009")).toBeTruthy();
     const history = within(screen.getByTestId("step5-history"));
-    expect(history.getByText(/Edited/)).toBeTruthy();
-    expect(history.getByText(/Transferred & Posted/)).toBeTruthy();
+    expect(history.getByTestId("step5-edit-count").textContent).toMatch(/1/);
 
-    const transferBtn = screen.getAllByText("Transferred & Posted")[0].closest("button") as HTMLButtonElement;
+    const transferBtn = screen.getByTestId("step5-top-transfer") as HTMLButtonElement;
     expect(transferBtn.disabled).toBe(true);
   });
 

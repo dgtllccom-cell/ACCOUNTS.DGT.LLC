@@ -1,4 +1,5 @@
 "use client";
+import { BkFormPart, BkStepFooter } from "@/components/booking/booking-ui";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
@@ -50,6 +51,9 @@ const CURRENCY_OPTIONS = ["USD", "AED", "EUR", "GBP", "PKR", "AFN", "IRR", "INR"
 const PAYMENT_TYPES = PAYMENT_CONDITIONS.map((c) => c.value);
 // Send / Receive term codes (stored), labels come from the central dictionary.
 const SEND_RECEIVE_TERMS = ["send_at_origin", "receive_at_destination"];
+// How the payment is received — a label only, shown to the other side; it posts nothing.
+const PAYMENT_METHODS = ["cash", "bank", "transfer_account"];
+const paymentMethodLabel = (tr, m) => tr(`pm_${m}`, m === "cash" ? "Cash" : m === "bank" ? "Bank" : "Transfer Account");
 const CONTAINER_TYPES = ["20 FT", "40 FT", "20 FT Reefer", "40 FT Reefer", "Reefer Container", "Non Reefer", "Open Top", "Flat Rack", "LCL / Bulk"];
 
 const QTY_TYPE_OPTIONS = ["BAGS", "CARTONS", "Loose", "KGS", "Ton", "PCS", "Dozen", "Box", "Pallet"];
@@ -202,6 +206,7 @@ const DEFAULT_FORM = {
   trainName: "",
   cargoPlaneName: "",
   paymentCountry: "",
+  paymentMethod: "",
   sendReceiveTerm: "",
   endorseDate: "",
   vesselName: "",
@@ -375,21 +380,17 @@ function LightStatusBadge({ status }) {
   );
 }
 
-const PART_TONES = {
-  orange: "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-200",
-  blue: "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200",
-  amber: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200",
-  green: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200",
-};
 /** One named part of the Step 1 form: accounts, contract and payment, shipping, currency. */
-function FormPart({ icon: Icon, tone, title, testId, children }) {
-  return (
-    <section data-testid={testId} className="rounded-xl border border-slate-200 dark:border-slate-800">
-      <h4 className={`flex items-center gap-2 rounded-t-xl border-b px-3 py-2 text-[13px] font-bold ${PART_TONES[tone]}`}><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{title}</h4>
-      <div className="grid grid-cols-2 items-start gap-2.5 p-3">{children}</div>
-    </section>
-  );
+/** the number in front of a part's title */
+function BkNum({ n }) {
+  return <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-blue-700 text-[11px] text-blue-700 dark:border-blue-300 dark:text-blue-300">{n}</span>;
 }
+function FormPart({ icon, title, testId, children }) {
+  return <BkFormPart icon={icon} title={title} testId={testId} grid>{children}</BkFormPart>;
+}
+
+/** One size for the five buttons of the booking top bar (owner design, 18 Dec). */
+const BK_TOP_BTN = "flex h-9 min-w-[96px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-[#0b1f44] shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
 export function PurchaseOrderWizard({
   session,
@@ -4205,7 +4206,7 @@ export function PurchaseOrderWizard({
           type="button"
           data-testid="pbk-header-register"
           onClick={() => (unifiedTop ? onBackToRegister() : setIsFormOpen(false))}
-          className="flex items-center gap-1 h-8 px-3 bg-slate-700 hover:bg-slate-800 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"
+          className={unifiedTop ? BK_TOP_BTN : "flex items-center gap-1 h-8 px-3 bg-slate-700 hover:bg-slate-800 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"}
         >
           {t(lang, "purchase.back_to_register", "← Register")}
         </Button>
@@ -4213,7 +4214,7 @@ export function PurchaseOrderWizard({
         <Button
           type="button"
           onClick={() => setEntryMethodModalOpen(true)}
-          className="flex items-center gap-1 h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"
+          className={unifiedTop ? BK_TOP_BTN : "flex items-center gap-1 h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"}
         >
           {t(lang, "purchase.new_short", "+ New")}
         </Button>
@@ -4224,14 +4225,14 @@ export function PurchaseOrderWizard({
             setIsTransferred(Boolean(isTransferred || loadedBillSerials?.posted));
             setActiveTab("report");
           }}
-          className="flex items-center gap-1 h-8 px-3 bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"
+          className={unifiedTop ? BK_TOP_BTN : "flex items-center gap-1 h-8 px-3 bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"}
         >
           <FileText className="h-3.5 w-3.5" /> {t(lang, "purchase.report_short", "Report")}
         </Button>
         <Button
           type="button"
           onClick={() => setHandoverModalOpen(true)}
-          className="flex items-center gap-1 h-8 px-2.5 bg-violet-700 hover:bg-violet-800 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"
+          className={unifiedTop ? BK_TOP_BTN : "flex items-center gap-1 h-8 px-2.5 bg-violet-700 hover:bg-violet-800 text-white transition-all shadow-md font-bold text-[11px] rounded-lg"}
           title={t(lang, "tc.handover_task", "Handover / Delegate Task to User")}
         >
           <Send className="h-3.5 w-3.5" /> {t(lang, "tc.handover_btn", "Handover")}
@@ -4239,7 +4240,7 @@ export function PurchaseOrderWizard({
         <Button
           type="button"
           onClick={() => setViewDropdownOpen(!viewDropdownOpen)}
-          className={unifiedTop ? "flex items-center gap-1 h-8 px-2.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-xs font-bold text-[11px] rounded-lg dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700" : "flex items-center gap-1 h-8 px-2.5 bg-primary text-primary-foreground hover:bg-primary/95 transition-all shadow-md font-bold text-[11px] rounded-lg"}
+          className={unifiedTop ? BK_TOP_BTN : "flex items-center gap-1 h-8 px-2.5 bg-primary text-primary-foreground hover:bg-primary/95 transition-all shadow-md font-bold text-[11px] rounded-lg"}
         >
           {unifiedTop ? <>{t(lang, "purchase.actions_short", "Actions")} <ChevronDown className="h-3.5 w-3.5 text-slate-500" /></> : <><MoreVertical className="h-3.5 w-3.5" /> {t(lang, "purchase.actions_short", "Actions")}</>}
         </Button>
@@ -5079,7 +5080,7 @@ export function PurchaseOrderWizard({
           {/* Title + 5-step navigation (Booking → Goods → Shipping & Payment → Reports → Verify) —
               portaled into the unified top bar when the page provides #pbk-top-steps-slot. */}
           {(() => { const stepsBlock = (
-          <div className={stepsPortal ? "flex flex-wrap items-center gap-x-4 gap-y-2" : "mt-2 flex flex-col gap-2"}>
+          <div className={stepsPortal ? "flex w-full flex-wrap items-center gap-x-4 gap-y-2 [&>nav]:flex-1" : "mt-2 flex flex-col gap-2"}>
             {!unifiedTop && activeTab !== "reports_tab" && activeTab !== "report" && (
               <h1 data-testid="pbk-title" className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
                 {savedOrderNo || form.purchaseOrderNo
@@ -5112,32 +5113,7 @@ export function PurchaseOrderWizard({
           </div>
           ); return stepsPortal ? createPortal(stepsBlock, stepsPortal) : stepsBlock; })()}
 
-          {/* Save / Next for the current step — right end of the steps row in the unified top bar. */}
-          {unifiedTop && stepActionsPortal && activeTab !== "reports_tab" && activeTab !== "report" && createPortal(
-            <div className="flex items-center gap-1.5">
-              {["booking", "goods", "shipping"].includes(activeTab) && (
-                <Button
-                  type="button"
-                  data-testid="pbk-header-save"
-                  disabled={stepSaving}
-                  onClick={() => handleStepSave(activeTab)}
-                  className="flex items-center gap-1.5 h-8 px-3 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-xs font-semibold text-xs rounded-lg dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700"
-                >
-                  <Save className="h-3.5 w-3.5 text-slate-500" /> {stepSaving ? t(lang, "pbk.saving", "Saving…") : t(lang, "pbk.save", "Save")}
-                </Button>
-              )}
-              <Button
-                type="button"
-                data-testid="pbk-header-next"
-                disabled={stepSaving}
-                onClick={handleStepNext}
-                className="flex items-center gap-1 h-8 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm font-semibold text-xs rounded-lg"
-              >
-                {t(lang, "pbk.next", "Next")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-              </Button>
-            </div>,
-            stepActionsPortal
-          )}
+          {/* Save / Next for the current step now stand at the foot of each entry form (owner design, 18 Dec). */}
 
           {activeTab !== "report" && (
             activeTab === "reports_tab" ? (
@@ -5479,7 +5455,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {/* Payment Country */}
-                            <div className="col-span-2">
+                            <div>
                               <label className={pbkLabelCls}>{pbkT("payment_country", "Payment Country")} *</label>
                               <SearchableSelect
                                 value={form.paymentCountry || ""}
@@ -5487,6 +5463,22 @@ export function PurchaseOrderWizard({
                                 options={distinctOptions(masterCountryOptions.map((c) => c.name), [form.paymentCountry]).map((name) => ({ label: name, value: name }))}
                                 placeholder={pbkT("select_country", "Select Country")}
                               />
+                            </div>
+
+                            {/* Payment Method — a name only (Cash / Bank / Transfer Account), so the other side knows how the money comes. No posting logic. */}
+                            <div>
+                              <label className={pbkLabelCls}>{pbkT("payment_method", "Payment Method")}</label>
+                              <select
+                                data-testid="pbk-payment-method"
+                                value={form.paymentMethod || ""}
+                                onChange={(e) => setValue("paymentMethod", e.target.value)}
+                                className={pbkFieldCls}
+                              >
+                                <option value="">{t(lang, "common.select", "Select…")}</option>
+                                {PAYMENT_METHODS.map((m) => (
+                                  <option key={m} value={m}>{paymentMethodLabel(pbkT, m)}</option>
+                                ))}
+                              </select>
                             </div>
 
                             </FormPart>
@@ -5669,18 +5661,17 @@ export function PurchaseOrderWizard({
 
                             </FormPart>
 
-                            <div className={`grid grid-cols-2 gap-2 pt-1 ${unifiedTop ? "lg:hidden" : ""}`}>
-                              <button type="button" data-testid="pbk-step1-save" disabled={stepSaving} onClick={() => handleStepSave("booking")}
-                                className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
-                                <Save className="h-4 w-4" /> {stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
-                              </button>
-                              <button type="button" data-testid="pbk-step1-next" disabled={stepSaving} onClick={() => handleStepSave("booking", "goods")}
-                                className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
-                                {pbkT("next", "Next")} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-                              </button>
-                            </div>
                           </div>
                         </fieldset>
+                      )}
+
+                      {activeTab === "booking" && (
+                        <BkStepFooter lang={lang} saving={stepSaving}
+                          
+                          onSave={isTransferred && !canEditPosted ? undefined : () => handleStepSave("booking")}
+                          onNext={handleStepNext}
+                          saveLabel={stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
+                          saveTestId="pbk-step1-save" nextTestId="pbk-step1-next" />
                       )}
 
                       {activeTab === "goods" && (
@@ -5700,6 +5691,7 @@ export function PurchaseOrderWizard({
                           </div>
 
                           <div className="space-y-3">
+                            <BkFormPart n={1} title={pbkT("part_goods", "Goods")} testId="pbk-part-goods">
                             {/* Origin Country */}
                             <div>
                               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("origin_country", "Origin Country")} *</label>
@@ -5798,6 +5790,9 @@ export function PurchaseOrderWizard({
                               </div>
                             </div>
 
+                            </BkFormPart>
+
+                            <BkFormPart n={2} title={pbkT("part_brand_quality", "Brand & Quality")} testId="pbk-part-brand">
                             {/* Brand & Size */}
                             <div className="grid grid-cols-2 gap-2.5">
                               <div>
@@ -5941,6 +5936,9 @@ export function PurchaseOrderWizard({
                               </div>
                             </div>
 
+                            </BkFormPart>
+
+                            <BkFormPart n={3} title={pbkT("part_qty_weight", "Quantity & Weight")} testId="pbk-part-qty">
                             {/* Qty Name & Quantity No */}
                             <div className="grid grid-cols-2 gap-2.5">
                               <div>
@@ -6023,6 +6021,9 @@ export function PurchaseOrderWizard({
                               </div>
                             </div>
 
+                            </BkFormPart>
+
+                            <BkFormPart n={4} title={pbkT("part_price", "Price")} testId="pbk-part-price">
                             {/* Divide Type & Divide Weight / Value */}
                             <div className="grid grid-cols-2 gap-2.5">
                               <div>
@@ -6096,6 +6097,8 @@ export function PurchaseOrderWizard({
                               />
                             </div>
 
+                            </BkFormPart>
+
                             {/* Automatic calculation for the item in the form (read-only) */}
                             <div data-testid="pbk-line-preview" className="grid grid-cols-4 gap-1 rounded-xl border border-emerald-200 bg-emerald-50/50 p-2 text-center text-[11px] dark:border-emerald-900/50 dark:bg-emerald-950/20">
                               {[
@@ -6111,7 +6114,7 @@ export function PurchaseOrderWizard({
                               ))}
                             </div>
 
-                            <div className="pt-1 grid grid-cols-3 gap-2">
+                            <div className="pt-1 grid grid-cols-2 gap-2">
                               {editingGoodsIndex !== null ? (
                                 <button type="button" data-testid="pbk-cancel-edit" onClick={handleCancelEditGoodsEntry}
                                   className="h-10 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
@@ -6127,13 +6130,18 @@ export function PurchaseOrderWizard({
                                 className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm disabled:opacity-60">
                                 <Save className="h-3.5 w-3.5" /> {editingGoodsIndex !== null ? pbkT("update_item", "Update Item") : pbkT("save_item", "Save Item")}
                               </button>
-                              <button type="button" data-testid="pbk-step2-next" disabled={stepSaving} onClick={() => handleStepSave("goods", "shipping")}
-                                className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm disabled:opacity-60">
-                                {pbkT("next", "Next")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-                              </button>
                             </div>
                           </div>
                         </fieldset>
+                      )}
+
+                      {activeTab === "goods" && (
+                        <BkStepFooter lang={lang} saving={stepSaving}
+                          onBack={() => setActiveTab("booking")}
+                          onSave={isTransferred && !canEditPosted ? undefined : () => handleStepSave("goods")}
+                          onNext={handleStepNext}
+                          saveLabel={stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
+                          saveTestId="pbk-step2-save" nextTestId="pbk-step2-next" />
                       )}
 
                       {/* STEP 3: SHIPPING, LOCATION & PAYMENT TERMS */}
@@ -6218,14 +6226,14 @@ export function PurchaseOrderWizard({
                             })()}
 
                             {/* B. LOADING DETAILS — ports / borders follow the country and the Step 1 ship type */}
-                            <section data-testid="pbk-loading-details" className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-2 dark:border-amber-900/50 dark:bg-amber-950/10">
-                              <h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
-                                <Ship className="h-4 w-4" /> {pbkT("loading_details", "Loading Details")}
+                            <section data-testid="pbk-loading-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 grid grid-cols-2 items-start gap-2.5">
+                              <h4 className="col-span-2 relative flex items-center gap-2 text-[13px] font-bold text-[#0b1f44] dark:text-slate-100">
+                                <BkNum n={1} /> {pbkT("loading_details", "Loading Details")}
                               </h4>
                               <BookingRouteFields
                                 side="loading"
                                 testId="purchase-booking-loading-route"
-                                className="space-y-2"
+                                className="contents" modeSpan={false}
                                 shippingMode={legMode(form, "loading")}
                                 onModeChange={(mode) => setForm((prev) => ({ ...prev, loadingMode: mode }))}
                                 countryLabel={`${pbkT("loading_country", "Loading Country")} *`}
@@ -6257,17 +6265,17 @@ export function PurchaseOrderWizard({
 
                             {/* B2. TRANSIT (optional) — a road shipment often crosses another country before it arrives:
                                 Yes → that country, its border / port and the date; No → nothing. */}
-                            <section data-testid="pbk-transit-details" className="rounded-xl border border-violet-200 bg-violet-50/40 p-3 space-y-2 dark:border-violet-900/50 dark:bg-violet-950/10">
-                              <div className="flex items-center justify-between gap-2">
-                                <h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-violet-800 dark:text-violet-200">
-                                  <Truck className="h-4 w-4" /> {pbkT("transit_details", "Transit (via another country)")}
+                            <section data-testid="pbk-transit-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 grid grid-cols-2 items-start gap-2.5">
+                              <div className="col-span-2 flex items-center justify-between gap-2">
+                                <h4 className="relative flex items-center gap-2 text-[13px] font-bold text-[#0b1f44] dark:text-slate-100">
+                                  <BkNum n={2} /> {pbkT("transit_details", "Transit (via another country)")}
                                 </h4>
                                 <div role="radiogroup" aria-label={pbkT("transit_details", "Transit (via another country)")} className="flex gap-1">
                                   {[["yes", pbkT("yes", "Yes")], ["no", pbkT("no", "No")]].map(([v, label]) => (
                                     <button key={v} type="button" role="radio" data-testid={`pbk-transit-${v}`}
                                       aria-checked={(form.hasTransit === "yes" ? "yes" : "no") === v}
                                       onClick={() => setForm((prev) => (v === "yes" ? { ...prev, hasTransit: "yes" } : { ...prev, hasTransit: "no", transitCountryId: "", transitCountry: "", transitLocationId: "", transitPort: "", transitDate: "" }))}
-                                      className={`h-7 rounded-lg border px-3 text-[11px] font-bold ${(form.hasTransit === "yes" ? "yes" : "no") === v ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+                                      className={`h-7 rounded-lg border px-3 text-[11px] font-bold ${(form.hasTransit === "yes" ? "yes" : "no") === v ? "border-blue-700 bg-blue-700 text-white" : "border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
                                       {label}
                                     </button>
                                   ))}
@@ -6278,7 +6286,7 @@ export function PurchaseOrderWizard({
                                   <BookingRouteFields
                                     side="loading"
                                     testId="purchase-booking-transit-route"
-                                    className="space-y-2"
+                                    className="contents" modeSpan={false}
                                     shippingMode={legMode(form, "transit")}
                                 onModeChange={(mode) => setForm((prev) => ({ ...prev, transitMode: mode }))}
                                     countryLabel={`${pbkT("transit_country", "Transit Country")} *`}
@@ -6306,14 +6314,14 @@ export function PurchaseOrderWizard({
                             </section>
 
                             {/* C. RECEIVING DETAILS */}
-                            <section data-testid="pbk-receiving-details" className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-2 dark:border-emerald-900/50 dark:bg-emerald-950/10">
-                              <h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-200">
-                                <MapPin className="h-4 w-4" /> {pbkT("receiving_details", "Receiving Details")}
+                            <section data-testid="pbk-receiving-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 grid grid-cols-2 items-start gap-2.5">
+                              <h4 className="col-span-2 relative flex items-center gap-2 text-[13px] font-bold text-[#0b1f44] dark:text-slate-100">
+                                <BkNum n={3} /> {pbkT("receiving_details", "Receiving Details")}
                               </h4>
                               <BookingRouteFields
                                 side="receiving"
                                 testId="purchase-booking-receiving-route"
-                                className="space-y-2"
+                                className="contents" modeSpan={false}
                                 shippingMode={legMode(form, "receiving")}
                                 onModeChange={(mode) => setForm((prev) => ({ ...prev, receivingMode: mode }))}
                                 countryLabel={`${pbkT("receiving_country", "Receiving Country")} *`}
@@ -6346,8 +6354,8 @@ export function PurchaseOrderWizard({
                                 <input id="pbk-receivedDate" type="date" data-testid="pbk-receiving-date" value={form.receivedDate || ""} onChange={(e) => setValue("receivedDate", e.target.value)} className={pbkFieldCls} />
                               </div>
                               {/* Country-to-Country purchase: optional receiving branch (kept from the previous Step 3). */}
-                              <details className="group rounded-lg border border-emerald-200 bg-white/70 dark:border-emerald-900/50 dark:bg-slate-900/50" open={Boolean(form.destCountryId)}>
-                                <summary className="cursor-pointer list-none px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 [&::-webkit-details-marker]:hidden">
+                              <details className="group col-span-2 rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" open={Boolean(form.destCountryId)}>
+                                <summary className="cursor-pointer list-none px-2.5 py-1.5 text-[11px] font-bold text-[#0b1f44] dark:text-slate-100 [&::-webkit-details-marker]:hidden">
                                   {pbkT("receiving_branch_optional", "Receiving Branch (optional)")}
                                 </summary>
                                 <div className="grid grid-cols-1 gap-2 px-2.5 pb-2.5 sm:grid-cols-3">
@@ -6376,18 +6384,17 @@ export function PurchaseOrderWizard({
                               </details>
                             </section>
 
-                            <div className={`grid grid-cols-2 gap-2 pt-1 ${unifiedTop ? "lg:hidden" : ""}`}>
-                              <button type="button" data-testid="pbk-step3-save" disabled={stepSaving} onClick={() => handleStepSave("shipping")}
-                                className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
-                                <Save className="h-4 w-4" /> {stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
-                              </button>
-                              <button type="button" data-testid="pbk-step3-next" disabled={stepSaving} onClick={() => handleStepSave("shipping", "reports_tab")}
-                                className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60">
-                                {pbkT("next", "Next")} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-                              </button>
-                            </div>
                           </div>
                         </fieldset>
+                      )}
+
+                      {activeTab === "shipping" && (
+                        <BkStepFooter lang={lang} saving={stepSaving}
+                          onBack={() => setActiveTab("goods")}
+                          onSave={isTransferred && !canEditPosted ? undefined : () => handleStepSave("shipping")}
+                          onNext={handleStepNext}
+                          saveLabel={stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
+                          saveTestId="pbk-step3-save" nextTestId="pbk-step3-next" />
                       )}
                     </div>
 
@@ -6416,6 +6423,8 @@ export function PurchaseOrderWizard({
                               shipType: routeOf(form).name,
                               purchaseCurrency: form.currencyType || form.purchaseCurrency,
                               userName: form.userName || activeSession?.user?.fullName || activeSession?.fullName || session?.fullName || "",
+                              contractNo: form.purchaseContractNo || "",
+                              billNo: savedOrderId ? form.billNo || "" : "",
                             }}
                             purchaseAccount={{
                               code: form.purchaseAccountNo,
@@ -6424,6 +6433,9 @@ export function PurchaseOrderWizard({
                               address: addressOf(pComp, pAccRec),
                               currency: form.purchaseAccountCurrency || pAccRec?.ledgerCurrency || "",
                               onView: viewAccount(pAccRec),
+                              companyId: form.purchaseCompanyId || "",
+                              // the pencil keeps another of this account's own companies on the bill (saved with the next Save)
+                              onPickCompany: (c) => setForm((prev) => ({ ...prev, purchaseCompanyId: c.id, purchaseCompanyName: c.name })),
                             }}
                             salesAccount={{
                               code: form.salesAccountNo,
@@ -6432,6 +6444,8 @@ export function PurchaseOrderWizard({
                               address: addressOf(sComp, sAccRec),
                               currency: form.salesAccountCurrency || sAccRec?.ledgerCurrency || "",
                               onView: viewAccount(sAccRec),
+                              companyId: form.salesCompanyId || "",
+                              onPickCompany: (c) => setForm((prev) => ({ ...prev, salesCompanyId: c.id, salesCompanyName: c.name })),
                             }}
                             form={form}
                             lines={pricedGoods}
