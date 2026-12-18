@@ -25,10 +25,21 @@ import { loadSalesDeleteImpact, salesDeleteBlockers } from "@/lib/sales/booking-
 import { readSalesTransferProof, readSalesTransferReceipts } from "@/lib/sales/sales-transfer-proof";
 import { readSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer";
 import { readSalesTransferContext } from "@/lib/sales/sales-transfer-context";
+import { canEditPostedSalesBooking, isPostedEditCandidate, mergePostedFormData, paymentStateAfterEdit, postedEditBlockers } from "@/lib/sales/posted-booking-edit";
+import { postSalesBookingAdjustment } from "@/lib/services/sales-booking-adjustment";
 
 const paramsSchema = z.object({
   id: uuidSchema
 });
+
+const POSTED_EDIT_FALLBACK: Record<string, string> = {
+  ACCOUNT: "The customer or sales account of a posted bill cannot be changed here. Cancel it with a reversal and enter a new bill.",
+  SCOPE: "The country or branch of a posted bill cannot be changed here.",
+  CURRENCY: "The currency of a posted bill cannot be changed here.",
+  NUMBER: "The original bill number cannot be changed.",
+  STOCK: "The goods, quantity or stock source of a posted bill cannot be changed here, because its stock has already moved. Cancel it with a reversal and enter a new bill.",
+  PAID_ABOVE_TOTAL: "The new total is below what has already been received. Use the settlement correction first.",
+};
 
 const salesOrderUpdateSchema = z.object({
   countryId: uuidSchema.optional(),
@@ -179,15 +190,26 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       return NextResponse.json({ ok: false, error: { message: t(session.preferredLanguage, "so.not_found", "Sales order not found") } }, { status: 404 });
     }
 
+    // A posted bill may be edited by an authorised editor: the amount difference is posted as an adjustment (below).
+    const postedEdit = changesSalesBookingContent(body as Record<string, unknown>) && isPostedEditCandidate(before)
+      && canEditPostedSalesBooking({ isSuperAdmin: session.isSuperAdmin, roles: (session as any).roles });
+    if (postedEdit) {
+      const blockers = postedEditBlockers(before, body as Record<string, unknown>);
+      if (blockers.length) {
+        throw new ApiClientError(t(session.preferredLanguage, `so.posted_edit_${blockers[0].toLowerCase()}` as any, POSTED_EDIT_FALLBACK[blockers[0]]),
+          { status: 409, code: "SALES_POSTED_EDIT_BLOCKED", details: { blockers } });
+      }
+    }
+
     // Sales Order becomes read-only after transfer
     const currentStatus = String((before as any).sales_status || "").toLowerCase();
-    if (currentStatus === "transferred" || currentStatus === "finalized" || currentStatus === "completed") {
+    if (!postedEdit && (currentStatus === "transferred" || currentStatus === "finalized" || currentStatus === "completed")) {
       return NextResponse.json({ ok: false, error: { message: t(session.preferredLanguage, "so.already_transferred_readonly", "This Sales Order has already been transferred and is read-only.") } }, { status: 400 });
     }
 
     // A posted, paid or in-transfer booking keeps its goods, amounts, accounts, number and branch (PR #237/#238): only
     // status moves are allowed, so the ledger and the booking can never disagree.
-    if (changesSalesBookingContent(body as Record<string, unknown>) && isSalesBookingEditLocked(before)) {
+    if (!postedEdit && changesSalesBookingContent(body as Record<string, unknown>) && isSalesBookingEditLocked(before)) {
       throw new ApiClientError(t(session.preferredLanguage, "so.already_transferred_readonly", "This Sales Order is read-only."),
         { status: 409, code: "SALES_BOOKING_EDIT_LOCKED" });
     }
@@ -257,13 +279,16 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const configuredCurrencies = (body.formData as any)?.form?.bookingCurrencyConfigured === true;
     let settlementCurrency: string | undefined;
     if (configuredCurrencies) {
-      if (["posted", "transferred"].includes(String(before.ledger_posting_status ?? "").toLowerCase())
-        || Number(before.paid_amount) > 0 || before.form_data?.workflow?.transferClaimAt) {
+      if (!postedEdit && (["posted", "transferred"].includes(String(before.ledger_posting_status ?? "").toLowerCase())
+        || Number(before.paid_amount) > 0 || before.form_data?.workflow?.transferClaimAt)) {
         throw new ApiClientError(t(session.preferredLanguage, "so.already_transferred_readonly", "This Sales Order is read-only."),
           { status: 409, code: "SALES_BOOKING_EDIT_LOCKED" });
       }
       settlementCurrency = await resolveSalesCountryCurrency(createSupabaseAdminClient(), body.countryId ?? before.country_id, before.currency_name || before.currency_code);
       assertConfiguredSalesSettlement(body.formData, settlementCurrency!);
+      if (postedEdit && String(settlementCurrency).toUpperCase() !== String(before.currency_code ?? "").toUpperCase()) {
+        throw new ApiClientError(t(session.preferredLanguage, "so.posted_edit_currency" as any, POSTED_EDIT_FALLBACK.CURRENCY), { status: 409, code: "SALES_POSTED_EDIT_BLOCKED", details: { blockers: ["CURRENCY"] } });
+      }
     }
 
     if ((body as any).formData) {
@@ -365,7 +390,17 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
     // Keep the stock reservation in step with the committed goods lines BEFORE saving the new form data, so a
     // line that cannot be reserved (not enough available quantity) rejects the save instead of overselling.
-    if (patch.form_data !== undefined && Array.isArray((patch.form_data as any)?.goodsEntries)) {
+    if (postedEdit) {
+      // Status, payment and transfer evidence stay exactly as posted; only the money below is recomputed.
+      for (const key of ["sales_status", "transfer_date", "transfer_user", "transfer_serial_number", "payment_status", "delivery_status", "workflow_state", "paid_amount", "remaining_amount", "customer_account_id", "customer_ledger_id"]) delete patch[key];
+      patch.form_data = mergePostedFormData((before as any).form_data, body.formData as any);
+      const newTotal = body.orderTotal === undefined ? Number(before.order_total) : Number(body.orderTotal);
+      const state = paymentStateAfterEdit(newTotal, Number(before.paid_amount || 0));
+      patch.remaining_amount = state.remaining;
+      patch.payment_status = state.status;
+      patch.is_edited_since_transfer = true;
+    }
+    if (!postedEdit && patch.form_data !== undefined && Array.isArray((patch.form_data as any)?.goodsEntries)) {
       await reserveForOrder({
         salesOrderId: params.id,
         salesOrderNo: (patch.sales_order_no as string | undefined) ?? (before as any).sales_order_no ?? null,
@@ -384,7 +419,28 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     // in the audit log's `after` field). Falls back to the Supabase client
     // when DATABASE_URL/local pg isn't available — no behavior change.
     let updated: any;
-    const viaPgUpdate = await withLocalPg(async (sql) => {
+    if (postedEdit) {
+      // One transaction: lock the bill, post the difference to the ledger, save the bill. Either both happen or neither.
+      const newTotal = body.orderTotal === undefined ? Number(before.order_total) : Number(body.orderTotal);
+      const done = await withLocalPg((sql) => sql.begin(async (tx: any) => {
+        await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: session.userId, role: "authenticated" })}, true)`;
+        const [locked] = await tx`select * from public.sales_orders where id = ${params.id}::uuid and deleted_at is null for update`;
+        if (!locked || String(locked.updated_at) !== String(before.updated_at) || !isPostedEditCandidate(locked)) {
+          throw new ApiClientError(t(session.preferredLanguage, "so.posted_edit_changed" as any, "This bill changed after it was opened. Reload it before saving."), { status: 409, code: "SALES_BOOKING_CHANGED" });
+        }
+        const adjustment = await postSalesBookingAdjustment(tx, locked, newTotal, `edited by ${session.fullName || session.email || session.userId}`);
+        const trail = Array.isArray(locked.form_data?.postedEdits) ? locked.form_data.postedEdits : [];
+        (patch.form_data as any).postedEdits = [...trail, {
+          at: new Date().toISOString(), by: session.userId, fromTotal: Number(locked.order_total), toTotal: newTotal,
+          adjustmentId: adjustment?.adjustmentId ?? null, delta: adjustment?.delta ?? 0,
+        }];
+        const rows = await tx`UPDATE public.sales_orders SET ${tx(patch as any)} WHERE id = ${params.id}::uuid RETURNING *`;
+        return { row: rows[0], adjustment };
+      }));
+      if (!done?.row) throw new Error("The posted bill was not saved.");
+      updated = done.row;
+    }
+    const viaPgUpdate = postedEdit ? updated : await withLocalPg(async (sql) => {
       const rows = repairsMissingLocalScope
         ? await sql`UPDATE public.sales_orders SET ${sql(patch as any)} WHERE id = ${params.id}
             AND country_id IS NULL AND country_branch_id IS NULL AND city_branch_id IS NULL
@@ -404,6 +460,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     }
     if (viaPgUpdate) {
       updated = viaPgUpdate;
+    } else if (postedEdit) {
+      throw new Error("The posted bill was not saved.");
     } else {
       const { data, error } = await supabase
         .from("sales_orders")

@@ -21,6 +21,7 @@ type Props = {
   isSending: boolean;
   error: string | null;
   onSend: (payload: SendMessagePayload) => Promise<void>;
+  onSendFile: (file: File, caption: string) => Promise<void>;
   onLoadMore: () => void;
   onToggleContact: () => void;
   showContact: boolean;
@@ -52,6 +53,7 @@ export function ChatPanel({
   isSending,
   error,
   onSend,
+  onSendFile,
   onLoadMore,
   onToggleContact,
   onBack,
@@ -174,6 +176,7 @@ export function ChatPanel({
       <div className="border-t border-border/50 bg-card/80 backdrop-blur-sm">
         <SendMessageForm
           onSend={onSend}
+          onSendFile={onSendFile}
           isSending={isSending}
           conversationStatus={conv.status}
           windowExpiresAt={conv.windowExpiresAt}

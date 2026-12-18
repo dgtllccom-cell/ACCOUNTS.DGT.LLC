@@ -4525,6 +4525,66 @@ export type UiKey =
   | "wa.return_inbox"
   | "wa.back_inbox"
   | "wa.setup_title"
+  | "so.posted_edit_account"
+  | "so.posted_edit_scope"
+  | "so.posted_edit_currency"
+  | "so.posted_edit_number"
+  | "so.posted_edit_stock"
+  | "so.posted_edit_paid_above_total"
+  | "so.posted_edit_changed"
+  | "ls.save_changes"
+  | "ls.posted_edit_hint"
+  | "wa.bc_title"
+  | "wa.acc_title"
+  | "wa.acc_search"
+  | "wa.acc_number"
+  | "wa.acc_numbers"
+  | "wa.acc_add"
+  | "wa.acc_save"
+  | "wa.acc_saved"
+  | "wa.acc_owner"
+  | "wa.acc_contracts"
+  | "wa.acc_none"
+  | "wa.acc_chat"
+  | "wa.acc_remove"
+  | "wa.acc_no_results"
+  | "wa.acc_view_only"
+  | "wa.acc_expiry"
+  | "wa.ct_whatsapp"
+  | "wa.ct_mobile"
+  | "wa.ct_landline"
+  | "wa.ct_office"
+  | "wa.ct_email"
+  | "wa.ct_phone"
+  | "mm.title"
+  | "mm.whatsapp"
+  | "mm.email"
+  | "mm.signin_title"
+  | "mm.user"
+  | "mm.password"
+  | "mm.signin"
+  | "mm.signing"
+  | "mm.signout"
+  | "mm.error_fill"
+  | "mm.no_access"
+  | "mm.install_title"
+  | "mm.install_ios"
+  | "mm.install_android"
+  | "mm.copy_link"
+  | "mm.copied"
+  | "wa.bc_all"
+  | "wa.bc_message"
+  | "wa.bc_send"
+  | "wa.bc_sent"
+  | "wa.bc_failed"
+  | "wa.bc_window"
+  | "wa.attach"
+  | "wa.photo"
+  | "wa.document"
+  | "wa.download"
+  | "wa.remove_file"
+  | "wa.file_big"
+  | "wa.file_type"
   | "nav.whatsapp_contacts"
   | "wa.dir_number"
   | "wa.dir_name"
@@ -15383,6 +15443,20 @@ export type UiKey =
   | "pbk.reason_needed"
   | "pbk.posted_edit_yes"
   | "pbk.posted_edit_no"
+  | "pbk.acc_fix_open"
+  | "pbk.acc_fix_title"
+  | "pbk.acc_fix_help"
+  | "pbk.acc_fix_debit"
+  | "pbk.acc_fix_credit"
+  | "pbk.acc_fix_keep"
+  | "pbk.acc_fix_search"
+  | "pbk.acc_fix_reason"
+  | "pbk.acc_fix_save"
+  | "pbk.acc_fix_saving"
+  | "pbk.acc_fix_done"
+  | "pbk.acc_fix_choose"
+  | "pbk.acc_fix_cancel"
+  | "pbk.acc_fix_none"
   | "email_system.mailboxes_failed"
   | "email_system.mailboxes_none"
   | "email_system.mailboxes_no_password"
@@ -36921,6 +36995,66 @@ const en: Dict = {
 
 
   "wa.setup_title": "WhatsApp Account Setup",
+  "so.posted_edit_account": "The customer or sales account of a posted bill cannot be changed here. Cancel it with a reversal and enter a new bill.",
+  "so.posted_edit_scope": "The country or branch of a posted bill cannot be changed here.",
+  "so.posted_edit_currency": "The currency of a posted bill cannot be changed here.",
+  "so.posted_edit_number": "The original bill number cannot be changed.",
+  "so.posted_edit_stock": "The goods, quantity or stock source of a posted bill cannot be changed here, because its stock has already moved. Cancel it with a reversal and enter a new bill.",
+  "so.posted_edit_paid_above_total": "The new total is below what has already been received. Use the settlement correction first.",
+  "so.posted_edit_changed": "This bill changed after it was opened. Reload it before saving.",
+  "ls.save_changes": "Save changes",
+  "ls.posted_edit_hint": "Posted bill: a changed amount is posted to the ledger as an adjustment. Goods, accounts and branch stay fixed.",
+  "wa.bc_title": "Send to many",
+  "wa.acc_title": "Accounts",
+  "wa.acc_search": "Search by name or account number",
+  "wa.acc_number": "Account number",
+  "wa.acc_numbers": "Numbers and emails",
+  "wa.acc_add": "Add number or email",
+  "wa.acc_save": "Save",
+  "wa.acc_saved": "Saved",
+  "wa.acc_owner": "Owner",
+  "wa.acc_contracts": "Contracts",
+  "wa.acc_none": "Nothing saved yet",
+  "wa.acc_chat": "Message",
+  "wa.acc_remove": "Remove",
+  "wa.acc_no_results": "No accounts found",
+  "wa.acc_view_only": "Only an admin can change numbers.",
+  "wa.acc_expiry": "Expires",
+  "wa.ct_whatsapp": "WhatsApp",
+  "wa.ct_mobile": "Mobile",
+  "wa.ct_landline": "Landline",
+  "wa.ct_office": "Office",
+  "wa.ct_email": "Email",
+  "wa.ct_phone": "Phone",
+  "mm.title": "Messages",
+  "mm.whatsapp": "WhatsApp",
+  "mm.email": "Email",
+  "mm.signin_title": "Sign in to Messages",
+  "mm.user": "User ID or email",
+  "mm.password": "Password",
+  "mm.signin": "Sign in",
+  "mm.signing": "Signing in…",
+  "mm.signout": "Sign out",
+  "mm.error_fill": "Enter your user ID and password.",
+  "mm.no_access": "Your account can't open WhatsApp here.",
+  "mm.install_title": "Add to home screen",
+  "mm.install_ios": "iPhone: tap Share, then Add to Home Screen.",
+  "mm.install_android": "Android: tap the browser menu, then Install app.",
+  "mm.copy_link": "Copy mobile app link",
+  "mm.copied": "Link copied",
+  "wa.bc_all": "Select all",
+  "wa.bc_message": "Write the message…",
+  "wa.bc_send": "Send",
+  "wa.bc_sent": "sent",
+  "wa.bc_failed": "Sending failed.",
+  "wa.bc_window": "WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. Others need an approved template.",
+  "wa.attach": "Attach",
+  "wa.photo": "Photo",
+  "wa.document": "Document",
+  "wa.download": "Download",
+  "wa.remove_file": "Remove file",
+  "wa.file_big": "This file is too large. Pictures up to 5 MB, documents up to 16 MB.",
+  "wa.file_type": "This file type is not supported. Use a picture (JPG, PNG), PDF, Word, Excel, PowerPoint, TXT or CSV.",
   "nav.whatsapp_contacts": "WhatsApp Contacts",
   "wa.dir_number": "WhatsApp number",
   "wa.dir_name": "Name",
@@ -45110,6 +45244,20 @@ const en: Dict = {
   "pbk.reason_needed": "Nothing was saved: write the reason for the correction, then save again.",
   "pbk.posted_edit_yes": "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Accounts and currency stay as posted.",
   "pbk.posted_edit_no": "This bill is already posted. Only an admin can correct it.",
+  "pbk.acc_fix_open": "Correct accounts",
+  "pbk.acc_fix_title": "Correct the accounts of this posted bill",
+  "pbk.acc_fix_help": "The posted amount moves to the account you choose with one correcting entry; the original entry stays. Possible only while the bill has no payment, loading, stock movement or sale.",
+  "pbk.acc_fix_debit": "Purchase (DR) account",
+  "pbk.acc_fix_credit": "Payable / Sales (CR) account",
+  "pbk.acc_fix_keep": "Keep current account",
+  "pbk.acc_fix_search": "Search ledger name or code",
+  "pbk.acc_fix_reason": "Reason for the correction",
+  "pbk.acc_fix_save": "Post correction",
+  "pbk.acc_fix_saving": "Posting...",
+  "pbk.acc_fix_done": "Accounts corrected. The correcting entry is posted.",
+  "pbk.acc_fix_choose": "Choose a new Purchase (DR) or Payable (CR) account.",
+  "pbk.acc_fix_cancel": "Cancel",
+  "pbk.acc_fix_none": "No ledger found",
   "email_system.mailboxes_failed": "The mailboxes could not be read. Close this window and try again.",
   "email_system.mailboxes_none": "No mailbox is linked to your branch yet. The Super Admin adds it in Mail Management.",
   "email_system.mailboxes_no_password": "Your mailbox has no saved password yet, so it cannot send. The Super Admin saves it in Mail Management.",
@@ -67896,6 +68044,66 @@ const ur: Dict = {
 
 
   "wa.setup_title": "واٹس ایپ اکاؤنٹ سیٹ اپ",
+  "so.posted_edit_account": "پوسٹ شدہ بل کا کسٹمر یا سیلز اکاؤنٹ یہاں نہیں بدلا جا سکتا۔ اسے الٹی انٹری سے منسوخ کر کے نیا بل بنائیں۔",
+  "so.posted_edit_scope": "پوسٹ شدہ بل کا ملک یا برانچ یہاں نہیں بدلی جا سکتی۔",
+  "so.posted_edit_currency": "پوسٹ شدہ بل کی کرنسی یہاں نہیں بدلی جا سکتی۔",
+  "so.posted_edit_number": "بل کا اصل نمبر نہیں بدلا جا سکتا۔",
+  "so.posted_edit_stock": "پوسٹ شدہ بل کا مال، مقدار یا اسٹاک کا ذریعہ یہاں نہیں بدلا جا سکتا، کیونکہ اس کا اسٹاک پہلے ہی نکل چکا ہے۔ اسے الٹی انٹری سے منسوخ کر کے نیا بل بنائیں۔",
+  "so.posted_edit_paid_above_total": "نئی کل رقم وصول شدہ رقم سے کم ہے۔ پہلے سیٹلمنٹ کی درستی کریں۔",
+  "so.posted_edit_changed": "یہ بل کھولنے کے بعد بدل چکا ہے۔ محفوظ کرنے سے پہلے دوبارہ کھولیں۔",
+  "ls.save_changes": "تبدیلیاں محفوظ کریں",
+  "ls.posted_edit_hint": "پوسٹ شدہ بل: رقم بدلنے پر فرق لیجر میں adjustment کے طور پر پوسٹ ہو گا۔ مال، اکاؤنٹ اور برانچ وہی رہیں گے۔",
+  "wa.bc_title": "کئی لوگوں کو بھیجیں",
+  "wa.acc_title": "اکاؤنٹس",
+  "wa.acc_search": "نام یا اکاؤنٹ نمبر سے تلاش کریں",
+  "wa.acc_number": "اکاؤنٹ نمبر",
+  "wa.acc_numbers": "نمبر اور ای میل",
+  "wa.acc_add": "نمبر یا ای میل شامل کریں",
+  "wa.acc_save": "محفوظ کریں",
+  "wa.acc_saved": "محفوظ ہو گیا",
+  "wa.acc_owner": "اونر",
+  "wa.acc_contracts": "کانٹریکٹس",
+  "wa.acc_none": "ابھی کچھ محفوظ نہیں",
+  "wa.acc_chat": "پیغام بھیجیں",
+  "wa.acc_remove": "ہٹائیں",
+  "wa.acc_no_results": "کوئی اکاؤنٹ نہیں ملا",
+  "wa.acc_view_only": "نمبر صرف ایڈمن بدل سکتا ہے۔",
+  "wa.acc_expiry": "ختم ہوتا ہے",
+  "wa.ct_whatsapp": "واٹس ایپ",
+  "wa.ct_mobile": "موبائل",
+  "wa.ct_landline": "لینڈ لائن",
+  "wa.ct_office": "دفتر",
+  "wa.ct_email": "ای میل",
+  "wa.ct_phone": "فون",
+  "mm.title": "پیغامات",
+  "mm.whatsapp": "واٹس ایپ",
+  "mm.email": "ای میل",
+  "mm.signin_title": "پیغامات میں لاگ اِن کریں",
+  "mm.user": "یوزر آئی ڈی یا ای میل",
+  "mm.password": "پاس ورڈ",
+  "mm.signin": "لاگ اِن",
+  "mm.signing": "لاگ اِن ہو رہا ہے…",
+  "mm.signout": "لاگ آؤٹ",
+  "mm.error_fill": "یوزر آئی ڈی اور پاس ورڈ لکھیں۔",
+  "mm.no_access": "آپ کے اکاؤنٹ کو یہاں واٹس ایپ کھولنے کی اجازت نہیں۔",
+  "mm.install_title": "ہوم سکرین پر لگائیں",
+  "mm.install_ios": "آئی فون: Share دبائیں، پھر Add to Home Screen۔",
+  "mm.install_android": "اینڈرائیڈ: براؤزر مینو دبائیں، پھر Install app۔",
+  "mm.copy_link": "موبائل ایپ کا لنک کاپی کریں",
+  "mm.copied": "لنک کاپی ہو گیا",
+  "wa.bc_all": "سب منتخب کریں",
+  "wa.bc_message": "پیغام لکھیں…",
+  "wa.bc_send": "بھیجیں",
+  "wa.bc_sent": "بھیجے گئے",
+  "wa.bc_failed": "بھیجنا ناکام رہا۔",
+  "wa.bc_window": "واٹس ایپ سادہ پیغام صرف انہیں پہنچاتا ہے جنہوں نے پچھلے 24 گھنٹوں میں آپ کو لکھا ہو۔ باقیوں کے لیے منظور شدہ ٹیمپلیٹ چاہیے۔",
+  "wa.attach": "منسلک کریں",
+  "wa.photo": "تصویر",
+  "wa.document": "دستاویز",
+  "wa.download": "ڈاؤن لوڈ",
+  "wa.remove_file": "فائل ہٹائیں",
+  "wa.file_big": "یہ فائل بہت بڑی ہے۔ تصویر 5 MB تک، دستاویز 16 MB تک۔",
+  "wa.file_type": "اس قسم کی فائل نہیں چلتی۔ تصویر (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV استعمال کریں۔",
   "nav.whatsapp_contacts": "واٹس ایپ رابطے",
   "wa.dir_number": "واٹس ایپ نمبر",
   "wa.dir_name": "نام",
@@ -76303,6 +76511,20 @@ const ur: Dict = {
   "pbk.reason_needed": "کچھ محفوظ نہیں ہوا: تبدیلی کی وجہ لکھیں، پھر دوبارہ محفوظ کریں۔",
   "pbk.posted_edit_yes": "یہ بل پوسٹ ہو چکا ہے۔ آپ مال، قیمت، وزن، تاریخ اور شپنگ درست کر سکتے ہیں؛ محفوظ کرتے وقت وجہ پوچھی جائے گی۔ اکاؤنٹ اور کرنسی نہیں بدلے گی۔",
   "pbk.posted_edit_no": "یہ بل پوسٹ ہو چکا ہے۔ اسے صرف ایڈمن درست کر سکتا ہے۔",
+  "pbk.acc_fix_open": "اکاؤنٹ درست کریں",
+  "pbk.acc_fix_title": "اس پوسٹ شدہ بل کے اکاؤنٹ درست کریں",
+  "pbk.acc_fix_help": "پوسٹ شدہ رقم ایک تصحیحی اندراج کے ذریعے آپ کے چنے ہوئے اکاؤنٹ میں منتقل ہو جاتی ہے؛ اصل اندراج برقرار رہتی ہے۔ یہ صرف تب ممکن ہے جب بل پر کوئی ادائیگی، لوڈنگ، اسٹاک کی حرکت یا فروخت نہ ہو۔",
+  "pbk.acc_fix_debit": "خریداری (ڈیبٹ) اکاؤنٹ",
+  "pbk.acc_fix_credit": "قابل ادائیگی / سیلز (کریڈٹ) اکاؤنٹ",
+  "pbk.acc_fix_keep": "موجودہ اکاؤنٹ برقرار رکھیں",
+  "pbk.acc_fix_search": "لیجر کا نام یا کوڈ تلاش کریں",
+  "pbk.acc_fix_reason": "درستی کی وجہ",
+  "pbk.acc_fix_save": "درستی پوسٹ کریں",
+  "pbk.acc_fix_saving": "پوسٹ ہو رہا ہے...",
+  "pbk.acc_fix_done": "اکاؤنٹ درست ہو گئے۔ تصحیحی اندراج پوسٹ ہو گئی۔",
+  "pbk.acc_fix_choose": "نیا خریداری (ڈیبٹ) یا قابل ادائیگی (کریڈٹ) اکاؤنٹ منتخب کریں۔",
+  "pbk.acc_fix_cancel": "منسوخ کریں",
+  "pbk.acc_fix_none": "کوئی لیجر نہیں ملا",
   "email_system.mailboxes_failed": "میل باکس نہیں کھل سکے۔ یہ ونڈو بند کر کے دوبارہ کوشش کریں۔",
   "email_system.mailboxes_none": "آپ کی برانچ کے ساتھ ابھی کوئی میل باکس نہیں جڑا۔ سپر ایڈمن اسے میل مینجمنٹ میں شامل کرتا ہے۔",
   "email_system.mailboxes_no_password": "آپ کے میل باکس کا پاس ورڈ ابھی محفوظ نہیں، اس لیے ای میل نہیں جا سکتی۔ سپر ایڈمن اسے میل مینجمنٹ میں محفوظ کرتا ہے۔",
@@ -99267,6 +99489,66 @@ const ar: Dict = {
 
 
   "wa.setup_title": "إعداد حساب واتساب",
+  "so.posted_edit_account": "لا يمكن تغيير حساب العميل أو المبيعات في فاتورة مرحّلة هنا. ألغِها بقيد عكسي وأنشئ فاتورة جديدة.",
+  "so.posted_edit_scope": "لا يمكن تغيير الدولة أو الفرع في فاتورة مرحّلة هنا.",
+  "so.posted_edit_currency": "لا يمكن تغيير عملة فاتورة مرحّلة هنا.",
+  "so.posted_edit_number": "لا يمكن تغيير رقم الفاتورة الأصلي.",
+  "so.posted_edit_stock": "لا يمكن تغيير البضاعة أو الكمية أو مصدر المخزون في فاتورة مرحّلة هنا لأن مخزونها خرج بالفعل. ألغِها بقيد عكسي وأنشئ فاتورة جديدة.",
+  "so.posted_edit_paid_above_total": "الإجمالي الجديد أقل من المبلغ المستلم بالفعل. استخدم تصحيح التسوية أولاً.",
+  "so.posted_edit_changed": "تغيّرت هذه الفاتورة بعد فتحها. أعد تحميلها قبل الحفظ.",
+  "ls.save_changes": "حفظ التعديلات",
+  "ls.posted_edit_hint": "فاتورة مرحّلة: يُرحَّل فرق المبلغ إلى الدفتر كتسوية. تبقى البضاعة والحسابات والفرع كما هي.",
+  "wa.bc_title": "إرسال لعدة أشخاص",
+  "wa.acc_title": "الحسابات",
+  "wa.acc_search": "ابحث بالاسم أو رقم الحساب",
+  "wa.acc_number": "رقم الحساب",
+  "wa.acc_numbers": "الأرقام والبريد الإلكتروني",
+  "wa.acc_add": "إضافة رقم أو بريد",
+  "wa.acc_save": "حفظ",
+  "wa.acc_saved": "تم الحفظ",
+  "wa.acc_owner": "المالك",
+  "wa.acc_contracts": "العقود",
+  "wa.acc_none": "لا شيء محفوظ بعد",
+  "wa.acc_chat": "مراسلة",
+  "wa.acc_remove": "إزالة",
+  "wa.acc_no_results": "لم يتم العثور على حسابات",
+  "wa.acc_view_only": "يمكن للمسؤول فقط تغيير الأرقام.",
+  "wa.acc_expiry": "ينتهي",
+  "wa.ct_whatsapp": "واتساب",
+  "wa.ct_mobile": "جوال",
+  "wa.ct_landline": "هاتف أرضي",
+  "wa.ct_office": "المكتب",
+  "wa.ct_email": "البريد الإلكتروني",
+  "wa.ct_phone": "هاتف",
+  "mm.title": "الرسائل",
+  "mm.whatsapp": "واتساب",
+  "mm.email": "البريد الإلكتروني",
+  "mm.signin_title": "تسجيل الدخول إلى الرسائل",
+  "mm.user": "معرّف المستخدم أو البريد",
+  "mm.password": "كلمة المرور",
+  "mm.signin": "دخول",
+  "mm.signing": "جارٍ تسجيل الدخول…",
+  "mm.signout": "خروج",
+  "mm.error_fill": "أدخل معرّف المستخدم وكلمة المرور.",
+  "mm.no_access": "لا يمكن لحسابك فتح واتساب هنا.",
+  "mm.install_title": "أضِف إلى الشاشة الرئيسية",
+  "mm.install_ios": "آيفون: اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية.",
+  "mm.install_android": "أندرويد: اضغط قائمة المتصفح ثم تثبيت التطبيق.",
+  "mm.copy_link": "نسخ رابط تطبيق الجوال",
+  "mm.copied": "تم نسخ الرابط",
+  "wa.bc_all": "تحديد الكل",
+  "wa.bc_message": "اكتب الرسالة…",
+  "wa.bc_send": "إرسال",
+  "wa.bc_sent": "تم الإرسال",
+  "wa.bc_failed": "فشل الإرسال.",
+  "wa.bc_window": "يوصل واتساب الرسالة العادية فقط لمن راسلك خلال آخر 24 ساعة. غيرهم يحتاجون قالباً معتمداً.",
+  "wa.attach": "إرفاق",
+  "wa.photo": "صورة",
+  "wa.document": "مستند",
+  "wa.download": "تنزيل",
+  "wa.remove_file": "إزالة الملف",
+  "wa.file_big": "الملف كبير جداً. الصور حتى 5 ميغابايت والمستندات حتى 16 ميغابايت.",
+  "wa.file_type": "نوع الملف غير مدعوم. استخدم صورة (JPG, PNG) أو PDF أو Word أو Excel أو PowerPoint أو TXT أو CSV.",
   "nav.whatsapp_contacts": "جهات اتصال واتساب",
   "wa.dir_number": "رقم واتساب",
   "wa.dir_name": "الاسم",
@@ -107725,6 +108007,20 @@ const ar: Dict = {
   "pbk.reason_needed": "لم يُحفظ شيء: اكتب سبب التصحيح ثم احفظ مرة أخرى.",
   "pbk.posted_edit_yes": "هذه الفاتورة مُرحّلة. يمكنك تصحيح البضائع والسعر والوزن والتواريخ والشحن، ويُطلب السبب عند الحفظ. تبقى الحسابات والعملة كما هي.",
   "pbk.posted_edit_no": "هذه الفاتورة مُرحّلة. يمكن للمدير فقط تصحيحها.",
+  "pbk.acc_fix_open": "تصحيح الحسابات",
+  "pbk.acc_fix_title": "تصحيح حسابات هذه الفاتورة المُرحّلة",
+  "pbk.acc_fix_help": "ينتقل المبلغ المُرحّل إلى الحساب الذي تختاره بقيد تصحيحي واحد، ويبقى القيد الأصلي كما هو. ممكن فقط ما دامت الفاتورة بلا دفعة أو تحميل أو حركة مخزون أو بيع.",
+  "pbk.acc_fix_debit": "حساب المشتريات (مدين)",
+  "pbk.acc_fix_credit": "حساب الدائنين / المبيعات (دائن)",
+  "pbk.acc_fix_keep": "الإبقاء على الحساب الحالي",
+  "pbk.acc_fix_search": "ابحث عن اسم الدفتر أو رمزه",
+  "pbk.acc_fix_reason": "سبب التصحيح",
+  "pbk.acc_fix_save": "ترحيل التصحيح",
+  "pbk.acc_fix_saving": "جارٍ الترحيل...",
+  "pbk.acc_fix_done": "تم تصحيح الحسابات. تم ترحيل القيد التصحيحي.",
+  "pbk.acc_fix_choose": "اختر حساب مشتريات (مدين) أو دائنين (دائن) جديدًا.",
+  "pbk.acc_fix_cancel": "إلغاء",
+  "pbk.acc_fix_none": "لم يتم العثور على دفتر",
   "email_system.mailboxes_failed": "تعذرت قراءة صناديق البريد. أغلق هذه النافذة وحاول مرة أخرى.",
   "email_system.mailboxes_none": "لا يوجد صندوق بريد مرتبط بفرعك بعد. يضيفه المشرف العام في إدارة البريد.",
   "email_system.mailboxes_no_password": "لا توجد كلمة مرور محفوظة لصندوق بريدك، لذلك لا يمكنه الإرسال. يحفظها المشرف العام في إدارة البريد.",
@@ -130688,6 +130984,66 @@ const fa: Dict = {
 
 
   "wa.setup_title": "راه‌اندازی حساب واتساپ",
+  "so.posted_edit_account": "حساب مشتری یا فروش در صورتحساب ثبت‌شده اینجا قابل تغییر نیست. آن را با سند معکوس لغو کنید و صورتحساب تازه بسازید.",
+  "so.posted_edit_scope": "کشور یا شعبه صورتحساب ثبت‌شده اینجا قابل تغییر نیست.",
+  "so.posted_edit_currency": "ارز صورتحساب ثبت‌شده اینجا قابل تغییر نیست.",
+  "so.posted_edit_number": "شماره اصلی صورتحساب قابل تغییر نیست.",
+  "so.posted_edit_stock": "کالا، مقدار یا منبع موجودی صورتحساب ثبت‌شده اینجا قابل تغییر نیست زیرا موجودی آن خارج شده است. آن را با سند معکوس لغو کنید و صورتحساب تازه بسازید.",
+  "so.posted_edit_paid_above_total": "مبلغ کل جدید کمتر از مبلغ دریافت‌شده است. ابتدا اصلاح تسویه را انجام دهید.",
+  "so.posted_edit_changed": "این صورتحساب پس از باز شدن تغییر کرده است. پیش از ذخیره دوباره بارگذاری کنید.",
+  "ls.save_changes": "ذخیره تغییرات",
+  "ls.posted_edit_hint": "صورتحساب ثبت‌شده: تفاوت مبلغ به‌عنوان تعدیل در دفتر ثبت می‌شود. کالا، حساب‌ها و شعبه ثابت می‌مانند.",
+  "wa.bc_title": "ارسال به چند نفر",
+  "wa.acc_title": "حساب‌ها",
+  "wa.acc_search": "جستجو با نام یا شماره حساب",
+  "wa.acc_number": "شماره حساب",
+  "wa.acc_numbers": "شماره‌ها و ایمیل‌ها",
+  "wa.acc_add": "افزودن شماره یا ایمیل",
+  "wa.acc_save": "ذخیره",
+  "wa.acc_saved": "ذخیره شد",
+  "wa.acc_owner": "مالک",
+  "wa.acc_contracts": "قراردادها",
+  "wa.acc_none": "هنوز چیزی ذخیره نشده",
+  "wa.acc_chat": "پیام",
+  "wa.acc_remove": "حذف",
+  "wa.acc_no_results": "حسابی یافت نشد",
+  "wa.acc_view_only": "فقط مدیر می‌تواند شماره‌ها را تغییر دهد.",
+  "wa.acc_expiry": "انقضا",
+  "wa.ct_whatsapp": "واتساپ",
+  "wa.ct_mobile": "موبایل",
+  "wa.ct_landline": "تلفن ثابت",
+  "wa.ct_office": "دفتر",
+  "wa.ct_email": "ایمیل",
+  "wa.ct_phone": "تلفن",
+  "mm.title": "پیام‌ها",
+  "mm.whatsapp": "واتساپ",
+  "mm.email": "ایمیل",
+  "mm.signin_title": "ورود به پیام‌ها",
+  "mm.user": "شناسه کاربر یا ایمیل",
+  "mm.password": "گذرواژه",
+  "mm.signin": "ورود",
+  "mm.signing": "در حال ورود…",
+  "mm.signout": "خروج از حساب",
+  "mm.error_fill": "شناسه کاربر و گذرواژه را وارد کنید.",
+  "mm.no_access": "حساب شما اجازه باز کردن واتساپ را در اینجا ندارد.",
+  "mm.install_title": "افزودن به صفحه اصلی",
+  "mm.install_ios": "آیفون: روی اشتراک‌گذاری بزنید و سپس افزودن به صفحه اصلی.",
+  "mm.install_android": "اندروید: منوی مرورگر را بزنید و سپس نصب برنامه.",
+  "mm.copy_link": "کپی پیوند برنامه موبایل",
+  "mm.copied": "پیوند کپی شد",
+  "wa.bc_all": "انتخاب همه",
+  "wa.bc_message": "پیام را بنویسید…",
+  "wa.bc_send": "ارسال",
+  "wa.bc_sent": "ارسال شد",
+  "wa.bc_failed": "ارسال ناموفق بود.",
+  "wa.bc_window": "واتس‌اپ پیام ساده را فقط به کسانی می‌رساند که در ۲۴ ساعت گذشته به شما نوشته‌اند. بقیه به قالب تأییدشده نیاز دارند.",
+  "wa.attach": "پیوست",
+  "wa.photo": "عکس",
+  "wa.document": "سند",
+  "wa.download": "دانلود",
+  "wa.remove_file": "حذف فایل",
+  "wa.file_big": "این فایل بسیار بزرگ است. عکس تا ۵ مگابایت و سند تا ۱۶ مگابایت.",
+  "wa.file_type": "این نوع فایل پشتیبانی نمی‌شود. عکس (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV بفرستید.",
   "nav.whatsapp_contacts": "مخاطبان واتس‌اپ",
   "wa.dir_number": "شماره واتس‌اپ",
   "wa.dir_name": "نام",
@@ -139146,6 +139502,20 @@ const fa: Dict = {
   "pbk.reason_needed": "چیزی ذخیره نشد: دلیل اصلاح را بنویسید و دوباره ذخیره کنید.",
   "pbk.posted_edit_yes": "این سند ثبت شده است. می‌توانید کالا، قیمت، وزن، تاریخ و حمل را اصلاح کنید؛ هنگام ذخیره دلیل پرسیده می‌شود. حساب‌ها و ارز تغییر نمی‌کنند.",
   "pbk.posted_edit_no": "این سند ثبت شده است. فقط مدیر می‌تواند آن را اصلاح کند.",
+  "pbk.acc_fix_open": "اصلاح حساب‌ها",
+  "pbk.acc_fix_title": "اصلاح حساب‌های این سند ثبت‌شده",
+  "pbk.acc_fix_help": "مبلغ ثبت‌شده با یک سند اصلاحی به حسابی که انتخاب می‌کنید منتقل می‌شود؛ سند اصلی باقی می‌ماند. فقط تا زمانی ممکن است که سند پرداخت، بارگیری، حرکت موجودی یا فروش نداشته باشد.",
+  "pbk.acc_fix_debit": "حساب خرید (بدهکار)",
+  "pbk.acc_fix_credit": "حساب پرداختنی / فروش (بستانکار)",
+  "pbk.acc_fix_keep": "حفظ حساب فعلی",
+  "pbk.acc_fix_search": "جستجوی نام یا کد دفتر",
+  "pbk.acc_fix_reason": "دلیل اصلاح",
+  "pbk.acc_fix_save": "ثبت اصلاحیه",
+  "pbk.acc_fix_saving": "در حال ثبت...",
+  "pbk.acc_fix_done": "حساب‌ها اصلاح شد. سند اصلاحی ثبت شد.",
+  "pbk.acc_fix_choose": "حساب خرید (بدهکار) یا پرداختنی (بستانکار) جدید را انتخاب کنید.",
+  "pbk.acc_fix_cancel": "انصراف",
+  "pbk.acc_fix_none": "دفتری یافت نشد",
   "email_system.mailboxes_failed": "صندوق‌های پستی خوانده نشد. این پنجره را ببندید و دوباره تلاش کنید.",
   "email_system.mailboxes_none": "هنوز صندوق پستی به شعبه شما وصل نشده است. مدیر ارشد آن را در مدیریت ایمیل اضافه می‌کند.",
   "email_system.mailboxes_no_password": "برای صندوق پستی شما هنوز رمزی ذخیره نشده، پس نمی‌تواند ارسال کند. مدیر ارشد آن را در مدیریت ایمیل ذخیره می‌کند.",
@@ -162105,6 +162475,66 @@ const ps: Dict = {
 
 
   "wa.setup_title": "د واټساپ حساب تنظیم",
+  "so.posted_edit_account": "د پوسټ شوي بل د پېرودونکي یا پلور حساب دلته نه شي بدلېدای. دا په معکوس ثبت لغوه کړئ او نوی بل جوړ کړئ.",
+  "so.posted_edit_scope": "د پوسټ شوي بل هېواد یا څانګه دلته نه شي بدلېدای.",
+  "so.posted_edit_currency": "د پوسټ شوي بل اسعار دلته نه شي بدلېدای.",
+  "so.posted_edit_number": "د بل اصلي شمېره نه شي بدلېدای.",
+  "so.posted_edit_stock": "د پوسټ شوي بل توکي، اندازه یا د زېرمې سرچینه دلته نه شي بدلېدای، ځکه زېرمه یې دمخه وتلې ده. دا په معکوس ثبت لغوه کړئ او نوی بل جوړ کړئ.",
+  "so.posted_edit_paid_above_total": "نوې ټوله پیسې له تر اوسه ترلاسه شوې پیسو کمې دي. لومړی د تسویې سمون وکړئ.",
+  "so.posted_edit_changed": "دا بل له پرانیستلو وروسته بدل شوی دی. مخکې له خوندي کولو بیا یې پرانیزئ.",
+  "ls.save_changes": "بدلونونه خوندي کړئ",
+  "ls.posted_edit_hint": "پوسټ شوی بل: د پیسو توپیر د تعدیل په توګه په لیجر کې پوسټ کېږي. توکي، حسابونه او څانګه ثابت پاتې کېږي.",
+  "wa.bc_title": "ګڼو کسانو ته ولېږئ",
+  "wa.acc_title": "حسابونه",
+  "wa.acc_search": "په نوم یا د حساب شمېره لټون وکړئ",
+  "wa.acc_number": "د حساب شمېره",
+  "wa.acc_numbers": "شمېرې او بریښنالیکونه",
+  "wa.acc_add": "شمېره یا بریښنالیک زیات کړئ",
+  "wa.acc_save": "خوندي کړئ",
+  "wa.acc_saved": "خوندي شو",
+  "wa.acc_owner": "مالک",
+  "wa.acc_contracts": "قراردادونه",
+  "wa.acc_none": "تر اوسه څه نه دي خوندي",
+  "wa.acc_chat": "پیغام",
+  "wa.acc_remove": "لرې کړئ",
+  "wa.acc_no_results": "هیڅ حساب ونه موندل شو",
+  "wa.acc_view_only": "شمېرې یوازې اډمین بدلولای شي.",
+  "wa.acc_expiry": "پای ته رسیږي",
+  "wa.ct_whatsapp": "واټس اپ",
+  "wa.ct_mobile": "موبایل",
+  "wa.ct_landline": "لینډ لاین",
+  "wa.ct_office": "دفتر",
+  "wa.ct_email": "بریښنالیک",
+  "wa.ct_phone": "تلیفون",
+  "mm.title": "پیغامونه",
+  "mm.whatsapp": "واټس اپ",
+  "mm.email": "بریښنالیک",
+  "mm.signin_title": "پیغامونو ته ننوتل",
+  "mm.user": "د کارن ID یا بریښنالیک",
+  "mm.password": "پټنوم",
+  "mm.signin": "ننوتل",
+  "mm.signing": "ننوتل روان دی…",
+  "mm.signout": "وتل",
+  "mm.error_fill": "د کارن ID او پټنوم ولیکئ.",
+  "mm.no_access": "ستاسو حساب دلته واټس اپ نشي پرانیستی.",
+  "mm.install_title": "کور سکرین ته اضافه کړئ",
+  "mm.install_ios": "آیفون: Share ټک کړئ، بیا Add to Home Screen.",
+  "mm.install_android": "اندروید: د براوزر مینو ټک کړئ، بیا Install app.",
+  "mm.copy_link": "د موبایل اپ لینک کاپي کړئ",
+  "mm.copied": "لینک کاپي شو",
+  "wa.bc_all": "ټول وټاکئ",
+  "wa.bc_message": "پیغام ولیکئ…",
+  "wa.bc_send": "ولېږئ",
+  "wa.bc_sent": "ولېږل شول",
+  "wa.bc_failed": "لېږل ناکام شول.",
+  "wa.bc_window": "واټساپ ساده پیغام یوازې هغو ته رسوي چې په تېرو ۲۴ ساعتونو کې تاسو ته لیکلي وي. نورو ته منظور شوی ټیمپلیټ پکار دی.",
+  "wa.attach": "ضمیمه کړئ",
+  "wa.photo": "انځور",
+  "wa.document": "سند",
+  "wa.download": "ډاونلوډ",
+  "wa.remove_file": "فایل لرې کړئ",
+  "wa.file_big": "دا فایل ډیر لوی دی. انځور تر ۵ MB او سند تر ۱۶ MB پورې.",
+  "wa.file_type": "دا ډول فایل نه منل کېږي. انځور (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV وکاروئ.",
   "nav.whatsapp_contacts": "د واټساپ اړیکې",
   "wa.dir_number": "د واټساپ شمېره",
   "wa.dir_name": "نوم",
@@ -170572,6 +171002,20 @@ const ps: Dict = {
   "pbk.reason_needed": "هېڅ خوندي نه شول: د سمون دلیل ولیکئ، بیا یې خوندي کړئ.",
   "pbk.posted_edit_yes": "دا بل پوسټ شوی دی. تاسو مال، بیه، وزن، نېټې او بار وړل سمولی شئ؛ د خوندي کولو پر مهال دلیل پوښتل کېږي. حسابونه او اسعار نه بدلېږي.",
   "pbk.posted_edit_no": "دا بل پوسټ شوی دی. یوازې اډمین یې سمولی شي.",
+  "pbk.acc_fix_open": "حسابونه سم کړئ",
+  "pbk.acc_fix_title": "د دې پوسټ شوي بل حسابونه سم کړئ",
+  "pbk.acc_fix_help": "پوسټ شوې پیسې د یو سمونکي ثبت له لارې ستاسو ټاکل شوي حساب ته لېږدول کېږي؛ اصلي ثبت پاتې کېږي. یوازې هغه مهال ممکن دی چې بل تادیه، بارونه، د ذخیرې حرکت یا پلور ونه لري.",
+  "pbk.acc_fix_debit": "د پېرود (ډیبټ) حساب",
+  "pbk.acc_fix_credit": "د تادیې وړ / پلور (کرېډټ) حساب",
+  "pbk.acc_fix_keep": "اوسنی حساب وساتئ",
+  "pbk.acc_fix_search": "د لیجر نوم یا کوډ ولټوئ",
+  "pbk.acc_fix_reason": "د سمون لامل",
+  "pbk.acc_fix_save": "سمون پوسټ کړئ",
+  "pbk.acc_fix_saving": "پوسټ کېږي...",
+  "pbk.acc_fix_done": "حسابونه سم شول. سمونکی ثبت پوسټ شو.",
+  "pbk.acc_fix_choose": "نوی د پېرود (ډیبټ) یا د تادیې وړ (کرېډټ) حساب وټاکئ.",
+  "pbk.acc_fix_cancel": "لغوه کړئ",
+  "pbk.acc_fix_none": "هیڅ لیجر ونه موندل شو",
   "email_system.mailboxes_failed": "مېل بکسونه ونه لوستل شول. دا کړکۍ وتړئ او بیا هڅه وکړئ.",
   "email_system.mailboxes_none": "ستاسو له څانګې سره لا مېل بکس نه دی نښلول شوی. ستر اډمین یې د مېل مدیریت کې زیاتوي.",
   "email_system.mailboxes_no_password": "ستاسو د مېل بکس پاسورډ لا خوندي نه دی، نو لېږلی نه شي. ستر اډمین یې د مېل مدیریت کې خوندي کوي.",

@@ -7,6 +7,7 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 import { buildDirectory, splitNumbers, type DirectoryEntry } from "@/lib/whatsapp/directory";
+import { callingCode, toInternational } from "@/lib/whatsapp/phone";
 
 // Read live from accounts and customers, so nothing is copied and a new account appears by itself.
 export const dynamic = "force-dynamic";
@@ -29,12 +30,19 @@ export async function GET(request: NextRequest) {
     const supabase = createSupabaseAdminClient() as any;
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
 
-    const [accounts, customers, countries, branches] = await Promise.all([
-      all(() => supabase.from("enterprise_accounts").select("id, name, customer_id, contacts, country_id, country_branch_id, city_branch_id").is("deleted_at", null)),
+    const [accounts, customers, countries, branches, companies] = await Promise.all([
+      all(() => supabase.from("enterprise_accounts").select("id, name, customer_id, company_id, contacts, country_id, country_branch_id, city_branch_id").is("deleted_at", null)),
       all(() => supabase.from("customers").select("id, customer_name, mobile, whatsapp, country_id").is("deleted_at", null)),
-      all(() => supabase.from("countries").select("id, name")),
+      all(() => supabase.from("countries").select("id, name, iso2, phone_code")),
       all(() => supabase.from("city_branches").select("id, name, city_name")),
+      // The contract party's own numbers (owner, office) belong to its account.
+      all(() => supabase.from("companies").select("id, contacts")),
     ]);
+    const codeOf = new Map(countries.map((c) => [c.id, callingCode(c.phone_code, c.iso2)]));
+    const companyById = new Map(companies.map((c) => [c.id, c]));
+    // Every number comes out as +<country code><number>; a number without a code gets its country's.
+    const international = (values: string[], countryId: string | null) =>
+      values.map((v) => toInternational(v, codeOf.get(countryId) ?? "")).filter((v): v is string => !!v);
 
     const visibleAccounts = accounts.filter((a) => canSeeWhatsAppRow(session, a));
     // A branch sees a customer through its own accounts; a country admin sees the whole country.
@@ -61,14 +69,17 @@ export async function GET(request: NextRequest) {
     const entries: DirectoryEntry[] = [
       ...accountRows.map((a: any) => ({
         name: a.name ?? "",
-        numbers: (Array.isArray(a.contacts) ? a.contacts : [])
-          .filter((c: any) => phoneTypes.has(String(c?.type).toLowerCase()))
-          .flatMap((c: any) => splitNumbers(c.value)),
+        numbers: international(
+          [...(Array.isArray(a.contacts) ? a.contacts : []), ...(Array.isArray(companyById.get(a.company_id)?.contacts) ? companyById.get(a.company_id).contacts : [])]
+            .filter((c: any) => phoneTypes.has(String(c?.type).toLowerCase()))
+            .flatMap((c: any) => splitNumbers(c.value)),
+          a.country_id,
+        ),
         ...place(a.country_id, a.city_branch_id),
       })),
       ...customerRows.map((c: any) => ({
         name: c.customer_name ?? "",
-        numbers: [...splitNumbers(c.whatsapp), ...splitNumbers(c.mobile)],
+        numbers: international([...splitNumbers(c.whatsapp), ...splitNumbers(c.mobile)], c.country_id),
         ...place(c.country_id, linked.get(c.id)?.city_branch_id ?? null),
       })),
     ];
