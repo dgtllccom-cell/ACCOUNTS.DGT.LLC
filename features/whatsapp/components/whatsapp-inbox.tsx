@@ -18,9 +18,11 @@ import { t } from "@/lib/i18n/ui";
 
 type Props = {
   session: ErpSession;
+  /** Fill the parent's height (used by the phone app) instead of the dashboard's viewport-based height. */
+  fill?: boolean;
 };
 
-export function WhatsAppInbox({ session }: Props) {
+export function WhatsAppInbox({ session, fill }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -97,7 +99,7 @@ export function WhatsAppInbox({ session }: Props) {
   const activeConversation = conversations.find((c) => c.id === activeConversationId) ?? null;
 
   return (
-    <div className="relative flex h-[calc(100vh-8rem)] min-h-[520px] overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--background))]">
+    <div className={`relative flex ${fill ? "h-full" : "h-[calc(100vh-8rem)] min-h-[520px]"} overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--background))]`}>
       {/* ── Left Panel: Conversation List (phones: the whole width until a conversation is opened) ── */}
       <div className={`${activeConversationId ? "hidden md:flex" : "flex"} w-full md:w-[320px] flex-shrink-0 flex-col border-e border-border/50 bg-card/80 backdrop-blur-sm`}>
         {/* Header */}
