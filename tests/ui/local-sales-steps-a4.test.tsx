@@ -28,16 +28,21 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("has four steps — Reports with a library-backed editor per report, then the A4 bill with Print and Transfer", async () => {
+it("has five steps — Reports written with the pencil in each card, Verify & Transfer with the A4 bill, Print and Transfer; Step 5 opens after transfer", async () => {
   render(<LocalSalesBookingView lang="en" />);
-  await waitFor(() => expect(screen.getByText(/Step 1 of 4/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByTestId("ls-part-accounts")).toBeTruthy());
+  expect((screen.getByTestId("ls-tab-5") as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: /^3\s*Reports$/ }));
   expect(screen.getByTestId("ls-report-bill")).toBeTruthy();
   expect(screen.getByTestId("ls-report-delivery")).toBeTruthy();
   expect(screen.getByTestId("ls-report-payment")).toBeTruthy();
   expect(screen.getByTestId("ls-report-goods")).toBeTruthy();
-  fireEvent.click(screen.getByText("Open A4 bill"));
-  expect(screen.getByText(/Step 4 of 4/)).toBeTruthy();
+  // the bill report is written in its card with the pencil
+  fireEvent.click(screen.getByTestId("ls-report-bill-edit"));
+  fireEvent.change(screen.getByTestId("ls-report-bill-text"), { target: { value: "sold to the customer" } });
+  fireEvent.click(screen.getByTestId("ls-next"));
+  expect(screen.getByTestId("ls-step4-bill")).toBeTruthy();
+  expect(screen.getByTestId("ls-report-bill").textContent).toContain("sold to the customer");
   expect(screen.getByTestId("ls-a4-bill")).toBeTruthy();
   expect(screen.getByTestId("ls-print-a4")).toBeTruthy();
   expect((screen.getByTestId("ls-transfer") as HTMLButtonElement).disabled).toBe(true);
@@ -64,10 +69,10 @@ it("opens an existing Local Sale in its own form for editing — accounts, goods
   }));
   render(<LocalSalesBookingView lang="en" orderId="o1" />);
   expect((await screen.findByTestId("ls-bill-no")).textContent).toBe("SO-00000002");
-  fireEvent.click(screen.getByRole("button", { name: /^4\s*Bill/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^4\s*Verify/ }));
   expect(screen.getByTestId("ls-a4-bill").textContent).toContain("Walnut Kernel");
   expect(screen.getByTestId("ls-a4-bill").textContent).toContain("bill text");
-  fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
+  fireEvent.click(screen.getByTestId("ls-save-top"));
   await waitFor(() => expect(calls.some(([u, m]) => u.includes("/sales/orders/o1") && m === "PATCH")).toBe(true));
   // after saving, the bill keeps its number (it never turns into a bare "Saved")
   expect((await screen.findByTestId("ls-saved-msg")).textContent).toContain("SO-00000002");
