@@ -211,18 +211,22 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         && debit.success && credit.success && debit.data !== credit.data
         && body.customerAccountId === debit.data && incomingForm?.customerAccountId === debit.data
         && incomingForm?.salesAccountId === credit.data && isLocalSalesFormData(body.formData)) {
+        // Capture the validated IDs before entering the async callback; SQL parameters cannot be undefined.
+        const countryId = body.countryId;
+        const countryBranchId = body.countryBranchId;
+        const cityBranchId = body.cityBranchId;
         const verified = await withLocalPg(async sql => {
           const rows = await sql`
             select count(distinct ea.id)::int as matches
             from public.enterprise_accounts ea
             join public.ledgers l on l.enterprise_account_id = ea.id
-            join public.city_branches cb on cb.id = ${body.cityBranchId}::uuid
+            join public.city_branches cb on cb.id = ${cityBranchId}::uuid
             where ea.id in (${debit.data}::uuid, ${credit.data}::uuid)
               and ea.deleted_at is null and lower(ea.status::text) = 'active'
               and coalesce(ea.operational_domain, 'business') in ('business', 'both')
-              and ea.country_id = ${body.countryId}::uuid
-              and ea.country_branch_id = ${body.countryBranchId}::uuid
-              and ea.city_branch_id = ${body.cityBranchId}::uuid
+              and ea.country_id = ${countryId}::uuid
+              and ea.country_branch_id = ${countryBranchId}::uuid
+              and ea.city_branch_id = ${cityBranchId}::uuid
               and l.deleted_at is null and l.is_active
               and (l.country_id is null or l.country_id = ea.country_id)
               and (l.country_branch_id is null or l.country_branch_id = ea.country_branch_id)
@@ -386,7 +390,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       const rows = repairsMissingLocalScope
         ? await sql`UPDATE public.sales_orders SET ${sql(patch as any)} WHERE id = ${params.id}
             AND country_id IS NULL AND country_branch_id IS NULL AND city_branch_id IS NULL
-            AND lower(sales_status) = 'draft' AND coalesce(paid_amount, 0) = 0
+            AND lower(sales_status::text) = 'draft' AND coalesce(paid_amount, 0) = 0
             AND coalesce(ledger_posting_status, '') NOT IN ('posted', 'transferred')
             AND coalesce(form_data->'workflow'->>'transferClaimAt', '') = ''
             AND updated_at IS NOT DISTINCT FROM ${before.updated_at}::timestamptz
