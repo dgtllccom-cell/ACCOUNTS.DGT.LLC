@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount } from "@/lib/sales/ledger-scope";
+import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount, canRepairMissingLocalSalesScope } from "@/lib/sales/ledger-scope";
 
 const booking = { countryId: "ae", countryBranchId: "ae-main", cityBranchId: "deira" };
 
@@ -41,4 +41,17 @@ it("allows a warehouse debit only for a Local Sales warehouse transfer within th
   expect(isLocalSalesDebitAccount({ ...warehouse, countryId: "pk" }, "warehouse_transfer", booking)).toBe(false);
   expect(isLocalSalesDebitAccount({ ...warehouse, category: "CAP" }, "warehouse_transfer", booking)).toBe(false);
   expect(isLocalSalesDebitAccount({ category: "C", kind: "asset" }, "direct", booking)).toBe(true);
+});
+
+it("repairs only an unassigned, unpaid Local Sales draft for Super Admin", () => {
+  const draft = { sales_status: "draft", form_data: { form: { saleSource: "local" } } };
+  expect(canRepairMissingLocalSalesScope(true, draft)).toBe(true);
+  expect(canRepairMissingLocalSalesScope(false, draft)).toBe(false);
+  expect(canRepairMissingLocalSalesScope(true, { ...draft, city_branch_id: "existing" })).toBe(false);
+  expect(canRepairMissingLocalSalesScope(true, { ...draft, country_id: "existing" })).toBe(false);
+  expect(canRepairMissingLocalSalesScope(true, { ...draft, paid_amount: 1 })).toBe(false);
+  expect(canRepairMissingLocalSalesScope(true, { ...draft, ledger_posting_status: "posted" })).toBe(false);
+  expect(canRepairMissingLocalSalesScope(true, { ...draft, sales_status: "confirmed" })).toBe(false);
+  expect(canRepairMissingLocalSalesScope(true, { ...draft, form_data: { form: { saleSource: "export" } } })).toBe(false);
+  expect(canRepairMissingLocalSalesScope(true, { ...draft, form_data: { ...draft.form_data, workflow: { transferClaimAt: "in-progress" } } })).toBe(false);
 });
