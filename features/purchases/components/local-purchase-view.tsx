@@ -54,6 +54,14 @@ import { localPurchasePaymentRoute, localPurchasePaymentHref } from "@/lib/purch
 import {
   InfoCards, GoodsTable, ReportCard, ReportIcons, PostingHistoryCard, PostedNextPanel, PanelCard, KV, fmtAmount, fmtQty, type BillInfo,
 } from "@/features/purchases/components/local-purchase-wizard-panels";
+import { BkFormPart, BkStepFooter, bkCardClass, bkHeaderClass } from "@/components/booking/booking-ui";
+
+/** How the money is paid — a name only (owner-approved Local Purchase design, 18 Dec 2026). */
+const LP_PAYMENT_METHODS = ["Cash", "Bank", "Hawala"] as const;
+/** Credit days offered in Step 3; the due date is worked out from the booking date and can still be changed. */
+const LP_CREDIT_DAYS = ["7", "15", "30", "45", "60", "90"] as const;
+/** Additional charge names offered in the Step 3 drop-down (the row stays editable). */
+const LP_CHARGE_KINDS = ["freight", "unloading", "labour", "other"] as const;
 
 function downloadLocalPurchasesCsv(rows: any[], lang: string) {
   const headers = [
@@ -606,6 +614,16 @@ export function LocalPurchaseView({
   const [endorsementRef, setEndorsementRef] = useState("");
   const [endorsedBy, setEndorsedBy] = useState("");
   const [loadingRoute, setLoadingRoute] = useState("");
+  // Owner-approved design (18 Dec 2026): the Payment Method (Cash / Bank / Hawala, a name only) is chosen in Step 1; Step 3 asks
+  // "Paid by" (Cheque / Bank Transfer) for Bank and the credit days. Saved with the bill in loading_details.paymentPlan — the stored
+  // payment_mode text, posting and payment routing stay exactly as before. Cheque no. / date / bank are entered in the Payment screen.
+  const [paymentMethod, setPaymentMethod] = useState<string>("");
+  const [paidBy, setPaidBy] = useState<string>("");
+  const [creditDays, setCreditDays] = useState<string>("");
+  // The company picked with the pencil on the DR / CR cards (saved with the bill; no posting change).
+  const [accountCompanies, setAccountCompanies] = useState<{ dr?: { id: string; name: string } | null; cr?: { id: string; name: string } | null }>({});
+  // "+ New" in the top bar: close this bill first (its state is cleared), then open a new one.
+  const [pendingNew, setPendingNew] = useState(false);
   const [lpReports, setLpReports] = useState<LpReports>(() => readReports({}));
   // The saved database row behind the form (status, serials); null for a bill that was never saved.
   const [savedRow, setSavedRow] = useState<any | null>(null);
@@ -637,6 +655,12 @@ export function LocalPurchaseView({
     d.setDate(d.getDate() + 30);
     return d.toISOString().slice(0, 10);
   });
+  // Final Payment: the payment type follows the Step 1 Payment Method (Bank → Paid by). Only the label inside the stored text changes.
+  useEffect(() => {
+    if (lpCondition !== "Final" || !paymentMethod) return;
+    const inst = paymentMethod === "Bank" ? (paidBy || "Bank Transfer") : paymentMethod;
+    setCashPaymentType((prev) => (prev === inst ? prev : inst));
+  }, [lpCondition, paymentMethod, paidBy]);
 
   // Step 2 Logistics Setup
   const [warehouseName, setWarehouseName] = useState("");
@@ -789,11 +813,21 @@ export function LocalPurchaseView({
       setEndorsementRef("");
       setEndorsedBy("");
       setLoadingRoute("");
+      setPaymentMethod("");
+      setPaidBy("");
+      setCreditDays("");
+      setAccountCompanies({});
       setVerifyConfirmed(false);
       setConfirmCondition("");
       setWizardNotice(null);
     }
   }, [isFormOpen]);
+  const openNewPurchaseRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (isFormOpen || !pendingNew) return;
+    setPendingNew(false);
+    openNewPurchaseRef.current?.();
+  }, [isFormOpen, pendingNew]);
 
   // Resume a saved bill from a link (?edit=<bill id>). Only bills already in this user's scoped register open.
   const resumeAppliedRef = useRef(false);
@@ -1607,6 +1641,18 @@ export function LocalPurchaseView({
     setDriverName(g("driver_name", "driverName", ld.driverName || ""));
     setLoadingRoute(String(ld.route || ""));
     setLpReports(readReports(ld));
+    {
+      // Payment plan saved by the new design; an older Final bill shows its stored payment type as the method.
+      const plan = (ld && typeof ld.paymentPlan === "object" && ld.paymentPlan) ? ld.paymentPlan : {};
+      const stored = String(g("payment_mode", "paymentMode", "") || "");
+      const isFinal = conditionFromStored(stored).condition === "Final";
+      const inst = String(parseStoredPaymentMode(stored).finalInstrument || "");
+      const fromInst = inst === "Cash" ? ["Cash", ""] : inst === "Hawala" ? ["Hawala", ""] : inst === "Cheque" ? ["Bank", "Cheque"] : /bank/i.test(inst) ? ["Bank", "Bank Transfer"] : ["", ""];
+      setPaymentMethod(String(plan.method || (isFinal ? fromInst[0] : "")));
+      setPaidBy(String(plan.paidBy || (isFinal ? fromInst[1] : "")));
+      setCreditDays(plan.creditDays ? String(plan.creditDays) : "");
+      setAccountCompanies(ld && typeof ld.accountCompanies === "object" && ld.accountCompanies ? ld.accountCompanies : {});
+    }
     setSavedRow(row);
     setCorrectingId(null);
     setVerifyConfirmed(false);
@@ -1861,6 +1907,13 @@ export function LocalPurchaseView({
         route: loadingRoute.trim(),
         // Step 3 reports travel with the bill (read-only in Step 4 and after transfer).
         reports: reportsOverride ?? lpReports,
+        // Payment plan and the companies chosen on the account cards: information only (no posting / routing change).
+        paymentPlan: {
+          method: paymentMethod || null,
+          paidBy: paymentMethod === "Bank" ? (paidBy || null) : null,
+          creditDays: lpCondition === "Credit" && Number(creditDays) > 0 ? Number(creditDays) : null,
+        },
+        accountCompanies,
       },
     };
   }
@@ -2640,8 +2693,33 @@ export function LocalPurchaseView({
   const editable = isEditableStage(savedRow) || correcting;
   const paySplit = paymentSplit(currentPaymentForm(), combinedBillCost);
   const loadingFields = loadingFieldsFor(shipmentType);
-  const lbl = "block text-[11px] font-bold text-slate-500 uppercase mb-1";
-  const inp = "w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold outline-none focus:border-blue-400 dark:border-slate-700 dark:bg-slate-900";
+  const lbl = "block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300";
+  const inp = "w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold shadow-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950";
+  const methodLabel = (v: string) =>
+    v === "Cash" ? t(lang, "lpw.method_cash", "Cash")
+    : v === "Bank" ? t(lang, "lpw.method_bank", "Bank")
+    : v === "Hawala" ? t(lang, "lpw.method_hawala", "Hawala")
+    : v;
+  const chargeLabel = (k: string) =>
+    k === "freight" ? t(lang, "lpw.charge_freight", "Freight")
+    : k === "unloading" ? t(lang, "lpw.charge_unloading", "Unloading")
+    : k === "labour" ? t(lang, "lpw.charge_labour", "Labour")
+    : t(lang, "lpw.charge_other", "Other charge");
+  // Credit days → due date, counted from the booking date (the date can still be changed by hand).
+  const applyCreditDays = (days: string) => {
+    const n = Number(days);
+    if (!Number.isFinite(n) || n <= 0) return;
+    const base = savedRow?.created_at ? new Date(savedRow.created_at) : new Date();
+    base.setDate(base.getDate() + n);
+    setCreditDueDate(base.toISOString().slice(0, 10));
+  };
+  const goToStep = (n: 1 | 2 | 3 | 4 | 5) => {
+    if (n === 5) { if (stage === "posted") setCurrentStep(5); return; }
+    if (n >= 2 && currentStep === 1 && !validateBookingStep()) return;
+    if (n >= 3 && !validateGoodsStep()) return;
+    if (n >= 4 && !validatePaymentLoadingStep()) return;
+    setCurrentStep(n);
+  };
   const condLabel = (c: string) =>
     c === "Credit" ? t(lang, "lpw.cond_credit", "Credit")
     : c === "Advance" ? t(lang, "lpw.cond_advance", "Advance")
@@ -2683,17 +2761,16 @@ export function LocalPurchaseView({
       serials: canonicalSerials(savedRow),
     };
   })();
+  // Truck, driver and dates are kept in the Loading screen (owner-approved design); the bill shows where the goods go.
   const loadingRows: Array<[React.ReactNode, React.ReactNode]> = [
-    [t(lang, "lpw.loading_type", "Shipment / Loading Type"), loadingTypeLabel(shipmentType)],
-    ...(loadingFields.includes("truckNo") ? [[t(lang, "lpw.truck_no", "Truck No."), truckNo || null] as [React.ReactNode, React.ReactNode]] : []),
-    ...(loadingFields.includes("driverName") ? [[t(lang, "lpw.driver_name", "Driver Name"), driverName || null] as [React.ReactNode, React.ReactNode]] : []),
-    ...(loadingFields.includes("loadingDate") ? [[t(lang, "lpw.dispatch_date", "Loading / Dispatch Date"), loadingDate || null] as [React.ReactNode, React.ReactNode]] : []),
-    ...(loadingFields.includes("route") ? [[t(lang, "lpw.route", "Route / Destination"), loadingRoute || null] as [React.ReactNode, React.ReactNode]] : []),
+    [t(lang, "lpw.goes_to", "Goes to"), loadingTypeLabel(shipmentType)],
     ...(loadingFields.includes("warehouse") ? [[t(lang, "lp.wh_master", "Warehouse Master"), warehouseName || null] as [React.ReactNode, React.ReactNode]] : []),
     ...(loadingFields.includes("transferDate") ? [[t(lang, "lpw.transfer_date", "Transfer Date"), transferDate || null] as [React.ReactNode, React.ReactNode]] : []),
   ];
   const paymentRows: Array<[React.ReactNode, React.ReactNode, ("blue" | "emerald" | "rose" | "amber")?]> = [
     [t(lang, "lpw.payment_condition", "Payment Condition"), condLabel(lpCondition), "blue"],
+    ...(paymentMethod ? [[t(lang, "lpw.payment_method", "Payment Method"), `${methodLabel(paymentMethod)}${paymentMethod === "Bank" && paidBy ? ` · ${instrumentLabel(paidBy)}` : ""}`] as [React.ReactNode, React.ReactNode]] : []),
+    ...(lpCondition === "Credit" && Number(creditDays) > 0 ? [[t(lang, "lpw.credit_days", "Credit Days"), `${creditDays} ${t(lang, "lpw.days", "days")}`] as [React.ReactNode, React.ReactNode]] : []),
     [t(lang, "lpw.payment_type", "Payment Type"), paymentTypeText],
     [t(lang, "lpw.total_amount", "Total Amount"), `${purchaseCurrency} ${fmtAmount(combinedBillCost)}`],
     [t(lang, "lpw.due_now", "Due Now"), `${purchaseCurrency} ${fmtAmount(paySplit.upfront)}`, "emerald"],
@@ -2739,128 +2816,116 @@ export function LocalPurchaseView({
     setWizardNotice({ tone: "ok", text: t(lang, "lpw.line_editing", "The line is in the form. Change it and click Add Item to List.") });
   }
 
+  const infoCards = (
+    <InfoCards lang={lang} bill={billInfo} drCode={purchaseAccountNo} drName={selectedPurchaseAccount?.name} crCode={salesAccountNo || brokerAccountNo} crName={selectedSalesAccount?.name}
+      companies={{ dr: accountCompanies.dr?.id ?? null, cr: accountCompanies.cr?.id ?? null }}
+      onPickCompany={editable ? (side, c) => setAccountCompanies((prev) => ({ ...prev, [side]: c })) : undefined} />
+  );
+  // The three cards under the goods table on Steps 1 and 2 (owner-approved design): where the goods go, payment, goods.
+  const bottomCards = (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="lpw-bottom-cards">
+      <PanelCard testId="lpw-card-loading" icon={<Truck className="h-4 w-4" />} title={t(lang, "lpw.card_loading_warehouse", "Loading / Warehouse")}
+        right={<span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">{loadingTypeLabel(shipmentType)}</span>}>
+        {loadingRows.map(([l, v], i) => <KV key={i} label={l} value={v} />)}
+        <p className="mt-2 text-[11px] text-slate-500">{t(lang, "lpw.loading_screen_note", "Truck, driver and dates are filled in the Loading screen, as the system does today.")}</p>
+      </PanelCard>
+      <PanelCard testId="lpw-card-payment" icon={<Coins className="h-4 w-4" />} title={t(lang, "lpw.payment_details", "Payment Details")}>
+        {paymentRows.map(([l, v], i) => <KV key={i} label={l} value={v} />)}
+      </PanelCard>
+      <PanelCard testId="lpw-card-goods" icon={<Package className="h-4 w-4" />} title={t(lang, "lpw.card_goods_details", "Goods Details")}>
+        <KV label={t(lang, "lpw.origin_country", "Origin Country")} value={billInfo.origin} />
+        {goodsRows.map(([l, v], i) => <KV key={i} label={l} value={v} />)}
+        <KV label={t(lang, "lpw.total_tax", "Total Tax")} value={`${purchaseCurrency} ${fmtAmount(draftItems.reduce((a, i) => a + (Number(i.taxAmount) || 0), 0))}`} />
+      </PanelCard>
+    </div>
+  );
+
+  function openNewPurchase() {
+    setEditingPurchaseId(null);
+    if (isGlobalUser) {
+      setScopeCountryId(selectedCountryId);
+      setScopeBranchId(selectedBranchId);
+      setScopeCityBranchId(selectedCityBranchId);
+      setIsScopeModalOpen(true);
+      return;
+    }
+    setIsFormOpen(true);
+    setDraftItems([]);
+    resetItemFields();
+    setCurrentStep(1);
+  }
+  openNewPurchaseRef.current = openNewPurchase;
+
   return (
     <div className="w-full px-3 sm:px-6 py-4 space-y-6" dir={isRtl ? "rtl" : "ltr"}>
       {/* Top Header & Navigation */}
       {isFormOpen ? (
         /* Voucher / Form Top Action Bar */
         /* Unified Voucher Top Action Bar — Single Sleek Strip (No duplicates) */
-        <section data-erp-page-actions className="no-print relative z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 shadow-xs backdrop-blur-md transition-all dark:border-slate-800 dark:bg-slate-900/95 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setIsFormOpen(false)}
-              className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition-all hover:border-blue-400 hover:bg-blue-50/80 hover:text-blue-700 hover:shadow-xs active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              title={t(lang, "lp.back_to_registry", "Back to Registry")}
-            >
-              <div className="flex h-5 w-5 items-center justify-center rounded-lg bg-white text-slate-600 shadow-2xs transition-colors group-hover:bg-blue-600 group-hover:text-white dark:bg-slate-700 dark:text-slate-300">
-                <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5 rtl:rotate-180 rtl:group-hover:translate-x-0.5" />
+        <section data-erp-page-actions className="no-print relative z-30 space-y-2" data-testid="lpw-topbar">
+          <div className="flex min-w-0 items-center gap-2.5 px-1">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-700 text-xs font-black text-white shadow-sm">LP</span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-base font-bold text-[#0b1f44] dark:text-slate-100 sm:text-[17px]">
+                  {t(lang, "lpw.title", "Local Purchase")}
+                </h1>
+                <span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold",
+                  stage === "posted" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : stage === "awaiting_posting" ? "border-blue-200 bg-blue-50 text-blue-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
+                  {stage !== "pending" ? billInfo.status : editingPurchaseId ? t(lang, "lp.editing_draft", "EDITING DRAFT") : t(lang, "purchase.draft_badge", "DRAFT")}
+                </span>
               </div>
-              <span className="text-[11px] font-black uppercase tracking-wider hidden sm:inline">
-                {t(lang, "lp.back_to_registry", "Back to Registry")}
-              </span>
-            </button>
-
-            <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block" />
-
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-xl bg-blue-600 text-white font-black text-xs flex items-center justify-center shadow-xs shrink-0">
-                LP
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate text-xs font-black text-slate-900 dark:text-slate-100 sm:text-sm">
-                    {t(lang, "lp.voucher_title", "Local Purchase Booking Voucher")}
-                  </h1>
-                  <span className="px-1.5 py-0.5 rounded text-[11px] font-black uppercase bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800 whitespace-nowrap">
-                    {stage !== "pending" ? billInfo.status : editingPurchaseId ? t(lang, "lp.editing_draft", "EDITING DRAFT") : t(lang, "purchase.draft_badge", "DRAFT")}
-                  </span>
-                </div>
-                <p className="hidden md:block truncate text-[11px] font-medium text-slate-400">
-                  {activeBranch?.companyName || "Damaan Business Group"} &mdash; {activeBranch?.name || "—"} ({[scopeLabels.country, scopeLabels.city].filter(Boolean).join(", ") || "—"})
-                </p>
-              </div>
+              <p className="truncate text-[11.5px] text-slate-500">
+                {billInfo.bookingNo ? <span className="font-mono">{billInfo.bookingNo} · </span> : null}
+                {activeBranch?.companyName || "Damaan Business Group"} &mdash; {activeBranch?.name || "—"} ({[scopeLabels.country, scopeLabels.city].filter(Boolean).join(", ") || "—"})
+              </p>
             </div>
           </div>
 
-          {/* Stepper in Top Bar — 4 Compact Steps */}
-          <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 p-1 rounded-xl shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setCurrentStep(1)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase flex items-center gap-1 transition-all ${
-                currentStep === 1
-                  ? "bg-teal-700 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <span>{t(lang, "lp.step1_tab", "Booking")}</span>
-            </button>
-            <ArrowRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-600 shrink-0 rtl:rotate-180" />
-            <button
-              type="button"
-              onClick={() => {
-                if (currentStep === 1 && !validateBookingStep()) return;
-                setCurrentStep(2);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase flex items-center gap-1 transition-all ${
-                currentStep === 2
-                  ? "bg-teal-700 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <span>{t(lang, "lp.step2_tab", "Goods")}</span>
-            </button>
-            <ArrowRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-600 shrink-0 rtl:rotate-180" />
-            <button
-              type="button"
-              onClick={() => {
-                if (currentStep === 1 && !validateBookingStep()) return;
-                if (!validateGoodsStep()) return;
-                setCurrentStep(3);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase flex items-center gap-1 transition-all ${
-                currentStep === 3
-                  ? "bg-teal-700 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <span>{t(lang, "lp.step3_tab", "Payment & Loading")}</span>
-            </button>
-            <ArrowRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-600 shrink-0 rtl:rotate-180" />
-            <button
-              type="button"
-              onClick={() => {
-                if (currentStep === 1 && !validateBookingStep()) return;
-                if (!validateGoodsStep()) return;
-                if (!validatePaymentLoadingStep()) return;
-                setCurrentStep(4);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase flex items-center gap-1 transition-all ${
-                currentStep === 4
-                  ? "bg-teal-700 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <span>{t(lang, "lp.queue_step", "4 Verify & Transfer")}</span>
-            </button>
-            <ArrowRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-600 shrink-0 rtl:rotate-180" />
-            <button
-              type="button"
-              data-testid="lpw-tab-5"
-              disabled={stage !== "posted"}
-              title={stage !== "posted" ? t(lang, "lpw.s5_locked_hint", "Opens after the bill is posted") : undefined}
-              onClick={() => setCurrentStep(5)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase flex items-center gap-1 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-                currentStep === 5
-                  ? "bg-teal-700 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <span>{t(lang, "lpw.s5_tab", "5 Posted & Next")}</span>
-            </button>
-          </div>
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 p-1.5 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+          {/* Five equal step buttons (owner-approved design) — the same step rules as before */}
+          <nav className="flex w-full flex-1 gap-1 sm:grid sm:grid-cols-5 sm:gap-1.5 lg:w-auto lg:min-w-[560px]" data-testid="lpw-steps" aria-label={t(lang, "lpw.steps", "Steps")}>
+            {([
+              [1, t(lang, "lpw.step1_tab", "Booking")],
+              [2, t(lang, "lpw.step2_tab", "Goods")],
+              [3, t(lang, "lpw.step3_tab", "Payment & Loading")],
+              [4, t(lang, "lpw.step4_tab", "Verify & Transfer")],
+              [5, t(lang, "lpw.step5_tab", "Posted & Next")],
+            ] as Array<[1 | 2 | 3 | 4 | 5, string]>).map(([n, label]) => {
+              const active = currentStep === n;
+              const done = n < currentStep || (n < 5 && stage === "posted");
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  data-testid={`lpw-tab-${n}`}
+                  aria-current={active ? "step" : undefined}
+                  disabled={n === 5 && stage !== "posted"}
+                  title={n === 5 && stage !== "posted" ? t(lang, "lpw.s5_locked_hint", "Opens after the bill is posted") : undefined}
+                  onClick={() => goToStep(n)}
+                  className={cn("flex h-10 min-w-0 items-center justify-center gap-2 rounded-xl border px-2 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50",
+                    active ? "flex-[3] sm:flex-none" : "flex-1 sm:flex-none",
+                    active ? "border-blue-700 bg-blue-700 text-white shadow-sm" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100")}
+                >
+                  <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px]",
+                    active ? "bg-white text-blue-700" : done ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
+                    {done && !active ? <Check className="h-3 w-3" /> : n}
+                  </span>
+                  <span className={cn("truncate", active ? "inline" : "hidden sm:inline")}>{label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
+          <div className="flex flex-wrap items-center gap-1.5 border-s border-blue-100 ps-2 dark:border-slate-700">
+            <button type="button" onClick={() => setIsFormOpen(false)} data-testid="lpw-register" title={t(lang, "lp.back_to_registry", "Back to Registry")}
+              className="inline-flex h-10 min-w-[96px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-bold text-[#0b1f44] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t(lang, "lpw.register", "Register")}
+            </button>
+            <button type="button" onClick={() => { setPendingNew(true); setIsFormOpen(false); }} data-testid="lpw-new"
+              className="inline-flex h-10 min-w-[96px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-bold text-[#0b1f44] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <Plus className="h-3.5 w-3.5" /> {t(lang, "lpw.new", "New")}
+            </button>
           <div className="flex items-center gap-2">
             <div className="relative" ref={reportsMenuRef}>
               <Button
@@ -2869,7 +2934,7 @@ export function LocalPurchaseView({
                 data-testid="lpw-reports-button"
                 aria-expanded={isReportsOpen}
                 onClick={() => setIsReportsOpen((prev) => !prev)}
-                className="h-8 gap-1.5 rounded-xl bg-blue-600 px-3 text-[11px] font-bold text-white shadow-2xs hover:bg-blue-700"
+                className="h-10 min-w-[96px] gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-bold text-[#0b1f44] shadow-none hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
                 <span>{t(lang, "nav.reports", "Reports")}</span>
@@ -2902,11 +2967,13 @@ export function LocalPurchaseView({
               variant="outline"
               size="icon"
               onClick={() => setIsFormOpen(false)}
-              className="h-8 w-8 rounded-xl border-rose-200/80 bg-rose-50/70 text-rose-600 shadow-2xs hover:border-rose-300 hover:bg-rose-100 hover:text-rose-700 active:scale-95 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-400"
+              className="h-10 w-10 rounded-xl border-slate-200 bg-white text-slate-600 shadow-none hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               title={t(lang, "pa.close", "Close")}
             >
               <X className="h-4 w-4" />
             </Button>
+          </div>
+          </div>
           </div>
         </section>
       ) : null}
@@ -2932,12 +2999,6 @@ export function LocalPurchaseView({
           })()}
 
           {/* Step 5 — Posted & Next: the bill is posted; show its references and the next actions */}
-          {currentStep === 5 && canCorrect && savedRow?.id ? (
-            <Button type="button" onClick={() => startCorrection(savedRow)} data-testid="lpw-edit-posted-step5" className="h-10 rounded-lg bg-amber-600 px-6 hover:bg-amber-700 text-white text-xs font-extrabold">
-              <Edit3 className="h-4 w-4" /> {t(lang, "lpw.edit_posted", "Edit Bill")}
-            </Button>
-          ) : null}
-
           {currentStep === 5 ? (
             <PostedNextPanel
               lang={lang}
@@ -2956,44 +3017,36 @@ export function LocalPurchaseView({
               onBackToRegister={() => setIsFormOpen(false)}
               debitAccount={{ code: purchaseAccountNo || null, name: selectedPurchaseAccount?.name ?? null }}
               creditAccount={{ code: (salesAccountNo || brokerAccountNo) || null, name: selectedSalesAccount?.name ?? null }}
-            />
+              branchName={activeBranch?.name || null}
+              branchCode={billInfo.branchCode || null}
+              onEditBill={canCorrect && savedRow?.id ? () => startCorrection(savedRow) : null}
+            >
+              {infoCards}
+              <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} />
+            </PostedNextPanel>
           ) : null}
 
           {/* 2-Column Split: Active Step Form (Left) vs Added Goods Table (Right) */}
-          <div className={cn("grid grid-cols-1 gap-4 items-start", currentStep === 4 ? "lg:grid-cols-[270px_minmax(0,1fr)]" : "xl:grid-cols-[360px_minmax(0,1fr)]", currentStep === 5 && "hidden")} data-testid="lpw-layout" data-step={currentStep}>
+          <div className={cn("grid grid-cols-1 gap-4 items-start", currentStep === 4 ? "lg:grid-cols-[280px_minmax(0,1fr)]" : "xl:grid-cols-[400px_minmax(0,1fr)]", currentStep === 5 && "hidden")} data-testid="lpw-layout" data-step={currentStep}>
             <div className="min-w-0 space-y-3">
-            <Card className="border-slate-200 shadow-[0_1px_0_rgba(15,23,42,0.04),0_10px_24px_-16px_rgba(15,23,42,0.35)] rounded-2xl overflow-hidden" data-testid="lpw-left-panel">
-              <CardHeader className="bg-amber-50/80 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900 px-3.5 py-2.5 flex flex-row items-center justify-between">
-                <CardTitle className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                  {currentStep === 1 && <><FileText className="h-4 w-4 text-blue-600" /> {t(lang, "lp.step1_header", "STEP 1: BOOKING")}</>}
-                  {currentStep === 2 && <><Package className="h-4 w-4 text-emerald-600" /> {t(lang, "lp.step2_header", "STEP 2: GOODS ENTRY")}</>}
-                  {currentStep === 3 && <><CreditCard className="h-4 w-4 text-blue-600" /> {t(lang, "lp.step3_header", "STEP 3: PAYMENT & LOADING")}</>}
-                  {currentStep === 4 && <><CheckCircle2 className="h-4 w-4 text-emerald-600" /> {t(lang, "lpw.step4_header", "Step 4: Verify & Transfer")}</>}
+            <Card className={cn(bkCardClass, "rounded-2xl")} data-testid="lpw-left-panel">
+              <CardHeader className={cn(bkHeaderClass, "flex-row justify-between space-y-0")}>
+                <CardTitle className="flex items-center gap-2 text-sm font-bold text-[#0b1f44] dark:text-slate-100">
+                  {currentStep === 1 && <><FileText className="h-4 w-4 text-blue-700" /> {t(lang, "lpw.left_title_1", "Step 1 · Booking")}</>}
+                  {currentStep === 2 && <><Package className="h-4 w-4 text-blue-700" /> {t(lang, "lpw.left_title_2", "Step 2 · Goods")}</>}
+                  {currentStep === 3 && <><CreditCard className="h-4 w-4 text-blue-700" /> {t(lang, "lpw.left_title_3", "Step 3 · Payment & Loading")}</>}
+                  {currentStep === 4 && <><CheckCircle2 className="h-4 w-4 text-blue-700" /> {t(lang, "lpw.left_title_4", "Step 4 · Verify & Transfer")}</>}
                 </CardTitle>
-                <div className="flex items-center gap-2">
-                  <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded border whitespace-nowrap", stage === "posted" ? "text-emerald-800 bg-emerald-50 border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700" : stage === "awaiting_posting" ? "text-blue-800 bg-blue-50 border-blue-400 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-700" : "text-amber-800 bg-amber-50 border-amber-400 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700")}>
-                    {stage === "pending" ? t(lang, "purchase.draft_badge", "DRAFT") : billInfo.status}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsFormOpen(false)}
-                    className="p-1 text-amber-800/70 hover:text-amber-900 hover:bg-amber-300/50 dark:text-amber-300/70 dark:hover:bg-amber-800/50 rounded-lg transition"
-                    title={t(lang, "lp.close_form_return", "Close Form & Return to Registry")}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
+                <span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold", stage === "posted" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : stage === "awaiting_posting" ? "border-blue-200 bg-blue-50 text-blue-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
+                  {stage === "pending" ? t(lang, "purchase.draft_badge", "DRAFT") : billInfo.status}
+                </span>
               </CardHeader>
 
-            <CardContent className="p-3.5 sm:p-4 space-y-4">
+            <CardContent className="space-y-3 bg-slate-50/60 p-3 dark:bg-slate-950/40">
               
-              {/* STEP 1: BILL INFORMATION */}
+              {/* STEP 1: BILL INFORMATION — numbered parts (owner-approved design); fields and rules unchanged */}
               {currentStep === 1 && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="border-l-2 border-blue-600 pl-2">
-                    <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">{t(lang, "lp.bill_accounts_info", "1. Bill & Accounts Information")}</h4>
-                  </div>
-
+                <div className="space-y-3 animate-in fade-in duration-200">
                   <div className="flex justify-end">
                     <IntakeDraftPicker targetModule="local_purchases" lang={lang} onPicked={() => window.location.reload()} />
                   </div>
@@ -3008,10 +3061,10 @@ export function LocalPurchaseView({
                     }}
                   />
 
-                  <div className="space-y-3">
+                  <BkFormPart n={1} title={t(lang, "lpw.part_accounts", "Accounts")} testId="lpw-part-accounts">
                     {/* 1. Sales Account (CR) */}
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.sales_account_cr", "Sales Account (CR) *")}</label>
+                      <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.sales_account_cr", "Sales Account (CR) *")}</label>
                       <SearchSelect
                         value={salesAccountNo}
                         onValueChange={(val) => setSalesAccountNo(val)}
@@ -3039,7 +3092,7 @@ export function LocalPurchaseView({
 
                     {/* 2. Purchase Account (DR) */}
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.purchase_account_dr", "Purchase Account (DR) *")}</label>
+                      <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.purchase_account_dr", "Purchase Account (DR) *")}</label>
                       <SearchSelect
                         value={purchaseAccountNo}
                         onValueChange={(val) => setPurchaseAccountNo(val)}
@@ -3064,35 +3117,24 @@ export function LocalPurchaseView({
                         </div>
                       )}
                     </div>
+                  </BkFormPart>
 
-                    {/* 3. Broker / Agent Selection (Yes / No) */}
-                    <div className="rounded-xl border border-slate-200 p-2.5 bg-slate-50/50 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-bold text-slate-700 uppercase flex items-center gap-1">
-                          <User className="h-3 w-3 text-purple-600" /> {t(lang, "lp.broker_involved", "Broker / Agent")}
-                        </label>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => { setHasBroker(false); setBrokerAccountNo(""); setTempBrokerName(""); }}
-                            className={`px-2.5 py-0.5 rounded text-[11px] font-extrabold uppercase transition ${
-                              !hasBroker ? "bg-slate-700 text-white shadow-2xs" : "bg-white text-slate-500 border border-slate-200 hover:bg-slate-100"
-                            }`}
-                          >
-                            {t(lang, "common.no", "No")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setHasBroker(true)}
-                            className={`px-2.5 py-0.5 rounded text-[11px] font-extrabold uppercase transition ${
-                              hasBroker ? "bg-purple-600 text-white shadow-2xs" : "bg-white text-slate-500 border border-slate-200 hover:bg-slate-100"
-                            }`}
-                          >
-                            {t(lang, "common.yes", "Yes")}
-                          </button>
-                        </div>
-                      </div>
-
+                  <BkFormPart n={2} title={t(lang, "lpw.part_contract_origin", "Contract & Origin")} testId="lpw-part-contract">
+                    {/* Broker / Agent — a drop-down (Yes / No) */}
+                    <div>
+                      <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.broker_involved", "Broker / Agent")}</label>
+                      <select
+                        value={hasBroker ? "yes" : "no"}
+                        data-testid="lpw-broker"
+                        onChange={(e) => {
+                          if (e.target.value === "yes") { setHasBroker(true); return; }
+                          setHasBroker(false); setBrokerAccountNo(""); setTempBrokerName("");
+                        }}
+                        className={inp}
+                      >
+                        <option value="no">{t(lang, "common.no", "No")}</option>
+                        <option value="yes">{t(lang, "common.yes", "Yes")}</option>
+                      </select>
                       {hasBroker && (
                         <div className="pt-2 border-t border-slate-200 space-y-2 animate-in fade-in duration-150">
                           <div className="flex items-center gap-3">
@@ -3146,7 +3188,7 @@ export function LocalPurchaseView({
                           ) : (
                             <div className="grid grid-cols-2 gap-2 bg-white p-2 rounded-lg border border-purple-100">
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-0.5">{t(lang, "lp.broker_name", "Broker Name *")}</label>
+                                <label className="block text-[12px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">{t(lang, "lp.broker_name", "Broker Name *")}</label>
                                 <input
                                   value={tempBrokerName}
                                   onChange={e => setTempBrokerName(e.target.value)}
@@ -3155,7 +3197,7 @@ export function LocalPurchaseView({
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-0.5">{t(lang, "lp.broker_phone", "Phone / Contact")}</label>
+                                <label className="block text-[12px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">{t(lang, "lp.broker_phone", "Phone / Contact")}</label>
                                 <input
                                   value={tempBrokerPhone}
                                   onChange={e => setTempBrokerPhone(e.target.value)}
@@ -3168,10 +3210,10 @@ export function LocalPurchaseView({
                         </div>
                       )}
                     </div>
-
+                    <div className="grid grid-cols-2 gap-2.5">
                     {/* 3a. Contract No. */}
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                      <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">
                         {t(lang, "lp.contract_no", "Contract No.")}
                       </label>
                       <input
@@ -3179,19 +3221,18 @@ export function LocalPurchaseView({
                         value={contractNo}
                         onChange={e => setContractNo(e.target.value)}
                         placeholder={t(lang, "lp.contract_no_ph", "Contract no.")}
-                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none"
+                        className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none"
                       />
                     </div>
-
                     {/* Origin Country */}
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1 flex items-center gap-1">
+                      <label className="mb-1 flex items-center gap-1 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
                         <Globe className="h-3 w-3 text-blue-600" /> {t(lang, "lp.origin_country", "Origin Country")}
                       </label>
                       <select
                         value={originCountryId}
                         onChange={e => setOriginCountryId(e.target.value)}
-                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none font-semibold"
+                        className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-semibold"
                       >
                         <option value="">{t(lang, "lp.local_branch_country", "Local (Branch Country)")}</option>
                         {countries.map(c => (
@@ -3199,35 +3240,35 @@ export function LocalPurchaseView({
                         ))}
                       </select>
                     </div>
+                    </div>
+                  </BkFormPart>
 
-                    {/* Payment Condition — carried forward to Step 3 and Step 4 */}
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lpw.payment_condition_req", "Payment Condition *")}</label>
-                      <div className="grid grid-cols-2 gap-1.5" role="radiogroup" data-testid="lpw-condition">
-                        {LP_CONDITIONS.map((c) => (
-                          <button
-                            key={c}
-                            type="button"
-                            role="radio"
-                            aria-checked={lpCondition === c}
-                            data-value={c}
-                            onClick={() => { setLpCondition(c); setVerifyConfirmed(false); }}
-                            className={cn(
-                              "h-8 rounded-lg border px-2 text-[11.5px] font-bold transition",
-                              lpCondition === c
-                                ? "border-teal-600 bg-teal-50 text-teal-800 shadow-[inset_0_0_0_1px_rgba(13,148,136,0.4)] dark:bg-teal-950/40 dark:text-teal-200"
-                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                            )}
-                          >
-                            {condLabel(c)}
-                          </button>
-                        ))}
+                  <BkFormPart n={3} title={t(lang, "lpw.part_payment_loading", "Payment & Loading")} testId="lpw-part-payment">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {/* Payment Condition — carried forward to Step 3 and Step 4 */}
+                      <div>
+                        <label className={lbl}>{t(lang, "lpw.payment_condition_req", "Payment Condition *")}</label>
+                        <select
+                          value={lpCondition}
+                          data-testid="lpw-condition"
+                          onChange={(e) => { setLpCondition(e.target.value as LpCondition); setVerifyConfirmed(false); }}
+                          className={inp}
+                        >
+                          {LP_CONDITIONS.map((c) => <option key={c} value={c}>{condLabel(c)}</option>)}
+                        </select>
+                      </div>
+                      {/* Payment Method — a name only; the details are asked in Step 3 */}
+                      <div>
+                        <label className={lbl}>{t(lang, "lpw.payment_method", "Payment Method")}</label>
+                        <select value={paymentMethod} data-testid="lpw-payment-method" onChange={(e) => { setPaymentMethod(e.target.value); if (e.target.value !== "Bank") setPaidBy(""); }} className={inp}>
+                          <option value="">{t(lang, "lpw.select", "Select…")}</option>
+                          {LP_PAYMENT_METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+                        </select>
                       </div>
                     </div>
-
                     {/* Shipment / Loading Type — carried forward to Step 3 */}
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lpw.loading_type_req", "Shipment / Loading Type *")}</label>
+                      <label className={lbl}>{t(lang, "lpw.loading_type_req", "Shipment / Loading Type *")}</label>
                       <select
                         value={shipmentType}
                         data-testid="lpw-loading-type"
@@ -3236,17 +3277,19 @@ export function LocalPurchaseView({
                           setShipmentType(nextType);
                           setShippingMode(SHIPMENT_TYPE_TO_SHIPPING_MODE[nextType] || "Loading");
                         }}
-                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold outline-none"
+                        className={inp}
                       >
                         {LP_LOADING_TYPE_OPTIONS.map(o => <option key={o} value={o}>{loadingTypeLabel(o)}</option>)}
                       </select>
-                      <p className="mt-1 text-[10.5px] text-slate-400">{t(lang, "lpw.carry_note", "Payment Condition and Loading Type open the matching fields in Step 3.")}</p>
+                      <p className="mt-1 text-[11px] text-slate-500">{t(lang, "lpw.carry_note_v2", "The days, dates and how it is paid are asked in Step 3.")}</p>
                     </div>
+                  </BkFormPart>
 
+                  <BkFormPart n={4} title={t(lang, "lpw.part_remarks", "Remarks / Terms")} testId="lpw-part-remarks">
                     {/* Remarks / Terms Notes */}
                     <div>
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase">{t(lang, "lp.remarks_label", "Remarks / Terms Notes")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 dark:text-slate-300">{t(lang, "lp.remarks_label", "Remarks / Terms Notes")}</label>
                         <BillReportLibraryPicker variant="light" kind="final" lang={lang} onPick={(text) => setRemarks(text)} />
                       </div>
                       <textarea
@@ -3257,32 +3300,28 @@ export function LocalPurchaseView({
                         className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs outline-none font-sans"
                       />
                     </div>
+                  </BkFormPart>
 
-                    <div className="grid grid-cols-2 gap-2 pt-2">
-                      <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} data-testid="lpw-save-draft-1"
-                        className="h-9 rounded-lg text-xs font-bold">
-                        {t(lang, "lpw.save_draft", "Save Draft")}
-                      </Button>
-                      <Button type="button" data-testid="lpw-next-2" onClick={() => { if (!validateBookingStep()) return; setCurrentStep(2); }}
-                        className="h-9 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold flex items-center justify-center gap-1">
-                        {t(lang, "lp.next_goods_entry", "Next: Goods Entry")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-                      </Button>
-                    </div>
-                  </div>
+                  <BkStepFooter
+                    lang={lang}
+                    saving={saving}
+                    onSave={editable ? () => void persistDraft() : undefined}
+                    saveLabel={t(lang, "lpw.save_draft", "Save Draft")}
+                    saveTestId="lpw-save-draft-1"
+                    onNext={() => { if (!validateBookingStep()) return; setCurrentStep(2); }}
+                    nextTestId="lpw-next-2"
+                    className="shadow-none"
+                  />
                 </div>
               )}
 
               {/* STEP 2: GOODS ENTRY */}
               {currentStep === 2 && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="border-l-2 border-emerald-600 pl-2">
-                    <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">{t(lang, "lp.goods_entry_section", "2. Goods Entry & Pricing Metrics")}</h4>
-                  </div>
-
-                  <div className="space-y-3">
+                <div className="space-y-3 animate-in fade-in duration-200">
+                  <BkFormPart n={1} title={t(lang, "lpw.part_goods", "Goods")} testId="lpw-part-goods">
                     {/* 1. Goods Name */}
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.goods_selection", "Goods Selection (Goods Name) *")}</label>
+                      <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.goods_selection", "Goods Selection (Goods Name) *")}</label>
                       <select
                         value={goodsId}
                         onChange={e => {
@@ -3291,7 +3330,7 @@ export function LocalPurchaseView({
                           setCustomGoodsName("");
                           resetItemFields();
                         }}
-                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold outline-none"
+                        className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-semibold outline-none"
                       >
                         <option value="">{t(lang, "lp.select_goods", "Select Goods Master...")}</option>
                         {goodsOptions.map(g => (
@@ -3304,7 +3343,7 @@ export function LocalPurchaseView({
                           value={customGoodsName}
                           onChange={e => setCustomGoodsName(e.target.value)}
                           placeholder={t(lang, "lp.ph_custom_goods", "Enter Custom Goods Name...")}
-                          className="w-full h-9 mt-2 rounded-lg border border-blue-300 bg-blue-50/50 px-3 text-xs font-bold outline-none"
+                          className="w-full h-10 mt-2 rounded-xl border border-blue-300 bg-blue-50/50 px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-bold outline-none"
                         />
                       )}
                     </div>
@@ -3312,21 +3351,21 @@ export function LocalPurchaseView({
                                         {/* HS Code & Allot Name/ID — Prototype Step 2 fields */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.hs_code", "HS Code")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.hs_code", "HS Code")}</label>
                         <input
                           value={hsCode}
                           onChange={e => setHsCode(e.target.value)}
                           placeholder={t(lang, "lp.ph_hs_code", "HS Code")}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono font-bold text-slate-700 outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold text-slate-700 outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.allot_id", "Allot Name / ID")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.allot_id", "Allot Name / ID")}</label>
                         <input
                           value={allotId}
                           onChange={e => setAllotId(e.target.value)}
                           placeholder="ALT-5239"
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono font-bold text-blue-700 outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold text-blue-700 outline-none"
                         />
                       </div>
                     </div>
@@ -3334,31 +3373,34 @@ export function LocalPurchaseView({
 {/* 2. Chassis / Lot Code */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.chassis_lot", "Chassis / Lot Code")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.chassis_lot", "Chassis / Lot Code")}</label>
                         <input
                           value={chassisCode}
                           onChange={e => setChassisCode(e.target.value)}
                           placeholder={t(lang, "lp.ph_chassis", "Auto / Chassis #")}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono outline-none text-blue-700 font-bold"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono outline-none text-blue-700 font-bold"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.lot_mark", "Lot Number / Mark")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.lot_mark", "Lot Number / Mark")}</label>
                         <input
                           value={lotNo}
                           onChange={e => setLotNo(e.target.value)}
                           placeholder={th("e.g. Lot-100")}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono font-bold text-slate-800 outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold text-slate-800 outline-none"
                         />
                       </div>
                     </div>
 
+                  </BkFormPart>
+
+                  <BkFormPart n={2} title={t(lang, "lpw.part_brand_quality", "Brand & Quality")} testId="lpw-part-brand">
                     {/* 3. Brand & 4. Size */}
                     <div className="grid grid-cols-2 gap-3">
                       {/* Brand with popover + New Brand */}
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.brand_label", "Brand")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.brand_label", "Brand")}</label>
                         {brandOptions.length > 0 ? (
                           <MasterSelectPopover
                             label=""
@@ -3376,7 +3418,7 @@ export function LocalPurchaseView({
                               value={brand}
                               onChange={e => setBrand(e.target.value)}
                               placeholder={th("e.g. Brand Name")}
-                              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none"
+                              className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none"
                             />
                             {selectedGood && (
                               <button type="button" onClick={() => setIsAddingBrandModal(true)}
@@ -3390,7 +3432,7 @@ export function LocalPurchaseView({
 
                       {/* Size with popover + New Size */}
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.size_spec", "Size Specification")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.size_spec", "Size Specification")}</label>
                         {sizeOptions.length > 0 ? (
                           <MasterSelectPopover
                             label=""
@@ -3408,7 +3450,7 @@ export function LocalPurchaseView({
                               value={size}
                               onChange={e => setSize(e.target.value)}
                               placeholder={th("e.g. Size / Spec")}
-                              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none"
+                              className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none"
                             />
                             {selectedGood && (
                               <button type="button" onClick={() => setIsAddingSizeModal(true)}
@@ -3424,46 +3466,49 @@ export function LocalPurchaseView({
                                         {/* Variety + Quality/Extra Details — Prototype Step 2 fields */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.variety", "Variety")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.variety", "Variety")}</label>
                         <input
                           value={variety}
                           onChange={e => setVariety(e.target.value)}
                           placeholder={t(lang, "lp.ph_variety", "Select Variety")}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none font-semibold text-slate-700"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-semibold text-slate-700"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.quality_extra", "Quality / Extra Details")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.quality_extra", "Quality / Extra Details")}</label>
                         <input
                           value={qualityDetails}
                           onChange={e => setQualityDetails(e.target.value)}
                           placeholder={t(lang, "lp.ph_quality_extra", "Quality / Extra Details")}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none"
                         />
                       </div>
                     </div>
 
-{/* 5. Quantity Type & 6. Quantity Number */}
+                  </BkFormPart>
+
+                  <BkFormPart n={3} title={t(lang, "lpw.part_qty_weight", "Quantity & Weight")} testId="lpw-part-qty">
+                    {/* 5. Quantity Type & 6. Quantity Number */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.qty_type", "Quantity Type (Packing)")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.qty_type", "Quantity Type (Packing)")}</label>
                         <select
                           value={quantityName}
                           onChange={e => setQuantityName(e.target.value)}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none font-semibold"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-semibold"
                         >
                           {QUANTITY_NAMES.map(qn => <option key={qn} value={qn}>{qn}</option>)}
                         </select>
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.qty_count", "Quantity Number (Count) *")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.qty_count", "Quantity Number (Count) *")}</label>
                         <input
                           type="number"
                           value={quantityCount}
                           onChange={e => setQuantityCount(e.target.value)}
                           placeholder="e.g. 800"
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono font-bold outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold outline-none"
                         />
                       </div>
                     </div>
@@ -3471,33 +3516,33 @@ export function LocalPurchaseView({
                     {/* 7. Weight per Quantity (KG) + Empty Tare (KG) */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.wt_per_pkg", "Weight per Quantity (KG) *")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.wt_per_pkg", "Weight per Quantity (KG) *")}</label>
                         <input
                           type="number"
                           step="any"
                           value={weightPerPkg}
                           onChange={e => setWeightPerPkg(e.target.value)}
                           placeholder={`Default: ${divideKgs} KG`}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono font-bold outline-none text-blue-700"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold outline-none text-blue-700"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.empty_tare", "1 Empty Tare Weight (KG)")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.empty_tare", "1 Empty Tare Weight (KG)")}</label>
                         <input
                           type="number"
                           step="any"
                           value={emptyKgs}
                           onChange={e => setEmptyKgs(e.target.value)}
                           placeholder={th("e.g. 1 KG")}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono font-bold text-red-600 outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold text-red-600 outline-none"
                         />
                       </div>
                     </div>
 
                     {/* 8. Total Weight (Auto Calculate) */}
                     <div className="p-2.5 bg-blue-50/60 border border-blue-100 rounded-xl">
-                      <label className="block text-[11px] font-bold text-blue-700 uppercase mb-1">Total Weight (Auto Calculate)</label>
+                      <label className="block text-[12px] font-semibold text-blue-700 mb-1">{t(lang, "lp.total_weight_auto", "Total Weight (Auto Calculate)")}</label>
                       <input
                         readOnly
                         value={`${netWeight.toLocaleString()} KG (Net Weight)`}
@@ -3508,11 +3553,11 @@ export function LocalPurchaseView({
                     {/* 9. Divide Type & 10. Divide Value */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.divide_type", "Divide Type")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.divide_type", "Divide Type")}</label>
                         <select
                           value={divideType}
                           onChange={e => setDivideType(e.target.value)}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none font-bold text-slate-700"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-bold text-slate-700"
                         >
                           <option value="D/KGs">{t(lang, "lp.d_kgs", "D/KGs (KG/Bag Divide)")}</option>
                           <option value="D/Ton">{t(lang, "lp.d_ton", "D/Ton (Metric Ton Divide)")}</option>
@@ -3521,36 +3566,39 @@ export function LocalPurchaseView({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.divide_value", "Divide Value (KG)")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.divide_value", "Divide Value (KG)")}</label>
                         <input
                           type="number"
                           step="any"
                           value={divideKgs}
                           onChange={e => setDivideKgs(Number(e.target.value) || 50)}
                           placeholder="50"
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono font-bold text-purple-700 outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold text-purple-700 outline-none"
                         />
                       </div>
                     </div>
 
                     {/* 11. Total Divide Units (Auto Calculate) */}
-                    <div className="p-2.5 bg-purple-50/60 border border-purple-100 rounded-xl">
-                      <label className="block text-[11px] font-bold text-purple-700 uppercase mb-1">{t(lang, "lp.total_divide_auto", "Total Divide Units (Auto Calculate)")}</label>
+                    <div className="p-2.5 bg-blue-50/60 border border-blue-100 rounded-xl">
+                      <label className="block text-[12px] font-semibold text-blue-700 mb-1">{t(lang, "lp.total_divide_auto", "Total Divide Units (Auto Calculate)")}</label>
                       <input
                         readOnly
                         value={`${numbers.toLocaleString()} Packs/Units`}
-                        className="w-full h-9 rounded-lg border border-purple-200 bg-white px-3 text-xs font-mono font-bold text-purple-700 outline-none"
+                        className="w-full h-10 rounded-xl border border-blue-200 bg-white px-3 text-[13px] font-mono font-bold text-blue-700 outline-none"
                       />
                     </div>
 
+                  </BkFormPart>
+
+                  <BkFormPart n={4} title={t(lang, "lpw.part_price_tax", "Price & Tax")} testId="lpw-part-price">
                     {/* 12. Price Type & 13. Unit Price */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.price_type", "Price Type (Rate Basis)")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.price_type", "Price Type (Rate Basis)")}</label>
                         <select
                           value={rateType}
                           onChange={e => setRateType(e.target.value as any)}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none font-bold text-slate-700"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-bold text-slate-700"
                         >
                           <option value="Per KG Weight">{t(lang, "lp.per_kg", "Per KG Weight")}</option>
                           <option value="Per Bag / Package">{t(lang, "lp.per_bag", "Per Bag / Package")}</option>
@@ -3558,14 +3606,14 @@ export function LocalPurchaseView({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.unit_price_rate", "Unit Price Rate *")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.unit_price_rate", "Unit Price Rate *")}</label>
                         <input
                           type="number"
                           step="any"
                           value={purchaseRate}
                           onChange={e => setPurchaseRate(e.target.value)}
                           placeholder="0.00"
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono font-bold outline-none text-emerald-600"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold outline-none text-emerald-600"
                         />
                       </div>
                     </div>
@@ -3573,20 +3621,20 @@ export function LocalPurchaseView({
                     {/* 14. Final Amount (Auto Calculate) & 15. Tax Type */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.final_amount_auto", "Final Amount (Auto Calculate)")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.final_amount_auto", "Final Amount (Auto Calculate)")}</label>
                         <input
                           readOnly
                           value={`${purchaseCurrency} ${finalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-mono font-bold text-slate-700 outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono font-bold text-slate-700 outline-none"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.tax_type_option", "Tax Type Option")}</label>
+                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.tax_type_option", "Tax Type Option")}</label>
                         <select
                           value={applyTax}
                           onChange={e => setApplyTax(e.target.value)}
-                          className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold outline-none"
+                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-bold outline-none"
                         >
                           <option value="No">{t(lang, "lp.no_tax", "No Tax")}</option>
                           <option value="Yes">{t(lang, "lp.apply_tax", "Apply Tax / VAT")}</option>
@@ -3596,18 +3644,18 @@ export function LocalPurchaseView({
 
                     {/* 16. Tax Percentage (Auto Calculate) */}
                     {applyTax === "Yes" && (
-                      <div className="grid grid-cols-2 gap-3 p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl">
+                      <div className="grid grid-cols-2 gap-3 p-2.5 bg-blue-50/60 border border-blue-100 rounded-xl">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.tax_pct", "Tax Percentage (%)")}</label>
+                          <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.tax_pct", "Tax Percentage (%)")}</label>
                           <input
                             type="number"
                             value={taxPercentage}
                             onChange={e => setTaxPercentage(e.target.value)}
-                            className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-mono outline-none"
+                            className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 font-mono outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.calc_tax", "Calculated Tax Amount")}</label>
+                          <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.calc_tax", "Calculated Tax Amount")}</label>
                           <input
                             readOnly
                             value={`${purchaseCurrency} ${taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
@@ -3616,70 +3664,91 @@ export function LocalPurchaseView({
                         </div>
                       </div>
                     )}
-                  </div>
 
-                  
                     {/* Quality Report Reference — Prototype Step 2 field */}
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{t(lang, "lp.quality_report_ref", "Quality Report Reference")}</label>
+                      <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.quality_report_ref", "Quality Report Reference")}</label>
                       <input
                         value={qualityReportRef}
                         onChange={e => setQualityReportRef(e.target.value)}
                         placeholder={t(lang, "purchase.quality_passed_placeholder", "Passed")}
-                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none font-bold text-emerald-700"
+                        className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-bold text-emerald-700"
                       />
                     </div>
 
-<div className="grid grid-cols-2 gap-2 pt-2">
-                    <Button type="button" variant="outline" onClick={() => setCurrentStep(1)} className="h-9 rounded-lg text-xs font-bold">
-                      <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t(lang, "lpw.back", "Back")}
-                    </Button>
-                    <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} className="h-9 rounded-lg text-xs font-bold" data-testid="lpw-save-draft-2">
-                      {t(lang, "lpw.save_draft", "Save Draft")}
-                    </Button>
-                    <Button type="button" onClick={handleAddLineItem} disabled={!editable} data-testid="lpw-add-item"
-                      className="h-9 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold flex items-center justify-center gap-1">
-                      <Plus className="h-3.5 w-3.5" /> {t(lang, "lp.add_item_to_list", "Add Item to List")}
-                    </Button>
-                    <Button type="button" data-testid="lpw-next-3" onClick={() => { if (!validateGoodsStep()) return; setCurrentStep(3); }}
-                      className="h-9 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold flex items-center justify-center gap-1">
-                      {t(lang, "lpw.next_payment", "Next: Payment & Loading")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-                    </Button>
-                  </div>
+                  </BkFormPart>
+
+                  <Button type="button" onClick={handleAddLineItem} disabled={!editable} data-testid="lpw-add-item"
+                    className="h-10 w-full rounded-xl bg-blue-700 text-[13px] font-bold text-white hover:bg-blue-800">
+                    <Plus className="h-4 w-4" /> {t(lang, "lp.add_item_to_list", "Add Item to List")}
+                  </Button>
+
+                  <BkStepFooter
+                    lang={lang}
+                    saving={saving}
+                    onBack={() => setCurrentStep(1)}
+                    onSave={editable ? () => void persistDraft() : undefined}
+                    saveLabel={t(lang, "lpw.save_draft", "Save Draft")}
+                    saveTestId="lpw-save-draft-2"
+                    onNext={() => { if (!validateGoodsStep()) return; setCurrentStep(3); }}
+                    nextTestId="lpw-next-3"
+                    className="shadow-none"
+                  />
                 </div>
               )}
 
-              {/* STEP 3: PAYMENT & LOADING — entry forms on the left only; fields follow the Step 1 choices */}
+              {/* STEP 3: PAYMENT & LOADING — owner-approved design: the payment plan for the Step 1 choice, where the goods go, charges.
+                  Truck, driver and dates are filled in the Loading screen; cheque no. / date / bank in the Payment screen. */}
               {currentStep === 3 && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  {/* Payment Details */}
-                  <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900" data-testid="lpw-payment-form" data-condition={lpCondition}>
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                      <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-slate-700 dark:text-slate-200">
-                        <CreditCard className="h-3.5 w-3.5 text-blue-600" /> {t(lang, "lpw.payment_details", "Payment Details")}
-                      </span>
-                      <button type="button" onClick={() => setCurrentStep(1)} title={t(lang, "lpw.change_in_step1", "Change in Step 1")}
-                        className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
-                        {condLabel(lpCondition)}
+                <div className="space-y-3 animate-in fade-in duration-200">
+                  <div data-testid="lpw-payment-form" data-condition={lpCondition}>
+                  <BkFormPart n={1} title={t(lang, "lpw.part_payment_plan", "Payment Plan")} testId="lpw-part-plan">
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-blue-100 bg-blue-50/60 px-2.5 py-2 text-[12px] dark:border-blue-900 dark:bg-blue-950/30" data-testid="lpw-from-step1">
+                      <span className="text-slate-500">{t(lang, "lpw.from_step1", "From Step 1")}</span>
+                      <span className="rounded-full bg-blue-700 px-2 py-0.5 text-[11px] font-bold text-white">{condLabel(lpCondition)}</span>
+                      {paymentMethod ? <span className="rounded-full bg-[#0b1f44] px-2 py-0.5 text-[11px] font-bold text-white">{methodLabel(paymentMethod)}</span> : null}
+                      <button type="button" onClick={() => setCurrentStep(1)} className="ms-auto text-[11.5px] font-bold text-blue-700 hover:underline dark:text-blue-300">
+                        {t(lang, "lpw.change_in_step1", "Change in Step 1")}
                       </button>
                     </div>
 
-                    {lpCondition === "Credit" && (
+                    {paymentMethod === "Bank" && (
                       <div>
-                        <label className={lbl}>{t(lang, "lpw.credit_due_date", "Credit Due Date *")}</label>
-                        <input type="date" value={creditDueDate} onChange={e => setCreditDueDate(e.target.value)} className={inp} data-testid="lpw-credit-due" />
-                        <p className="mt-1 text-[10.5px] text-slate-400">{t(lang, "lpw.credit_note", "Credit bills pay later. Only the due date is scheduled here.")}</p>
+                        <label className={lbl}>{t(lang, "lpw.paid_by", "Paid by")}</label>
+                        <select value={paidBy} onChange={e => setPaidBy(e.target.value)} className={inp} data-testid="lpw-paid-by">
+                          <option value="">{t(lang, "lpw.select", "Select…")}</option>
+                          <option value="Cheque">{instrumentLabel("Cheque")}</option>
+                          <option value="Bank Transfer">{instrumentLabel("Bank Transfer")}</option>
+                        </select>
+                      </div>
+                    )}
+
+                    {lpCondition === "Credit" && (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className={lbl}>{t(lang, "lpw.credit_days", "Credit Days")}</label>
+                          <select value={creditDays} onChange={e => { setCreditDays(e.target.value); applyCreditDays(e.target.value); }} className={inp} data-testid="lpw-credit-days">
+                            <option value="">{t(lang, "lpw.select", "Select…")}</option>
+                            {LP_CREDIT_DAYS.map(d => <option key={d} value={d}>{d} {t(lang, "lpw.days", "days")}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label className={lbl}>{t(lang, "lpw.credit_due_date", "Credit Due Date *")}</label>
+                          <input type="date" value={creditDueDate} onChange={e => setCreditDueDate(e.target.value)} className={inp} data-testid="lpw-credit-due" />
+                        </div>
                       </div>
                     )}
 
                     {lpCondition === "Final" && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className={lbl}>{t(lang, "lpw.final_instrument", "Payment Type *")}</label>
-                          <select value={cashPaymentType} onChange={e => setCashPaymentType(e.target.value)} className={inp} data-testid="lpw-final-instrument">
-                            {Array.from(new Set([...LP_FINAL_INSTRUMENTS, cashPaymentType].filter(Boolean))).map(v => <option key={v} value={v}>{instrumentLabel(v)}</option>)}
-                          </select>
-                        </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {!paymentMethod ? (
+                          <div>
+                            <label className={lbl}>{t(lang, "lpw.final_instrument", "Payment Type *")}</label>
+                            <select value={cashPaymentType} onChange={e => setCashPaymentType(e.target.value)} className={inp} data-testid="lpw-final-instrument">
+                              {Array.from(new Set([...LP_FINAL_INSTRUMENTS, cashPaymentType].filter(Boolean))).map(v => <option key={v} value={v}>{instrumentLabel(v)}</option>)}
+                            </select>
+                          </div>
+                        ) : null}
                         <div>
                           <label className={lbl}>{t(lang, "lpw.payment_date", "Payment Date *")}</label>
                           <input type="date" value={cashPaymentDate} onChange={e => setCashPaymentDate(e.target.value)} className={inp} data-testid="lpw-final-date" />
@@ -3736,44 +3805,28 @@ export function LocalPurchaseView({
                       <div className="flex justify-between border-t border-slate-200 pt-1 dark:border-slate-700"><span className="text-slate-500">{t(lang, "lpw.remaining_amount", "Remaining Amount")}</span><span className="font-mono font-bold text-rose-600">{purchaseCurrency} {fmtAmount(paySplit.remaining)}</span></div>
                       <p className="mt-1 text-[10.5px] text-slate-400">{t(lang, "lpw.not_paid_note", "Booked schedule only. Paid amounts come from posted payments.")}</p>
                     </div>
+                    <p className="text-[11px] text-slate-500">{t(lang, "lpw.payment_screen_note", "Cheque number, cheque date and bank name are entered later in the Payment screen, when the payment is made.")}</p>
+                  </BkFormPart>
                   </div>
 
-                  {/* Loading Details — fields follow the Step 1 loading type */}
-                  <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900" data-testid="lpw-loading-form" data-type={shipmentType}>
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                      <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-slate-700 dark:text-slate-200">
-                        <Truck className="h-3.5 w-3.5 text-emerald-600" /> {t(lang, "lpw.loading_details", "Loading Details")}
-                      </span>
-                      <button type="button" onClick={() => setCurrentStep(1)} title={t(lang, "lpw.change_in_step1", "Change in Step 1")}
-                        className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        {loadingTypeLabel(shipmentType)}
-                      </button>
+                  <div data-testid="lpw-loading-form" data-type={shipmentType}>
+                  <BkFormPart n={2} title={t(lang, "lpw.part_destination", "Warehouse or Loading")} testId="lpw-part-destination">
+                    <div>
+                      <label className={lbl}>{t(lang, "lpw.goods_go_to", "Where will the goods go? *")}</label>
+                      <select
+                        value={shipmentType}
+                        data-testid="lpw-destination"
+                        onChange={e => {
+                          const nextType = e.target.value;
+                          setShipmentType(nextType);
+                          setShippingMode(SHIPMENT_TYPE_TO_SHIPPING_MODE[nextType] || "Loading");
+                        }}
+                        className={inp}
+                      >
+                        {LP_LOADING_TYPE_OPTIONS.map(o => <option key={o} value={o}>{loadingTypeLabel(o)}</option>)}
+                      </select>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {loadingFields.includes("truckNo") && (
-                        <div>
-                          <label className={lbl}>{t(lang, "lpw.truck_no", "Truck No.")}</label>
-                          <input value={truckNo} onChange={e => setTruckNo(e.target.value)} className={cn(inp, "font-mono")} data-testid="lpw-truck-no" />
-                        </div>
-                      )}
-                      {loadingFields.includes("driverName") && (
-                        <div>
-                          <label className={lbl}>{t(lang, "lpw.driver_name", "Driver Name")}</label>
-                          <input value={driverName} onChange={e => setDriverName(e.target.value)} className={inp} data-testid="lpw-driver" />
-                        </div>
-                      )}
-                      {loadingFields.includes("loadingDate") && (
-                        <div>
-                          <label className={lbl}>{t(lang, "lpw.dispatch_date", "Loading / Dispatch Date")}</label>
-                          <input type="date" value={loadingDate} onChange={e => setLoadingDate(e.target.value)} className={inp} data-testid="lpw-loading-date" />
-                        </div>
-                      )}
-                      {loadingFields.includes("route") && (
-                        <div>
-                          <label className={lbl}>{t(lang, "lpw.route", "Route / Destination")}</label>
-                          <input value={loadingRoute} onChange={e => setLoadingRoute(e.target.value)} className={inp} data-testid="lpw-route" />
-                        </div>
-                      )}
+                    <div className="grid grid-cols-2 gap-2.5">
                       {loadingFields.includes("warehouse") && (
                         <div className="col-span-2">
                           <label className={lbl}>{t(lang, "lp.wh_master", "Warehouse Master")}</label>
@@ -3815,29 +3868,38 @@ export function LocalPurchaseView({
                         </div>
                       )}
                     </div>
+                    {shipmentType === "Loading by Truck" && (
+                      <p className="text-[11px] text-slate-500">{t(lang, "lpw.loading_screen_note", "Truck, driver and dates are filled in the Loading screen, as the system does today.")}</p>
+                    )}
                     {shipmentType === "Export Shipment" && (
                       <p className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px] text-amber-800">
                         {t(lang, "lpw.export_note", "Export shipments continue in the Export module (customs, container loading and tracking).")}
                       </p>
                     )}
+                  </BkFormPart>
                   </div>
 
-                  {/* + Add Charge — informational rows, never posted silently */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 space-y-2 bg-slate-50/60 dark:bg-slate-800/30">
-                    <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                        {t(lang, "lp.charges_title", "Additional Charges")}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setExtraCharges(prev => [...prev, { id: `chg-${Date.now()}-${prev.length}`, label: "", amount: "", allocate: false }])}
-                        className="h-7 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black"
+                  {/* Additional charges — chosen from a drop-down; informational rows, never posted silently */}
+                  <BkFormPart n={3} title={t(lang, "lp.charges_title", "Additional Charges")} testId="lpw-part-charges">
+                    <div>
+                      <label className={lbl}>{t(lang, "lpw.add_charge", "Add a charge")}</label>
+                      <select
+                        value=""
+                        data-testid="lpw-add-charge"
+                        disabled={!editable}
+                        onChange={e => {
+                          const kind = e.target.value;
+                          if (!kind) return;
+                          setExtraCharges(prev => [...prev, { id: `chg-${Date.now()}-${prev.length}`, label: kind === "other" ? "" : chargeLabel(kind), amount: "", allocate: false }]);
+                        }}
+                        className={inp}
                       >
-                        + {t(lang, "lp.add_charge", "Add Charge")}
-                      </button>
+                        <option value="">{t(lang, "lpw.select", "Select…")}</option>
+                        {LP_CHARGE_KINDS.map(k => <option key={k} value={k}>{chargeLabel(k)}</option>)}
+                      </select>
                     </div>
                     {extraCharges.length === 0 && (
-                      <p className="text-[11px] text-slate-400">{t(lang, "lp.charges_empty", "No additional charges. Add freight, unloading or any other cost for this bill.")}</p>
+                      <p className="text-[11px] text-slate-500">{t(lang, "lp.charges_empty", "No additional charges. Add freight, unloading or any other cost for this bill.")}</p>
                     )}
                     {extraCharges.map((c) => (
                       <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_96px_32px] items-center gap-1.5">
@@ -3881,29 +3943,24 @@ export function LocalPurchaseView({
                         {t(lang, "lp.charges_info_note", "Charges are recorded on the bill for reference. They are not posted to the ledger and do not change the supplier payable.")}
                       </p>
                     )}
-                  </div>
+                  </BkFormPart>
 
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    <Button type="button" variant="outline" onClick={() => setCurrentStep(2)} className="h-9 rounded-lg text-xs font-bold">
-                      <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t(lang, "lpw.back", "Back")}
-                    </Button>
-                    <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} className="h-9 rounded-lg text-xs font-bold" data-testid="lpw-save-draft-3">
-                      {t(lang, "lpw.save_draft", "Save Draft")}
-                    </Button>
-                    <Button
-                      type="button"
-                      data-testid="lpw-next-4"
-                      onClick={() => {
-                        const err = validatePaymentForm(currentPaymentForm(), combinedBillCost);
-                        if (err) { setWizardNotice({ tone: "err", text: t(lang, err.key as any, err.text) }); return; }
-                        setWizardNotice(null);
-                        setCurrentStep(4);
-                      }}
-                      className="h-9 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold"
-                    >
-                      {t(lang, "lpw.next_verify", "Next: Verify")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-                    </Button>
-                  </div>
+                  <BkStepFooter
+                    lang={lang}
+                    saving={saving}
+                    onBack={() => setCurrentStep(2)}
+                    onSave={editable ? () => void persistDraft() : undefined}
+                    saveLabel={t(lang, "lpw.save_draft", "Save Draft")}
+                    saveTestId="lpw-save-draft-3"
+                    onNext={() => {
+                      const err = validatePaymentForm(currentPaymentForm(), combinedBillCost);
+                      if (err) { setWizardNotice({ tone: "err", text: t(lang, err.key as any, err.text) }); return; }
+                      setWizardNotice(null);
+                      setCurrentStep(4);
+                    }}
+                    nextTestId="lpw-next-4"
+                    className="shadow-none"
+                  />
                 </div>
               )}
 
@@ -3924,7 +3981,7 @@ export function LocalPurchaseView({
               {currentStep === 4 && (
                 <div className="space-y-3 animate-in fade-in duration-200" data-testid="lpw-actions">
                   {/* Mandatory payment-condition confirmation (must match the bill; no conflicting value can be posted) */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                     <label className={lbl}>{t(lang, "lpw.confirm_condition", "Confirm Payment Condition *")}</label>
                     <select
                       value={confirmCondition}
@@ -3952,48 +4009,21 @@ export function LocalPurchaseView({
                         setVerifyConfirmed(true);
                         setWizardNotice({ tone: "ok", text: t(lang, "lpw.verified_ok", "Bill verified. You can transfer it now.") });
                       }}
-                      className={cn("h-9 w-full rounded-lg text-xs font-extrabold", verifyConfirmed ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-slate-800 hover:bg-slate-900 text-white")}
+                      className={cn("h-10 w-full rounded-xl text-[13px] font-bold text-white", verifyConfirmed ? "bg-emerald-600 hover:bg-emerald-700" : "bg-blue-700 hover:bg-blue-800")}
                     >
                       <ShieldCheck className="h-3.5 w-3.5" /> {verifyConfirmed ? t(lang, "lpw.verified", "Verified") : t(lang, "lpw.confirm_verify", "Confirm & Verify")}
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-                    <Button type="button" variant="outline" disabled={!editable} onClick={() => setCurrentStep(3)} className="h-9 rounded-lg text-xs font-bold justify-start" data-testid="lpw-back-edit">
-                      <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t(lang, "lpw.back_to_edit", "Back to Edit")}
+                  <div className="grid grid-cols-1 gap-2">
+                    <Button type="button" variant="outline" disabled={!savedRow} onClick={() => savedRow && setSelectedRowForVoucher(savedRow)} className="h-10 rounded-xl text-[13px] font-bold" data-testid="lpw-view-voucher">
+                      <Eye className="h-4 w-4" /> {t(lang, "lpw.view_voucher", "View Voucher")}
                     </Button>
-                    <Button type="button" variant="outline" disabled={!savedRow} onClick={() => savedRow && setSelectedRowForVoucher(savedRow)} className="h-9 rounded-lg text-xs font-bold justify-start" data-testid="lpw-view-voucher">
-                      <Eye className="h-3.5 w-3.5" /> {t(lang, "lpw.view_voucher", "View Voucher")}
-                    </Button>
-                    <Button type="button" variant="outline" onClick={() => printDomFragmentViaModal("printable-lp-voucher", t(lang, "lp.print_voucher", "Print Voucher"))} className="h-9 rounded-lg text-xs font-bold justify-start" data-testid="lpw-print">
-                      <Printer className="h-3.5 w-3.5" /> {t(lang, "lpw.print_pdf", "Print / PDF")}
-                    </Button>
-                    <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} className="h-9 rounded-lg text-xs font-bold justify-start" data-testid="lpw-save-draft-4">
-                      <FileText className="h-3.5 w-3.5" /> {t(lang, "lpw.save_draft", "Save Draft")}
-                    </Button>
-                  </div>
-
-                  <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-                    <Button
-                      type="button"
-                      data-testid="lpw-transfer-review"
-                      disabled={saving || !verifyConfirmed || stage !== "pending"}
-                      onClick={() => setShowPostConfirm("review")}
-                      className="h-10 w-full rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold"
-                    >
-                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {t(lang, "lp.queue_transfer", "Transfer for Review")}
-                    </Button>
-                    <Button
-                      type="button"
-                      data-testid="lpw-transfer-post"
-                      disabled={saving || !verifyConfirmed || (stage === "posted" && !correcting)}
-                      onClick={() => setShowPostConfirm("post")}
-                      className="h-10 w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold"
-                    >
-                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {t(lang, "lpw.transfer_post", "Transfer & Post")}
+                    <Button type="button" variant="outline" onClick={() => printDomFragmentViaModal("printable-lp-voucher", t(lang, "lp.print_voucher", "Print Voucher"))} className="h-10 rounded-xl text-[13px] font-bold" data-testid="lpw-print">
+                      <Printer className="h-4 w-4" /> {t(lang, "lpw.print_pdf", "Print / PDF")}
                     </Button>
                     {stage !== "pending" && savedRow?.id ? (
-                      <Button type="button" variant="ghost" onClick={() => router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${savedRow.id}`)} className="h-8 w-full text-[11px] font-bold text-blue-700" data-testid="lpw-open-transfer-payment">
+                      <Button type="button" variant="outline" onClick={() => router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${savedRow.id}`)} className="h-10 rounded-xl text-[13px] font-bold text-blue-700" data-testid="lpw-open-transfer-payment">
                         {t(lang, "lpw.open_transfer_payment", "Open in Transfer Payment")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                       </Button>
                     ) : null}
@@ -4025,10 +4055,13 @@ export function LocalPurchaseView({
 
             {currentStep !== 4 && currentStep !== 5 ? (
               <>
-                <InfoCards lang={lang} bill={billInfo} drCode={purchaseAccountNo} drName={selectedPurchaseAccount?.name} crCode={salesAccountNo || brokerAccountNo} crName={selectedSalesAccount?.name} />
+                {infoCards}
 
                 {currentStep === 1 && (
-                  <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} compact />
+                  <>
+                    <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} compact />
+                    {bottomCards}
+                  </>
                 )}
 
                 {currentStep === 2 && (
@@ -4040,6 +4073,7 @@ export function LocalPurchaseView({
                     onDelete={editable ? (item) => setDraftItems(prev => prev.filter(i => i.id !== item.id)) : undefined}
                   />
                 )}
+                {currentStep === 2 && bottomCards}
 
                 {currentStep === 3 && (
                   <>
@@ -4075,7 +4109,7 @@ export function LocalPurchaseView({
                     <span className="mt-1 inline-block rounded-md border border-slate-300 px-1.5 py-0.5 text-[10.5px] font-bold">{billInfo.status}</span>
                   </div>
                 </div>
-                <InfoCards lang={lang} bill={billInfo} drCode={purchaseAccountNo} drName={selectedPurchaseAccount?.name} crCode={salesAccountNo || brokerAccountNo} crName={selectedSalesAccount?.name} />
+                {infoCards}
                 <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} />
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <ReportCard lang={lang} testId="lpw-ro-loading" accent="blue" icon={ReportIcons.loading} title={t(lang, "lpw.report_loading_short", "Loading Report")} rows={loadingRows} report={lpReports.loading} editable={false} />
@@ -4102,11 +4136,37 @@ export function LocalPurchaseView({
               </div>
             )}
 
-            <div className="pt-1">
-              <Button type="button" variant="ghost" onClick={() => setIsFormOpen(false)} className="w-full h-8 text-slate-500 hover:text-slate-700 text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition">
-                {t(lang, "lp.close_form", "Close Form")}
-              </Button>
-            </div>
+            {currentStep === 4 ? (
+              <div data-testid="lpw-step4-footer" className={cn(bkCardClass, "flex flex-wrap items-center justify-end gap-2 p-2")}>
+                <Button type="button" variant="outline" disabled={!editable} onClick={() => setCurrentStep(3)} className="h-10 min-w-[140px] flex-1 rounded-xl text-[13px] font-bold sm:flex-none" data-testid="lpw-back-edit">
+                  <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {t(lang, "lpw.back_to_edit", "Back to Edit")}
+                </Button>
+                <Button type="button" variant="outline" disabled={saving || !editable} onClick={() => void persistDraft()} className="h-10 min-w-[140px] flex-1 rounded-xl text-[13px] font-bold sm:flex-none" data-testid="lpw-save-draft-4">
+                  <FileText className="h-4 w-4" /> {t(lang, "lpw.save_draft", "Save Draft")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="lpw-transfer-review"
+                  disabled={saving || !verifyConfirmed || stage !== "pending"}
+                  onClick={() => setShowPostConfirm("review")}
+                  className="h-10 min-w-[160px] flex-1 rounded-xl text-[13px] font-bold sm:flex-none"
+                >
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {t(lang, "lp.queue_transfer", "Transfer for Review")}
+                </Button>
+                <Button
+                  type="button"
+                  data-testid="lpw-transfer-post"
+                  disabled={saving || !verifyConfirmed || (stage === "posted" && !correcting)}
+                  onClick={() => setShowPostConfirm("post")}
+                  className="h-10 min-w-[160px] flex-1 rounded-xl bg-blue-700 text-[13px] font-bold text-white hover:bg-blue-800 sm:flex-none"
+                >
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {t(lang, "lpw.transfer_post", "Transfer & Post")}
+                </Button>
+              </div>
+            ) : null}
+
+
           </div>
         </div>
       </form>
@@ -4120,20 +4180,7 @@ export function LocalPurchaseView({
         countryBranches={countryBranches}
         cityBranches={cityBranches}
         session={session}
-        onNewPurchase={() => {
-          setEditingPurchaseId(null);
-          if (isGlobalUser) {
-            setScopeCountryId(selectedCountryId);
-            setScopeBranchId(selectedBranchId);
-            setScopeCityBranchId(selectedCityBranchId);
-            setIsScopeModalOpen(true);
-            return;
-          }
-          setIsFormOpen(true);
-          setDraftItems([]);
-          resetItemFields();
-          setCurrentStep(1);
-        }}
+        onNewPurchase={openNewPurchase}
         onEditPurchase={(p) => {
           // "Edit Purchase" on a posted bill opens it straight in Edit mode for an admin (same Roznamcha entry is updated on
           // Transfer & Post); others still open the posted record read-only.
