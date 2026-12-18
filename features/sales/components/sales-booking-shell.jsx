@@ -15,6 +15,7 @@ import { BillReportLibraryPicker } from "@/components/reports/bill-report-librar
 import { ReportTextWindow } from "@/components/reports/report-text-window";
 import { routeOf, routePatch } from "@/lib/purchases/booking-steps";
 import { ShipTypeField } from "@/components/forms/ship-type-field";
+import { BkCard, BkLeg, BkRowMenu, CompanyPickButton, bkCardClass, bkPrimaryBtn, bkSecondaryBtn, useAccountCompanies } from "@/components/booking/booking-ui";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -25,6 +26,9 @@ import { t } from "@/lib/i18n/ui";
 import { accountInBookingScope } from "@/lib/sales/ledger-scope";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { cn } from "@/lib/utils";
+
+/** setForm of the open booking, for the pencil next to Company on the account cards ({ setForm, readOnly }). */
+export const SbkFormContext = React.createContext(null);
 
 export const SBK_STEPS = [
   { tab: "booking", n: 1, key: "sbk.step_booking", titleKey: "sbk.title_step1" },
@@ -141,39 +145,23 @@ function Value({ children, strong = false, className = "" }) {
 
 export function SbkRows({ rows, className = "", narrow = false }) {
   return (
-    <dl className={cn("space-y-1.5 text-xs", className)}>
+    <dl className={cn("space-y-1.5 text-[13px]", className)}>
       {rows.map(([label, value, opts = {}]) => (
-        <div key={label} className={cn("grid items-start gap-1", narrow ? "grid-cols-[3.75rem_0.4rem_minmax(0,1fr)]" : "grid-cols-[minmax(0,8.5rem)_0.6rem_minmax(0,1fr)]")}>
-          <dt className="min-w-0 text-slate-600 dark:text-slate-400">{label}</dt>
-          <span aria-hidden="true" className="text-slate-400">:</span>
-          <dd className="min-w-0 text-slate-900 dark:text-slate-100"><Value strong={opts.strong}>{value}</Value></dd>
+        <div key={label} className={cn("grid items-start gap-2", narrow ? "grid-cols-[4.25rem_minmax(0,1fr)]" : "grid-cols-[minmax(0,44%)_minmax(0,1fr)]")}>
+          <dt className="min-w-0 text-slate-500 dark:text-slate-400">{label}</dt>
+          <dd className="min-w-0 font-semibold text-slate-900 dark:text-slate-100"><Value strong={opts.strong}>{value}</Value></dd>
         </div>
       ))}
     </dl>
   );
 }
 
-const TONES = {
-  blue: "bg-slate-50 text-blue-900 border-slate-200 dark:bg-slate-900 dark:text-blue-200 dark:border-slate-800",
-  green: "bg-emerald-50/70 text-emerald-800 border-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-200 dark:border-emerald-900",
-  purple: "bg-violet-50/70 text-violet-800 border-violet-100 dark:bg-violet-950/30 dark:text-violet-200 dark:border-violet-900",
-  amber: "bg-amber-50/70 text-amber-800 border-amber-100 dark:bg-amber-950/30 dark:text-amber-200 dark:border-amber-900",
-  indigo: "bg-indigo-50/70 text-indigo-900 border-indigo-100 dark:bg-indigo-950/30 dark:text-indigo-200 dark:border-indigo-900",
-};
+// one colour (owner design, 18 Dec): every tone looks the same — white, a thin blue line, dark blue words
+const ONE_TONE = "bg-white text-[#0b1f44] border-slate-100 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800";
+const TONES = { blue: ONE_TONE, green: ONE_TONE, purple: ONE_TONE, amber: ONE_TONE, indigo: ONE_TONE };
 
-export function SbkCard({ title, icon: Icon, tone = "blue", children, className = "", testId, actions }) {
-  return (
-    <section data-testid={testId} className={cn("flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 print:break-inside-avoid print:shadow-none", className)}>
-      <header className={cn("flex items-center justify-between gap-2 border-b px-3 py-2.5", TONES[tone])}>
-        <h3 className="flex min-w-0 items-center gap-2 text-sm font-bold">
-          {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
-          <span className="min-w-0 truncate">{title}</span>
-        </h3>
-        {actions}
-      </header>
-      <div className="flex flex-1 flex-col gap-2 p-3">{children}</div>
-    </section>
-  );
+export function SbkCard({ title, icon, children, className = "", testId, actions }) {
+  return <BkCard title={title} icon={icon} testId={testId} className={className} actions={actions}>{children}</BkCard>;
 }
 
 /* ───────────────────────────── top bar + step pills ───────────────────────────── */
@@ -189,13 +177,14 @@ export function SbkTopBar({ lang, step, orderNo, isLocal = false, busy = false, 
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [actionsOpen, searchOpen]);
-  const btn = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-white/40 px-3 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50";
+  // one size for every button of the bar (owner design, 18 Dec)
+  const btn = "inline-flex h-9 min-w-[96px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-[#0b1f44] shadow-xs hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
   return (
-    <div ref={menuRef} data-testid="sbk-topbar" className="relative rounded-xl bg-[#1e3a8a] px-3 py-2 text-white shadow-md print:hidden">
+    <div ref={menuRef} data-testid="sbk-topbar" className="relative rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 px-3 py-2 text-[#0b1f44] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_-10px_rgba(16,24,40,0.18)] print:hidden dark:border-slate-800 dark:from-slate-900 dark:to-slate-900 dark:text-slate-100">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
           <span className="flex items-center gap-1.5 text-base font-black tracking-tight">
-            <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full border-2 border-white text-[11px]">C</span>
+            <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-[11px] text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"><FileText className="h-4 w-4" /></span>
             {s("sbk.erp_brand")}
           </span>
           <span aria-hidden="true" className="hidden opacity-50 sm:inline">|</span>
@@ -206,23 +195,23 @@ export function SbkTopBar({ lang, step, orderNo, isLocal = false, busy = false, 
           <span data-testid="sbk-step-of" className="whitespace-nowrap text-[13px] font-semibold">{s("sbk.step_of").replace("{n}", String(step)).replace("{total}", "5")}</span>
         </div>
         <div className="-mx-1 flex max-w-full items-center gap-1.5 overflow-x-auto px-1 pb-0.5 sm:pb-0">
-          <button type="button" onClick={() => { setSearchOpen((v) => !v); setActionsOpen(false); }} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-white px-3 text-xs font-semibold text-blue-900 hover:bg-blue-50">
+          <button type="button" onClick={() => { setSearchOpen((v) => !v); setActionsOpen(false); }} className={btn}>
             <Search className="h-3.5 w-3.5" aria-hidden="true" />{s("sbk.search_load")}
           </button>
           <button type="button" onClick={onRegister} className={btn}>{s("sbk.register")}</button>
-          <button type="button" onClick={onNew} disabled={busy} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">+ {s("sbk.new")}</button>
+          <button type="button" onClick={onNew} disabled={busy} className={btn}>+ {s("sbk.new")}</button>
           <button type="button" onClick={onReport} className={btn}>{s("sbk.report")}</button>
           <button type="button" onClick={onHandover} className={btn}>{s("sbk.handover")}</button>
           <button type="button" aria-expanded={actionsOpen} onClick={() => { setActionsOpen((v) => !v); setSearchOpen(false); }} className={btn}>
             {s("sbk.actions")}<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-          <button type="button" onClick={onClose} aria-label={s("sbk.close")} title={s("sbk.close")} className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-white/40 hover:bg-white/10">
+          <button type="button" onClick={onClose} aria-label={s("sbk.close")} title={s("sbk.close")} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
       {stepNav && (
-        <div data-testid="sbk-topbar-steps" className="mt-2 flex flex-wrap items-center gap-2 border-t border-white/15 pt-2">
+        <div data-testid="sbk-topbar-steps" className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
           <div className="min-w-0 flex-1">{stepNav}</div>
           <div id={SBK_TOP_ACTIONS_SLOT_ID} data-testid="sbk-top-actions-slot" className="flex shrink-0 items-center gap-1.5" />
         </div>
@@ -252,23 +241,25 @@ export function SbkStepHeader({ lang, step, savedSteps = [], canOpen, onOpen, va
   const s = useSbk(lang);
   const current = SBK_STEPS[step - 1];
   if (variant === "bar") return (
-    <nav data-testid="sbk-step-header" aria-label={s("sbk.steps_nav")} className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1">
-      {SBK_STEPS.map(({ tab, n, key }) => {
-        const active = n === step;
-        const done = savedSteps.includes(n) && !active;
-        return (
-          <button key={tab} type="button" data-testid={`sbk-pill-${n}`} aria-current={active ? "step" : undefined}
-            disabled={!active && canOpen && !canOpen(tab)} onClick={() => onOpen?.(tab)}
-            className={cn("inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
-              active ? "border-white bg-white text-blue-900 shadow" : "border-white/30 text-white hover:bg-white/10")}>
-            <span className={cn("grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold",
-              active ? "bg-blue-800 text-white" : done ? "bg-emerald-400 text-emerald-950" : "bg-white/20 text-white")}>
-              {done ? <Check className="h-2.5 w-2.5" aria-label={s("sbk.saved")} /> : n}
-            </span>
-            {s(key)}
-          </button>
-        );
-      })}
+    <nav data-testid="sbk-step-header" aria-label={s("sbk.steps_nav")} className="w-full overflow-x-auto">
+      <div className="grid min-w-max grid-cols-5 gap-1.5 sm:min-w-0">
+        {SBK_STEPS.map(({ tab, n, key }) => {
+          const active = n === step;
+          const done = savedSteps.includes(n) && !active;
+          return (
+            <button key={tab} type="button" data-testid={`sbk-pill-${n}`} aria-current={active ? "step" : undefined}
+              disabled={!active && canOpen && !canOpen(tab)} onClick={() => onOpen?.(tab)}
+              className={cn("flex h-9 w-full items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50",
+                active ? "border-blue-700 bg-blue-700 text-white shadow-sm" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100")}>
+              <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px]",
+                active ? "bg-white text-blue-700" : done ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
+                {done ? <Check className="h-3 w-3" aria-label={s("sbk.saved")} /> : n}
+              </span>
+              <span className="truncate">{s(key)}</span>
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
   return (
@@ -303,7 +294,7 @@ export function SbkStepHeader({ lang, step, savedSteps = [], canOpen, onOpen, va
 export function SbkFrame({ left, header, children, testId }) {
   return (
     <div data-testid={testId} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(320px,24%)_minmax(0,1fr)]">
-      <aside className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-2 print:hidden">{left}</aside>
+      <aside className={cn(bkCardClass, "space-y-3 p-3 lg:sticky lg:top-2 print:hidden")}>{left}</aside>
       <div className="min-w-0 space-y-3">
         {header}
         {children}
@@ -329,27 +320,15 @@ export function useSbkTopActionsSlot() {
 }
 
 /** Back / Next for a step: in the top bar when it is there, otherwise at the foot of the entry panel. */
-export function SbkStepNav({ lang, slot, onBack, onNext, busy = false, nextLabel }) {
+export function SbkStepNav({ lang, onBack, onNext, busy = false, nextLabel }) {
   const s = useSbk(lang);
-  if (slot) return createPortal(
-    <>
-      {onBack && (
-        <button type="button" data-testid="sbk-back" onClick={onBack} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/40 px-2.5 text-xs font-semibold text-white hover:bg-white/10">
-          <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{s("sbk.back")}
-        </button>
-      )}
-      {onNext && (
-        <button type="button" data-testid="sbk-next" disabled={busy} onClick={onNext} className="inline-flex h-7 items-center gap-1 rounded-md bg-white px-3 text-xs font-bold text-blue-900 shadow hover:bg-blue-50 disabled:opacity-50">
-          {nextLabel || s("sbk.next")}<ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
-        </button>
-      )}
-    </>, slot);
+  // Back / Next stand at the foot of the entry form (owner design, 18 Dec) — not in the top bar
   return (
     <div className="grid grid-cols-2 gap-2">
-      <button type="button" data-testid="sbk-back" onClick={onBack} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      <button type="button" data-testid="sbk-back" onClick={onBack} className={bkSecondaryBtn}>
         <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />{s("sbk.back")}
       </button>
-      <button type="button" data-testid="sbk-next" disabled={busy} onClick={onNext} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-blue-700 text-sm font-semibold text-white shadow hover:bg-blue-800 disabled:opacity-50">
+      <button type="button" data-testid="sbk-next" disabled={busy} onClick={onNext} className={bkPrimaryBtn}>
         {nextLabel || s("sbk.next")}<ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
       </button>
     </div>
@@ -364,10 +343,10 @@ export function SbkPanelTitle({ icon: Icon = FileText, children }) {
   );
 }
 
-export function SbkSection({ icon: Icon, tone = "indigo", children }) {
+export function SbkSection({ icon: Icon, children }) {
   return (
-    <div className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-black uppercase tracking-wide", TONES[tone])}>
-      {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}{children}
+    <div className="relative flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-bold text-[#0b1f44] before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-e before:bg-blue-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+      {Icon && <Icon className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />}{children}
     </div>
   );
 }
@@ -399,7 +378,7 @@ export function SbkReportBox({ lang, label, value, onChange, readOnly = false, p
           <button type="button" onClick={() => setViewing(true)} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
             <Eye className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{t(lang, "pbrep.open_report", "Open")}
           </button>
-          {!readOnly && onSave && <button type="button" disabled={busy} onClick={onSave} className="h-8 rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+          {!readOnly && onSave && <button type="button" disabled={busy} onClick={onSave} className="h-8 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
             <Save className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{saveLabel || s("sbk.save_draft")}
           </button>}
         </div>
@@ -410,16 +389,23 @@ export function SbkReportBox({ lang, label, value, onChange, readOnly = false, p
 }
 
 /* ───────────────────────────── the right side ───────────────────────────── */
-function CompanyBox({ lang, profile, tone }) {
+function CompanyBox({ lang, profile, code, accountName, savedId, sideLabel, onPick, readOnly, testId }) {
   const s = useSbk(lang);
-  const company = profile?.company;
+  const list = useAccountCompanies(code, lang);
+  // a company kept on the bill shows only when it is one of THIS account's companies; else the account's own
+  const picked = savedId ? list.companies.find((c) => c.id === savedId) : null;
+  const company = picked ? { name: picked.name, address: picked.address, phone: picked.phone } : profile?.company;
   return (
-    <div className={cn("mt-1 rounded-lg border p-2.5", TONES[tone])}>
-      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold"><Building2 className="h-3.5 w-3.5" aria-hidden="true" />{s("sbk.company_details")}</p>
-      <SbkRows narrow className="text-[11px]" rows={[
+    <div className="mt-1 rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#0b1f44] dark:text-slate-100">
+        <Building2 className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" /><span className="flex-1">{s("sbk.company_details")}</span>
+        {onPick && <CompanyPickButton lang={lang} accountCode={code} accountName={accountName} sideLabel={sideLabel} value={picked?.id || savedId} disabled={readOnly} onPick={onPick} testId={testId} />}
+      </p>
+      <SbkRows narrow className="text-[12px]" rows={[
+        [s("sbk.company"), company?.name, { strong: true }],
         [s("sbk.address"), company?.address],
         [s("sbk.contact"), company?.phone],
-        [s("sbk.email"), company?.email],
+        ...(picked ? [] : [[s("sbk.email"), profile?.company?.email]]),
       ]} />
       {profile?.status === "loading" && <p className="mt-1 text-[10px] font-medium text-slate-500">{s("sbk.loading")}</p>}
       {profile?.status === "ok" && !company && <p className="mt-1 text-[10px] font-medium text-slate-500">{s("sbk.no_company_linked")}</p>}
@@ -432,13 +418,16 @@ export function SbkTopCards({ form, lang }) {
   const { sales, final } = getBookingCurrencies(form);
   const customer = useAccountProfile(form.customerAccountNo || "", lang);
   const salesAcc = useAccountProfile(form.salesAccountNo || "", lang);
+  const ctx = React.useContext(SbkFormContext);
   const accountRows = (profile, code, name) => [
     [s("sbk.account_code"), code],
     [s("sbk.account_name"), profile?.account?.name || name],
-    [s("sbk.company"), profile?.company?.name, { strong: true }],
   ];
+  const pick = (prefix) => ctx?.setForm ? (c) => ctx.setForm((p) => ({ ...p, [`${prefix}CompanyId`]: c.id, [`${prefix}CompanyName`]: c.name })) : undefined;
+  const who = form.userName || form.createdByName || "";
+  const initials = String(who).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-[1.25fr_1fr_1fr]">
       <SbkCard testId="sbk-card-bill" title={s("sbk.sales_bill_details")} icon={FileText} tone="blue">
         <SbkRows rows={[
           // the bill number exists only once the booking has its serial
@@ -450,14 +439,24 @@ export function SbkTopCards({ form, lang }) {
           [s("sbk.sales_currency"), sales],
           [s("sbk.final_currency"), final],
         ]} />
+        <div data-testid="sbk-bill-user" className="mt-1 flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0b1f44] text-[11px] font-bold text-white">{initials || "—"}</span>
+          <span className="min-w-0 flex-1"><b className="block truncate text-[13px] text-slate-900 dark:text-slate-100"><bdi>{who || "—"}</bdi></b></span>
+          <span className="shrink-0 border-s border-slate-200 ps-3 text-end dark:border-slate-700">
+            <span className="block text-[11px] text-slate-500">{t(lang, "pbk.branch_code", "Branch Code")}</span>
+            <b className="block text-[13px] text-blue-700 dark:text-blue-300"><bdi>{form.branchCode || form.cityBranchCode || "—"}</bdi></b>
+          </span>
+        </div>
       </SbkCard>
       <SbkCard testId="sbk-card-customer" title={s("sbk.customer_details_dr")} icon={UserRound} tone="green">
         <SbkRows rows={accountRows(customer, form.customerAccountNo, form.customerAccountName)} />
-        <CompanyBox lang={lang} profile={customer} tone="green" />
+        <CompanyBox lang={lang} profile={customer} code={form.customerAccountNo || ""} accountName={form.customerAccountName} savedId={form.customerCompanyId}
+          sideLabel={s("sbk.customer_details_dr")} onPick={pick("customer")} readOnly={ctx?.readOnly} testId="sbk-customer-company-pick" />
       </SbkCard>
       <SbkCard testId="sbk-card-sales" title={s("sbk.sales_details_cr")} icon={Building2} tone="purple">
         <SbkRows rows={accountRows(salesAcc, form.salesAccountNo, form.salesAccountName)} />
-        <CompanyBox lang={lang} profile={salesAcc} tone="purple" />
+        <CompanyBox lang={lang} profile={salesAcc} code={form.salesAccountNo || ""} accountName={form.salesAccountName} savedId={form.salesCompanyId}
+          sideLabel={s("sbk.sales_details_cr")} onPick={pick("sales")} readOnly={ctx?.readOnly} testId="sbk-sales-company-pick" />
       </SbkCard>
     </div>
   );
@@ -471,9 +470,9 @@ export function SbkGoodsTable({ form, goodsEntries = [], lang, onEdit, onDelete 
     "sbk.col_cbm", "sbk.col_unit_price", "sbk.col_total_sales", "sbk.col_rate", "sbk.col_final"];
   const cell = "whitespace-nowrap px-2 py-2 text-start";
   return (
-    <section data-testid="sbk-goods-table" className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 print:break-inside-avoid">
-      <h3 className="flex items-center gap-2 border-b border-slate-200 px-3 py-2.5 text-[15px] font-bold text-blue-950 dark:border-slate-800 dark:text-blue-100">
-        <Package className="h-4 w-4 text-amber-600" aria-hidden="true" />{s("sbk.goods_lotwise")}
+    <section data-testid="sbk-goods-table" className={cn(bkCardClass, "print:break-inside-avoid")}>
+      <h3 className="relative flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-sm font-bold text-[#0b1f44] before:absolute before:inset-y-2.5 before:start-0 before:w-[3px] before:rounded-e before:bg-blue-700 dark:border-slate-800 dark:text-slate-100">
+        <Package className="h-4 w-4 text-blue-700" aria-hidden="true" />{s("sbk.goods_lotwise")}
       </h3>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-xs">
@@ -481,7 +480,7 @@ export function SbkGoodsTable({ form, goodsEntries = [], lang, onEdit, onDelete 
             <tr>
               <th scope="col" className={cell}>#</th>
               {head.map((key) => (
-                <th key={key} scope="col" className={cn(cell, "font-semibold", key === "sbk.col_final" && "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300")}>{s(key)}</th>
+                <th key={key} scope="col" className={cn(cell, "font-semibold", key === "sbk.col_final" && "text-[#0b1f44] dark:text-slate-100")}>{s(key)}</th>
               ))}
               {hasActions && <th scope="col" className={cn(cell, "font-semibold")}>{s("sbk.col_action")}</th>}
             </tr>
@@ -502,12 +501,13 @@ export function SbkGoodsTable({ form, goodsEntries = [], lang, onEdit, onDelete 
                 <td className={cell}><Value>{sbkMoney(item.coursePrice ?? item.unitPrice, item.salesCurrency || item.currencyType || totals.sales)}</Value></td>
                 <td className={cell}><Value>{sbkMoney(item.totalAmount, item.salesCurrency || item.currencyType || totals.sales)}</Value></td>
                 <td className={cell}><Value>{Number(item.exchangeRate) > 0 ? `${(item.op || item.operator) === "/" ? "÷" : "×"} ${item.exchangeRate}` : sbkRateText(totals.rate)}</Value></td>
-                <td className={cn(cell, "bg-emerald-50/60 font-semibold text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200")}><Value>{sbkMoney(item.finalAmount, item.secondaryCurrency || totals.final)}</Value></td>
+                <td className={cn(cell, "font-bold text-[#0b1f44] dark:text-slate-100")}><Value>{sbkMoney(item.finalAmount, item.secondaryCurrency || totals.final)}</Value></td>
                 {hasActions && <td className={cell}>
-                  <div className="flex gap-1">
-                    {onEdit && <button type="button" onClick={() => onEdit(index)} aria-label={s("sbk.edit")} title={s("sbk.edit")} className="rounded p-1 text-sky-700 hover:bg-sky-50"><Edit3 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
-                    {onDelete && <button type="button" onClick={() => onDelete(index)} aria-label={s("sbk.delete")} title={s("sbk.delete")} className="rounded p-1 text-red-600 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>}
-                  </div>
+                  {/* ⋮ — Edit / Delete in a menu over the page */}
+                  <BkRowMenu lang={lang} label={`${s("sbk.col_action")} ${index + 1}`} testId={`sbk-goods-row-menu-${index}`} items={[
+                    onEdit && { key: "edit", label: s("sbk.edit"), icon: Edit3, onClick: () => onEdit(index), testId: "sbk-goods-row-edit" },
+                    onDelete && { key: "delete", label: s("sbk.delete"), icon: Trash2, onClick: () => onDelete(index), danger: true, testId: "sbk-goods-row-delete" },
+                  ]} />
                 </td>}
               </tr>
             ))}
@@ -525,7 +525,7 @@ export function SbkGoodsTable({ form, goodsEntries = [], lang, onEdit, onDelete 
               <td className={cell} />
               <td className={cell}><Value>{totals.salesText}</Value></td>
               <td className={cell} />
-              <td className={cn(cell, "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200")}><Value>{totals.finalText}</Value></td>
+              <td className={cn(cell, "text-[#0b1f44] dark:text-slate-100")}><Value>{totals.finalText}</Value></td>
               {hasActions && <td className={cell} />}
             </tr>
           </tfoot>
@@ -556,28 +556,34 @@ export function SbkBottomCards({ form, goodsEntries = [], lang, reports = null }
   );
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-      <SbkCard testId="sbk-card-loading" title={s("sbk.loading_receiving")} icon={Truck} tone="blue">
-        <SbkRows rows={[
-          ...(form.loadingMode ? [[t(lang, "pbk.loading_by", "Loading by"), optionLabel(lang, "leg", form.loadingMode)]] : []),
+      <SbkCard testId="sbk-card-loading" title={t(lang, "pbk.shipping_details", "Shipping Details")} icon={Truck} tone="blue">
+        <BkLeg n={1} title={t(lang, "pbk.leg_loading", "Loading")} mode={form.loadingMode ? optionLabel(lang, "leg", form.loadingMode) : undefined} rows={[
           [s("sbk.loading_country"), form.loadingCountry],
           [s("sbk.loading_port"), form.loadingPort || form.loadingBorder || form.airportName],
           [s("sbk.loading_date"), form.loadingDate],
-          ...(Array.isArray(form.transitStops) ? form.transitStops : []).map((t, i) => [
-            `${s("sbk.transit_stop")} ${i + 1}`,
-            [t.mode ? optionLabel(lang, "leg", t.mode) : "", t.countryName, t.locationName, t.date].filter(Boolean).join(" · ") || null,
-          ]),
-          ...(form.receivingMode ? [[t(lang, "pbk.receiving_by", "Receiving by"), optionLabel(lang, "leg", form.receivingMode)]] : []),
+        ]} />
+        {(Array.isArray(form.transitStops) ? form.transitStops : []).map((stop, i) => (
+          <BkLeg key={i} n={i + 2} title={`${s("sbk.transit_stop")} ${i + 1}`} mode={stop.mode ? optionLabel(lang, "leg", stop.mode) : undefined} rows={[
+            [t(lang, "pbk.country", "Country"), stop.countryName],
+            [t(lang, "pbk.port_border", "Port / Border"), stop.locationName],
+            [t(lang, "pbk.date", "Date"), stop.date],
+          ]} />
+        ))}
+        <BkLeg n={(Array.isArray(form.transitStops) ? form.transitStops.length : 0) + 2} title={t(lang, "pbk.leg_receiving", "Receiving")} mode={form.receivingMode ? optionLabel(lang, "leg", form.receivingMode) : undefined} rows={[
           [s("sbk.receiving_country"), form.receivedCountry || form.receivingCountry],
           [s("sbk.receiving_port"), form.receivedPort || form.receivingPort],
           [s("sbk.receiving_date"), form.receivedDate || form.receivingDate],
+        ]} />
+        {(form.containerType || form.containerSize) && <SbkRows rows={[
           [s("sbk.container_type"), form.containerType ? optionLabel(lang, "ctype", form.containerType) : null],
           [s("sbk.container_size"), form.containerSize ? optionLabel(lang, "csize", form.containerSize) : null],
-        ]} />
+        ]} />}
         {report("loadingReport", "sbk.loading_report", "sbk.loading_report_ph")}
       </SbkCard>
       <SbkCard testId="sbk-card-payment" title={s("sbk.payment_details")} icon={CreditCard} tone="purple">
         <SbkRows rows={[
           [s("sbk.payment_condition"), form.paymentCondition ? optionLabel(lang, "cond", form.paymentCondition) : null],
+          [t(lang, "pbk.payment_method", "Payment Method"), form.paymentMethod ? optionLabel(lang, "paymethod", form.paymentMethod) : null],
           [s("sbk.sales_currency"), totals.sales],
           [s("sbk.exchange_rate"), sbkRateText(totals.rate)],
           [s("sbk.total_sales_amount"), totals.salesText],
@@ -598,7 +604,7 @@ export function SbkBottomCards({ form, goodsEntries = [], lang, reports = null }
           [s("sbk.unit_price"), totals.unitPrice],
           [s("sbk.total_sales_amount"), totals.salesText],
         ]} />
-        <div data-testid="sbk-final-amount" className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+        <div data-testid="sbk-final-amount" className="flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-sm font-bold text-[#0b1f44] dark:border-blue-900 dark:bg-blue-950/40 dark:text-slate-100">
           <span>{s("sbk.final_amount")}</span><Value>{totals.finalText}</Value>
         </div>
         {report("orderReportRemarks", "sbk.goods_report", "sbk.goods_report_ph")}
@@ -621,6 +627,8 @@ export function SbkRightSide({ form, goodsEntries, lang, onEdit, onDelete, repor
 
 /* ───────────────────────────── option lists (stored values stay English; labels translate) ───────────────────────────── */
 export const SBK_OPTIONS = {
+  // How the payment is received — a label only, shown to the other side; it posts nothing.
+  paymethod: [["cash", "pbk.pm_cash"], ["bank", "pbk.pm_bank"], ["transfer_account", "pbk.pm_transfer_account"]],
   pay: [["Invoice", "sbk.opt_pay_invoice"], ["Advance Payment", "sbk.opt_pay_advance"], ["Cash", "sbk.opt_pay_cash"], ["Credit", "sbk.opt_pay_credit"],
     ["Account Transfer", "sbk.opt_pay_account_transfer"], ["Bank Transfer", "sbk.opt_pay_bank_transfer"], ["Letter of Credit", "sbk.opt_pay_lc"], ["Cheque", "sbk.opt_pay_cheque"]],
   leg: [["By Road", "sbk.opt_ship_road"], ["By Sea", "sbk.opt_ship_sea"], ["By Air", "sbk.opt_ship_air"], ["By Train", "sbk.opt_ship_train"]],
