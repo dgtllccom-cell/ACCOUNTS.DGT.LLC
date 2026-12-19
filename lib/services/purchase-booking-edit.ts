@@ -7,6 +7,7 @@ import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import type { purchaseOrderUpdateSchema } from "@/lib/api/erp-validation";
 import type { ErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
 import { purchaseOrderTranslationFields } from "@/lib/i18n/purchase-order-translations";
 import { calculateBookingEditTotals, bookingAdjustmentLines, roundBookingAmount } from "@/lib/purchases/booking-edit-totals";
 import { BOOKING_REPORT_REMARK_FIELDS } from "@/lib/purchases/booking-report";
@@ -112,6 +113,18 @@ async function postAdjustment(tx: TransactionSql, order: Row, payments: Row[], o
     throw new Error("Booking adjustment failed debit and credit verification.");
   }
   return { adjustmentId, originalEntryId: entry.id, serial: adjustmentEntry.super_admin_serial_number ?? ref, delta, currency: baseCurrency };
+}
+
+/** The fields the Edit & Version History page needs from a Purchase Booking snapshot (bill number, scope, amount). */
+function baseline(order: Row) {
+  return { id: order.id, purchase_order_no: order.purchase_order_no, country_id: order.country_id, country_branch_id: order.country_branch_id,
+    city_branch_id: order.city_branch_id, order_total: order.order_total, currency_code: order.currency_code };
+}
+
+async function recordPurchaseHistory(actorId: string | null | undefined, before: Row, after: Row) {
+  await writeRecordChangeHistory({ recordTable: "purchase_orders", recordId: String(after.id ?? before.id), action: "update", actorId,
+    countryId: after.country_id ?? before.country_id ?? null, cityBranchId: after.city_branch_id ?? before.city_branch_id ?? null,
+    beforeData: before, afterData: after });
 }
 
 export async function editPurchaseBooking({ session, orderId, body, ipAddress }: {
@@ -360,10 +373,14 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
         ${tx.json({ order: saved, items: afterItems, loading: loadingAfter, reason: body.editReason, adjustment } as never)}, ${ipAddress})
     `;
     return { purchaseOrderId: saved.id, purchaseOrderNo: saved.purchase_order_no,
-      updatedAt: saved.version, ledgerPostingStatus: saved.ledger_posting_status, adjustment };
+      updatedAt: saved.version, ledgerPostingStatus: saved.ledger_posting_status, adjustment,
+      history: { before: order, after: saved } };
   }));
   if (!result) throw new ApiClientError("Transactional booking edits are unavailable.", { status: 503, code: "BOOKING_WRITE_UNAVAILABLE" });
-  return result;
+  // Every saved correction also goes to the central Edit & Version History (Entry Edit & Delete Control).
+  const { history, ...publicResult } = result;
+  await recordPurchaseHistory(session.userId, history.before, history.after);
+  return publicResult;
 }
 
 /** The booking's current Purchase (DR) / Payable (CR) ledgers: the original posting, moved by any earlier account correction. */
@@ -516,8 +533,14 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
       insert into public.audit_logs (actor_id, action, entity_table, entity_id, before, after, ip_address)
       values (${session.userId}::uuid, 'purchase_booking.account_correction', 'purchase_orders', ${orderId}::uuid,
         ${tx.json({ debit: current.debit, credit: current.credit } as never)}, ${tx.json({ ...correction } as never)}, ${ipAddress})`;
-    return { purchaseOrderId: saved.id, purchaseOrderNo: saved.purchase_order_no, updatedAt: saved.version, correction };
+    return { purchaseOrderId: saved.id, purchaseOrderNo: saved.purchase_order_no, updatedAt: saved.version, correction,
+      history: {
+        before: { ...baseline(order), purchaseAccountLedgerId: current.debit, salesAccountLedgerId: current.credit },
+        after: { ...baseline(order), purchaseAccountLedgerId: next.debit, salesAccountLedgerId: next.credit, correctionReason: body.reason, correctionAmount: amount },
+      } };
   }));
   if (!result) throw new ApiClientError("Transactional booking edits are unavailable.", { status: 503, code: "BOOKING_WRITE_UNAVAILABLE" });
-  return result;
+  const { history, ...publicResult } = result;
+  await recordPurchaseHistory(session.userId, history.before, history.after);
+  return publicResult;
 }
