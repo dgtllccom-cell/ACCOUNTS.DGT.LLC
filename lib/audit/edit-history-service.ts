@@ -212,7 +212,10 @@ export function buildEditHistoryReport(payload: {
   assignments: Array<{ user_id: string; role: string; country_id?: string | null; country_branch_id?: string | null; city_branch_id?: string | null }>;
   rows: Array<any>;
 }) {
-  const { session, scopeLevel, scopeLabel, countryName, mainBranches, cityBranches, profiles, assignments, rows } = payload;
+  const { session, scopeLevel, scopeLabel, countryName, mainBranches, cityBranches, profiles, assignments } = payload;
+  // The database hands dates back as Date objects; sorting them as text ("Thu Dec 19 …") puts the days of the week in
+  // alphabetical order, so the newest edit was not on top. Compare real ISO timestamps instead.
+  const rows = payload.rows.map((row) => (row?.created_at instanceof Date ? { ...row, created_at: row.created_at.toISOString() } : row));
   const profileMap = new Map(profiles.map((row) => [row.id, row]));
   const mainBranchMap = new Map(mainBranches.map((row) => [row.id, row]));
   const cityBranchMap = new Map(cityBranches.map((row) => [row.id, row]));
