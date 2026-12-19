@@ -5,13 +5,10 @@ import { HEADER_EXTRA, HEADER_EN_SHORT } from "@/lib/i18n/table-headers-extra";
 type Row = { ur: string; ar: string; fa: string; ps: string };
 
 export const HEADER_TRANSLATIONS: Record<string, Row> = {
-<<<<<<< HEAD
   "INVESTMENT ACCOUNTS": { ur: "انویسٹمنٹ اکاؤنٹس", ar: "حسابات الاستثمار", fa: "حساب‌های سرمایه‌گذاری", ps: "د پانګونې حسابونه" },
-=======
   // ── menu names that had no translation (found by the five-language search test) ──
   "CONFIRM PURCHASE": { ur: "خریداری کی تصدیق", ar: "تأكيد الشراء", fa: "تأیید خرید", ps: "د پېرود تایید" },
   "SUPER OPERATIONS": { ur: "سپر آپریشنز", ar: "العمليات العليا", fa: "عملیات ارشد", ps: "لوړ عملیات" },
->>>>>>> origin/main
   // ── DGT Office Studio menu ──
   "DGT OFFICE STUDIO": { ur: "DGT آفس اسٹوڈیو", ar: "استوديو DGT المكتبي", fa: "استودیو اداری DGT", ps: "د DGT دفتري سټوډیو" },
   "OFFICE STUDIO HOME": { ur: "آفس اسٹوڈیو ہوم", ar: "الصفحة الرئيسية للاستوديو", fa: "صفحه اصلی استودیو", ps: "د سټوډیو کور پاڼه" },
