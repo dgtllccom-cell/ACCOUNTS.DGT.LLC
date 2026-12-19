@@ -74,13 +74,18 @@ export type LinkedBillContext = {
  * operational section (Business vs Shipping Line), and the kind must be known. Returns the server-resolved debit ledger.
  */
 export async function resolveLinkedBill(tx: any, session: ErpSession, input: { billExpenseId: string; expenseKind: string; branch: string }): Promise<LinkedBillContext> {
-  if (!isExpenseKind(input.expenseKind)) throw new ApiClientError("Choose the expense bill type: Customs, Clearing Agent, Truck, Shipping Line or Other.", { status: 422, code: "EXPENSE_KIND_INVALID" });
+  if (!isExpenseKind(input.expenseKind)) throw new ApiClientError("Choose the expense bill type from the list (Clearing Agent, Truck, Customs, Shipping Line, Port, Warehouse, Labour, Border, Insurance, Inspection, Commission or Other).", { status: 422, code: "EXPENSE_KIND_INVALID" });
   const [be] = await tx`select id, source_module, source_table, source_id, country_id, city_branch_id from public.bill_expenses where id = ${input.billExpenseId}::uuid and deleted_at is null limit 1`;
   if (!be) throw new ApiClientError("The linked bill was not found.", { status: 404, code: "LINKED_BILL_NOT_FOUND" });
   try { assertBillExpenseModuleAllowed(session, be.source_module); } catch { throw new ApiClientError("This linked bill belongs to a different operational section than your login (Business vs Shipping Line).", { status: 403, code: "DOMAIN_FORBIDDEN" }); }
   const branchId = (be.city_branch_id as string | null) ?? input.branch;
   if (!canAccessCityBranch(session, branchId)) throw new ApiClientError("The linked bill is outside your assigned scope.", { status: 403, code: "FORBIDDEN" });
-  if (be.city_branch_id && be.city_branch_id !== input.branch) throw new ApiClientError("The bill's branch must be the linked bill's branch.", { status: 422, code: "LINKED_BRANCH_MISMATCH" });
+  // A Clearing Agent bill stands in the AGENT's branch (owner 19-Dec-2026): the caller must reach that branch too
+  // (the Expenses route checks canAccessCityBranch on header.branch). Every other kind stays in the load's own branch.
+  if (input.expenseKind === "clearing_agent" && input.branch && input.branch !== be.city_branch_id && !canAccessCityBranch(session, input.branch)) {
+    throw new ApiClientError("The agent's branch is outside your assigned scope.", { status: 403, code: "FORBIDDEN" });
+  }
+  if (input.expenseKind !== "clearing_agent" && be.city_branch_id && be.city_branch_id !== input.branch) throw new ApiClientError("The bill's branch must be the linked bill's branch.", { status: 422, code: "LINKED_BRANCH_MISMATCH" });
 
   const debitLedgerId = await resolveSourceDebitLedger(tx, be);
   if (!debitLedgerId) throw new ApiClientError("The linked bill has no account to debit. Open the bill and set its account first.", { status: 422, code: "LINKED_ACCOUNT_UNRESOLVED" });

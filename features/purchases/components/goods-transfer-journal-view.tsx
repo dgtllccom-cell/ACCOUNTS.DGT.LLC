@@ -949,6 +949,17 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
         </section>
             ) : null}
 
+            {/* Payment rule (owner 19-Dec-2026): expense bills of this bill open only after full payment */}
+            <div className={`flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px] font-semibold ${remaining > 0.005 ? "border-rose-300 bg-rose-50 text-rose-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`} data-testid="lptv-pay-message" role={remaining > 0.005 ? "alert" : undefined}>
+              <span aria-hidden="true">{remaining > 0.005 ? "🔒" : "✅"}</span>
+              <span className="min-w-0 flex-1">
+                {remaining > 0.005
+                  ? v.t("pay_msg_unpaid", "This bill is not fully paid. Unpaid: {amount}. Expense bills (Truck, Customs, Agent …) open after full payment.").replace("{amount}", `${cur} ${fmt(remaining)}`)
+                  : v.t("pay_msg_paid", "Bill fully paid. Add its expense bills (Truck, Customs, Agent …) in the P/S Transfer Journal → ⋮ → Add Expense Bill.")}
+              </span>
+              <a href="/dashboard/purchase/purchase-transit-lane" className="rounded-lg border border-current px-2.5 py-1 text-[11px] font-bold" data-testid="lptv-expense-bills-link">{v.t("exp_bills_tx", "Expense Bills (TX)")}</a>
+            </div>
+
             <section className={`${CARD} scroll-mt-4`} ref={historyRef} data-testid="lptv-history">
               <h2 className="flex flex-wrap items-center gap-x-3 border-b border-[#dfe6f2] bg-gradient-to-r from-[#f1f6ff] to-white px-3.5 py-2.5 text-[15px] font-extrabold text-[#0b3fa8] rtl:bg-gradient-to-l">
                 🕘 {v.t("hist_title", "Transfer History")}
@@ -958,12 +969,28 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
                 <table className="w-full border-collapse text-[11px] 2xl:text-xs">
                   <thead><tr><th className={th}>#</th>{reportCols.map((c) => <th key={c.key} className={th}>{c.label}</th>)}</tr></thead>
                   <tbody>
+                    {/* ONE transfer of this bill, shown in its steps (owner 19-Dec-2026): Local Purchase → Loading → Warehouse.
+                        The steps are the same goods moving on — stock is counted once, never twice. */}
+                    {history.length > 1 ? (
+                      <tr className="bg-[#eef4ff]" data-testid="lptv-history-transfer">
+                        <td className={td}><span className="inline-flex min-w-[4.5rem] justify-center whitespace-nowrap rounded-full bg-[#0b3fa8] px-2 py-0.5 text-[11px] font-extrabold text-white">{v.t("hist_step", "Transfer")} 1</span></td>
+                        <td className={`${td} whitespace-nowrap font-mono font-bold text-[#0b3fa8]`} dir="ltr">{voucherNo || "—"}</td><td className={`${td} whitespace-nowrap`}>{dateFmt(history[0].e.date)}</td>
+                        <td className={td} colSpan={2}>
+                          <span className="inline-flex flex-wrap items-center gap-1 font-bold">
+                            {[history[0].from, ...history.map((h) => h.to)].map((p, k) => <span key={k} className="inline-flex items-center gap-1">{k ? <span aria-hidden="true" className="rtl:rotate-180">→</span> : null}<span className="rounded-md bg-white px-1.5 py-0.5">{p}</span></span>)}
+                          </span>
+                        </td>
+                        <td className={td}>{qtyFmt(history[0].e.qty)}</td><td className={td}>{wtFmt(history[0].e.gross)}</td><td className={td}>{wtFmt(history[0].e.net)}</td>
+                        <td className={td}><span className={`inline-block whitespace-nowrap rounded-xl px-2 py-0.5 text-[11px] font-bold ${history[history.length - 1].tone}`}>{history[history.length - 1].status}</span></td>
+                        <td className={`${td} !text-start text-[10.5px] font-semibold text-[#5d6b88]`} colSpan={2}>{v.t("hist_one_transfer", "One transfer in {n} steps — stock counted once.").replace("{n}", String(history.length))}</td>
+                      </tr>
+                    ) : null}
                     {history.map((h, i) => {
                       const t = h.e.kind === "other" ? (data.transfers as Json[]).find((x) => x.id === h.e.transferId) : null;
                       return (
                         <tr key={h.key} className={h.e === last ? "bg-[#f3fbf6]" : ""}>
-                          {/* each row is ONE transfer: Transfer 1 = Local Purchase → Loading, Transfer 2 = Loading → Warehouse … (owner 15-Dec-2026) */}
-                          <td className={td}><span className="inline-flex min-w-[4.5rem] justify-center whitespace-nowrap rounded-full bg-[#e8f0ff] px-2 py-0.5 text-[11px] font-extrabold text-[#0b3fa8]">{v.t("hist_step", "Transfer")} {i + 1}</span></td>
+                          {/* a step of the one transfer above: Step 1 = Local Purchase → Loading, Step 2 = Loading → Warehouse … */}
+                          <td className={`${td} border-s-4 !border-s-[#9db8ef]`}><span className="inline-flex min-w-[4.5rem] justify-center whitespace-nowrap rounded-full bg-[#e8f0ff] px-2 py-0.5 text-[11px] font-extrabold text-[#0b3fa8]">{v.t("hist_substep", "Step {n}").replace("{n}", String(i + 1))}</span></td>
                           <td className={`${td} whitespace-nowrap font-mono font-bold text-[#0b3fa8]`} dir="ltr">{h.no || "—"}</td><td className={`${td} whitespace-nowrap`}>{dateFmt(h.e.date)}</td>
                           <td className={td}><span className="inline-block rounded-md bg-slate-100 px-1.5 py-0.5 font-semibold">{h.from}</span></td>
                           <td className={td}><span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800"><span aria-hidden="true" className="rtl:rotate-180">→</span>{h.to}</span></td>

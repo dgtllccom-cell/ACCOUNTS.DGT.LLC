@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * P/S General Transfer Journal — owner design 18-Dec-2026. Display only: nothing here writes, posts or moves stock.
- *  - TxCurtain: the "Transfer Expenses" curtain above the cards. Every load already sent to Expenses (⋮ → Transfer to …)
- *    gets the next TX number (TX-1, TX-2 … in transfer order); clicking a TX shows where it went.
+ * P/S General Transfer Journal — owner design 18/19-Dec-2026. Display only: nothing here writes, posts or moves stock.
+ *  - A TX is one EXPENSE BILL added to a load (⋮ → Add Expense Bill): TX-1 · Truck, TX-2 · Customs … per load, numbered in
+ *    the order they were saved. Each bill stands in Purchase Expenses (purchase bill) or Sales Expenses (sales bill);
+ *    a Clearing Agent bill stands in the agent branch's Expenses.
+ *  - TxCurtain: the "Expense Bills" curtain above the cards; clicking a TX shows the bill and where it stands.
  *  - JournalCards: summary · movement status · country-wise (branch-wise for a country viewer).
- *  - TxChip: the small TX button in the table; hover / click shows where that load went.
+ *  - TxChip: the small TX button in the table; hover / click shows that bill.
  */
 
 import React, { useMemo, useState } from "react";
@@ -16,46 +18,66 @@ import { cn } from "@/lib/utils";
 type Row = Record<string, any>;
 export type Tf = (key: string, fallback: string) => string;
 
+export type LaneExpenseBill = { id: string; serialNo: string; kind: string | null; billDate: string | null; createdAt: string | null; posted: boolean; total?: number; currency?: string };
+
 export type TxEntry = {
+  /** running number across the screen (curtain column) */
   no: number;
+  /** TX number inside its load: TX-1, TX-2 … */
+  rowNo: number;
   row: Row;
-  form: string;
-  href: string | null;
+  bill: LaneExpenseBill;
+  kind: string;
+  dest: string;
+  href: string;
   at: string | null;
-  by: string | null;
 };
 
 const num = (v: unknown) => Number(v) || 0;
 const fmt = (v: number, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 export const day = (v: unknown) => (v ? String(v).slice(0, 10) : "—");
+export const isSalesLane = (r: Row) => r.source_type === "sales_booking" || r.source_type === "local_sales";
 
-/** Where a load went in Expenses, or null when it has not gone yet (same rule as the row's Expense Status). */
+/** The expense bills saved on a load (read-only list from the server). */
+export function laneBillsOf(r: Row): LaneExpenseBill[] {
+  return Array.isArray(r.expense_bills) ? (r.expense_bills as LaneExpenseBill[]) : [];
+}
+
+/** Where a load went in Expenses, or null when nothing has gone yet (same rule as the row's Expense Status). */
 export function expenseDestinationOf(r: Row): "bill_expenses" | "general_expenses" | null {
-  if (r.expense_transfer_destination === "bill_expenses") return "bill_expenses";
+  if (r.expense_transfer_destination === "bill_expenses" || laneBillsOf(r).length > 0) return "bill_expenses";
   if (r.expense_transfer_destination === "general_expenses" || ["general_purchase_expenses", "general_sales_expenses"].includes(r.transfer_destination)) return "general_expenses";
   return null;
 }
 
-/** TX-1, TX-2 … numbered by the time each load was sent to Expenses. */
-export function buildTxEntries(rows: Row[], labels: { bill: string; general: string; generalHref: (r: Row) => string }): TxEntry[] {
-  const sent = rows.filter((r) => expenseDestinationOf(r) !== null);
-  sent.sort((a, b) => String(a.expense_routed_at ?? a.updated_at ?? "").localeCompare(String(b.expense_routed_at ?? b.updated_at ?? "")));
-  return sent.map((row, i) => {
-    const dest = expenseDestinationOf(row);
-    const isSales = row.source_type === "sales_booking" || row.source_type === "local_sales";
-    const href = dest === "bill_expenses"
-      ? (row.expense_bill_id ? `/dashboard/expenses/${isSales ? "sales" : "purchase"}?open=${encodeURIComponent(row.expense_bill_id)}` : `/dashboard/expenses/${isSales ? "sales" : "purchase"}`)
-      : labels.generalHref(row);
-    return {
-      no: i + 1,
-      row,
-      form: dest === "bill_expenses" ? labels.bill : labels.general,
-      href,
-      at: row.expense_routed_at ?? null,
-      by: row.expense_routed_by ?? null,
-    };
-  });
+/** A purchase bill that is not fully paid: expense bills open only after full payment (server rule, kept). */
+export function laneUnpaid(r: Row): { total: number; paid: number; unpaid: number; currency: string } | null {
+  if (isSalesLane(r) || r.payment_details_visible === false || r.pay_total == null) return null;
+  const unpaid = num(r.pay_outstanding);
+  return unpaid > 0.005 ? { total: num(r.pay_total), paid: num(r.pay_paid), unpaid, currency: String(r.pay_currency ?? "") } : null;
 }
+
+/** Every expense bill of every load, as TX entries (per load: TX-1, TX-2 … in save order). */
+export function buildTxEntries(rows: Row[], labels: { kind: (k: string) => string; purchase: string; sales: string }): TxEntry[] {
+  const out: TxEntry[] = [];
+  for (const row of rows) {
+    const sales = isSalesLane(row);
+    laneBillsOf(row).forEach((bill, i) => {
+      out.push({
+        no: 0, rowNo: i + 1, row, bill,
+        kind: labels.kind(bill.kind || "other"),
+        dest: sales ? labels.sales : labels.purchase,
+        href: `/dashboard/expenses/${sales ? "sales" : "purchase"}?open=${encodeURIComponent(String(row.expense_bill_id ?? ""))}`,
+        at: bill.createdAt ?? bill.billDate ?? null,
+      });
+    });
+  }
+  out.sort((a, b) => String(a.at ?? "").localeCompare(String(b.at ?? "")));
+  out.forEach((e, i) => { e.no = i + 1; });
+  return out;
+}
+
+const money = (b: LaneExpenseBill) => (b.total != null ? `${b.currency ?? ""} ${fmt(num(b.total), 2)}`.trim() : "—");
 
 /* ---------------------------------------------------------------- curtain */
 
@@ -74,16 +96,16 @@ export function TxCurtain({ T, entries, notYet, open, onOpen, pick, onPick }: {
         style={{ backgroundImage: "linear-gradient(90deg,#4c1d95,#7c3aed)" }}
       >
         <Receipt className="h-4 w-4" aria-hidden="true" />
-        <span className="text-sm font-extrabold uppercase tracking-wide">{T("tx_title", "Transfer Expenses")}</span>
+        <span className="text-sm font-extrabold uppercase tracking-wide">{T("tx_title2", "Expense Bills")}</span>
         <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-violet-700" data-testid="tx-count">
-          {entries.length ? `TX-1 … TX-${entries.length}` : "0"}
+          {T("tx_bills_n", "{n} bills").replace("{n}", String(entries.length))}
         </span>
         {notYet.length > 0 && (
           <span className="rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[11px] font-extrabold">
-            {T("tx_not_yet", "Not transferred yet")}: {notYet.length}
+            {T("tx_no_bill_yet", "No expense bill yet")}: {notYet.length}
           </span>
         )}
-        <span className="ms-auto hidden text-[11.5px] text-white/80 lg:inline">{T("tx_hint", "Every transfer from ⋮ adds the next TX here. Click a TX to see where it went.")}</span>
+        <span className="ms-auto hidden text-[11.5px] text-white/80 lg:inline">{T("tx_hint2", "Each bill added from ⋮ → Add Expense Bill is one TX. Click a TX to see the bill.")}</span>
         <span className="inline-flex items-center gap-1 rounded-lg border border-white/35 bg-white/15 px-2.5 py-1 text-xs font-bold">
           {open ? T("tx_hide", "Hide") : T("tx_view", "View")}
           <ChevronDown className={cn("h-3.5 w-3.5 transition", open && "rotate-180")} aria-hidden="true" />
@@ -93,7 +115,7 @@ export function TxCurtain({ T, entries, notYet, open, onOpen, pick, onPick }: {
       {open && (
         <div className="p-3" data-testid="tx-curtain-body">
           {entries.length === 0 && notYet.length === 0 ? (
-            <p className="py-4 text-center text-xs text-slate-500">{T("tx_empty", "No load has been transferred to Expenses yet.")}</p>
+            <p className="py-4 text-center text-xs text-slate-500">{T("tx_empty2", "No expense bill has been added yet.")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full border-collapse text-xs">
@@ -103,23 +125,23 @@ export function TxCurtain({ T, entries, notYet, open, onOpen, pick, onPick }: {
                     {entries.map((e) => (
                       <th key={e.no} scope="col" className={cn("min-w-[170px] border-s border-violet-100 px-2 py-2 text-center", pick === e.no ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-900")}>
                         <button type="button" data-testid={`tx-col-${e.no}`} onClick={() => onPick(pick === e.no ? null : e.no)} className="w-full font-extrabold">
-                          TX-{e.no}
+                          TX-{e.rowNo} · <bdi>{e.kind}</bdi>
                         </button>
                       </th>
                     ))}
-                    {notYet.length > 0 && <th scope="col" className="min-w-[170px] border-s border-violet-100 bg-rose-50 px-2 py-2 text-center font-extrabold text-rose-700">{T("tx_not_yet", "Not transferred yet")}</th>}
+                    {notYet.length > 0 && <th scope="col" className="min-w-[170px] border-s border-violet-100 bg-rose-50 px-2 py-2 text-center font-extrabold text-rose-700">{T("tx_no_bill_yet", "No expense bill yet")}</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {([
-                    ["tx_form", "Expenses form", (e: TxEntry) => <b>{e.form}</b>],
+                    ["tx_form", "Expenses form", (e: TxEntry) => <b><bdi>{e.dest}</bdi></b>],
+                    ["tx_serial", "Bill serial", (e: TxEntry) => <bdi className="font-mono font-bold text-violet-700">{e.bill.serialNo || "—"}</bdi>],
                     ["tx_bill", "Bill", (e: TxEntry) => (
                       <button type="button" onClick={() => onPick(e.no)} className={cn("rounded-lg border px-2 py-1 font-bold", pick === e.no ? "border-violet-700 bg-violet-700 text-white" : "border-violet-200 bg-violet-50 text-violet-700")}>
-                        <bdi>{e.row.purchase_ref_no || "—"}</bdi>{e.row.cr_name || e.row.supplier_name ? <> · <bdi>{e.row.cr_name || e.row.supplier_name}</bdi></> : null}
+                        <bdi>{e.row.purchase_ref_no || "—"}</bdi>
                       </button>
                     )],
-                    ["tx_loading", "Loading S.No.", (e: TxEntry) => <bdi className="font-mono">{e.row.loading_record_no || e.row.container_number || "—"}</bdi>],
-                    ["tx_date", "Date", (e: TxEntry) => <bdi dir="ltr">{day(e.at ?? e.row.updated_at)}</bdi>],
+                    ["tx_date", "Date", (e: TxEntry) => <bdi dir="ltr">{day(e.bill.billDate ?? e.at)}</bdi>],
                   ] as const).map(([key, fb, cell], ri) => (
                     <tr key={key} className="border-t border-slate-100">
                       <th scope="row" className="px-2 py-1.5 text-start text-[10.5px] font-extrabold uppercase text-slate-500">{T(key, fb)}</th>
@@ -150,42 +172,39 @@ export function TxCurtain({ T, entries, notYet, open, onOpen, pick, onPick }: {
 
 function TxDetail({ T, e }: { T: Tf; e: TxEntry }) {
   const r = e.row;
+  const sales = isSalesLane(r);
   return (
     <div data-testid="tx-detail" className="mt-3 rounded-xl border-2 border-violet-600 p-3">
-      <p className="text-sm font-bold">TX-{e.no} · {e.form} · <bdi>{r.purchase_ref_no || "—"}</bdi></p>
+      <p className="text-sm font-bold">TX-{e.rowNo} · <bdi>{e.kind}</bdi> → <bdi>{e.dest}</bdi> · <bdi>{r.purchase_ref_no || "—"}</bdi></p>
       <div className="mt-2 overflow-x-auto">
         <table className="min-w-full text-xs">
           <thead className="bg-slate-50 text-[10.5px] uppercase text-slate-600">
             <tr>
               <th className="px-2 py-1.5 text-start">TX</th>
+              <th className="px-2 py-1.5 text-start">{T("tx_serial", "Bill serial")}</th>
               <th className="px-2 py-1.5 text-start">{T("tx_date", "Date")}</th>
               <th className="px-2 py-1.5 text-start">{T("col_loading_sno", "Loading S.No.")}</th>
-              <th className="px-2 py-1.5 text-start">{T("col_dr", "Purchase Account")}</th>
-              <th className="px-2 py-1.5 text-start">{T("col_cr", "Sales Account")}</th>
+              <th className="px-2 py-1.5 text-start">{sales ? T("col_cr", "Sales Account") : T("col_dr", "Purchase Account")}</th>
               <th className="px-2 py-1.5 text-start">{T("col_goods2", "Goods Name")}</th>
-              <th className="px-2 py-1.5 text-end">{T("col_qty2", "Qty")}</th>
-              <th className="px-2 py-1.5 text-end">{T("col_weight2", "Gross Wt")}<span className="block font-normal normal-case">{T("col_weight_sub", "Net Wt (kg)")}</span></th>
-              <th className="px-2 py-1.5 text-start">{T("tx_by", "By")}</th>
+              <th className="px-2 py-1.5 text-end">{T("tx_amount", "Amount")}</th>
+              <th className="px-2 py-1.5 text-start">{T("tx_state", "State")}</th>
               <th className="px-2 py-1.5" />
             </tr>
           </thead>
           <tbody>
             <tr className="border-t border-slate-100">
-              <td className="px-2 py-1.5 font-bold">TX-{e.no}</td>
-              <td className="px-2 py-1.5" dir="ltr">{day(e.at ?? r.updated_at)}</td>
+              <td className="px-2 py-1.5 font-bold">TX-{e.rowNo}</td>
+              <td className="px-2 py-1.5 font-mono"><bdi>{e.bill.serialNo || "—"}</bdi></td>
+              <td className="px-2 py-1.5" dir="ltr">{day(e.bill.billDate ?? e.at)}</td>
               <td className="px-2 py-1.5 font-mono"><bdi>{r.loading_record_no || r.container_number || "—"}</bdi></td>
-              <td className="px-2 py-1.5"><bdi>{r.dr_name || "—"}</bdi></td>
-              <td className="px-2 py-1.5"><bdi>{r.cr_name || r.supplier_name || "—"}</bdi></td>
+              <td className="px-2 py-1.5"><bdi>{(sales ? r.cr_name : r.dr_name) || "—"}</bdi></td>
               <td className="px-2 py-1.5"><bdi>{r.goods_name || "—"}</bdi></td>
-              <td className="px-2 py-1.5 text-end tabular-nums" dir="ltr">{fmt(num(r.loaded_quantity))} {r.unit || ""}</td>
-              <td className="px-2 py-1.5 text-end tabular-nums" dir="ltr">{fmt(num(r.gross_weight), 2)}<span className="block text-slate-500">{fmt(num(r.net_weight), 2)}</span></td>
-              <td className="px-2 py-1.5"><bdi>{e.by || "—"}</bdi></td>
+              <td className="px-2 py-1.5 text-end tabular-nums" dir="ltr">{money(e.bill)}</td>
+              <td className="px-2 py-1.5">{e.bill.posted ? T("tx_posted", "Posted to Roznamcha") : T("tx_saved", "Saved")}</td>
               <td className="px-2 py-1.5">
-                {e.href && (
-                  <a href={e.href} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 font-bold text-slate-700 hover:bg-slate-50">
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />{T("tx_open_bill", "Open bill")}
-                  </a>
-                )}
+                <a href={e.href} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 font-bold text-slate-700 hover:bg-slate-50">
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />{T("tx_open_bill", "Open bill")}
+                </a>
               </td>
             </tr>
           </tbody>
@@ -199,7 +218,6 @@ function TxDetail({ T, e }: { T: Tf; e: TxEntry }) {
 
 export function TxChip({ T, e, onOpen }: { T: Tf; e: TxEntry; onOpen: (n: number) => void }) {
   const [show, setShow] = useState(false);
-  const r = e.row;
   return (
     <span className="relative inline-block" onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}>
       <button
@@ -208,21 +226,20 @@ export function TxChip({ T, e, onOpen }: { T: Tf; e: TxEntry; onOpen: (n: number
         onClick={() => onOpen(e.no)}
         onFocus={() => setShow(true)}
         onBlur={() => setShow(false)}
-        className="rounded-md border border-violet-600 bg-violet-600 px-2 py-0.5 text-[11px] font-extrabold text-white"
+        className="whitespace-nowrap rounded-md border border-violet-600 bg-violet-600 px-2 py-0.5 text-[11px] font-extrabold text-white"
       >
-        TX-{e.no}
+        TX-{e.rowNo} · <bdi>{e.kind}</bdi>
       </button>
       {show && (
         <span role="tooltip" data-testid="tx-tip" className="absolute end-0 top-full z-40 mt-1.5 block w-72 rounded-xl border border-violet-200 bg-white p-3 text-start text-xs shadow-xl dark:bg-slate-900">
-          <b className="block">TX-{e.no} → {e.form}</b>
+          <b className="block">TX-{e.rowNo} · <bdi>{e.kind}</bdi> → <bdi>{e.dest}</bdi></b>
           <span className="mt-1.5 grid grid-cols-[42%_1fr] gap-y-1">
-            <span className="text-slate-500">{T("tx_bill", "Bill")}</span><b><bdi>{r.purchase_ref_no || "—"}</bdi></b>
-            <span className="text-slate-500">{T("col_cr", "Sales Account")}</span><b><bdi>{r.cr_name || r.supplier_name || "—"}</bdi></b>
-            <span className="text-slate-500">{T("tx_date", "Date")}</span><b dir="ltr">{day(e.at ?? r.updated_at)}</b>
-            <span className="text-slate-500">{T("tx_by", "By")}</span><b><bdi>{e.by || "—"}</bdi></b>
-            <span className="text-slate-500">{T("col_qty2", "Qty")}</span><b dir="ltr">{fmt(num(r.loaded_quantity))} {r.unit || ""} · {fmt(num(r.net_weight), 2)} kg</b>
+            <span className="text-slate-500">{T("tx_serial", "Bill serial")}</span><b className="font-mono"><bdi>{e.bill.serialNo || "—"}</bdi></b>
+            <span className="text-slate-500">{T("tx_bill", "Bill")}</span><b><bdi>{e.row.purchase_ref_no || "—"}</bdi></b>
+            <span className="text-slate-500">{T("tx_date", "Date")}</span><b dir="ltr">{day(e.bill.billDate ?? e.at)}</b>
+            <span className="text-slate-500">{T("tx_amount", "Amount")}</span><b dir="ltr">{money(e.bill)}</b>
           </span>
-          <span className="mt-1.5 block font-bold text-violet-700">{T("tx_click_hint", "Click to see it in Transfer Expenses")}</span>
+          <span className="mt-1.5 block font-bold text-violet-700">{T("tx_click_hint2", "Click to see it in Expense Bills")}</span>
         </span>
       )}
     </span>

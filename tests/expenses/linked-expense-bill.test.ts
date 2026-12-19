@@ -8,6 +8,17 @@ describe("linked expense bill", () => {
     expect(isExpenseKind("office")).toBe(false);
     expect(isExpenseKind(undefined)).toBe(false);
   });
+  it("owner 19-Dec-2026: twelve charge kinds, the same list the database CHECK allows (migration 20261278)", async () => {
+    const { EXPENSE_KINDS } = await import("@/lib/expenses/linked-expense-kinds");
+    expect(EXPENSE_KINDS).toHaveLength(12);
+    expect(EXPENSE_KINDS[EXPENSE_KINDS.length - 1]).toBe("other");
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync("supabase/migrations/20261278_expenses_bills_more_kinds.sql", "utf8");
+    for (const k of EXPENSE_KINDS) expect(sql).toContain(`'${k}'`);
+    expect(linkedBillTitle("port_terminal", "purchase_booking")).toBe("linked_port_terminal");
+    expect(linkedBillTitle("loading_labour", "shipping_bl")).toBe("truck_expenses");
+    expect(linkedBillTitle("insurance", "shipping_bl")).toBe("other_expenses");
+  });
   it("finds the account where each source bill keeps it", () => {
     expect(sourceAccountRef("purchase_orders", { form_data: { form: { purchaseAccountLedgerId: " L1 ", purchaseAccountNo: "A-9" } } })).toMatchObject({ ledgerId: "L1", accountNo: "A-9" });
     expect(sourceAccountRef("sales_orders", { form_data: { form: { salesAccountLedgerId: "S1" } }, account_number: "C-1" })).toEqual({ ledgerId: "S1", accountNo: null });
