@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
     const { data: ledgers, error: ledgersErr } = await ledgersQ;
     if (ledgersErr) throw new Error(ledgersErr.message);
 
-    const allowedIds = (ledgers ?? []).map((l: any) => l.id);
+    const allowedIds = (await filterInvestmentRows(session, "ledger", ledgers as any[], (l: any) => l.id)).map((l: any) => l.id);
     if (!allowedIds.length) {
       return apiOk({ balances: {} as Record<string, any> });
     }

@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { NextRequest, NextResponse } from "next/server";
@@ -220,6 +221,8 @@ export async function GET(request: NextRequest) {
       }
       entriesData = data;
     }
+
+    entriesData = await filterInvestmentRows(session, "entry", entriesData, (e: any) => e.id);
 
     // Aggregate totals by Country & Branch, including detailed transactions for drilldown
     const countryStats: Record<string, {

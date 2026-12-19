@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
       // warehouse-provider / counterparty accounts (existing accounts only)
       const accounts = await withLocalPg((sql) => sql`
         select a.id, a.code, a.name from public.enterprise_accounts a
-        where a.deleted_at is null and (a.country_id = ${countryId}::uuid or a.country_id is null)
+        where a.deleted_at is null and ${sqlInvestmentAccountVisible(sql, session, "a.id")} and (a.country_id = ${countryId}::uuid or a.country_id is null)
           ${q ? sql`and (lower(a.name) like ${"%" + q + "%"} or lower(a.code) like ${"%" + q + "%"})` : sql``}
         order by a.name limit 30`);
       const localizedAccounts = await localizeRecordFields((accounts ?? []) as any[], "enterprise_accounts", ["name"], lang).catch(() => accounts ?? []);
@@ -36,6 +37,7 @@ export async function GET(request: NextRequest) {
       select l.id, l.code, l.name, l.currency as currency_code
       from public.ledgers l
       where l.deleted_at is null
+        and ${sqlInvestmentAccountVisible(sql, session, "l.enterprise_account_id")}
         and coalesce(l.country_id, (select cb.country_id from public.city_branches cb where cb.id = l.city_branch_id),
                      (select mb.country_id from public.country_branches mb where mb.id = l.country_branch_id)) = ${countryId}::uuid
         ${q ? sql`and (lower(l.name) like ${"%" + q + "%"} or lower(l.code) like ${"%" + q + "%"})` : sql``}

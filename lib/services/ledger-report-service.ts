@@ -1,3 +1,4 @@
+import { sqlInvestmentAccountVisible, sqlInvestmentAccountReadable, filterInvestmentRows } from "@/lib/investment/access";
 import { LEDGER_BILL_TABLES, ledgerBillMatches, ledgerBillSource, ledgerSerialVisibility, projectLedgerBill, restrictLedgerBillCurrency } from "@/lib/reports/detailed-ledger-source";
 import { ledgerBillNo, ledgerEntryCategory, type LedgerEntryCategory } from "@/lib/reports/ledger-line-details";
 import type { LedgerBill } from "@/lib/reports/detailed-ledger-source";
@@ -298,7 +299,7 @@ export class LedgerReportService {
     // this change, dominated by connection overhead against the remote pooler).
     const viaPg = await withReadPg((sql) => this.listLedgersViaPg(sql, input));
     if (viaPg) return viaPg;
-    const rows = await this.listLedgersViaSupabase(input);
+    const rows = await filterInvestmentRows(input.session, "ledger", await this.listLedgersViaSupabase(input), (r) => r.ledgerId);
     // The Postgres path filters by operational domain in SQL; this fallback must give the same answer.
     const domains = allowedRowDomains(input.session);
     if (!domains) return rows;
@@ -351,7 +352,8 @@ export class LedgerReportService {
     // account-only ledgers are Business). A single-domain login never lists the other domain's ledgers.
     const allowedDomains = allowedRowDomains(session);
     const domainCond = allowedDomains
-      ? sql`coalesce((SELECT ea.operational_domain FROM public.enterprise_accounts ea WHERE ea.id = ledgers.enterprise_account_id), 'business') = ANY(${allowedDomains}::text[])`
+      ? sql`(coalesce((SELECT ea.operational_domain FROM public.enterprise_accounts ea WHERE ea.id = ledgers.enterprise_account_id), 'business') = ANY(${allowedDomains}::text[])
+          OR ${sqlInvestmentAccountReadable(sql, session, "ledgers.enterprise_account_id")})`
       : sql`true`;
 
     const ledgerRows = await sql`
@@ -359,6 +361,7 @@ export class LedgerReportService {
              code, name, currency, normal_balance, current_balance, debit_total, credit_total, is_active, created_at
       FROM public.ledgers
       WHERE deleted_at IS NULL AND ${scopeCond} AND ${idCond} AND ${countryCond} AND ${countryBranchCond} AND ${cityBranchCond} AND ${scopeTabCond} AND ${shippingCond} AND ${domainCond}
+        AND ${sqlInvestmentAccountVisible(sql, session, "ledgers.enterprise_account_id")}
       ORDER BY code ASC
       LIMIT ${limit}
     `;
@@ -988,7 +991,8 @@ export class LedgerReportService {
         where ea.id = ${header.accountId ?? null} or ea.id = (select enterprise_account_id from public.ledgers where id = ${header.ledgerId} limit 1)
         limit 1`);
       const dom = (domRows as any)?.[0]?.operational_domain ?? "business";
-      if (dom !== "shipping") return { header: null, lines: [], openingBalance: 0 };
+      const granted = (await withReadPg((sql: any) => sql`select public.investment_account_readable(${input.session.userId}::uuid, ${header.accountId ?? null}::uuid) as ok`) as any)?.[0]?.ok;
+      if (dom !== "shipping" && !granted) return { header: null, lines: [], openingBalance: 0 };
     }
 
     let siblingLedgerIds: string[] = [];
@@ -1066,7 +1070,10 @@ export class LedgerReportService {
       .lt("roznamcha_entries.entry_date", input.fromDate)
       .is("roznamcha_entries.deleted_at", null);
 
-    if (!input.session.isSuperAdmin) {
+    // Investment account: the database rule below decides line by line, so entries posted by other branches or countries stay in it.
+    const investmentLedger = !input.session.isSuperAdmin && Boolean((await withReadPg((sql: any) => sql`
+      select public.investment_account_readable(${input.session.userId}::uuid, (select l.enterprise_account_id from public.ledgers l where l.id = ${header.ledgerId}::uuid)) as ok`) as any)?.[0]?.ok);
+    if (!input.session.isSuperAdmin && !investmentLedger) {
       if (input.session.cityBranchIds && input.session.cityBranchIds.length > 0) {
         batchQuery = batchQuery.in("ledger_posting_batches.city_branch_id", input.session.cityBranchIds);
         priorBatchQuery = priorBatchQuery.in("ledger_posting_batches.city_branch_id", input.session.cityBranchIds);
@@ -1085,7 +1092,7 @@ export class LedgerReportService {
 
     // Business-only login on a SHARED ("both") account: Shipping-tagged roznamcha activity is never part of its statement or its
     // opening balance (the mirror of the Shipping-only domain filter of the Shipping statement).
-    if (sessionDomainFilter(input.session) === "business") {
+    if (!investmentLedger && sessionDomainFilter(input.session) === "business") {
       const notShipping = "operational_domain.is.null,operational_domain.neq.shipping";
       rozQuery = rozQuery.or(notShipping, { foreignTable: "roznamcha_entries" });
       priorRozQuery = priorRozQuery.or(notShipping, { foreignTable: "roznamcha_entries" });
@@ -1107,7 +1114,7 @@ export class LedgerReportService {
     if (rozRes.error) console.warn("rozRes query notice:", rozRes.error.message);
 
     const batchLines = (batchRes.data ?? []) as any[];
-    const rozLines = await applyDailyRatesToLines(((rozRes.data ?? []) as any[]).filter(notReversedPair));
+    const rozLines = await applyDailyRatesToLines((await filterInvestmentRows(input.session, "entry", (rozRes.data ?? []) as any[], (r: any) => r.roznamcha_entry_id)).filter(notReversedPair));
     const jlLines = (jlRes.data ?? []) as any[];
 
     // Enrichment uses explicit source IDs of already scoped Roznamcha rows. Never join by document
@@ -1268,6 +1275,9 @@ export class LedgerReportService {
       branchNameById.set(b.id, b.name);
       if (b.code) branchCodeById.set(b.id, b.code);
     }
+
+    // Earlier days an ordinary Investment reader may not open are not disclosed through the opening balance either.
+    priorRozRes.data = await filterInvestmentRows(input.session, "entry", priorRozRes.data as any[], (r: any) => r.roznamcha_entry_id);
 
     let priorDebit = 0;
     let priorCredit = 0;

@@ -5,6 +5,7 @@
 // transaction view, and cross-branch DR/CR posting. Reuses enterprise_accounts, ledgers,
 // roznamcha_entries/roznamcha_lines and the canonical posting engine (posting.ts) — no
 // duplicate Account Master, no duplicate ledger/transaction tables.
+import { sqlInvestmentAccountVisible, sqlInvestmentEntryVisible } from "@/lib/investment/access";
 import { withReadPg, withLocalPg } from "@/lib/db/local-postgres";
 import { resolveEnterpriseAccountId } from "@/lib/db/account-refs";
 import type { ErpSession } from "@/lib/auth/session";
@@ -109,6 +110,7 @@ export async function searchSameCountryAccounts(
       where ea.deleted_at is null
         and ea.country_id = ${params.countryId}
         and ea.operational_domain in ('shipping', 'both')
+        and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}
         and (
           ea.code ilike ${likeValue} or ea.name ilike ${likeValue} or
           ea.account_number ilike ${likeValue} or ea.manual_reference_number ilike ${likeValue} or
@@ -139,6 +141,7 @@ export async function getAccountForCrossBranchAccess(session: ErpSession, accoun
       from public.enterprise_accounts ea
       left join public.ledgers l on l.enterprise_account_id = ea.id and l.deleted_at is null
       where ea.deleted_at is null and ea.id = ${enterpriseAccountId}
+        and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}
       limit 1
     `;
   });
@@ -241,6 +244,7 @@ export async function getAccountStatement(
     from public.enterprise_accounts ea
     left join public.ledgers l on l.enterprise_account_id = ea.id and l.deleted_at is null
     where ea.deleted_at is null and ea.id = ${params.enterpriseAccountId}
+      and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}
     limit 1
   `);
   const row = accountRows?.[0];
@@ -265,6 +269,7 @@ export async function getAccountStatement(
     left join public.city_branches cb on cb.id = re.city_branch_id
     where rl.enterprise_account_id = ${params.enterpriseAccountId}
       and re.deleted_at is null and coalesce(re.status, 'posted') <> 'cancelled'
+      and ${sqlInvestmentEntryVisible(sql, session, "re.id")}
       ${mode === "own" ? sql`and re.created_by = ${session.userId}` : sql``}
       ${domainFilter ? sql`and coalesce(re.operational_domain, ${accountDomain}) = 'shipping'` : sql``}
       ${params.from ? sql`and re.entry_date >= ${params.from}::date` : sql``}

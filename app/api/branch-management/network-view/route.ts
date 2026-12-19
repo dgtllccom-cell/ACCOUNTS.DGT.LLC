@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
@@ -220,13 +221,15 @@ async function loadBranch(sql: any, session: any, id: string) {
     select ea.id, ea.code, ea.name, ea.kind::text as kind, ea.currency, ea.current_balance, ea.status::text as status, ea.operational_domain, ea.account_number
       from public.enterprise_accounts ea
      where ea.city_branch_id = ${id}::uuid and ea.deleted_at is null
+       and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}
      order by ea.code asc limit 200
   `) as any[];
   const [accCount] = (await sql`select count(*)::int as n from public.enterprise_accounts where city_branch_id = ${id}::uuid and deleted_at is null`) as any[];
   const [ledgerCount] = (await sql`select count(*)::int as n from public.ledgers where city_branch_id = ${id}::uuid and deleted_at is null`) as any[];
   const ledgers = (await sql`
     select id, code, name, currency, current_balance, debit_total, credit_total
-      from public.ledgers where city_branch_id = ${id}::uuid and deleted_at is null order by code asc limit 100
+      from public.ledgers where city_branch_id = ${id}::uuid and deleted_at is null
+       and ${sqlInvestmentAccountVisible(sql, session, "ledgers.enterprise_account_id")} order by code asc limit 100
   `) as any[];
 
   const companies = (await sql`

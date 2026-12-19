@@ -1,7 +1,10 @@
+import { sqlInvestmentAccountVisible, sqlInvestmentEntryVisible } from "@/lib/investment/access";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import type { CustomerLedgerReportData, CustomerLedgerRow } from "@/lib/reports/open-customer-ledger-print-report";
 
 export interface CustomerStatementOptions {
+  /** Who reads it: decides which Investment accounts / dates are included. Without one, Investment accounts are left out. */
+  session?: { isSuperAdmin: boolean; userId: string } | null;
   from?: string | null;
   to?: string | null;
   /** Shipping-only login: drop Business accounts and Business-domain lines of shared accounts. */
@@ -19,6 +22,7 @@ export async function getCombinedCustomerStatement(
   customerId: string,
   options: CustomerStatementOptions = {}
 ): Promise<CustomerLedgerReportData> {
+  const viewer = options.session ?? { isSuperAdmin: false, userId: "" };
   const data = await withLocalPg(async (sql) => {
     const [customer] = await sql`SELECT id, customer_name, person_code, mobile, address FROM public.customers WHERE id = ${customerId} LIMIT 1`;
     if (!customer) throw new Error("Customer not found.");
@@ -28,6 +32,7 @@ export async function getCombinedCustomerStatement(
       FROM public.enterprise_accounts ea
       JOIN public.ledgers l ON l.enterprise_account_id = ea.id AND l.deleted_at IS NULL
       WHERE ea.customer_id = ${customerId} AND ea.deleted_at IS NULL
+        AND ${sqlInvestmentAccountVisible(sql, viewer, "ea.id")}
     `;
     const scopedLedgers = options.shippingOnly ? ledgers.filter((l: any) => l.operational_domain === "shipping" || l.operational_domain === "both") : ledgers;
     const domainByLedger = new Map<string, string>(scopedLedgers.map((l: any) => [l.id, l.operational_domain ?? "business"]));
@@ -49,6 +54,7 @@ export async function getCombinedCustomerStatement(
       LEFT JOIN public.city_branches cb ON cb.id = re.city_branch_id
       WHERE rl.ledger_id = ANY(${ledgerIds}::uuid[])
         AND re.entry_date BETWEEN ${from}::date AND ${to}::date
+        AND ${sqlInvestmentEntryVisible(sql, viewer, "re.id")}
       ORDER BY re.entry_date ASC, re.created_at ASC
     `;
     const visible = options.shippingOnly

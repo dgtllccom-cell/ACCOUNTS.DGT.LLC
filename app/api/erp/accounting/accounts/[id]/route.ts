@@ -1,3 +1,5 @@
+import { withLocalPg } from "@/lib/db/local-postgres";
+import { assertInvestmentVisible, getInvestmentAccess } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
@@ -291,6 +293,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     if (!rowInSessionDomain(session, account.operational_domain)) {
       return apiOk({ account: null }, { status: 404 });
     }
+    await assertInvestmentVisible(session, "account", account.id);
 
     authorizeApiScope(session, {
       resource: "accounts",
@@ -433,6 +436,15 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       countryBranchId: body.countryBranchId ?? current.country_branch_id,
       cityBranchId: body.cityBranchId ?? current.city_branch_id
     });
+
+    // Category, branch, currency, domain and balances decide who may see and post to an Investment account: admins of it only.
+    await assertInvestmentVisible(session, "account", current.id);
+    if (!session.isSuperAdmin && ["category", "categoryId", "scope", "countryId", "countryBranchId", "cityBranchId", "currency", "operationalDomain", "openingBalance"].some(rawHas)) {
+      const access = await withLocalPg((sql) => getInvestmentAccess(sql, session, current.id));
+      if (access && !access.canManage) {
+        throw new ApiClientError("Only an administrator of this Investment account can change these fields.", { status: 403, code: "INVESTMENT_ADMIN_ONLY" });
+      }
+    }
 
     const targetId = current.id;
     const nextScope = body.scope ?? current.scope;

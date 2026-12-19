@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
@@ -99,7 +100,11 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await dbQuery;
     if (error) throw new Error(error.message);
-    const rows = Array.isArray(data) ? data : [];
+    const investmentIdOf: Record<string, ["account" | "ledger" | "entry", string]> = {
+      enterprise_accounts: ["account", "id"], ledgers: ["ledger", "id"], roznamcha_entries: ["entry", "id"], roznamcha_lines: ["entry", "roznamcha_entry_id"]
+    };
+    const rule = investmentIdOf[query.table];
+    const rows = rule ? await filterInvestmentRows(session, rule[0], data as any[], (r: any) => r[rule[1]]) : Array.isArray(data) ? data : [];
     const columns = rows[0] ? Object.keys(rows[0]) : config.columns.split(",").map((c) => c.trim().split(":").pop() || c.trim());
 
     return apiOk({ table: query.table, label: config.label, rows, columns, limit: query.limit });

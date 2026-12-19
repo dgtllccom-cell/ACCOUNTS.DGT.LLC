@@ -1,3 +1,4 @@
+import { sqlInvestmentEntryVisible, sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { applyDailyRatesToLines } from "@/lib/roznamcha/daily-usd-rate";
 import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
@@ -259,6 +260,7 @@ export class JournalReportService {
           join roznamcha_entries re on re.id = rl.roznamcha_entry_id
           left join enterprise_accounts ea on ea.id = rl.enterprise_account_id
           where re.deleted_at is null
+            and ${sqlInvestmentEntryVisible(sql, session, "re.id")}
             and ${scopeCondRoz} and ${scopeTabRoz} and ${domainRoz} and ${ownRoz}
             and re.entry_date::date >= ${input.fromDate}::date and re.entry_date::date <= ${input.toDate}::date
             and ${countryCondRoz} and ${countryBranchCondRoz} and ${cityBranchCondRoz}
@@ -284,6 +286,7 @@ export class JournalReportService {
           join ledger_posting_batches lpb on lpb.id = lpl.batch_id
           left join enterprise_accounts ea2 on ea2.id = lpl.enterprise_account_id
           where lpb.deleted_at is null
+            and ${sqlInvestmentAccountVisible(sql, session, "lpl.enterprise_account_id")}
             and ${scopeCondLpb} and ${scopeTabLpb} and ${domainLpb} and ${ownLpb}
             and lpb.entry_date::date >= ${input.fromDate}::date and lpb.entry_date::date <= ${input.toDate}::date
             and ${countryCondLpb} and ${countryBranchCondLpb} and ${cityBranchCondLpb}

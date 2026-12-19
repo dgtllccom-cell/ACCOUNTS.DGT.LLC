@@ -1,3 +1,4 @@
+import { sqlInvestmentAccountVisible, filterInvestmentRows } from "@/lib/investment/access";
 import { isShippingDomainOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { ownBranchOnly } from "@/lib/accounts/register-scope";
 import { NextRequest } from "next/server";
@@ -457,6 +458,7 @@ async function buildAccountsReportViaLocalPg(session: Awaited<ReturnType<typeof 
         ${rbacCountryGuard}
         ${rbacBranchGuard}
         ${domainGuard}
+        and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}
         and (
           (
             true
@@ -980,7 +982,7 @@ export async function GET(request: NextRequest) {
     if (profileRes.error) throw new Error(profileRes.error.message);
     if (accountRes.error) throw new Error(accountRes.error.message);
 
-    const accountRows = (accountRes.data ?? []) as EnterpriseAccountRow[];
+    const accountRows = await filterInvestmentRows(session, "account", (accountRes.data ?? []) as EnterpriseAccountRow[], (r) => r.id);
     try {
       const { data: coreCountryData } = await supabase
         .from("enterprise_accounts")
