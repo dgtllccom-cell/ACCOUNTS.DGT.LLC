@@ -15,7 +15,7 @@ vi.mock("@/lib/services/form-serials", () => ({ allocateFormSerials: async () =>
 vi.mock("@/lib/services/translation-trigger-service", () => ({ translateMasterRecord: async () => undefined }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 
-describe.skipIf(!local)("Investment accounts API on PostgreSQL", () => {
+describe.skipIf(!local)("Investment accounts API on PostgreSQL", { timeout: 60_000 }, () => {
   const ids: Record<string, string> = {};
   let sql: ReturnType<typeof postgres>;
   const session = (key: string, over: Record<string, unknown> = {}) => ({
@@ -52,6 +52,11 @@ describe.skipIf(!local)("Investment accounts API on PostgreSQL", () => {
   beforeAll(async () => {
     process.env.DATABASE_URL = DB;
     sql = postgres(DB, { max: 1, ssl: false });
+    // load the routes once up front, so a slow first compile cannot eat into a test's time
+    await Promise.all([
+      import("@/app/api/erp/investment-accounts/route"), import("@/app/api/erp/investment-accounts/[id]/journal/route"),
+      import("@/app/api/erp/investment-accounts/[id]/access/route"), import("@/app/api/erp/investment-accounts/[id]/post/route")
+    ]);
     for (const [k, code] of [["que", "PAK-QUE-001"], ["chm", "PAK-CHM-SHIP-01"], ["dei", "UAE-DEI-001"]] as const) {
       const [b] = await sql`select id, country_id, country_branch_id from city_branches where code = ${code}`;
       ids[k] = b.id; ids[k + "Mb"] = b.country_branch_id; ids[k === "dei" ? "ae" : "pk"] = b.country_id;
@@ -81,7 +86,7 @@ describe.skipIf(!local)("Investment accounts API on PostgreSQL", () => {
       que: make("u_queUser", ids.que, {}), dei: make("u_deiUser", ids.dei, {}),
       chm: make("u_chmUser", ids.chm, { operationalDomains: ["shipping"], roles: ["staff_user"] })
     });
-  });
+  }, 120_000);
   const sessions: Record<string, any> = {};
   const login = (key: string) => { if (sessions[key]) state.session = { ...sessions[key] }; else as(key); };
   const codes = async () => (await list()).data.accounts.map((a: any) => a.code).sort();
