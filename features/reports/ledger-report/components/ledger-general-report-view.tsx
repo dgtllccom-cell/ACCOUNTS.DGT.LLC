@@ -1267,7 +1267,7 @@ export function LedgerReportView({
         <div className="relative rounded-xl border border-slate-200 bg-white p-3 shadow-sm print:hidden dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center gap-2">
             {/* Search */}
-            <label className="flex h-11 min-w-[180px] flex-[1_1_220px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-950">
+            <label className="flex h-11 min-w-[140px] flex-[1_1_160px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-950">
               <Search className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
               <span className="sr-only">{th("Search")}</span>
               <Input
@@ -1282,7 +1282,7 @@ export function LedgerReportView({
             </label>
 
             {/* Date Range — From → To calendar with Today / Yesterday / This Week / This Month presets */}
-            <div className="w-full sm:w-[18.5rem]">
+            <div className="w-full sm:w-[15.5rem]">
               <ErpDatePicker
                 mode="range"
                 lang={lang}
@@ -1301,7 +1301,7 @@ export function LedgerReportView({
             </div>
 
             {/* Filters — one button, opens a panel with Report Context / Country / Branch / Status / Report Type */}
-            <div id="ledger-filters-panel" className="relative">
+            <div id="ledger-filters-panel">
               <button
                 type="button"
                 aria-expanded={filterPanelOpen}
@@ -1310,7 +1310,7 @@ export function LedgerReportView({
                   setFilterPanelOpen((v) => !v);
                 }}
                 className={cn(
-                  "flex h-11 max-w-[22rem] items-center gap-2 rounded-lg border px-3 text-start transition-colors",
+                  "flex h-11 max-w-[15rem] items-center gap-2 rounded-lg border px-3 text-start transition-colors",
                   filterPanelOpen
                     ? "border-blue-600 bg-blue-50 dark:border-sky-500 dark:bg-sky-950/40"
                     : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950"
@@ -1333,7 +1333,7 @@ export function LedgerReportView({
                 <div
                   role="dialog"
                   aria-label={th("Filters")}
-                  className="absolute start-0 top-full z-30 mt-2 w-[min(44rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                  className="absolute end-3 top-full z-30 mt-2 w-[min(44rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
                 >
                   <div className="mb-4 flex items-center justify-between">
                     <h2 className="text-[15px] font-bold text-slate-900 dark:text-slate-100">{th("Filters")}</h2>
@@ -1429,7 +1429,7 @@ export function LedgerReportView({
               type="button"
               onClick={() => void loadReport(ledgerId, accountSearch)}
               disabled={loading}
-              className="h-11 gap-2 rounded-lg bg-blue-600 px-4 font-bold text-white shadow-sm hover:bg-blue-700"
+              className="h-11 gap-2 rounded-lg bg-blue-600 px-3 font-bold text-white shadow-sm hover:bg-blue-700"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
               {th("Apply Filters")}
