@@ -37,6 +37,13 @@ it("offers Edit in a Sales Booking row menu, opens the order in the wizard, and 
   cleanup();
   render(<SalesBookingGlobalRegisterView session={{ isSuperAdmin: true, canViewFinancials: true, permissions: ["*:*"] }} lang="en" />);
   fireEvent.click(await screen.findByRole("button", { name: "Actions SO-00000001" }));
+  // an admin may correct a transferred booking
+  expect((screen.getByTestId(`sales-row-edit-${postedId}`) as HTMLButtonElement).disabled).toBe(false);
+
+  // a user without an admin role still sees it locked
+  cleanup();
+  render(<SalesBookingGlobalRegisterView session={{ isSuperAdmin: false, canViewFinancials: true, permissions: ["sales:read"], roles: ["sales"] } as any} lang="en" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Actions SO-00000001" }));
   expect((screen.getByTestId(`sales-row-edit-${postedId}`) as HTMLButtonElement).disabled).toBe(true);
 });
 
