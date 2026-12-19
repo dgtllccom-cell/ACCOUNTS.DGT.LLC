@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, Download, Loader2, MoreVertical, Printer, RefreshCcw, Search, ChevronRight, Globe, SlidersHorizontal, Info, Eye, Phone, Mail, MessageCircle } from "lucide-react";
+import { ChevronDown, Download, Loader2, MoreVertical, Printer, RefreshCcw, Search, ChevronRight, Globe, SlidersHorizontal, Info, Eye, Phone, Mail, MessageCircle, Filter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -342,6 +342,7 @@ export function LedgerReportView({
   const [ledgerId, setLedgerId] = useState(initialLedgerId ?? "");
   const [menuOpen, setMenuOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [filtersOpenedForScope, setFiltersOpenedForScope] = useState(false);
   const [printMode, setPrintMode] = useState(false);
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
@@ -419,6 +420,66 @@ export function LedgerReportView({
     const list = Array.from(seen.entries()).map(([value, label]) => ({ value, label }));
     return [{ value: "", label: t(effectiveLang, "lgr.all_branches", "All Branches") }, ...list];
   }, [rows, effectiveLang]);
+
+  // Super Admin / Country layout: the filters live in one panel; the button shows what is applied.
+  const statusFilterOptions = useMemo(
+    () => [
+      { value: "all", label: t(effectiveLang, "lgr.all_statuses", "All Statuses") },
+      { value: "active", label: t(effectiveLang, "lgr.active", "Active") },
+      { value: "inactive", label: t(effectiveLang, "lgr.inactive", "Inactive") }
+    ],
+    [effectiveLang]
+  );
+  const reportTypeOptions = useMemo(
+    () => [
+      { value: "all", label: th("All Types") },
+      { value: "asset", label: th("Asset") },
+      { value: "liability", label: th("Liability") },
+      { value: "income", label: th("Income") },
+      { value: "expense", label: th("Expense") },
+      { value: "equity", label: th("Equity") }
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [effectiveLang]
+  );
+  const reportContextLabel =
+    effectiveScope === "super_admin"
+      ? th("Global (Super Admin)")
+      : `${th("Country")} — ${(sessionInfo as any)?.scopes?.summary?.countryName || "—"}`;
+  const activeFilterCount =
+    (selectedCountry ? 1 : 0) + (branchFilter ? 1 : 0) + (statusFilter !== "all" ? 1 : 0) + (accountKindFilter !== "all" ? 1 : 0);
+  const filterSummary = [
+    reportContextLabel,
+    effectiveScope === "country"
+      ? null
+      : countryOptions.find((o) => o.value === selectedCountry)?.label || t(effectiveLang, "lgr.all_countries", "All Countries"),
+    branchFilter ? branchOptions.find((o) => o.value === branchFilter)?.label : null,
+    statusFilter !== "all" ? statusFilterOptions.find((o) => o.value === statusFilter)?.label : null,
+    accountKindFilter !== "all" ? reportTypeOptions.find((o) => o.value === accountKindFilter)?.label : null
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // Close the filters panel on Escape or a click outside it (a click inside a dropdown list of the panel stays open).
+  useEffect(() => {
+    if (!filterPanelOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setFilterPanelOpen(false);
+    }
+    function onMouseDown(e: MouseEvent) {
+      const target = e.target as HTMLElement | null;
+      const panel = document.getElementById("ledger-filters-panel");
+      if (!target || (panel && panel.contains(target))) return;
+      if (target.closest?.("[data-radix-popper-content-wrapper]")) return;
+      setFilterPanelOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [filterPanelOpen]);
 
   const userOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -1203,50 +1264,32 @@ export function LedgerReportView({
           ) : null}
         </div>
       ) : (
-        <div className="rounded-lg border bg-card p-4 shadow-sm space-y-3 print:hidden">
-          {/* Row 1 */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-[11px] font-semibold text-muted-foreground">{th("Report Context")}</Label>
-              <div className="flex h-10 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                <Globe className="h-3.5 w-3.5 text-blue-600" />
-                {effectiveScope === "super_admin" ? th("Global (Super Admin)") : `${th("Country")} — ${(sessionInfo as any)?.scopes?.summary?.countryName || "—"}`}
-              </div>
-            </div>
-            {effectiveScope === "country" ? (
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-[11px] font-semibold text-muted-foreground">{th("Country")}</Label>
-                <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                  {(sessionInfo as any)?.scopes?.summary?.countryName || "—"}
-                </div>
-              </div>
-            ) : (
-              <SearchSelect
-                label={th("Country")}
-                value={selectedCountry}
-                placeholder={t(lang, "common.all_countries", "All Countries")}
-                options={countryOptions}
-                onValueChange={(value) => {
-                  setSelectedCountry(value);
-                  setLedgerId("");
+        <div className="relative rounded-xl border border-slate-200 bg-white p-3 shadow-sm print:hidden dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Search */}
+            <label className="flex h-11 min-w-[180px] flex-[1_1_220px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-950">
+              <Search className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+              <span className="sr-only">{th("Search")}</span>
+              <Input
+                className="h-9 border-0 bg-transparent px-0 text-[13px] shadow-none focus-visible:ring-0"
+                value={accountSearch}
+                onChange={(e) => setAccountSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void loadReport(ledgerId, accountSearch);
                 }}
+                placeholder={t(lang, "ledger.lgrv_filter_text_ph", "Filter text...")}
               />
-            )}
-            <SearchSelect
-              label={th("Branch")}
-              value={branchFilter}
-              placeholder={t(effectiveLang, "ledger.all_branches")}
-              options={branchOptions}
-              onValueChange={(value) => {
-                setBranchFilter(value);
-                setLedgerId("");
-              }}
-            />
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-[11px] font-semibold text-muted-foreground">{th("Date Range")}</Label>
+            </label>
+
+            {/* Date Range — From → To calendar with Today / Yesterday / This Week / This Month presets */}
+            <div className="w-full sm:w-[18.5rem]">
               <ErpDatePicker
                 mode="range"
                 lang={lang}
+                align="start"
+                presets={["today", "yesterday", "this_week", "this_month", "last_month"]}
+                clearable={false}
+                triggerClassName="h-11 rounded-lg border-slate-200 text-[13px] font-semibold dark:border-slate-700"
                 value={{ from: fromDate || null, to: toDate || null }}
                 onApply={(v) => {
                   setDatePreset("custom");
@@ -1256,119 +1299,192 @@ export function LedgerReportView({
                 }}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-[11px] font-semibold text-muted-foreground">{th("Date Preset")}</Label>
-              <select
-                value={datePreset}
-                onChange={(e) => setDatePreset(e.target.value as typeof datePreset)}
-                className="h-10 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-              >
-                <option value="today">{t(lang, "ledger.preset_today", "Today")}</option>
-                <option value="yesterday">{th("Yesterday")}</option>
-                <option value="this_week">{th("This Week")}</option>
-                <option value="this_month">{th("This Month")}</option>
-                <option value="custom">{th("Custom")}</option>
-              </select>
-            </div>
-          </div>
-          {/* Row 2 */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 items-end">
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-[11px] font-semibold text-muted-foreground">{th("Search")}</Label>
-              <Input
-                className="h-10 text-xs border-slate-300 dark:border-slate-700"
-                value={accountSearch}
-                onChange={(e) => setAccountSearch(e.target.value)}
-                placeholder={t(lang, "ledger.lgrv_filter_text_ph", "Filter text...")}
-              />
-            </div>
-            <SearchSelect
-              label={th("Status")}
-              value={statusFilter}
-              placeholder={t(lang, "common.all_statuses", "All Statuses")}
-              options={[
-                { value: "all", label: t(effectiveLang, "lgr.all_statuses", "All Statuses") },
-                { value: "active", label: t(effectiveLang, "lgr.active", "Active") },
-                { value: "inactive", label: t(effectiveLang, "lgr.inactive", "Inactive") }
-              ]}
-              onValueChange={(value) => setStatusFilter(value as "all" | "active" | "inactive")}
-            />
-            <SearchSelect
-              label={th("Report Type")}
-              value={accountKindFilter}
-              placeholder={th("All Types")}
-              options={[
-                { value: "all", label: th("All Types") },
-                { value: "asset", label: th("Asset") },
-                { value: "liability", label: th("Liability") },
-                { value: "income", label: th("Income") },
-                { value: "expense", label: th("Expense") },
-                { value: "equity", label: th("Equity") }
-              ]}
-              onValueChange={(value) => setAccountKindFilter(value as typeof accountKindFilter)}
-            />
-            <div className="flex items-end gap-2">
-              <Button
+
+            {/* Filters — one button, opens a panel with Report Context / Country / Branch / Status / Report Type */}
+            <div id="ledger-filters-panel" className="relative">
+              <button
                 type="button"
-                onClick={() => void loadReport(ledgerId, accountSearch)}
-                disabled={loading}
-                className="h-10 flex-1 gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm"
+                aria-expanded={filterPanelOpen}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setFilterPanelOpen((v) => !v);
+                }}
+                className={cn(
+                  "flex h-11 max-w-[22rem] items-center gap-2 rounded-lg border px-3 text-start transition-colors",
+                  filterPanelOpen
+                    ? "border-blue-600 bg-blue-50 dark:border-sky-500 dark:bg-sky-950/40"
+                    : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950"
+                )}
               >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                {th("Apply Filters")}
-              </Button>
+                <Filter className="h-4 w-4 shrink-0 text-blue-600 dark:text-sky-400" aria-hidden />
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{th("Filters")}</span>
+                  <span className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">{filterSummary}</span>
+                </span>
+                {activeFilterCount > 0 ? (
+                  <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-blue-600 px-1.5 text-[11px] font-bold text-white">
+                    {activeFilterCount}
+                  </span>
+                ) : null}
+                <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform", filterPanelOpen && "rotate-180")} aria-hidden />
+              </button>
+
+              {filterPanelOpen ? (
+                <div
+                  role="dialog"
+                  aria-label={th("Filters")}
+                  className="absolute start-0 top-full z-30 mt-2 w-[min(44rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <div className="mb-4 flex items-center justify-between">
+                    <h2 className="text-[15px] font-bold text-slate-900 dark:text-slate-100">{th("Filters")}</h2>
+                    <button
+                      type="button"
+                      aria-label={t(lang, "common.close", "Close")}
+                      onClick={() => setFilterPanelOpen(false)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      <X className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1.5">
+                      <Label className="text-[12px] font-semibold text-slate-600 dark:text-slate-300">{th("Report Context")}</Label>
+                      <div className="flex h-10 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                        <Globe className="h-3.5 w-3.5 text-blue-600" aria-hidden />
+                        {reportContextLabel}
+                      </div>
+                    </div>
+                    {effectiveScope === "country" ? (
+                      <div className="flex flex-col gap-1.5">
+                        <Label className="text-[12px] font-semibold text-slate-600 dark:text-slate-300">{th("Country")}</Label>
+                        <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                          {(sessionInfo as any)?.scopes?.summary?.countryName || "—"}
+                        </div>
+                      </div>
+                    ) : (
+                      <SearchSelect
+                        label={th("Country")}
+                        value={selectedCountry}
+                        placeholder={t(lang, "common.all_countries", "All Countries")}
+                        options={countryOptions}
+                        onValueChange={(value) => {
+                          setSelectedCountry(value);
+                          setLedgerId("");
+                        }}
+                      />
+                    )}
+                    <SearchSelect
+                      label={th("Branch")}
+                      value={branchFilter}
+                      placeholder={t(effectiveLang, "ledger.all_branches")}
+                      options={branchOptions}
+                      onValueChange={(value) => {
+                        setBranchFilter(value);
+                        setLedgerId("");
+                      }}
+                    />
+                    <SearchSelect
+                      label={th("Status")}
+                      value={statusFilter}
+                      placeholder={t(lang, "common.all_statuses", "All Statuses")}
+                      options={statusFilterOptions}
+                      onValueChange={(value) => setStatusFilter(value as "all" | "active" | "inactive")}
+                    />
+                    <SearchSelect
+                      label={th("Report Type")}
+                      value={accountKindFilter}
+                      placeholder={th("All Types")}
+                      options={reportTypeOptions}
+                      onValueChange={(value) => setAccountKindFilter(value as typeof accountKindFilter)}
+                    />
+                  </div>
+                  <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={resetFilters}
+                      disabled={loading}
+                      className="h-10 font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      {t(lang, "common.reset", "Reset")}
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setFilterPanelOpen(false);
+                        void loadReport(ledgerId, accountSearch);
+                      }}
+                      disabled={loading}
+                      className="h-10 gap-2 bg-blue-600 px-5 font-bold text-white hover:bg-blue-700"
+                    >
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                      {th("Apply Filters")}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <Button
+              type="button"
+              onClick={() => void loadReport(ledgerId, accountSearch)}
+              disabled={loading}
+              className="h-11 gap-2 rounded-lg bg-blue-600 px-4 font-bold text-white shadow-sm hover:bg-blue-700"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              {th("Apply Filters")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={resetFilters}
+              disabled={loading}
+              className="h-11 rounded-lg font-semibold text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              {t(lang, "common.reset", "Reset")}
+            </Button>
+            <div id="ledger-actions-menu" className="relative">
               <Button
                 type="button"
                 variant="outline"
-                onClick={resetFilters}
-                disabled={loading}
-                className="h-10 font-semibold text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="h-11 rounded-lg gap-1.5 font-semibold text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-900 shadow-xs"
+                onClick={() => setMenuOpen((v) => !v)}
               >
-                {t(lang, "common.reset", "Reset")}
+                <MoreVertical className="h-4 w-4" />
+                {th("Export / Actions")}
+                <ChevronDown className="h-3.5 w-3.5" />
               </Button>
-              <div id="ledger-actions-menu" className="relative">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 gap-1.5 font-semibold text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-900 shadow-xs"
-                  onClick={() => setMenuOpen((v) => !v)}
-                >
-                  <MoreVertical className="h-4 w-4" />
-                  {th("Export / Actions")}
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </Button>
-                {menuOpen ? (
-                  <div className="absolute right-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-xl border bg-background shadow-xl bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-                    <MenuAction icon={<Printer className="h-4 w-4" />} label={t(effectiveLang, "ledger.print")} onClick={() => openPrint(true)} />
-                    <MenuAction icon={<PdfActionIcon className="h-4 w-4" />} label={t(lang, "ledger.lgrv_pdf_export", "PDF Export")} onClick={() => openPrint(false)} />
-                    <MenuAction icon={<DownloadActionIcon className="h-4 w-4" />} label={t(effectiveLang, "ledger.export_csv")} onClick={exportReportCsv} />
-                    <MenuAction
-                      icon={<Search className="h-4 w-4" />}
-                      label={t(lang, "ledger.view_ledger", "View Ledger")}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
-                          router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
-                        } else if (selectedLedger?.ledgerId) {
-                          void loadSelectedStatement(selectedLedger.ledgerId);
-                        }
-                      }}
-                    />
-                    <MenuAction
-                      icon={<RefreshCcw className="h-4 w-4" />}
-                      label={t(lang, "ledger.lgrv_account_activity", "Account Activity")}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
-                          router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
-                        } else if (selectedLedger?.ledgerId) {
-                          void loadSelectedStatement(selectedLedger.ledgerId);
-                        }
-                      }}
-                    />
-                  </div>
-                ) : null}
-              </div>
+              {menuOpen ? (
+                <div className="absolute right-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-xl border bg-background shadow-xl bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                  <MenuAction icon={<Printer className="h-4 w-4" />} label={t(effectiveLang, "ledger.print")} onClick={() => openPrint(true)} />
+                  <MenuAction icon={<PdfActionIcon className="h-4 w-4" />} label={t(lang, "ledger.lgrv_pdf_export", "PDF Export")} onClick={() => openPrint(false)} />
+                  <MenuAction icon={<DownloadActionIcon className="h-4 w-4" />} label={t(effectiveLang, "ledger.export_csv")} onClick={exportReportCsv} />
+                  <MenuAction
+                    icon={<Search className="h-4 w-4" />}
+                    label={t(lang, "ledger.view_ledger", "View Ledger")}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
+                        router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
+                      } else if (selectedLedger?.ledgerId) {
+                        void loadSelectedStatement(selectedLedger.ledgerId);
+                      }
+                    }}
+                  />
+                  <MenuAction
+                    icon={<RefreshCcw className="h-4 w-4" />}
+                    label={t(lang, "ledger.lgrv_account_activity", "Account Activity")}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
+                        router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
+                      } else if (selectedLedger?.ledgerId) {
+                        void loadSelectedStatement(selectedLedger.ledgerId);
+                      }
+                    }}
+                  />
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -1603,12 +1719,22 @@ export function LedgerReportView({
               } },
               { key: "entries", header: t(effectiveLang, "lgr.entries", "Entries"), align: "right" },
               {
+                key: "ledgerCurrency",
+                header: t(effectiveLang, "lgr.orig_currency", "Original Currency"),
+                align: "center",
+                render: (r) => (
+                  <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 whitespace-nowrap dark:bg-slate-800 dark:text-slate-200">
+                    <CurrencyName code={r.ledgerCurrency} />
+                  </span>
+                )
+              },
+              {
                 key: "credit",
                 header: t(effectiveLang, "lgr.credit", "Credit"),
                 align: "right",
                 render: (r) => (
                   <span className={cn("font-medium whitespace-nowrap", r.credit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
-                    <CurrencyName code={r.ledgerCurrency} /> {fmtNumber(r.credit)}
+                    {fmtNumber(r.credit)}
                   </span>
                 )
               },
@@ -1618,7 +1744,7 @@ export function LedgerReportView({
                 align: "right",
                 render: (r) => (
                   <span className={cn("font-medium whitespace-nowrap", r.debit > 0 ? "text-rose-500" : "")}>
-                    <CurrencyName code={r.ledgerCurrency} /> {fmtNumber(r.debit)}
+                    {fmtNumber(r.debit)}
                   </span>
                 )
               },
@@ -1628,7 +1754,7 @@ export function LedgerReportView({
                 align: "right",
                 render: (r) => (
                   <span className={cn("font-bold whitespace-nowrap", r.balance !== 0 ? "text-blue-600 dark:text-blue-400" : "")}>
-                    <CurrencyName code={r.ledgerCurrency} /> {fmtNumber(r.balance)}
+                    {fmtNumber(r.balance)}
                   </span>
                 )
               },
@@ -1639,7 +1765,7 @@ export function LedgerReportView({
                   align: "right",
                   render: (r: GeneralReportRow) => (
                     <span className={cn("font-medium whitespace-nowrap", r.usdCredit && r.usdCredit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
-                      USD {fmtNumber(r.usdCredit ?? 0)}
+                      {fmtNumber(r.usdCredit ?? 0)}
                     </span>
                   )
                 },
@@ -1649,7 +1775,7 @@ export function LedgerReportView({
                   align: "right",
                   render: (r: GeneralReportRow) => (
                     <span className={cn("font-medium whitespace-nowrap", r.usdDebit && r.usdDebit > 0 ? "text-rose-500" : "")}>
-                      USD {fmtNumber(r.usdDebit ?? 0)}
+                      {fmtNumber(r.usdDebit ?? 0)}
                     </span>
                   )
                 },
@@ -1659,7 +1785,7 @@ export function LedgerReportView({
                   align: "right",
                   render: (r: GeneralReportRow) => (
                     <span className={cn("font-bold whitespace-nowrap", r.usdBalance !== 0 ? "text-blue-600 dark:text-blue-400" : "")}>
-                      USD {fmtNumber(r.usdBalance ?? 0)}
+                      {fmtNumber(r.usdBalance ?? 0)}
                     </span>
                   )
                 }
