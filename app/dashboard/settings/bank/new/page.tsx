@@ -2,9 +2,6 @@ import { BankForm } from "@/features/banks/components/bank-form";
 import { EntryMethodSelector } from "@/features/document-intelligence/components/entry-method-selector";
 import { getCurrentErpSession } from "@/lib/auth/session";
 
-
-export const metadata = { title: "Bank — New" };
-
 export default async function NewBankPage() {
   const session = await getCurrentErpSession();
   return (

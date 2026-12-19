@@ -1,8 +1,5 @@
 import { BankForm } from "@/features/banks/components/bank-form";
 
-
-export const metadata = { title: "Bank — Edit" };
-
 export default async function EditBankPage({
   params
 }: {
