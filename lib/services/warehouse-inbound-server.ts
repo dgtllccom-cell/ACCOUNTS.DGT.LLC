@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 
-type Sql = ReturnType<typeof postgres> | postgres.TransactionSql;
+type Sql = ReturnType<typeof postgres>;
+type SqlOrTx = Sql | postgres.TransactionSql;
 
 export type WarehouseInboundRow = {
   id: string;
@@ -36,7 +37,7 @@ export type WarehouseInboundRow = {
   created_at: string;
 };
 
-export async function ensureWarehouseInboundTable(sql: Sql) {
+export async function ensureWarehouseInboundTable(sql: SqlOrTx) {
   await sql`
     CREATE TABLE IF NOT EXISTS public.warehouse_inbound_transfers (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -90,16 +91,17 @@ export async function ensureWarehouseInboundTable(sql: Sql) {
           AND has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')))
   `;
   if (open.length > 0) {
-    await sql.unsafe(`ALTER TABLE public.warehouse_inbound_transfers ENABLE ROW LEVEL SECURITY`);
+    const rawSql = sql as Sql;
+    await rawSql.unsafe(`ALTER TABLE public.warehouse_inbound_transfers ENABLE ROW LEVEL SECURITY`);
     const apiRoles = await sql<{ rolname: string }[]>`SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')`;
-    await sql.unsafe(
+    await rawSql.unsafe(
       `REVOKE ALL ON public.warehouse_inbound_transfers FROM ${["PUBLIC", ...apiRoles.map((r) => r.rolname)].join(", ")}`
     );
   }
 }
 
 export async function listPendingInboundForWarehouse(
-  sql: Sql,
+  sql: SqlOrTx,
   warehouseId: string
 ): Promise<WarehouseInboundRow[]> {
   try {
@@ -160,7 +162,7 @@ export async function listPendingInboundForWarehouse(
 }
 
 export async function countPendingInboundByWarehouse(
-  sql: Sql,
+  sql: SqlOrTx,
   warehouseIds: string[]
 ): Promise<Map<string, number>> {
   const map = new Map<string, number>();
@@ -183,7 +185,7 @@ export async function countPendingInboundByWarehouse(
 }
 
 export async function createWarehouseInboundTransfer(
-  sql: Sql,
+  sql: SqlOrTx,
   input: {
     sourceType: "purchase_loading" | "local_purchase" | "purchase_journal";
     sourceId: string;
