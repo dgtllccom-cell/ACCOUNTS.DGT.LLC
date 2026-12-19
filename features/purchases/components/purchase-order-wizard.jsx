@@ -33,6 +33,7 @@ import {
 } from "@/lib/purchases/booking-report";
 import { t } from "@/lib/i18n/ui";
 import { PostedAccountCorrection } from "./posted-account-correction";
+import { PostedEditHistory } from "@/features/shared/components/posted-edit-history";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { Th } from "@/components/ui/translated-th";
 import { buildPurchaseBookingTransferUrl } from "@/lib/services/purchase-booking-transfer-routing";
@@ -5184,6 +5185,9 @@ export function PurchaseOrderWizard({
                         creditName={[form.salesAccountNo, form.salesAccountName].filter(Boolean).join(" · ")}
                         onDone={() => setTimeout(() => window.location.reload(), 1800)} />
                     </div>
+                  )}
+                  {(isTransferred || loadedBillSerials?.posted) && canEditPosted && savedOrderId && (
+                    <PostedEditHistory lang={lang} kind="purchase" orderId={savedOrderId} />
                   )}
                   {/* ================= MAIN 2-COLUMN WORKSPACE ================= */}
                   <div className="grid w-full min-w-0 items-start gap-2 rounded-xl bg-[#f2f6f7] p-2 dark:bg-slate-950 lg:grid-cols-[minmax(340px,28%)_minmax(0,1fr)]">

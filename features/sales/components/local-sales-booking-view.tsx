@@ -30,6 +30,7 @@ import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { TradeDocumentCenter } from "@/features/reports/components/trade-document-center";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
+import { PostedEditHistory } from "@/features/shared/components/posted-edit-history";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
 import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount } from "@/lib/sales/ledger-scope";
@@ -1450,6 +1451,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           </div>
         </div>
       )}
+      {editLocked && canEditPosted && savedOrderId && <PostedEditHistory lang={lang} kind="sales" orderId={savedOrderId} />}
     </div>
   );
 }
