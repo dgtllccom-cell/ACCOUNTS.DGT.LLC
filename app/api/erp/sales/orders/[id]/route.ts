@@ -488,7 +488,11 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
     if (body.formData !== undefined || body.customerName !== undefined || body.productSummary !== undefined) {
       try {
-      const effectiveFormData = body.formData ?? (before as any).form_data ?? {};
+      // A posted-bill edit already saved the merged data (with its edit history); writing the browser's copy back
+      // would erase that history, so translate and store the saved copy instead.
+      const effectiveFormData = postedEdit && (updated as any)?.form_data
+        ? (updated as any).form_data
+        : body.formData ?? (before as any).form_data ?? {};
       const originalLanguage = body.originalLanguage ?? (effectiveFormData as any).translationOriginalLanguage ?? "en";
       const fields = salesOrderTranslationFields({
         formData: effectiveFormData,
