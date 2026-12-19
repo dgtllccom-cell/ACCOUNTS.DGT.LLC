@@ -8,6 +8,7 @@ import { isCountryLevelRole } from "@/lib/permissions/enterprise-roles";
 import { assertBusinessCityBranch } from "@/lib/api/branch-scope-guard";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/api/supabase";
+import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { localPurchaseUpdateSchema } from "@/lib/purchases/local-purchase-update-schema";
 
@@ -43,8 +44,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
     const existing = await withLocalPg(async (sql) => {
       const rows = await sql`
-        select id, country_id, country_branch_id, city_branch_id, status,
-               roznamcha_entry_id, journal_entry_id, journal_serial_no
+        select *
         from public.local_purchases
         where id = ${id}::uuid and deleted_at is null
         limit 1
@@ -169,6 +169,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     } catch (auditErr) {
       console.warn("[LocalPurchase PATCH] Audit log notice:", auditErr);
     }
+
+    await writeRecordChangeHistory({
+      recordTable: "local_purchases", recordId: id, action: "update",
+      countryId: (existing as any).country_id ?? null, cityBranchId: (updated as any).city_branch_id ?? null, actorId: session.userId,
+      beforeData: existing, afterData: updated,
+    });
 
     try {
       const { syncRecordTranslations } = await import("@/lib/i18n/record-translation-sync");

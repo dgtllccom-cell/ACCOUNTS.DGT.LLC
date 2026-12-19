@@ -101,6 +101,8 @@ export function SalesBookingGlobalRegisterView({
 
   const isLocalSalesPage = sourceParam.toLowerCase() === "local";
   const canVerifyLocalTransfer = session?.isSuperAdmin || session?.canViewFinancials === true;
+  // An admin may correct a transferred (posted) booking; the server posts the change as an adjustment and keeps the history.
+  const canEditPosted = Boolean(session?.isSuperAdmin || (session?.roles ?? []).some((r: string) => r === "admin" || r === "country_admin" || r === "super_admin"));
   const canPostReviewedTransfer = canVerifyLocalTransfer && (session?.isSuperAdmin
     || ["sales:post", "sales:*", "*:*"].some(permission => session?.permissions?.includes(permission)));
 
@@ -1092,16 +1094,16 @@ export function SalesBookingGlobalRegisterView({
                                   disabled={!r.id} onClick={() => { close(); openReview(r.id, false); }}>
                                   <Eye className="h-4 w-4" />{tr("View")}
                                 </button>
-                                {/* Edit opens the booking wizard on this order. A transferred (posted) booking is locked. */}
+                                {/* Edit opens the booking wizard on this order. A transferred (posted) booking can be corrected by an admin only. */}
                                 <button type="button" data-testid={`sales-row-edit-${r.id}`}
                                   className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start font-bold text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-400 dark:hover:bg-slate-800"
-                                  disabled={!r.id || Boolean(form.transferAudit) || r.form_data?.workflow?.transferStatus === "transferred"}
-                                  title={form.transferAudit || r.form_data?.workflow?.transferStatus === "transferred" ? t(lang as any, "sreg.edit_locked" as any, "Transferred bookings are locked") : undefined}
+                                  disabled={!r.id || ((Boolean(form.transferAudit) || r.form_data?.workflow?.transferStatus === "transferred") && !canEditPosted)}
+                                  title={(form.transferAudit || r.form_data?.workflow?.transferStatus === "transferred") ? (canEditPosted ? t(lang as any, "ls.posted_edit_hint" as any, "Posted bill: a changed amount is posted to the ledger as a correction.") : t(lang as any, "sreg.edit_locked" as any, "Transferred bookings are locked")) : undefined}
                                   onClick={() => { close(); openEditOrder(r.id); }}>
                                   <Pencil className="h-4 w-4" />{t(lang as any, "sreg.edit" as any, "Edit")}
                                 </button>
                                 {/* Edit straight into one step of the 5-step booking */}
-                                {!(form.transferAudit || r.form_data?.workflow?.transferStatus === "transferred") && (
+                                {(canEditPosted || !(form.transferAudit || r.form_data?.workflow?.transferStatus === "transferred")) && (
                                   <div className="grid grid-cols-5 gap-1 px-2 pb-1" data-testid={`sales-row-edit-steps-${r.id}`}>
                                     {([[1, "sbk.step_booking", "Booking"], [2, "sbk.step_goods", "Goods"], [3, "sbk.step_shipping", "Shipping & Payment"], [4, "sbk.step_reports", "Reports"], [5, "sbk.step_verify", "Verify"]] as const).map(([n, key, fb]) => (
                                       <button key={n} type="button" data-testid={`sales-row-edit-step-${n}`} title={t(lang as any, key as any, fb)}
