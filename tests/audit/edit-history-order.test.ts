@@ -25,3 +25,11 @@ describe("edit history register ordering", () => {
     expect(String(sales.lastEdited)).toBe("2026-12-19T06:32:20.000Z");
   });
 });
+
+describe("Local Purchase in the edit history", () => {
+  it("is labelled Local Purchase and shows its journal number as the bill reference", async () => {
+    const { humanizeTableName, extractReference } = await import("@/lib/audit/edit-history-service");
+    expect(humanizeTableName("local_purchases")).toBe("Local Purchase");
+    expect(extractReference("local_purchases", { journal_serial_no: "LP-JRN-00000004" }, "id-1")).toBe("LP-JRN-00000004");
+  });
+});
