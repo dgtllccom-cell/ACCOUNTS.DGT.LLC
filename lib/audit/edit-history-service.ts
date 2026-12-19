@@ -32,6 +32,7 @@ export function changedFields(before: unknown, after: unknown) {
 export function humanizeTableName(tableName: string) {
   const moduleLabels: Record<string, string> = {
     purchase_orders: "Purchase",
+    local_purchases: "Local Purchase",
     sales_orders: "Sales",
     purchase_order_payments: "Purchase Payment",
     sales_order_payments: "Sales Payment",
@@ -69,6 +70,7 @@ export function pickFirstText(source: JsonRecord | null, keys: string[]) {
 export function extractReference(tableName: string, snapshot: JsonRecord | null, recordId: string) {
   const lookupKeys: Record<string, string[]> = {
     purchase_orders: ["purchase_order_no", "purchase_contract_no", "reference_no", "serial_no"],
+    local_purchases: ["journal_serial_no", "manual_bill_no", "contract_no", "reference_no"],
     sales_orders: ["sales_order_no", "sales_contract_no", "reference_no", "serial_no"],
     purchase_order_payments: ["reference_no", "source_reference_no", "purchase_order_no"],
     sales_order_payments: ["manual_reference_number", "customer_number", "reference_no", "sales_order_no"],
