@@ -1,0 +1,28 @@
+# Issue #753: migration (twice), RLS / permission scenario, API tests and rollback on a throw-away PostgreSQL. No ERP database is used.
+name: Investment access
+
+on:
+  pull_request:
+    branches: [main, production]
+    paths: ["lib/investment/**", "app/api/erp/investment-accounts/**", "app/api/erp/roznamcha/**", "supabase/migrations/**", "tests/db/**", "tests/investment/**", "scripts/investment/**", ".github/workflows/investment-access.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Start a throw-away PostgreSQL (preinstalled on the runner)
+        run: |
+          BIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
+          sudo -u postgres "$BIN/initdb" -D /tmp/investment-pg -U postgres -A trust >/dev/null
+          sudo -u postgres "$BIN/pg_ctl" -D /tmp/investment-pg -o "-p 5544 -k /tmp -c listen_addresses=127.0.0.1" -l /tmp/investment-pg.log -w start
+      - run: PGURL=postgresql://postgres@127.0.0.1:5544 scripts/investment/test-local-db.sh

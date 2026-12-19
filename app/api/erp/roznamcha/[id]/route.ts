@@ -1,3 +1,4 @@
+import { assertInvestmentVisible } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { apiOk, handleApiError } from "@/lib/api/response";
@@ -145,6 +146,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         cityBranchId: (viaPg.header.city_branch_id as string | null) ?? null
       });
 
+      await assertInvestmentVisible(session, "entry", id);
+
       const totals = (viaPg.lines as any[]).reduce(
         (acc, row) => {
           acc.lines += 1;
@@ -203,6 +206,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       countryBranchId: (header.country_branch_id as string | null) ?? null,
       cityBranchId: (header.city_branch_id as string | null) ?? null
     });
+
+    await assertInvestmentVisible(session, "entry", id);
 
     const { data: lines, error: linesError } = await supabase
       .from("roznamcha_lines")

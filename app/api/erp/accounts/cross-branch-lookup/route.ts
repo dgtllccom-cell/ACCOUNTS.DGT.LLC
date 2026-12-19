@@ -123,6 +123,8 @@ export async function GET(request: NextRequest) {
         left join public.customers c on c.id = ea.customer_id and c.deleted_at is null
         where ea.deleted_at is null
           and ea.is_active is not false
+          -- Investment accounts are offered only on their own page, by posting grant
+          and not public.is_investment_account(ea.id)
           and ea.country_id = ${effectiveCountryId}::uuid
           and coalesce(ea.operational_domain, 'business') in ('business', 'both')
           and (

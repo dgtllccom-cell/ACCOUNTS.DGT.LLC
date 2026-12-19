@@ -1,3 +1,4 @@
+import { filterInvestmentRows, sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { isShippingDomainOnly, SHIPPING_ONLY_REPORT_TYPES } from "@/lib/permissions/shipping-explicit-gate";
 import { ErpPermissionError, hasRolePermission } from "@/lib/permissions/middleware";
 import { NextRequest } from "next/server";
@@ -155,6 +156,7 @@ export async function GET(request: NextRequest) {
             and (${effectiveBranchId ? sql`(b.city_branch_id = ${effectiveBranchId} or b.country_branch_id = ${effectiveBranchId})` : sql`true`})
             and (${fromDate ? sql`b.entry_date >= ${fromDate}` : sql`true`})
             and (${toDate ? sql`b.entry_date <= ${toDate}` : sql`true`})
+            and ${sqlInvestmentAccountVisible(sql, session, "l.enterprise_account_id")}
           order by b.entry_date desc, l.created_at desc
           limit ${limit}
         `;
@@ -342,7 +344,7 @@ export async function GET(request: NextRequest) {
         q = applyStandardFilters(q, { dateField: "entry_date" });
         const { data: rows } = await q.limit(limit);
 
-        data = (rows ?? []).map((r: any) => {
+        data = (await filterInvestmentRows(session, "entry", rows as any[], (r: any) => r.id)).map((r: any) => {
           const debit = r.roznamcha_lines?.reduce((s: number, l: any) => s + Number(l.debit || 0), 0) ?? 0;
           const credit = r.roznamcha_lines?.reduce((s: number, l: any) => s + Number(l.credit || 0), 0) ?? 0;
           const currency = r.roznamcha_lines?.[0]?.currency ?? "PKR";
@@ -646,7 +648,7 @@ export async function GET(request: NextRequest) {
         q = applyStandardFilters(q, { dateField: "entry_date" });
         const { data: rows } = await q.limit(limit);
 
-        data = (rows ?? []).map((r: any) => {
+        data = (await filterInvestmentRows(session, "entry", rows as any[], (r: any) => r.id)).map((r: any) => {
           const credit = r.roznamcha_lines?.reduce((s: number, l: any) => s + Number(l.credit || 0), 0) ?? 0;
           return {
             serial: r.journal_no || r.id?.slice(0, 8),
@@ -677,7 +679,7 @@ export async function GET(request: NextRequest) {
             return q;
           })(),
           (async () => {
-            let q = admin.from("roznamcha_entries").select("roznamcha_lines(debit, credit)").is("deleted_at", null);
+            let q = admin.from("roznamcha_entries").select("id, roznamcha_lines(debit, credit)").is("deleted_at", null);
             if (effectiveCountryId) q = q.eq("country_id", effectiveCountryId);
             return q;
           })()
@@ -685,7 +687,7 @@ export async function GET(request: NextRequest) {
 
         const purchaseData = purchaseRes.status === "fulfilled" ? (purchaseRes.value as any).data ?? [] : [];
         const salesData = salesRes.status === "fulfilled" ? (salesRes.value as any).data ?? [] : [];
-        const rozData = rozRes.status === "fulfilled" ? (rozRes.value as any).data ?? [] : [];
+        const rozData = await filterInvestmentRows(session, "entry", rozRes.status === "fulfilled" ? (rozRes.value as any).data ?? [] : [], (r: any) => r.id);
 
         const totalPurchase = purchaseData.reduce((s: number, r: any) => s + Number(r.total_amount || 0), 0);
         const totalRemaining = purchaseData.reduce((s: number, r: any) => s + Number(r.remaining_amount || 0), 0);
@@ -786,7 +788,7 @@ export async function GET(request: NextRequest) {
         q = applyStandardFilters(q, { dateField: "entry_date" });
         const { data: rows } = await q.limit(limit);
 
-        data = (rows ?? []).map((r: any) => {
+        data = (await filterInvestmentRows(session, "entry", rows as any[], (r: any) => r.id)).map((r: any) => {
           const debit = r.roznamcha_lines?.reduce((s: number, l: any) => s + Number(l.debit || 0), 0) ?? 0;
           const credit = r.roznamcha_lines?.reduce((s: number, l: any) => s + Number(l.credit || 0), 0) ?? 0;
           return {
@@ -871,7 +873,7 @@ export async function GET(request: NextRequest) {
         q = applyStandardFilters(q, { dateField: "entry_date" });
         const { data: rows } = await q.limit(limit);
 
-        data = (rows ?? []).map((r: any) => {
+        data = (await filterInvestmentRows(session, "entry", rows as any[], (r: any) => r.id)).map((r: any) => {
           const debit = r.roznamcha_lines?.reduce((s: number, l: any) => s + Number(l.debit || 0), 0) ?? 0;
           return {
             serial: r.journal_no || r.id?.slice(0, 8),
@@ -935,7 +937,7 @@ export async function GET(request: NextRequest) {
         q = applyStandardFilters(q, { dateField: "entry_date" });
         const { data: rows } = await q.limit(limit);
 
-        data = (rows ?? []).map((r: any) => {
+        data = (await filterInvestmentRows(session, "entry", rows as any[], (r: any) => r.id)).map((r: any) => {
           const debit = r.roznamcha_lines?.reduce((s: number, l: any) => s + Number(l.debit || 0), 0) ?? 0;
           const credit = r.roznamcha_lines?.reduce((s: number, l: any) => s + Number(l.credit || 0), 0) ?? 0;
           return {

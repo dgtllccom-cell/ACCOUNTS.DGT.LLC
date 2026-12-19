@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { redirect } from "next/navigation";
 import type { Route } from "next";
 import { getCurrentErpSession } from "@/lib/auth/session";
@@ -213,7 +214,8 @@ async function loadBranchShippingData(
     );
   }
 
-  const rawLedgers = ledgersRes.data || [];
+  const viewer = await getCurrentErpSession();
+  const rawLedgers = viewer ? await filterInvestmentRows(viewer, "ledger", ledgersRes.data as any[], (l: any) => l.id) : [];
   const cashBalance = rawLedgers
     .filter((l: any) => `${l.name || ""} ${l.code || ""}`.toLowerCase().includes("cash"))
     .reduce((sum: number, l: any) => sum + Number(l.current_balance || 0), 0);

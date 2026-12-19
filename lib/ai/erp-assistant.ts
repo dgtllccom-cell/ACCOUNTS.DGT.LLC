@@ -1,3 +1,4 @@
+import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import type { ErpSession } from "@/lib/auth/session";
 import { sessionSqlScope, sqlScopeCondition, sqlHierarchyScopeCondition } from "@/lib/api/scope-middleware";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
@@ -435,7 +436,7 @@ async function searchRealErpRecords(
           FROM enterprise_accounts
           WHERE deleted_at IS NULL
             AND (customer_id = ${c.id} OR name ILIKE ${searchPattern})
-            AND ${showBalances && canAccounts ? sql`${sqlHierarchyScopeCondition(sql, session, "enterprise_accounts")}` : sql`FALSE`}
+            AND ${showBalances && canAccounts ? sql`(${sqlHierarchyScopeCondition(sql, session, "enterprise_accounts")} AND ${sqlInvestmentAccountVisible(sql, session, "enterprise_accounts.id")})` : sql`FALSE`}
           LIMIT 1;
         `;
         const ea = eaMatches.length > 0 ? eaMatches[0] : null;
@@ -505,7 +506,7 @@ async function searchRealErpRecords(
         FROM enterprise_accounts
         WHERE deleted_at IS NULL
           AND (code ILIKE ${searchPattern} OR name ILIKE ${searchPattern})
-          AND ${showBalances && canAccounts ? sql`${sqlHierarchyScopeCondition(sql, session, "enterprise_accounts")}` : sql`FALSE`}
+          AND ${showBalances && canAccounts ? sql`(${sqlHierarchyScopeCondition(sql, session, "enterprise_accounts")} AND ${sqlInvestmentAccountVisible(sql, session, "enterprise_accounts.id")})` : sql`FALSE`}
         LIMIT 1;
       `;
 

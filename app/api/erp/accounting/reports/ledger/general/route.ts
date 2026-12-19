@@ -1,3 +1,4 @@
+import { sqlInvestmentEntryVisible } from "@/lib/investment/access";
 import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -182,6 +183,7 @@ export async function GET(request: NextRequest) {
             WHERE rl.ledger_id = ANY(${ledgerIds}::uuid[])
               AND re.entry_date >= ${fromDate} AND re.entry_date <= ${toDate}
               AND re.deleted_at IS NULL
+              AND ${sqlInvestmentEntryVisible(sql, session, "re.id")}
             ORDER BY re.entry_date ASC, re.created_at ASC, rl.id ASC
           `;
           return { balanceRows, batchRows, rozRows };

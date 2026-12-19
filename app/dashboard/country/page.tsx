@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import Link from "next/link";
 import type { Route } from "next";
 import postgres from "postgres";
@@ -155,6 +156,9 @@ async function loadCountryData(countryId: string): Promise<CountryDashboardData>
     });
 
     if (!data) throw new Error("Database connection could not be established");
+    const viewer = await getCurrentErpSession();
+    data.ledgersRes = (viewer ? await filterInvestmentRows(viewer, "ledger", data.ledgersRes as any[], (l: any) => l.id) : []) as any;
+    data.recentRows = (viewer ? await filterInvestmentRows(viewer, "entry", data.recentRows as any[], (r: any) => r.id) : []) as any;
     const { countryRes, mainBranchesRes, cityBranchesRes, usersRes, accountsRes, ledgersRes, purchaseRows, salesRows, recentRows, productsCountRes } = data;
 
     const countryObj = countryRes[0] || {};

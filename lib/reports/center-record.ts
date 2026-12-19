@@ -11,6 +11,7 @@
  * A record outside the scope answers "not found" - its existence is never confirmed.
  */
 
+import { assertInvestmentVisible } from "@/lib/investment/access";
 import type { ErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
@@ -113,6 +114,7 @@ export async function loadCenterRecord(session: ErpSession, table: RecordTable, 
   const doc = await withLocalPg(async (sql) => {
     const head = await scopedHead(session, sql, table, id);
     if (!head) return null;
+    if (table === "roznamcha_entries") await assertInvestmentVisible(session, "entry", id);
     const d = sessionReportDomains(session);
     if ((head.domain === "business" && !d.business) || (head.domain === "shipping" && !d.shipping)) return null;
     switch (table) {

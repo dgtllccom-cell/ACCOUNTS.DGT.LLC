@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
     }
 
     const report = await getCombinedCustomerStatement(customerId, {
+      session,
       from: searchParams.get("from"),
       to: searchParams.get("to"),
       shippingOnly: isShippingDomainOnly(session)

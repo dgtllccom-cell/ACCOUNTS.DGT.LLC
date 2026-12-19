@@ -15,6 +15,7 @@
  * All queries respect session scoping (country / branch / city).
  */
 
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { createApiSupabaseClient } from "@/lib/api/supabase";
 import type { ErpSession } from "@/lib/auth/session";
 import { enforceScopeFilter } from "@/lib/api/scope-middleware";
@@ -188,7 +189,7 @@ async function searchAccounts(
   const { data, error } = await q;
   if (error || !data) return [];
 
-  return data.map((row: any) => {
+  return (await filterInvestmentRows(scope.session, "account", data as any[], (r: any) => r.id)).map((row: any) => {
     let matchedField = "Name";
     let matchedValue = row.name || "";
     if (matchesNeedle(row.code, needle)) {
@@ -416,7 +417,7 @@ async function searchRoznamcha(
   const { data, error } = await q;
   if (error || !data) return [];
 
-  return data.map((row: any) => ({
+  return (await filterInvestmentRows(scope.session, "entry", data as any[], (r: any) => r.id)).map((row: any) => ({
     entityType: "roznamcha",
     entityId: row.id,
     title: `Voucher ${row.voucher_no || "—"}`,

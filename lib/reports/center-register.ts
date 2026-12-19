@@ -10,6 +10,7 @@
  * Money is never added across currencies (see center-totals.ts).
  */
 
+import { sqlInvestmentEntryVisible } from "@/lib/investment/access";
 import type { ErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { assertExplicitScopeAllowed, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
@@ -356,6 +357,7 @@ export async function loadCenterRows(session: ErpSession, f: CenterFilters): Pro
           left join country_branches cb on cb.id = re.country_branch_id
           left join profiles pr on pr.id = re.created_by
           where re.deleted_at is null and ${place("re")}
+            and ${sqlInvestmentEntryVisible(sql, session, "re.id")}
             and coalesce(re.entry_category, re.operational_domain, 'business') <> 'shipping'
             and coalesce(re.source_module,'') not in ('purchase','sales','local_purchase','local_sales')
             ${between("coalesce(re.entry_date, re.created_at::date)")}

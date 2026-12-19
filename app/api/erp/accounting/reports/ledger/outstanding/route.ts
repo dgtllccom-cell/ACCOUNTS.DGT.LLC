@@ -1,3 +1,4 @@
+import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -98,6 +99,7 @@ export async function GET(request: NextRequest) {
         left join public.city_branches cib on cib.id = v.city_branch_id
         left join public.enterprise_accounts ea on ea.id = v.account_id
         where ${scopeCond} and ${countryCond} and ${branchCond} and ${domainCond}
+          and ${sqlInvestmentAccountVisible(sql, session, "v.account_id")}
         order by v.days_since_movement desc nulls last, v.current_balance desc
       `;
     });

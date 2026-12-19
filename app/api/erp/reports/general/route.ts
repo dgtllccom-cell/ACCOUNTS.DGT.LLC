@@ -1,3 +1,4 @@
+import { filterInvestmentRows } from "@/lib/investment/access";
 import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -80,7 +81,7 @@ export async function GET(request: NextRequest) {
         scopeQuery = scopeQuery.or(`city_branch_id.eq.${parsed.branchId},country_branch_id.eq.${parsed.branchId}`);
       }
       const { data: scopeRows } = await scopeQuery.limit(100000);
-      scopedEntryIds = (scopeRows ?? []).map((r: any) => r.id);
+      scopedEntryIds = (await filterInvestmentRows(session, "entry", scopeRows as any[], (r: any) => r.id)).map((r: any) => r.id);
     }
 
     let data: any = [];
@@ -110,7 +111,7 @@ export async function GET(request: NextRequest) {
 
           const { data: dbData } = await query.limit(parsed.limit);
 
-          const mapped = (dbData ?? []).map((row: any) => {
+          const mapped = (await filterInvestmentRows(session, "entry", dbData as any[], (r: any) => r.id)).map((row: any) => {
             const debits = row.roznamcha_lines?.reduce((sum: number, line: any) => sum + Number(line.debit || 0), 0) ?? 0;
             const credits = row.roznamcha_lines?.reduce((sum: number, line: any) => sum + Number(line.credit || 0), 0) ?? 0;
             const currency = row.roznamcha_lines?.[0]?.currency ?? "PKR";
@@ -372,7 +373,7 @@ export async function GET(request: NextRequest) {
           }
           const { data: dbData } = await btQuery;
 
-          let localizedBt: any[] = dbData ?? [];
+          let localizedBt: any[] = await filterInvestmentRows(session, "entry", dbData as any[], (r: any) => r.id);
           try {
             const flat = localizedBt.map((r: any) => ({
               country_id: r.country_id,
@@ -584,7 +585,7 @@ export async function GET(request: NextRequest) {
             return q;
           })(),
           (async () => {
-            let q = admin.from("roznamcha_entries").select("roznamcha_lines(debit, credit)").is("deleted_at", null);
+            let q = admin.from("roznamcha_entries").select("id, roznamcha_lines(debit, credit)").is("deleted_at", null);
             if (scopeCountry) q = q.eq("country_id", scopeCountry);
             return q;
           })(),
@@ -592,7 +593,7 @@ export async function GET(request: NextRequest) {
 
         const purchaseData = purchaseRes.status === "fulfilled" ? (purchaseRes.value as any).data ?? [] : [];
         const salesData = salesRes.status === "fulfilled" ? (salesRes.value as any).data ?? [] : [];
-        const rozData = rozRes.status === "fulfilled" ? (rozRes.value as any).data ?? [] : [];
+        const rozData = await filterInvestmentRows(session, "entry", rozRes.status === "fulfilled" ? (rozRes.value as any).data ?? [] : [], (r: any) => r.id);
 
         const totalPurchase = purchaseData.reduce((s: number, r: any) => s + Number(r.total_amount || 0), 0);
         const totalRemaining = purchaseData.reduce((s: number, r: any) => s + Number(r.remaining_amount || 0), 0);

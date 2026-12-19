@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { assertInvestmentVisible } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
@@ -53,6 +54,8 @@ export async function GET(request: NextRequest) {
         resource: "sales", action: "read",
         countryId: a.country_id ?? undefined, countryBranchId: a.country_branch_id ?? undefined, cityBranchId: a.city_branch_id ?? null,
       });
+
+      await assertInvestmentVisible(session, "account", a.id);
 
       let companyId: string | null = a.company_id ?? null;
       if (!companyId) {
