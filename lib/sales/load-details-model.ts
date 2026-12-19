@@ -21,6 +21,8 @@ export type LoadStep1 = {
   loadingCountry: string; loadingCountryId: string; loadingPort: string; loadingLocationId: string;
   receivedCountry: string; receivedCountryId: string; receivedPort: string; receivedLocationId: string;
   loadingDate: string; receivedDate: string;
+  /** how each part goes; empty = the transport mode of the loading */
+  loadingMode: string; receivingMode: string;
   transportMode: SalesTransportMode | "";
   bl: string; blDate: string; vessel: string; voyage: string;
   shippingLine: string; shippingLineId: string;
@@ -42,7 +44,7 @@ export function emptyStep1(): LoadStep1 {
   return {
     entryCount: 1, loadingCountry: "", loadingCountryId: "", loadingPort: "", loadingLocationId: "",
     receivedCountry: "", receivedCountryId: "", receivedPort: "", receivedLocationId: "",
-    loadingDate: "", receivedDate: "", transportMode: "By Sea", bl: "", blDate: "", vessel: "", voyage: "",
+    loadingDate: "", receivedDate: "", loadingMode: "", receivingMode: "", transportMode: "By Sea", bl: "", blDate: "", vessel: "", voyage: "",
     shippingLine: "", shippingLineId: "", departureDate: "", expectedArrival: "", transportRemarks: "",
   };
 }
@@ -174,6 +176,7 @@ export function copyShipping(details: StoredDetails, loadingDate: string, receiv
     ...emptyStep1(),
     loadingCountry: s(details.loadingCountry), loadingCountryId: s(details.loadingCountryId), loadingPort: s(details.loadingPort), loadingLocationId: s(details.loadingLocationId),
     receivedCountry: s(details.receivedCountry), receivedCountryId: s(details.receivedCountryId), receivedPort: s(details.receivedPort), receivedLocationId: s(details.receivedLocationId),
+    loadingMode: s(details.loadingMode), receivingMode: s(details.receivingMode),
     loadingDate: String(loadingDate ?? "").slice(0, 10), receivedDate: String(receivedDate ?? "").slice(0, 10),
     transportMode: (SALES_TRANSPORT_MODES as readonly string[]).includes(mode) ? (mode as SalesTransportMode) : "By Sea",
     bl: s(details.bl), blDate: s(details.blDate), vessel: s(details.vessel), voyage: s(details.voyage),
@@ -199,6 +202,7 @@ export function containerPayload(step1: LoadStep1, c: LoadContainerDraft) {
     containerNumber: normalizeContainerNo(c.containerNo), containerType: c.size, loadingDate: step1.loadingDate, receivedDate: step1.receivedDate || null,
     loadingCountry: step1.loadingCountry, loadingPort: step1.loadingPort, receivedCountry: step1.receivedCountry, receivedPort: step1.receivedPort,
     loadingCountryId: step1.loadingCountryId, loadingLocationId: step1.loadingLocationId, receivedCountryId: step1.receivedCountryId, receivedLocationId: step1.receivedLocationId,
+    loadingMode: step1.loadingMode, receivingMode: step1.receivingMode,
     transportMode: step1.transportMode, bl: step1.bl.trim(), blDate: step1.blDate, vessel: step1.vessel.trim(), voyage: step1.voyage.trim(),
     shippingLine: step1.shippingLine, shippingLineId: step1.shippingLineId, departureDate: step1.departureDate, expectedArrival: step1.expectedArrival,
     transportRemarks: step1.transportRemarks, seal: c.seal.trim(), tare: c.tare ? String(round(num(c.tare))) : "", remarks: c.note,

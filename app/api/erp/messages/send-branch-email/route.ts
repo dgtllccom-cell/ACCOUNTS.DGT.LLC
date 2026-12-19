@@ -18,27 +18,23 @@ export async function POST(request: Request) {
       );
     }
 
-    // Role-based Multi-Tenant Security Checks
+    const supabase = createSupabaseAdminClient() as any;
+
+    // Role-based Multi-Tenant Security Checks. The branch's country comes from the database,
+    // never from the request, and a user without any assignment is refused.
     if (!session.isSuperAdmin) {
-      const allowedBranches = [...(session.cityBranchIds || []), ...(session.countryBranchIds || [])];
-      if (allowedBranches.length > 0) {
-        if (!allowedBranches.includes(branchId)) {
-          return NextResponse.json(
-            { error: "Access Denied: Branch Admin/Staff can send emails only from their assigned branch mailbox." },
-            { status: 403 }
-          );
-        }
-      } else if (session.countryIds && session.countryIds.length > 0) {
-        if (countryId && !session.countryIds.includes(countryId)) {
-          return NextResponse.json(
-            { error: "Access Denied: Country Admin can send emails only for branches within their country." },
-            { status: 403 }
-          );
-        }
+      const ownBranches = [...(session.cityBranchIds || []), ...(session.countryBranchIds || [])];
+      let allowed = ownBranches.includes(branchId);
+      if (!allowed && ownBranches.length === 0) {
+        const lookup = async (table: string) =>
+          (await supabase.from(table).select("country_id").eq("id", branchId).maybeSingle()).data;
+        const branch = (await lookup("city_branches")) || (await lookup("country_branches"));
+        allowed = Boolean(branch?.country_id) && (session.countryIds || []).includes(branch.country_id);
+      }
+      if (!allowed) {
+        return NextResponse.json({ error: "Access Denied: this branch is outside your assignment." }, { status: 403 });
       }
     }
-
-    const supabase = createSupabaseAdminClient() as any;
 
     // Fetch the branch email for the given branchId
     let branchEmail = "";

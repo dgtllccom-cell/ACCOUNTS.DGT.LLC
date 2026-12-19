@@ -10,21 +10,23 @@
  */
 
 import { PARTY_ROLES, readPartyLinks, type PartyRole } from "@/lib/purchases/loading-party-links";
+import type { DocumentGroup } from "./document-names";
 import type { TradeDocType, TradeDocumentInput, TradeLineItem, TradeParty } from "./types";
 
-export type LoadingDocType = "commercial_invoice" | "packing_list" | "bl_receipt" | "truck_receipt" | "bilty" | "loading_slip";
+export type LoadingDocType = "commercial_invoice" | "packing_list" | "bl_receipt" | "air_waybill" | "truck_receipt" | "bilty" | "loading_slip";
 
 /** Menu order and labels (all keys exist in lib/i18n/ui.ts in five languages). */
-export const LOADING_DOCUMENTS: ReadonlyArray<{ docType: LoadingDocType; labelKey: string }> = [
-  { docType: "commercial_invoice", labelKey: "ldoc.invoice" },
-  { docType: "packing_list", labelKey: "tdoc.t_packing_list" },
-  { docType: "bl_receipt", labelKey: "tdoc.t_bl_receipt" },
-  { docType: "truck_receipt", labelKey: "tdoc.t_truck_receipt" },
-  { docType: "bilty", labelKey: "tdoc.t_bilty" },
-  { docType: "loading_slip", labelKey: "tdoc.t_loading_slip" },
+export const LOADING_DOCUMENTS: ReadonlyArray<{ docType: LoadingDocType; labelKey: string; /** how the goods travel with this paper */ group: DocumentGroup }> = [
+  { docType: "commercial_invoice", labelKey: "ldoc.invoice", group: "bill" },
+  { docType: "packing_list", labelKey: "tdoc.t_packing_list", group: "bill" },
+  { docType: "bl_receipt", labelKey: "tdoc.t_bl_receipt", group: "sea" },
+  { docType: "air_waybill", labelKey: "tdoc.t_air_waybill", group: "air" },
+  { docType: "truck_receipt", labelKey: "tdoc.t_truck_receipt", group: "road" },
+  { docType: "bilty", labelKey: "tdoc.t_bilty", group: "road" },
+  { docType: "loading_slip", labelKey: "tdoc.t_loading_slip", group: "other" },
 ];
 
-const SHIPPING_DOCS: ReadonlySet<TradeDocType> = new Set<TradeDocType>(["packing_list", "bl_receipt", "truck_receipt", "bilty", "loading_slip"]);
+const SHIPPING_DOCS: ReadonlySet<TradeDocType> = new Set<TradeDocType>(["packing_list", "bl_receipt", "air_waybill", "truck_receipt", "bilty", "loading_slip"]);
 
 /** A shipping paper: printed without prices (packing-list layout). */
 export function isShippingDocType(docType: TradeDocType | null | undefined): boolean {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Issue #753 end to end: the real API routes and the real posting engine against a real (throw-away) PostgreSQL that carries
- * migration 20261277. Runs when INVESTMENT_TEST_DB is set — see scripts/investment/test-local-db.sh and the CI workflow.
+ * migration 20261279. Runs when INVESTMENT_TEST_DB is set — see scripts/investment/test-local-db.sh and the CI workflow.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";

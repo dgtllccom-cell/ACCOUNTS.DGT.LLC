@@ -107,8 +107,29 @@ function heading(doc: PrintDocument, title: string, o: PrintOptions): string {
   return `<header class="bl hd">${company}<div class="no"><h1 class="ti">${esc(title)}</h1>${meta}</div></header>`;
 }
 
+const partyBox = (p: { role: string; lines: string[] }) => `<div class="pty"><b>${esc(p.role)}</b>${p.lines.map((l) => `<div>${val(l)}</div>`).join("")}</div>`;
+
+/** The top of a form with its own layout: the company, the title, and one box with the parties beside the numbers. */
+function formTop(doc: PrintDocument, title: string, o: PrintOptions, top: "ruled" | "sheet" | "contract"): string {
+  const w = (key: Parameters<typeof printWord>[0]) => printWord(key, o.lang);
+  const c = doc.company;
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // on the ruled form the seller's own box already says who we are
+  const told = top === "ruled" && !!doc.parties?.some((p) => same(p.lines[0] ?? "", c.name ?? ""));
+  const contact = [c.phone, c.email, c.website].filter(Boolean).map((x) => num(x)).join(" &nbsp; ");
+  const company = o.showHeader && c.name && !told ? `<b>${words(c.name)}</b>${c.address ? `<span>${words(c.address)}</span>` : ""}${contact ? `<span>${contact}</span>` : ""}${c.taxNumber ? `<span>${c.taxLabel ? words(c.taxLabel) : w("tax_no")}: ${num(c.taxNumber)}</span>` : ""}` : "";
+  const logo = o.showHeader && o.showLogo ? img("lg", c.logoUrl, c.name) : "";
+  const h1 = `<h1 class="ti">${esc(title)}</h1>`;
+  const cells = fieldCells([...(doc.number ? [{ label: w("number"), value: doc.number }] : []), ...(doc.date ? [{ label: w("date"), value: doc.date }] : []), ...(doc.fields ?? [])]);
+  const left = `${top === "ruled" && company ? `<div class="co"><div>${company}</div></div>` : ""}${(doc.parties ?? []).map(partyBox).join("")}`;
+  const grid = left || cells ? `<section class="bl fg"${left && cells ? "" : ' style="grid-template-columns:1fr"'}>${left ? `<div class="fl">${left}</div>` : ""}${cells ? `<div class="fr">${cells}</div>` : ""}</section>` : "";
+  if (top === "ruled") return `<header class="bl fh">${logo}${h1}</header>${grid}`;
+  if (top === "sheet") return `${company || logo ? `<header class="bl fh"><div class="co"><div>${company}</div></div>${logo}</header>` : ""}<div class="bl tbx">${h1}</div>${grid}`;
+  return `${company || logo ? `<header class="bl fh">${logo}<div class="co"><div>${company}</div></div></header>` : ""}<div class="bl ttl">${h1}</div>${grid}`;
+}
+
 const parties = (doc: PrintDocument) => doc.parties?.length
-  ? `<section class="bl pts">${doc.parties.map((p) => `<div class="pty"><b>${esc(p.role)}</b>${p.lines.map((l) => `<div>${val(l)}</div>`).join("")}</div>`).join("")}</section>` : "";
+  ? `<section class="bl pts">${doc.parties.map(partyBox).join("")}</section>` : "";
 
 const fieldCells = (fields: PrintField[]) => fields.map((f) => `<div><span class="lb">${esc(f.label)}</span><span>${val(f.value)}</span></div>`).join("");
 const fieldBlock = (fields?: PrintField[]) => fields?.length ? `<section class="bl fd">${fieldCells(fields)}</section>` : "";
@@ -119,13 +140,13 @@ export function chosenColumns(columns: PrintColumn[], o: Pick<PrintOptions, "hid
   return [...(kept.length ? kept : columns.slice(0, 1)), ...(columns.length ? o.addColumns ?? [] : []).map((label) => ({ key: `x:${label}`, label, width: 12 }))];
 }
 
-function table(columns: PrintColumn[], rows: Array<Record<string, string>>, foot?: Record<string, string>): string {
+function table(columns: PrintColumn[], rows: Array<Record<string, string>>, foot?: Record<string, string>, fill = 0): string {
   if (!columns.length) return "";
   const sum = columns.reduce((s, c) => s + (c.width && c.width > 0 ? c.width : 12), 0);
   const cls = (c: PrintColumn) => (c.align === "end" ? ' class="e"' : c.align === "center" ? ' class="c"' : "");
   const head = columns.map((c) => `<th scope="col"${cls(c)} style="width:${(((c.width && c.width > 0 ? c.width : 12) / sum) * 100).toFixed(2)}%">${esc(c.label).replace(/\n/g, " / <br>")}</th>`).join("");
   const body = rows.map((r) => `<tr>${columns.map((c) => `<td${cls(c)}>${val(r[c.key])}</td>`).join("")}</tr>`).join("");
-  return `<table class="bl tb"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot ? `<tfoot><tr>${columns.map((c) => `<td${cls(c)}>${val(foot[c.key])}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
+  return `<table class="bl tb"><thead><tr>${head}</tr></thead><tbody>${body}${fill > 0 ? `<tr class="fill" style="--fill:${fill}em" aria-hidden="true">${columns.map(() => "<td></td>").join("")}</tr>` : ""}</tbody>${foot ? `<tfoot><tr>${columns.map((c) => `<td${cls(c)}>${val(foot[c.key])}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
 }
 
 const totals = (doc: PrintDocument) => doc.totals?.length
@@ -189,8 +210,12 @@ function blocks(doc: PrintDocument, title: string, columns: PrintColumn[], rows:
   const end = !doc.amount && (doc.totals?.length || inWords || code) ? `<section class="bl end"><div>${inWords}${code}</div>${totals(doc)}</section>` : code ? `<section class="bl">${code}</section>` : "";
   const text = (doc.paragraphs ?? []).map((p) => `<p class="p">${esc(p)}</p>`).join("");
   const notes = doc.notes?.text ? `<section class="bl"><b class="lb">${esc(doc.notes.label)}</b><div style="white-space:pre-line">${words(doc.notes.text)}</div></section>` : "";
-  const more = (doc.sections ?? []).map((s) => `<h2 class="sct">${esc(s.title)}</h2>${s.rows.length ? table(s.columns, s.rows, s.foot) : `<p class="p">${esc(s.empty ?? "—")}</p>`}`).join("");
-  return `${heading(doc, title, o)}${parties(doc)}${fieldBlock(doc.fields)}${text}${amount}${table(columns, rows, doc.foot)}${end}${more}${bank}${terms}${notes}${signatures(doc, o)}`;
+  const more = (doc.sections ?? []).map((s) => `<h2 class="sct">${esc(s.title)}</h2>${s.rows.length ? `${table(s.columns, s.rows, s.foot)}${s.note ? `<p class="p">${words(s.note)}</p>` : ""}` : `<p class="p">${words(s.empty ?? "—")}</p>`}`).join("");
+  const own = findDesign(o.design).top;
+  const top = own ? formTop(doc, title, o, own) : `${heading(doc, title, o)}${parties(doc)}${fieldBlock(doc.fields)}`;
+  // a short list keeps its column lines down the sheet, as on a printed form
+  const fill = own && !doc.sections?.length ? Math.max(0, 16 - rows.length * 3.4) : 0;
+  return `${top}${text}${amount}${table(columns, rows, doc.foot, fill)}${end}${own === "contract" ? `${terms}${more}${bank}` : `${more}${bank}${terms}`}${notes}${signatures(doc, o)}${doc.closing ? `<p class="p" style="text-align:center;font-size:.9em;margin-top:1em">${words(doc.closing)}</p>` : ""}`;
 }
 
 /** Turns one finished document into a complete, self-contained HTML page for the chosen paper, direction and design. */
@@ -245,7 +270,7 @@ html{--m:0mm;--strip:0mm}
 .tb td .n{white-space:nowrap}.end>div:first-child{flex:1 1 40%;min-width:0}.end>table.tot{width:auto!important;flex:0 1 auto;max-width:58%}
 .band .hd{margin:0 0 1em;padding:1em 1.1em}
 @media screen{html:not([data-erp-paginated]) body{background:${isHexColour(o.pageColour) ? o.pageColour : design.page ?? "#fff"};max-width:${size.w}mm;margin:0 auto;padding:${o.marginMm}mm}}
-@media screen and (max-width:640px){html:not([data-erp-paginated]) body{padding:4mm}html:not([data-erp-paginated]) :is(.hd,.end){flex-direction:column}html:not([data-erp-paginated]) .pts{grid-auto-flow:row}html:not([data-erp-paginated]) .tb{display:block;overflow-x:auto}}`;
-  return `<!doctype html><html lang="${HTML_LANG[o.lang]}" dir="${rtl ? "rtl" : "ltr"}" data-print-template="${esc(design.id)}" data-erp-paginate="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc([title, doc.number].filter(Boolean).join(" "))}</title>`
+@media screen and (max-width:640px){html:not([data-erp-paginated]) body{padding:4mm}html:not([data-erp-paginated]) :is(.hd,.end){flex-direction:column}html:not([data-erp-paginated]) .fg{grid-template-columns:1fr}html:not([data-erp-paginated]) .fl{border-inline-end:0;border-bottom:1px solid var(--ed)}html:not([data-erp-paginated]) .pts{grid-auto-flow:row}html:not([data-erp-paginated]) .tb{display:block;overflow-x:auto}}`;
+  return `<!doctype html><html lang="${HTML_LANG[o.lang]}" dir="${rtl ? "rtl" : "ltr"}" data-print-template="${esc(design.id)}" data-erp-paginate="true"><head><meta charset="utf-8">${doc.made ? `<meta name="erp-parts" content="${encodeURIComponent(JSON.stringify(doc.made))}">` : ""}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc([title, doc.number].filter(Boolean).join(" "))}</title>`
     + `${FONTS}<style>${css(o, size, size, k.family)}${flow}${extraCss}</style></head><body class="${rtl ? "rtl" : "ltr"} ${design.head}">${blocks(doc, title, chosenColumns(doc.columns ?? columnsFor(k, o.lang), o), doc.rows ?? [], o)}</body></html>`;
 }

@@ -43,7 +43,13 @@ import { t } from "@/lib/i18n/ui";
 import { normalizeSupportedLanguage } from "@/lib/i18n/languages";
 import { bookingCountryKey, bookingCountryTotals, MISSING_BOOKING_COUNTRY } from "@/lib/purchase-ui/booking-country-totals";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
+import {
+  RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
+  registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope, usdTotals, useUsdRates,
+  type RegLine,
+} from "@/components/registers/register-chrome";
 import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
@@ -55,6 +61,15 @@ import {
   resolvePurchaseBookingPaymentEntryDestination,
 } from "@/lib/services/purchase-booking-transfer-routing";
 import { normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
+
+/** Same split the Booking Status card always used: completed (or fully paid) / partly paid / pending. */
+function bookingPayState(r: any): "completed" | "partial" | "pending" {
+  const purchAmt = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
+  const paidAmt = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
+  const st = String(r.status || "").toLowerCase();
+  if (st === "completed" || st === "posted" || st === "received" || st === "transferred" || (purchAmt > 0 && paidAmt >= purchAmt - 0.05)) return "completed";
+  return paidAmt > 0.05 ? "partial" : "pending";
+}
 
 interface PurchaseBookingGlobalRegisterViewProps {
   session: any;
@@ -120,6 +135,8 @@ export function PurchaseBookingGlobalRegisterView({
   const [filterSupplier, setFilterSupplier] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  // Quick chips on the list bar (table only; the cards keep all filtered bills)
+  const [quickState, setQuickState] = useState<"all" | "pending" | "partial" | "completed">("all");
 
   const reportsRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -399,7 +416,7 @@ export function PurchaseBookingGlobalRegisterView({
     const d = new Date(val);
     if (isNaN(d.getTime())) return String(val).slice(0, 10) || "—";
     const day = String(d.getDate()).padStart(2, "0");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     const mon = months[d.getMonth()];
     const yr = d.getFullYear();
     return `${day}-${mon}-${yr}`;
@@ -443,14 +460,15 @@ export function PurchaseBookingGlobalRegisterView({
   // Sorted rows: bills awaiting transfer first, then bills whose transfer could not be verified, verified transfers last
   const sortedRows = useMemo(() => {
     const rank = (r: any) => { const t = transferStateOf(r); return t === "none" ? 0 : t === "unverified" ? 1 : 2; };
-    return [...filteredRows].sort((a, b) => {
+    const rows = quickState === "all" ? filteredRows : filteredRows.filter((r) => bookingPayState(r) === quickState);
+    return [...rows].sort((a, b) => {
       const d = rank(a) - rank(b);
       if (d !== 0) return d;
       const dA = new Date(a.purchaseDate || a.bookingDate || a.createdAt || 0).getTime();
       const dB = new Date(b.purchaseDate || b.bookingDate || b.createdAt || 0).getTime();
       return dB - dA;
     });
-  }, [filteredRows, transferStateOf]);
+  }, [filteredRows, transferStateOf, quickState]);
 
   const getCountryCurrency = (country: string) => {
     const c = String(country || "").toLowerCase();
@@ -515,6 +533,54 @@ export function PurchaseBookingGlobalRegisterView({
 
     return { mode: pMode, terms: termsLabel };
   };
+
+  // ── Register cards (owner design 18-Dec-2026). Display only — the same figures the old cards showed:
+  //    final currency, final amount (saved, else purchase × rate) and paid × rate, exactly as bookingCountryTotals.
+  const baseLevel = registerLevelOf(session);
+  const viewLevel = registerViewLevel(baseLevel, filterCountry, filterBranch);
+  const regUsdRates = useUsdRates(viewLevel === "super");
+  const regLines = useMemo<RegLine[]>(() => filteredRows.map((r) => {
+    const form = r.form_data?.form || {};
+    const code = (v: unknown) => { const c = String(v ?? "").trim().toUpperCase().split(/\s+/)[0]; return /^[A-Z]{3}$/.test(c) ? c : null; };
+    const rate = Number(r.exchange_rate || form.exchangeRate || 1) || 1;
+    const purch = Number(r.purchaseAmount ?? r.totalPurchaseAmount ?? 0) || 0;
+    const paidPC = (Number(r.advance_paid) || 0) + (Number(r.remaining_paid) || 0);
+    const saved = r.finalAmount;
+    return {
+      country: bookingCountryKey(r.countryName),
+      branch: r.branchName && r.branchName !== "-" ? String(r.branchName) : "—",
+      group: formatPaymentAction(r).mode,
+      currency: code(r.finalCurrency) ?? code(form.secondaryCurrency),
+      amount: saved != null && String(saved).trim() !== "" ? Number(saved) || 0 : purch * rate,
+      paid: paidPC * rate,
+      isPaid: purch > 0 && paidPC >= purch - 0.05,
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [filteredRows]);
+  const summaryLines = useMemo(() => {
+    const lines = registerMoney(regLines);
+    if (viewLevel !== "super") return { lines, missing: [] as string[] };
+    const usd = usdTotals(lines, regUsdRates);
+    return { lines: usd.line ? [usd.line] : [], missing: usd.missing };
+  }, [regLines, viewLevel, regUsdRates]);
+  const billStatus = useMemo(() => registerStatus(regLines), [regLines]);
+  const breakdownRows = useMemo(() => registerBreakdown(regLines, viewLevel), [regLines, viewLevel]);
+  const soleCountry = useMemo(() => {
+    const set = new Set(reports.map((r) => bookingCountryKey(r.countryName)).filter((c) => c !== MISSING_BOOKING_COUNTRY));
+    return set.size === 1 ? [...set][0] : "";
+  }, [reports]);
+  const scopeLabel = useRegisterScope(lang, viewLevel, filterCountry === "all" ? "" : shortenCountry(filterCountry), filterBranch !== "all" ? filterBranch : soleOf(regLines.map((l) => l.branch)), soleCountry ? shortenCountry(soleCountry) : "");
+  const regT = (key: Parameters<typeof t>[1], fb: string) => t(normalizeSupportedLanguage(lang), key, fb);
+  const breakdownTitle = viewLevel === "super" ? regT("reg.country_wise", "Country wise")
+    : viewLevel === "country" ? regT("reg.branch_wise", "Branch wise")
+    : regT("reg.paytype_wise", "Payment type wise");
+  const drillBack = viewLevel === "country" && baseLevel === "super"
+    ? { label: tr("All Countries"), run: () => { setFilterCountry("all"); setFilterBranch("all"); } }
+    : viewLevel === "branch" && baseLevel !== "branch"
+      ? { label: tr("All Branches"), run: () => setFilterBranch("all") }
+      : null;
+  const activeFilterCount = [filterDateFrom, filterDateTo].filter(Boolean).length
+    + [filterCountry, filterBranch, filterSupplier, filterStatus].filter((v) => v !== "all").length;
 
   /** The payment page this bill is waiting on, with the bill marked red in its list (nothing is opened for entry). */
   const paymentPageUrl = (r: any, billNo: string) =>
@@ -614,7 +680,6 @@ export function PurchaseBookingGlobalRegisterView({
 
   // If in Form Mode (e.g. creating/editing an order)
   if (isFormMode) {
-    const displayOrderRef = loadedOrderNo || purchaseOrderNoParam || idParam;
     const handleBackToRegister = () => {
       setIsFormMode(false);
       router.push("/dashboard/purchase/new-purchase-booking-order");
@@ -629,7 +694,7 @@ export function PurchaseBookingGlobalRegisterView({
           // The page draws its own complete top bar, so the generic "← Back" page-actions strip above it is not shown.
           data-page-chrome="true"
           className={cn(
-            "relative z-30 flex-col gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95",
+            "relative z-30 flex-col gap-2 rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_-10px_rgba(16,24,40,0.18)] backdrop-blur dark:border-slate-800 dark:from-slate-900 dark:to-slate-900",
             "flex",
           )}
         >
@@ -639,16 +704,13 @@ export function PurchaseBookingGlobalRegisterView({
                 <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {idParam ? `${tr("Editing Booking Order")} (${displayOrderRef})` : tr("New Purchase Booking Order Entry")}
-                </div>
                 <div id="pbk-top-title-slot" className="min-w-0 empty:hidden" />
               </div>
             </div>
             <div id="pbk-top-actions-slot" className="flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden" />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-2 dark:border-slate-800">
-            <div id="pbk-top-steps-slot" className="min-w-0 empty:hidden" />
+            <div id="pbk-top-steps-slot" className="min-w-0 flex-1 empty:hidden" />
             <div id="pbk-top-stepactions-slot" className="flex items-center gap-1.5 empty:hidden" />
           </div>
         </div>
@@ -667,49 +729,26 @@ export function PurchaseBookingGlobalRegisterView({
   return (
     <div dir={isRtl ? "rtl" : "ltr"} data-page-chrome="true" className={cn("w-full space-y-3 p-2 sm:p-3 text-slate-900 dark:text-slate-100", isFullScreen && "fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-slate-950 p-4")}>
 
-      {/* ── 1. Consolidated Top Control Bar ("White Patti") ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {/* Left: Back button + Icon + Title + Super Admin View badge + Breadcrumb */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-850 dark:text-slate-200 transition cursor-pointer"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{tr("Back")}</span>
-          </button>
-
-          <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <h1 className="text-base font-black tracking-tight text-[#1e3a8a] dark:text-blue-400 sm:text-lg">
-              {tr("Purchase Booking (Global & Country Wise)")}
-            </h1>
-            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-[#eff6ff] px-2 py-0.5 text-[10px] font-bold text-[#1d4ed8] dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
-              <Crown className="h-3 w-3" aria-hidden="true" />
-              {tr("Super Admin View")}
-            </span>
-          </div>
-
-          <nav aria-label="breadcrumb" className="hidden xl:flex items-center text-[11px] font-semibold text-slate-400 ms-1">
-            <span>/</span>
-            <span className="mx-1 text-slate-500">{tr("Purchase & Trade")}</span>
-            <span>/</span>
-            <span className="mx-1 font-bold text-slate-700 dark:text-slate-300">{tr("Purchase Booking")}</span>
-          </nav>
-        </div>
-
-        {/* Right: Reports dropdown, Filter, Search, + New Booking, Apply & ⋮ Menu */}
-        <div className="flex flex-wrap items-center gap-2">
+      {/* ── 1. Top bar (owner design 18-Dec-2026): title, view level, search, one Filter button, actions ── */}
+      <RegisterHero
+        lang={lang}
+        view={viewLevel}
+        title={tr("Purchase Booking")}
+        scopeLabel={scopeLabel}
+        crumbs={[tr("Dashboard"), tr("Purchase & Trade"), tr("Purchase Booking")]}
+        icon={<ShoppingCart className="h-5 w-5" aria-hidden="true" />}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        filterCount={activeFilterCount}
+        onFilter={() => setFilterModalOpen((v) => !v)}
+        onBack={() => router.back()}
+      >
           {/* Reports Dropdown Button */}
           <div className="relative" ref={reportsRef}>
             <button
               type="button"
               onClick={() => setReportsOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
+              className={regGhostBtn}
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               <span>{tr("Reports")}</span>
@@ -763,58 +802,28 @@ export function PurchaseBookingGlobalRegisterView({
             )}
           </div>
 
-          {/* Filter Button */}
-          <button
-            type="button"
-            onClick={() => setFilterModalOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
-          >
-            <Filter className="h-3.5 w-3.5" />
-            <span>{tr("Filter")}</span>
-            <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+          <button type="button" onClick={() => loadData()} className={regGhostBtn}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{tr("Apply")}</span>
           </button>
-
-          {/* Search Box */}
-          <div className="relative">
-            <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={tr("Search bills, parties...")}
-              className="h-8 w-40 sm:w-52 rounded-lg border border-slate-200 bg-white ps-8 pe-3 text-xs text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
-
-          {/* New Booking quick action */}
           <button
             type="button"
+            data-testid="pb-register-new"
             onClick={() => {
               setIsFormMode(true);
               router.push("/dashboard/purchase/new-purchase-booking-order?mode=new");
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
+            className={regNewBtn}
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>+ {tr("New Booking")}</span>
           </button>
-
-          {/* Apply button */}
-          <button
-            type="button"
-            onClick={() => loadData()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>{tr("Apply")}</span>
-          </button>
-
           {/* Action Menu (3-dots) */}
           <div className="relative" ref={actionsRef}>
             <button
               type="button"
               onClick={() => setActionsOpen((v) => !v)}
-              className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-250 bg-white hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 transition cursor-pointer"
+              className={cn(regGhostBtn, "w-9 justify-center px-0")} aria-label={tr("More")}
             >
               <MoreVertical className="h-4 w-4" />
             </button>
@@ -892,208 +901,44 @@ export function PurchaseBookingGlobalRegisterView({
               </div>
             )}
           </div>
-        </div>
-      </div>
+      </RegisterHero>
 
-      {/* ── 2. Top Summary & Report Navigation Section (Matches Target UI Mockup 100%) ── */}
-      <div className="rounded-2xl border border-blue-200/80 bg-[#f8faff] p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900/60 space-y-2.5">
-
-        {/* 3 Summary Cards Side-by-Side (Reports dropdown is already in top bar — full width prevents Country card clipping) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-stretch">
-          {/* Col 1: Card 1 - Purchase Booking Summary (lg:col-span-4) */}
-          <div className="lg:col-span-4 rounded-xl border border-amber-200/90 bg-gradient-to-b from-[#fffef8] to-white p-3.5 shadow-xs dark:border-amber-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between pb-2 border-b border-amber-100 dark:border-amber-900/40">
-                <div className="flex items-center gap-2">
-                  <span className="text-amber-500 text-base">📚</span>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                    {tr("Purchase Booking Summary")}
-                  </h3>
-                </div>
-                <span className="text-amber-500 text-sm">📊</span>
-              </div>
-
-              <div className="space-y-1.5 py-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Bills")}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{fmtInt(summaryMetrics.totalBills)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Purchase")}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{renderCurrencyLines(summaryMetrics.purchaseByCur)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Paid")}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{renderCurrencyLines(summaryMetrics.paidByCur)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Finalized (Completed)")}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{fmtInt(summaryMetrics.completed)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Pending (Remaining)")}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{fmtInt(summaryMetrics.pending)}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Highlighted Bar */}
-            <div className="rounded-lg bg-[#fed7aa]/50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 px-3 py-2 flex items-center justify-between">
-              <span className="font-black text-xs text-slate-900 dark:text-slate-100">{tr("Balance (To Be Paid)")}</span>
-              <span className="font-mono font-black text-xs text-[#ea580c] dark:text-orange-400">{renderCurrencyLines(summaryMetrics.balanceByCur)}</span>
-            </div>
-          </div>
-
-          {/* Col 3: Card 2 - Booking Status (lg:col-span-3) */}
-          <div className="lg:col-span-3 rounded-xl border border-blue-200/90 bg-gradient-to-b from-[#f8faff] to-white p-3.5 shadow-xs dark:border-blue-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between pb-2 border-b border-blue-100 dark:border-blue-900/40">
-                <div className="flex items-center gap-2">
-                  <span className="text-blue-500 text-base">🔵</span>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                    {tr("Booking Status")}
-                  </h3>
-                </div>
-                <span className="text-blue-500 text-sm">📈</span>
-              </div>
-
-              <table className="w-full text-xs mt-1 border-collapse">
-                <thead>
-                  <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-slate-150 dark:border-slate-800">
-                    <th className="py-1 text-start">{tr("Status")}</th>
-                    <th className="py-1 text-end">{tr("Bills")}</th>
-                    <th className="py-1 text-end">{tr("% of Bills")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                  <tr>
-                    <td className="py-1.5 flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                      <span>{tr("Completed")}</span>
-                    </td>
-                    <td className="py-1.5 text-end font-mono font-bold">{statusMetrics.completed}</td>
-                    <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.completedPct}%</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-blue-500" />
-                      <span>{tr("Partially Completed")}</span>
-                    </td>
-                    <td className="py-1.5 text-end font-mono font-bold">{statusMetrics.partial}</td>
-                    <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.partialPct}%</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1.5 flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-amber-500" />
-                      <span>{tr("Pending")}</span>
-                    </td>
-                    <td className="py-1.5 text-end font-mono font-bold">{statusMetrics.pending}</td>
-                    <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.pendingPct}%</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-black">
-              <span className="text-slate-900 dark:text-slate-100">{tr("Total")}</span>
-              <div className="flex items-center gap-4">
-                <span className="font-mono text-slate-900 dark:text-slate-100">{statusMetrics.total}</span>
-                <span className="font-mono text-slate-600 dark:text-slate-400">100.0%</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Col 3: Card 3 - Country Wise Purchase Booking (Final Currency Wise) (lg:col-span-5) */}
-          <div className="lg:col-span-5 rounded-xl border border-emerald-200/90 bg-gradient-to-b from-[#f7fdf9] to-white p-3.5 shadow-xs dark:border-emerald-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-emerald-500 text-base">🏛️</span>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 truncate">
-                    {tr("Country Wise Purchase Booking (Final Currency Wise)")}
-                  </h3>
-                </div>
-                {filterCountry !== "all" && (
-                  <button
-                    type="button"
-                    onClick={() => setFilterCountry("all")}
-                    className="shrink-0 rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900 hover:bg-emerald-200 cursor-pointer"
-                  >
-                    {tr("All Countries")} ×
-                  </button>
-                )}
-              </div>
-
-              <div className="max-h-64 overflow-auto">
-                <table className="w-full text-xs mt-1 border-collapse whitespace-nowrap">
-                  <thead>
-                    <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-emerald-100 dark:border-emerald-900/40">
-                      <th className="py-1 text-center w-5">#</th>
-                      <th className="py-1 text-start">{tr("Country")}</th>
-                      <th className="py-1 text-center">{tr("Currency")}</th>
-                      <th className="py-1 text-end">{tr("Total Bills")}</th>
-                      <th className="py-1 text-end">{tr("Purchase Amount")}</th>
-                      <th className="py-1 text-end">{tr("Paid Amount")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-50 dark:divide-emerald-950/40 font-semibold text-slate-800 dark:text-slate-200 text-[11px]">
-                    {countryMetrics.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="py-4 text-center text-slate-400 font-normal">
-                          {tr("No records found.")}
-                        </td>
-                      </tr>
-                    ) : (
-                      countryMetrics.map((c, i) => {
-                        const isActive = filterCountry === c.country;
-                        return (
-                          <tr
-                            key={c.key}
-                            onClick={() => setFilterCountry(isActive ? "all" : c.country)}
-                            className={cn(
-                              "cursor-pointer transition-colors hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50",
-                              isActive && "bg-emerald-100/90 font-black text-emerald-950 dark:bg-emerald-900/40 dark:text-emerald-100"
-                            )}
-                          >
-                            <td className="py-1 text-center text-slate-500">{i + 1}</td>
-                            <td className="py-1 text-start">
-                              <span className="mr-1">{getCountryFlag(c.country)}</span>
-                              <span className="font-bold">{c.country === MISSING_BOOKING_COUNTRY ? unknownCountry : tr(shortenCountry(c.country))}</span>
-                            </td>
-                            <td className="py-1 text-center font-mono font-bold text-slate-600 dark:text-slate-400">{c.currency ?? "—"}</td>
-                            <td className="py-1 text-end font-mono font-bold">{c.bills}</td>
-                            <td className="py-1 text-end font-mono font-bold text-slate-900 dark:text-slate-100">{c.purchaseAmount === null ? "—" : fmt(c.purchaseAmount)}</td>
-                            <td className="py-1 text-end font-mono font-bold text-emerald-600 dark:text-emerald-400">{c.paidAmount === null ? "—" : fmt(c.paidAmount)}</td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </div>
+      {/* ── 2. Summary · Booking status (bills) · Country / Branch / Payment-type wise ── */}
+      <RegisterCards>
+        <RegisterSummaryCard
+          lang={lang}
+          view={viewLevel}
+          title={tr("Purchase Booking Summary")}
+          amountLabel={tr("Total Purchase")}
+          lines={summaryLines.lines}
+          missing={summaryLines.missing}
+          testId="pb-reg-summary"
+        />
+        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} testId="pb-reg-status" />
+        <RegisterBreakdownCard
+          lang={lang}
+          view={viewLevel}
+          title={breakdownTitle}
+          rows={breakdownRows}
+          labelOf={(k) => (viewLevel === "super" ? (k === MISSING_BOOKING_COUNTRY ? unknownCountry : tr(shortenCountry(k))) : viewLevel === "branch" ? tr(k) : k)}
+          onPick={viewLevel === "super" ? (k) => setFilterCountry(k) : viewLevel === "country" ? (k) => setFilterBranch(k) : undefined}
+          onBack={drillBack?.run}
+          backLabel={drillBack?.label}
+          testId="pb-reg-breakdown"
+        />
+      </RegisterCards>
 
       {/* ── 4. Main Purchase Booking List Table ── */}
       <div className="rounded-xl border border-slate-200/90 bg-white shadow-xs overflow-hidden dark:border-slate-800 dark:bg-slate-900">
 
-        {/* Table Banner Header Bar */}
-        <div className="flex items-center justify-between bg-blue-800 px-4 py-2.5 text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center justify-center h-6 w-6 rounded-full bg-white/15 text-white">
-              <BookOpen className="h-3.5 w-3.5" />
-            </div>
-            <h2 className="text-xs font-black uppercase tracking-wider text-white">
-              {tr("Purchase Booking List (All Countries)")}
-            </h2>
-          </div>
-          <span className="text-[11px] font-bold text-blue-200">
-            {filteredRows.length} {tr("Records")}
-          </span>
-        </div>
+        {/* List title in the coloured bar right above the table */}
+        <RegisterListBar lang={lang} view={viewLevel} title={`${tr("Purchase Booking")} ${t(normalizeSupportedLanguage(lang), "reg.list", "List")}`} suffix={scopeLabel} count={sortedRows.length} testId="pb-reg-list-bar">
+          {(["all", "pending", "partial", "completed"] as const).map((k) => (
+            <RegisterChip key={k} on={quickState === k} onClick={() => setQuickState(k)} testId={`pb-chip-${k}`}>
+              {tr(k === "all" ? "All" : k === "pending" ? "Pending" : k === "partial" ? "Partial" : "Completed")} {k === "all" ? statusMetrics.total : statusMetrics[k]}
+            </RegisterChip>
+          ))}
+        </RegisterListBar>
 
         {/* Purchase Booking List */}
         <div className="overflow-x-auto">

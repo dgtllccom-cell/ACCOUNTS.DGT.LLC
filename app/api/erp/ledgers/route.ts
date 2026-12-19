@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
       ...scope
     });
 
+    const search = (request.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 80).replace(/[\\%_]/g, (ch) => "\\" + ch);
     const viaPg = await withLocalPg(async (sql) => {
       let rows: any[] = [];
       // Business <-> Shipping separation: a ledger belongs to the operational domain of its enterprise account (legacy account-only
@@ -50,6 +51,7 @@ export async function GET(request: NextRequest) {
             and (${scope.countryId ? sql`country_id = ${scope.countryId}` : sql`true`})
             and (${scope.countryBranchId ? sql`country_branch_id = ${scope.countryBranchId}` : sql`true`})
             and (${scope.cityBranchId ? sql`city_branch_id = ${scope.cityBranchId}` : sql`true`})
+            and ${search ? sql`(code ilike ${"%" + search + "%"} or name ilike ${"%" + search + "%"})` : sql`true`}
           order by code asc
           limit 100
         `;
@@ -62,6 +64,7 @@ export async function GET(request: NextRequest) {
             and (${scope.countryId ? sql`country_id = ${scope.countryId}` : sql`true`})
             and (${scope.countryBranchId ? sql`country_branch_id = ${scope.countryBranchId}` : sql`true`})
             and (${scope.cityBranchId ? sql`city_branch_id = ${scope.cityBranchId}` : sql`true`})
+            and ${search ? sql`(code ilike ${"%" + search + "%"} or name ilike ${"%" + search + "%"})` : sql`true`}
           order by code asc
           limit 100
         `;

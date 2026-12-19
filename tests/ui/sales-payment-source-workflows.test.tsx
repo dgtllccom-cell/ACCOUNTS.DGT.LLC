@@ -12,13 +12,17 @@ vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en"
 vi.mock("@/lib/hooks/use-erp-scope", () => ({ useErpScope: () => ({ isSuperAdmin: true, canViewFinancials: true }) }));
 vi.mock("@/lib/purchase-ui/use-usd-rates", () => ({ useUsdRates: () => ({}) }));
 
-vi.mock("@/features/reports/ledger-report/ledger-report-api", () => ({ listLedgerReportLedgers: async () => ({ ledgers: [] }) }));
+const { ledgerRows } = vi.hoisted(() => ({ ledgerRows: [
+  { ledgerId: "9b091cfb-4514-493f-9ad1-4b153d5656aa", ledgerCode: "CASH-1", ledgerName: "QA Cash", ledgerCurrency: "AED", accountKind: "asset", currentBalance: 0 },
+  { ledgerId: "ae2c732c-2dea-4e4e-b5a4-475702ce88a0", ledgerCode: "CUS-1", ledgerName: "QA Customer", ledgerCurrency: "AED", accountKind: "asset", currentBalance: 0 },
+] }));
+vi.mock("@/features/reports/ledger-report/ledger-report-api", () => ({ listLedgerReportLedgers: async () => ({ ledgers: ledgerRows }) }));
 
 const order = (source: "SB" | "LS", tag: string, method: string, advancePercent: number, paid: number) => ({
   id: `${source}-${tag}`, sales_order_no: `${source}-${tag}`, ledger_posting_status: "posted",
   payment_status: paid >= 100 ? "completed" : paid > 0 ? "partially_paid" : "pending",
   paid_amount: paid, remaining_amount: 100 - paid, order_total: 367, currency_code: "AED", exchange_rate: 3.67,
-  form_data: { form: { saleSource: source === "LS" ? "local" : "stock", saleMode: "local", paymentType: method, advancePercent },
+  form_data: { form: { saleSource: source === "LS" ? "local" : "stock", saleMode: "local", paymentType: method, advancePercent, customerAccountNo: "CUS-1" },
     transferTrace: { settlement: { finalCurrency: "AED", originalCurrency: "USD", originalAmount: 100, finalAmount: 367, exchangeRate: 3.67, operator: "*" } } },
 });
 const tags = ["AD", "CR", "RE", "CL"] as const;
@@ -156,32 +160,21 @@ it.each([
   for (const source of ["SB", "LS"]) {
     expect(screen.queryByRole("button", { name: `S#${source}-ZERO` })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: `Payment Entry ${source}-CENT` }));
-    const entry = await screen.findByRole("dialog", { name: "New Roznamcha Entry" });
-    const form = within(entry);
-    const balance = form.getByText("Outstanding Balance");
-    expect(balance.parentElement?.textContent).toMatch(/(?:AED\s*0\.01|0\.01\s*AED)/);
-    const type = form.getByLabelText("Roznamcha Type") as HTMLSelectElement;
-    const channel = form.getByLabelText("Payment Type / Channel") as HTMLSelectElement;
-    const condition = form.getByLabelText("Payment Condition") as HTMLInputElement;
-    const locked = lane === "cash" || lane === "account-transfer";
-    expect(condition.value).toBe(lane === "credit" ? "Credit Payment" : "Remaining Payment");
-    expect(condition.readOnly).toBe(true);
-    expect([type.disabled, channel.disabled]).toEqual([locked, locked]);
-    expect([type.value, channel.value]).toEqual(Array(2).fill(lane === "account-transfer" ? "bank" : "cash"));
-    if (!locked) {
-      fireEvent.change(type, { target: { value: "bank" } });
-      expect(channel.value).toBe("bank");
-      expect(form.getByText("Bank Account", { exact: true })).toBeTruthy();
-      expect(form.queryByPlaceholderText("Enter name")).toBeNull();
-      expect(condition.value).toBe(lane === "credit" ? "Credit Payment" : "Remaining Payment");
-    } else if (lane === "cash") {
-      expect(form.getByPlaceholderText("Enter name")).toBeTruthy();
-      expect(form.queryByText("Bank Account", { exact: true })).toBeNull();
-    } else {
-      expect(form.getByText("Bank Account", { exact: true })).toBeTruthy();
-      expect(form.queryByPlaceholderText("Enter name")).toBeNull();
-    }
+    const bill = await screen.findByTestId("bill-payment-screen");
+    expect(within(bill).getByRole("heading", { level: 1 }).textContent).toContain(`${source}-CENT`);
+    expect(bill.textContent).toContain("0.01 AED");
+    await waitFor(() => expect((within(bill).getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(within(bill).getByTestId("bpe-new"));
+    const form = within(await screen.findByRole("dialog", { name: "New Roznamcha entry" }));
+    const category = form.getByTestId("bpe-category") as HTMLSelectElement;
+    // a Cash / Account Transfer bill can only be received that way; the others may choose
+    expect([...category.options].map((option) => option.value)).toEqual(lane === "cash" ? ["cash"] : lane === "account-transfer" ? ["bank", "exchange"] : ["bank", "cash", "exchange", "business"]);
+    expect(form.getByTestId("bpe-currency").textContent).toBe(source === "LS" ? "USD" : "AED");
+    expect(Boolean(form.queryByTestId("bpe-receiverName"))).toBe(lane === "cash");
+    expect(Boolean(form.queryByTestId("bpe-transferType"))).toBe(lane !== "cash");
     fireEvent.click(form.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByTestId("bpe-back"));
+    await screen.findByRole("button", { name: "S#SB-CENT" });
   }
   expect(moduleHeader.mock.calls.at(-1)?.[0]).toEqual(expect.arrayContaining([
     expect.objectContaining({ id: "LS-CENT", due: 0.01, paid: 366.99, total: 367, currency: "AED", settled: false }),
@@ -211,7 +204,8 @@ async function invoiceShortcut(source: "SB" | "LS", billState: "ready" | "zero" 
 
 it.each(["SB", "LS"] as const)("opens the %s finalized invoice shortcut only for its reviewed payable cent", async source => {
   await invoiceShortcut(source, "ready", "finalized");
-  expect(await screen.findByRole("dialog", { name: "New Roznamcha Entry" })).toBeTruthy();
+  expect((await screen.findByTestId("bill-payment-screen")).textContent).toContain(`${source}-INV`);
+  await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
   expect(fetchMock.mock.calls.some(([url]) => url.includes(shortcutInvoiceId))).toBe(true);
 });
 
@@ -219,6 +213,7 @@ it.each(["zero", "draft", "missing-review"] as const)("does not open or offer an
   await invoiceShortcut("LS", state, "finalized");
   await screen.findByText("Receipt is not available for this sales bill and payment stage.");
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByTestId("bill-payment-screen")).toBeNull();
   expect(fetchMock.mock.calls.some(([url]) => url.includes(shortcutInvoiceId))).toBe(false);
 });
 
@@ -226,6 +221,7 @@ it("does not open a draft invoice shortcut even if the original bill itself has 
   await invoiceShortcut("SB", "ready", "draft");
   await screen.findByText("A finalized invoice linked to the original sales bill is required.");
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByTestId("bill-payment-screen")).toBeNull();
 });
 
 it("does not let a bare bill-number URL bypass the selected payment stage", async () => {
@@ -234,6 +230,7 @@ it("does not let a bare bill-number URL bypass the selected payment stage", asyn
   expect(await screen.findByRole("button", { name: "S#LS-RE" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "S#LS-CR" })).toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByTestId("bill-payment-screen")).toBeNull();
 });
 
 
@@ -246,30 +243,38 @@ it("keeps a zero-balance bill visible for Final reconciliation without a payment
   expect(await screen.findByText(/No payment transactions posted yet/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /payment entry/i })).toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByTestId("bill-payment-screen")).toBeNull();
 });
 
-it.each(["SB", "LS"] as const)("opens the matching Roznamcha fields and keeps the bill condition for %s", async source => {
+it.each(["SB", "LS"] as const)("opens the matching fields for each category and sends the receipt in the bill's currency for %s", async source => {
+  const posted: any[] = [];
+  fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+    if (init?.method === "POST") { posted.push(JSON.parse(String(init.body))); return Promise.resolve({ ok: false, json: async () => ({ ok: false, error: { message: "Fixture captured without posting." } }) } as Response); }
+    return url.startsWith("/api/erp/sales/orders?") ? body({ salesOrders: rows, nextCursor: null }) : body({ payments: [] });
+  });
   render(await AdvancePage({ searchParams: Promise.resolve({}) }));
   fireEvent.click(await screen.findByRole("button", { name: `Payment Entry ${source}-AD` }));
-  const form = within(await screen.findByRole("dialog", { name: "New Roznamcha Entry" }));
-  const condition = form.getByLabelText("Payment Condition") as HTMLInputElement;
-  const type = form.getByLabelText("Roznamcha Type") as HTMLSelectElement;
-  const channel = form.getByLabelText("Payment Type / Channel") as HTMLSelectElement;
-
-  expect(condition.readOnly).toBe(true);
-  expect(condition.value).toBe("Advance Payment");
-  expect([type.value, channel.value]).toEqual(["cash", "cash"]);
-  expect(form.getByPlaceholderText("Enter name")).toBeTruthy();
-  expect(form.queryByText("Bank Account", { exact: true })).toBeNull();
-  fireEvent.change(type, { target: { value: "bank" } });
-  expect([type.value, channel.value]).toEqual(["bank", "bank"]);
-  expect(form.getByText("Bank Account", { exact: true })).toBeTruthy();
-  expect(form.queryByPlaceholderText("Enter name")).toBeNull();
-  expect(condition.value).toBe("Advance Payment");
-  fireEvent.change(channel, { target: { value: "cash" } });
-  expect([type.value, channel.value]).toEqual(["cash", "cash"]);
-  expect(form.getByPlaceholderText("Enter name")).toBeTruthy();
-  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByTestId("bpe-new"));
+  const form = within(await screen.findByRole("dialog", { name: "New Roznamcha entry" }));
+  fireEvent.change(form.getByTestId("bpe-category"), { target: { value: "cash" } });
+  expect(form.queryByTestId("bpe-transferType")).toBeNull();
+  fireEvent.change(form.getByTestId("bpe-receiverName"), { target: { value: "QA Payer" } });
+  fireEvent.change(form.getByTestId("bpe-receiverMobile"), { target: { value: "0500000000" } });
+  fireEvent.click(form.getByTestId("bpe-account"));
+  fireEvent.keyDown(form.getByTestId("bpe-account-search"), { key: "Enter" });
+  fireEvent.change(form.getByTestId("bpe-amount"), { target: { value: "31" } });
+  fireEvent.click(form.getByTestId("bpe-save"));
+  expect(form.getByRole("alert").textContent).toContain("30.00 USD"); // only the agreed 30% advance
+  expect(posted).toHaveLength(0);
+  fireEvent.change(form.getByTestId("bpe-amount"), { target: { value: "30" } });
+  expect(form.getByTestId("bpe-final").textContent).toBe("110.10");
+  fireEvent.click(form.getByTestId("bpe-save"));
+  await waitFor(() => expect(posted[0]).toMatchObject({
+    kind: "advance", linkedBalanceReceipt: true, receiptInput: { currency: "USD", amount: 30 }, currencyCode: "AED", amount: 110.1, debitLedgerId: ledgerRows[0].ledgerId, creditLedgerId: ledgerRows[1].ledgerId,
+    receiptDetails: { channel: "cash", partyName: "QA Payer", mobile: "0500000000" }, entry: { category: "cash", receiverName: "QA Payer" },
+  }));
+  expect(await form.findByText("Fixture captured without posting.")).toBeTruthy();
 });
 
 it.each([

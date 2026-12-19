@@ -14,6 +14,7 @@ export type TradeDocType =
   | "purchase_order"
   // 2026-12 loading documents (owner, 08-Dec-2026): printed per loading from every loading screen; no prices.
   | "bl_receipt"
+  | "air_waybill"
   | "truck_receipt"
   | "bilty"
   | "loading_slip";
@@ -158,6 +159,8 @@ export type TradeDocumentInput = {
 
   validity?: string | null;
   notes?: string | null;
+  /** lines the user added to the details box for this print */
+  extraLines?: Array<{ label: string; value: string }>;
   signatureName?: string | null;
   /** Public invoice link encoded as the document's QR code (set when the document is printed). */
   publicUrl?: string | null;

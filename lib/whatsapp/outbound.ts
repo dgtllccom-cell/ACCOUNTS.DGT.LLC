@@ -1,0 +1,180 @@
+import { randomUUID } from "crypto";
+import { saveDocumentBlob } from "@/lib/documents/document-storage";
+import { limitToViewer, type WhatsAppViewer } from "@/lib/whatsapp/visibility";
+import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
+import { safeFileName, type FileKind } from "@/lib/whatsapp/files";
+
+const META_API = "https://graph.facebook.com/v19.0";
+
+export type SendingAccount = {
+  id: string;
+  phone_number_id: string;
+  access_token: string;
+  country_id: string | null;
+  country_branch_id: string | null;
+  city_branch_id: string | null;
+};
+
+export class MetaSendError extends Error {
+  constructor(message: string, readonly code?: number) {
+    super(message);
+  }
+}
+
+async function meta(path: string, account: Pick<SendingAccount, "access_token">, init: RequestInit) {
+  const res = await fetch(`${META_API}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${account.access_token}`, ...init.headers },
+    signal: AbortSignal.timeout(60_000),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new MetaSendError(body?.error?.message ?? "Meta API error", body?.error?.code);
+  return body;
+}
+
+export async function uploadMetaMedia(account: SendingAccount, bytes: Buffer, mime: string, filename: string): Promise<string> {
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp");
+  form.set("type", mime);
+  form.set("file", new Blob([new Uint8Array(bytes)], { type: mime }), filename);
+  const body = await meta(`/${account.phone_number_id}/media`, account, { method: "POST", body: form });
+  if (!body?.id) throw new MetaSendError("Meta did not accept the file");
+  return body.id;
+}
+
+/** Keeps a copy of a sent file so the ERP can show and download it. */
+export async function storeSentFile(bytes: Buffer, mime: string, filename: string): Promise<string> {
+  const saved = await saveDocumentBlob({ storageKey: `whatsapp/${randomUUID()}/${safeFileName(filename)}`, buffer: bytes, contentType: mime });
+  return saved.storageKey;
+}
+
+/** The company-wide account for the Super Admin, otherwise the viewer's default account. */
+export async function pickAccount(supabase: any, viewer: WhatsAppViewer): Promise<SendingAccount | null> {
+  const { data } = await limitToViewer(
+    supabase
+      .from("whatsapp_accounts")
+      .select("id, phone_number_id, access_token, country_id, country_branch_id, city_branch_id, scope, is_default")
+      .eq("is_active", true)
+      .is("deleted_at", null),
+    viewer
+  );
+  return (viewer.isSuperAdmin ? data?.find((a: any) => a.scope === "super_admin") : null) ?? data?.find((a: any) => a.is_default) ?? data?.[0] ?? null;
+}
+
+/** Finds or creates the contact and the chat for a phone number on this account. */
+export async function openChat(supabase: any, account: SendingAccount, phone: string): Promise<{ conversationId: string; phone: string }> {
+  const normalized = phone.startsWith("+") ? phone : `+${phone.replace(/\D/g, "")}`;
+  const tail = normalized.replace(/\D/g, "").slice(-10);
+
+  let { data: contact } = await supabase
+    .from("whatsapp_contacts")
+    .select("id, phone_number")
+    .eq("whatsapp_account_id", account.id)
+    .ilike("phone_number", `%${tail}`)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (!contact) {
+    const customer = await matchCustomerByPhone(supabase, normalized, account.country_id ?? null);
+    const made = await supabase
+      .from("whatsapp_contacts")
+      .insert({
+        whatsapp_account_id: account.id,
+        phone_number: normalized,
+        wa_profile_name: customer?.customer_name ?? normalized,
+        display_name: customer?.customer_name ?? normalized,
+        customer_id: customer?.id ?? null,
+      })
+      .select("id, phone_number")
+      .single();
+    if (made.error) throw new Error(made.error.message);
+    contact = made.data;
+  }
+
+  let { data: conv } = await supabase
+    .from("whatsapp_conversations")
+    .select("id")
+    .eq("whatsapp_account_id", account.id)
+    .eq("contact_id", contact.id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!conv) {
+    const made = await supabase
+      .from("whatsapp_conversations")
+      .insert({
+        whatsapp_account_id: account.id,
+        contact_id: contact.id,
+        status: "open",
+        unread_count: 0,
+        country_id: account.country_id,
+        country_branch_id: account.country_branch_id,
+        city_branch_id: account.city_branch_id,
+      })
+      .select("id")
+      .single();
+    if (made.error) throw new Error(made.error.message);
+    conv = made.data;
+  }
+  return { conversationId: conv.id, phone: contact.phone_number };
+}
+
+export type Content =
+  | { kind: "text"; text: string }
+  | { kind: FileKind; mediaId: string; filename: string; mime: string; size: number; storageKey: string; caption?: string };
+
+/** Sends one message and records it, also when Meta refuses it, so the chat shows what happened. */
+export async function deliver(
+  supabase: any,
+  input: { account: SendingAccount; conversationId: string; userId: string; to: string; content: Content }
+): Promise<{ ok: true; messageId: string } | { ok: false; error: string; code?: number }> {
+  const { account, content } = input;
+  const to = input.to.replace(/^\+/, "");
+  const base = { messaging_product: "whatsapp", recipient_type: "individual", to };
+  const payload =
+    content.kind === "text"
+      ? { ...base, type: "text", text: { preview_url: false, body: content.text } }
+      : content.kind === "image"
+        ? { ...base, type: "image", image: { id: content.mediaId, caption: content.caption } }
+        : { ...base, type: "document", document: { id: content.mediaId, filename: content.filename, caption: content.caption } };
+
+  let wamid: string | null = null;
+  let failure: { message: string; code?: number } | null = null;
+  try {
+    const body = await meta(`/${account.phone_number_id}/messages`, account, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    wamid = body?.messages?.[0]?.id ?? null;
+  } catch (err) {
+    failure = { message: err instanceof Error ? err.message : "Meta API error", code: err instanceof MetaSendError ? err.code : undefined };
+  }
+
+  const now = new Date().toISOString();
+  const { data: row, error } = await supabase
+    .from("whatsapp_messages")
+    .insert({
+      conversation_id: input.conversationId,
+      whatsapp_account_id: account.id,
+      country_id: account.country_id,
+      country_branch_id: account.country_branch_id,
+      city_branch_id: account.city_branch_id,
+      sender_user_id: input.userId,
+      direction: "outbound",
+      message_type: content.kind,
+      status: failure ? "failed" : "sent",
+      body: content.kind === "text" ? content.text : content.caption ?? null,
+      media_filename: content.kind === "text" ? null : content.filename,
+      media_mime_type: content.kind === "text" ? null : content.mime,
+      media_size_bytes: content.kind === "text" ? null : content.size,
+      raw_payload: content.kind === "text" ? null : { storage_key: content.storageKey, meta_media_id: content.mediaId },
+      external_message_id: wamid,
+      failed_reason: failure?.message ?? null,
+      failed_at: failure ? now : null,
+      sent_at: failure ? null : now,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return failure ? { ok: false, error: failure.message, code: failure.code } : { ok: true, messageId: row.id };
+}

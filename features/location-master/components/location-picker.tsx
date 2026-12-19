@@ -173,7 +173,11 @@ export function LocationPicker({
   const legacyValue = legacyName && !legacyMatch ? `${LEGACY_LOCATION_PREFIX}${legacyName}` : "";
   const effectiveValue = value || legacyMatch?.id || legacyValue;
 
+  // a saved place that this mode's list does not hold (a port on a bill that now goes by road) still shows its name
+  const savedElsewhere = value && valueName?.trim() && !options.some((o) => o.id === value) ? valueName.trim() : "";
+
   const searchOptions = [
+    ...(savedElsewhere ? [{ value: value as string, label: savedElsewhere, description: "" }] : []),
     ...(legacyValue
       ? [{ value: legacyValue, label: legacyName, description: t(lang, "locmaster.route_saved_legacy", "Saved name (not in Location Master)") }]
       : []),

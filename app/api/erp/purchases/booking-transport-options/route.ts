@@ -3,6 +3,7 @@ import { apiOk, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
 import { withReadPg } from "@/lib/db/local-postgres";
+import { SHIP_TYPES } from "@/lib/purchases/booking-steps";
 
 /**
  * Purchase Booking Step 1 — transport names already used on bookings the user can see.
@@ -36,7 +37,21 @@ export async function GET(_request: NextRequest) {
       const list = options[row.field];
       if (list && list.length < 100) list.push(row.value);
     }
-    return apiOk({ options });
+    // ways of shipping the users named themselves ("+ New ship type"), with the modes each one uses
+    const routeRows = await withReadPg(async (sql) => sql`
+      select distinct on (lower(po.form_data -> 'form' ->> 'shipRoute')) btrim(po.form_data -> 'form' ->> 'shipRoute') as name,
+        po.form_data -> 'form' -> 'shipModes' as modes, po.form_data -> 'form' ->> 'hasTransit' as transit
+      from public.purchase_orders po
+      where po.deleted_at is null and ${sqlScopeCondition(sql, scope, "po")} and jsonb_typeof(po.form_data) = 'object'
+        and length(btrim(coalesce(po.form_data -> 'form' ->> 'shipRoute', ''))) between 1 and 60
+        and jsonb_typeof(po.form_data -> 'form' -> 'shipModes') = 'array'
+      order by lower(po.form_data -> 'form' ->> 'shipRoute'), po.created_at desc
+      limit 60
+    `) ?? [];
+    const shipRoutes = (routeRows as unknown as Array<{ name: string; modes: unknown; transit: string | null }>).map((r) => ({
+      name: r.name, modes: SHIP_TYPES.filter((m) => Array.isArray(r.modes) && r.modes.includes(m)), transit: r.transit === "yes",
+    })).filter((r) => r.modes.length);
+    return apiOk({ options, shipRoutes });
   } catch (error) {
     return handleApiError(error);
   }

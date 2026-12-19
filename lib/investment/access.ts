@@ -2,7 +2,7 @@
 /**
  * Investment accounts (issue #753) — the ONE server-side access rule of the application.
  *
- * Every decision is made by the database functions of migration 20261277 (the same ones RLS and the posting trigger use), so a
+ * Every decision is made by the database functions of migration 20261279 (the same ones RLS and the posting trigger use), so a
  * screen, an export and a direct API call always get the same answer. Reading, posting and administration are separate rights:
  *   - the account's own branch, or a branch granted under the account's visibility mode, may read it;
  *   - a posting grant (per branch, per direction) never shows the ledger;

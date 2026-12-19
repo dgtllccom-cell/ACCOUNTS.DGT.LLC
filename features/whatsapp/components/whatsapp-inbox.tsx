@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { MessageSquare, RefreshCw, Settings, Plus } from "lucide-react";
+import { MessageSquare, RefreshCw, Settings, Plus, Users, BookUser } from "lucide-react";
+import { BroadcastDialog } from "./broadcast-dialog";
+import { AccountCardsDialog } from "./account-cards-dialog";
 import Link from "next/link";
 import { ConversationList } from "./conversation-list";
 import { ChatPanel } from "./chat-panel";
@@ -17,14 +19,18 @@ import { t } from "@/lib/i18n/ui";
 
 type Props = {
   session: ErpSession;
+  /** Fill the parent's height (used by the phone app) instead of the dashboard's viewport-based height. */
+  fill?: boolean;
 };
 
-export function WhatsAppInbox({ session }: Props) {
+export function WhatsAppInbox({ session, fill }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [showContact, setShowContact] = useState(true);
   const [accounts, setAccounts] = useState<WhatsAppAccount[]>([]);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false);
 
   useEffect(() => {
     fetchWhatsAppAccounts()
@@ -32,8 +38,8 @@ export function WhatsAppInbox({ session }: Props) {
       .catch((err) => console.error("Error loading accounts:", err));
   }, []);
 
-  async function handleNewChat() {
-    const phone = prompt("Enter customer phone number (with country code, e.g. +971501234567):");
+  async function handleNewChat(given?: string) {
+    const phone = given ?? prompt("Enter customer phone number (with country code, e.g. +971501234567):");
     if (!phone) return;
     try {
       const res = await startNewConversation(phone);
@@ -60,6 +66,7 @@ export function WhatsAppInbox({ session }: Props) {
     isSending,
     error: msgError,
     send,
+    sendAttachment,
     loadMore
   } = useMessages(activeConversationId);
 
@@ -94,7 +101,7 @@ export function WhatsAppInbox({ session }: Props) {
   const activeConversation = conversations.find((c) => c.id === activeConversationId) ?? null;
 
   return (
-    <div className="relative flex h-[calc(100vh-8rem)] min-h-[520px] overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--background))]">
+    <div className={`relative flex ${fill ? "h-full" : "h-[calc(100vh-8rem)] min-h-[520px]"} overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--background))]`}>
       {/* ── Left Panel: Conversation List (phones: the whole width until a conversation is opened) ── */}
       <div className={`${activeConversationId ? "hidden md:flex" : "flex"} w-full md:w-[320px] flex-shrink-0 flex-col border-e border-border/50 bg-card/80 backdrop-blur-sm`}>
         {/* Header */}
@@ -112,11 +119,25 @@ export function WhatsAppInbox({ session }: Props) {
           </div>
           <div className="flex items-center gap-1">
             <button
-              onClick={handleNewChat}
+              onClick={() => handleNewChat()}
               title={tt("wai.new_chat", "New Chat")}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => setAccountsOpen(true)}
+              title={tt("wa.acc_title", "Accounts")}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
+            >
+              <BookUser className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => setBroadcastOpen(true)}
+              title={tt("wa.bc_title", "Send to many")}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
+            >
+              <Users className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => refreshConversations()}
@@ -158,6 +179,7 @@ export function WhatsAppInbox({ session }: Props) {
             isSending={isSending}
             error={msgError}
             onSend={send}
+            onSendFile={sendAttachment}
             onLoadMore={loadMore}
             onToggleContact={() => setShowContact((v) => !v)}
             showContact={showContact}
@@ -184,6 +206,9 @@ export function WhatsAppInbox({ session }: Props) {
           <ContactPanel detail={detail} />
         </div>
       )}
+
+      <AccountCardsDialog open={accountsOpen} onClose={() => setAccountsOpen(false)} onChat={(phone) => handleNewChat(phone)} />
+      <BroadcastDialog open={broadcastOpen} onClose={() => setBroadcastOpen(false)} onSent={() => refreshConversations()} />
     </div>
   );
 }

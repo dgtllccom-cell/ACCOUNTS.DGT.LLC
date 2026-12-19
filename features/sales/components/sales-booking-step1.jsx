@@ -5,8 +5,9 @@ import { VoiceFormFill } from "@/components/voice-form-fill";
 import { SearchSelect } from "@/components/ui/search-select";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n/ui";
 import {
-  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, sbkInput, useAccountScopeIssues, useSbk,
+  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, sbkInput, useAccountScopeIssues, useSbk,
 } from "./sales-booking-shell";
 
 const CURRENCIES = ["AED", "USD", "EUR", "GBP", "PKR", "AFN", "INR", "CNY", "SAR", "IRR"];
@@ -163,12 +164,17 @@ export function SalesBookingStep1({
           <SbkSelect lang={lang} list="pay" id="sbk-payment-type" testId="sbk-payment-type" value={form.paymentType} onChange={(v) => setForm((p) => ({ ...p, paymentType: v }))} />
         </SbkField>
         <SbkField label={s("sbk.ship_option")} required htmlFor="sbk-ship-option">
-          <SbkSelect lang={lang} list="ship" id="sbk-ship-option" testId="sbk-ship-option" value={form.shippingMode} onChange={(v) => setForm((p) => ({ ...p, shippingMode: v, shipmentType: v }))} />
+          <SbkShipType lang={lang} id="sbk-ship-option" form={form} setForm={setForm} />
         </SbkField>
       </div>
-      <SbkField label={s("sbk.status")} htmlFor="sbk-status">
-        <SbkSelect lang={lang} list="status" id="sbk-status" value={form.salesStatus || "Draft"} onChange={(v) => setForm((p) => ({ ...p, salesStatus: v || "Draft" }))} />
-      </SbkField>
+      <div className="grid grid-cols-2 gap-2">
+        <SbkField label={s("sbk.status")} htmlFor="sbk-status">
+          <SbkSelect lang={lang} list="status" id="sbk-status" value={form.salesStatus || "Draft"} onChange={(v) => setForm((p) => ({ ...p, salesStatus: v || "Draft" }))} />
+        </SbkField>
+        <SbkField label={t(lang, "pbk.payment_method", "Payment Method")} htmlFor="sbk-payment-method">
+          <SbkSelect lang={lang} list="paymethod" id="sbk-payment-method" testId="sbk-payment-method" value={form.paymentMethod} onChange={(v) => setForm((p) => ({ ...p, paymentMethod: v }))} />
+        </SbkField>
+      </div>
       <SbkField label={s("sbk.booking_remarks")} htmlFor="sbk-remarks">
         <textarea id="sbk-remarks" rows={3} value={form.remarks || ""} placeholder={s("sbk.booking_remarks_ph")}
           onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))}

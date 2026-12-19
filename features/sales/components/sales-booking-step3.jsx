@@ -1,9 +1,10 @@
 "use client";
 import React, { useRef, useState } from "react";
 import { CreditCard, Plus, Ship, Trash2, Truck } from "lucide-react";
+import { legMode } from "@/lib/purchases/booking-steps";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import {
-  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkStepNav, sbkInput, sbkTotals, useSbk, useSbkTopActionsSlot,
+  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, SbkStepNav, sbkInput, sbkTotals, useSbk, useSbkTopActionsSlot,
 } from "./sales-booking-shell";
 
 const SHIPPING_LINES = ["MSC", "Maersk", "CMA CGM", "Hapag-Lloyd", "COSCO", "ONE", "Evergreen", "PIL", "Emirates Shipping Line"];
@@ -98,18 +99,18 @@ export function SalesBookingStep3({
           <input id="sbk-receiving-date" data-testid="sbk-receiving-date" type="date" value={form.receivedDate || ""} onChange={(e) => set({ receivedDate: e.target.value })} className={sbkInput} />
         </SbkField>
         <SbkField label={s("sbk.ship_type")} required htmlFor="sbk-ship-type" className="col-span-2">
-          <SbkSelect lang={lang} list="ship" id="sbk-ship-type" testId="sbk-ship-type" value={form.shippingMode} onChange={(v) => set({ shippingMode: v, shipmentType: v })} />
+          <SbkShipType lang={lang} id="sbk-ship-type" form={form} setForm={setForm} />
         </SbkField>
       </div>
 
       {!isLocalSale && (
         <>
           <BookingRouteFields side="loading" testId="sales-booking-loading-route" className="grid grid-cols-2 gap-2"
-            shippingMode={mode || "By Sea"} countryLabel={`${s("sbk.loading_country")} *`} autoPickLocation
+            shippingMode={legMode(form, "loading")} onModeChange={(v) => set({ loadingMode: v })} countryLabel={`${s("sbk.loading_country")} *`} autoPickLocation
             value={{ countryId: form.loadingCountryId || "", countryName: form.loadingCountry || "", locationId: form.loadingLocationId || "",
               locationName: form.loadingPort || form.airportName || form.loadingBorder || "" }}
             onChange={(leg) => setForm((p) => {
-              const m = p.shippingMode || "By Sea";
+              const m = legMode(p, "loading");
               return {
                 ...p, loadingCountryId: leg.countryId, loadingCountry: leg.countryName,
                 loadingLocationId: leg.locationId, loadingPort: leg.locationName, loadingLocation: leg.locationName,
@@ -149,11 +150,11 @@ export function SalesBookingStep3({
             ))}
           </div>
           <BookingRouteFields side="receiving" testId="sales-booking-receiving-route" className="grid grid-cols-2 gap-2"
-            shippingMode={mode || "By Sea"} countryLabel={`${s("sbk.receiving_country")} *`} autoPickLocation
+            shippingMode={legMode(form, "receiving")} onModeChange={(v) => set({ receivingMode: v })} countryLabel={`${s("sbk.receiving_country")} *`} autoPickLocation
             value={{ countryId: form.receivedCountryId || "", countryName: form.receivedCountry || form.destinationCountry || "",
               locationId: form.receivedLocationId || "", locationName: form.receivedPort || form.receivingPort || form.destinationPort || "" }}
             onChange={(leg) => setForm((p) => {
-              const m = p.shippingMode || "By Sea";
+              const m = legMode(p, "receiving");
               const countryChanged = (p.receivedCountryId || "") !== (leg.countryId || "");
               return {
                 ...p, receivedCountryId: leg.countryId, receivedCountry: leg.countryName, receivingCountry: leg.countryName,

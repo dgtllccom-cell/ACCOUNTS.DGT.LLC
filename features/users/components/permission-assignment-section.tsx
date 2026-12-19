@@ -17,6 +17,16 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { cn } from "@/lib/utils";
 import { parseJsonArray } from "@/lib/utils/parse-json-array";
 
+const PERM_LABEL_MAP = new Map(permissionCatalog.map((p) => [p.key, p.label]));
+
+export function formatPermissionLabel(key: string, lang: string): string {
+  return translateHeader(lang, PERM_LABEL_MAP.get(key) ?? key);
+}
+
+export function formatPermissionGrants(keys: string[], lang: string): string {
+  return keys.map((k) => formatPermissionLabel(k, lang)).join(", ");
+}
+
 type PermissionAssignmentSectionProps = {
   title?: string;
   level: PermissionLevel;
@@ -221,8 +231,8 @@ export function PermissionAssignmentSection({
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {summary.permissions.slice(0, 4).map((perm) => (
-                  <span key={perm} className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300 whitespace-nowrap">
-                    {perm}
+                  <span key={perm} title={perm} className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300 whitespace-nowrap">
+                    {formatPermissionLabel(perm, lang)}
                   </span>
                 ))}
                 {summary.permissions.length > 4 && (
@@ -404,16 +414,17 @@ export function PermissionAssignmentSection({
               <button
                 key={key}
                 type="button"
+                title={key}
                 onClick={() => togglePermission(key)}
                 className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 hover:bg-rose-100 hover:border-rose-200 hover:text-rose-700 transition-colors dark:border-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 whitespace-nowrap"
               >
-                {key}
+                {formatPermissionLabel(key, lang)}
                 <span className="opacity-60">×</span>
               </button>
             ))}
             {selected.length > 20 && (
               <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 whitespace-nowrap">
-                +{selected.length - 20} more
+                +{selected.length - 20} {translateHeader(lang, "MORE")}
               </span>
             )}
           </div>

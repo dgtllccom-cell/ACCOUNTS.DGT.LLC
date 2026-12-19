@@ -8,6 +8,7 @@ import { defaultOptions, renderLabelDocuments } from "@/lib/print-templates/rend
 import type { PaginateReport } from "@/lib/print-templates/paginate";
 import type { PrintDocument, PrintOptions } from "@/lib/print-templates/types";
 import { useCompany, useStudioWords } from "../use-studio";
+import { translateHeader } from "@/lib/i18n/table-headers";
 import { CompanyForm } from "./company-form";
 import { PrintPreview, type PrintPreviewHandle } from "./print-preview";
 import s from "../office-studio.module.css";
@@ -78,7 +79,7 @@ export function LabelTool({ useBranch = true, canPrint = true }: { useBranch?: b
             <label className={s.f}>{w("per_sheet")}<select value={options.perSheet} onChange={(e) => set({ perSheet: Number(e.target.value) })}>{[1, 2, 4, 6, 8, 12, 24].map((n) => <option key={n}>{n}</option>)}</select></label>
           </div>
           {canSerial && <label className={s.ck}><input type="checkbox" checked={serial} onChange={(e) => setSerial(e.target.checked)} />{w("serial")}</label>}
-          <label className={s.f}>{w("paper")}<select value={options.paper} onChange={(e) => { const label = PAPERS.find((p) => p.id === e.target.value)?.group === "label"; set({ paper: e.target.value, ...(label ? { perSheet: 1, showCutMarks: false, orientation: "landscape", marginMm: 2 } : {}) }); }}>{PAPERS.filter((p) => !p.roll && p.group !== "envelope" && p.group !== "card").map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label className={s.f}>{w("paper")}<select value={options.paper} onChange={(e) => { const label = PAPERS.find((p) => p.id === e.target.value)?.group === "label"; set({ paper: e.target.value, ...(label ? { perSheet: 1, showCutMarks: false, orientation: "landscape", marginMm: 2 } : {}) }); }}>{PAPERS.filter((p) => !p.roll && p.group !== "envelope" && p.group !== "card").map((p) => <option key={p.id} value={p.id}>{translateHeader(lang, p.name)}</option>)}</select></label>
           <div className={s.dirs} role="group" aria-label={w("direction")}>
             <button type="button" className={s.b} aria-pressed={options.orientation === "portrait"} onClick={() => set({ orientation: "portrait" })}><span className={s.up} />{w("portrait")}</button>
             <button type="button" className={s.b} aria-pressed={options.orientation === "landscape"} onClick={() => set({ orientation: "landscape" })}><span className={s.wide} />{w("landscape")}</button>

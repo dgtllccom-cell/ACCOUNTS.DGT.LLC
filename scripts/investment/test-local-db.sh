@@ -10,9 +10,9 @@ psql -q "$PGURL/postgres" -c "drop role if exists anon" -c "drop role if exists 
 DB="$PGURL/investment_test"; run() { PGOPTIONS='-c client_min_messages=warning' psql -q -v ON_ERROR_STOP=1 "$DB" -f "$1"; }
 run tests/db/investment-access.stub-schema.sql
 run tests/db/investment-api.stub-extra.sql
-run supabase/migrations/20261277_investment_accounts_access.sql
-run supabase/migrations/20261277_investment_accounts_access.sql
+run supabase/migrations/20261279_investment_accounts_access.sql
+run supabase/migrations/20261279_investment_accounts_access.sql
 out="$(run tests/db/investment-access.scenario.sql 2>&1 || true)"; echo "$out"
 echo "$out" | grep -q " 0 of [0-9]* checks failed" || { echo "SCENARIO FAILED"; exit 1; }
 INVESTMENT_TEST_DB="$DB" npx vitest run tests/investment
-run scripts/investment/rollback-20261277.sql && echo "rollback OK"
+run scripts/investment/rollback-20261279.sql && echo "rollback OK"

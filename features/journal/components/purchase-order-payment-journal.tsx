@@ -1,18 +1,22 @@
 "use client";
 
+import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
+import { PaymentEntryDialog, type PaymentEntryValues } from "@/features/journal/components/bill-payment/payment-entry-dialog";
+import { billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
+import { findPartyLedger, savedPartyLedger } from "@/lib/payments/bill-party-ledger";
+import type { PaymentCategory } from "@/lib/payments/entry-details";
 import { markFirst } from "@/features/journal/components/marked-bill";
 import { BookingLedgerTransferDialog } from "@/features/purchases/components/booking-ledger-transfer-dialog";
-import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
+import { CurrencyName } from "@/components/i18n/currency-name";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
-import { billDividesByRate, billToLocalFactor } from "@/lib/purchases/bill-fx";
+import { billDividesByRate, billToLocalFactor, paymentShownAmounts } from "@/lib/purchases/bill-fx";
 import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
 import { TableCellLabeler } from "@/components/layout/table-cell-labeler";
 import { purchaseSourceFilter, withPaymentSource, type PaymentSource } from "@/lib/journal/payment-options";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
-import { EntryPortal } from "./payment-entry-portal";
 import { SourceFilteredTable } from "./source-filtered-table";
-import { purchaseInvoiceSummary, isActualInvoicePayment } from "@/lib/journal/purchase-invoice-summary";
-import { afterPurchasePayment, purchasePaymentRegisterUrl } from "@/lib/journal/after-purchase-payment";
+import { isActualInvoicePayment } from "@/lib/journal/purchase-invoice-summary";
+import { purchasePaymentRegisterUrl } from "@/lib/journal/after-purchase-payment";
 import { payableRemainingLoadings, remainingLoadingEntry, type RemainingDueBill } from "@/lib/journal/remaining-loading-entry";
  
 import { pl } from "@/lib/reports/print-label";
@@ -21,27 +25,15 @@ import { printStore } from "@/lib/store/print-store";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { printPaymentJournal } from "@/lib/reports/payment-journal-print";
 import { printPaymentVoucherCopies, type PaymentVoucherCopies } from "@/lib/reports/payment-voucher-copies";
-import { createPortal } from "react-dom";
-import { PurchasePaymentEntryDocument, type EntryPaymentRow } from "@/features/journal/components/purchase-payment-entry-document";
 import {
-  amountInPurchaseCurrency,
-  buildPaymentEntryModel,
-  checkPaymentLimit,
-  isEndorsementOrder,
-  officeCurrencyForCountryName,
-  orderPaymentPercent,
-  paymentSummaryFigures,
-  type PaymentEntryMode
-} from "@/lib/journal/purchase-payment-entry-model";
-import { BillRouteTable, BillSummaryCard } from "@/features/journal/components/bill-summary-card";
-import React, { useEffect, useMemo, useState, type ReactNode } from "react";
+  officeCurrencyForCountryName} from "@/lib/journal/purchase-payment-entry-model";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Banknote,
   BarChart3,
   Building,
   Building2,
-  Calculator,
   Calendar,
   CalendarDays,
   CheckCircle,
@@ -69,7 +61,6 @@ import {
   Paperclip,
   Plus,
   Printer,
-  Receipt,
   SlidersHorizontal,
   RefreshCw,
   Save,
@@ -78,7 +69,6 @@ import {
   Shield,
   Ship,
   ShoppingCart,
-  Truck,
   User,
   Users,
   Wallet,
@@ -89,21 +79,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
-import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { OpenFullBillModal } from "@/components/invoices/open-full-bill-modal";
 import { GoodsPopoverCell } from "@/components/ui/goods-popover-cell";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { openPurchaseA4ReportWindow, type PurchaseReportData } from "@/lib/reports/open-purchase-a4-report-window";
-import { PaymentEditModal } from "./payment-edit-modal";
-import { VoiceDictateButton } from "@/components/voice-dictate-button";
-import { RoznamchaEntryDialog } from "@/features/roznamcha/components/roznamcha-entry-dialog";
-import { TransferDetailsSection } from "@/features/roznamcha/components/transfer-details-section";
 import { FinalPaymentReconciliation } from "./final-payment-reconciliation";
 import { finalPaymentReconciliation } from "@/lib/journal/final-payment-reconciliation";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
@@ -113,7 +97,6 @@ import { t as tGlobal } from "@/lib/i18n/ui";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
-import { translateCountry } from "@/lib/i18n/table-values";
 import { PaymentModuleHeader, useModulePayments, type ModuleRow } from "./payment-module-approved-header";
 import { PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchase-approved-header";
 import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
@@ -129,7 +112,6 @@ import { exactPurchaseAllocation, supportsExactPurchaseAllocation } from "@/lib/
 import { isPurchaseBalanceCleared } from "@/lib/purchases/payment-precision";
 import { paymentInPurchaseCurrency } from "@/lib/purchases/loaded-payable";
 import { localPurchaseSettlement } from "@/lib/purchases/local-purchase-balance";
-import { Badge } from "@/components/ui/badge";
 function isUuid(value: any): boolean {
   if (!value || typeof value !== "string") return false;
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
@@ -1026,6 +1008,10 @@ function ledgerId(row: any): string | undefined {
   return row?.id ?? row?.ledgerId;
 }
 
+function ledgerAccountIds(row: any): unknown[] {
+  return [row?.account_id, row?.accountId, row?.enterprise_account_id, row?.enterpriseAccountId];
+}
+
 function ledgerCode(row: any): string {
   return String(row?.code ?? row?.ledgerCode ?? row?.accountCode ?? "");
 }
@@ -1038,38 +1024,6 @@ function ledgerCurrency(row: any): string {
   return String(row?.currency ?? row?.ledgerCurrency ?? "");
 }
 
-function toLedgerOption(row: any): SearchSelectOption {
-  const account = ledgerName(row);
-  const accountNo = ledgerCode(row);
-  const branch = row?.cityBranchName ?? row?.city_branch_name ?? row?.countryBranchName ?? row?.country_branch_name ?? "";
-  const rawBalance = row?.currentBalance ?? row?.current_balance ?? row?.balance ?? 0;
-  const balanceNum = Number(rawBalance) || 0;
-  const curr = ledgerCurrency(row) || "AED";
-  const formattedBalance = `${balanceNum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${curr}`;
-  
-  // Name first, then Account Number, then Branch, then Balance
-  const label = `${account} — ${accountNo}${branch ? ` — [${branch}]` : ""} — ${formattedBalance}`;
-  const keywords = [account, accountNo, branch, String(balanceNum), curr].filter(Boolean).join(" ");
-
-  return {
-    value: ledgerId(row) || "",
-    label,
-    keywords,
-    primaryText: account, // Name first
-    code: accountNo,      // Account Number
-    branch: branch || undefined,
-    secondaryText: `Balance: ${formattedBalance}`,
-    companyName: row?.companyName ?? row?.company_name ?? undefined,
-    category: row?.category ?? row?.operational_domain ?? "General Ledger",
-    city: row?.city_name ?? row?.cityName ?? undefined,
-    country: row?.country_name ?? row?.countryName ?? undefined,
-    phone: row?.mobile ?? row?.phone ?? undefined,
-    email: row?.email ?? undefined,
-    address: row?.address ?? undefined,
-    status: row?.status === "inactive" ? "Inactive" : "Active",
-    isAccountCard: true,
-  };
-}
 
 function getInitialPurchaseOrderNo(): string {
   if (typeof window === "undefined" || !window.location) return "";
@@ -1080,20 +1034,6 @@ function getInitialPurchaseOrderNo(): string {
   }
 }
 
-function FieldBlock({ label, required, children, className, action }: { label: string; required?: boolean; children: ReactNode; className?: string; action?: ReactNode }) {
-  return (
-    <label className={cn("block min-w-0", className)}>
-      <span className="mb-1 flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-        <span>
-          {label}
-          {required ? <span className="text-red-500"> *</span> : null}
-        </span>
-        {action}
-      </span>
-      {children}
-    </label>
-  );
-}
 
 function NestedRowActions({ payment, row, ledgers, localCurrency, onPrintPaymentVoucher }: any) {
   const currentLanguage = useActiveLanguage() as LanguageCode;
@@ -1123,11 +1063,8 @@ function NestedPaymentHistory({
   baseCurrency, 
   activeMode,
   selectOrder,
-  expandedIds,
   setExpandedIds,
-  logClientError,
   onOpenFullBill,
-  loadingRemainingLoadingRecords = false,
   onPrintPaymentVoucher,
 }: { 
   row: any, 
@@ -1707,7 +1644,6 @@ function DashboardSummaryHeaderBody({
   summary, 
   mode, 
   isGroupSummary,
-  isSuperAdmin,
   rows,
   expandedCountries,
   setExpandedCountries,
@@ -2811,10 +2747,6 @@ function getPurchaseOrderTableHeader(h: string, currentLanguage: LanguageCode): 
   return PURCHASE_ORDER_TABLE_HEADERS[h]?.[currentLanguage] || h;
 }
 
-/** In-page container for the Endorsement / Advance / Remaining payment document (used instead of the modal for those three modes). */
-function InlinePurchaseEntry({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
-}
 
 function isLocalRow(row: any): boolean {
   return Boolean(row?.is_local_purchase || row?.order_type === "local_purchase" || row?.source_type === "local_purchase" || row?.local_purchase_id);
@@ -2823,11 +2755,6 @@ function isLocalRow(row: any): boolean {
 function billEditHref(row: any): string {
   if (isLocalRow(row)) return `/dashboard/purchase/local-purchase?edit=${encodeURIComponent(String(row.local_purchase_id || row.id))}`;
   return `/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(String(row.id))}&purchaseOrderNo=${encodeURIComponent(String(row.purchase_order_no || ""))}`;
-}
-
-function PaymentPanelShell({ docMode, children, ...modalProps }: { docMode: boolean; children?: React.ReactNode; title: string; onClose: () => void; maxWidth?: string; className?: string }) {
-  if (docMode) return <div id="ledger-cash-entry-section" tabIndex={-1} data-testid="payment-entry-shell" className="w-full bg-slate-50 dark:bg-slate-950">{children}</div>;
-  return <SimpleModal {...modalProps}>{children}</SimpleModal>;
 }
 
 export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout = false, paymentPage = false, source }: { mode?: PaymentMode; approvedLayout?: boolean; paymentPage?: boolean; /** Daily Payment Entry option (Purchase Booking / Local Purchase). Set → source filter fixed; unset → combined view. */ source?: PaymentSource }) {
@@ -2967,12 +2894,17 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [expandedCountries, setExpandedCountries] = useState<Record<string, boolean>>({});
   const [selectedCountryForSummary, setSelectedCountryForSummary] = useState<string | null>(null);
   
-  // Edit Payment State
-  const [editingPayment, setEditingPayment] = useState<{payment: any, row: any} | null>(null);
-
+  // "Edit" on a payment line of the register: open that bill with the Edit window of that payment.
   useEffect(() => {
     const handleOpenEdit = (e: any) => {
-      setEditingPayment(e.detail);
+      const { payment, row } = e.detail || {};
+      const billId = row?.id || payment?.purchase_order_id || payment?.local_purchase_id;
+      if (!billId || !payment?.id) return;
+      entryClosedRef.current = false;
+      if (payment.loading_record_id) setSelectedLoadingRecord({ id: payment.loading_record_id });
+      setSelectedId(String(billId));
+      setPaymentError("");
+      setEntryWindow(String(payment.id));
     };
     window.addEventListener("open-edit-payment", handleOpenEdit);
     return () => window.removeEventListener("open-edit-payment", handleOpenEdit);
@@ -3040,10 +2972,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   };
 
   // Ledger Entry Panel state
-  const [paymentDebitLedgerId, setPaymentDebitLedgerId] = useState("");
+  const [, setPaymentDebitLedgerId] = useState("");
   const [paymentSourceLedgerId, setPaymentSourceLedgerId] = useState("");
-  const [roznamchaType, setRoznamchaType] = useState("Cash Book No.");
-  const [roznamchaNumber, setRoznamchaNumber] = useState("");
+  const [, setRoznamchaType] = useState("Cash Book No.");
+  const [, setRoznamchaNumber] = useState("");
   const [paymentType, setPaymentType] = useState<"" | "bank" | "business" | "invoice" | "cash" | "transfer">("");
   const [currency, setCurrency] = useState("USD");
   const [calcAmount, setCalcAmount] = useState("");
@@ -3051,28 +2983,15 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [calcOp, setCalcOp] = useState<"mul" | "div">("mul");
   const [manualPurchaseFx, setManualPurchaseFx] = useState<{ orderId: string; rate: string; operator: "mul" | "div" } | null>(null);
   const [finalPayment, setFinalPayment] = useState("");
-  const [remarks, setRemarks] = useState("");
+  const [, setRemarks] = useState("");
   const [typeDetails, setTypeDetails] = useState<Record<string, string>>({});
-  const chooseEntryMethod = (method: typeof paymentType, syncBook = true) => {
-    if (method !== paymentType) {
-      // Do not send a previous bank's reference or keep its funding ledger when switching to Cash.
-      setTypeDetails((previous): Record<string, string> => previous.condition ? { condition: previous.condition } : {});
-      setPaymentSourceLedgerId("");
-    }
-    setPaymentType(method);
-    if (syncBook && method === "cash") setRoznamchaType("Cash Book No.");
-    if (syncBook && method === "bank") setRoznamchaType("Bank Book No.");
-  };
-  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [] = useState<File | null>(null);
   const [pageSize, setPageSize] = useState(10);
   const [pageIndex, setPageIndex] = useState(0);
-  const [isDoubleEntryExpanded, setIsDoubleEntryExpanded] = useState<boolean>(true);
-  const [entryInDialog, setEntryInDialog] = useState(false);
-  const showEntryDialog = () => {
-    setIsDoubleEntryExpanded(true);
-    setEntryInDialog(true);
-  };
-  const EntryFormShell = entryInDialog ? RoznamchaEntryDialog : InlinePurchaseEntry;
+  const [, setIsDoubleEntryExpanded] = useState<boolean>(true);
+  /** "new", the id of the payment being edited, or null */
+  const [entryWindow, setEntryWindow] = useState<string | null>(null);
+  const [, setEntryInDialog] = useState(false);
 
   // Container state moved below 'selected' declaration to prevent ReferenceError
 
@@ -3080,7 +2999,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [savedBanks, setSavedBanks] = useState<SavedBankItem[]>([]);
   const [savedMethods, setSavedMethods] = useState<string[]>([]);
   const [addOptionOpen, setAddOptionOpen] = useState(false);
-  const [addOptionType, setAddOptionType] = useState<"bank" | "method">("bank");
+  const [addOptionType] = useState<"bank" | "method">("bank");
   const [activeTab, setActiveTab] = useState<"remaining" | "advance" | "history">("advance");
   const [isPoDetailsExpanded, setIsPoDetailsExpanded] = useState<boolean>(false);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
@@ -3116,15 +3035,14 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [addOptionValue, setAddOptionValue] = useState("");
   const [addOptionAddress, setAddOptionAddress] = useState("");
 
-  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [] = useState(() => new Date().toISOString().slice(0, 10));
   const [processingPayment, setProcessingPayment] = useState(false);
   const [paymentsTick, setPaymentsTick] = useState(0);
   // the order's supplier company (name / code / country / contacts) for the payment document's Supplier Details card — the list API does not carry it
-  const [supplierRecord, setSupplierRecord] = useState<{ orderId: string; company: any } | null>(null);
+  const [, setSupplierRecord] = useState<{ orderId: string; company: any } | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState("");
-  const [postedVoucher, setPostedVoucher] = useState<{ orderId: string; paymentId: string } | null>(null);
   const [receiptError, setReceiptError] = useState("");
-  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [, setReceiptLoading] = useState(false);
   const voucherRequest = React.useRef(0);
   async function openPostedPurchaseVoucher(orderId: string, paymentId: string) {
     const request = ++voucherRequest.current;
@@ -3374,6 +3292,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     entryClosedRef.current = true;
     pendingLoadingPick.current = null;
     setEntryInDialog(false);
+    setEntryWindow(null);
+    setPaymentSuccess("");
     setUrlParamPurchaseOrderNo("");
     setFromLoadingParam(false);
     setSelectedLoadingRecord(null);
@@ -3455,6 +3375,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             sales_account_name: lp.supplier_name || lp.sales_account_no || "Supplier Payable",
             sales_account_no: lp.sales_account_no || lp.broker_account_no || "",
             supplier_account_no: lp.sales_account_no || lp.broker_account_no || "",
+            supplier_ledger_id: lp.resolved_cr_ledger_id || null,
             status: lp.posting_status || lp.status || "active",
             payment_status: isCleared ? "Paid" : (rawAdvance > 0 || lpPaidAmount > 0 ? "Partial" : "Pending"),
             form_data: {
@@ -3995,7 +3916,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   // Container Selection local state (moved here to allow access to 'selected' initialization)
   const [selectedLoadingRecord, setSelectedLoadingRecord] = useState<any>(null);
   const [loadingRecords, setLoadingRecords] = useState<any[]>([]);
-  const [loadingLoadingRecords, setLoadingLoadingRecords] = useState(false);
+  const [, setLoadingLoadingRecords] = useState(false);
   const isLocalSelected = Boolean(selected && (selected as any).order_type === "local_purchase");
   // Never permit a payment from stale list data. The selected bill is always
   // fetched again through the authoritative per-order financial endpoint.
@@ -4003,7 +3924,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     ? selectedDueDetail
     : undefined;
   const payableLoadingChoices = payableRemainingLoadings(selectedDueBill);
-  const selectedLoadingDue = remainingLoadingEntry(selectedDueBill, selectedLoadingRecord?.id);
+  const selectedLoadingDue = remainingLoadingEntry(selectedDueBill, selectedLoadingRecord?.id, true);
 
   // Compute PO metrics at the component level to avoid ReferenceErrors in summary sidebar
   const orderDetails = useMemo(() => {
@@ -4136,7 +4057,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     // payment rows hold the PAYMENT currency (e.g. AED); the balance above is in the order's purchase currency
     const orderCcyForPayments = String(selected.currency_code || "").toUpperCase();
     const totalRemainingPaid = remainingPaymentsForThisLoading.reduce(
-      (sum: number, p: any) => sum + (orderCcyForPayments ? paymentInPurchaseCurrency(p, orderCcyForPayments, exRate) : Number(p.amount || 0)),
+      (sum: number, p: any) => sum + (orderCcyForPayments ? paymentInPurchaseCurrency(p, orderCcyForPayments, billToLocalFactor(exRate, selected.form_data?.goodsEntries, form)) : Number(p.amount || 0)),
       0
     );
 
@@ -4177,7 +4098,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     exRate,
     isAdvComplete,
     isFullyPaid,
-    loadingAdvancePaid,
     loadingRemainingAdvance,
     finalPurchaseAmount,
     totalRemainingAmount,
@@ -4465,11 +4385,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     return ledgers.find((l) => ledgerId(l) === paymentSourceLedgerId) || (!paymentType ? cashLedger : null) || null;
   }, [ledgers, paymentSourceLedgerId, cashLedger, paymentType]);
 
-  const sourceBalanceText = useMemo(() => {
-    if (!selectedSourceLedger) return "-";
-    const bal = Number(selectedSourceLedger.current_balance ?? 0);
-    return `${bal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${ledgerCurrency(selectedSourceLedger) || "PKR"}`;
-  }, [selectedSourceLedger]);
 
   const baseCurrency = useMemo(() => {
     if (selected) {
@@ -4507,17 +4422,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     return "PKR";
   }, [selected, selectedSourceLedger, selectedForm, session]);
 
-  const poCurrency = useMemo(() => {
-    const form = selected?.form_data?.form || {};
-    return String(
-      form.currencyType ||
-      form.currency ||
-      selected?.currency_code ||
-      selected?.form_data?.goodsEntries?.[0]?.purchaseCurrency ||
-      currency ||
-      "USD"
-    ).toUpperCase();
-  }, [selected, currency]);
 
   // Sync PO currency, exchange rate, and Super Admin filters when order changes
   useEffect(() => {
@@ -4671,12 +4575,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     setSavedMethods(readLocalList(SAVED_METHODS_KEY));
   }, []);
 
-  function openAddOption(type: "bank" | "method") {
-    setAddOptionType(type);
-    setAddOptionValue("");
-    setAddOptionAddress("");
-    setAddOptionOpen(true);
-  }
 
   function commitAddOption() {
     const val = addOptionValue.trim();
@@ -4714,30 +4612,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   }
 
   // Load custom select options for CR Account (Payment Source: Cash / Bank)
-  const ledgerOptions = useMemo(() => {
-    const isCashOrBank = (l: any) => {
-      const code = ledgerCode(l).toLowerCase();
-      const name = ledgerName(l).toLowerCase();
-      const nature = String(l.nature || l.account_type || l.category || "").toLowerCase();
-      return (
-        code.includes("cash") || code.includes("bank") ||
-        name.includes("cash") || name.includes("bank") ||
-        nature.includes("cash") || nature.includes("bank") ||
-        nature.includes("asset")
-      );
-    };
-
-    // Sort: Cash and Bank accounts first, then alphabetically by name
-    const sorted = [...ledgers].sort((a, b) => {
-      const aCB = isCashOrBank(a);
-      const bCB = isCashOrBank(b);
-      if (aCB && !bCB) return -1;
-      if (!aCB && bCB) return 1;
-      return ledgerName(a).localeCompare(ledgerName(b));
-    });
-
-    return sorted.map(toLedgerOption);
-  }, [ledgers]);
 
   const showManualPurchaseFx = supportsExactPurchaseAllocation({
     bookingSettlement: Boolean(selected && !isLocalPurchaseRecord(selected) && (selected as any).order_type === "purchase_booking"
@@ -4756,17 +4630,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     amount: calcAmount, manualRate: effectiveInputRate, operator: effectiveInputOperator,
     billCurrency: selected?.currency_code, tenderCurrency: currency,
   }) : null;
-  const changePaymentRate = (rate: string) => {
-    if (showManualPurchaseFx && selected) setManualPurchaseFx({ orderId: selected.id, rate, operator: effectiveInputOperator });
-    else setExchangeRate(rate);
-  };
-  const changePaymentOperator = (operator: "mul" | "div") => {
-    if (showManualPurchaseFx && selected) setManualPurchaseFx({ orderId: selected.id, rate: effectiveInputRate, operator });
-    else setCalcOp(operator);
-  };
 
   // Calculate dynamic currency values
-  const isLocalCurrency = currency === baseCurrency;
   const isPOCurrencyLocal = useMemo(() => {
     const poCurr = (selected?.currency_code || "USD").toUpperCase();
     return poCurr === baseCurrency.toUpperCase();
@@ -4777,7 +4642,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   }, [currency, selected?.currency_code, baseCurrency]);
 
   // Local-currency payment (payment currency = PO currency = local currency): no exchange rate or conversion helper; the amount is typed directly.
-  const isLocalPayment = !showCalcPanel;
 
   const calcFinal = useMemo(() => {
     if (showManualPurchaseFx) return exactAllocation?.amountLocal ?? 0;
@@ -4799,16 +4663,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     return Number(finalPayment || 0);
   }, [showCalcPanel, calcFinal, finalPayment]);
 
-  const payloadAmount = useMemo(() => {
-    if (showManualPurchaseFx) return exactAllocation?.amount ?? 0;
-    return showCalcPanel
-      ? (isLocalCurrency ? Number(calcFinal || 0) : Number(calcAmount || 0))
-      : Number(finalPayment || 0);
-  }, [showCalcPanel, isLocalCurrency, calcFinal, calcAmount, finalPayment, showManualPurchaseFx, exactAllocation?.amount]);
 
   // Endorsement / Advance / Remaining open as ONE in-page document instead of the 4-tab modal. `overLimit` is reported by that document
   // (the typed amount is more than the remaining balance); the payment API enforces the same rule, this only stops the click earlier.
-  const docMode = Boolean(selected) && (activeMode === "endorsement" || activeMode === "advance" || activeMode === "remaining");
+  const docMode = Boolean(selected) && activeMode !== "final";
   // The document replaces the register in place. Focus its real mount target
   // after a bill/batch changes; a timer targeting a missing id left short batch
   // selectors above the retained scroll position and made Journal look inert.
@@ -4818,41 +4676,14 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     panel?.focus({ preventScroll: true });
     panel?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [docMode, selectedId, selectedLoadingDue?.id]);
-  const [overLimit, setOverLimit] = useState(false);
+  const [, setOverLimit] = useState(false);
   useEffect(() => {
     if (!docMode) setOverLimit(false);
   }, [docMode, selectedId]);
 
-  const canSave = useMemo(() => {
-    return Boolean(activeMode !== "final" && paymentType && paymentSourceLedgerId && amount > 0 && !overLimit);
-  }, [activeMode, paymentType, paymentSourceLedgerId, amount, overLimit]);
 
   // Dynamic double entry preview values
-  const selectedDebitLedger = useMemo(() => {
-    return ledgers.find((l) => ledgerId(l) === paymentDebitLedgerId) || null;
-  }, [ledgers, paymentDebitLedgerId]);
 
-  const doubleEntry = useMemo(() => {
-    const isBooking = (activeMode as string) === "booking";
-
-    const debitCode = selectedDebitLedger 
-      ? ledgerCode(selectedDebitLedger)
-      : (isBooking ? (selectedForm.purchaseAccountNo || "-") : (selectedForm.salesAccountNo || "TRADE-001"));
-      
-    const debitName = selectedDebitLedger 
-      ? ledgerName(selectedDebitLedger)
-      : (isBooking ? (selectedForm.purchaseAccountName || "Purchase Account") : (selectedForm.salesAccountName || "Supplier / Party Payable"));
-      
-    const debitBranch = selectedDebitLedger 
-      ? (selectedDebitLedger.branchName || (selectedDebitLedger as any).branch_name || "-")
-      : (isBooking ? (selectedForm.purchaseAccountBranch || "-") : (selectedForm.salesAccountBranch || "-"));
-
-    const creditCode = selectedSourceLedger ? ledgerCode(selectedSourceLedger) : "CASH-001";
-    const creditName = selectedSourceLedger ? ledgerName(selectedSourceLedger) : "Cash Book Dubai Branch";
-    const creditBranch = selectedSourceLedger ? (selectedSourceLedger.branchName || (selectedSourceLedger as any).branch_name || "-") : "-";
-
-    return { debitCode, debitName, debitBranch, creditCode, creditName, creditBranch };
-  }, [selectedDebitLedger, selectedSourceLedger, selectedForm, activeMode]);
 
   // Suggested values to make input easier
   const suggestedAdvance = useMemo(() => {
@@ -4868,223 +4699,85 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   }, [selected]);
 
   // Final Action POST handler
-  async function handleProcessPayment() {
-    if (!canSave || !selected) return;
-    // The user's journal click must never allow the entire booking balance
-    // through the payment form when the purchase has only partial loadings.
-    if (activeMode === "remaining" && !isLocalSelected && !selectedLoadingDue) {
-      setPaymentError("Please select a saved, payable loading entry before recording Remaining Payment.");
-      return;
-    }
+
+  const ledgerAccount = (ledger: any): BillAccount & { id: string } => ({
+    id: ledgerId(ledger) || "", no: ledgerCode(ledger), name: ledgerName(ledger), company: ledger?.companyName ?? ledger?.company_name ?? "",
+    type: String(ledger?.accountKind || ledger?.account_type || ledger?.accountType || ledger?.nature || ledger?.type || ""),
+    branch: ledger?.cityBranchName ?? ledger?.city_branch_name ?? ledger?.countryBranchName ?? ledger?.country_branch_name ?? ledger?.branchName ?? ledger?.branch_name ?? "",
+    currency: ledgerCurrency(ledger) || "", balance: Number(ledger?.currentBalance ?? ledger?.current_balance ?? ledger?.balance ?? 0) || 0,
+  });
+
+  /** The supplier account this bill was posted to: the locked DR account of every payment. */
+  function billPartyLedger() {
+    if (!selected) return null;
+    const form = (selected.form_data?.form || {}) as Record<string, any>;
+    const row = selected as any;
+    return findPartyLedger(ledgers as any[], {
+      ids: [row.form_data?.transferTrace?.creditLedgerId, row.supplier_ledger_id, row.supplierLedgerId, form.supplier_ledger_id, form.supplierLedgerId, form.salesAccountLedgerId, form.salesAccountId, form.supplierAccountId, form.salesAccountNo],
+      codes: [form.salesAccountNo, form.supplierAccountNo, form.supplierAccountCode, row.sales_account_no, row.supplier_account_no],
+      names: [form.salesAccountName, form.supplierName, form.supplierAccountName, row.supplier_name],
+    }, { id: ledgerId, accountIds: ledgerAccountIds, code: ledgerCode, name: ledgerName })
+      ?? savedPartyLedger([row.form_data?.transferTrace?.creditLedgerId, row.supplier_ledger_id, form.supplier_ledger_id, form.salesAccountLedgerId], form.salesAccountNo || row.sales_account_no, form.salesAccountName || form.supplierName);
+  }
+
+  /** Accounts the money can be paid from: this bill's branch, the matching kind (bank / cash) first. */
+  function paymentAccounts(category: PaymentCategory, partyId?: string | null) {
+    const row = selected as any;
+    const scope = (l: any) => [l.country_id ?? l.countryId, l.country_branch_id ?? l.countryBranchId, l.city_branch_id ?? l.cityBranchId].map((id) => id || "").join("|");
+    const bill = [row?.country_id, row?.country_branch_id, row?.city_branch_id].map((id) => id || "").join("|");
+    const usable = (ledgers as any[]).filter((l) => ledgerId(l) && ledgerId(l) !== partyId);
+    const sameBranch = usable.filter((l) => scope(l) === bill);
+    const sameCountry = usable.filter((l) => !(l.country_id ?? l.countryId) || (l.country_id ?? l.countryId) === row?.country_id);
+    const wanted = category === "cash" ? /cash|petty/i : category === "bank" ? /bank|current account/i : null;
+    const first = (l: any) => wanted && wanted.test(`${ledgerCode(l)} ${ledgerName(l)} ${l.account_type ?? ""} ${l.type ?? ""} ${l.category ?? ""}`) ? 0 : 1;
+    return (sameBranch.length ? sameBranch : sameCountry.length ? sameCountry : usable)
+      .sort((a, b) => first(a) - first(b) || ledgerName(a).localeCompare(ledgerName(b))).map(ledgerAccount);
+  }
+
+  /** Save from the New / Edit window. The amount is always in the bill's own currency; the ledger is posted in the branch currency. */
+  async function postBillEntry(values: PaymentEntryValues, context: { another: boolean; bill: BillPaymentBill; party: any; loadingId: string; replaces: { id: string; date: string } | null }) {
+    if (!selected || processingPayment) return false;
+    const { bill } = context;
     setProcessingPayment(true);
-    setPaymentSuccess("");
-    setPostedVoucher(null);
-    setReceiptError("");
     setPaymentError("");
-
-    if (!paymentIdempotencyKeyRef.current) {
-      paymentIdempotencyKeyRef.current =
-        typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    }
-    const idempotencyKey = paymentIdempotencyKeyRef.current;
-
+    setPaymentSuccess("");
+    if (!paymentIdempotencyKeyRef.current) paymentIdempotencyKeyRef.current = crypto.randomUUID();
     try {
-      const isUuid = (val: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(val || "").trim());
-      const form = selected.form_data?.form || {};
-
-      // 1. Resolve debit ledger ID (Supplier / Trade Payable / Purchase party)
-      let debitLedgerId = "";
-      const isKnownLedger = (id: string) => isUuid(id) && ledgers.some((l) => ledgerId(l) === id);
-      if (isKnownLedger(paymentDebitLedgerId)) {
-        debitLedgerId = paymentDebitLedgerId;
-      }
-
-      if (!debitLedgerId) {
-        const supplierCode = String(form.salesAccountNo || form.supplierAccountNo || form.supplierAccountCode || (selected as any).sales_account_no || doubleEntry.debitCode || "").trim().toLowerCase();
-        const supplierName = String(form.salesAccountName || form.supplierName || form.supplierAccountName || (selected as any).supplier_name || doubleEntry.debitName || "").trim().toLowerCase();
-        
-        const matchedLedger = ledgers.find((l) => {
-          const id = ledgerId(l);
-          if (!id || !isUuid(id)) return false;
-          const c = ledgerCode(l).toLowerCase();
-          const n = ledgerName(l).toLowerCase();
-          if (supplierCode && (c === supplierCode || c.includes(supplierCode))) return true;
-          if (supplierName && (n === supplierName || n.includes(supplierName))) return true;
-          return false;
-        });
-
-        if (matchedLedger) {
-          debitLedgerId = ledgerId(matchedLedger) || "";
-        }
-      }
-
-      if (!debitLedgerId) {
-        const candidateDebitIds = [
-          (selected as any).supplier_ledger_id,
-          (selected as any).supplierLedgerId,
-          form.supplier_ledger_id,
-          form.supplierLedgerId,
-          form.salesAccountLedgerId,
-          form.purchaseAccountLedgerId,
-          paymentDebitLedgerId,
-          form.supplierAccountId,
-          form.salesAccountId,
-          form.purchaseAccountId,
-          form.supplierId
-        ].filter(Boolean);
-
-        for (const candidate of candidateDebitIds) {
-          const matchedByCandidate = ledgers.find((l) => ledgerId(l) === String(candidate));
-          if (matchedByCandidate) {
-            debitLedgerId = ledgerId(matchedByCandidate) || "";
-            break;
-          }
-        }
-
-        if (!debitLedgerId) {
-          for (const candidate of candidateDebitIds) {
-            if (isUuid(String(candidate))) {
-              debitLedgerId = String(candidate).trim();
-              break;
-            }
-          }
-        }
-      }
-
-      if (!debitLedgerId || !isUuid(debitLedgerId)) {
-        const matchedPayable = ledgers.find((l) => {
-          const id = ledgerId(l);
-          if (!id || !isUuid(id)) return false;
-          const n = ledgerName(l).toLowerCase();
-          const type = String(l.account_type || l.nature || "").toLowerCase();
-          return type.includes("liability") || type.includes("payable") || n.includes("payable") || n.includes("supplier") || n.includes("trade");
-        });
-
-        if (matchedPayable) {
-          debitLedgerId = ledgerId(matchedPayable) || "";
-        }
-      }
-
-      if (!debitLedgerId || !isUuid(debitLedgerId)) {
-        const valid = ledgers.find((l) => isUuid(ledgerId(l) || ""));
-        if (valid) debitLedgerId = ledgerId(valid) || "";
-      }
-
-      // 2. Resolve credit ledger ID (Payment source Bank/Cash account)
-      let creditLedgerId = paymentSourceLedgerId;
-      if (!creditLedgerId || !isUuid(creditLedgerId)) {
-        const matchedCredit = ledgers.find((l) => {
-          const id = ledgerId(l);
-          if (!id || !isUuid(id) || id === debitLedgerId) return false;
-          const c = ledgerCode(l).toLowerCase();
-          const n = ledgerName(l).toLowerCase();
-          return c === doubleEntry.creditCode?.toLowerCase() || n === doubleEntry.creditName?.toLowerCase() || n.includes("cash") || n.includes("bank");
-        }) || ledgers.find((l) => isUuid(ledgerId(l) || "") && ledgerId(l) !== debitLedgerId) || ledgers.find((l) => isUuid(ledgerId(l) || ""));
-
-        if (matchedCredit) {
-          creditLedgerId = ledgerId(matchedCredit) || "";
-        }
-      }
-
-      if (!isUuid(debitLedgerId) || !isUuid(creditLedgerId)) {
-        throw new Error(
-          !isUuid(debitLedgerId)
-            ? "Please select a Debit Account (Party / Supplier / Expense) from the dropdown."
-            : "Please select a Credit Account (Payment Source: Cash / Bank) from the dropdown."
-        );
-      }
-
-      const finalRemarks = remarks.trim() || `Automated payment settlement for Purchase Order No: ${selected.purchase_order_no}. Roznamcha Category: ${paymentType.toUpperCase()}.`;
-
-      const formData = new FormData();
-
-      const searchParams = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-      const selectedLoadingRecordId = selectedLoadingRecord?.id ? String(selectedLoadingRecord.id) : "";
-      const fromLoading = activeMode === "remaining" && !isLocalSelected
-        ? Boolean(selectedLoadingDue)
-        : searchParams.get("fromLoading") === "true" || Boolean(selectedLoadingRecordId);
-      const loadingRecordId = activeMode === "remaining" && !isLocalSelected
-        ? selectedLoadingDue?.id || ""
-        : selectedLoadingRecordId || searchParams.get("loadingRecordId") || "";
-
+      const sameCurrency = bill.billCurrency === bill.finalCurrency;
+      const exact = !sameCurrency && !isLocalSelected ? exactPurchaseAllocation({
+        amount: String(values.amount), manualRate: String(values.rate), operator: bill.operator, billCurrency: bill.billCurrency, tenderCurrency: bill.finalCurrency,
+      }) : null;
+      if (!sameCurrency && !isLocalSelected && !exact) throw new Error(tGlobal(currentLanguage, "bpe.bad_amount", "Write the amount with up to four decimals and a correct rate."));
+      const local = Math.round(values.amount * (sameCurrency ? 1 : bill.factor) * 10000) / 10000;
       const payload = {
-        purchaseOrderId: selected.id,
-        purchaseOrderNo: selected.purchase_order_no,
-        kind: ["advance", "remaining", "credit", "booking"].includes(activeMode) ? activeMode : "advance",
-        debitLedgerId,
-        creditLedgerId,
-        debitLedgerCode: doubleEntry.debitCode,
-        creditLedgerCode: doubleEntry.creditCode,
-        paymentType,
-        roznamchaType,
-        roznamchaNumber,
-        currencyCode: currency,
-        exchangeRate: isLocalPayment ? 1 : Number(exchangeRate || 1),
-        amount: payloadAmount,
-        amountLocal: amount,
-        ...(exactAllocation ?? {}),
-        narration: finalRemarks,
-        entryDate: paymentDate,
-        referenceNo: typeDetails.transferReferenceNumber || typeDetails.refNo || typeDetails.chequeNo || roznamchaNumber || undefined,
-        typeDetails: {
-          ...typeDetails,
-          ...(fromLoading && loadingRecordId ? { loadingRecordId } : {})
-        },
-        doubleEntry,
-        countryId: selected.country_id || null,
-        countryBranchId: selected.country_branch_id || null,
-        cityBranchId: selected.city_branch_id || selected.country_branch_id || null
+        purchaseOrderId: selected.id, purchaseOrderNo: selected.purchase_order_no, kind: bill.kind,
+        debitLedgerId: ledgerId(context.party), creditLedgerId: values.accountId,
+        currencyCode: bill.finalCurrency, exchangeRate: sameCurrency ? 1 : bill.factor, amount: local, amountLocal: local, ...(exact ?? {}),
+        narration: values.entry.remarks || undefined,
+        entryDate: context.replaces?.date || localToday(),
+        referenceNo: values.entry.reference || values.entry.number || undefined,
+        entry: values.entry,
+        ...(context.replaces ? { replacePaymentId: context.replaces.id } : {}),
+        typeDetails: { ...(values.entry.bankId ? { bankId: values.entry.bankId } : {}), ...(context.loadingId ? { loadingRecordId: context.loadingId } : {}) },
+        countryId: selected.country_id || null, countryBranchId: selected.country_branch_id || null, cityBranchId: selected.city_branch_id || selected.country_branch_id || null,
       };
-
+      const formData = new FormData();
       formData.append("payload", JSON.stringify(payload));
-      if (attachmentFile) {
-        formData.append("attachment", attachmentFile);
-      }
-      const postUrl = `/api/erp/purchases/orders/${selected.id}/payments${fromLoading ? "?fromLoading=true" : ""}`;
-
-      const res = await fetch(postUrl, {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-        headers: { "X-Idempotency-Key": idempotencyKey }
+      const res = await fetch(`/api/erp/purchases/orders/${selected.id}/payments${context.loadingId ? "?fromLoading=true" : ""}`, {
+        method: "POST", body: formData, credentials: "include", headers: { "X-Idempotency-Key": paymentIdempotencyKeyRef.current },
       });
       const body = await res.json();
-      if (!res.ok || body?.ok === false) {
-        throw new Error(body?.error?.message ?? body?.message ?? "Execution failure on backend server.");
-      }
-
-      const allSerials = [body.data?.serialNumber, body.data?.countrySerialNumber, body.data?.branchSerialNumber].filter(Boolean).join(" | ");
-      if (typeof body.data?.paymentId === "string") setPostedVoucher({ orderId: selected.id, paymentId: body.data.paymentId });
-      setPaymentSuccess(`Double-entry ledger voucher successfully balanced! Journal Serial Number: ${allSerials || "N/A"}.`);
-      paymentIdempotencyKeyRef.current = ""; // next submission is a new, distinct payment attempt
-      setCalcAmount("");
-      setFinalPayment("");
-      setRemarks("");
-      setTypeDetails({});
-      setAttachmentFile(null);
-      
-      await afterPurchasePayment({
-        mode: activeMode,
-        fromLoading: fromLoading || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fromLoading") === "true"),
-        hasOrder: Boolean(selected.purchase_order_no),
-        navigate: (path) => router.push(path),
-        returnToRegister: returnToPaymentRegister,
-        refresh: async () => {
-          if (activeMode === "remaining" && !isLocalSelected) {
-            // Block the previous payable snapshot while the same saved loading
-            // is reloaded. A paid batch cannot be offered for another payment.
-            setDueReady(false);
-            setSelectedDueDetail(null);
-            setDueLoadings({});
-            setRegistryDueReady(false);
-            setRegistryDueBills([]);
-          }
-          setPaymentsTick((n) => n + 1);
-          await loadOrders();
-        },
-      });
+      if (!res.ok || body?.ok === false) throw new Error(body?.error?.message ?? body?.message ?? "");
+      paymentIdempotencyKeyRef.current = "";
+      setPaymentSuccess(context.replaces ? tGlobal(currentLanguage, "bpe.saved_edit", "The payment entry was corrected.") : tGlobal(currentLanguage, "bpe.saved", "The payment entry was saved."));
+      if (!context.another) setEntryWindow(null);
+      if (context.loadingId) { setDueReady(false); setSelectedDueDetail(null); setDueLoadings({}); setRegistryDueReady(false); setRegistryDueBills([]); }
+      setPaymentsTick((n) => n + 1);
+      await loadOrders();
+      return true;
     } catch (err: any) {
-      setPaymentError(err?.message || "Failed to process payment settlement. Please try again.");
+      setPaymentError(err?.message || tGlobal(currentLanguage, "bpe.not_saved", "The payment was not saved. Please try again."));
+      return false;
     } finally {
       setProcessingPayment(false);
     }
@@ -5667,13 +5360,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       )}
 
       {receiptError && <p role="alert" className="mx-6 my-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{receiptError}</p>}
-      {postedVoucher && !selected && (
-        <div className="mx-6 my-3">
-          <Button type="button" size="sm" disabled={receiptLoading} onClick={() => void openPostedPurchaseVoucher(postedVoucher.orderId, postedVoucher.paymentId)}>
-            <Printer className="me-1 h-4 w-4" />{t("row_print_receipt", currentLanguage)}
-          </Button>
-        </div>
-      )}
 
       {activeMode === "remaining" && paymentSuccess && !selected && (
         <div role="status" className="mx-6 my-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
@@ -5754,17 +5440,10 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
       {/* Ledger Cash Entry Panel (Modal) - Compact 4-Tab Architecture */}
       {selected && activeMode !== "final" && (
-        <PaymentPanelShell
-          docMode={docMode}
-          title=""
-          onClose={returnToPaymentRegister}
-          maxWidth="max-w-[1360px]"
-          className="w-[96vw] max-w-[1360px] h-[92vh] max-h-[920px] p-0 overflow-hidden bg-slate-50 dark:bg-[#070e20] text-slate-900 dark:text-slate-100 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col"
-        >
+        <div id="ledger-cash-entry-section" tabIndex={-1} data-testid="payment-entry-shell" className="w-full bg-slate-50 dark:bg-slate-950">
           {(() => {
             const form = selected.form_data?.form || {};
             const goods = selected.form_data?.goodsEntries || [];
-            const transport = (selected.form_data?.transportDetails || selected.form_data?.transport || {}) as any;
             const poCurrencyHeader = String(form.currencyType || form.currency || selected.currency_code || "USD").toUpperCase();
             const exRate = Number(selected.exchange_rate || form.exchangeRate || 1);
             const exRateHeader = exRate;
@@ -5826,25 +5505,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             const totalQtyDisplay = form.totalQuantity || (goods.length ? goods.reduce((acc: number, g: any) => acc + Number(g.qtyNo || g.quantity || 0), 0) : 0);
 
             // Transport details — from the record, else empty
-            const loadingCountry = transport.loadingCountry || form.loadingCountry || "";
-            const loadingDate = transport.loadingDate || form.loadingDate || "";
-            const receivingCountry = transport.receivingCountry || form.receivingCountry || "";
-            const receivedDate = transport.receivedDate || form.receivedDate || "";
             const paymentCondition = form.paymentCondition || (activeMode === "advance" ? "Advance Payment" : isCredit ? "Credit Payment" : "");
 
             // Payment calculations
-            const renderTransactionPrint = (tx: { id?: string; kind?: string; status?: string }) =>
-              tx.id && tx.kind !== "booking" && String(tx.status).toLowerCase() === "posted" && (
-                <button
-                  type="button"
-                  className="me-1 inline-flex items-center rounded border border-slate-300 px-2 py-1 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                  title={t("row_print_receipt", currentLanguage)}
-                  aria-label={t("row_print_receipt", currentLanguage)}
-                  onClick={() => void openPostedPurchaseVoucher(selected.id, tx.id!)}
-                >
-                  <Printer className="h-3.5 w-3.5" aria-hidden />
-                </button>
-              );
             const displayPayments = selectedOrderPayments.filter((p: any) => activeMode === "advance" ? isActualInvoicePayment(p) : p.kind !== "booking");
             const chronological = displayPayments.sort((a: any, b: any) =>
               new Date(a.entry_date || a.created_at).getTime() - new Date(b.entry_date || b.created_at).getTime()
@@ -5852,13 +5515,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             let runningTotalUSD = 0;
             let runningTotalAED = 0;
             const historyWithBalance = chronological.map((p: any, idx: number) => {
-              const isPayLocal = p.currency_code?.toUpperCase() === baseCurrency.toUpperCase();
-              const amtUSD = isPayLocal
-                ? Number(p.amount || 0) / billToLocalFactor(Number(p.exchange_rate || exRate || 1), goods, form)
-                : Number(p.amount || 0);
-              const amtAED = isPayLocal
-                ? Number(p.amount || 0)
-                : Number(p.amount || 0) * billToLocalFactor(Number(p.exchange_rate || exRate || 1), goods, form);
+              // amtUSD = the bill's own currency (PKR, USD, ...), amtAED = the branch currency; the names are older than the other currencies
+              const { bill: amtUSD, local: amtAED } = paymentShownAmounts(p, poCurrencyHeader, baseCurrency, toLocal);
 
               runningTotalUSD += amtUSD;
               runningTotalAED += amtAED;
@@ -5883,9 +5541,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
               : fromLoading
               ? totalPaidSoFar
               : (historyWithBalance.reduce((sum, p) => sum + p.amtUSD, 0) || (paidAdvanceBC || 0));
-            const statTotalPaidLC = statTotalPaidFC * toLocal;
             const statRemainingFC = fromLoading ? outstandingBalance : Math.max(0, statementPurchaseForeign - statTotalPaidFC);
-            const statRemainingLC = fromLoading ? (outstandingBalance * toLocal) : Math.max(0, statementPurchaseLocal - statTotalPaidLC);
 
             const activePaymentAmountUSD = amount > 0
               ? (showCalcPanel && calcAmount ? Number(calcAmount) : amount / Number(exchangeRate || exRate || 1))
@@ -5897,164 +5553,91 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             const paymentMethodDisplay = typeDetails.method || typeDetails.bankName || paymentType?.toUpperCase() || "Bank";
 
             // Real goods lines only â no demo row.
-            const displayGoods = goods;
 
             // Real advance / endorsement (payment history) entries only â no demo rows.
-            const displayAdvanceTx = historyWithBalance.filter(p => p.kind === "advance");
-            const displayEndorsement = historyWithBalance;
 
 
-            // ── compact payment summary: one model for every payment page, built from the saved payment records ──
-            const summaryPercent = isCredit ? 0 : orderPaymentPercent(form);
-            const summaryModel = buildPaymentEntryModel({
-              mode: (activeMode === "remaining" ? "remaining" : "advance") as PaymentEntryMode,
-              contractTotal: statementPurchaseForeign,
-              contractTotalLocal: statementPurchaseLocal,
-              rate: toLocal,
-              percent: summaryPercent,
-              endorsementOrder: !isCredit && isEndorsementOrder(form),
-              goods: [],
-              payments: (historyWithBalance as any[]).map((x) => ({ id: String(x.id), kind: String(x.kind || ""), amountPurchase: x.amtUSD, amountLocal: x.amtAED, date: String(x.entry_date || x.created_at || "") })),
-              totalPaid: statTotalPaidFC,
-              balance: statRemainingFC
-            });
-            const summaryFigures = paymentSummaryFigures(summaryModel, summaryPercent, toLocal);
-
-            // ── Endorsement / Advance / Remaining: the in-page document. Every figure comes from the values computed above, so it shows exactly
-            //    what the old modal showed. The legacy markup below stays mounted (hidden) so the entry form, container picker and edit modal keep
-            //    their state — they are portaled into the document's slots instead of being duplicated. ──
+            // ── The bill payment screen: three cards, goods, payment entries. One screen for Advance, Remaining, Credit and Endorsement, for
+            //    Purchase Booking and Local Purchase. A Remaining entry always belongs to one saved loading. ──
             let docNode: React.ReactNode = null;
-            if (docMode && (activeMode !== "remaining" || isLocalSelected || selectedLoadingDue)) {
-              const docPercent = orderPaymentPercent(form);
-              const originalGoods = (Array.isArray(goods) ? goods : []).map((g: any) => ({
-                name: String(g.goodsName || g.name || ""),
-                hsCode: String(g.hsCode || g.hs_code || ""),
-                qty: Number(g.qtyNo ?? g.quantity ?? 0),
-                netKg: Number(g.netWeight ?? g.netKgs ?? g.netWt ?? 0),
-                amount: Number(g.totalAmount ?? g.amount ?? 0),
-                finalAmount: Number(g.finalAmount ?? g.localAmount ?? 0)
-              }));
-              // A saved loading has its own actual quantity, weight and payable
-              // value. Do not display the 22,500-unit contract as this 2,250-unit
-              // loading, and never apportion a multi-goods loading by guesswork.
-              const docGoods = selectedLoadingDue
-                ? [{
-                    name: originalGoods.map((g) => g.name).filter(Boolean).join(" / ") || "Loaded Goods",
-                    hsCode: originalGoods.length === 1 ? originalGoods[0].hsCode : "",
-                    qty: selectedLoadingDue.quantity,
-                    netKg: selectedLoadingDue.netWeightKg ?? 0,
-                    amount: selectedLoadingDue.value,
-                    finalAmount: selectedLoadingDue.value * toLocal
-                  }]
-                : originalGoods;
-              // Remaining history is shown only for the selected loading.
-              // Historical advance is allocated for display, NOT duplicated in
-              // the ledger or added as a real payment row.
-              const docPayments = (selectedLoadingDue
-                ? historyWithBalance.filter((p: any) => p.kind === "remaining" && String(p.loading_record_id || p.typeDetails?.loadingRecordId || "") === selectedLoadingDue.id)
-                : historyWithBalance) as unknown as EntryPaymentRow[];
-              const allocatedAdvance = selectedLoadingDue?.advanceAllocated ?? 0;
-              const docModelPayments = [
-                ...(selectedLoadingDue && allocatedAdvance > 0 ? [{
-                  id: "__loading_advance_allocation__", kind: "advance",
-                  amountPurchase: allocatedAdvance, amountLocal: allocatedAdvance * toLocal,
-                  date: "0000-00-00"
-                }] : []),
-                ...docPayments.map((x) => ({ id: x.id, kind: x.kind, amountPurchase: x.amtUSD, amountLocal: x.amtAED, date: String(x.entry_date || x.created_at || "") }))
-              ];
-              const docModel = buildPaymentEntryModel({
-                mode: activeMode as PaymentEntryMode,
-                contractTotal: statementPurchaseForeign,
-                contractTotalLocal: statementPurchaseLocal,
-                rate: toLocal,
-                percent: docPercent,
-                endorsementOrder: isEndorsementOrder(form),
-                goods: docGoods,
-                payments: docModelPayments,
-                totalPaid: selectedLoadingDue ? selectedLoadingDue.advanceAllocated + selectedLoadingDue.remainingPaid : statTotalPaidFC,
-                balance: selectedLoadingDue ? selectedLoadingDue.outstanding : statRemainingFC
-              });
-              const docEntered = showManualPurchaseFx ? exactAllocation?.purchaseAppliedAmount ?? 0 : amountInPurchaseCurrency({
-                amount: payloadAmount,
-                paymentCurrency: currency,
-                rate: Number(exchangeRate || 0),
-                purchaseCurrency: poCurrencyHeader,
-                localCurrency: baseCurrency,
-                orderRate: exRate
-              });
-              // The batch's verified outstanding is also the client-side cap;
-              // the payment API revalidates it using the same loaded data.
-              const docLimit = checkPaymentLimit({
-                entered: docEntered,
-                balance: selectedLoadingDue ? selectedLoadingDue.outstanding : statRemainingFC,
-                contractTotal: statementPurchaseForeign
-              });
-              const ledgerLabelOf = (id?: string | null) => {
-                const l = id ? ledgers.find((x) => ledgerId(x) === id) : null;
-                return l ? ledgerName(l) : "";
+            if (activeMode !== "remaining" || isLocalSelected || selectedLoadingDue) {
+              const due = activeMode === "remaining" && !isLocalSelected ? selectedLoadingDue : null;
+              const operator = fxDivides ? "div" as const : "mul" as const;
+              const factor = poCurrencyHeader === baseCurrency ? 1 : toLocal;
+              const total = due ? due.value : statementPurchaseForeign;
+              const paid = due ? due.advanceAllocated + due.remainingPaid : statTotalPaidFC;
+              const balance = due ? due.outstanding : statRemainingFC;
+              const history = (due
+                ? historyWithBalance.filter((p: any) => p.kind === "remaining" && String(p.loading_record_id || "") === due.id)
+                : historyWithBalance) as any[];
+              const paidFinal = due ? paid * factor : history.reduce((sum, p) => sum + p.amtAED, 0) || paid * factor;
+              const totalFinal = due ? due.value * factor : statementPurchaseLocal;
+              const accountOf = (id: unknown, fallback: string): BillAccount => {
+                const ledger = ledgers.find((l) => ledgerId(l) === String(id || ""));
+                return ledger ? ledgerAccount(ledger) : { no: "", name: fallback };
               };
-              const firstGoodsOrigin = (Array.isArray(goods) ? goods : []).map((g: any) => g.origin).find(Boolean);
-              const supplierCo = supplierRecord?.orderId === selected.id ? supplierRecord.company : null;
-              const docSupplierLedgerCode = form.salesAccountLedgerId ? ledgerCode(ledgers.find((x) => ledgerId(x) === form.salesAccountLedgerId)) : "";
-              const supplierContacts: any[] = Array.isArray(supplierCo?.contacts) ? supplierCo.contacts : [];
-              const docSupplierContact = String((supplierContacts.find((c) => /mobile|phone|office|tel/i.test(String(c?.type || ""))) ?? supplierContacts[0])?.value || "");
+              const bill: BillPaymentBill = {
+                side: "purchase", kind: activeMode === "remaining" ? "remaining" : activeMode === "credit" ? "credit" : "advance",
+                billNo: [selected.purchase_order_no || selected.id, due?.loadingNo].filter(Boolean).join(" · "),
+                country: countryName, branch: branchName, user: userName, role: userRoleLabel, date: String(form.purchaseDate || form.bookingDate || selected.created_at || "").slice(0, 10),
+                quantity: due ? due.quantity : Number(totalQtyDisplay || 0), unit: String(goods[0]?.qtyName || goods[0]?.unit || ""),
+                gross: due ? due.grossWeightKg ?? 0 : goods.reduce((sum: number, g: any) => sum + Number(g.grossWeight || g.qtyKgs || 0), 0),
+                net: due ? due.netWeightKg ?? 0 : goods.reduce((sum: number, g: any) => sum + Number(g.netWeight || g.netKgs || 0), 0),
+                purchaseAccount: { no: String(form.purchaseAccountNo || ""), name: debitAccountName, company: purchaseCompany, currency: String(form.purchaseAccountCurrency || poCurrencyHeader).toUpperCase() },
+                salesAccount: { no: String(form.salesAccountNo || form.supplierAccountNo || ""), name: supplierHeader, company: supplierCompany, currency: String(form.salesAccountCurrency || salesCurrency).toUpperCase() },
+                paymentType: /credit/i.test(String(form.paymentType || form.paymentCondition || "")) ? tGlobal(currentLanguage, "bpe.kind_credit", "Credit payment") : translateHeader(currentLanguage, String(form.paymentType || paymentCondition || "")),
+                billCurrency: poCurrencyHeader, finalCurrency: baseCurrency, factor, operator,
+                total, totalFinal, paid, paidFinal, balance, balanceFinal: balance <= 0.005 ? 0 : Math.max(0, due ? balance * factor : totalFinal - paidFinal),
+                // a loading shows what was really loaded, never the whole contract
+                goods: due
+                  ? [{ name: goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(" / "), quantity: due.quantity, gross: due.grossWeightKg ?? 0, net: due.netWeightKg ?? 0, amount: due.value, final: due.value * factor }]
+                  : goods.map((g: any) => billGoodsLine(g, factor)),
+              };
+              const rows: BillPaymentRow[] = withBalances(history.map((p) => ({
+                id: String(p.id), kind: String(p.kind || ""), date: String(p.entry_date || p.created_at || ""),
+                serial: String(p.entry_serial || p.reference_no || ""), user: String(p.roznamcha_entries?.profiles?.full_name || ""),
+                rozSerial: String(p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.super_admin_serial_number || ""),
+                dr: accountOf(p.debit_ledger_id, p.debit_ledger_name || ""), cr: accountOf(p.credit_ledger_id, p.credit_ledger_name || ""),
+                category: categoryOfSaved(p.entry, p.credit_ledger_name), amount: p.amtUSD, final: p.amtAED,
+                factor: factor === 1 ? 1 : String(p.currency_code || "").toUpperCase() === baseCurrency && Math.abs(Number(p.exchange_rate) * p.amtUSD / (p.amtAED || 1) - 1) < 0.01 ? Number(p.exchange_rate) : p.amtAED / (p.amtUSD || 1),
+                narration: String(p.narration || ""), entry: p.entry ?? null,
+              })), total, due?.advanceAllocated ?? 0);
+              const party = billPartyLedger();
+              const edited = entryWindow && entryWindow !== "new" ? rows.find((row) => row.id === entryWindow) : null;
               docNode = (
-                <PurchasePaymentEntryDocument
-                  lang={currentLanguage}
-                  isRtl={isRtl}
-                  mode={activeMode as PaymentEntryMode}
-                  model={docModel}
-                  invoiceSummary={activeMode === "advance" ? purchaseInvoiceSummary(selected, loadingPayments ? null : selectedOrderPayments, rowInvoiceOfficeCurrency(selected), selectedOrderPayments.length < 200 && !paymentError) : undefined}
-                  limit={docLimit}
-                  purchaseCurrency={poCurrencyHeader}
-                  baseCurrency={baseCurrency}
-                  rate={exRate}
-                  percent={docPercent}
-                  endorsementOrder={isEndorsementOrder(form)}
-                  orderNo={selected.purchase_order_no ? `P#${selected.purchase_order_no}` : String(selected.id)}
-                  branchName={branchName}
-                  countryName={countryName}
-                  purchaseAccount={[form.purchaseAccountNo, debitAccountName].filter((v) => v && v !== "—").join(" · ")}
-                  paymentDate={paymentDate}
-                  batch={selectedLoadingDue ? {
-                    loadingNo: selectedLoadingDue.loadingNo,
-                    quantity: selectedLoadingDue.quantity,
-                    netKg: selectedLoadingDue.netWeightKg,
-                    value: selectedLoadingDue.value,
-                    advanceAllocated: selectedLoadingDue.advanceAllocated,
-                    outstanding: selectedLoadingDue.outstanding
-                  } : null}
-                  supplier={{
-                    accountNo: String(form.salesAccountNo || form.supplierAccountNo || (selected as any).sales_account_no || docSupplierLedgerCode || supplierCo?.company_code || ""),
-                    name: String(supplierCo?.name || form.supplierName || (supplierHeader === "—" ? "" : supplierHeader)),
-                    country: supplierCo?.country_name ? translateCountry(String(supplierCo.country_name), currentLanguage) : String(form.supplierCountry || form.salesCountry || form.sellerCountry || ""),
-                    contact: String(docSupplierContact || form.supplierPhone || form.salesPhone || form.supplierMobile || form.supplierContact || "")
-                  }}
-                  contract={{
-                    no: String(form.contractNo || form.billNo || selected.purchase_order_no || ""),
-                    date: String(form.contractDate || form.purchaseDate || form.bookingDate || selected.created_at || ""),
-                    goods: docGoods.map((g) => g.name).filter(Boolean).join(", ") || String(form.goodsName || ""),
-                    origin: String(firstGoodsOrigin || form.originCountry || form.origin || "")
-                  }}
-                  payments={docPayments}
-                  ledgerLabel={ledgerLabelOf}
-                  saving={processingPayment}
-                  saveDisabled={Boolean(docLimit?.over) || (activeMode === "remaining" && !isLocalSelected && !selectedLoadingDue)}
-                  paymentsLoading={loadingPayments}
-                  onBack={returnToPaymentRegister}
-                  onPrint={() => handleOpenA4PDF(selected, true)}
-                  onPrintReceipt={(payment) => void openPostedPurchaseVoucher(selected.id, payment.id)}
-                  receiptError={receiptError}
-                  onSave={() => {
-                    setIsDoubleEntryExpanded(true);
-                    if (canSave && !processingPayment) void handleProcessPayment();
-                    else if (activeMode === "advance") showEntryDialog();
-                    else document.getElementById("ppe-entry-slot")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  onNewPayment={showEntryDialog}
-                  onEdit={(pay) => setEditingPayment({ payment: pay, row: selected })}
-                  onLimitChange={setOverLimit}
-                />
+                <>
+                  <BillPaymentScreen
+                    lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={Boolean(party) && balance > 0.005}
+                    onBack={returnToPaymentRegister} onPrintBill={() => handleOpenA4PDF(selected, true)} onPrintEntry={(row) => void openPostedPurchaseVoucher(selected.id, row.id)}
+                    onNew={() => { setPaymentError(""); setPaymentSuccess(""); setEntryWindow("new"); }}
+                    onEdit={(row) => { setPaymentError(""); setPaymentSuccess(""); setEntryWindow(row.id); }}
+                    notice={<>
+                      {!party && ledgers.length > 0 && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">{tGlobal(currentLanguage, "bpe.no_party", "The party account of this bill was not found, so no payment can be entered. Correct the account on the bill first.")}</p>}
+                      {paymentSuccess && !entryWindow && <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900"><CheckCircle2 className="h-5 w-5" />{paymentSuccess}</p>}
+                      {receiptError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">{receiptError}</p>}
+                      {due && <div data-testid="ppe-selected-loading-summary" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100">
+                        <span><b>{due.loadingNo}</b> · {tGlobal(currentLanguage, "bpe.loaded_qty", "Loaded quantity")}: <b>{due.quantity.toLocaleString("en-US")}</b> · {tGlobal(currentLanguage, "bpe.loaded_advance", "Advance counted for this loading")}: <b>{money(due.advanceAllocated, poCurrencyHeader)}</b></span>
+                        <span className="flex flex-wrap gap-2">
+                          {isPurchaseBalanceCleared(due.outstanding) && <a className="inline-flex min-h-10 items-center rounded-lg bg-emerald-700 px-4 font-bold text-white"
+                            href={`/dashboard/purchase/purchase-transit-lane?source=purchase_booking&sourceId=${encodeURIComponent(due.id)}&focus=${encodeURIComponent(String(selected.purchase_order_no || ""))}`}>{translateHeader(currentLanguage, "Transfer to Lane")}</a>}
+                          {(selectedDueBill?.loadings?.length ?? 0) > 1 && <button type="button" data-testid="ppe-change-loading" onClick={() => setSelectedLoadingRecord(null)} className="min-h-10 rounded-lg border border-blue-400 bg-white px-4 font-bold text-blue-900">{tGlobal(currentLanguage, "bpe.other_loading", "Choose another loading")}</button>}
+                        </span>
+                      </div>}
+                    </>}
+                  />
+                  {entryWindow && party && (entryWindow === "new" || edited) && (
+                    <PaymentEntryDialog
+                      key={entryWindow} lang={currentLanguage} bill={bill} fixedAccount={ledgerAccount(party)} countryId={selected.country_id ?? undefined}
+                      accounts={(category) => paymentAccounts(category, ledgerId(party))}
+                      rateLocked={isLocalSelected}
+                      editing={edited ? { id: edited.id, accountId: String(history.find((p) => String(p.id) === edited.id)?.credit_ledger_id || ""), amount: edited.amount, factor: edited.factor,
+                        entry: edited.entry ?? { category: edited.category ?? "bank", files: [] } } : null}
+                      busy={processingPayment} error={paymentError} saved={paymentSuccess}
+                      onClose={() => setEntryWindow(null)}
+                      onSave={(values, another) => postBillEntry(values, { another, bill, party, loadingId: due?.id ?? "", replaces: edited ? { id: edited.id, date: edited.date.slice(0, 10) } : null })}
+                    />
+                  )}
+                </>
               );
             } else if (docMode && activeMode === "remaining" && !isLocalSelected) {
               // Never open the whole booking as a Remaining Payment entry while
@@ -6109,1134 +5692,24 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                       No verified loaded quantity is available for Remaining Payment. Return to the Loading Journal and verify the required advance and actual loaded goods.
                     </p>
                   )}
+                  {(selectedDueBill?.loadings ?? []).some((entry) => entry.id && Number(entry.value || 0) > 0 && Number(entry.outstanding || 0) <= 0.05) && (
+                    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+                      <h3 className="text-sm font-bold text-slate-900">{tGlobal(currentLanguage, "bpe.paid_loadings", "Paid loadings: see, print or correct their entries")}</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {(selectedDueBill?.loadings ?? []).filter((entry) => entry.id && Number(entry.value || 0) > 0 && Number(entry.outstanding || 0) <= 0.05).map((entry) => (
+                          <button key={entry.id} type="button" data-testid="remaining-paid-loading" className="min-h-11 rounded-lg border border-emerald-400 bg-emerald-50 px-4 text-sm font-bold text-emerald-900"
+                            onClick={() => setSelectedLoadingRecord({ id: entry.id, loading_record_no: entry.loadingNo, loaded_quantity: entry.quantity })}>{entry.loadingNo || entry.container || entry.id}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </section>
               );
             }
 
-            return (
-              <>
-              {docNode}
-              <div className={cn("flex flex-col h-full bg-slate-50 dark:bg-[#070e20] text-slate-900 dark:text-slate-100 font-sans", docMode && "hidden")}>
-                
-                {/* ── COMPACT FIXED TOP BAR ── */}
-                <div className="shrink-0 flex items-center justify-between gap-3 bg-white dark:bg-[#0c1427] border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-xs">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                    <div>
-                      <span className="block text-[11px] font-bold uppercase text-slate-400 dark:text-slate-500">{translateHeader(currentLanguage, "Purchase No.")}</span>
-                      <span className="font-mono font-black text-sm text-blue-600 dark:text-blue-400">PURCHASE #{selected.purchase_order_no || selected.id}</span>
-                    </div>
-                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
-                    <div>
-                      <span className="block text-[11px] font-bold uppercase text-slate-400 dark:text-slate-500">{translateHeader(currentLanguage, "Party / Supplier")}</span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px] block" title={supplierHeader}>{supplierHeader}</span>
-                    </div>
-                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
-                    <div>
-                      <span className="block text-[11px] font-bold uppercase text-slate-400 dark:text-slate-500">{translateHeader(currentLanguage, "Branch / Country")}</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">{branchName} ({countryName})</span>
-                    </div>
-                    <div>
-                      {(selected as any).order_type === "local_purchase" ? (
-                        <span className="inline-flex items-center rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700/60 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider whitespace-nowrap">
-                          LOCAL PURCHASE
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center rounded bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-400 border border-blue-300 dark:border-blue-700/60 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider whitespace-nowrap">
-                          {translateHeader(currentLanguage, "BOOKING")}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenA4PDF(selected, true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-600/40 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-xs shadow-xs transition cursor-pointer"
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                      <span>{translateHeader(currentLanguage, "PRINT (PDF)")}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* ── SCROLLABLE TAB CONTENT BODY ── */}
-                <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 [&>*]:shrink-0" data-testid="journal-bill-sheet">
-                  {/* TAB 1: OVERVIEW & ACCOUNTS */}
-                  {!docMode && (() => {
-                    const h = (label: string) => translateHeader(currentLanguage, label);
-                    const n = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    const goodsSum = (key: string, alt: string) => goods.reduce((sum: number, g: any) => sum + Number(g[key] || g[alt] || 0), 0);
-                    const paidPercent = statementPurchaseForeign > 0 ? (statTotalPaidFC / statementPurchaseForeign) * 100 : 0;
-                    return (
-                      <div className="order-1">
-                        <BillSummaryCard
-                          title={h("Overview & Accounts")}
-                          note={h(isCredit ? "Credit Liability" : (paymentCondition || "Advance"))}
-                          blocks={[
-                            { title: h("Branch & User Details"), rows: [[h("Country"), countryName], [h("Branch"), branchName], [h("User"), userName], [h("User Role"), userRoleLabel], [h("Entry Date"), date(selected.created_at)]] },
-                            { title: h("Purchase Account Details"), rows: [[h("Debit A/c"), debitAccountName, "strong"], [h("Company"), purchaseCompany], [h("Currency"), poCurrencyHeader]] },
-                            { title: h("Sales Account Details"), rows: [[h("Credit A/c"), creditAccountName, "strong"], [h("Company"), supplierCompany], [h("Currency"), salesCurrency]] },
-                            { title: h("Goods Summary"), rows: [[h("Total Quantity"), Number(totalQtyDisplay).toLocaleString()], [h("Gross Weight"), goodsSum("grossWeight", "qtyKgs").toLocaleString()], [h("Net Weight"), goodsSum("netWeight", "netKgs").toLocaleString()]] },
-                            { title: h("Bill Amount"), rows: [[`${h("Total Purchase")} (${poCurrencyHeader})`, n(statementPurchaseForeign), "strong"], [h("Exchange Rate"), exRate.toFixed(4)], [`${h("Total Final Currency")} (${baseCurrency})`, n(statementPurchaseLocal), "strong"]] },
-                            { title: h("Total Payment & Balance Summary"), rows: [[`${h("Paid")} (${poCurrencyHeader})`, n(statTotalPaidFC), "good"], [`${h("Balance")} (${poCurrencyHeader})`, n(statRemainingFC), "bad"], [`${h("Balance")} (${baseCurrency})`, n(statRemainingLC), "bad"], [h("Payment Percentage"), `${paidPercent.toFixed(1)}%`], ...(advancePercent > 0 ? [[`${h("Advance")} ${advancePercent}% (${poCurrencyHeader})`, n(requiredAdvanceBC)] as [string, string]] : [])] },
-                          ]}
-                        />
-                      </div>
-                    );
-                  })()}
-
-                  {/* TAB 2: GOODS MANIFEST */}
-                  {!docMode && (
-                    <div className="order-2 space-y-3">
-                {/* ââ TABLE 1: GOODS / ITEMS DETAILS ââ */}
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm">
-                  <div className="px-4 py-2 bg-slate-50 dark:bg-[#091022] border-b border-slate-200 dark:border-slate-800 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    {translateHeader(currentLanguage, "Goods / Items Details")}
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse font-sans">
-                      <thead>
-                        <tr className="bg-slate-100 dark:bg-[#0b1329] text-slate-600 dark:text-slate-400 text-[11px] uppercase font-black border-b border-slate-200 dark:border-slate-800">
-                          <Th className="px-3 py-2 text-center w-10">#</Th>
-                          <Th className="px-3 py-2">{translateHeader(currentLanguage, "GOODS / SIZE / BRAND / ORIGIN")}</Th>
-                          <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "QTY")}</Th>
-                          <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "KGS")}</Th>
-                          <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "NET KGS")}</Th>
-                          <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "TOTAL")}</Th>
-                          <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "PRICE")}</Th>
-                          <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "AMOUNT")}</Th>
-                          <Th className="px-3 py-2 text-right"><CurrencyText text={`${translateHeader(currentLanguage, "FINAL")} (${baseCurrency})`} /></Th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                        {displayGoods.length === 0 && (
-                          <tr><td colSpan={9} className="px-3 py-6 text-center text-slate-400 font-normal">{translateHeader(currentLanguage, "No records found")}</td></tr>
-                        )}
-                        {displayGoods.map((g: any, idx: number) => {
-                          const itemQty = Number(g.qtyNo || g.quantity || 0);
-                          const itemGross = Number(g.qtyKgs || g.grossWeight || 0);
-                          const itemNet = Number(g.netKgs || g.netWeight || 0);
-                          const itemPrice = Number(g.coursePrice || g.price || 0);
-                          const itemAmount = Number(g.totalAmount || 0);
-                          const itemFinalAED = Number(g.finalAmount || g.localAmount || 0) || itemAmount * toLocal;
-
-                          return (
-                            <tr key={g.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                              <td className="px-3 py-2 text-center font-mono text-slate-500 dark:text-slate-400">{idx + 1}</td>
-                              <td className="px-3 py-2 text-blue-600 dark:text-blue-400 font-bold">
-                                {[g.goodsName || g.name, g.size, g.brand, g.origin].filter(Boolean).join(" / ") || "—"}
-                              </td>
-                              <td className="px-3 py-2 text-center font-mono">{itemQty.toLocaleString()} {g.unit || ""}</td>
-                              <td className="px-3 py-2 text-right font-mono">{itemGross.toLocaleString()}</td>
-                              <td className="px-3 py-2 text-right font-mono">{itemNet.toLocaleString()}</td>
-                              <td className="px-3 py-2 text-right font-mono">{itemNet.toLocaleString()}</td>
-                              <td className="px-3 py-2 text-center font-mono">{itemPrice} {g.priceType || "P/TON"}</td>
-                              <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">{itemAmount.toLocaleString()} {poCurrencyHeader}</td>
-                              <td className="px-3 py-2 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">{itemFinalAED.toLocaleString(undefined, { maximumFractionDigits: 2 })} <CurrencyName code={baseCurrency} /></td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-                    </div>
-                  )}
-
-                  {/* TAB 3: PAYMENTS & LEDGER */}
-                  {(
-                    <div className="order-4 space-y-4">
-                {/* ── CREDIT VS ADVANCE TABLES ── */}
-                {isCredit ? (
-                  <>
-                    {/* ── SEPARATE TABLE 1: TRANSFER RECORD (BILL TRANSFER / CREDIT LIABILITY) ── */}
-                    <div className="rounded-xl border border-purple-200 dark:border-purple-800/80 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm">
-                      <div className="px-4 py-2 bg-purple-50/70 dark:bg-purple-950/30 border-b border-purple-200 dark:border-purple-800/80 text-xs font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center justify-between">
-                        <span>{translateHeader(currentLanguage, "Transfer Record — Credit Liability (Bill Transfer)")}</span>
-                        <span className="text-[11px] font-mono font-bold text-purple-600 dark:text-purple-400 bg-purple-100 dark:bg-purple-900/50 px-2 py-0.5 rounded-full whitespace-nowrap">1 Record</span>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-100 dark:bg-[#0b1329] text-slate-600 dark:text-slate-400 text-[11px] uppercase font-black border-b border-slate-200 dark:border-slate-800">
-                              <Th className="px-3 py-2 text-center w-10">S.#</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Transfer Date")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Bill No.")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Purchase A/c (DR)")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Supplier A/c (CR)")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Roznamcha Serial")}</Th>
-                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Credit Amount")} (${poCurrencyHeader})`}</Th>
-                              <Th className="px-3 py-2 text-right"><CurrencyText text={`${translateHeader(currentLanguage, "Credit Amount")} (${baseCurrency})`} /></Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Transfer Serial")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Status")}</Th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                            <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                              <td className="px-3 py-2 text-center font-mono text-slate-500 dark:text-slate-400">1</td>
-                              <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
-                                {date(form.transferAudit?.transferDate || _sel.order_date || selected.created_at) || "—"}
-                              </td>
-                              <td className="px-3 py-2 font-mono font-bold text-purple-600 dark:text-purple-400">
-                                {selected.purchase_order_no || "—"}
-                              </td>
-                              <td className="px-3 py-2 text-rose-600 dark:text-rose-400 font-bold truncate max-w-[150px]" title={debitAccountName}>
-                                {debitAccountName}
-                              </td>
-                              <td className="px-3 py-2 text-blue-600 dark:text-blue-400 font-bold truncate max-w-[150px]" title={creditAccountName}>
-                                {creditAccountName}
-                              </td>
-                              <td className="px-3 py-2 text-center font-mono font-bold text-slate-700 dark:text-slate-300">
-                                {_sel.journal_no || form.journalEntryNo || form.transferAudit?.referenceNo || "—"}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">
-                                {poCurrencyHeader} {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono font-black text-slate-900 dark:text-white">
-                                <CurrencyName code={baseCurrency} /> {statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </td>
-                              <td className="px-3 py-2 text-center font-mono font-bold text-slate-600 dark:text-slate-400">
-                                {selected.super_admin_serial_number || _sel.super_admin_serial_number || `TRF-${String(selected.purchase_order_no || "").replace(/[^0-9]/g, "").slice(-4)}`}
-                              </td>
-                              <td className="px-3 py-2 text-center">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 whitespace-nowrap">
-                                  {translateHeader(currentLanguage, "Transferred")}
-                                </span>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    {/* ── SEPARATE TABLE 2: ACTUAL PAYMENT TRANSACTIONS (0 UNTIL PAID) ── */}
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm">
-                      <div className="px-4 py-2 bg-slate-50 dark:bg-[#091022] border-b border-slate-200 dark:border-slate-800 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                        <span>{translateHeader(currentLanguage, "Actual Payment Transactions")}</span>
-                        <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                          historyWithBalance.length === 0
-                            ? "text-slate-500 bg-slate-100 dark:bg-slate-800"
-                            : "text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/50"
-                        }`}>
-                          {historyWithBalance.length} {historyWithBalance.length === 1 ? "Entry" : "Entries"}
-                        </span>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-100 dark:bg-[#0b1329] text-slate-600 dark:text-slate-400 text-[11px] uppercase font-black border-b border-slate-200 dark:border-slate-800">
-                              <Th className="px-3 py-2 text-center w-10">#</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Payment Date")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Payment Serial")}</Th>
-                              <Th className="px-3 py-2 text-right">{`${translateHeader(currentLanguage, "Amount Paid")} (${poCurrencyHeader})`}</Th>
-                              <Th className="px-3 py-2 text-right"><CurrencyText text={`${translateHeader(currentLanguage, "Amount Paid")} (${baseCurrency})`} /></Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Payment Account")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "DR / CR")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Roznamcha Serial")}</Th>
-                              <Th className="px-3 py-2 text-right"><CurrencyText text={`${translateHeader(currentLanguage, "Remaining Balance")} (${baseCurrency})`} /></Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Action")}</Th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                            {historyWithBalance.length === 0 ? (
-                              <tr>
-                                <td colSpan={10} className="px-3 py-8 text-center text-slate-400 dark:text-slate-500 font-normal">
-                                  <div className="flex flex-col items-center justify-center gap-1">
-                                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                                      {translateHeader(currentLanguage, "No actual payment entries found (0 entries).")}
-                                    </span>
-                                    <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                                      {translateHeader(currentLanguage, "Bill is transferred under Credit Liability. Use \"+ Add Payment Entry\" below when money is paid.")}
-                                    </span>
-                                  </div>
-                                </td>
-                              </tr>
-                            ) : (
-                              historyWithBalance.map((tx: any, idx: number) => (
-                                <tr key={tx.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                                  <td className="px-3 py-2 text-center font-mono text-slate-500 dark:text-slate-400">{idx + 1}</td>
-                                  <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300 font-medium">
-                                    {tx.date || date(tx.entry_date || tx.created_at) || "—"}
-                                  </td>
-                                  <td className="px-3 py-2 text-center font-mono font-bold text-slate-800 dark:text-slate-200">
-                                    {tx.voucher_no || tx.serial || tx.rName || `PAY-${idx + 1}`}
-                                  </td>
-                                  <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">
-                                    {Number(tx.amtUSD || tx.amountUSD || 0) > 0
-                                      ? `$${Number(tx.amtUSD || tx.amountUSD || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-                                      : "—"}
-                                  </td>
-                                  <td className="px-3 py-2 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                                    AED {Number(tx.amtAED ?? tx.amountAED ?? tx.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300 font-medium">
-                                    {tx.payment_method || tx.method || tx.credit_account_name || "—"}
-                                  </td>
-                                  <td className="px-3 py-2 text-[11px]">
-                                    <span className="text-rose-600 dark:text-rose-400 font-bold">DR: {tx.debit_account_name || tx.dr || "—"}</span>
-                                    <span className="text-slate-400 mx-1">/</span>
-                                    <span className="text-blue-600 dark:text-blue-400 font-bold">CR: {tx.credit_account_name || tx.cr || "—"}</span>
-                                  </td>
-                                  <td className="px-3 py-2 text-center font-mono text-purple-600 dark:text-purple-400 font-bold">
-                                    {tx.journal_no || tx.rozNo || "—"}
-                                  </td>
-                                  <td className="px-3 py-2 text-right font-mono font-black text-rose-600 dark:text-rose-400">
-                                    AED {Number(tx.showRemainAED ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="px-3 py-2 text-center whitespace-nowrap">
-                                    {renderTransactionPrint(tx)}
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditingPayment({ payment: tx, row: selected });
-                                      }}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 text-[11px] font-bold shadow-xs transition cursor-pointer"
-                                      title={t("edit_payment_entry_tt", currentLanguage)}
-                                    >
-                                      <Edit3 className="h-3 w-3" />
-                                      <span>{translateHeader(currentLanguage, "Edit")}</span>
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    {/* ── TABLE 2: PURCHASE ROZNAMCHA DETAILS ── */}
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm">
-                      <div className="px-4 py-2 bg-slate-50 dark:bg-[#091022] border-b border-slate-200 dark:border-slate-800 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                        {translateHeader(currentLanguage, "Purchase Roznamcha Details")}
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-100 dark:bg-[#0b1329] text-slate-600 dark:text-slate-400 text-[11px] uppercase font-black border-b border-slate-200 dark:border-slate-800">
-                              <Th className="px-3 py-2 text-center w-10">S.#</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Date")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "User")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Branch")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Roz #")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Total Amount (AED)")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Percent")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Advance (AED)")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Balance (AED)")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Total (AED)")}</Th>
-                              <Th className="px-3 py-2 text-center">{t("transfer_label", currentLanguage)}</Th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                            {(() => {
-                              const advPct = advancePercent || 0;
-                              const advAmt = advPct > 0 ? statementPurchaseLocal * (advPct / 100) : Number(selected.advance_paid || 0) * toLocal;
-                              const balAmt = Math.max(0, statementPurchaseLocal - advAmt);
-                              const isTransferred = String(selected.ledger_posting_status || "").toLowerCase() === "posted";
-                              return (
-                                <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                                  <td className="px-3 py-2 text-center font-mono text-slate-500 dark:text-slate-400">1</td>
-                                  <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">{date(_sel.order_date || selected.created_at) || "—"}</td>
-                                  <td className="px-3 py-2 text-slate-800 dark:text-slate-200">{userName}</td>
-                                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{branchName}</td>
-                                  <td className="px-3 py-2 font-mono font-bold text-purple-600 dark:text-purple-400">{_sel.journal_no || selected.purchase_order_no || "—"}</td>
-                                  <td className="px-3 py-2 text-right font-mono font-bold">{statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                  <td className="px-3 py-2 text-center font-mono text-amber-600 dark:text-amber-400 font-bold">{advPct > 0 ? `${advPct}%` : "—"}</td>
-                                  <td className="px-3 py-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">{advAmt.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                  <td className="px-3 py-2 text-right font-mono font-bold text-rose-600 dark:text-rose-400">{balAmt.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                  <td className="px-3 py-2 text-right font-mono font-black text-slate-900 dark:text-white">{statementPurchaseLocal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                  <td className="px-3 py-2 text-center">
-                                    <span className={`font-bold ${isTransferred ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"}`}>{translateHeader(currentLanguage, isTransferred ? "Yes" : "No")}</span>
-                                  </td>
-                                </tr>
-                              );
-                            })()}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    {/* ── TABLE 3: ADVANCE TRANSACTIONS ── */}
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm">
-                      <div className="px-4 py-2 bg-slate-50 dark:bg-[#091022] border-b border-slate-200 dark:border-slate-800 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                        Advance Transactions ({displayAdvanceTx.length} Entries)
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-100 dark:bg-[#0b1329] text-slate-600 dark:text-slate-400 text-[11px] uppercase font-black border-b border-slate-200 dark:border-slate-800">
-                              <Th className="px-3 py-2 text-center w-10">#</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Date")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Roz #")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "R Name")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "No.")}</Th>
-                              <Th className="px-3 py-2 text-emerald-600 dark:text-emerald-400 font-bold">{translateHeader(currentLanguage, "Type")}</Th>
-                              <Th className="px-3 py-2 text-rose-600 dark:text-rose-400 font-bold">{translateHeader(currentLanguage, "Dr.")}</Th>
-                              <Th className="px-3 py-2 text-blue-600 dark:text-blue-400 font-bold">{translateHeader(currentLanguage, "Cr.")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Details")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Amount (AED)")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Action")}</Th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                            {displayAdvanceTx.length === 0 && (
-                              <tr><td colSpan={11} className="px-3 py-6 text-center text-slate-400 font-normal">{translateHeader(currentLanguage, "No records found")}</td></tr>
-                            )}
-                            {displayAdvanceTx.map((tx: any, idx: number) => (
-                              <tr key={tx.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                                <td className="px-3 py-2 text-center font-mono text-slate-500 dark:text-slate-400">{idx + 1}</td>
-                                <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300 font-medium">{tx.date || date(tx.entry_date || tx.created_at) || "—"}</td>
-                                <td className="px-3 py-2 text-center font-mono">{tx.journal_no || tx.rozNo || "—"}</td>
-                                <td className="px-3 py-2 text-center font-mono">{tx.voucher_no || tx.rName || "—"}</td>
-                                <td className="px-3 py-2 text-center font-mono">{tx.payment_method || tx.method || "—"}</td>
-                                <td className="px-3 py-2 text-emerald-600 dark:text-emerald-400 font-bold">{tx.debit_account_name || tx.dr || "—"}</td>
-                                <td className="px-3 py-2 text-blue-600 dark:text-blue-400 font-bold">{tx.credit_account_name || tx.cr || "—"}</td>
-                                <td className="px-3 py-2 text-slate-600 dark:text-slate-300 font-normal">{tx.details || tx.narration || "—"}</td>
-                                <td className="px-3 py-2 text-right font-mono font-black text-slate-900 dark:text-white">{Number(tx.amountAED ?? tx.amtAED ?? tx.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                <td className="px-3 py-2 text-center whitespace-nowrap">
-                                  {renderTransactionPrint(tx)}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setEditingPayment({ payment: tx, row: selected });
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 text-[11px] font-bold shadow-xs transition cursor-pointer"
-                                    title={t("edit_payment_entry_tt", currentLanguage)}
-                                  >
-                                    <Edit3 className="h-3 w-3" />
-                                    <span>{translateHeader(currentLanguage, "Edit")}</span>
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    {/* ── TABLE 4: ENDORSEMENT PAYMENT HISTORY ── */}
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm">
-                      <div className="px-4 py-2 bg-slate-50 dark:bg-[#091022] border-b border-slate-200 dark:border-slate-800 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                        Endorsement Payment History ({displayEndorsement.length} Entries)
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-100 dark:bg-[#0b1329] text-slate-600 dark:text-slate-400 text-[11px] uppercase font-black border-b border-slate-200 dark:border-slate-800">
-                              <Th className="px-3 py-2 text-center w-10">#</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Date")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Roz #")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "R Name")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "No.")}</Th>
-                              <Th className="px-3 py-2 text-emerald-600 dark:text-emerald-400 font-bold">{translateHeader(currentLanguage, "Type")}</Th>
-                              <Th className="px-3 py-2 text-rose-600 dark:text-rose-400 font-bold">{translateHeader(currentLanguage, "Dr.")}</Th>
-                              <Th className="px-3 py-2 text-blue-600 dark:text-blue-400 font-bold">{translateHeader(currentLanguage, "Cr.")}</Th>
-                              <Th className="px-3 py-2">{translateHeader(currentLanguage, "Details")}</Th>
-                              <Th className="px-3 py-2 text-right">{translateHeader(currentLanguage, "Amount (AED)")}</Th>
-                              <Th className="px-3 py-2 text-center">{translateHeader(currentLanguage, "Action")}</Th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                            {displayEndorsement.length === 0 && (
-                              <tr><td colSpan={11} className="px-3 py-6 text-center text-slate-400 font-normal">{translateHeader(currentLanguage, "No records found")}</td></tr>
-                            )}
-                            {displayEndorsement.map((tx: any, idx: number) => (
-                              <tr key={tx.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                                <td className="px-3 py-2 text-center font-mono text-slate-500 dark:text-slate-400">{idx + 1}</td>
-                                <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300 font-medium">{tx.date || date(tx.entry_date || tx.created_at) || "—"}</td>
-                                <td className="px-3 py-2 text-center font-mono">{tx.journal_no || tx.rozNo || "—"}</td>
-                                <td className="px-3 py-2 text-center font-mono">{tx.voucher_no || tx.rName || "—"}</td>
-                                <td className="px-3 py-2 text-center font-mono text-emerald-600 dark:text-emerald-400 font-bold">{tx.payment_method || tx.method || "—"}</td>
-                                <td className="px-3 py-2 text-rose-600 dark:text-rose-400 font-bold">{tx.debit_account_name || tx.dr || "—"}</td>
-                                <td className="px-3 py-2 text-blue-600 dark:text-blue-400 font-bold">{tx.credit_account_name || tx.cr || "—"}</td>
-                                <td className="px-3 py-2 text-slate-600 dark:text-slate-300 font-normal">{tx.details || tx.narration || "—"}</td>
-                                <td className="px-3 py-2 text-right font-mono font-black text-slate-900 dark:text-white">{Number(tx.amountAED ?? tx.amtAED ?? tx.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                <td className="px-3 py-2 text-center whitespace-nowrap">
-                                  {renderTransactionPrint(tx)}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setEditingPayment({ payment: tx, row: selected });
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 text-[11px] font-bold shadow-xs transition cursor-pointer"
-                                    title={t("edit_payment_entry_tt", currentLanguage)}
-                                  >
-                                    <Edit3 className="h-3 w-3" />
-                                    <span>{translateHeader(currentLanguage, "Edit")}</span>
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </>
-                )}
-                {/* ââ PAYMENT ENTRY ACTION / DOUBLE-ENTRY POSTING PANEL ââ */}
-                <EntryPortal slotId="ppe-entry-slot" active={docMode}>
-                {/* Advance Payment Report: no inline entry form — "+ New Payment" opens the entry dialog (portaled to <body>,
-                    so it still shows while this card is hidden). */}
-                <div className={cn("rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1427] overflow-hidden shadow-sm p-4 space-y-4", docMode && activeMode === "advance" && !entryInDialog && "hidden")}>
-                  <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="h-6 w-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-black text-xs">â</span>
-                      <h3 className="text-sm font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                        {translateHeader(currentLanguage, "Record New Payment Voucher / Roznamcha Settlement")}
-                      </h3>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={showEntryDialog}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>{translateHeader(currentLanguage, "Add Payment Entry")}</span>
-                    </button>
-                  </div>
-
-                  {/* Form Inputs Grid (Only shown when + Add Payment Entry is expanded) */}
-                  {isDoubleEntryExpanded && (
-                    <EntryFormShell
-                      title={translateHeader(currentLanguage, "New Roznamcha Entry")}
-                      description={`${translateHeader(currentLanguage, modeLabels[activeMode])} · ${selected.purchase_order_no || ""}`}
-                      closeLabel={translateHeader(currentLanguage, "Close")}
-                      onClose={() => setEntryInDialog(false)}
-                      busy={processingPayment}
-                    >
-                    <div className="space-y-4 animate-in fade-in duration-200">
-                      {entryInDialog && paymentError && <p role="alert" className="mt-2 text-sm text-red-700">{paymentError}</p>}
-                      {/* 1. ACCOUNTS DISPLAY & SELECTION: DR (AUTO-ASSIGNED) & CR (USER-SELECTED) */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50">
-                        <FieldBlock label={t("dr_account_label", currentLanguage)} required>
-                          <div className="relative">
-                            <Input
-                              disabled
-                              className="h-8 bg-white/80 dark:bg-slate-900/90 border-slate-300 dark:border-slate-700 font-bold text-xs text-blue-800 dark:text-blue-300 pl-3 pr-24 shadow-xs"
-                              value={`${doubleEntry.debitName} (${doubleEntry.debitCode})`}
-                            />
-                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800 pointer-events-none whitespace-nowrap">
-                              {translateHeader(currentLanguage, "Auto Party")}
-                            </span>
-                          </div>
-                        </FieldBlock>
-
-                        <FieldBlock label={t("cr_account_label", currentLanguage)} required>
-                          <SearchSelect
-                            label=""
-                            value={paymentSourceLedgerId}
-                            placeholder={t("search_credit_account_cash_bank", currentLanguage)}
-                            options={ledgerOptions}
-                            disabled={loading}
-                            richList={true}
-                            triggerClassName="h-8 text-xs font-semibold bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 shadow-xs"
-                            className="w-full"
-                            onValueChange={(val) => {
-                              setPaymentSourceLedgerId(val);
-                              const led = ledgers.find((l) => ledgerId(l) === val);
-                              if (led && (!paymentType || paymentType === "cash" || paymentType === "bank")) {
-                                const name = ledgerName(led).toLowerCase();
-                                const code = ledgerCode(led).toLowerCase();
-                                if (name.includes("cash") || code.includes("cash")) {
-                                  chooseEntryMethod("cash");
-                                  setPaymentSourceLedgerId(val);
-                                } else {
-                                  chooseEntryMethod("bank");
-                                  setPaymentSourceLedgerId(val);
-                                }
-                              }
-                            }}
-                          />
-                        </FieldBlock>
-                      </div>
-
-                      {/* 2. ROZNAMCHA / VOUCHER CONTROLS */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-900/40 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-                        <FieldBlock label={translateHeader(currentLanguage, "Roznamcha Type")} required>
-                          <select
-                            className="flex h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus-visible:outline-none"
-                            value={roznamchaType}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              setRoznamchaType(value);
-                              if (value === "Cash Book No.") chooseEntryMethod("cash", false);
-                              if (value === "Bank Book No.") chooseEntryMethod("bank", false);
-                            }}
-                          >
-                            <option value="Cash Book No.">{t("cash_book_no", currentLanguage)}</option>
-                            <option value="Roznamcha Book No.">{t("roznamcha_book_no", currentLanguage)}</option>
-                            <option value="Bank Book No.">{t("bank_book_no", currentLanguage)}</option>
-                            <option value="Journal Voucher No.">{t("journal_voucher_no", currentLanguage)}</option>
-                          </select>
-                        </FieldBlock>
-
-                        <FieldBlock label={t("payment_condition", currentLanguage)} required>
-                          <select
-                            className="flex h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus-visible:outline-none"
-                            value={typeDetails.condition || (activeMode === "advance" || activeMode === "endorsement" ? "Advance Payment" : isCredit ? "Credit Payment" : "Remaining Payment")}
-                            onChange={(e) => setTypeDetails((prev) => ({ ...prev, condition: e.target.value }))}
-                          >
-                            <option value="Advance Payment">{t("pc_advance", currentLanguage)}</option>
-                            <option value="Remaining Payment">{t("pc_remaining_balance", currentLanguage)}</option>
-                            <option value="Full Payment">{t("pc_full_clearance", currentLanguage)}</option>
-                            <option value="Part Payment">{t("pc_part_installment", currentLanguage)}</option>
-                            <option value="Credit Payment">{t("pc_credit", currentLanguage)}</option>
-                          </select>
-                        </FieldBlock>
-
-                        <FieldBlock label={t("payment_type_channel", currentLanguage)} required>
-                          <select
-                            className="flex h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus-visible:outline-none"
-                            value={paymentType}
-                            onChange={(e) => chooseEntryMethod(e.target.value as typeof paymentType)}
-                          >
-                            <option value="">{translateHeader(currentLanguage, "- Select Type -")}</option>
-                            <option value="bank">{translateHeader(currentLanguage, "Bank Transfer / TT")}</option>
-                            <option value="cash">{translateHeader(currentLanguage, "Cash in Hand")}</option>
-                            <option value="business">{translateHeader(currentLanguage, "Business / Custom Method")}</option>
-                            <option value="transfer">{translateHeader(currentLanguage, "Inter-branch Transfer")}</option>
-                          </select>
-                        </FieldBlock>
-                      </div>
-
-                      {paymentType === "cash" && (
-                        <FieldBlock label={translateHeader(currentLanguage, "Reference")}>
-                          <Input value={typeDetails.refNo || ""} onChange={event => setTypeDetails(previous => ({ ...previous, refNo: event.target.value }))} />
-                        </FieldBlock>
-                      )}
-                      {/* Dynamic Bank / Method Details */}
-                      {paymentType === "bank" && (
-                        <TransferDetailsSection
-                          bankName={typeDetails.bankName || ""}
-                          onBankNameChange={(bankName) => setTypeDetails(p => ({ ...p, bankName }))}
-                          onBankRecordChange={(bank) => setTypeDetails(p => ({ ...p, bankId: bank?.id || "", bankName: bank?.bank_name || p.bankName }))}
-                          transferMode={typeDetails.method || typeDetails.transferType || ""}
-                          onTransferModeChange={(method) => setTypeDetails(p => ({ ...p, method, transferType: method }))}
-                          transactionReference={typeDetails.transferReferenceNumber || typeDetails.refNo || typeDetails.chequeNo || ""}
-                          onTransactionReferenceChange={(refNo) => setTypeDetails(p => ({ ...p, refNo, transferReferenceNumber: refNo, chequeNo: refNo }))}
-                          countryId={selected.country_id || undefined}
-                          lang={currentLanguage as any}
-                        />
-                      )}
-
-                      {paymentType === "business" && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/40 rounded-xl">
-                          <FieldBlock label={translateHeader(currentLanguage, "Custom Payment Method")} required>
-                            <div className="flex gap-1.5">
-                              <select
-                                className="flex h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                                value={typeDetails.method || ""}
-                                onChange={(e) => setTypeDetails((p) => ({ ...p, method: e.target.value }))}
-                              >
-                                <option value="">{translateHeader(currentLanguage, "- Select Method -")}</option>
-                                <option value="EasyPaisa">{translateHeader(currentLanguage, "EasyPaisa")}</option>
-                                <option value="JazzCash">{translateHeader(currentLanguage, "JazzCash")}</option>
-                                <option value="Hawala / Hundi">{translateHeader(currentLanguage, "Hawala / Hundi")}</option>
-                                {savedMethods.map((m) => <option key={m} value={m}>{m}</option>)}
-                              </select>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => openAddOption("method")}
-                                className="h-8 px-2 text-xs text-purple-700 dark:text-purple-300 font-bold shrink-0"
-                              >
-                                {translateHeader(currentLanguage, "+ Add Method")}
-                              </Button>
-                            </div>
-                          </FieldBlock>
-
-                          <FieldBlock label={translateHeader(currentLanguage, "Channel Reference / Agent Name")}>
-                            <Input
-                              className="h-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                              placeholder={translateHeader(currentLanguage, "Agent name / Reference...")}
-                              value={typeDetails.agentName || ""}
-                              onChange={(e) => setTypeDetails((p) => ({ ...p, agentName: e.target.value }))}
-                            />
-                          </FieldBlock>
-                        </div>
-                      )}
-
-                      {/* MANDATORY PAYMENT DUE TRACKING & SETTLEMENT DETAILS PANEL */}
-                      {selected && (() => {
-                        const sTrack = calculatePaymentDueTracking({
-                          module: "purchase",
-                          record: selected,
-                          referenceDate: new Date(),
-                          preferredKind: ["advance", "endorsement", "credit", "remaining", "final"].includes(activeMode) ? (activeMode as any) : undefined
-                        });
-                        return (
-                          <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/20 space-y-2.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-extrabold text-blue-900 dark:text-blue-300 uppercase tracking-wider flex items-center gap-1.5">
-                                <Receipt className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                                <span>{tGlobal(currentLanguage, "paytrack.payment_status", "Payment Due Tracking & Settlement Details")}</span>
-                              </span>
-                              <Badge variant="outline" className="font-mono text-[11px]">
-                                {selected.purchase_order_no ? `P#${selected.purchase_order_no}` : "PO"}
-                              </Badge>
-                            </div>
-
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                              <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                                <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.supplier_or_customer", "Supplier")}</span>
-                                <span className="font-bold truncate block">{sTrack.supplierOrCustomerName}</span>
-                              </div>
-                              <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                                <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.total_payment_amount", "Total Payment Amount")}</span>
-                                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{poCurrencyHeader} {statementPurchaseForeign.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                              </div>
-                              <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                                <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.amount_paid_received", "Amount Paid")}</span>
-                                <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{poCurrencyHeader} {statTotalPaidFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                              </div>
-                              <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                                <span className="text-[11px] text-rose-600 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.outstanding_balance", "Outstanding Balance")}</span>
-                                <span className="font-mono font-black text-rose-600 dark:text-rose-400">{poCurrencyHeader} {statRemainingFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
-                              <div className="flex items-center gap-2">
-                                <Calendar className="h-4 w-4 text-blue-500" />
-                                <span className="text-slate-500 font-bold">{tGlobal(currentLanguage, "paytrack.agreed_payment_due_date", "Agreed Payment Due Date")}:</span>
-                                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                                  {sTrack.agreedDueDate || tGlobal(currentLanguage, "paytrack.due_date_not_set", "Due Date Not Set")}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {sTrack.isDueToday ? (
-                                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 whitespace-nowrap">
-                                    {tGlobal(currentLanguage, "paytrack.due_today", "Due Today")}
-                                  </span>
-                                ) : sTrack.isOverdue ? (
-                                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 whitespace-nowrap">
-                                    {sTrack.overdueDays}d {tGlobal(currentLanguage, "paytrack.overdue", "Overdue")}
-                                  </span>
-                                ) : sTrack.isUpcoming ? (
-                                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 whitespace-nowrap">
-                                    {sTrack.daysRemaining}d {tGlobal(currentLanguage, "paytrack.days_remaining", "Days Remaining")}
-                                  </span>
-                                ) : null}
-
-                                <span className={cn(
-                                  "px-2 py-0.5 rounded text-[11px] font-bold",
-                                  sTrack.statusBadgeVariant === "emerald" && "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300",
-                                  sTrack.statusBadgeVariant === "amber" && "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300",
-                                  sTrack.statusBadgeVariant === "rose" && "bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300",
-                                  sTrack.statusBadgeVariant === "blue" && "bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300",
-                                  sTrack.statusBadgeVariant === "slate" && "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                                )}>
-                                  {tGlobal(
-                                    currentLanguage,
-                                    sTrack.paymentStatus === "Upcoming" ? "paytrack.status_upcoming" :
-                                    sTrack.paymentStatus === "Due Today" ? "paytrack.status_due_today" :
-                                    sTrack.paymentStatus === "Overdue" ? "paytrack.status_overdue" :
-                                    sTrack.paymentStatus === "Partially Paid" ? "paytrack.status_partially_paid" :
-                                    sTrack.paymentStatus === "Fully Paid" ? "paytrack.status_fully_paid" : "paytrack.due_date_not_set",
-                                    sTrack.paymentStatus
-                                  )}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })()}
-
-                      {/* 3. FINANCIAL AMOUNTS, CURRENCY & LIVE CONVERSION HELPER */}
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                        {/* Left Column (Inputs): 7 cols */}
-                        <div className="lg:col-span-7 space-y-3">
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <FieldBlock label={t("payment_date", currentLanguage)} required>
-                              <Input
-                                type="date"
-                                className="h-8 text-xs font-semibold bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100"
-                                value={paymentDate}
-                                onChange={(e) => setPaymentDate(e.target.value)}
-                              />
-                            </FieldBlock>
-
-                            {!isLocalPayment && (
-                            <FieldBlock label={showManualPurchaseFx ? `${t("exchange_rate", currentLanguage)} (${translateHeader(currentLanguage, "Manual")})` : t("exchange_rate", currentLanguage)} required>
-                              <Input
-                                aria-label={showManualPurchaseFx ? `${t("exchange_rate", currentLanguage)} (${translateHeader(currentLanguage, "Manual")})` : t("exchange_rate", currentLanguage)}
-                                type="number"
-                                step="0.0001"
-                                min="0"
-                                className="h-8 font-mono text-xs font-bold bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100"
-                                value={effectiveInputRate}
-                                onChange={(e) => changePaymentRate(e.target.value)}
-                                placeholder={showManualPurchaseFx ? undefined : String(exRate || 1)}
-                              />
-                            </FieldBlock>
-                            )}
-
-                            {!isLocalPayment && (
-                            <FieldBlock label={`${showManualPurchaseFx ? translateHeader(currentLanguage, "Purchase Amount") : t("payment_amount_usd", currentLanguage)} (${poCurrencyHeader})`}>
-                              <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">
-                                  {poCurrencyHeader}
-                                </span>
-                                <Input
-                                  aria-label={`${translateHeader(currentLanguage, "Purchase Amount")} (${poCurrencyHeader})`}
-                                  className="h-8 pl-12 text-right text-xs font-black font-mono text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800"
-                                  value={calcAmount}
-                                  onChange={(e) => setCalcAmount(e.target.value)}
-                                  placeholder={amount > 0 ? (amount / Number(exchangeRate || 1)).toFixed(2) : "0.00"}
-                                  type="number"
-                                />
-                              </div>
-                            </FieldBlock>
-                            )}
-                          </div>
-
-                          {/* Conversion Calculator Helper */}
-                          {!isLocalPayment && (
-                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5 space-y-2">
-                            <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                              <Calculator className="h-3.5 w-3.5" />
-                              <span>{translateHeader(currentLanguage, "Currency Rate & Conversion Helper")}</span>
-                            </div>
-                            <div className="grid grid-cols-3 gap-2">
-                              <FieldBlock label={translateHeader(currentLanguage, "Foreign Amount")}>
-                                <Input
-                                  className="h-7 text-xs font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
-                                  value={calcAmount}
-                                  onChange={(e) => setCalcAmount(e.target.value)}
-                                  placeholder="0.00"
-                                  type="number"
-                                />
-                              </FieldBlock>
-                              <FieldBlock label={translateHeader(currentLanguage, "Conversion Rate")}>
-                                <Input
-                                  className="h-7 text-xs font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
-                                  value={effectiveInputRate}
-                                  onChange={(e) => changePaymentRate(e.target.value)}
-                                  placeholder={showManualPurchaseFx ? undefined : "3.6725"}
-                                  type="number"
-                                />
-                              </FieldBlock>
-                              <FieldBlock label={translateHeader(currentLanguage, "Operation")}>
-                                <select
-                                  className="flex h-7 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold"
-                                  aria-label={translateHeader(currentLanguage, "Operation")}
-                                  value={effectiveInputOperator}
-                                  onChange={(e) => changePaymentOperator(e.target.value === "div" ? "div" : "mul")}
-                                >
-                                  <option value="mul">{t("multiply_op", currentLanguage)}</option>
-                                  <option value="div">{translateHeader(currentLanguage, "Divide (/)")}</option>
-                                </select>
-                              </FieldBlock>
-                            </div>
-                          </div>
-                          )}
-
-                          <FieldBlock label={`${t("final_local_amount", currentLanguage)} (${baseCurrency})`} required>
-                            <div className="relative">
-                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">
-                                <CurrencyName code={baseCurrency} />
-                              </span>
-                              <Input
-                                className="h-8 pl-12 text-right text-xs font-black font-mono bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100"
-                                aria-label={`${t("final_local_amount", currentLanguage)} (${baseCurrency})`}
-                                value={showManualPurchaseFx ? exactAllocation ? String(exactAllocation.amountLocal) : "" : showCalcPanel && calcFinal !== null ? calcFinal.toFixed(2) : finalPayment}
-                                readOnly={showManualPurchaseFx}
-                                onChange={(e) => setFinalPayment(e.target.value)}
-                                placeholder="0.00"
-                                type="number"
-                                step="0.01"
-                                min="0"
-                              />
-                            </div>
-                          </FieldBlock>
-
-                          <FieldBlock
-                            label={t("comments_label", currentLanguage)}
-                            action={<VoiceDictateButton context="accounts" lang={currentLanguage} value={remarks} onChange={setRemarks} />}
-                          >
-                            <textarea
-                              rows={2}
-                              className="flex w-full rounded-md border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500"
-                              value={remarks}
-                              onChange={(e) => setRemarks(e.target.value)}
-                              placeholder={t("add_transaction_narration_example", currentLanguage)}
-                            />
-                          </FieldBlock>
-                        </div>
-
-                        {/* Right Column: DR & CR Live Double Entry Cards (5 cols) */}
-                        <div className="lg:col-span-5 space-y-3">
-                          {/* DR Card */}
-                          <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-[#091022] p-3.5 shadow-sm">
-                            <div className="flex items-center justify-between pb-2 border-b border-blue-200 dark:border-blue-900/40">
-                              <div className="flex items-center gap-1.5">
-                                <span className="inline-flex rounded bg-blue-600 px-1.5 py-0.5 text-[11px] font-black text-white whitespace-nowrap">{translateHeader(currentLanguage, "DR")}</span>
-                                <span className="text-xs font-black uppercase tracking-wider text-blue-800 dark:text-blue-400">
-                                  {translateHeader(currentLanguage, "DR ACCOUNTS")}
-                                </span>
-                              </div>
-                              <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-white dark:bg-blue-950 px-2 py-0.5 rounded-full border border-blue-300 dark:border-blue-800 whitespace-nowrap">
-                                {translateHeader(currentLanguage, "Settlement Target")}
-                              </span>
-                            </div>
-                            <div className="mt-2.5 space-y-1 text-xs">
-                              <div className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">{translateHeader(currentLanguage, "Account Name")}</div>
-                              <div className="font-extrabold text-slate-900 dark:text-white text-sm">{doubleEntry.debitName}</div>
-                              <div className="flex justify-between text-[11px] pt-1">
-                                <span className="text-slate-600 dark:text-slate-400">{translateHeader(currentLanguage, "Account No")}: {doubleEntry.debitCode}</span>
-                                <span className="text-slate-700 dark:text-slate-300 font-semibold">{doubleEntry.debitBranch}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* CR Card */}
-                          <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-[#091022] p-3.5 shadow-sm">
-                            <div className="flex items-center justify-between pb-2 border-b border-rose-200 dark:border-rose-900/40">
-                              <div className="flex items-center gap-1.5">
-                                <span className="inline-flex rounded bg-rose-600 px-1.5 py-0.5 text-[11px] font-black text-white whitespace-nowrap">{translateHeader(currentLanguage, "CR")}</span>
-                                <span className="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-400">
-                                  {translateHeader(currentLanguage, "CR ACCOUNT'S")}
-                                </span>
-                              </div>
-                              <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 bg-white dark:bg-rose-950 px-2 py-0.5 rounded-full border border-rose-300 dark:border-rose-800 whitespace-nowrap">
-                                {translateHeader(currentLanguage, "Payment Source")}
-                              </span>
-                            </div>
-                            <div className="mt-2.5 space-y-1 text-xs">
-                              <div className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">{translateHeader(currentLanguage, "Selected Source Account")}</div>
-                              <div className="font-extrabold text-slate-900 dark:text-white text-sm">{doubleEntry.creditName}</div>
-                              <div className="flex justify-between text-[11px] pt-1">
-                                <span className="text-slate-600 dark:text-slate-400">{translateHeader(currentLanguage, "Account No")}: {doubleEntry.creditCode}</span>
-                                <span className="text-emerald-700 dark:text-emerald-400 font-bold">{sourceBalanceText}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Balanced Live Status Pill */}
-                          <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/40 bg-indigo-50/60 dark:bg-indigo-950/30 p-3 text-indigo-900 dark:text-indigo-200 text-xs">
-                            <div className="font-bold flex items-center justify-between">
-                              <span>{translateHeader(currentLanguage, "Double-Entry Live Status")}</span>
-                              <span className="font-black text-[11px] bg-indigo-600 text-white px-2 py-0.5 rounded-full whitespace-nowrap">{translateHeader(currentLanguage, "BALANCED")}</span>
-                            </div>
-                            <div className="text-[11px] mt-1 font-semibold text-indigo-700 dark:text-indigo-300 truncate">
-                              DR: {doubleEntry.debitCode} ➔ CR: {doubleEntry.creditCode}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Submit Action Button */}
-                      {(() => {
-                        const missing: string[] = [];
-                        if (!paymentDebitLedgerId) missing.push(t("debit_account_party_supplier", currentLanguage));
-                        if (!paymentSourceLedgerId) missing.push(t("payment_source_account", currentLanguage));
-                        // The server allocates the internal voucher serial; the bank reference is separate.
-                        if (!paymentType) missing.push(t("payment_type_label", currentLanguage));
-                        if (!(amount > 0)) missing.push(t("payment_amount_label", currentLanguage));
-
-                        return (
-                          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
-                            <div className="text-xs text-slate-600 dark:text-slate-400">
-                              {t("posting_colon", currentLanguage)} <span className="text-blue-600 dark:text-blue-400 font-bold">DR{doubleEntry.debitName} ({doubleEntry.debitCode})</span> ➔ <span className="text-rose-600 dark:text-rose-400 font-bold">CR {doubleEntry.creditName} ({doubleEntry.creditCode})</span>
-                            </div>
-                            <Button
-                              type="button"
-                              onClick={handleProcessPayment}
-                              disabled={processingPayment || missing.length > 0}
-                              className="h-10 px-6 font-bold text-xs uppercase shadow-md transition bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
-                            >
-                              {processingPayment ? t("processing_label", currentLanguage) : t(activeMode === "endorsement" ? "post_endorsement_payment" : activeMode === "advance" ? "post_advance_payment" : isCredit ? "post_credit_payment" : "post_remaining_payment", currentLanguage)}
-                            </Button>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                    </EntryFormShell>
-                  )}
-
-                  {paymentSuccess && (
-                    <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-800 dark:text-emerald-300 animate-in fade-in duration-300">
-                      <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
-                      <div>
-                        <div className="font-bold mb-0.5">{t("payment_posted_successfully", currentLanguage)}</div>
-                        <div className="text-xs">{paymentSuccess}</div>
-                        {postedVoucher?.orderId === selected.id && <Button type="button" size="sm" className="mt-2" disabled={receiptLoading} onClick={() => void openPostedPurchaseVoucher(postedVoucher.orderId, postedVoucher.paymentId)}>
-                          <Printer className="me-1 h-4 w-4" />{t("row_print_receipt", currentLanguage)}
-                        </Button>}
-                      </div>
-                    </div>
-                  )}
-                  {paymentError && (
-                    <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-                      ❌ {paymentError}
-                    </div>
-                  )}
-                  {!docMode && receiptError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{receiptError}</p>}
-                </div>
-                </EntryPortal>
-              </div>
-            )}
-
-                  {/* TAB 4: TRANSPORT & BATCHES */}
-                  {(
-                    <div className="order-3 space-y-3">
-                {/* Container Selection / Active Container Banner for Remaining Mode */}
-                {activeMode === "remaining" && fromLoading && (
-                  <EntryPortal slotId="ppe-container-slot" active={docMode}>
-                  <div className="flex flex-wrap items-center justify-between gap-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-2.5 shadow-sm">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white font-bold shrink-0">
-                        <Truck className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-black text-blue-900 dark:text-blue-200 flex items-center gap-2">
-                          <span>Active Container: {selectedLoadingRecord?.loading_record_no || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("loadingRecordId") : "") || "Loaded Batch"}</span>
-                          <span className="text-[11px] bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap">Proportional Batch</span>
-                        </div>
-                        <div className="text-[11px] text-blue-700 dark:text-blue-300 mt-0.5">
-                          Loaded Value: <strong className="font-mono">{money(loadingPurchaseAmount, poCurrency)}</strong> | Allocated Advance: <strong className="font-mono text-emerald-600 dark:text-emerald-400">{money(loadingAdvancePaid, poCurrency)}</strong> | Remaining Batch Due: <strong className="font-mono text-rose-600 dark:text-rose-400">{money(outstandingBalance, poCurrency)}</strong>
-                        </div>
-                      </div>
-                    </div>
-                    {activeMode === "remaining" && !isLocalSelected && Boolean(selectedLoadingRecord?.id) && isPurchaseBalanceCleared(Number(selectedLoadingDue?.outstanding ?? 1)) && (
-                      <a
-                        href={`/dashboard/purchase/purchase-transit-lane?source=purchase_booking&sourceId=${encodeURIComponent(String(selectedLoadingRecord.id))}&focus=${encodeURIComponent(String(selectedLoadingRecord.id))}`}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"
-                      >
-                        {translateHeader(currentLanguage, "Transfer to Lane")}
-                      </a>
-                    )}
-                    {loadingRecords.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSelectedLoadingRecord(null)}
-                        className="text-xs font-bold border-blue-300 hover:bg-blue-100 dark:border-blue-700 dark:hover:bg-blue-900/40 cursor-pointer"
-                      >
-                        Switch Container
-                      </Button>
-                    )}
-                  </div>
-                  </EntryPortal>
-                )}
-
-                {activeMode === "remaining" && !fromLoading && (
-                  <div className="bg-amber-50/40 border border-amber-200 rounded-xl p-5 dark:bg-amber-950/10 dark:border-amber-900/40 text-center space-y-3">
-                    <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600">
-                      <Truck className="h-5 w-5" />
-                    </div>
-                    <div className="space-y-0.5">
-                      <h3 className="text-xs font-black uppercase text-amber-800 dark:text-amber-400">{t("select_loaded_container", currentLanguage) || "Select Loaded Container / Batch"}</h3>
-                      <p className="text-[11px] text-slate-500 max-w-md mx-auto">
-                        {t("select_container_instruction", currentLanguage) || "Select a loaded container below to post its proportional remaining payment."}
-                      </p>
-                    </div>
-                    {loadingLoadingRecords ? (
-                      <div className="text-xs text-amber-700 italic flex items-center justify-center gap-1.5 py-4">
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" />
-                        {t("loading_container_records", currentLanguage) || "Loading container records..."}
-                      </div>
-                    ) : loadingRecords.length > 0 ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1 max-h-[280px] overflow-y-auto p-1">
-                        {loadingRecords.map((lr) => {
-                          const poRow = selected || {};
-                          const finance = calcLoadingFinance(lr, poRow, poRow.form_data?.form || {});
-                          const loadedQty = lr.loaded_quantity ?? lr.report_payload?.loadedQuantity ?? lr.loadedQuantity ?? 0;
-                          const poAdvanceAmt = Number(poRow.advance_paid || poRow.form_data?.form?.advanceAmount || 0);
-                          const totalPOQuantity = Number(
-                            poRow.form_data?.totals?.totalQuantity ||
-                            goods.reduce((acc: number, item: any) => acc + Number(item.qtyNo || item.quantity || 0), 0) ||
-                            poRow.form_data?.form?.quantity ||
-                            1
-                          );
-                          const loadedAdvanceUSD = totalPOQuantity > 0 ? (loadedQty / totalPOQuantity) * poAdvanceAmt : poAdvanceAmt;
-                          const loadedRemainingUSD = Math.max(0, finance.amountUSD - loadedAdvanceUSD);
-
-                          return (
-                            <button
-                              key={lr.id}
-                              type="button"
-                              onClick={() => handleSelectLoadingRecord(lr)}
-                              className="flex flex-col text-left p-3 rounded-xl border border-slate-200 bg-white hover:border-blue-500 hover:shadow-md transition text-xs space-y-1.5 dark:bg-slate-900 dark:border-slate-800 shadow-xs cursor-pointer"
-                            >
-                              <div className="flex justify-between items-center w-full">
-                                <span className="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                                  Container #{lr.loading_record_no || lr.container_number || lr.report_payload?.containerNumber || "-"}
-                                </span>
-                                <span className="text-[11px] font-black uppercase text-blue-600 bg-blue-50 dark:bg-blue-950/30 dark:text-blue-400 px-2 py-0.5 rounded-full whitespace-nowrap">
-                                  {Number(loadedQty).toLocaleString()} {lr.report_payload?.unit || "Bags"}
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-400 w-full">
-                                <div>Net: <span className="font-semibold text-slate-700 dark:text-slate-300">{Number(finance.netWeight || 0).toLocaleString()} KG</span></div>
-                                <div>Gross: <span className="font-semibold text-slate-700 dark:text-slate-300">{Number(finance.grossWeight || 0).toLocaleString()} KG</span></div>
-                                <div className="col-span-2 border-t border-slate-100 dark:border-slate-800 pt-1 mt-0.5 flex justify-between items-center w-full">
-                                  <span>Batch Due:</span>
-                                  <span className="font-black text-xs text-rose-600 dark:text-rose-400">{money(loadedRemainingUSD, poCurrency)}</span>
-                                </div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-slate-400 italic py-4 bg-slate-50 dark:bg-slate-900/10 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
-                        No loaded containers found for this purchase order.
-                        <div className="text-[11px] text-slate-400 mt-0.5 font-normal">Please make sure the containers are added and loaded in the Loading module first.</div>
-                      </div>
-                    )}
-                  </div>
-                )}
-                      {!docMode && (
-                        <BillRouteTable
-                          title={translateHeader(currentLanguage, "Loading & Receiving")}
-                          headings={[translateHeader(currentLanguage, "Stage"), translateHeader(currentLanguage, "Country"), translateHeader(currentLanguage, "Port"), translateHeader(currentLanguage, "Date")]}
-                          stages={[
-                            { stage: translateHeader(currentLanguage, "Loading"), country: loadingCountry, port: transport.loadingPort || form.loadingPort, date: loadingDate },
-                            ...(form.hasTransit === "yes" ? [{ stage: translateHeader(currentLanguage, "Transit"), country: form.transitCountry, port: form.transitPort, date: form.transitDate }] : []),
-                            { stage: translateHeader(currentLanguage, "Receiving"), country: receivingCountry, port: transport.receivedPort || form.receivedPort || form.receivingPort, date: receivedDate },
-                          ]}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-
-
-                {/* Edit Payment Modal for Table 3 and Table 4 Entries */}
-                {editingPayment && (docMode ? (fn: React.ReactNode) => createPortal(fn, document.body) : (fn: React.ReactNode) => fn)(
-                  <PaymentEditModal
-                    open={Boolean(editingPayment)}
-                    onOpenChange={(open) => {
-                      if (!open) setEditingPayment(null);
-                    }}
-                    payment={editingPayment.payment}
-                    row={editingPayment.row || selected}
-                    session={session}
-                    ledgers={ledgers}
-                    baseCurrency={baseCurrency}
-                    onSuccess={() => {
-                      setEditingPayment(null);
-                      // Trigger custom refresh event
-                      window.dispatchEvent(new CustomEvent("refresh-payments"));
-                    }}
-                  />
-                )}
-
-              </div>
-              </>
-            );
+            return docNode;
           })()}
-        </PaymentPanelShell>
+        </div>
       )}
 
 
@@ -7377,21 +5850,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         />
       )}
 
-      {editingPayment && !selected && (
-        <PaymentEditModal
-          open={!!editingPayment}
-          onOpenChange={(open) => !open && setEditingPayment(null)}
-          payment={editingPayment.payment}
-          row={editingPayment.row}
-          session={session}
-          ledgers={ledgers}
-          baseCurrency={baseCurrency}
-          onSuccess={() => {
-            const el = document.getElementById("refresh-btn");
-            if (el) el.click();
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -7480,7 +5938,7 @@ function ReportActions({ rows, mode }: { rows: PurchaseOrderRow[]; mode: Payment
   );
 }
 
-function RowActions({ onSelect, rowId }: { onSelect: () => void; rowId: string }) {
+function RowActions({ onSelect }: { onSelect: () => void; rowId: string }) {
   const currentLanguage = useActiveLanguage() as LanguageCode;
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });

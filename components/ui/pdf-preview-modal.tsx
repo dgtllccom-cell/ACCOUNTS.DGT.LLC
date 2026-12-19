@@ -1,5 +1,6 @@
 "use client";
 
+import { DocumentEmailDialog, type EmailDocument } from "@/features/email/components/document-email-dialog";
 import { documentShareMessage } from "@/lib/whatsapp/share-messages";
 import { renderPaginatedPdf } from "@/lib/reports/pdf-paginate";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -7,7 +8,7 @@ import React, { useEffect, useRef, useState, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { usePrintStore } from "@/lib/store/print-store";
 import { Button } from "@/components/ui/button";
-import { X, Palette, Printer, Download, Mail, Share2, Menu, FileText, LayoutList, ZoomIn, ZoomOut, Maximize, MoveHorizontal } from "lucide-react";
+import { X, SlidersHorizontal, Printer, Download, Mail, Share2, Menu, FileText, LayoutList, ZoomIn, ZoomOut, Maximize, MoveHorizontal } from "lucide-react";
 import {
   PAGE_GAP_PX,
   PAGINATED_ATTR,
@@ -23,13 +24,13 @@ import {
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { localizeDocumentCurrencies } from "@/lib/i18n/currency-label";
-import { applyFormDesign, canChangeDesign, markTitles, designMargin, formKeyOf, formNameOf, formSheetMm, isRedesigned } from "@/lib/print-templates/form-design";
+import { applyFormDesign, canChangeDesign, markTitles, designMargin, formKeyOf, formNameOf, formSheetMm, isRedesigned, readParts } from "@/lib/print-templates/form-design";
 import { PAPERS } from "@/lib/print-templates/paper";
 import { applyColumns, columnHeadings } from "@/lib/print-templates/form-columns";
 import { englishTitle, sameHeading } from "@/lib/i18n/print-documents";
 import { studioWord } from "@/lib/i18n/office-studio";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
-import { FormDesignPanel } from "@/features/office-studio/components/form-design-panel";
+import { FormDesignPanel, PanelButtons, useSidePanel } from "@/features/office-studio/components/form-design-panel";
 import { applyPrintTemplateStyle, isPrintTemplateStyle, type PrintTemplateStyle } from "@/lib/reports/print-template-style";
 
 const DOC_LANGS: Array<{ code: string; label: string }> = [
@@ -68,8 +69,8 @@ export function PdfPreviewModal() {
   const redesigned = canDesign && (drawsDesign === true || isRedesigned(design));
   const [headings, setHeadings] = useState<string[]>([]);
   useEffect(() => { setHeadings([]); }, [isOpen, title]);
-  const [designOpen, setDesignOpen] = useState(false);
-  useEffect(() => { setDesignOpen(false); }, [isOpen]);
+  const sidePanel = useSidePanel(isOpen);
+  const { open: designOpen, setOpen: setDesignOpen } = sidePanel;
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
   const [previewLang, setPreviewLang] = useState<string>(docLang || "en");
   const htmlContent = useMemo(() => {
@@ -79,6 +80,7 @@ export function PdfPreviewModal() {
     const styled = applyPrintTemplateStyle(reportHtml, usePrintTemplates && design.design === "original" ? printTemplate : "original");
     return canDesign ? applyFormDesign(styled, design) : styled;
   }, [reportHtml, usePrintTemplates, printTemplate, canDesign, design, drawsDesign, rebuild, previewLang, orientation]);
+  const parts = useMemo(() => (drawsDesign ? readParts(htmlContent ?? "") : null), [drawsDesign, htmlContent]);
   const firstPath = useRef(pathname);
   useEffect(() => {
     if (pathname !== firstPath.current) {
@@ -115,6 +117,7 @@ export function PdfPreviewModal() {
   const [pages, setPages] = useState<number[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [emailDoc, setEmailDoc] = useState<EmailDocument | null>(null);
   const fixedA4Pages = wantsFixedA4Pages(htmlContent || "");
   const linkedPaymentStatement = /^\s*(?:<!doctype html>\s*)?<html\b[^>]*\bdata-erp-linked-payment-statement=["']true["']/i.test(htmlContent || "");
   const strictDownload = fixedA4Pages || linkedPaymentStatement;
@@ -318,7 +321,19 @@ export function PdfPreviewModal() {
     }
   };
 
-  const handleDownloadPdf = async () => {
+  // Every finished PDF is saved (unless it is only wanted for email) and then offered in the email window.
+  const handleDownloadPdf = async (saveToDisk = true) => {
+    const sink = (blob: Blob, name: string) => {
+      if (saveToDisk) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }
+      setEmailDoc({ blob, filename: name, title: title || "ERP Document" });
+    };
     // Generate PDF from the bundled html2pdf.js dependency. Keeping this local
     // avoids a CDN/network dependency in offline/VPS environments.
     const safeName = (title || "ERP-Report").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "erp-report";
@@ -345,7 +360,7 @@ export function PdfPreviewModal() {
             content.right > inner.right + 2 || content.left < inner.left - 2 ||
             body.scrollWidth > body.clientWidth + 2;
         })) throw new Error("Statement content exceeds its paginated sheet");
-        await downloadPaginatedSheetsPdf(doc, orientation, filename);
+        await downloadPaginatedSheetsPdf(doc, orientation, filename, { sink });
         setFixedPdfStatus("idle");
       } catch (err) {
         console.error("Local Purchase statement PDF download failed", err);
@@ -362,7 +377,7 @@ export function PdfPreviewModal() {
         const doc = iframeRef.current?.contentDocument;
         if (!doc) throw new Error("Fixed A4 print preview is not ready");
         await waitForDocumentAssets(doc);
-        await downloadPaginatedSheetsPdf(doc, "portrait", filename, { fixedA4Pages: true });
+        await downloadPaginatedSheetsPdf(doc, "portrait", filename, { fixedA4Pages: true, sink });
         setFixedPdfStatus("idle");
       } catch (err) {
         console.error("Fixed A4 PDF download failed", err);
@@ -374,7 +389,7 @@ export function PdfPreviewModal() {
     try {
       // Paginated preview: rasterise exactly the sheets on screen.
       if (paginate && iframeRef.current?.contentDocument?.documentElement.hasAttribute(PAGINATED_ATTR)) {
-        await downloadPaginatedSheetsPdf(iframeRef.current.contentDocument, orientation, filename, { sheet: sheetMm });
+        await downloadPaginatedSheetsPdf(iframeRef.current.contentDocument, orientation, filename, { sheet: sheetMm, sink });
         return;
       }
       // Preferred path: paginate the report's data table into real A4 pages (all rows, repeated
@@ -384,6 +399,7 @@ export function PdfPreviewModal() {
           html: sanitizedHtml,
           orientation,
           filename,
+          sink,
           pageWord: translateHeader(previewLang, "PAGE"),
           rtl: ["ur", "ar", "fa", "ps"].includes(previewLang),
         });
@@ -409,7 +425,7 @@ export function PdfPreviewModal() {
 
           const html2pdfModule: any = await import("html2pdf.js");
           const html2pdf = html2pdfModule.default || html2pdfModule;
-          await html2pdf().set(opt).from(element).save();
+          sink(await html2pdf().set(opt).from(element).outputPdf("blob"), filename);
       }
     } catch (error) {
       console.error("PDF download error:", error);
@@ -487,6 +503,7 @@ export function PdfPreviewModal() {
     // 1. Download/prepare the PDF first so the user has the official file ready to attach
     try {
       await handleDownloadPdf();
+      setEmailDoc(null); // WhatsApp was chosen, not email
     } catch {
       // Continue to messaging window
     }
@@ -501,16 +518,8 @@ export function PdfPreviewModal() {
       window.open(`mailto:?subject=${subject}&body=${encodeURIComponent(linkedStatementDraft())}`, "_blank");
       return;
     }
-    // 1. Ensure verified PDF document is generated/downloaded for the user
-    try {
-      await handleDownloadPdf();
-    } catch {
-      // Continue to mail client
-    }
-    // 2. Open verified email client with standardized ERP reference
-    const subject = encodeURIComponent(`ERP Document: ${title}`);
-    const body = encodeURIComponent(`Dear Recipient,\n\nPlease find attached the verified ERP report for ${title}.\n\nThe PDF file has been prepared from the Digital Dock ERP system.\n\nBest regards,\nERP Operations Team`);
-    window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
+    // Build the PDF and open the email window with it attached; nothing is sent until the user presses Send.
+    await handleDownloadPdf(false);
   };
 
   // Inject dynamic styles into the iframe for orientation and paper size.
@@ -624,7 +633,7 @@ export function PdfPreviewModal() {
   `;
 
   const designPanel = designOpen && (
-    <FormDesignPanel form={form} headings={headings} hasOriginal={!drawsDesign} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
+    <FormDesignPanel form={form} headings={headings} hasOriginal={!drawsDesign} panel={sidePanel} parts={parts} formKey={formKey} canDesign={canDesign} orientation={orientation} onOrientation={chooseOrientation} onClose={() => setDesignOpen(false)}>
           {usePrintTemplates && design.design === "original" && (
             <select
               value={printTemplate}
@@ -688,19 +697,20 @@ export function PdfPreviewModal() {
           <button
             type="button"
             aria-expanded={designOpen}
-            onClick={() => setDesignOpen((v) => !v)}
+            onClick={() => setDesignOpen(!designOpen)}
             className="flex items-center gap-1.5 rounded bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 aria-expanded:bg-blue-600 aria-expanded:text-white"
           >
-            <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{studioWord("design", lang)}</span>
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{studioWord("settings", lang)}</span>
           </button>
+          {canDesign && <PanelButtons panel={sidePanel} className="flex items-center gap-1.5 rounded bg-slate-800 px-2 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 aria-expanded:bg-blue-600 aria-expanded:text-white" />}
 
           {!scrollPreview && <div className="hidden text-xs font-medium text-slate-300 px-2 border-x border-slate-700 sm:block">
             {tt("pdfprev.page_of", "Page {current} of {total}").replace("{current}", String(currentPage)).replace("{total}", String(paginate ? Math.max(1, paginatedCount) : pages.length))}
           </div>}
 
           <span className="hidden text-[11px] font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700 select-none sm:inline">
-            {sheetMm ? PAPERS.find((p) => p.id === design.paper)?.name ?? `${sheetMm.w} × ${sheetMm.h}` : "A4"}
+            {sheetMm ? translateHeader(previewLang || lang, PAPERS.find((p) => p.id === design.paper)?.name ?? `${sheetMm.w} × ${sheetMm.h}`) : "A4"}
           </span>
 
           {paginate && (
@@ -817,7 +827,7 @@ export function PdfPreviewModal() {
       {paginate ? (
         <div className="flex min-h-0 flex-1 overflow-hidden max-md:flex-col">
           {/* Start-side page list: real thumbnails of the paginated sheets (flips to the right in RTL) */}
-          <aside className="hidden w-44 shrink-0 flex-col border-e border-slate-700 bg-[#0f172a] md:flex" aria-label={tt("pdfprev.pages", "Pages")}>
+          <aside className="hidden w-44 shrink-0 flex-col border-e border-slate-700 bg-[#0f172a] md:flex rtl:md:order-last rtl:md:border-e-0 rtl:md:border-s" aria-label={tt("pdfprev.pages", "Pages")}>
             <div className="flex items-center justify-between border-b border-slate-700 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
               <span>{tt("pdfprev.pages", "Pages")}</span>
               <span className="rounded bg-slate-800 px-1.5 py-0.5 tabular-nums text-slate-200" dir="ltr">{paginatedCount || "…"}</span>
@@ -948,6 +958,7 @@ export function PdfPreviewModal() {
           background: #475569; 
         }
       `}} />
+      {emailDoc && <DocumentEmailDialog doc={emailDoc} onClose={() => setEmailDoc(null)} />}
     </div>
   );
 }

@@ -67,6 +67,8 @@ export interface BookingReportData {
   invoiceDate: string;
   status: BookingReportStatus;
   paymentType: string;
+  /** How the payment is received (cash / bank / transfer_account) — a label only. */
+  paymentMethod: string;
   shipType: string;
   loadingType: string;
   branch: { name: string; code: string; type: string; parent: string; userName: string; userRole: string };
@@ -93,10 +95,10 @@ export interface BookingReportData {
     finalPaymentDate: string;
     details: string;
   };
-  loading: { fromCountry: string; fromPort: string; date: string; shippingLine: string; vesselName: string; voyageNo: string };
-  receiving: { toCountry: string; toPort: string; date: string; finalDestination: string; shippingLine: string };
+  loading: { /** how this part travels, when it was asked */ by?: string; fromCountry: string; fromPort: string; date: string; shippingLine: string; vesselName: string; voyageNo: string };
+  receiving: { by?: string; toCountry: string; toPort: string; date: string; finalDestination: string; shippingLine: string };
   /** the country crossed between loading and receiving; null when the bill has no transit */
-  transit?: { country: string; port: string; date: string } | null;
+  transit?: { by?: string; country: string; port: string; date: string } | null;
   remarks: Record<BookingReportRemarkKind, string>;
   /** posted / transferred: amounts, accounts and remarks are read-only (see bookingRemarksEditable) */
   locked: boolean;
@@ -299,7 +301,8 @@ export function buildPurchaseBookingReport(
     invoiceDate: first(form.invoiceDate, form.billDate),
     status: normalizeBookingStatus(r),
     paymentType: first(form.paymentType),
-    shipType: first(form.shipmentType, form.shipType, form.shippingMode),
+    paymentMethod: first(form.paymentMethod),
+    shipType: first(form.shipRoute, form.shipmentType, form.shipType, form.shippingMode),
     loadingType: first(form.loadingType, form.incoterm, form.deliveryTerms),
     branch: {
       name: first(form.branchName),
@@ -361,6 +364,7 @@ export function buildPurchaseBookingReport(
       details: first(form.paymentDaysAndMethodDetails),
     },
     loading: {
+      by: first(form.loadingMode),
       fromCountry: first(form.loadingCountry),
       fromPort: first(form.loadingPort, form.loadingLocation, form.loadingBorder),
       date: first(form.loadingDate),
@@ -369,9 +373,10 @@ export function buildPurchaseBookingReport(
       voyageNo: first(form.voyageNo, form.voyageNumber, form.flightNo),
     },
     transit: form.hasTransit === "yes"
-      ? { country: first(form.transitCountry), port: first(form.transitPort), date: first(form.transitDate) }
+      ? { by: first(form.transitMode), country: first(form.transitCountry), port: first(form.transitPort), date: first(form.transitDate) }
       : null,
     receiving: {
+      by: first(form.receivingMode),
       toCountry: first(form.receivedCountry, form.receivingCountry),
       toPort: first(form.receivedPort, form.receivingPort, form.receivedPortName, form.receivedBorder),
       date: first(form.receivedDate, form.receivingDate),

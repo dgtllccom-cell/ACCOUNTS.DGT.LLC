@@ -3,7 +3,8 @@ import { z } from "zod";
 import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 
@@ -49,7 +50,17 @@ export async function GET(request: NextRequest, { params }: Params) {
     const limit = Math.min(100, Math.max(1, Number(request.nextUrl.searchParams.get("limit") ?? 50)));
     const offset = (page - 1) * limit;
 
-    const supabase = await createServerSupabaseClient();
+    const supabase = createSupabaseAdminClient();
+
+    const { data: owner } = await (supabase as any)
+      .from("whatsapp_conversations")
+      .select("country_id, country_branch_id, city_branch_id")
+      .eq("id", id)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (!owner || !canSeeWhatsAppRow(session, owner)) {
+      return apiOk({ messages: [], pagination: { page, limit, total: 0, pages: 0 } });
+    }
 
     const { data: messages, error, count } = await (supabase as any)
       .from("whatsapp_messages")
@@ -86,6 +97,10 @@ export async function GET(request: NextRequest, { params }: Params) {
       // keep original names
     }
 
+    // Pictures and documents are served by the media route, which checks who may see them.
+    const MEDIA = new Set(["image", "document", "audio", "video", "sticker"]);
+    localizedMessages = localizedMessages.map((m: any) => (MEDIA.has(m.message_type) ? { ...m, media_url: `/api/erp/whatsapp/media/${m.id}` } : m));
+
     return apiOk({
       messages: localizedMessages,
       pagination: { page, limit, total: count ?? 0, pages: Math.ceil((count ?? 0) / limit) }
@@ -102,7 +117,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
     const { id } = await params;
     const body = sendMessageSchema.parse(await request.json());
-    const supabase = await createServerSupabaseClient();
+    const supabase = createSupabaseAdminClient();
 
     // Load conversation + account
     const { data: conv } = await (supabase as any)
@@ -118,7 +133,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       .is("deleted_at", null)
       .maybeSingle();
 
-    if (!conv) return apiOk({ error: "Conversation not found" });
+    if (!conv || !canSeeWhatsAppRow(session, conv)) return apiOk({ error: "Conversation not found" });
 
     authorizeApiScope(session, {
       resource: "whatsapp",

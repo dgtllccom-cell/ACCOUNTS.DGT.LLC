@@ -58,6 +58,52 @@ export function normalizeShipType(value: unknown): ShipType {
   return "By Sea";
 }
 
+/**
+ * The way the goods travel. `shippingMode` keeps its four stored values (posting, loading and ports read them); the fuller way,
+ * such as by road to the port and then by sea, is kept beside it in `shipRoute` / `shipModes`.
+ */
+export type ShipRoute = { name: string; modes: ShipType[]; transit: boolean; /** word in the central dictionary (pbk.*) */ key?: string };
+export const SHIP_ROUTES: readonly ShipRoute[] = [
+  { name: "By Sea", modes: ["By Sea"], transit: false, key: "ship_sea_direct" },
+  { name: "By Sea with Transit", modes: ["By Sea"], transit: true, key: "ship_sea_transit" },
+  { name: "By Road", modes: ["By Road"], transit: false, key: "ship_road" },
+  { name: "By Road with Transit", modes: ["By Road"], transit: true, key: "ship_road_transit" },
+  { name: "By Road and By Sea", modes: ["By Sea", "By Road"], transit: false, key: "ship_road_sea" },
+  { name: "By Train", modes: ["By Train"], transit: false, key: "ship_train" },
+  { name: "By Air", modes: ["By Air"], transit: false, key: "ship_air" },
+];
+export const sameRoute = (a: unknown, b: unknown) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+/** the stored mode of a way that uses several: the sea leg carries the B/L, then air, train and road */
+export const mainMode = (modes: readonly ShipType[]): ShipType => (["By Sea", "By Air", "By Train", "By Road"] as const).find((m) => modes.includes(m)) ?? "By Sea";
+
+/** Every mode the booking uses. Bills saved before ship routes have the one mode they were saved with. */
+export function shipModesOf(form: Record<string, unknown>): ShipType[] {
+  const main = normalizeShipType(form.shippingMode);
+  const saved = (Array.isArray(form.shipModes) ? form.shipModes : []).filter((m): m is ShipType => (SHIP_TYPES as readonly unknown[]).includes(m));
+  return saved.includes(main) ? SHIP_TYPES.filter((m) => saved.includes(m)) : [main];
+}
+export function routeOf(form: Record<string, unknown>): ShipRoute {
+  const modes = shipModesOf(form), transit = form.hasTransit === "yes";
+  const name = String(form.shipRoute ?? "").trim();
+  // the mode was changed elsewhere after the route was chosen: the mode wins
+  const named = SHIP_ROUTES.find((r) => sameRoute(r.name, name));
+  if (name && !(named && mainMode(named.modes) !== normalizeShipType(form.shippingMode))) {
+    if (!named || named.modes.length > 1) return { name: named?.name ?? name, modes, transit };
+  }
+  return SHIP_ROUTES.find((r) => r.modes.length === 1 && r.modes[0] === normalizeShipType(form.shippingMode) && r.transit === transit) ?? SHIP_ROUTES.find((r) => r.modes.length === 1 && r.modes[0] === normalizeShipType(form.shippingMode))!;
+}
+/** What choosing a way writes on the booking form. */
+export const routePatch = (r: ShipRoute) => ({ shippingMode: mainMode(r.modes), shipRoute: r.name, shipModes: [...r.modes], hasTransit: r.transit ? "yes" : "no",
+  // a new way starts every part with its own mode again
+  loadingMode: "", transitMode: "", receivingMode: "" });
+
+/** How one part of the way is travelled: the mode asked for that part, else the booking's own ship type (bills saved before this question). */
+export type RouteLegKey = "loading" | "transit" | "receiving";
+export function legMode(form: Record<string, unknown> | null | undefined, leg: RouteLegKey): ShipType {
+  const saved = form?.[`${leg}Mode`];
+  return (SHIP_TYPES as readonly unknown[]).includes(saved) ? saved as ShipType : normalizeShipType(form?.shippingMode);
+}
+
 /** Transport quantity for the current ship type (containers or trucks); null when the mode has none. */
 export function transportQuantity(form: Record<string, unknown>): { kind: "container" | "truck"; qty: number } | null {
   const mode = normalizeShipType(form.shippingMode);

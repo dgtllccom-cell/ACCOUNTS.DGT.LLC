@@ -11,8 +11,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Palette, PenLine, Printer } from "lucide-react";
-import { A4DocumentViewer, A4_PAGE_WIDTH_PX } from "@/components/ui/a4-document-viewer";
+import { FileText, Loader2, Printer, SlidersHorizontal, X } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -28,10 +27,13 @@ import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/tra
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
-import { DocumentEditPanel } from "@/components/invoices/document-edit-panel";
+import { DocumentEditPanel, ExtraLines } from "@/components/invoices/document-edit-panel";
 import { applyDocumentEdits, type DocumentEdits } from "@/lib/reports/trade-documents/document-edits";
-import { documentName, nameOfType, namesFor } from "@/lib/reports/trade-documents/document-names";
-import { DesignPicker, PageColourPicker } from "@/features/office-studio/components/form-design-panel";
+import { documentName, groupedNames, nameOfType, namesFor } from "@/lib/reports/trade-documents/document-names";
+import { FormDesignPanel, PanelButtons, PanelSection, useSidePanel } from "@/features/office-studio/components/form-design-panel";
+import { formSheetMm, readParts } from "@/lib/print-templates/form-design";
+import { columnHeadings } from "@/lib/print-templates/form-columns";
+import { studioWord } from "@/lib/i18n/office-studio";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
 import { resolveInvoiceTemplateDefault } from "@/lib/reports/invoice-templates/resolve-default";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "@/lib/reports/invoice-templates/types";
@@ -64,7 +66,7 @@ export interface InvoiceDocumentViewProps {
   actions?: React.ReactNode;
   /** print for ONE loading: the bill narrowed to what that loading carried (loading documents) */
   loading?: LoadingDocOverride | null;
-  /** use the whole screen: the A4 page grows to the screen width */
+  /** kept for callers; the document always uses the whole screen */
   fullScreen?: boolean;
 }
 
@@ -87,7 +89,7 @@ async function withAccountNames(accounts: BillAccounts): Promise<BillAccounts> {
   return { debit, credit };
 }
 
-export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading, fullScreen }: InvoiceDocumentViewProps) {
+export function InvoiceDocumentView({ isOpen, onClose, title, source, record, scope, companyId, docType, actions, loading }: InvoiceDocumentViewProps) {
   const lang = useActiveLanguage() as SupportedLanguage;
   const [built, setBuilt] = useState<Built | null>(null);
   const [error, setError] = useState(false);
@@ -97,11 +99,12 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const opened = nameOfType(docType ?? defaultDocTypeFor(source), kind);
   // the heading chosen on top; every heading shows the same saved figures and keeps its own design
   const [nameId, setNameId] = useState(opened);
-  const [panel, setPanel] = useState<"edit" | "design" | null>(null);
+  const side = useSidePanel(isOpen);
+  const panel = side.open;
   const [edits, setEdits] = useState<DocumentEdits>({});
   const [copy, setCopy] = useState<TradeDocumentInput | null>(null);
   const recordId = record?.id;
-  useEffect(() => { setNameId(opened); setEdits({}); setCopy(null); setPanel(null); }, [opened, recordId, isOpen]);
+  useEffect(() => { setNameId(opened); setEdits({}); setCopy(null); }, [opened, recordId, isOpen]);
   const type: TradeDocType = documentName(nameId)?.docType ?? docType ?? defaultDocTypeFor(source);
   const form = useFormDesign(invoiceFormKey(type, nameId), isOpen);
   const { design } = form;
@@ -197,13 +200,51 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     return renderInvoiceHtml({ ...shown, lang }, OFFICE_TEMPLATE_ID, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
   }, [built, shown, design, lang]);
 
+  // the headings of every column, the hidden ones included, so that a hidden one can be brought back
+  const headings = useMemo(() => {
+    if (!isOpen || !built || typeof DOMParser === "undefined") return [];
+    const all = renderInvoiceHtml({ ...built.input, nameId, lang }, OFFICE_TEMPLATE_ID, { ...built.flags, design: { ...design, hideColumns: undefined, addColumns: undefined, hideParts: undefined }, finalColumns: true });
+    return columnHeadings(new DOMParser().parseFromString(all, "text/html"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- colours and paper do not change the headings
+  }, [isOpen, built, nameId, lang]);
+
+  // the QR code is made when the bill is printed, so the paper on screen cannot name it yet
+  const withQr = built?.flags.showQr === true;
+  const parts = useMemo(() => { const p = readParts(html); return p && withQr && !p.parts.some((x) => x.id === "qr") ? { ...p, parts: [...p.parts, { id: "qr" }] } : p; }, [html, withQr]);
+
+  const orientation = design.orientation ?? "portrait";
+  const sheet = formSheetMm(design, orientation);
+  const sheetW = Math.round((sheet.w * 96) / 25.4), sheetH = Math.round((sheet.h * 96) / 25.4);
+  // the sheet fills the space beside the panel
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [areaW, setAreaW] = useState(0);
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!isOpen || !el) return;
+    const read = () => setAreaW(el.clientWidth);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isOpen, panel]);
+  const scale = areaW > 0 ? Math.min(1.3, Math.max(0.25, (areaW - (areaW < 700 ? 16 : 64)) / sheetW)) : 1;
+  useEffect(() => {
+    if (!isOpen) return;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = before; window.removeEventListener("keydown", onKey); };
+  }, [isOpen, onClose]);
+
   // the iframe grows to the document's own height, so the viewer scrolls the whole A4 page (no inner scrollbar)
   // (re-measured whenever the document resizes: web fonts and Urdu / Arabic text settle after the load event)
   const observerRef = useRef<ResizeObserver | null>(null);
   const fitHeight = () => {
     const doc = frameRef.current?.contentDocument;
     if (!doc?.documentElement) return;
-    const measure = () => setHeight(Math.max(1123, doc.documentElement.scrollHeight));
+    const measure = () => setHeight(doc.documentElement.scrollHeight);
     measure();
     observerRef.current?.disconnect();
     if (typeof ResizeObserver !== "undefined") {
@@ -215,87 +256,91 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   };
   useEffect(() => () => observerRef.current?.disconnect(), []);
 
+  if (!isOpen) return null;
+  const rtl = ["ur", "ar", "fa", "ps"].includes(lang);
+  const dark = "inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-3 text-[13px] font-bold text-slate-100 hover:bg-slate-700 aria-expanded:border-blue-400 aria-expanded:bg-blue-900";
+  const nameNow = copy ? String(copy.copyName) : t(lang, (documentName(nameId)?.titleKey ?? "dname.names") as never);
+
   return (
-    <A4DocumentViewer
-      isOpen={isOpen}
-      onClose={onClose}
-      title={title}
-      fit="page"
-      fullScreen={fullScreen}
-      bodyClassName="!p-0"
-      testId="invoice-document-view"
-      actions={
-        <>
-          {actions}
-          <button
-            type="button"
-            disabled={!built}
-            onClick={print}
-            className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            <Printer className="h-3.5 w-3.5" /> {t(lang, "common.print", "Print")}
-          </button>
-        </>
-      }
-    >
-      {error ? (
-        <p className="p-8 text-center text-sm font-semibold text-rose-600">
-          {t(lang, "tdoc.preview_failed", "Could not build this document. Please try again.")}
-        </p>
-      ) : !built ? (
-        <div className="flex items-center justify-center gap-2 p-16 text-sm font-semibold text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "common.loading", "Loading...")}
-        </div>
-      ) : (
-        <>
-        <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-100 p-3 print:hidden" data-testid="document-names">
-          <div role="group" aria-label={t(lang, "dname.names", "Document")} className="flex flex-wrap gap-1.5">
-            {names.map((d) => (
-              <button key={d.id} type="button" data-testid={`name-${d.id}`} aria-pressed={!copy && nameId === d.id} onClick={() => { setCopy(null); setEdits((e) => ({ ...e, title: undefined })); setNameId(d.id); }}
-                className="min-h-9 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 hover:border-blue-600 aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white">
-                {t(lang, d.titleKey as never)}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" data-testid="open-edit" aria-expanded={panel === "edit"} onClick={() => setPanel(panel === "edit" ? null : "edit")} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-slate-800 px-3 text-[13px] font-bold text-white hover:bg-slate-900"><PenLine className="h-4 w-4" />{t(lang, "dname.edit")}</button>
-            <button type="button" data-testid="open-design" aria-expanded={panel === "design"} onClick={() => setPanel(panel === "design" ? null : "design")} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-[13px] font-bold text-white hover:bg-emerald-800"><Palette className="h-4 w-4" />{t(lang, "dname.design")}</button>
-            {copy && <span className="text-[13px] font-semibold text-slate-800" data-testid="copy-shown">{t(lang, "dname.copy_shown")}: <bdi>{copy.copyName}</bdi></span>}
-          </div>
-        </div>
-        {panel === "design" && <div className="grid gap-4 border-b border-slate-200 bg-white p-4 print:hidden" data-testid="document-design"><DesignPicker form={form} hasOriginal={false} light /><PageColourPicker form={form} light /></div>}
-        {panel === "edit" && shown && (
-          <DocumentEditPanel key={`${nameId}|${copy?.copyName ?? ""}`} base={copy ?? { ...built.input, nameId }} heading={shown.customTitle || t(lang, (documentName(shown.nameId)?.titleKey ?? "dname.names") as never)} edits={copy ? {} : edits}
-            onEdits={(e) => { if (copy) { setCopy(applyDocumentEdits(copy, e)); } else setEdits(e); }}
-            onOpenCopy={(c) => { setCopy(c.snapshot); if (documentName(c.snapshot.nameId)) setNameId(c.snapshot.nameId!); }} onClose={() => setPanel(null)} flags={{ ...built.flags, design }} templateId={OFFICE_TEMPLATE_ID} lang={lang} />
+    <div role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} data-a4-viewer="" data-testid="invoice-document-view" dir={rtl ? "rtl" : "ltr"}
+      className="fixed inset-0 !m-0 z-[200] flex flex-col bg-[#1e293b] text-slate-100 print:hidden">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-slate-700 bg-[#0f172a] px-3 py-2">
+        <button type="button" onClick={onClose} aria-label={t(lang, "common.close", "Close")} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-200 hover:bg-slate-700"><X className="h-5 w-5" /></button>
+        <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold text-white">{title}</h2>
+        {actions}
+        <button type="button" data-testid="show-names" aria-expanded={panel && side.section === "names"} onClick={() => side.show("names")} className={`${dark} max-w-[42vw]`}><FileText className="h-4 w-4 shrink-0" /><bdi className="truncate">{nameNow}</bdi></button>
+        <PanelButtons panel={side} className={dark} />
+        <button type="button" data-testid="toggle-panel" aria-expanded={panel} onClick={() => side.setOpen(!panel)} className={dark}><SlidersHorizontal className="h-4 w-4" />{studioWord("settings", lang)}</button>
+        <button type="button" disabled={!built} onClick={print} className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-[13px] font-bold text-white hover:bg-blue-500 disabled:opacity-50"><Printer className="h-4 w-4" /> {t(lang, "common.print", "Print")}</button>
+      </header>
+      <div className="flex min-h-0 flex-1 overflow-hidden max-md:flex-col">
+        {panel && (
+          <FormDesignPanel form={form} formKey={invoiceFormKey(type, nameId)} canDesign hasOriginal={false} panel={side} parts={parts} headings={headings} orientation={orientation} onOrientation={(o) => form.change({ orientation: o })} onClose={() => side.setOpen(false)}
+            extra={built && shown ? <ExtraLines lines={shown.extraLines ?? []} lang={lang} onLines={(extraLines) => { if (copy) setCopy(applyDocumentEdits(copy, { extraLines })); else setEdits((e) => ({ ...e, extraLines })); }} /> : undefined}
+            before={<>
+              <PanelSection id="names" title={t(lang, "dname.names")} note={nameNow} testId="document-names">
+                {groupedNames(names, built?.input.transport?.mode).map((g) => (
+                  <div key={g.group} role="group" aria-label={t(lang, `dname.g_${g.group}` as never)} data-testid={`names-${g.group}`} className="flex flex-col gap-1">
+                    <h3 className={`flex items-center justify-between gap-2 border-b pb-1 text-xs font-bold ${g.own ? "border-amber-400 text-amber-300" : "border-slate-700 text-blue-300"}`}><span>{t(lang, `dname.g_${g.group}` as never)}</span>{g.own && <span>{t(lang, "dname.g_own")}</span>}</h3>
+                    {g.names.map((d) => (
+                      <button key={d.id} type="button" data-testid={`name-${d.id}`} aria-pressed={!copy && nameId === d.id} onClick={() => { setCopy(null); setEdits((e) => ({ ...e, title: undefined })); setNameId(d.id); }}
+                        className="min-h-9 rounded px-3 text-start text-sm font-semibold text-slate-100 hover:bg-slate-700 aria-pressed:bg-blue-600 aria-pressed:text-white">
+                        {t(lang, d.titleKey as never)}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </PanelSection>
+              {built && shown && (
+                <PanelSection id="edit" title={t(lang, "dname.edit")} testId="open-edit">
+                  <DocumentEditPanel key={`${nameId}|${copy?.copyName ?? ""}`} base={copy ?? { ...built.input, nameId }} heading={shown.customTitle || t(lang, (documentName(shown.nameId)?.titleKey ?? "dname.names") as never)} edits={copy ? {} : edits}
+                    onEdits={(e) => { if (copy) { setCopy(applyDocumentEdits(copy, e)); } else setEdits(e); }}
+                    onOpenCopy={(c) => { setCopy(c.snapshot); if (documentName(c.snapshot.nameId)) setNameId(c.snapshot.nameId!); }} flags={{ ...built.flags, design }} templateId={OFFICE_TEMPLATE_ID} lang={lang} />
+                </PanelSection>
+              )}
+            </>} />
         )}
-        {(built.accounts.debit.code || built.accounts.debit.name || built.accounts.credit.code || built.accounts.credit.name) && (
-          <div className="grid grid-cols-2 gap-2 px-3 pt-3 print:hidden" data-testid="invoice-accounts">
-            {([
-              ["debit", source === "sales_order" ? t(lang, "idv.acc_customer", "Customer Account (Dr)") : t(lang, "idv.acc_purchase", "Purchase Account (Dr)"), built.accounts.debit],
-              ["credit", source === "sales_order" ? t(lang, "idv.acc_sales", "Sales Account (Cr)") : t(lang, "idv.acc_supplier", "Sales / Supplier Account (Cr)"), built.accounts.credit],
-            ] as const).map(([kind, label, a]) => (
-              <div key={kind} className={`rounded-lg border px-3 py-2 ${kind === "debit" ? "border-sky-200 bg-sky-50" : "border-amber-200 bg-amber-50"}`}>
-                <div className={`text-[10px] font-black uppercase tracking-wider ${kind === "debit" ? "text-sky-700" : "text-amber-700"}`}>{label}</div>
-                <div className="text-xs font-bold text-slate-800 break-words" dir="ltr">
-                  {a.code ? <span className="font-mono">{a.code}</span> : null} {a.name || "—"}
+        <div ref={areaRef} className="min-h-0 min-w-0 flex-1 overflow-auto py-4">
+          {error ? (
+            <p className="p-8 text-center text-sm font-semibold text-rose-300">
+              {t(lang, "tdoc.preview_failed", "Could not build this document. Please try again.")}
+            </p>
+          ) : !built ? (
+            <div className="flex items-center justify-center gap-2 p-16 text-sm font-semibold text-slate-300">
+              <Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "common.loading", "Loading...")}
+            </div>
+          ) : (
+            <div className="mx-auto" style={{ width: sheetW * scale }}>
+              {copy && <p className="mb-2 text-[13px] font-semibold text-amber-200" data-testid="copy-shown">{t(lang, "dname.copy_shown")}: <bdi>{copy.copyName}</bdi></p>}
+              {(built.accounts.debit.code || built.accounts.debit.name || built.accounts.credit.code || built.accounts.credit.name) && (
+                <div className="mb-3 grid grid-cols-2 gap-2" data-testid="invoice-accounts">
+                  {([
+                    ["debit", source === "sales_order" ? t(lang, "idv.acc_customer", "Customer Account (Dr)") : t(lang, "idv.acc_purchase", "Purchase Account (Dr)"), built.accounts.debit],
+                    ["credit", source === "sales_order" ? t(lang, "idv.acc_sales", "Sales Account (Cr)") : t(lang, "idv.acc_supplier", "Sales / Supplier Account (Cr)"), built.accounts.credit],
+                  ] as const).map(([side, label, a]) => (
+                    <div key={side} className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2">
+                      <div className={`text-[12px] font-bold ${side === "debit" ? "text-sky-300" : "text-amber-300"}`}>{label}</div>
+                      <div className="break-words text-[13px] font-bold text-white"><bdi>{a.code ? `${a.code} ` : ""}{a.name || "—"}</bdi></div>
+                    </div>
+                  ))}
                 </div>
+              )}
+              <div dir="ltr" className="shadow-2xl" style={{ width: sheetW * scale, height: Math.max(sheetH, height) * scale }}>
+                <iframe
+                  ref={frameRef}
+                  title={typeof title === "string" ? title : "invoice"}
+                  srcDoc={html}
+                  sandbox="allow-same-origin"
+                  onLoad={fitHeight}
+                  className="block border-0 bg-white"
+                  style={{ width: sheetW, height: Math.max(sheetH, height), transform: `scale(${scale})`, transformOrigin: "top left" }}
+                  data-testid="invoice-document-frame"
+                />
               </div>
-            ))}
-          </div>
-        )}
-        <iframe
-          ref={frameRef}
-          title={typeof title === "string" ? title : "invoice"}
-          srcDoc={html}
-          sandbox="allow-same-origin"
-          onLoad={fitHeight}
-          className="block w-full border-0 bg-white"
-          style={{ width: A4_PAGE_WIDTH_PX, height }}
-          data-testid="invoice-document-frame"
-        />
-        </>
-      )}
-    </A4DocumentViewer>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

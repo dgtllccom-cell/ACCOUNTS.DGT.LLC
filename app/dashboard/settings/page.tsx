@@ -31,6 +31,7 @@ const settingsItems: SettingsItem[] = [
   { title: "Bank Master Form", description: "Create banks once and use them everywhere across accounts, payments, receipts, ledger, purchases, and reports.", href: "/dashboard/settings/bank" as Route, icon: Landmark, category: "Master Data", badge: "Financial", tKey: "setmenu.t_bank", dKey: "setmenu.d_bank", catKey: "setmenu.cat_master", bKey: "setmenu.badge_financial" },
   { title: t("en", "setmenu.t_transfer_modes", "Transfer Mode Master"), description: t("en", "setmenu.d_transfer_modes", "Central master for payment and transfer modes, transaction reference labels, and placeholders."), href: "/dashboard/settings/transfer-modes" as Route, icon: SlidersHorizontal, category: "Master Data", badge: "Financial", tKey: "setmenu.t_transfer_modes", dKey: "setmenu.d_transfer_modes", catKey: "setmenu.cat_master", bKey: "setmenu.badge_financial" },
   { title: t("en", "setmenu.t_bill_report_details", "Bill Report Details"), description: t("en", "setmenu.d_bill_report_details", "Saved Loading, Payment, Goods and Final report texts reused on every purchase and sales bill."), href: "/dashboard/settings/bill-report-details" as Route, icon: SlidersHorizontal, category: "Master Data", badge: "Reports", tKey: "setmenu.t_bill_report_details", dKey: "setmenu.d_bill_report_details", catKey: "setmenu.cat_master", bKey: "setmenu.badge_reports" },
+  { title: t("en", "setmenu.t_loading_types", "Loading Types"), description: t("en", "setmenu.d_loading_types", "By Sea, By Road and your own types, used in every booking and loading."), href: "/dashboard/settings/loading-types" as Route, icon: SlidersHorizontal, category: "Master Data", badge: "Logistics", tKey: "setmenu.t_loading_types", dKey: "setmenu.d_loading_types", catKey: "setmenu.cat_master", bKey: "setmenu.badge_reports" },
   { title: "Customer Management", description: "Manage customer / owner master records used across sales, receipts, accounts, and reports.", href: "/dashboard/settings/customers" as Route, icon: Users, category: "Master Data", badge: "CRM", tKey: "setmenu.t_customer", dKey: "setmenu.d_customer", catKey: "setmenu.cat_master", bKey: "setmenu.badge_crm" },
   { title: "Employee Management", description: "Manage employee master records used by HR, payroll, branch assignments, and permissions.", href: "/dashboard/settings/employees" as Route, icon: Users, category: "Master Data", badge: "HR", tKey: "setmenu.t_employee", dKey: "setmenu.d_employee", catKey: "setmenu.cat_master", bKey: "setmenu.badge_hr" },
   { title: "Warehouse Master Form", description: "Register warehouses or storage facilities connected with the company.", href: "/dashboard/settings/warehouse" as Route, icon: Warehouse, category: "Master Data", badge: "Logistics", tKey: "setmenu.t_warehouse", dKey: "setmenu.d_warehouse", catKey: "setmenu.cat_master", bKey: "setmenu.badge_logistics" },
@@ -72,9 +73,9 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Existing ERP color preference restored to the production Settings page. */}
-      <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label="ERP appearance and theme colors">
-        <h2 className="text-sm font-semibold">{t(lang, "common.settings", "Settings")} — Theme Colors</h2>
-        <p className="mb-3 text-xs text-muted-foreground">Choose one of 10 ERP colors. Your selection is saved automatically.</p>
+      <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label={t(lang, "setmenu.theme_colors", "Theme Colors")}>
+        <h2 className="text-sm font-semibold">{t(lang, "common.settings", "Settings")} — {t(lang, "setmenu.theme_colors", "Theme Colors")}</h2>
+        <p className="mb-3 text-xs text-muted-foreground">{t(lang, "setmenu.theme_colors_desc", "Choose one of 10 ERP colors. Your selection is saved automatically.")}</p>
         <TemplateColorPicker lang={lang} />
       </section>
       {/* Design Options Switcher Toolbar — dev-only */}
@@ -407,7 +408,7 @@ export default function SettingsPage() {
           <div>
             <h2 className="font-bold text-sm">{t(lang, "setmenu.core_configuration", "Core Configuration")}</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              All settings modules are synced with role-based access permissions. Super Admins have full access across all countries and branch networks.
+              {t(lang, "setmenu.core_configuration_desc", "All settings modules are synced with role-based access permissions. Super Admins have full access across all countries and branch networks.")}
             </p>
           </div>
         </div>

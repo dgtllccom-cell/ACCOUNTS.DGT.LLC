@@ -50,6 +50,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { MONTHS_SHORT, WEEKDAYS_SHORT } from "@/lib/datetime/erp-date";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { RoznamchaDayStep } from "@/features/roznamcha/components/roznamcha-date-nav";
 import { openJournalReportWindow } from "@/lib/reports/open-journal-report-window";
@@ -133,16 +134,16 @@ function fmtNumber(value: number | undefined | null) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function formatDateDisplay(dateStr?: string | null) {
+function formatDateDisplay(dateStr?: string | null, lang: string = "en") {
   if (!dateStr) return "-";
   try {
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
     const day = String(d.getDate()).padStart(2, "0");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     const month = months[d.getMonth()];
     const year = d.getFullYear();
-    const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const daysOfWeek = WEEKDAYS_SHORT[lang] ?? WEEKDAYS_SHORT.en;
     const dayOfWeek = daysOfWeek[d.getDay()];
     return `${day} ${month} ${year} (${dayOfWeek})`;
   } catch {
@@ -150,13 +151,13 @@ function formatDateDisplay(dateStr?: string | null) {
   }
 }
 
-function formatShortDate(dateStr?: string | null) {
+function formatShortDate(dateStr?: string | null, lang: string = "en") {
   if (!dateStr) return "-";
   try {
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
     const day = String(d.getDate()).padStart(2, "0");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     const month = months[d.getMonth()];
     const year = d.getFullYear();
     return `${day} ${month} ${year}`;
@@ -427,13 +428,13 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
       rows: printEntries.map((r: any, idx: number) => ({
         sno: String(idx + 1),
         entry: r.entry_serial_number,
-        date: `${formatShortDate(r.entry_date)} ${formatTimeOnly(r.entry_time)}`,
+        date: `${formatShortDate(r.entry_date, lang)} ${formatTimeOnly(r.entry_time)}`,
         branch: r.city_branch?.name || r.country_branch?.name || "",
         user: r.user_name,
         bank: (r.bank?.bank_name || r.bank_name) + ((r.bank?.short_name || r.bank_code) ? ` (${r.bank?.short_name || r.bank_code})` : ""),
         cheque: r.cheque_no || "-",
         details: r.particulars,
-        due: formatShortDate(r.due_date),
+        due: formatShortDate(r.due_date, lang),
         debit: r.debit ? fmtNumber(r.debit) : "-",
         credit: r.credit ? fmtNumber(r.credit) : "-",
         balance: fmtNumber(r.running_balance),
@@ -554,7 +555,7 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
           <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm dark:text-slate-300">
             <CalendarDays className="h-4 w-4 text-blue-600" />
             <span>
-              {fromDate ? formatShortDate(fromDate) : "All"} - {toDate ? formatShortDate(toDate) : "All"}
+              {fromDate ? formatShortDate(fromDate, lang) : tt("common.all", "All")} - {toDate ? formatShortDate(toDate, lang) : tt("common.all", "All")}
             </span>
           </div>
 
@@ -1008,7 +1009,7 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
                       {/* 3. Date / Time */}
                       <td className="py-2.5 px-3 border-r whitespace-nowrap">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">
-                          {formatShortDate(row.entry_date)}
+                          {formatShortDate(row.entry_date, lang)}
                         </div>
                         <div className="text-[11px] text-slate-500 font-mono">{formatTimeOnly(row.entry_time)}</div>
                       </td>
@@ -1068,13 +1069,13 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
 
                       {/* 10. Check Date */}
                       <td className="py-2.5 px-2.5 text-center text-slate-700 dark:text-slate-300 border-r whitespace-nowrap">
-                        {formatDateDisplay(row.cheque_date)}
+                        {formatDateDisplay(row.cheque_date, lang)}
                       </td>
 
                       {/* 11. Due / Payment Date */}
                       <td className="py-2.5 px-2.5 text-center border-r whitespace-nowrap">
                         <div className={cn("font-medium", isWarn ? "text-rose-600 font-bold" : "text-slate-700 dark:text-slate-300")}>
-                          {formatDateDisplay(row.due_date)}
+                          {formatDateDisplay(row.due_date, lang)}
                         </div>
                         {isDue && (
                           <span className="inline-block mt-0.5 rounded bg-amber-100 px-1.5 py-0.2 text-[11px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
@@ -1368,11 +1369,11 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-[11px]">{tt("bankroz.cheque_date", "Cheque Date")}</span>
-                  <span>{formatShortDate(actionModalRow.cheque_date)}</span>
+                  <span>{formatShortDate(actionModalRow.cheque_date, lang)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-[11px]">{tt("bankroz.due_date", "Due Date")}</span>
-                  <span>{formatShortDate(actionModalRow.due_date)}</span>
+                  <span>{formatShortDate(actionModalRow.due_date, lang)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-[11px]">{tt("bankroz.amount", "Amount")}</span>
@@ -1463,7 +1464,7 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
                       <div className="flex items-center justify-between font-semibold">
                         <span className="capitalize text-slate-900 dark:text-slate-100">{log.action}</span>
                         <span className="text-muted-foreground font-mono text-[11px]">
-                          {formatShortDate(log.timestamp)} {formatTimeOnly(log.timestamp)}
+                          {formatShortDate(log.timestamp, lang)} {formatTimeOnly(log.timestamp)}
                         </span>
                       </div>
                       <div className="text-slate-600 dark:text-slate-400">

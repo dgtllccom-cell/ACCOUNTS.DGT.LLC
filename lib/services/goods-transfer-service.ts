@@ -1223,6 +1223,48 @@ async function releaseOne(tx: Tx, t: any, reason: string, userId: string | null)
 }
 
 /** Releases every still-open line of a sales order (order deleted / cancelled before final billing). */
+/**
+ * A Local Sale that picked goods straight from a managed lot (no reservation was made) leaves the lot exactly once, here:
+ * available -> sold, per goods line. A line the lot cannot cover refuses the whole posting (the caller's transaction rolls back),
+ * so a bill is never posted without its stock.
+ */
+export async function deductPlainLotSale(
+  tx: Tx,
+  o: { salesOrderId: string; salesOrderNo: string | null; userId: string | null; lines: { lotId?: string | null; lotRef?: string | null; qty: number }[] },
+) {
+  const out: { lotId: string; lotRef: string; qty: number }[] = [];
+  for (const line of o.lines) {
+    let need = q4(line.qty);
+    if (!(need > 0)) continue;
+    const id = line.lotId ? String(line.lotId).trim() : "";
+    const ref = String(line.lotRef ?? "").split("@")[0].trim();
+    const found = id
+      ? await tx`select id from public.purchase_lots where id = ${id}::uuid`
+      : ref ? await tx`select id from public.purchase_lots where lot_ref = ${ref} limit 1` : [];
+    if (!found[0]) throw conflict(`Lot ${ref || id || "?"} was not found; the sale cannot be posted without its stock.`, "LOT_NOT_FOUND");
+    const lot = await lockLot(tx, found[0].id);
+    const rows = await tx`
+      select state, warehouse_id, location_label, rack_bin, qty from public.lot_stock
+      where lot_id = ${lot.id}::uuid and state = 'available' order by qty desc for update`;
+    for (const r of rows) {
+      const take = Math.min(need, Number(r.qty));
+      if (take <= 0) continue;
+      await moveStock(tx, {
+        lot,
+        from: { state: "available", warehouseId: r.warehouse_id, label: r.location_label, rack: r.rack_bin },
+        to: { state: "sold", warehouseId: r.warehouse_id, label: r.location_label, rack: r.rack_bin, referenceId: o.salesOrderId },
+        qty: take, movementType: "sale", referenceType: "sales_order", referenceId: o.salesOrderId,
+        referenceNo: o.salesOrderNo, notes: "Local sale from lot, posted at Transfer", userId: o.userId,
+      });
+      need = q4(need - take);
+      if (need <= EPS) break;
+    }
+    if (need > EPS) throw conflict(`Lot ${lot.lot_ref} is short by ${need}; the sale cannot be posted without its stock.`, "INSUFFICIENT_STOCK");
+    out.push({ lotId: lot.id, lotRef: lot.lot_ref, qty: q4(line.qty) });
+  }
+  return out;
+}
+
 export async function releaseSaleReservations(tx: Tx, salesOrderId: string, reason: string, userId: string | null) {
   const rows = await tx`
     select * from public.goods_transfers where sales_order_id = ${salesOrderId}::uuid and purpose in ('local_sale','export_customer') and status = 'confirmed' for update`;

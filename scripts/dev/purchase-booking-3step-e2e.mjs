@@ -152,7 +152,7 @@ let notice = await clickSave(page, "pbk-step1-save");
 check("Step 1 saves on its own (draft)", /Draft saved/.test(notice) && created?.id, notice);
 bookingNo = created?.no;
 check("booking number shown in title + Bill Details", (await page.getByTestId("pbk-title").textContent())?.includes(bookingNo) && (await page.getByTestId("pbk-bill-booking-no").textContent())?.includes(bookingNo), bookingNo);
-check("Bill Details shows Credit / By Sea", (await page.getByTestId("pbk-bill-payment-condition").textContent()) === "Credit" && (await page.getByTestId("pbk-bill-ship-type").textContent()) === "By Sea");
+check("Payment Details shows Credit", (await page.getByTestId("pbk-pay-condition").textContent()) === "Credit");
 await shot(page, "en-step1-booking");
 await page.getByTestId("pbk-step1-next").click();
 await page.getByTestId("pbk-origin").waitFor();

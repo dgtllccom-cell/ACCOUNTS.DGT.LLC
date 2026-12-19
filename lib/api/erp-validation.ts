@@ -1,3 +1,4 @@
+import { paymentEntrySchema } from "@/lib/payments/entry-details";
 import { isExactPurchaseAppliedAmount } from "@/lib/purchases/payment-request";
 import { z } from "zod";
 import { approvalActions, approvalStatuses } from "@/lib/approval/approval-actions";
@@ -415,7 +416,11 @@ export const purchaseOrderPaymentPostSchema = scopeSchema.extend({
   doubleEntry: z.record(z.string(), z.unknown()).optional(),
   referenceNo: z.string().trim().max(120).optional(),
   narration: z.string().trim().max(1000).optional(),
-  typeDetails: z.record(z.string(), z.unknown()).optional()
+  typeDetails: z.record(z.string(), z.unknown()).optional(),
+  // who / which bank / which file: the details typed in the New Roznamcha Entry window
+  entry: paymentEntrySchema.optional(),
+  // editing a posted payment: reverse this one and post the corrected one in the same transaction
+  replacePaymentId: uuidSchema.optional()
 });
 
 export const globalConsolidationQuerySchema = z.object({

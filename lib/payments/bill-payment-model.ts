@@ -1,0 +1,96 @@
+import type { PaymentCategory, PaymentEntryDetails } from "./entry-details";
+
+export type FxOperator = "mul" | "div";
+export type BillAccount = { id?: string; no: string; name: string; company?: string; type?: string; branch?: string; currency?: string; balance?: number | null };
+
+/** One bill as the payment screen shows it. "bill" figures are in the currency the bill was made in, "final" ones in the branch currency. */
+export type BillPaymentBill = {
+  side: "purchase" | "sales";
+  kind: "advance" | "remaining" | "credit";
+  billNo: string;
+  country: string; branch: string; user: string; role: string; date: string;
+  quantity: number; unit: string; gross: number; net: number;
+  purchaseAccount: BillAccount; salesAccount: BillAccount; paymentType: string;
+  billCurrency: string; finalCurrency: string;
+  /** final units for one bill unit, e.g. 1/78.3 for a PKR bill that divides by 78.3 */
+  factor: number; operator: FxOperator;
+  total: number; totalFinal: number; paid: number; paidFinal: number; balance: number; balanceFinal: number;
+  goods: Array<{ name: string; size?: string; brand?: string; origin?: string; quantity: number; gross: number; net: number; price?: number | null; per?: string; amount: number; final: number }>;
+};
+
+export type BillPaymentRow = {
+  id: string; serial: string; date: string; user: string; kind: string;
+  dr: BillAccount; cr: BillAccount;
+  category: PaymentCategory | null; rozSerial: string;
+  amount: number; factor: number; final: number; balance: number;
+  narration: string; entry: PaymentEntryDetails | null;
+};
+
+const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
+
+/** The rate as a person writes it: 78.3 for a bill that divides, 3.67 for one that multiplies. */
+export function typedRate(factor: number, operator: FxOperator): number {
+  if (!(factor > 0)) return 1;
+  // the stored factor has 8 decimals, so 1/78.4 comes back as 78.40001: four decimals give the typed rate again
+  return operator === "div" ? round(1 / factor, 4) : round(factor, 6);
+}
+export const factorOf = (rate: number, operator: FxOperator) => (rate > 0 ? (operator === "div" ? 1 / rate : rate) : 0);
+
+export const parseAmount = (value: string) => {
+  const clean = value.replace(/[,\s]/g, "");
+  return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : NaN;
+};
+
+export function statusOf(bill: Pick<BillPaymentBill, "total" | "paid" | "balance">) {
+  const percent = bill.total > 0 ? Math.min(100, (bill.paid / bill.total) * 100) : 0;
+  return { percent: round(percent, 1), state: bill.paid <= 0 ? "unpaid" : bill.balance <= 0.01 ? "paid" : "partly" } as const;
+}
+
+/** Balance after each entry, oldest first, in the bill's own currency. */
+export function withBalances<T extends { amount: number; date: string }>(rows: T[], total: number, before = 0): Array<T & { balance: number }> {
+  let paid = before;
+  return [...rows].sort((a, b) => a.date.localeCompare(b.date)).map((row) => {
+    paid += row.amount;
+    return { ...row, balance: Math.max(0, round(total - paid, 4)) };
+  });
+}
+
+/** Older entries have no saved details: the Roznamcha they were posted in is read from the entry itself. */
+export function categoryOfSaved(entry: PaymentEntryDetails | null | undefined, ...hints: unknown[]): PaymentCategory | null {
+  if (entry?.category) return entry.category;
+  const text = hints.map((hint) => String(hint ?? "").toLowerCase()).join(" ");
+  if (/\bcash\b/.test(text)) return "cash";
+  if (/\bbank\b|current account/.test(text)) return "bank";
+  if (/exchange|transfer/.test(text)) return "exchange";
+  return null;
+}
+
+/** What has to be right before Save works; the window marks these boxes red. */
+export function entryProblems(input: { amount: string; rate: string; needsRate: boolean; accountId: string; balance: number }): Array<"account" | "amount" | "over" | "rate"> {
+  const problems: Array<"account" | "amount" | "over" | "rate"> = [];
+  const amount = parseAmount(input.amount);
+  if (!input.accountId) problems.push("account");
+  if (!(amount > 0)) problems.push("amount");
+  else if (amount > input.balance + 0.005) problems.push("over");
+  if (input.needsRate && !(parseAmount(input.rate) > 0)) problems.push("rate");
+  return problems;
+}
+
+const firstNumber = (...values: unknown[]) => values.map(Number).find((value) => Number.isFinite(value) && value !== 0) ?? 0;
+
+/** One goods line of a saved bill; the saved final amount wins over a computed one. */
+export function billGoodsLine(g: Record<string, any>, factor: number): BillPaymentBill["goods"][number] {
+  const amount = firstNumber(g.totalAmount, g.amount);
+  const perKg = String(g.priceType || "").toLowerCase().includes("kg");
+  return {
+    name: String(g.goodsName || g.productName || g.name || ""), size: String(g.sizeName || g.size || ""), brand: String(g.brandName || g.brand || ""), origin: String(g.origin || ""),
+    quantity: firstNumber(g.qtyNo, g.quantity, g.qty), gross: firstNumber(g.grossWeight, g.qtyKgs), net: firstNumber(g.netWeight, g.netKgs),
+    price: firstNumber(g.coursePrice, g.unitPrice, g.price) || null, per: Number(g.divideWeight) > 1 ? `${Number(g.divideWeight)} kg` : perKg ? "kg" : String(g.qtyName || g.unit || ""),
+    amount, final: firstNumber(g.finalAmount, g.localAmount) || amount * factor,
+  };
+}
+
+/** Today on the user's own calendar (toISOString would give yesterday until 04:00 in Dubai). */
+export function localToday(now = new Date()) {
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+}

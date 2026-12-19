@@ -4,8 +4,6 @@ import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
-  Building2,
-  Calendar,
   Coins,
   Download,
   Eye,
@@ -14,10 +12,9 @@ import {
   Package,
   Pencil,
   Printer,
-  Ship,
-  Wallet,
 } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
+import { BkCard, BkRows, bkCardClass, bkHeaderClass } from "@/components/booking/booking-ui";
 import { cn } from "@/lib/utils";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import type { BookingReportData } from "@/lib/purchases/booking-report";
@@ -274,8 +271,8 @@ export function StepBanner({
   subtitle: string;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-sm">
+    <div className={cn(bkCardClass, "flex items-center gap-3 px-4 py-2.5")}>
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white shadow-sm">
         {icon}
       </div>
       <div className="min-w-0">
@@ -304,7 +301,7 @@ export function KeyValRow({
   iconAfter?: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,42%)_auto_minmax(0,1fr)] items-baseline gap-x-1.5 text-[11px] leading-5">
+    <div className="grid grid-cols-[minmax(0,42%)_auto_minmax(0,1fr)] items-baseline gap-x-1.5 text-[13px] leading-6">
       <span className="min-w-0 break-words font-semibold text-slate-600 dark:text-slate-400">{label}</span>
       <span className="font-bold text-slate-400">:</span>
       <span
@@ -336,7 +333,7 @@ export function StatusPillBadge({ status, lang }: { status: string; lang: string
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide",
+        "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-black uppercase tracking-wide",
         isPosted
           ? "border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
           : isCancelled
@@ -353,177 +350,63 @@ export function StepSummaryCardsGrid({
   data,
   meta,
   lang,
-  variant = "step4",
 }: {
   data: BookingReportData;
   meta: StepExtendedMeta;
   lang: string;
   variant?: "step4" | "step5";
 }) {
-  const countryLabel = meta.countryName
-    ? `${iso2Flag(meta.countryIso2) ? `${iso2Flag(meta.countryIso2)} ` : ""}${meta.countryName}`
-    : STEP_DASH;
-
-  const bookingCard = (
-    <section
-      key="booking"
-      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-blue-200/90 bg-white shadow-xs dark:border-blue-900/60 dark:bg-slate-900"
-    >
-      <header className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-2 text-white">
-        <FileText className="h-4 w-4 shrink-0" />
-        <h3 className="truncate text-xs font-black tracking-wide">
-          {t(lang, "pbrep.booking_bill_details", "Booking & Bill Details")}
-        </h3>
-      </header>
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <KeyValRow label={t(lang, "pbrep.booking_no", "Booking No.")} value={safeVal(data.bookingNo)} mono />
-        <KeyValRow label={t(lang, "pbrep.bill_no", "Bill No.")} value={safeVal(data.billNo)} mono />
-        <KeyValRow
-          label={t(lang, "pbrep.booking_date", "Booking Date")}
-          value={safeVal(data.bookingDate)}
-          mono
-          iconAfter={variant === "step5" ? <Calendar className="h-3.5 w-3.5 text-blue-500" /> : undefined}
-        />
-        {variant === "step4" && (
-          <KeyValRow label={t(lang, "pbrep.bill_date", "Bill Date")} value={safeVal(meta.billDate || data.invoiceDate || data.bookingDate)} mono />
-        )}
-        <KeyValRow
-          label={t(lang, "pbrep.ship_type", "Ship Type")}
-          value={
-            <span className="inline-flex items-center gap-1">
-              <Ship className="h-3.5 w-3.5 text-slate-500" />
-              <span>{safeVal(data.shipType ? translateOptionLabel(lang, data.shipType) : "")}</span>
-            </span>
-          }
-        />
-        <KeyValRow
-          label={t(lang, "pbrep.payment_type", "Payment Type")}
-          value={
-            <span className="inline-flex items-center gap-1">
-              <Wallet className="h-3.5 w-3.5 text-indigo-500" />
-              <span>{safeVal(data.paymentType ? translateOptionLabel(lang, data.paymentType) : "")}</span>
-            </span>
-          }
-        />
-        {variant === "step4" && (
-          <KeyValRow label={t(lang, "pbrep.pc_number", "PC Number")} value={safeVal(data.contractNo || data.pcNumber)} mono />
-        )}
-        <KeyValRow
-          label={t(lang, "pbrep.bill_status", "Status")}
-          badge={<StatusPillBadge status={data.status} lang={lang} />}
-        />
-      </div>
-    </section>
-  );
-
-  const branchCard = (
-    <section
-      key="branch"
-      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-sky-200/90 bg-white shadow-xs dark:border-sky-900/60 dark:bg-slate-900"
-    >
-      <header className="flex items-center gap-2 bg-gradient-to-r from-sky-600 to-blue-600 px-3 py-2 text-white">
-        <Building2 className="h-4 w-4 shrink-0" />
-        <h3 className="truncate text-xs font-black tracking-wide">
-          {t(lang, "pbrep.branch_details", "Branch Details")}
-        </h3>
-      </header>
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <KeyValRow label={t(lang, "purchase.country", "Country")} value={countryLabel} />
-        <KeyValRow label={t(lang, "pbrep.main_branch", "Main Branch")} value={safeVal(meta.mainBranchName || data.branch.parent)} />
-        <KeyValRow label={t(lang, "pbrep.city_branch", "City Branch")} value={safeVal(meta.cityBranchName || data.branch.name)} />
-        <KeyValRow label={t(lang, "pbrep.branch_code", "Branch Code")} value={safeVal(meta.branchCode || data.branch.code)} mono />
-        <KeyValRow label={t(lang, "pbrep.user_name", "User Name")} value={safeVal(meta.userName || data.branch.userName)} />
-        <KeyValRow label={t(lang, "pbrep.user_role", "User Role")} value={safeVal(meta.userRole || data.branch.userRole)} mono />
-        {variant === "step4" && (
-          <KeyValRow
-            label={t(lang, "pbrep.department", "Department")}
-            value={safeVal(meta.department || t(lang, "pbrep.dept_purchase_sales", "Purchase & Sales"))}
-          />
-        )}
-      </div>
-    </section>
-  );
-
-  const purchaseCard = (
-    <section
-      key="dr"
-      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-orange-200/90 bg-white shadow-xs dark:border-orange-900/60 dark:bg-slate-900"
-    >
-      <header className="flex items-center gap-2 bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-2 text-white">
-        <Coins className="h-4 w-4 shrink-0" />
-        <h3 className="truncate text-xs font-black tracking-wide">
-          {t(lang, "purchase.purchase_account_dr_badge", "Purchase Account (DR)")}
-        </h3>
-      </header>
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <KeyValRow label={t(lang, "pbrep.account_no", "Account No.")} value={safeVal(data.purchaseAccount.code)} mono />
-        <KeyValRow label={t(lang, "pbrep.account_name", "Account Name")} value={safeVal(data.purchaseAccount.name)} />
-        <div className="mt-1 flex items-center gap-1.5 border-t border-orange-100 pt-1 text-[11px] font-black text-orange-700 dark:border-orange-900/50 dark:text-orange-300">
-          <Building2 className="h-3.5 w-3.5" />
-          <span>{t(lang, "pbrep.company_details", "Company Details")}</span>
-        </div>
-        <KeyValRow label={t(lang, "pbrep.company", "Company")} value={safeVal(data.purchaseAccount.company)} />
-        <KeyValRow label={t(lang, "common.address", "Address")} value={safeVal(data.purchaseAccount.address)} />
-        <KeyValRow label={t(lang, "common.phone", "Phone")} value={safeVal(data.purchaseAccount.phone)} mono />
-        {variant === "step4" && (
-          <>
-            <KeyValRow label={t(lang, "common.currency", "Currency")} value={safeVal(meta.purchaseCurrency || data.currency)} mono />
-            <KeyValRow label={t(lang, "pbrep.account_type", "Account Type")} value={safeVal(meta.purchaseAccountType)} />
-          </>
-        )}
-      </div>
-    </section>
-  );
-
-  const salesCard = (
-    <section
-      key="cr"
-      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-emerald-200/90 bg-white shadow-xs dark:border-emerald-900/60 dark:bg-slate-900"
-    >
-      <header className="flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-green-600 px-3 py-2 text-white">
-        <Coins className="h-4 w-4 shrink-0" />
-        <h3 className="truncate text-xs font-black tracking-wide">
-          {t(lang, "purchase.sales_account_cr_badge", "Sales Account (CR)")}
-        </h3>
-      </header>
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <KeyValRow label={t(lang, "pbrep.account_no", "Account No.")} value={safeVal(data.salesAccount.code)} mono />
-        <KeyValRow label={t(lang, "pbrep.account_name", "Account Name")} value={safeVal(data.salesAccount.name)} />
-        <div className="mt-1 flex items-center gap-1.5 border-t border-emerald-100 pt-1 text-[11px] font-black text-emerald-700 dark:border-emerald-900/50 dark:text-emerald-300">
-          <Building2 className="h-3.5 w-3.5" />
-          <span>{t(lang, "pbrep.company_details", "Company Details")}</span>
-        </div>
-        <KeyValRow label={t(lang, "pbrep.company", "Company")} value={safeVal(data.salesAccount.company)} />
-        <KeyValRow label={t(lang, "common.address", "Address")} value={safeVal(data.salesAccount.address)} />
-        <KeyValRow label={t(lang, "common.phone", "Phone")} value={safeVal(data.salesAccount.phone)} mono />
-        <KeyValRow label={t(lang, "pbrep.fax", "Fax")} value={safeVal(data.salesAccount.fax)} mono />
-        {variant === "step4" && (
-          <>
-            <KeyValRow label={t(lang, "common.currency", "Currency")} value={safeVal(meta.salesCurrency || data.currency)} mono />
-            <KeyValRow label={t(lang, "pbrep.account_type", "Account Type")} value={safeVal(meta.salesAccountType)} />
-          </>
-        )}
-      </div>
-    </section>
-  );
-
+  const userName = safeVal(meta.userName || data.branch.userName, "");
+  const initials = userName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  const v = (x: unknown) => (safeVal(x) === STEP_DASH ? null : safeVal(x));
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-      {variant === "step4" ? (
-        <>
-          {bookingCard}
-          {branchCard}
-          {purchaseCard}
-          {salesCard}
-        </>
-      ) : (
-        <>
-          {branchCard}
-          {bookingCard}
-          {purchaseCard}
-          {salesCard}
-        </>
-      )}
+    <div data-testid="step-summary-cards" className="grid grid-cols-1 gap-3 md:grid-cols-[1.25fr_1fr_1fr]">
+      {/* one Bill card: the bill itself, and who is working from which branch */}
+      <BkCard title={t(lang, "pbrep.bill_details", "Bill Details")} icon={FileText} testId="step-card-bill" actions={<StatusPillBadge status={data.status} lang={lang} />}>
+        <BkRows rows={[
+          [t(lang, "pbrep.booking_no", "Booking No."), <span key="v" className="font-mono text-blue-700 dark:text-blue-300">{safeVal(data.bookingNo)}</span>],
+          [t(lang, "pbrep.bill_no", "Bill No."), v(data.billNo)],
+          [t(lang, "pbrep.booking_date", "Booking Date"), v(data.bookingDate)],
+          [t(lang, "pbrep.contract_no", "Contract No."), v(data.contractNo || data.pcNumber)],
+          [t(lang, "pbrep.ship_type", "Ship Type"), v(data.shipType ? translateOptionLabel(lang, data.shipType) : "")],
+          [t(lang, "pbrep.payment_type", "Payment Type"), v(data.paymentType ? translateOptionLabel(lang, data.paymentType) : "")],
+        ]} />
+        <div data-testid="step-bill-user" className="mt-1 flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0b1f44] text-[11px] font-bold text-white">{initials || "—"}</span>
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-[13px] text-slate-900 dark:text-slate-100"><bdi>{userName || STEP_DASH}</bdi></b>
+            <span className="block text-[11px] text-slate-500"><bdi>{safeVal(meta.userRole || data.branch.userRole)}</bdi></span>
+          </span>
+          <span className="shrink-0 border-s border-slate-200 ps-3 text-end dark:border-slate-700">
+            <span className="block text-[11px] text-slate-500">{t(lang, "pbrep.branch_code", "Branch Code")}</span>
+            <b className="block font-mono text-[13px] text-blue-700 dark:text-blue-300">{safeVal(meta.branchCode || data.branch.code)}</b>
+            <span className="block text-[11px] text-slate-500"><bdi>{safeVal(meta.cityBranchName || data.branch.name, "")}</bdi></span>
+          </span>
+        </div>
+      </BkCard>
+      <BkCard title={t(lang, "purchase.purchase_account_dr_badge", "Purchase Account (DR)")} icon={Coins} testId="step-card-dr">
+        <BkRows rows={[
+          [t(lang, "pbrep.account_no", "Account No."), <span key="v" className="font-mono">{safeVal(data.purchaseAccount.code)}</span>],
+          [t(lang, "pbrep.account_name", "Account Name"), v(data.purchaseAccount.name)],
+          [t(lang, "pbrep.company", "Company"), v(data.purchaseAccount.company)],
+          [t(lang, "common.address", "Address"), v(data.purchaseAccount.address)],
+          [t(lang, "common.phone", "Phone"), v(data.purchaseAccount.phone)],
+          [t(lang, "common.currency", "Currency"), v(meta.purchaseCurrency || data.currency)],
+          [t(lang, "pbrep.account_type", "Account Type"), v(meta.purchaseAccountType)],
+        ]} />
+      </BkCard>
+      <BkCard title={t(lang, "purchase.sales_account_cr_badge", "Sales Account (CR)")} icon={Coins} testId="step-card-cr">
+        <BkRows rows={[
+          [t(lang, "pbrep.account_no", "Account No."), <span key="v" className="font-mono">{safeVal(data.salesAccount.code)}</span>],
+          [t(lang, "pbrep.account_name", "Account Name"), v(data.salesAccount.name)],
+          [t(lang, "pbrep.company", "Company"), v(data.salesAccount.company)],
+          [t(lang, "common.address", "Address"), v(data.salesAccount.address)],
+          [t(lang, "common.phone", "Phone"), v(data.salesAccount.phone)],
+          [t(lang, "pbrep.fax", "Fax"), v(data.salesAccount.fax)],
+          [t(lang, "common.currency", "Currency"), v(meta.salesCurrency || data.currency)],
+          [t(lang, "pbrep.account_type", "Account Type"), v(meta.salesAccountType)],
+        ]} />
+      </BkCard>
     </div>
   );
 }
@@ -539,17 +422,15 @@ export function StepGoodsDetailsTable({
   const base = data.baseCurrency || cur;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <header className="flex items-center gap-2 border-b border-sky-100 bg-sky-50/80 px-3 py-2 text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-100">
-        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-white">
-          <Package className="h-3.5 w-3.5" />
-        </span>
-        <h3 className="text-xs font-black tracking-wide">
-          {t(lang, "pbrep.goods_details", "Goods Details")}
+    <section className={bkCardClass}>
+      <header className={bkHeaderClass}>
+        <Package className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
+        <h3 className="text-sm font-bold">
+          {t(lang, "pbk.goods_table", "Goods Table")}
         </h3>
       </header>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-[11px]">
+        <table className="w-full min-w-[760px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/90 text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
               <th className="px-2.5 py-2 text-start font-bold">#</th>

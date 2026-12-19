@@ -23,6 +23,7 @@ import {
   Building2,
   Search,
   Sparkles,
+  RefreshCw,
   BookOpen,
   Truck,
   CreditCard,
@@ -36,8 +37,14 @@ import {
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
+import {
+  RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
+  registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, regTabClass, useRegisterScope,
+  usdTotals, useUsdRates, type RegLine,
+} from "@/components/registers/register-chrome";
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
 import { classifyLocalPurchaseCondition, localPurchasePaymentRoute } from "@/lib/purchases/local-purchase-payment-routing";
@@ -46,6 +53,13 @@ import { printLocalPurchasePaymentStatementById } from "@/lib/reports/local-purc
 const PRINT_ROOT_ID = "lp-global-register-print";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { OpenFullBillModal } from "@/components/invoices/open-full-bill-modal";
+
+/** Country of a Local Purchase bill as the register groups it (UAE for the Emirates). */
+function lpCountryOf(r: any): string {
+  const raw = String(r?.country_name || r?.countryName || "").trim();
+  if (!raw || raw === "-") return "—";
+  return /united arab emirates/i.test(raw) ? "UAE" : raw;
+}
 
 export interface LocalPurchaseGlobalRegisterViewProps {
   purchases: any[];
@@ -117,6 +131,8 @@ export function LocalPurchaseGlobalRegisterView({
 
   // Filters
   const [filterBranch, setFilterBranch] = useState<string>("all");
+  // Country picked on the Country-wise card (Super Admin drill-down)
+  const [filterCountry, setFilterCountry] = useState<string>("all");
   const [filterSupplier, setFilterSupplier] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterDateFrom, setFilterDateFrom] = useState<string>("");
@@ -162,7 +178,7 @@ export function LocalPurchaseGlobalRegisterView({
     const d = new Date(val);
     if (isNaN(d.getTime())) return String(val).slice(0, 10) || "—";
     const day = String(d.getDate()).padStart(2, "0");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     const mon = months[d.getMonth()];
     const yr = d.getFullYear();
     return `${day}-${mon}-${yr}`;
@@ -352,6 +368,7 @@ export function LocalPurchaseGlobalRegisterView({
   // Filtered rows
   const filteredRows = useMemo(() => {
     return purchases.filter((r) => {
+      if (filterCountry !== "all" && lpCountryOf(r) !== filterCountry) return false;
       if (filterBranch !== "all") {
         const br = getCleanBranchName(r);
         if (br.toLowerCase() !== filterBranch.toLowerCase()) return false;
@@ -391,7 +408,7 @@ export function LocalPurchaseGlobalRegisterView({
       }
       return true;
     });
-  }, [purchases, filterBranch, filterSupplier, filterStatus, filterCondition, filterDateFrom, filterDateTo, searchQuery]);
+  }, [purchases, filterCountry, filterBranch, filterSupplier, filterStatus, filterCondition, filterDateFrom, filterDateTo, searchQuery]);
 
   // Card 1: Local Purchase Summary (Strictly per-currency totals!)
   const summaryMetrics = useMemo(() => {
@@ -489,6 +506,52 @@ export function LocalPurchaseGlobalRegisterView({
     return Array.from(map.values()).sort((a, b) => b.bills - a.bills);
   }, [filteredRows]);
 
+  // ── Register cards (owner design 18-Dec-2026). Display only: the bill's final (local) currency and final cost; paid is
+  //    the bill's recorded paid amount at the bill's exchange rate (1 for a same-currency local bill).
+  const baseLevel = registerLevelOf(session);
+  const viewLevel = registerViewLevel(baseLevel, filterCountry, filterBranch);
+  const regUsdRates = useUsdRates(viewLevel === "super");
+  const regLines = useMemo<RegLine[]>(() => filteredRows.map((r) => {
+    const rate = Number(r.exchange_rate) || 1;
+    const purchCost = Number(r.purchase_cost || (r.final_cost ? Number(r.final_cost) / rate : 0));
+    const finalCost = Number(r.final_cost || purchCost * rate);
+    const paid = Number(r.posted_paid_amount || r.paid_amount || r.advance_amount || 0);
+    const cat = classifyLocalPurchaseCondition(r.payment_mode ?? r.paymentMode);
+    return {
+      country: lpCountryOf(r),
+      branch: getCleanBranchName(r),
+      group: localPurchasePaymentRoute(cat === "unknown" || cat === "cash" ? "Cash" : cat).optionFallback,
+      currency: getFinalCurrency(r),
+      amount: finalCost,
+      paid: paid * rate,
+      isPaid: localPurchasePaymentState(r) === "Paid",
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [filteredRows]);
+  const summaryLines = useMemo(() => {
+    const lines = registerMoney(regLines);
+    if (viewLevel !== "super") return { lines, missing: [] as string[] };
+    const usd = usdTotals(lines, regUsdRates);
+    return { lines: usd.line ? [usd.line] : [], missing: usd.missing };
+  }, [regLines, viewLevel, regUsdRates]);
+  const billStatus = useMemo(() => registerStatus(regLines), [regLines]);
+  const breakdownRows = useMemo(() => registerBreakdown(regLines, viewLevel), [regLines, viewLevel]);
+  const soleCountry = useMemo(() => {
+    const set = new Set(purchases.map(lpCountryOf).filter((c) => c && c !== "—"));
+    return set.size === 1 ? [...set][0] : "";
+  }, [purchases]);
+  const scopeLabel = useRegisterScope(lang, viewLevel, filterCountry === "all" ? "" : filterCountry, filterBranch !== "all" ? filterBranch : soleOf(regLines.map((l) => l.branch)), soleCountry);
+  const breakdownTitle = viewLevel === "super" ? t(lang as any, "reg.country_wise", "Country wise")
+    : viewLevel === "country" ? t(lang as any, "reg.branch_wise", "Branch wise")
+    : t(lang as any, "reg.paytype_wise", "Payment type wise");
+  const drillBack = viewLevel === "country" && baseLevel === "super"
+    ? { label: tr("All Countries"), run: () => { setFilterCountry("all"); setFilterBranch("all"); } }
+    : viewLevel === "branch" && baseLevel !== "branch"
+      ? { label: tr("All Branches"), run: () => setFilterBranch("all") }
+      : null;
+  const activeFilterCount = [filterDateFrom, filterDateTo].filter(Boolean).length
+    + [filterCountry, filterBranch, filterSupplier, filterStatus].filter((v) => v !== "all").length;
+
   // Status Badge Component
   const renderStatusBadge = (r: any) => {
     const state = localPurchasePaymentState(r);
@@ -529,6 +592,7 @@ export function LocalPurchaseGlobalRegisterView({
   };
 
   const resetFilters = () => {
+    setFilterCountry("all");
     setFilterBranch("all");
     setFilterSupplier("all");
     setFilterStatus("all");
@@ -653,82 +717,68 @@ export function LocalPurchaseGlobalRegisterView({
         isFullScreen && "fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-slate-950 p-4"
       )}
     >
-      {/* ── 1. Page Title & Super Admin Badge & Breadcrumbs ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-            <ShoppingCart className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h1 className="text-xl font-black tracking-tight text-[#1e3a8a] dark:text-blue-400">
-            {tr("LOCAL PURCHASE (GLOBAL & BRANCH WISE)")}
-          </h1>
-          <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-[#eff6ff] px-2.5 py-0.5 text-xs font-bold text-[#1d4ed8] dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
-            <Crown className="h-3 w-3" aria-hidden="true" />
-            {tr("Super Admin View")}
-          </span>
-        </div>
+      {/* ── 1. Top bar (owner design 18-Dec-2026): title, view level, search, one Filter button, actions, page tabs ── */}
+      <RegisterHero
+        lang={lang}
+        view={viewLevel}
+        title={tr("Local Purchase")}
+        scopeLabel={scopeLabel}
+        crumbs={[tr("Dashboard"), tr("Purchase"), tr("Local Purchase")]}
+        icon={<ShoppingCart className="h-5 w-5" aria-hidden="true" />}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        filterCount={activeFilterCount}
+        onFilter={() => setFilterModalOpen((v) => !v)}
+        onBack={() => router.back()}
+        testId="lp-reg-hero"
+        below={<>
+      <button
+        type="button"
+        className={regTabClass(true)} aria-current="page"
+      >
+        <ShoppingCart className="h-3.5 w-3.5" />
+        <span>{tr("Local Purchase")}</span>
+      </button>
 
-        <nav aria-label="breadcrumb" className="no-print text-xs font-semibold text-slate-500">
-          <span className="hover:text-slate-700">{tr("Dashboard")}</span>
-          <span className="mx-1.5 text-slate-400">/</span>
-          <span className="hover:text-slate-700">{tr("Purchase")}</span>
-          <span className="mx-1.5 text-slate-400">/</span>
-          <span className="font-bold text-slate-800 dark:text-slate-200">{tr("Local Purchase")}</span>
-        </nav>
-      </div>
+      <a
+        href="/dashboard/purchase/local-purchase-journal-report"
+        className={regTabClass(false)}
+      >
+        <BookOpen className="h-3.5 w-3.5" />
+        <span>{tr("LP Journal")}</span>
+      </a>
 
-      {/* ── 2. Combined Nav Tabs + Action Toolbar (one row) ── */}
-      <div data-print-exclude className="no-print relative flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-2 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {/* Left: Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] text-white px-3.5 py-1.5 text-xs font-black shadow-xs cursor-pointer"
-          >
-            <ShoppingCart className="h-3.5 w-3.5" />
-            <span>{tr("Local Purchase")}</span>
-          </button>
+      <a
+        href="/dashboard/purchase/local-purchase-loading"
+        className={regTabClass(false)}
+      >
+        <Truck className="h-3.5 w-3.5" />
+        <span>{tr("Loading")}</span>
+      </a>
 
-          <a
-            href="/dashboard/purchase/local-purchase-journal-report"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <BookOpen className="h-3.5 w-3.5 text-slate-500" />
-            <span>{tr("LP Journal")}</span>
-          </a>
+      <a
+        href="/dashboard/journal/purchase-order-payment/advance?source=local"
+        className={regTabClass(false)}
+      >
+        <CreditCard className="h-3.5 w-3.5" />
+        <span>{tr("Payment")}</span>
+      </a>
 
-          <a
-            href="/dashboard/purchase/local-purchase-loading"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <Truck className="h-3.5 w-3.5 text-slate-500" />
-            <span>{tr("Loading")}</span>
-          </a>
-
-          <a
-            href="/dashboard/journal/purchase-order-payment/advance?source=local"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <CreditCard className="h-3.5 w-3.5 text-slate-500" />
-            <span>{tr("Payment")}</span>
-          </a>
-
-          <a
-            href="/dashboard/purchase/local-purchase-export"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <Grid className="h-3.5 w-3.5 text-slate-500" />
-            <span>{tr("More Reports")}</span>
-          </a>
-
-          <span className="text-slate-300 dark:text-slate-700 font-bold select-none">|</span>
-
+      <a
+        href="/dashboard/purchase/local-purchase-export"
+        className={regTabClass(false)}
+      >
+        <Grid className="h-3.5 w-3.5" />
+        <span>{tr("More Reports")}</span>
+      </a>
+        </>}
+      >
           {/* Reports Dropdown Button */}
           <div className="relative" ref={reportsRef}>
             <button
               type="button"
               onClick={() => setReportsOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-3.5 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
+              className={regGhostBtn}
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               <span>{tr("Reports")}</span>
@@ -736,7 +786,7 @@ export function LocalPurchaseGlobalRegisterView({
             </button>
 
             {reportsOpen && (
-              <div className="absolute start-0 top-full mt-1.5 z-40 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in-50 zoom-in-95">
+              <div className="absolute end-0 top-full mt-1.5 z-40 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in-50 zoom-in-95">
                 <button
                   type="button"
                   onClick={() => setReportsOpen(false)}
@@ -782,37 +832,71 @@ export function LocalPurchaseGlobalRegisterView({
             )}
           </div>
 
-          <span className="text-slate-300 dark:text-slate-700 font-bold select-none">|</span>
+            {/* Export Dropdown */}
+            <div className="relative" ref={exportRef}>
+              <button
+                type="button"
+                onClick={() => setExportOpen((v) => !v)}
+                className={regGhostBtn}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{tr("Export")}</span>
+                <ChevronDown className="h-3 w-3 opacity-80" />
+              </button>
 
-          {/* Filter Button */}
-          <button
-            type="button"
-            onClick={() => setFilterModalOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-3.5 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
-          >
-            <Filter className="h-3.5 w-3.5" />
-            <span>{tr("Filter")}</span>
-            <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-          </button>
-        </div>
+              {exportOpen && (
+                <div className="absolute end-0 top-full mt-1.5 z-40 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 animate-in fade-in-50 zoom-in-95">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleExportCsv();
+                      setExportOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{tr("Export Excel")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      printRegister();
+                      setExportOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-rose-500" />
+                    <span>{tr("Export PDF")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleExportCsv();
+                      setExportOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-500" />
+                    <span>{tr("Export CSV")}</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
-        {/* Right side: Apply Button & 3-dots Menu */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onRefresh?.()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-3.5 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
+          <button type="button" onClick={() => onRefresh?.()} className={regGhostBtn}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{tr("Apply")}</span>
           </button>
-
+          <button type="button" data-testid="lp-register-new" onClick={onNewPurchase} className={regNewBtn}>
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>+ {tr("New Purchase")}</span>
+          </button>
           {/* Action Menu (3-dots) */}
           <div className="relative" ref={actionsRef}>
             <button
               type="button"
               onClick={() => setActionsOpen((v) => !v)}
-              className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 transition cursor-pointer"
+              className={cn(regGhostBtn, "w-9 justify-center px-0")} aria-label={tr("More")}
             >
               <MoreVertical className="h-4 w-4" />
             </button>
@@ -890,409 +974,56 @@ export function LocalPurchaseGlobalRegisterView({
               </div>
             )}
           </div>
-        </div>
-      </div>
+      </RegisterHero>
 
-      {/* ── 3. Filters and New Purchase ── */}
-      <div className="rounded-xl border border-slate-200 shadow-xs overflow-hidden dark:border-slate-800">
-        {/* Blue Banner Header */}
-        <div className="bg-[#2563eb] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4" />
-            <h2 className="text-xs font-black tracking-wider uppercase">
-              {tr("LOCAL PURCHASE LIST (ALL BRANCHES)")}
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Export Dropdown */}
-            <div className="relative" ref={exportRef}>
-              <button
-                type="button"
-                onClick={() => setExportOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/30 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 text-xs font-bold transition cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>{tr("Export")}</span>
-                <ChevronDown className="h-3 w-3 opacity-80" />
-              </button>
-
-              {exportOpen && (
-                <div className="absolute end-0 top-full mt-1.5 z-40 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 animate-in fade-in-50 zoom-in-95">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleExportCsv();
-                      setExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{tr("Export Excel")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      printRegister();
-                      setExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <FileText className="h-3.5 w-3.5 text-rose-500" />
-                    <span>{tr("Export PDF")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleExportCsv();
-                      setExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <Download className="h-3.5 w-3.5 text-slate-500" />
-                    <span>{tr("Export CSV")}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* + New Purchase Button */}
-            <button
-              type="button"
-              onClick={onNewPurchase}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white text-[#2563eb] hover:bg-blue-50 px-3 py-1.5 text-xs font-black shadow-xs transition cursor-pointer"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>+ {tr("New Purchase")}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Filter Inputs Row */}
-        <div data-print-exclude className="no-print bg-white dark:bg-slate-900 p-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2.5 text-xs">
-          {/* Branch Select */}
-          <div className="w-36">
-            <select
-              value={filterBranch}
-              onChange={(e) => setFilterBranch(e.target.value)}
-              className="w-full h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="all">{tr("All Branches")}</option>
-              {filterOptions.branches.map((b) => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Supplier Select */}
-          <div className="w-40">
-            <select
-              value={filterSupplier}
-              onChange={(e) => setFilterSupplier(e.target.value)}
-              className="w-full h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="all">{tr("All Suppliers")}</option>
-              {filterOptions.suppliers.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Status Select */}
-          <div className="w-32">
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="w-full h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="all">{tr("All Status")}</option>
-              <option value="Paid">{tr("Paid")}</option>
-              <option value="Partial">{tr("Partial")}</option>
-              <option value="Pending">{tr("Pending")}</option>
-            </select>
-          </div>
-
-          {/* Date From */}
-          <div className="w-36">
-            <input
-              type="date"
-              value={filterDateFrom}
-              onChange={(e) => setFilterDateFrom(e.target.value)}
-              className="w-full h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            />
-          </div>
-
-          {/* Date To */}
-          <div className="w-36">
-            <input
-              type="date"
-              value={filterDateTo}
-              onChange={(e) => setFilterDateTo(e.target.value)}
-              className="w-full h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            />
-          </div>
-
-          {/* Search Input */}
-          <div className="flex-1 min-w-[200px] relative">
-            <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={tr("SEARCH BILL NO., SUPPLIER, GOODS...")}
-              className="w-full h-8 rounded-lg border border-slate-300 bg-white ps-8 pe-3 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
-
-          {/* Search Button */}
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-3.5 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
-          >
-            <Search className="h-3 w-3" />
-            <span>{tr("Search")}</span>
-          </button>
-
-          {/* Reset Button */}
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 text-xs font-bold shadow-xs transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
-          >
-            <RotateCcw className="h-3 w-3 text-slate-500" />
-            <span>{tr("Reset")}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── 6. Summary Cards ── */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-12">
-        {/* Card 1: Local Purchase Summary (Span 4) */}
-        <div className="lg:col-span-4 rounded-xl border border-amber-200/90 bg-gradient-to-b from-[#fffef8] to-white p-3.5 shadow-xs dark:border-amber-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-amber-100 dark:border-amber-900/40">
-              <div className="flex items-center gap-2">
-                <span className="text-amber-500 text-base">📊</span>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  {tr("LOCAL PURCHASE SUMMARY")}
-                </h3>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 py-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Bills")}</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{fmtInt(summaryMetrics.totalBills)}</span>
-              </div>
-
-              {/* Total Purchase in native currencies */}
-              <div className="flex items-start justify-between">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Purchase")}</span>
-                <div className="text-end font-mono font-bold text-slate-900 dark:text-slate-100 space-y-0.5">
-                  {Object.keys(summaryMetrics.purchaseByCurr).length === 0 ? (
-                    <div>AED 0.00</div>
-                  ) : (
-                    Object.entries(summaryMetrics.purchaseByCurr).map(([c, amt]) => (
-                      <div key={c}>{c} {fmt(amt)}</div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Total Paid in native currencies */}
-              <div className="flex items-start justify-between">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">{tr("Total Paid")}</span>
-                <div className="text-end font-mono font-bold text-slate-900 dark:text-slate-100 space-y-0.5">
-                  {Object.keys(summaryMetrics.paidByCurr).length === 0 ? (
-                    <div>AED 0.00</div>
-                  ) : (
-                    Object.entries(summaryMetrics.paidByCurr).map(([c, amt]) => (
-                      <div key={c}>{c} {fmt(amt)}</div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Highlighted Amber Bar with bold red balance */}
-          <div className="rounded-lg bg-[#fed7aa]/50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 px-3 py-2 flex items-center justify-between">
-            <span className="font-black text-xs text-slate-900 dark:text-slate-100">{tr("Balance (Remaining)")}</span>
-            <div className="text-end font-mono font-black text-xs text-[#ea580c] dark:text-orange-400 space-y-0.5">
-              {Object.keys(summaryMetrics.balanceByCurr).length === 0 ? (
-                <div>AED 0.00</div>
-              ) : (
-                Object.entries(summaryMetrics.balanceByCurr).map(([c, amt]) => (
-                  <div key={c}>{c} {fmt(amt)}</div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Purchase Status (Span 3) */}
-        <div className="lg:col-span-3 rounded-xl border border-blue-200/90 bg-gradient-to-b from-[#f8faff] to-white p-3.5 shadow-xs dark:border-blue-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-blue-100 dark:border-blue-900/40">
-              <div className="flex items-center gap-2">
-                <span className="text-blue-500 text-base">📈</span>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  {tr("PURCHASE STATUS")}
-                </h3>
-              </div>
-            </div>
-
-            <table className="w-full text-xs mt-1.5 border-collapse">
-              <thead>
-                <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-slate-150 dark:border-slate-800">
-                  <th className="py-1 text-start">{tr("Status")}</th>
-                  <th className="py-1 text-end">{tr("Bills")}</th>
-                  <th className="py-1 text-end">{tr("% of Bills")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                <tr>
-                  <td className="py-1.5 flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{tr("Paid")}</span>
-                  </td>
-                  <td className="py-1.5 text-end font-mono">{statusMetrics.paid}</td>
-                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.paidPct}%</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-full bg-amber-400 inline-block" />
-                    <span>{tr("Partial")}</span>
-                  </td>
-                  <td className="py-1.5 text-end font-mono">{statusMetrics.partial}</td>
-                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.partialPct}%</td>
-                </tr>
-                <tr>
-                  <td className="py-1.5 flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-full bg-orange-400 inline-block" />
-                    <span>{tr("Pending")}</span>
-                  </td>
-                  <td className="py-1.5 text-end font-mono">{statusMetrics.pending}</td>
-                  <td className="py-1.5 text-end font-mono text-slate-500">{statusMetrics.pendingPct}%</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-black">
-            <span>{tr("Total")}</span>
-            <div className="flex items-center gap-4">
-              <span className="font-mono">{statusMetrics.total}</span>
-              <span className="font-mono text-slate-500">100.0%</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Branch Wise Local Purchase (Span 5) */}
-        <div className="lg:col-span-5 rounded-xl border border-emerald-200/90 bg-gradient-to-b from-[#f7fcf8] to-white p-3.5 shadow-xs dark:border-emerald-900/60 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-emerald-100 dark:border-emerald-900/40">
-              <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-emerald-600" />
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  {tr("BRANCH WISE LOCAL PURCHASE")}
-                </h3>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs mt-1 border-collapse whitespace-nowrap print:whitespace-normal">
-                <thead>
-                  <tr className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-slate-150 dark:border-slate-800">
-                    <th className="py-1 text-center w-6">#</th>
-                    <th className="py-1 text-start">{tr("Branch")}</th>
-                    <th className="py-1 text-center">{tr("Bills")}</th>
-                    <th className="py-1 text-end">{tr("Purchase Amount")}</th>
-                    <th className="py-1 text-end">{tr("Paid Amount")}</th>
-                    <th className="py-1 text-end">{tr("Balance")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-semibold text-slate-800 dark:text-slate-200">
-                  {branchMetrics.slice(0, 4).map((b, idx) => (
-                    <tr key={b.branch}>
-                      <td className="py-1.5 text-center font-mono text-slate-400">{idx + 1}</td>
-                      <td className="py-1.5 text-start font-bold">{b.branch}</td>
-                      <td className="py-1.5 text-center font-mono">{b.bills}</td>
-                      <td className="py-1.5 text-end font-mono">{b.currency} {fmt(b.purchaseAmount)}</td>
-                      <td className="py-1.5 text-end font-mono text-emerald-700">{b.currency} {fmt(b.paidAmount)}</td>
-                      <td className="py-1.5 text-end font-mono text-rose-600">{b.currency} {fmt(b.balance)}</td>
-                    </tr>
-                  ))}
-                  {branchMetrics.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="py-3 text-center text-slate-400 text-xs">
-                        {tr("No records found")}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-black">
-            <span>{tr("Total")}</span>
-            <div className="flex items-center gap-3">
-              <span className="font-mono">{filteredRows.length}</span>
-              <span className="font-mono text-slate-500">
-                {Object.entries(summaryMetrics.purchaseByCurr).map(([c, amt]) => `${c} ${fmt(amt)}`).join(" | ") || "0.00"}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── 4. Settlement + payment type quick tabs (Journal — All Sources style) ── */}
-      <div className="flex flex-wrap items-center gap-1.5 print:hidden" data-testid="lp-register-tabs">
-        {(["all", "Pending", "Partial", "Paid"] as const).map((st) => (
-          <button
-            key={st}
-            type="button"
-            data-testid={`lp-tab-${st.toLowerCase()}`}
-            aria-pressed={filterStatus === st}
-            onClick={() => setFilterStatus(st)}
-            className={cn(
-              "h-7 rounded-full border px-3 text-[11px] font-bold transition",
-              filterStatus === st
-                ? "border-blue-600 bg-blue-600 text-white"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200",
-            )}
-          >
-            {tr(st === "all" ? "All" : st === "Pending" ? "Open" : st === "Paid" ? "Settled" : "Partial")}
-            <span className="ms-1 opacity-80">
-              {st === "all" ? statusMetrics.total : st === "Paid" ? statusMetrics.paid : st === "Partial" ? statusMetrics.partial : statusMetrics.pending}
-            </span>
-          </button>
-        ))}
-        <span className="mx-1 h-5 w-px bg-slate-300 dark:bg-slate-700" aria-hidden />
-        <span className="text-[11px] font-bold text-slate-500">{tr("Payment Type")}:</span>
-        {[["all", 0] as [string, number], ...conditionCounts].map(([cat, count]) => (
-          <button
-            key={cat}
-            type="button"
-            data-testid={`lp-cond-${cat}`}
-            aria-pressed={filterCondition === cat}
-            onClick={() => setFilterCondition(cat)}
-            className={cn(
-              "h-7 rounded-full border px-2.5 text-[11px] font-bold transition",
-              filterCondition === cat
-                ? "border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200",
-            )}
-          >
-            {cat === "all" ? tr("All") : tr(localPurchasePaymentRoute(cat === "cash" ? "Cash" : cat).optionFallback)}
-            {cat !== "all" ? <span className="ms-1 opacity-80">{count}</span> : null}
-          </button>
-        ))}
-      </div>
+      {/* ── 2. Summary · Booking status (bills) · Country / Branch / Payment-type wise ── */}
+      <RegisterCards>
+        <RegisterSummaryCard
+          lang={lang}
+          view={viewLevel}
+          title={tr("Local Purchase Summary")}
+          amountLabel={tr("Total Purchase")}
+          lines={summaryLines.lines}
+          missing={summaryLines.missing}
+          testId="lp-reg-summary"
+        />
+        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} testId="lp-reg-status" />
+        <RegisterBreakdownCard
+          lang={lang}
+          view={viewLevel}
+          title={breakdownTitle}
+          rows={breakdownRows}
+          labelOf={(k) => (viewLevel === "branch" ? tr(k) : k)}
+          onPick={viewLevel === "super" ? (k) => setFilterCountry(k) : viewLevel === "country" ? (k) => setFilterBranch(k) : undefined}
+          onBack={drillBack?.run}
+          backLabel={drillBack?.label}
+          testId="lp-reg-breakdown"
+        />
+      </RegisterCards>
 
       {/* ── 5. Bill Register ── */}
-      <div className="rounded-xl border border-slate-200 shadow-xs overflow-hidden dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div className="rounded-2xl border border-slate-200 shadow-xs overflow-hidden dark:border-slate-800 bg-white dark:bg-slate-900">
+        {/* List title in the coloured bar right above the table */}
+        <div data-testid="lp-register-tabs">
+        <RegisterListBar lang={lang} view={viewLevel} title={`${tr("Local Purchase")} ${t(lang as any, "reg.list", "List")}`} suffix={scopeLabel} count={filteredRows.length} testId="lp-reg-list-bar">
+          {(["all", "Pending", "Partial", "Paid"] as const).map((st) => (
+            <RegisterChip key={st} on={filterStatus === st} onClick={() => setFilterStatus(st)} testId={`lp-tab-${st.toLowerCase()}`}>
+              {tr(st === "all" ? "All" : st === "Pending" ? "Open" : st === "Paid" ? "Settled" : "Partial")}
+              <span className="ms-1 opacity-80">
+                {st === "all" ? statusMetrics.total : st === "Paid" ? statusMetrics.paid : st === "Partial" ? statusMetrics.partial : statusMetrics.pending}
+              </span>
+            </RegisterChip>
+          ))}
+          <span className="mx-1 h-5 w-px bg-white/30" aria-hidden />
+          <span className="text-[11px] font-bold text-white/80">{tr("Payment Type")}:</span>
+          {[["all", 0] as [string, number], ...conditionCounts].map(([cat, count]) => (
+            <RegisterChip key={cat} on={filterCondition === cat} onClick={() => setFilterCondition(cat)} testId={`lp-cond-${cat}`}>
+              {cat === "all" ? tr("All") : tr(localPurchasePaymentRoute(cat === "cash" ? "Cash" : cat).optionFallback)}
+              {cat !== "all" ? <span className="ms-1 opacity-80">{count}</span> : null}
+            </RegisterChip>
+          ))}
+        </RegisterListBar>
+        </div>
         <div className="overflow-x-auto">
           <table data-lp-bill-table className="w-full text-xs text-start border-collapse whitespace-nowrap print:whitespace-normal">
             {/* Approved Light Amber Header (#ffd257) with dark bold text & full grid lines */}

@@ -1,4 +1,6 @@
 "use client";
+import { pickSalesReports } from "@/lib/sales/booking-reports";
+import { canEditTransferredPurchaseBooking } from "@/lib/services/purchase-booking-transfer-routing";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
@@ -68,7 +70,7 @@ import { SalesBookingStep3 } from "./sales-booking-step3";
 import { SalesBookingStep4 } from "./sales-booking-step4";
 import { SalesBookingStep5 } from "./sales-booking-step5";
 import { accountInBookingScope } from "@/lib/sales/ledger-scope";
-import { SbkStepHeader, SbkTopBar, SBK_ICONS, stepOfTab } from "./sales-booking-shell";
+import { SbkFormContext, SbkStepHeader, SbkTopBar, SBK_ICONS, stepOfTab } from "./sales-booking-shell";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
@@ -222,6 +224,7 @@ const DEFAULT_FORM = {
   userName: "Admin User",
   userId: "",
   paymentType: "Cash",
+  paymentMethod: "",
   shipmentType: "By Sea",
   shippingMode: "By Sea",
   customerId: "CU-001",
@@ -475,6 +478,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   const [isFormOpen, setIsFormOpen] = useState(true);
   const [reportSaved, setReportSaved] = useState(false);
   const [isTransferred, setIsTransferred] = useState(false);
+  const [reportsNotice, setReportsNotice] = useState(null);
   const [transferredData, setTransferredData] = useState(null);
   const [viewDropdownOpen, setViewDropdownOpen] = useState(false);
   const [verifyDropdownOpen, setVerifyDropdownOpen] = useState(false);
@@ -831,6 +835,9 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   const [localSession, setLocalSession] = useState(session || null);
   const activeSession = session || localSession;
   const isSuperAdmin = activeSession?.isSuperAdmin || activeSession?.scopes?.isSuperAdmin || false;
+  // A transferred bill is saved through the server's "posted bill" path (amount difference posted as an adjustment) for the
+  // same roles that may correct a posted Purchase Booking. Everyone else keeps the lock.
+  const canEditPostedBill = canEditTransferredPurchaseBooking({ isSuperAdmin, roles: activeSession?.roles });
   const isCountryAdmin = activeSession?.roles?.includes("country_admin") || activeSession?.scopes?.isCountryAdmin || (activeSession?.countryIds?.length > 0) || (activeSession?.scopes?.countryIds?.length > 0) || false;
   const [countries, setCountries] = useState([]);
   const [allCountries, setAllCountries] = useState([]); // unscoped — for transit pickers
@@ -1892,7 +1899,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   };
 
   const handleSaveSalesOrder = async (shouldClose = false, bookingStep = null) => {
-    if (isSubmittingRef.current || isTransferred) return false;
+    if (isSubmittingRef.current || (isTransferred && !canEditPostedBill)) return false;
     const bookingSteps = bookingStep && !savedBookingSteps.includes(bookingStep)
       ? [...savedBookingSteps, bookingStep]
       : savedBookingSteps;
@@ -1944,6 +1951,29 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
       setSaveMessage(msg);
       alert(msg);
       return false;
+    } finally {
+      setSavingOrder(false);
+      isSubmittingRef.current = false;
+    }
+  };
+
+  /** A transferred booking: only the written reports are saved, nothing else of the bill is sent. */
+  const saveTransferredReports = async () => {
+    if (isSubmittingRef.current || !savedOrderId) return;
+    isSubmittingRef.current = true;
+    setSavingOrder(true);
+    setReportsNotice(null);
+    try {
+      const response = await fetch(`/api/erp/sales/orders/${encodeURIComponent(savedOrderId)}/reports`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pickSalesReports(form)),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) throw new Error(payload?.error?.message || t(lang, "pbrep.remark_save_failed", "Could not save. Please try again."));
+      setReportsNotice({ ok: true, text: t(lang, "pbrep.remark_saved", "Saved") });
+    } catch (err) {
+      const text = err instanceof Error ? err.message : t(lang, "pbrep.remark_save_failed", "Could not save. Please try again.");
+      setReportsNotice({ ok: false, text });
+      alert(text);
     } finally {
       setSavingOrder(false);
       isSubmittingRef.current = false;
@@ -2125,7 +2155,8 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   };
 
   const handleReset = () => {
-    setForm(newOrderForm());
+    // the login's own country and branch stay: without them the new bill could not be saved
+    setForm((prev) => ({ ...newOrderForm(), ...(isSuperAdmin ? {} : Object.fromEntries(["countryId", "countryBranchId", "cityBranchId", "branchName", "branchCode", "branchCity", "branchCountry", "parentBranch"].filter((k) => prev[k]).map((k) => [k, prev[k]]))), ...(prev.userId ? { userId: prev.userId, userName: prev.userName } : {}) }));
     setGoodsEntries([]);
     setReportsList([]);
     setSavedOrderId("");
@@ -3241,7 +3272,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
   }
 
   return (
-    <div id="wizard-root-print" className="space-y-2 text-foreground bg-background mt-[-10px] w-full max-w-[1920px] mx-auto">
+    <div id="wizard-root-print" className="space-y-2 text-foreground bg-background mt-[-10px] w-full">
       {activeHandover && (
         <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-4 shadow-sm dark:border-blue-900/60 dark:bg-blue-950/30 animate-in fade-in duration-200">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3376,7 +3407,8 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       ) : (
         <>
           {true ? (
-            <div data-testid="sales-booking-5step" className="mx-auto mt-2 w-full max-w-[1800px] space-y-3 animate-in fade-in duration-200">
+            <SbkFormContext.Provider value={{ setForm, readOnly: isTransferred }}>
+            <div data-testid="sales-booking-5step" className="mt-2 w-full space-y-3 animate-in fade-in duration-200">
               <SbkTopBar
                 lang={lang}
                 step={stepOfTab(activeTab)}
@@ -3396,8 +3428,8 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 stepNav={<SbkStepHeader variant="bar" lang={lang} step={stepOfTab(activeTab)} savedSteps={savedBookingSteps}
                   canOpen={canOpenBookingStep} onOpen={openBookingStep} />}
                 actions={[
-                  { key: "save", label: t(lang, "sbk.save_draft"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep() },
-                  { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: isTransferred || savingOrder, onClick: () => saveBookingStep(true) },
+                  { key: "save", label: isTransferred ? t(lang, "ls.save_changes", "Save changes") : t(lang, "sbk.save_draft"), icon: SBK_ICONS.Save, disabled: (isTransferred && !canEditPostedBill) || savingOrder, onClick: () => saveBookingStep() },
+                  { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: (isTransferred && !canEditPostedBill) || savingOrder, onClick: () => saveBookingStep(true) },
                   { key: "print", label: t(lang, "sbk.print"), icon: SBK_ICONS.Printer, onClick: printBookingA4 },
                   { key: "pdf", label: t(lang, "sbk.download_pdf"), icon: SBK_ICONS.Download, onClick: printBookingA4 },
                   ...(savedOrderId ? [{ key: "invoice-templates", label: t(lang, "invtpl.invoice_templates", "Invoice Templates"), icon: SBK_ICONS.Printer, onClick: () => setTradeDocsOpen(true) }] : []),
@@ -3442,7 +3474,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       }
                       return saveAndOpenBookingStep("shipping");
                     }}
-                    onSaveDraft={isTransferred ? undefined : () => saveBookingStep()}
+                    onSaveDraft={isTransferred && !canEditPostedBill ? undefined : () => saveBookingStep()}
                   />
                 );
                 if (activeTab === "shipping" || activeTab === "others") return (
@@ -3458,9 +3490,11 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   <SalesBookingStep4 {...common}
                     savedSteps={savedBookingSteps}
                     readOnly={isTransferred}
+                    reportsReadOnly={isTransferred && !canEditTransferredPurchaseBooking({ isSuperAdmin: activeSession?.isSuperAdmin || activeSession?.scopes?.isSuperAdmin, roles: activeSession?.roles })}
+                    saved={reportsNotice}
                     onBack={() => setActiveTab("shipping")}
                     onNext={() => saveAndOpenBookingStep("report")}
-                    onSaveDraft={isTransferred || savingOrder ? undefined : () => saveBookingStep()}
+                    onSaveDraft={isTransferred ? saveTransferredReports : async () => { setReportsNotice(null); if (await saveBookingStep()) setReportsNotice({ ok: true, text: t(lang, "pbrep.remark_saved", "Saved") }); }}
                     onPrint={printBookingA4}
                     onDownloadPdf={printBookingA4}
                   />
@@ -3519,6 +3553,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 </div>
               </div>
             </div>
+            </SbkFormContext.Provider>
           ) : (activeTab === "shipping" || activeTab === "others") ? (
             <div className="w-full mt-4 space-y-4 animate-in fade-in duration-200">
               {/* Global Info Cards at top */}

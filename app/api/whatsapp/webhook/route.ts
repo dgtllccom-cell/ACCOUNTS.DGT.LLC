@@ -11,10 +11,9 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-
-const VERIFY_TOKEN = process.env.META_WHATSAPP_VERIFY_TOKEN ?? "";
-const APP_SECRET = process.env.META_WHATSAPP_APP_SECRET ?? "";
+import { loadWebhookSecrets } from "@/lib/whatsapp/webhook-config";
 
 // ─── GET: Webhook verification ───────────────────────────────────────────────
 
@@ -24,12 +23,14 @@ export async function GET(request: NextRequest) {
   const token = searchParams.get("hub.verify_token");
   const challenge = searchParams.get("hub.challenge");
 
-  if (mode === "subscribe" && token === VERIFY_TOKEN && challenge) {
+  const { verifyToken } = await loadWebhookSecrets(createSupabaseAdminClient());
+
+  if (mode === "subscribe" && verifyToken && token === verifyToken && challenge) {
     console.log("[WhatsApp Webhook] Verified successfully");
     return new NextResponse(challenge, { status: 200 });
   }
 
-  console.warn("[WhatsApp Webhook] Verification failed", { mode, token });
+  console.warn("[WhatsApp Webhook] Verification failed", { mode });
   return new NextResponse("Forbidden", { status: 403 });
 }
 
@@ -38,7 +39,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   // 1. Verify HMAC signature
   const rawBody = await request.text();
-  if (!verifySignature(rawBody, request.headers.get("x-hub-signature-256") ?? "")) {
+  const { appSecret } = await loadWebhookSecrets(createSupabaseAdminClient());
+  if (!verifySignature(rawBody, request.headers.get("x-hub-signature-256") ?? "", appSecret)) {
     console.warn("[WhatsApp Webhook] Invalid signature");
     return new NextResponse("Unauthorized", { status: 401 });
   }
@@ -50,21 +52,26 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Bad Request", { status: 400 });
   }
 
-  // 2. Process asynchronously — return 200 immediately per Meta requirements
-  processWebhookPayload(payload).catch((err) => {
+  // 2. Store before answering: if saving fails Meta is told, and it delivers the message again.
+  try {
+    await processWebhookPayload(payload);
+  } catch (err) {
     console.error("[WhatsApp Webhook] Processing error:", err);
-  });
+    return new NextResponse("Error", { status: 500 });
+  }
 
   return new NextResponse("OK", { status: 200 });
 }
 
 // ─── Signature verification ───────────────────────────────────────────────────
 
-function verifySignature(body: string, signature: string): boolean {
-  if (!APP_SECRET) return false; // Fail closed — an unconfigured secret must not accept unsigned webhooks
+function verifySignature(body: string, signature: string, appSecret: string): boolean {
+  if (!appSecret) return false; // Fail closed — an unconfigured secret must not accept unsigned webhooks
   if (!signature.startsWith("sha256=")) return false;
-  const expected = crypto.createHmac("sha256", APP_SECRET).update(body).digest("hex");
-  return crypto.timingSafeEqual(Buffer.from(`sha256=${expected}`), Buffer.from(signature));
+  const expected = crypto.createHmac("sha256", appSecret).update(body).digest("hex");
+  const wanted = Buffer.from(`sha256=${expected}`);
+  const given = Buffer.from(signature);
+  return wanted.length === given.length && crypto.timingSafeEqual(wanted, given);
 }
 
 // ─── Main payload processor ───────────────────────────────────────────────────
@@ -125,49 +132,35 @@ async function processInboundMessage(
 ) {
   const phoneNumber = normalizePhone(msg.from);
 
-  // 1. Upsert contact
-  const { data: contact } = await supabase
-    .from("whatsapp_contacts")
-    .upsert(
-      {
-        whatsapp_account_id: scope.whatsapp_account_id,
-        country_id: scope.country_id,
-        country_branch_id: scope.country_branch_id,
-        city_branch_id: scope.city_branch_id,
-        phone_number: phoneNumber,
-        wa_profile_name: contactInfo?.profile?.name ?? null,
-        last_seen_at: new Date().toISOString()
-      },
-      { onConflict: "whatsapp_account_id,phone_number", ignoreDuplicates: false }
-    )
-    .select("id, customer_id")
-    .maybeSingle();
-
-  if (!contact) return;
+  // 1. Find or create the contact. The unique indexes skip deleted rows, so an upsert cannot name them.
+  const contact = await findOrCreate(
+    supabase,
+    "whatsapp_contacts",
+    { whatsapp_account_id: scope.whatsapp_account_id, phone_number: phoneNumber },
+    {
+      country_id: scope.country_id,
+      country_branch_id: scope.country_branch_id,
+      city_branch_id: scope.city_branch_id,
+      wa_profile_name: contactInfo?.profile?.name ?? null
+    },
+    "id, customer_id"
+  );
+  await supabase.from("whatsapp_contacts").update({ last_seen_at: new Date().toISOString() }).eq("id", contact.id);
 
   // Try to link to ERP customer by phone if not already linked
   if (!contact.customer_id) {
     await tryLinkErpCustomer(supabase, contact.id, phoneNumber, scope.country_id);
   }
 
-  // 2. Upsert conversation
-  const { data: conversation } = await supabase
-    .from("whatsapp_conversations")
-    .upsert(
-      {
-        whatsapp_account_id: scope.whatsapp_account_id,
-        contact_id: contact.id,
-        country_id: scope.country_id,
-        country_branch_id: scope.country_branch_id,
-        city_branch_id: scope.city_branch_id,
-        status: "open"
-      },
-      { onConflict: "whatsapp_account_id,contact_id", ignoreDuplicates: false }
-    )
-    .select("id")
-    .maybeSingle();
-
-  if (!conversation) return;
+  // 2. Find or create the conversation; a new message opens a resolved one again
+  const conversation = await findOrCreate(
+    supabase,
+    "whatsapp_conversations",
+    { whatsapp_account_id: scope.whatsapp_account_id, contact_id: contact.id },
+    { country_id: scope.country_id, country_branch_id: scope.country_branch_id, city_branch_id: scope.city_branch_id },
+    "id"
+  );
+  await supabase.from("whatsapp_conversations").update({ status: "open" }).eq("id", conversation.id);
 
   // 3. Deduplicate by wamid
   const { count } = await supabase
@@ -180,7 +173,19 @@ async function processInboundMessage(
   // 4. Build message record
   const messageRecord = buildMessageRecord(scope, conversation.id, msg);
 
-  await supabase.from("whatsapp_messages").insert(messageRecord);
+  const { error } = await supabase.from("whatsapp_messages").insert(messageRecord);
+  if (error && error.code !== "23505") throw new Error(error.message);
+}
+
+async function findOrCreate(supabase: any, table: string, key: Record<string, string>, rest: Record<string, unknown>, columns: string) {
+  const find = () => supabase.from(table).select(columns).match(key).is("deleted_at", null).maybeSingle();
+  const found = await find();
+  if (found.data) return found.data;
+  const made = await supabase.from(table).insert({ ...key, ...rest }).select(columns).single();
+  if (made.data) return made.data;
+  const again = await find(); // another delivery created it first
+  if (again.data) return again.data;
+  throw new Error(made.error?.message ?? `Could not save to ${table}`);
 }
 
 function buildMessageRecord(scope: ScopeColumns, conversationId: string, msg: MetaMessage) {
@@ -207,6 +212,7 @@ function buildMessageRecord(scope: ScopeColumns, conversationId: string, msg: Me
     status: "delivered",
     body,
     media_mime_type: mediaMime,
+    media_filename: msg.document?.filename ?? null,
     media_url: mediaUrl,
     external_message_id: msg.id,
     context_message_id: msg.context?.id ?? null,
@@ -247,17 +253,7 @@ async function tryLinkErpCustomer(
   phoneNumber: string,
   countryId: string | null
 ) {
-  // Strip leading + and country codes for fuzzy matching
-  const digits = phoneNumber.replace(/\D/g, "").slice(-10);
-
-  const { data: customer } = await supabase
-    .from("customers")
-    .select("id, customer_name")
-    .or(`mobile.ilike.%${digits},whatsapp.ilike.%${digits}`)
-    .eq("country_id", countryId ?? "")
-    .is("deleted_at", null)
-    .limit(1)
-    .maybeSingle();
+  const customer = await matchCustomerByPhone(supabase, phoneNumber, countryId);
 
   if (customer) {
     await supabase

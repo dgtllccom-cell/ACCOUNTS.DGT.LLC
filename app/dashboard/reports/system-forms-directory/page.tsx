@@ -19,7 +19,7 @@ export default async function SystemFormsDirectoryPage() {
 
   return (
     <div className="w-full">
-      <div className="px-3 pt-3 sm:px-6"><ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="forms" /></div>
+      <div className="px-3 pt-3 sm:px-6"><div className="max-w-sm"><ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="forms" /></div></div>
       <SystemAuditAndFormsDirectoryView lang={lang} />
     </div>
   );

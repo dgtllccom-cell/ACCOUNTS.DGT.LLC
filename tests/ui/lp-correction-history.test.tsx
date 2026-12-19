@@ -7,7 +7,7 @@ vi.stubGlobal("React", React);
 afterEach(() => cleanup());
 
 describe("Local Purchase — edits of a posted bill are counted and listed", () => {
-  it("shows ✎ +2 and each edit with the accounts that moved", async () => {
+  it("shows \"Edited 2 times\" and each edit with the accounts that moved", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ json: async () => ({ ok: true, data: {
       stage: "posted", status: "posted", transferredForReviewAt: "2026-12-12T21:16:00Z", transferredBy: "Admin", postedAt: "2026-12-12T21:17:00Z", postedBy: "Admin",
       bookingSerials: { journal: "LP-JRN-00000004", country: null, branch: null, debit: null, credit: null },
@@ -20,7 +20,7 @@ describe("Local Purchase — edits of a posted bill are counted and listed", () 
     } }) })));
     render(<PostedNextPanel lang="en" purchaseId="p1" refreshKey={0} billNo="LP-JRN-00000004" amount={357000} currency="AED" conditionLabel="Credit" payable={357000}
       paymentHref={null} loadingHref={null} loadingLabel="" onPrint={() => undefined} onViewVoucher={null} onBackToRegister={() => undefined} />);
-    expect((await screen.findByTestId("lpw-edit-count")).textContent).toContain("+2");
+    expect((await screen.findByTestId("lpw-edit-count")).textContent).toContain("Edited 2 times");
     expect(screen.getByText("Bill edited 1")).toBeTruthy();
     expect(screen.getByText(/CR AE-PS-1 → AE-C-6/)).toBeTruthy();
     expect(screen.getByText(/DR AE-WH-1 → AE-PS-1/)).toBeTruthy();

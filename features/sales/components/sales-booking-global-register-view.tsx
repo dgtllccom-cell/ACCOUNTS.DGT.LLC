@@ -27,10 +27,18 @@ import {
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
+import { normalizeSupportedLanguage } from "@/lib/i18n/languages";
+import {
+  REGISTER_THEME, RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
+  registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope,
+  usdTotals, useUsdRates, type RegLine,
+} from "@/components/registers/register-chrome";
 import { apiFetch, apiGet } from "@/lib/api/client";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
+import { isDraftSale, localTransferReadiness } from "@/lib/sales/local-transfer-readiness";
 import { isSavedLocalSale, LOCAL_SALES_PATH } from "@/lib/sales/local-sales-route";
 import { t } from "@/lib/i18n/ui";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
@@ -154,6 +162,9 @@ export function SalesBookingGlobalRegisterView({
   const [advancedFilters, setAdvancedFilters] = useState<Record<string, string>>({});
   const [filterCountry, setFilterCountry] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  // Branch picked on the Branch-wise card (drill-down) or in the Filter panel
+  const [filterBranch, setFilterBranch] = useState<string>("all");
+  const [filterPopOpen, setFilterPopOpen] = useState<boolean>(false);
   const [reportsOpen, setReportsOpen] = useState<boolean>(false);
   const reportsRef = useRef<HTMLDivElement>(null);
   const [exportOpen, setExportOpen] = useState<boolean>(false);
@@ -216,6 +227,14 @@ export function SalesBookingGlobalRegisterView({
     setReviewBusy(true);
     setReviewError("");
     try {
+      // A Local Sale still in draft is confirmed first, exactly as the Local Sales form's own Transfer button does,
+      // and only when its bill report, accounts, goods, amount and stock are all in place.
+      if (review.local && isDraftSale(reviewOrder)) {
+        if (!localTransferReadiness(reviewOrder).ready) throw new Error(tr("Complete the checklist first."));
+        await apiFetch<unknown>(`/api/erp/sales/orders/${encodeURIComponent(review.id)}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ salesStatus: "confirmed" }),
+        });
+      }
       const url = `/api/erp/sales/orders/${encodeURIComponent(review.id)}/transfer`;
       const result = await apiFetch<unknown>(url, {
         method: "POST",
@@ -270,6 +289,7 @@ export function SalesBookingGlobalRegisterView({
       // A Local Sales bill belongs to the Local Sales register only — never listed under Sales Booking (owner 15-Dec-2026, SO-00000003).
       if (!isLocalSalesPage && isRowLocalSale(r)) return false;
       if (filterCountry !== "all" && r.countryName !== filterCountry) return false;
+      if (filterBranch !== "all" && (r.branchName || "—") !== filterBranch) return false;
       if (filterStatus !== "all") {
         const transferred = isRowTransferred(r);
         if (filterStatus === "transferred" && !transferred) return false;
@@ -296,12 +316,12 @@ export function SalesBookingGlobalRegisterView({
       }
       return true;
     });
-  }, [reports, isRowLocalSale, filterCountry, filterStatus, isRowTransferred, searchQuery, isLocalSalesPage, searchRows, advancedFilters]);
+  }, [reports, isRowLocalSale, filterCountry, filterBranch, filterStatus, isRowTransferred, searchQuery, isLocalSalesPage, searchRows, advancedFilters]);
 
   // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterCountry, filterStatus, isLocalSalesPage, advancedFilters]);
+  }, [searchQuery, filterCountry, filterBranch, filterStatus, isLocalSalesPage, advancedFilters]);
 
   // Awaiting transfer in red at top, transferred in black at bottom (matching Purchase Booking)
   const sortedRows = useMemo(() => {
@@ -390,6 +410,56 @@ export function SalesBookingGlobalRegisterView({
     return Array.from(map.values()).sort((a, b) => b.bills - a.bills);
   }, [filteredRows]);
 
+  // ── Register cards (owner design 18-Dec-2026). Display only — the same figures the old cards used: final currency,
+  //    final amount, paid and remaining as saved on the bill.
+  const baseLevel = registerLevelOf(session);
+  const viewLevel = registerViewLevel(baseLevel, filterCountry, filterBranch);
+  const regUsdRates = useUsdRates(viewLevel === "super");
+  const availableBranches = useMemo(() => {
+    const set = new Set<string>();
+    reports.forEach((r) => {
+      if (filterCountry !== "all" && r.countryName !== filterCountry) return;
+      if (r.branchName && r.branchName !== "-") set.add(r.branchName);
+    });
+    return Array.from(set).sort();
+  }, [reports, filterCountry]);
+  const regLines = useMemo<RegLine[]>(() => filteredRows.map((r) => {
+    const amt = Number(r.finalAmount || r.totalSalesAmount || r.salesAmount || 0);
+    const paid = Number(r.paid_amount || 0);
+    const rem = r.remaining_amount != null ? Number(r.remaining_amount) : Math.max(0, amt - paid);
+    const form = r.form_data?.form || {};
+    return {
+      country: String(r.countryName || "—"),
+      branch: String(r.branchName || "—"),
+      group: String(form.paymentType || r.paymentType || "—"),
+      currency: String(r.finalCurrency || r.currency || "AED").toUpperCase(),
+      amount: amt,
+      paid,
+      isPaid: amt > 0 && rem <= 0.05,
+    };
+  }), [filteredRows]);
+  const summaryLines = useMemo(() => {
+    const lines = registerMoney(regLines);
+    if (viewLevel !== "super") return { lines, missing: [] as string[] };
+    const usd = usdTotals(lines, regUsdRates);
+    return { lines: usd.line ? [usd.line] : [], missing: usd.missing };
+  }, [regLines, viewLevel, regUsdRates]);
+  const billStatus = useMemo(() => registerStatus(regLines), [regLines]);
+  const breakdownRows = useMemo(() => registerBreakdown(regLines, viewLevel), [regLines, viewLevel]);
+  const soleCountry = availableCountries.length === 1 ? availableCountries[0] : "";
+  const shortCountry = (c: string) => (/united arab emirates/i.test(c) ? "UAE" : c);
+  const scopeLabel = useRegisterScope(lang, viewLevel, filterCountry === "all" ? "" : shortCountry(filterCountry), filterBranch !== "all" ? filterBranch : soleOf(regLines.map((l) => l.branch)), shortCountry(soleCountry));
+  const regT = (key: Parameters<typeof t>[1], fb: string) => t(normalizeSupportedLanguage(lang), key, fb);
+  const breakdownTitle = viewLevel === "super" ? regT("reg.country_wise", "Country wise")
+    : viewLevel === "country" ? regT("reg.branch_wise", "Branch wise")
+    : regT("reg.paytype_wise", "Payment type wise");
+  const drillBack = viewLevel === "country" && baseLevel === "super"
+    ? { label: tr("All Countries"), run: () => { setFilterCountry("all"); setFilterBranch("all"); } }
+    : viewLevel === "branch" && baseLevel !== "branch"
+      ? { label: tr("All Branches"), run: () => setFilterBranch("all") }
+      : null;
+  const activeFilterCount = [filterCountry, filterBranch, filterStatus].filter((v) => v !== "all").length + Object.keys(advancedFilters).length;
+
   const fmt = (n: number) =>
     Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -410,7 +480,7 @@ export function SalesBookingGlobalRegisterView({
     const d = new Date(val);
     if (isNaN(d.getTime())) return String(val).slice(0, 10) || "—";
     const day = String(d.getDate()).padStart(2, "0");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = MONTHS_SHORT[lang] ?? MONTHS_SHORT.en;
     return `${day}-${months[d.getMonth()]}-${d.getFullYear()}`;
   };
 
@@ -656,9 +726,6 @@ export function SalesBookingGlobalRegisterView({
   }
 
   // ── REGISTER TABLE VIEW (DEFAULT) ──
-  const accentHeaderBg = isLocalSalesPage
-    ? "bg-gradient-to-r from-[#78350f] via-[#92400e] to-[#b45309]"
-    : "bg-gradient-to-r from-[#1e3a8a] via-[#1d4ed8] to-[#1e40af]";
 
   return (
     <div
@@ -666,63 +733,27 @@ export function SalesBookingGlobalRegisterView({
       data-page-chrome="true"
       className="w-full max-w-[1920px] mx-auto space-y-3 p-2 sm:p-3 text-slate-900 dark:text-slate-100"
     >
-      {/* 1. Consolidated Top Control Bar ("White Patti") */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200 transition cursor-pointer"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{tr("Back")}</span>
-          </button>
-
-          <div
-            className={cn(
-              "flex items-center justify-center h-8 w-8 rounded-lg",
-              isLocalSalesPage
-                ? "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-                : "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-            )}
-          >
-            {isLocalSalesPage ? <Store className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <h1
-              className={cn(
-                "text-base font-black tracking-tight sm:text-lg",
-                isLocalSalesPage ? "text-[#92400e] dark:text-amber-400" : "text-[#1e3a8a] dark:text-blue-400"
-              )}
-            >
-              {isLocalSalesPage
-                ? tr("Local Sales (Global & Country Wise)")
-                : tr("Sales Booking (Global & Country Wise)")}
-            </h1>
-            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-[#eff6ff] px-2 py-0.5 text-[10px] font-bold text-[#1d4ed8] dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
-              <Crown className="h-3 w-3" />
-              {tr("Super Admin View")}
-            </span>
-          </div>
-
-          <nav aria-label="breadcrumb" className="hidden xl:flex items-center text-[11px] font-semibold text-slate-400 ms-1">
-            <span>/</span>
-            <span className="mx-1 text-slate-500">{tr("Purchase & Trade")}</span>
-            <span>/</span>
-            <span className="mx-1 font-bold text-slate-700 dark:text-slate-300">
-              {isLocalSalesPage ? tr("Local Sales") : tr("Sales Booking")}
-            </span>
-          </nav>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      {/* 1. Top bar (owner design 18-Dec-2026): title, view level, search, one Filter button, actions */}
+      <RegisterHero
+        lang={lang}
+        view={viewLevel}
+        title={isLocalSalesPage ? tr("Local Sales") : tr("Sales Booking")}
+        scopeLabel={scopeLabel}
+        crumbs={[tr("Dashboard"), tr("Purchase & Trade"), isLocalSalesPage ? tr("Local Sales") : tr("Sales Booking")]}
+        icon={isLocalSalesPage ? <Store className="h-5 w-5" aria-hidden="true" /> : <ShoppingBag className="h-5 w-5" aria-hidden="true" />}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        filterCount={activeFilterCount}
+        onFilter={() => setFilterPopOpen((v) => !v)}
+        onBack={() => router.back()}
+        testId="sales-reg-hero"
+      >
           {/* Reports Dropdown */}
           <div className="relative" ref={reportsRef}>
             <button
               type="button"
               onClick={() => setReportsOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
+              className={regGhostBtn}
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               <span>{tr("Reports")}</span>
@@ -767,58 +798,9 @@ export function SalesBookingGlobalRegisterView({
             )}
           </div>
 
-          {/* Search */}
-          <div className="relative">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={tr("Search bill #, customer, goods...")}
-              className="h-8 w-44 sm:w-56 rounded-lg border border-slate-200 bg-slate-50 ps-8 pe-3 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
-
-          {!isLocalSalesPage && <>
-            <button type="button" onClick={() => setAdvancedOpen(true)} aria-haspopup="dialog" aria-expanded={advancedOpen}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200">
-              <Search className="h-4 w-4" aria-hidden="true" />{tr("Advanced Search & Filter")}
-              {Object.keys(advancedFilters).length > 0 && <span>({Object.keys(advancedFilters).length})</span>}
-            </button>
-            <AdvancedRegisterSearch open={advancedOpen} onClose={() => setAdvancedOpen(false)} onApply={setAdvancedFilters}
-              value={advancedFilters} fields={searchFields} lang={lang} />
-          </>}
-          {isLocalSalesPage && <>
-          {/* Country filter */}
-          <select
-            value={filterCountry}
-            onChange={(e) => setFilterCountry(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <option value="all">{tr("All Countries")}</option>
-            {availableCountries.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-
-          {/* Transfer Status Filter */}
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <option value="all">{tr("All Status")}</option>
-            <option value="pending">{tr("Awaiting Transfer")}</option>
-            <option value="transferred">{tr("Transferred")}</option>
-          </select>
-
-          </>}
-
           {isLocalSalesPage && canVerifyLocalTransfer && (
             <a href="/dashboard/sales/sales-order?transfer=1&source=local"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-900">
+              className={regGhostBtn}>
               <ArrowRightLeft className="h-3.5 w-3.5" />{tr("Local Sales Transfer Payment")}
             </a>
           )}
@@ -827,7 +809,7 @@ export function SalesBookingGlobalRegisterView({
           <button
             type="button"
             onClick={() => void loadReports()}
-            className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
+            className={cn(regGhostBtn, "w-9 justify-center px-0")}
             title={tr("Refresh")}
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
@@ -842,7 +824,7 @@ export function SalesBookingGlobalRegisterView({
               aria-haspopup="menu"
               aria-expanded={exportOpen}
               disabled={loading}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+              className={cn(regGhostBtn, "disabled:opacity-50")}
             >
               <Download className="h-3.5 w-3.5" />
               <span>{tr("Export")}</span>
@@ -878,131 +860,92 @@ export function SalesBookingGlobalRegisterView({
             type="button"
             onClick={openNewEntry}
             data-testid="new-sales-booking-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white px-3.5 py-1.5 text-xs font-black shadow-sm transition cursor-pointer"
+            className={regNewBtn}
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{isLocalSalesPage ? tr("New Local Sale") : tr("New Booking")}</span>
           </button>
-        </div>
-      </div>
-
-      {/* 2. KPI Summary Strip (3-Card Layout matching Purchase Booking) */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        {/* Card 1: Sales Summary */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-500">
-            {isLocalSalesPage ? tr("LOCAL SALES SUMMARY") : tr("SALES BOOKING SUMMARY")}
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">{tr("Total Bills")}</span>
-              <span className="font-black text-slate-900 dark:text-white">{summary.totalBills}</span>
-            </div>
-            <div className="flex items-start justify-between">
-              <span className="text-slate-500">{tr("Total Sales")}</span>
-              <span className="font-black text-blue-700 dark:text-blue-400">{renderCurrencyLines(summary.salesByCur)}</span>
-            </div>
-            <div className="flex items-start justify-between">
-              <span className="text-slate-500">{tr("Total Paid")}</span>
-              <span className="font-bold text-emerald-700 dark:text-emerald-400">{renderCurrencyLines(summary.paidByCur)}</span>
-            </div>
-            <div className="mt-1.5 flex items-start justify-between rounded-lg bg-amber-50 px-2.5 py-1.5 dark:bg-amber-950/40">
-              <span className="font-bold text-amber-900 dark:text-amber-300">{tr("Balance (Remaining)")}</span>
-              <span className="font-black text-amber-900 dark:text-amber-300">{renderCurrencyLines(summary.remainingByCur)}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Booking Status */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-500">
-            {tr("BOOKING STATUS")}
-          </div>
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-slate-100 text-[10px] font-bold uppercase text-slate-400 dark:border-slate-800">
-                <th className="py-1 text-start">{tr("Status")}</th>
-                <th className="py-1 text-end">{tr("Bills")}</th>
-                <th className="py-1 text-end">%</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr>
-                <td className="py-1.5 flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  {tr("Transferred / Completed")}
-                </td>
-                <td className="py-1.5 text-end font-bold">{summary.completed}</td>
-                <td className="py-1.5 text-end text-slate-500">{summary.completedPct}%</td>
-              </tr>
-              <tr>
-                <td className="py-1.5 flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-400">
-                  <span className="h-2 w-2 rounded-full bg-blue-500" />
-                  {tr("Partially Paid")}
-                </td>
-                <td className="py-1.5 text-end font-bold">{summary.partial}</td>
-                <td className="py-1.5 text-end text-slate-500">{summary.partialPct}%</td>
-              </tr>
-              <tr>
-                <td className="py-1.5 flex items-center gap-1.5 font-semibold text-rose-700 dark:text-rose-400">
-                  <span className="h-2 w-2 rounded-full bg-rose-500" />
-                  {tr("Pending / Awaiting Transfer")}
-                </td>
-                <td className="py-1.5 text-end font-bold">{summary.pending}</td>
-                <td className="py-1.5 text-end text-slate-500">{summary.pendingPct}%</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Card 3: Country Wise Breakdown */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-500">
-            {tr("COUNTRY WISE SALES")}
-          </div>
-          {countryMetrics.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-400">{tr("No records yet")}</div>
-          ) : (
-            <div className="max-h-28 overflow-y-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[10px] font-bold uppercase text-slate-400 dark:border-slate-800">
-                    <th className="py-1 text-start">{tr("Country")}</th>
-                    <th className="py-1 text-center">{tr("Currency")}</th>
-                    <th className="py-1 text-end">{tr("Bills")}</th>
-                    <th className="py-1 text-end">{tr("Amount")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {countryMetrics.map((cm) => (
-                    <tr key={cm.country}>
-                      <td className="py-1.5 font-bold">
-                        {getCountryFlag(cm.country)} {cm.country}
-                      </td>
-                      <td className="py-1.5 text-center font-mono text-[11px]">{cm.currency}</td>
-                      <td className="py-1.5 text-end font-bold">{cm.bills}</td>
-                      <td className="py-1.5 text-end font-black text-slate-900 dark:text-white">
-                        {fmt(cm.salesAmount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      </RegisterHero>
+          {!isLocalSalesPage && (
+            <AdvancedRegisterSearch open={advancedOpen} onClose={() => setAdvancedOpen(false)} onApply={setAdvancedFilters}
+              value={advancedFilters} fields={searchFields} lang={lang} />
           )}
+
+      {/* Filter: country · branch · status (· advanced search on Sales Booking) — opened by the top bar's Filter button */}
+      {filterPopOpen && (
+        <div data-testid="sales-reg-filter" className="relative z-20 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <label className="text-[11px] font-bold uppercase text-slate-500">{tr("Country")}
+              <select value={filterCountry} onChange={(e) => { setFilterCountry(e.target.value); setFilterBranch("all"); }} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="all">{tr("All Countries")}</option>
+                {availableCountries.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+            <label className="text-[11px] font-bold uppercase text-slate-500">{tr("Branch")}
+              <select value={filterBranch} onChange={(e) => setFilterBranch(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="all">{tr("All Branches")}</option>
+                {availableBranches.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </label>
+            <label className="text-[11px] font-bold uppercase text-slate-500">{tr("Status")}
+              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="all">{tr("All Status")}</option>
+                <option value="pending">{tr("Awaiting Transfer")}</option>
+                <option value="transferred">{tr("Transferred")}</option>
+              </select>
+            </label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+            {!isLocalSalesPage && (
+              <button type="button" onClick={() => { setFilterPopOpen(false); setAdvancedOpen(true); }} aria-haspopup="dialog"
+                className="me-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-800">
+                <Search className="h-4 w-4" aria-hidden="true" />{tr("Advanced Search & Filter")}
+                {Object.keys(advancedFilters).length > 0 && <span>({Object.keys(advancedFilters).length})</span>}
+              </button>
+            )}
+            <button type="button" onClick={() => { setFilterCountry("all"); setFilterBranch("all"); setFilterStatus("all"); setAdvancedFilters({}); }}
+              className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700">{tr("Reset")}</button>
+            <button type="button" onClick={() => setFilterPopOpen(false)}
+              className="inline-flex h-9 items-center rounded-lg px-4 text-xs font-bold text-white" style={{ background: REGISTER_THEME[viewLevel].accent }}>{tr("Apply")}</button>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* 2. Summary · Booking status (bills) · Country / Branch / Payment-type wise */}
+      <RegisterCards>
+        <RegisterSummaryCard
+          lang={lang}
+          view={viewLevel}
+          title={isLocalSalesPage ? regT("reg.ls_summary", "Local Sales Summary") : tr("SALES BOOKING SUMMARY")}
+          amountLabel={tr("Total Sales")}
+          lines={summaryLines.lines}
+          missing={summaryLines.missing}
+          testId="sales-reg-summary"
+        />
+        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} testId="sales-reg-status" />
+        <RegisterBreakdownCard
+          lang={lang}
+          view={viewLevel}
+          title={breakdownTitle}
+          rows={breakdownRows}
+          labelOf={(k) => (viewLevel === "super" ? (/united arab emirates/i.test(k) ? "UAE" : k) : viewLevel === "branch" ? tr(k) : k)}
+          onPick={viewLevel === "super" ? (k) => setFilterCountry(k) : viewLevel === "country" ? (k) => setFilterBranch(k) : undefined}
+          onBack={drillBack?.run}
+          backLabel={drillBack?.label}
+          testId="sales-reg-breakdown"
+        />
+      </RegisterCards>
 
       {!reportCoverage && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-900">{tr("Register limit reached; displayed results and totals are incomplete.")}</p>}
       {/* 3. Main Register Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className={cn("flex items-center justify-between px-4 py-2.5 text-white", accentHeaderBg)}>
-          <div className="text-xs font-black uppercase tracking-wider">
-            {isLocalSalesPage
-              ? tr("LOCAL SALES LIST (ALL COUNTRIES)")
-              : tr("SALES BOOKING LIST (ALL COUNTRIES)")}
-          </div>
-          <div className="flex items-center gap-2">
+        {/* List title in the coloured bar right above the table */}
+        <RegisterListBar lang={lang} view={viewLevel} title={`${isLocalSalesPage ? tr("Local Sales") : tr("Sales Booking")} ${t(normalizeSupportedLanguage(lang), "reg.list", "List")}`} suffix={scopeLabel} count={sortedRows.length} testId="sales-reg-list-bar">
+          {(["all", "pending", "transferred"] as const).map((k) => (
+            <RegisterChip key={k} on={filterStatus === k} onClick={() => setFilterStatus(k)} testId={`sales-chip-${k}`}>
+              {tr(k === "all" ? "All" : k === "pending" ? "Awaiting Transfer" : "Transferred")}
+            </RegisterChip>
+          ))}
             <label className="flex items-center gap-1.5 text-[11px] font-bold">
               <span className="opacity-80">{tr("Rows per page")}:</span>
               <select data-testid="sales-register-page-size-top" value={pageSize}
@@ -1011,11 +954,7 @@ export function SalesBookingGlobalRegisterView({
                 {[20, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
-              {sortedRows.length} {tr("Records")}
-            </span>
-          </div>
-        </div>
+        </RegisterListBar>
 
         {error && (
           <div className="border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">
@@ -1505,9 +1444,11 @@ export function SalesBookingGlobalRegisterView({
         open onClose={() => setReview(null)} lang={lang} order={reviewOrder ?? undefined}
         form={reviewOrder?.form_data?.form} goods={Array.isArray(reviewOrder?.form_data?.goodsEntries) ? reviewOrder.form_data.goodsEntries : []}
         confirmation={reviewConfirmation} busy={reviewBusy} error={reviewError} localSale={review.local}
-        onPost={reviewOrder && review.allowPost && !reviewConfirmation && reviewOrder.sales_status && !["draft", "cancelled", "canceled", "void"].includes(String(reviewOrder.sales_status).toLowerCase()) ? postReviewedOrder : undefined}
+        onPost={reviewOrder && review.allowPost && !reviewConfirmation && ((reviewOrder.sales_status && !["draft", "cancelled", "canceled", "void"].includes(String(reviewOrder.sales_status).toLowerCase()))
+          || (review.local && isDraftSale(reviewOrder) && localTransferReadiness(reviewOrder).ready)) ? postReviewedOrder : undefined}
         postBlockedReason={reviewOrder && review.allowPost && !reviewConfirmation
           && (!reviewOrder.sales_status || String(reviewOrder.sales_status).toLowerCase() === "draft")
+          && !(review.local && localTransferReadiness(reviewOrder).ready)
           ? t(lang as any, "sreg.transfer_needs_complete" as any, "This booking is still a draft. Open it, finish the last step (Confirm) and save — then Transfer is enabled.")
           : ""}
         onEdit={reviewOrder?.id ? () => { const id = reviewOrder.id; setReview(null); openEditOrder(id); } : undefined}

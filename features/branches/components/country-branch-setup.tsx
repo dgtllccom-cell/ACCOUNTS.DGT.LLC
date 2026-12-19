@@ -27,7 +27,7 @@ import { BranchLiveReportPanel } from "@/features/branches/components/branch-liv
 import { BranchRecordProfile, type BranchProfileSection } from "@/features/branches/components/branch-record-profile";
 import { BranchReportActionsMenu } from "@/features/branches/components/branch-report-actions-menu";
 import { downloadCsv } from "@/features/branches/components/branch-report-export";
-import { PermissionAssignmentSection } from "@/features/users/components/permission-assignment-section";
+import { formatPermissionGrants, PermissionAssignmentSection } from "@/features/users/components/permission-assignment-section";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
 import { apiGet } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
@@ -358,7 +358,7 @@ function CountryBranchSetupContent() {
       { label: tt("cnbs.company_owner", "Company Owner"), value: ownerPreview?.name || ownerName || "-" },
       { label: tt("cnbs.owner_details", "Owner Details"), value: ownerPreview ? `${ownerPreview.source.toUpperCase()} · ${ownerPreview.code}` : ownerName || "-" },
       { label: tt("cnbs.permission_template", "Permission Template"), value: permissionTemplate || "-" },
-      { label: tt("cnbs.permission_grants", "Permission Grants"), value: permissionGrants.length ? permissionGrants.join(", ") : "-" },
+      { label: tt("cnbs.permission_grants", "Permission Grants"), value: permissionGrants.length ? formatPermissionGrants(permissionGrants, lang) : "-" },
       { label: tt("cnbs.contacts", "Contacts"), value: contactItems.length ? contactItems.join(", ") : "-" }
     ],
     [
@@ -446,7 +446,7 @@ function CountryBranchSetupContent() {
         title: tt("cnbs.permissions", "Permissions"),
         items: [
           { label: tt("cnbs.template", "Template"), value: permissionTemplate },
-          { label: tt("cnbs.granted_permissions", "Granted Permissions"), value: permissionGrants.length ? permissionGrants.join(", ") : "" }
+          { label: tt("cnbs.granted_permissions", "Granted Permissions"), value: permissionGrants.length ? formatPermissionGrants(permissionGrants, lang) : "" }
         ]
       }
     ],
@@ -1822,7 +1822,7 @@ function CountryBranchSetupContent() {
                 rows: [
                   { label: tt("cnbs.role_template", "Role Template"), value: permissionTemplate || "-" },
                   { label: tt("cnbs.permission_count", "Permission Count"), value: String(permissionGrants.length) },
-                  { label: tt("cnbs.permissions", "Permissions"), value: permissionGrants.length ? permissionGrants.join(", ") : "-" }
+                  { label: tt("cnbs.permissions", "Permissions"), value: permissionGrants.length ? formatPermissionGrants(permissionGrants, lang) : "-" }
                 ]
               }
             ]}

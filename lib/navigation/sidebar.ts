@@ -459,6 +459,12 @@ export const sidebarTree: SidebarNode[] = [
         href: "/dashboard/purchase/purchase-order-tracking" as Route
       },
       {
+        key: "purchase-status-journal",
+        labelKey: "pstj.title",
+        iconKey: "truck",
+        href: "/dashboard/purchase/purchase-status-journal" as Route
+      },
+      {
         key: "bill-expenses",
         labelKey: "nav.bill_expenses",
         iconKey: "coins",
@@ -1349,6 +1355,12 @@ export const sidebarTree: SidebarNode[] = [
             permission: { resource: "whatsapp", action: "read" }
           },
           {
+            key: "msg-whatsapp-contacts",
+            labelKey: "nav.whatsapp_contacts",
+            href: "/dashboard/messages/whatsapp/contacts" as Route,
+            permission: { resource: "whatsapp", action: "read" }
+          },
+          {
             key: "msg-whatsapp-setup",
             labelKey: "nav.whatsapp_setup",
             href: "/dashboard/messages/whatsapp/setup" as Route,
@@ -1381,6 +1393,13 @@ export const sidebarTree: SidebarNode[] = [
         href: "/dashboard/messages/notifications" as Route
       }
     ]
+  },
+  {
+    key: "meta",
+    labelKey: "nav.meta",
+    iconKey: "message-square",
+    href: "/dashboard/meta" as Route,
+    roles: ["super_admin"]
   },
   {
     key: "dgt-mail-management",

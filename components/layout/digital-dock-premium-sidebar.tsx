@@ -351,6 +351,11 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         icon: ArrowRightLeft,
       },
       {
+        label: nt("Purchase Status Journal"),
+        href: "/dashboard/purchase/purchase-status-journal",
+        icon: Truck,
+      },
+      {
         key: "sub-trade",
         label: nt("Other Country Trade"),
         icon: Globe,
@@ -496,6 +501,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("CHS Product Management"), href: "/dashboard/settings/management/chs-products", icon: Boxes },
       { label: nt("Dynamic Location & Route Management"), href: "/dashboard/settings/location-master", icon: MapPin, },
       { label: nt("Bill Report Details"), href: "/dashboard/settings/bill-report-details", icon: FileText },
+      { label: nt("Loading Types"), href: "/dashboard/settings/loading-types", icon: Truck },
       { label: nt("Reusable Route Templates"), href: "/dashboard/settings/route-templates", icon: Route, },
     ],
   },
@@ -621,6 +627,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     children: [
       { label: nt("Email"), href: "/dashboard/messages/email", icon: Mail },
       { label: nt("WhatsApp"), href: "/dashboard/messages/whatsapp", icon: MessageCircle },
+      { label: nt("WhatsApp Contacts"), href: "/dashboard/messages/whatsapp/contacts", icon: Users },
       { label: nt("Communication Center Hub"), href: "/dashboard/communication-center", icon: MessageSquare },
       { label: nt("Customer Inquiries & Calls"), href: "/dashboard/customer-inquiries", icon: PhoneCall },
       { label: nt("Inquiry Follow-ups"), href: "/dashboard/customer-inquiries/follow-ups", icon: Clock },
@@ -628,6 +635,12 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("Old Lead Reactivation"), href: "/dashboard/customer-inquiries/reactivation", icon: RotateCcw },
       { label: nt("SMS & Customer Responses"), href: "/dashboard/return-sms-reply", icon: FileText },
     ],
+  },
+  {
+    key: "meta",
+    label: nt("Meta"),
+    href: "/dashboard/meta",
+    icon: MessageCircle,
   },
   {
     key: "dgt-mail-management",
@@ -1135,6 +1148,24 @@ function filterByRolesAndPermissions<T extends { key?: string; roles?: string[];
     .filter((it) => it.children === undefined || (it as any).href || (it.children as any[]).length > 0) as T[];
 }
 
+/** Every page in this login's own menu, flattened - the top-bar search and the assistant offer exactly these. */
+export function allowedMenuPages(
+  roles: string[] | null | undefined,
+  permissions: string[] | null | undefined,
+  shippingContext?: ShippingContext
+): { href: string; label: string; section: string }[] {
+  const tree = filterByRolesAndPermissions(DAMAN_SIDEBAR_ITEMS as any[], new Set((roles ?? []).map(String)), new Set((permissions ?? []).map(String)), shippingContext);
+  const pages = new Map<string, { href: string; label: string; section: string }>();
+  const walk = (list: any[], above: string[]) => {
+    for (const item of list) {
+      if (item.href && !pages.has(item.href)) pages.set(item.href, { href: item.href, label: item.label, section: above.join(" ") });
+      if (item.children) walk(item.children, [...above, item.label]);
+    }
+  };
+  walk(tree, []);
+  return [...pages.values()];
+}
+
 function DigitalDockPremiumSidebarContent({
   onNavigate,
   onToggleCollapse,
@@ -1161,8 +1192,10 @@ function DigitalDockPremiumSidebarContent({
     ? tUi(lang, "nav.sales_transfer_payment")
     : s === "Invoice Templates" ? tUi(lang, "invtpl.invoice_templates", "Invoice Templates")
     : s === "Print Templates" ? tUi(lang, "invtpl.print_templates", "Print Templates")
+    : s === "Loading Types" ? tUi(lang, "pbk.ltypes_title", "Loading Types")
     : s === "Bill Report Details" ? tUi(lang, "brl.title", "Bill Report Details")
-    : s === "Sales Loading" ? tUi(lang, "nav.sales_loading") : translateHeader(lang, s);
+    : s === "Sales Loading" ? tUi(lang, "nav.sales_loading")
+    : s === "Purchase Status Journal" ? tUi(lang, "pstj.title", "Purchase Status Journal") : translateHeader(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);
   const userPermsSet = useMemo(() => new Set((permissions ?? []).map(String)), [permissions]);
@@ -1364,7 +1397,7 @@ function DigitalDockPremiumSidebarContent({
               DGT LLC
             </h1>
             <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 tracking-wider uppercase truncate mt-0.5">
-              ERP SYSTEM
+              {translateHeader(lang, "ERP SYSTEM")}
             </p>
           </div>
         </Link>

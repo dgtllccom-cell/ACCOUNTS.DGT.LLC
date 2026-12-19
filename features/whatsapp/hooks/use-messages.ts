@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import type { WhatsAppMessage, ConversationDetail } from "../types";
-import { fetchMessages, fetchConversationDetail, sendMessage } from "../api";
+import { fetchMessages, fetchConversationDetail, sendMessage, sendFile } from "../api";
 import type { SendMessagePayload } from "../types";
 
 export function useMessages(conversationId: string | null) {
@@ -66,6 +66,21 @@ export function useMessages(conversationId: string | null) {
     }
   }, [conversationId, loadMessages]);
 
+  const sendAttachment = useCallback(async (file: File, caption: string) => {
+    if (!conversationId) return;
+    setIsSending(true);
+    setError(null);
+    try {
+      await sendFile(conversationId, file, caption);
+      await loadMessages(conversationId, 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      throw err;
+    } finally {
+      setIsSending(false);
+    }
+  }, [conversationId, loadMessages]);
+
   const loadMore = useCallback(() => {
     if (!conversationId || pagination.page >= pagination.pages) return;
     loadMessages(conversationId, pagination.page + 1);
@@ -75,5 +90,5 @@ export function useMessages(conversationId: string | null) {
     setMessages((prev) => [...prev, msg]);
   }, []);
 
-  return { messages, detail, pagination, isLoading, isSending, error, send, loadMore, addOptimisticMessage, refresh: () => conversationId && loadMessages(conversationId, 1) };
+  return { messages, detail, pagination, isLoading, isSending, error, send, sendAttachment, loadMore, addOptimisticMessage, refresh: () => conversationId && loadMessages(conversationId, 1) };
 }

@@ -137,6 +137,7 @@ export async function GET(request: NextRequest) {
                  dr_acc.account_name as resolved_dr_account_name,
                  dr_acc.account_code as resolved_dr_account_code,
                  cr_acc.account_name as resolved_cr_account_name,
+                 cr_acc.ledger_id as resolved_cr_ledger_id,
                  cr_acc.account_code as resolved_cr_account_code,
                  coalesce(pay_agg.posted_paid_amount, 0)::numeric as posted_paid_amount,
                  coalesce(pay_agg.posted_advance_amount, 0)::numeric as posted_advance_amount,
@@ -170,6 +171,7 @@ export async function GET(request: NextRequest) {
           left join lateral (
             select
               coalesce(rl_l.name, l.name, ea.name, a.name) as account_name,
+              coalesce(rl_l.id, l.id)::text as ledger_id,
               coalesce(rl_l.code, l.code, ea.code, a.code) as account_code
             from (select coalesce(nullif(trim(lp.sales_account_no), ''), nullif(trim(lp.broker_account_no), '')) as ref_val) ref
             left join public.roznamcha_lines rl on lp.roznamcha_entry_id is not null and rl.roznamcha_entry_id = lp.roznamcha_entry_id and rl.credit > 0

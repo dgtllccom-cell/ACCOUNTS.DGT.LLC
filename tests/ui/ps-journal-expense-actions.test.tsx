@@ -23,38 +23,40 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("only shows the four commands inside one desktop row menu and prints that row without a write", async () => {
+it("owner 19-Dec-2026: the row menu has View, Print and Add Expense Bill; Print writes nothing", async () => {
   state.get.mockResolvedValue({ rows: [row] });
   render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: true }} />);
   const pop = await menu();
-  expect(within(pop).getAllByRole("button").map(b => b.textContent?.trim())).toEqual([
-    "View", "Print", "Transfer to General Expenses", "Transfer to Bill Expenses",
-  ]);
+  expect(within(pop).getAllByRole("button").map(b => b.textContent?.trim())).toEqual(["View", "Print", "Add Expense Bill"]);
   fireEvent.click(within(pop).getByRole("button", { name: "Print" }));
   expect(state.print).toHaveBeenCalledWith(expect.stringContaining("&lt;b&gt;DEV&lt;/b&gt;"), "Bill No. / Ref · DEV-SO-001", { lang: "en" });
   expect(state.post).not.toHaveBeenCalled();
 });
-it("routes only on confirmation, uses the returned existing bill link, and disables both routes once done", async () => {
-  let destination: string | null = null;
-  state.get.mockImplementation(async () => ({ rows: [{ ...row, expense_transfer_destination: destination }] }));
-  state.post.mockImplementation(async () => { destination = "bill_expenses"; return { billExpenseId: "bill-expense-existing" }; });
+it("Add Expense Bill opens one modal: where the bills stand and the bill type list; nothing is saved by opening it", async () => {
+  state.get.mockResolvedValue({ rows: [row] });
   render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: true }} />);
-  fireEvent.click(within(await menu()).getByRole("button", { name: "Transfer to Bill Expenses" }));
+  fireEvent.click(within(await menu()).getByRole("button", { name: "Add Expense Bill" }));
+  const modal = await screen.findByTestId("add-expense-bill-modal");
+  expect(within(modal).getByTestId("add-expense-dest").textContent).toContain("Sales Expenses");
+  const kinds = within(modal).getByTestId("lane-expense-kind") as HTMLSelectElement;
+  expect(kinds.options.length).toBe(13); // placeholder + 12 charge types
   expect(state.post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-  await waitFor(() => expect(state.post).toHaveBeenCalledWith("/api/erp/purchases/lane", { action: "route_bill_expenses", laneId: "lane-1" }));
-  expect((await screen.findByRole("link", { name: "Open in Destination Module" })).getAttribute("href")).toBe("/dashboard/expenses/sales?open=bill-expense-existing");
-  const pop = await menu();
-  for (const name of ["Transfer to General Expenses", "Transfer to Bill Expenses"]) {
-    expect((within(pop).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
-  }
-  expect(state.post).toHaveBeenCalledTimes(1);
 });
-it("keeps the recorded General Expenses destination and blocks another transfer", async () => {
+it("a purchase bill that is not fully paid shows the lock with the unpaid amount and Open Payment, and saves nothing", async () => {
+  state.get.mockResolvedValue({ rows: [{ ...row, source_type: "local_purchase", local_purchase_id: "lp-1", payment_details_visible: true, pay_total: 1000, pay_paid: 300, pay_outstanding: 700, pay_currency: "AED" }] });
+  render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: true }} />);
+  expect((await screen.findByTestId("tx-locked")).textContent).toContain("700.00 AED");
+  fireEvent.click(within(await menu()).getByRole("button", { name: "Add Expense Bill" }));
+  const lock = await screen.findByTestId("add-expense-locked");
+  expect(lock.textContent).toContain("700.00");
+  expect(screen.getByTestId("add-expense-open-payment").getAttribute("href")).toBe("/dashboard/purchase/local-purchase/lp-1/payment");
+  expect(screen.queryByTestId("lane-expense-kind")).toBeNull();
+  expect(state.post).not.toHaveBeenCalled();
+});
+it("a load already sent to General Expenses keeps that destination and cannot add expense bills", async () => {
   state.get.mockResolvedValue({ rows: [{ ...row, expense_transfer_destination: "general_expenses", expense_status: "transferred" }] });
   render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: true }} />);
   expect(await screen.findByText("General Expenses", { exact: true })).toBeTruthy();
   const pop = await menu();
-  expect((within(pop).getByRole("button", { name: "Transfer to General Expenses" }) as HTMLButtonElement).disabled).toBe(true);
-  expect((within(pop).getByRole("button", { name: "Transfer to Bill Expenses" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((within(pop).getByRole("button", { name: "Add Expense Bill" }) as HTMLButtonElement).disabled).toBe(true);
 });

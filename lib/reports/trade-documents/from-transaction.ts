@@ -48,6 +48,7 @@ function docNoPrefix(docType: TradeDocType): string {
     case "export_invoice": return "EI";
     case "purchase_order": return "PO";
     case "bl_receipt": return "BLR";
+    case "air_waybill": return "AWB";
     case "truck_receipt": return "TR";
     case "bilty": return "BT";
     case "loading_slip": return "LS";
@@ -227,7 +228,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   };
 
   const transport = scope === "international" ? {
-    mode: pick(form, "shippingMode", "transportMode"),
+    mode: pick(form, "shipRoute", "shippingMode", "transportMode"),
     vessel: pick(form, "vesselName", "vessel"),
     portOfLoading: pick(form, "loadingPort", "loadingBorder", "airportName"),
     loadingCountry: pick(form, "loadingCountry"),

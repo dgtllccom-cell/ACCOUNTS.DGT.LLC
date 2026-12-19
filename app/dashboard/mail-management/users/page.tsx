@@ -259,7 +259,12 @@ export default function DgtMailUsersDirectoryPage() {
                         <span>Loading mailbox directory...</span>
                       </div>
                     ) : (
-                      "No mailboxes found matching your criteria"
+                      <span>
+                        No mailboxes found matching your criteria.{" "}
+                        <Link href="/dashboard/dgt-mail-management" className="font-bold text-blue-600 underline">
+                          Branch mailboxes (Titan / Gmail) are in Mailbox Credentials
+                        </Link>
+                      </span>
                     )}
                   </td>
                 </tr>

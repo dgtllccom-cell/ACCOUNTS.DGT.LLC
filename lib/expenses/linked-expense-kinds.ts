@@ -1,5 +1,9 @@
 /** Pure (client-safe) part of the linked expense bill model — see linked-expense-bill.ts for the server rules. */
-export const EXPENSE_KINDS = ["customs", "clearing_agent", "truck", "shipping_line", "other"] as const;
+// Owner 19-Dec-2026: all transport / clearing charges of a load. "other" stays last. New kinds need migration 20261278.
+export const EXPENSE_KINDS = [
+  "clearing_agent", "truck", "customs", "shipping_line", "port_terminal", "warehouse_storage", "loading_labour",
+  "border_transit", "insurance", "inspection", "commission", "other",
+] as const;
 export type ExpenseKind = (typeof EXPENSE_KINDS)[number];
 
 export const isExpenseKind = (v: unknown): v is ExpenseKind => typeof v === "string" && (EXPENSE_KINDS as readonly string[]).includes(v);
@@ -13,7 +17,7 @@ const SHIPPING_SOURCE_MODULES = ["shipping_bl", "clearing_bill"];
  */
 export function linkedBillTitle(kind: ExpenseKind, sourceModule: string): string {
   if (SHIPPING_SOURCE_MODULES.includes(sourceModule)) {
-    return ({ customs: "customs_expenses", truck: "truck_expenses", clearing_agent: "other_expenses", shipping_line: "other_expenses", other: "other_expenses" } as const)[kind];
+    return kind === "customs" ? "customs_expenses" : kind === "truck" || kind === "loading_labour" ? "truck_expenses" : "other_expenses";
   }
   return `linked_${kind}`;
 }
