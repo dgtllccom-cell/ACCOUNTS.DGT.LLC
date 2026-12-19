@@ -15444,17 +15444,6 @@ export type UiKey =
   | "pbk.posted_edit_yes"
   | "pbk.posted_edit_no"
   | "pbk.acc_fix_open"
-  | "peh.title"
-  | "peh.when"
-  | "peh.by"
-  | "peh.kind"
-  | "peh.change"
-  | "peh.reason"
-  | "peh.entry"
-  | "peh.kind_amount"
-  | "peh.kind_accounts"
-  | "peh.forbidden"
-  | "peh.not_found"
   | "pbk.acc_fix_title"
   | "pbk.acc_fix_help"
   | "pbk.acc_fix_debit"
@@ -45326,17 +45315,6 @@ const en: Dict = {
   "pbk.posted_edit_yes": "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Accounts and currency stay as posted.",
   "pbk.posted_edit_no": "This bill is already posted. Only an admin can correct it.",
   "pbk.acc_fix_open": "Correct accounts",
-  "peh.title": "Edit history",
-  "peh.when": "When",
-  "peh.by": "Edited by",
-  "peh.kind": "What changed",
-  "peh.change": "Change",
-  "peh.reason": "Reason",
-  "peh.entry": "Ledger entry",
-  "peh.kind_amount": "Amount corrected",
-  "peh.kind_accounts": "Accounts corrected",
-  "peh.forbidden": "You cannot view this history.",
-  "peh.not_found": "Not found",
   "pbk.acc_fix_title": "Correct the accounts of this posted bill",
   "pbk.acc_fix_help": "The posted amount moves to the account you choose with one correcting entry; the original entry stays. Possible only while the bill has no payment, loading, stock movement or sale.",
   "pbk.acc_fix_debit": "Purchase (DR) account",
@@ -76639,17 +76617,6 @@ const ur: Dict = {
   "pbk.posted_edit_yes": "یہ بل پوسٹ ہو چکا ہے۔ آپ مال، قیمت، وزن، تاریخ اور شپنگ درست کر سکتے ہیں؛ محفوظ کرتے وقت وجہ پوچھی جائے گی۔ اکاؤنٹ اور کرنسی نہیں بدلے گی۔",
   "pbk.posted_edit_no": "یہ بل پوسٹ ہو چکا ہے۔ اسے صرف ایڈمن درست کر سکتا ہے۔",
   "pbk.acc_fix_open": "اکاؤنٹ درست کریں",
-  "peh.title": "ایڈٹ ہسٹری",
-  "peh.when": "کب",
-  "peh.by": "کس نے ایڈٹ کیا",
-  "peh.kind": "کیا بدلا",
-  "peh.change": "تبدیلی",
-  "peh.reason": "وجہ",
-  "peh.entry": "لیجر اندراج",
-  "peh.kind_amount": "رقم درست کی گئی",
-  "peh.kind_accounts": "اکاؤنٹس درست کیے گئے",
-  "peh.forbidden": "آپ یہ ہسٹری نہیں دیکھ سکتے۔",
-  "peh.not_found": "نہیں ملا",
   "pbk.acc_fix_title": "اس پوسٹ شدہ بل کے اکاؤنٹ درست کریں",
   "pbk.acc_fix_help": "پوسٹ شدہ رقم ایک تصحیحی اندراج کے ذریعے آپ کے چنے ہوئے اکاؤنٹ میں منتقل ہو جاتی ہے؛ اصل اندراج برقرار رہتی ہے۔ یہ صرف تب ممکن ہے جب بل پر کوئی ادائیگی، لوڈنگ، اسٹاک کی حرکت یا فروخت نہ ہو۔",
   "pbk.acc_fix_debit": "خریداری (ڈیبٹ) اکاؤنٹ",
@@ -108181,17 +108148,6 @@ const ar: Dict = {
   "pbk.posted_edit_yes": "هذه الفاتورة مُرحّلة. يمكنك تصحيح البضائع والسعر والوزن والتواريخ والشحن، ويُطلب السبب عند الحفظ. تبقى الحسابات والعملة كما هي.",
   "pbk.posted_edit_no": "هذه الفاتورة مُرحّلة. يمكن للمدير فقط تصحيحها.",
   "pbk.acc_fix_open": "تصحيح الحسابات",
-  "peh.title": "سجل التعديلات",
-  "peh.when": "متى",
-  "peh.by": "عدّله",
-  "peh.kind": "ما الذي تغيّر",
-  "peh.change": "التغيير",
-  "peh.reason": "السبب",
-  "peh.entry": "قيد دفتر الأستاذ",
-  "peh.kind_amount": "تم تصحيح المبلغ",
-  "peh.kind_accounts": "تم تصحيح الحسابات",
-  "peh.forbidden": "لا يمكنك عرض هذا السجل.",
-  "peh.not_found": "غير موجود",
   "pbk.acc_fix_title": "تصحيح حسابات هذه الفاتورة المُرحّلة",
   "pbk.acc_fix_help": "ينتقل المبلغ المُرحّل إلى الحساب الذي تختاره بقيد تصحيحي واحد، ويبقى القيد الأصلي كما هو. ممكن فقط ما دامت الفاتورة بلا دفعة أو تحميل أو حركة مخزون أو بيع.",
   "pbk.acc_fix_debit": "حساب المشتريات (مدين)",
@@ -139722,17 +139678,6 @@ const fa: Dict = {
   "pbk.posted_edit_yes": "این سند ثبت شده است. می‌توانید کالا، قیمت، وزن، تاریخ و حمل را اصلاح کنید؛ هنگام ذخیره دلیل پرسیده می‌شود. حساب‌ها و ارز تغییر نمی‌کنند.",
   "pbk.posted_edit_no": "این سند ثبت شده است. فقط مدیر می‌تواند آن را اصلاح کند.",
   "pbk.acc_fix_open": "اصلاح حساب‌ها",
-  "peh.title": "تاریخچه ویرایش",
-  "peh.when": "چه زمانی",
-  "peh.by": "ویرایش‌کننده",
-  "peh.kind": "چه چیزی تغییر کرد",
-  "peh.change": "تغییر",
-  "peh.reason": "دلیل",
-  "peh.entry": "ثبت دفتر کل",
-  "peh.kind_amount": "مبلغ اصلاح شد",
-  "peh.kind_accounts": "حساب‌ها اصلاح شدند",
-  "peh.forbidden": "شما نمی‌توانید این تاریخچه را ببینید.",
-  "peh.not_found": "پیدا نشد",
   "pbk.acc_fix_title": "اصلاح حساب‌های این سند ثبت‌شده",
   "pbk.acc_fix_help": "مبلغ ثبت‌شده با یک سند اصلاحی به حسابی که انتخاب می‌کنید منتقل می‌شود؛ سند اصلی باقی می‌ماند. فقط تا زمانی ممکن است که سند پرداخت، بارگیری، حرکت موجودی یا فروش نداشته باشد.",
   "pbk.acc_fix_debit": "حساب خرید (بدهکار)",
@@ -171268,17 +171213,6 @@ const ps: Dict = {
   "pbk.posted_edit_yes": "دا بل پوسټ شوی دی. تاسو مال، بیه، وزن، نېټې او بار وړل سمولی شئ؛ د خوندي کولو پر مهال دلیل پوښتل کېږي. حسابونه او اسعار نه بدلېږي.",
   "pbk.posted_edit_no": "دا بل پوسټ شوی دی. یوازې اډمین یې سمولی شي.",
   "pbk.acc_fix_open": "حسابونه سم کړئ",
-  "peh.title": "د سمون تاریخچه",
-  "peh.when": "کله",
-  "peh.by": "چا سمون کړ",
-  "peh.kind": "څه بدل شول",
-  "peh.change": "بدلون",
-  "peh.reason": "دلیل",
-  "peh.entry": "د لیجر ثبت",
-  "peh.kind_amount": "رقم سم شو",
-  "peh.kind_accounts": "حسابونه سم شول",
-  "peh.forbidden": "تاسو دا تاریخچه نشئ لیدلی.",
-  "peh.not_found": "ونه موندل شو",
   "pbk.acc_fix_title": "د دې پوسټ شوي بل حسابونه سم کړئ",
   "pbk.acc_fix_help": "پوسټ شوې پیسې د یو سمونکي ثبت له لارې ستاسو ټاکل شوي حساب ته لېږدول کېږي؛ اصلي ثبت پاتې کېږي. یوازې هغه مهال ممکن دی چې بل تادیه، بارونه، د ذخیرې حرکت یا پلور ونه لري.",
   "pbk.acc_fix_debit": "د پېرود (ډیبټ) حساب",
