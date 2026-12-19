@@ -293,7 +293,7 @@ it.each([
   const bill = await screen.findByRole("button", { name: `S#${source}-LEGACY` });
   fireEvent.click(within(bill.closest("tr")!).getByRole("button", { name: "Row actions" }));
   fireEvent.click(await screen.findByRole("button", { name: /^Payment Entry$/ }));
-  await screen.findByRole("heading", { name: /Payment Entry - PO/ });
+  await screen.findByRole("heading", { name: /Payment Entry - SO/ });
   const form = within(screen.getByLabelText("Roznamcha Type").closest("form")!);
   const condition = form.getByLabelText("Payment Condition") as HTMLInputElement;
   const type = form.getByLabelText("Roznamcha Type") as HTMLSelectElement;
