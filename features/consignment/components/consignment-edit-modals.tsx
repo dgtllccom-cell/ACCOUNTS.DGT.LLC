@@ -4,6 +4,7 @@ import { useState } from "react";
 import { t } from "@/lib/i18n/ui";
 import { CONTAINER_STATUSES, EXPENSE_TYPES, RECEIPT_METHODS } from "@/lib/consignment/types";
 import { MasterCombo } from "@/components/ui/master-combo";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 const mInput = "w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm outline-none";
 
@@ -115,8 +116,7 @@ export function HeadEditModal({
       <Lbl>{t(lang, "cns.tender_no", "Tender / Contract No")}<input className={mInput} value={f.tenderNo} onChange={(e) => set("tenderNo", e.target.value)} /></Lbl>
       <Lbl>{t(lang, "cns.f_title", "Title / Description")}<input className={mInput} value={f.title} onChange={(e) => set("title", e.target.value)} /></Lbl>
       <Lbl>{t(lang, "cns.consignment_date", "Consignment Date")}<input type="date" className={mInput} value={f.consignmentDate} onChange={(e) => set("consignmentDate", e.target.value)} /></Lbl>
-      <Lbl>{t(lang, "cns.loading_from", "Loading Date From")}<input type="date" className={mInput} value={f.loadingFromDate} onChange={(e) => set("loadingFromDate", e.target.value)} /></Lbl>
-      <Lbl>{t(lang, "cns.loading_to", "Loading Date To")}<input type="date" className={mInput} value={f.loadingToDate} onChange={(e) => set("loadingToDate", e.target.value)} /></Lbl>
+      <Lbl>{t(lang, "cns.loading_from", "Loading Date From")} → {t(lang, "cns.loading_to", "Loading Date To")}<ErpDateRangeField from={f.loadingFromDate} to={f.loadingToDate} onChange={(from, to) => { set("loadingFromDate", from); set("loadingToDate", to); }} /></Lbl>
       <Lbl>{t(lang, "cns.reference_value", "Reference Value")}<input type="number" className={mInput} value={f.referenceValue} onChange={(e) => set("referenceValue", e.target.value)} /></Lbl>
       <Lbl>{t(lang, "cns.base_currency", "Base Currency")}<input className={mInput} value={f.baseCurrency} onChange={(e) => set("baseCurrency", e.target.value.toUpperCase())} /></Lbl>
       <Lbl>{t(lang, "cns.party_contact", "Contact Person")}<input className={mInput} value={f.partyContact} onChange={(e) => set("partyContact", e.target.value)} /></Lbl>

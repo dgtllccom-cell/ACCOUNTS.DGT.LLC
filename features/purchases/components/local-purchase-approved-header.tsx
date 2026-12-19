@@ -15,6 +15,7 @@ import type { PayRow } from "@/features/purchases/components/purchase-payments-a
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { countryLabel } from "@/lib/purchase-ui/country-name";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 const COMPLETED_STATUSES = ["posted", "accepted", "transferred", "completed"];
 const num = (v: unknown): number => {
@@ -348,14 +349,10 @@ export function LocalPurchaseApprovedHeader({
               </label>
 
               <label className="space-y-1">
-                <span className={FIELD_LABEL}>{tr("From Date")}</span>
-                <input type="date" value={dateFrom} onChange={(e) => onDateFromChange(e.target.value)} className={FIELD_CONTROL} />
+                <span className={FIELD_LABEL}>{tr("From Date")} → {tr("To Date")}</span>
+                <ErpDateRangeField from={dateFrom} to={dateTo} onChange={(from, to) => { onDateFromChange(from); onDateToChange(to); }} />
               </label>
 
-              <label className="space-y-1">
-                <span className={FIELD_LABEL}>{tr("To Date")}</span>
-                <input type="date" value={dateTo} onChange={(e) => onDateToChange(e.target.value)} className={FIELD_CONTROL} />
-              </label>
             </div>
 
             <div className="mt-3 flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">

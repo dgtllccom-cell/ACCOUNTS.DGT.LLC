@@ -52,6 +52,7 @@ import { downloadCsv } from "@/features/branches/components/branch-report-export
 import { cn } from "@/lib/utils";
 import { useBranchUserContext, roleLabel } from "@/lib/hooks/use-branch-user-context";
 import { Th } from "@/components/ui/translated-th";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 /** Formats a real per-currency breakdown; never collapses mixed currencies into one number. */
 function formatByCurrency(rows: Array<{ currency: string; amount: number }> | undefined | null): string {
@@ -642,20 +643,7 @@ export function SmartCrmControlCenter() {
 
             {/* Date Range Inputs */}
             <div className="flex items-center gap-1 text-xs text-slate-500">
-              <span>{t(lang, "crm.from_label", "From:")}</span>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50/50 px-2 py-1 text-xs text-slate-700 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              />
-              <span>{t(lang, "crm.to_label", "To:")}</span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50/50 px-2 py-1 text-xs text-slate-700 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              />
+              <ErpDateRangeField from={fromDate} to={toDate} lang={lang} onChange={(from, to) => { setFromDate(from); setToDate(to); }} />
             </div>
 
             {/* Refresh Button */}

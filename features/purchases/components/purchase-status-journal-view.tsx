@@ -17,6 +17,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet } from "@/lib/api/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { LANE_STATUSES, LANE_STATUS_LABEL, type LaneStatus } from "@/lib/purchases/lane-rules";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import {
   ALERT_KEYS, actionLinks, changedBillKeys, groupBills, laneStatusOf, scopeBills, summarize, viewBills,
   type AlertKey, type BillGroup, type Category, type JournalSource, type LaneRow, type Tone,
@@ -213,10 +214,8 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
                   </span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="block space-y-1 text-xs font-semibold"><span>{T("date_from", "From date")}</span>
-                    <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-900" /></label>
-                  <label className="block space-y-1 text-xs font-semibold"><span>{T("date_to", "To date")}</span>
-                    <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-900" /></label>
+                  <div className="col-span-2 block space-y-1 text-xs font-semibold"><span>{T("date_from", "From date")} → {T("date_to", "To date")}</span>
+                    <ErpDateRangeField from={from} to={to} size="md" onChange={(f, t) => { setFrom(f); setTo(t); }} /></div>
                 </div>
                 <div className="flex justify-between gap-2 pt-1">
                   <button type="button" onClick={resetScope} className="min-h-[36px] rounded-md border border-slate-300 px-3 text-xs font-bold dark:border-slate-700">{T("reset", "Reset")}</button>

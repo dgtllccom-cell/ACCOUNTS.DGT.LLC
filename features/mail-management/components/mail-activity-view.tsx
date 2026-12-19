@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Inbox, Send, RefreshCw, Search } from 'lucide-react';
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 import { MailPageHeader } from '@/components/mail-management/mail-page-header';
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 type Box = 'sent' | 'received';
 
@@ -107,8 +108,7 @@ export function MailActivityView() {
             className={`${fieldCls} ps-8`}
           />
         </div>
-        <input type="date" value={from} onChange={e => setFrom(e.target.value)} className={fieldCls} aria-label={s.t('date_from', 'From date')} />
-        <input type="date" value={to} onChange={e => setTo(e.target.value)} className={fieldCls} aria-label={s.t('date_to', 'To date')} />
+        <ErpDateRangeField from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
       </div>
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}

@@ -26,6 +26,7 @@ import { buildStockBalanceHtml, type ReportInput, type ReportKind } from "@/lib/
 import type { BalanceBill, BalanceCards, BalanceSale, BalanceTreatment, Perms } from "@/lib/services/stock-balance-report-service";
 import type { BalanceEntry, GoodsSummaryRow } from "@/lib/stock-balance/model";
 import type { BillSummary, PaymentRow, StockRow } from "@/lib/stock-balance/views";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 type TabKey = "bills" | "sales" | "stock" | "payments" | "treatments";
 type Opt = { id: string; name: string; country_id?: string | null; country_branch_id?: string | null; company_id?: string | null };
@@ -527,8 +528,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
               {lab(s.t("f_lot", "Lot Number"), <input value={f.lotNo} onChange={(e) => setF({ ...f, lotNo: e.target.value })} className={input} dir="ltr" />)}
               {lab(s.t("f_goods", "Goods Name"), <input value={f.goodsName} onChange={(e) => setF({ ...f, goodsName: e.target.value })} className={input} />)}
               {lab(s.t("f_sales_bill", "Sales Bill Number"), <input value={f.salesBillNo} onChange={(e) => setF({ ...f, salesBillNo: e.target.value })} className={input} dir="ltr" />)}
-              {lab(s.t("f_date_from", "From date"), <input type="date" value={f.dateFrom} onChange={(e) => setF({ ...f, dateFrom: e.target.value })} className={input} />)}
-              {lab(s.t("f_date_to", "To date"), <input type="date" value={f.dateTo} onChange={(e) => setF({ ...f, dateTo: e.target.value })} className={input} />)}
+              {lab(s.t("f_date_from", "From date"), <ErpDateRangeField from={f.dateFrom} to={f.dateTo} onChange={(from, to) => { setF({ ...f, dateFrom: from, dateTo: to }); }} />)}
             </div>
             <div className="mt-3 flex justify-end gap-2"><button type="button" data-testid="sbr-reset" onClick={reset} className="min-h-[40px] rounded-lg border px-4 text-[13px] font-bold dark:border-slate-700">{s.t("clear", "Clear")}</button><button type="button" data-testid="sbr-apply" onClick={apply} className="min-h-[40px] rounded-lg bg-blue-700 px-4 text-[13px] font-bold text-white hover:bg-blue-800">{s.t("apply_close", "Apply and close")}</button></div>
           </div>

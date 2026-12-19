@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 type PostingBranch = { id: string; code: string; name: string; domain: string; debit: boolean; credit: boolean };
 type Account = {
@@ -141,8 +142,7 @@ function Journal({ s, account }: { s: Screen; account: Account }) {
     <div className="space-y-3">
       {account.can_view_history ? (
         <div className="flex flex-wrap gap-3">
-          <label className="text-sm">{s.t("from", "From")}<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label className="text-sm">{s.t("to", "To")}<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <div className="text-sm">{s.t("from", "From")} → {s.t("to", "To")}<ErpDateRangeField from={from} to={to} size="md" onChange={(f, t) => { setFrom(f); setTo(t); }} /></div>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">{s.t("today_only", "Today's authorized entries only. Earlier entries are kept and open to administrators.")}</p>

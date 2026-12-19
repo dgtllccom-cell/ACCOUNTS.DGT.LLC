@@ -97,7 +97,7 @@ export type ErpDatePickerProps = RangeProps | SingleProps;
 function useIsMobile(bp = 640) {
   const [m, setM] = useState(false);
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia(`(max-width: ${bp - 1}px)`);
     const on = () => setM(mq.matches);
     on();

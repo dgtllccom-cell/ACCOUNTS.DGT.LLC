@@ -22,6 +22,7 @@ import { localizeName } from "@/lib/i18n/transliteration";
 import { PRINT_COLUMNS, centerCell, reportIdentity, toCsv, type CenterColumn } from "@/lib/reports/center-print";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import { ReportViewModal, type ViewTarget } from "@/features/reports/components/report-view-modal";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 type Options = {
   countries: Array<{ id: string; name: string }>;
@@ -307,8 +308,7 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
               <option value="">{s.t("f.all_users", "All users")}</option>
               {(options?.users ?? []).map((u) => <option key={u.id} value={u.id}>{localizeName(u.name, s.lang)}{u.code ? ` (${u.code})` : ""}</option>)}
             </select></label>
-            <label><span className={lbl}>{s.t("f.from", "Date from")}</span><input data-testid="rc-from" type="date" dir="ltr" className={sel} value={draft.from} onChange={(e) => choose({ from: e.target.value })} /></label>
-            <label><span className={lbl}>{s.t("f.to", "Date to")}</span><input data-testid="rc-to" type="date" dir="ltr" className={sel} value={draft.to} onChange={(e) => choose({ to: e.target.value })} /></label>
+            <div data-testid="rc-range"><span className={lbl}>{s.t("f.from", "Date from")} → {s.t("f.to", "Date to")}</span><ErpDateRangeField from={draft.from} to={draft.to} lang={s.lang} onChange={(from, to) => choose({ from, to })} /></div>
             <label><span className={lbl}>{s.t("f.status", "Status")}</span>
             <select data-testid="rc-status" className={sel} value={draft.status} onChange={(e) => choose({ status: e.target.value })}>
               <option value="">{s.t("f.all_status", "All statuses")}</option>
