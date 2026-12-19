@@ -7,6 +7,9 @@ import { getCurrentErpSession } from "@/lib/auth/session";
 import { isDemoAuthEnabled } from "@/lib/supabase/config";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
+
+export const metadata = { title: "New Entry" };
+
 type EntryStatus = "Ready" | "Next" | "Planned";
 
 type BranchEntryItem = {

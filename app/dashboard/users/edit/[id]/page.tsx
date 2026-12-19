@@ -8,6 +8,9 @@ import { UserRegistrationWizard } from "@/features/users/components/user-registr
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/ui";
 
+
+export const metadata = { title: "Users — Edit" };
+
 interface Props {
   params: Promise<{ id: string }>;
 }

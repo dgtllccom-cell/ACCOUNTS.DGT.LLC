@@ -636,7 +636,7 @@ export function openPurchaseA4ReportWindow(input: {
             </div>
           </div>
           <div class="doc-title-sec">
-            <h2 class="doc-title">${translateHeader(lang, "BRANCH LOGISTICS REPORT")}</h2>
+            <h2 class="doc-title">${translateHeader(lang, "PURCHASE ORDER")}</h2>
             <div class="doc-serial">Serial: PO-${escapeHtml(b.purchaseBookingOrderNumber)}</div>
           </div>
         </div>
@@ -840,121 +840,6 @@ export function openPurchaseA4ReportWindow(input: {
           </table>
         </div>
 
-        <!-- Detailed Goods Specification List Table -->
-        <div class="border-box">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="width: 4%; text-align: center;">SR</th>
-                <th style="width: 14%;">${translateHeader(lang, "Goods Specification")}</th>
-                <th style="width: 8%; text-align: center;">${translateHeader(lang, "Origin")}</th>
-                <th style="width: 8%; text-align: right;">${translateHeader(lang, "Quantity")}</th>
-                <th style="width: 8%; text-align: right;">${translateHeader(lang, "Net Wt")}</th>
-                <th style="width: 8%; text-align: center;">${translateHeader(lang, "Purch Curr")}</th>
-                <th style="width: 8%; text-align: right;">${translateHeader(lang, "Rate")}</th>
-                <th style="width: 10%; text-align: right;">${translateHeader(lang, "Amount")}</th>
-                <th style="width: 8%; text-align: center;">${translateHeader(lang, "Ex. Rate")}</th>
-                <th style="width: 8%; text-align: center;">${translateHeader(lang, "Final Curr")}</th>
-                <th style="width: 10%; text-align: right;">${translateHeader(lang, "Final Amount")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${items.map(item => `
-                <tr>
-                  <td style="text-align: center;">${item.srNo}</td>
-                  <td style="font-weight: bold; color: #1e3a8a;">${escapeHtml(item.goodsName)}</td>
-                  <td style="text-align: center;">${escapeHtml(item.origin)}</td>
-                  <td style="text-align: right; font-weight: bold;">${formatNumber(item.quantity)} ${item.qtyName}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatNumber(item.netWt)} kg</td>
-                  <td style="text-align: center; font-weight: bold;">${escapeHtml(item.purchCurr)}</td>
-                  <td style="text-align: right; font-family: monospace;">${item.rateKg.toFixed(2)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: bold;">${printRowMoney(item.amountUsd)}</td>
-                  <td style="text-align: center; font-family: monospace;">${sourceBased ? escapeHtml(item.fxLabel) : item.exRate}</td>
-                  <td style="text-align: center; font-weight: bold; color: #059669;">${escapeHtml(item.finalCurr)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: 800; color: #059669;">${printRowMoney(item.finalAmountPkr)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Totaling Aggregates Panel -->
-        <div class="aggregates-grid">
-          <div class="aggregate-box">
-            <div class="aggregate-lbl">${translateHeader(lang, "Total Quantity")}</div>
-            <div class="aggregate-val">${formatNumber(totalQuantity)} Units</div>
-          </div>
-          <div class="aggregate-box">
-            <div class="aggregate-lbl">${translateHeader(lang, "Total Gross Weight")}</div>
-            <div class="aggregate-val">${formatNumber(totalGrossWeight)} kg</div>
-          </div>
-          <div class="aggregate-box">
-            <div class="aggregate-lbl">${translateHeader(lang, "Total Net Weight")}</div>
-            <div class="aggregate-val">${formatNumber(totalNetWeight)} kg</div>
-          </div>
-          <div class="aggregate-box">
-            <div class="aggregate-lbl" style="color: #ef4444;">${translateHeader(lang, "Total Deductions")}</div>
-            <div class="aggregate-val" style="color: #ef4444;">${formatNumber(totalDeductions)} kg</div>
-          </div>
-          <div class="aggregate-box">
-            <div class="aggregate-lbl">${translateHeader(lang, "Average Rate/KG")}</div>
-            <div class="aggregate-val">${getCurrencySymbol(items[0]?.purchCurr || "USD")}${avgRateKg.toFixed(2)}</div>
-          </div>
-          <div class="aggregate-box">
-            <div class="aggregate-lbl">${translateHeader(lang, "Average Rate/Ton")}</div>
-            <div class="aggregate-val">${getCurrencySymbol(items[0]?.purchCurr || "USD")}${avgRateTon.toFixed(2)}</div>
-          </div>
-          <div class="aggregate-box">
-            <div class="aggregate-lbl" style="color: #2563eb;">Total Purchase (${escapeHtml(items[0]?.purchCurr || "USD")})</div>
-            <div class="aggregate-val font-mono" style="color: #2563eb;">${printPurchaseTotal}</div>
-          </div>
-          <div class="aggregate-box" style="background: #ecfdf5;">
-            <div class="aggregate-lbl" style="color: #059669;">Grand Final (${escapeHtml(items[0]?.finalCurr || "PKR")})</div>
-            <div class="aggregate-val font-mono" style="color: #059669;">${printFinalTotal}</div>
-          </div>
-        </div>
-
-        <!-- General Ledger Double Entry details -->
-        <div class="border-box">
-          <div class="box-header">⚙️ ${sourceBased ? translateHeader(lang, "Account Details") : "General Ledger Double-Entry Posting"}</div>
-          <table class="data-table">
-            <thead>
-              <tr style="background: #f1f5f9; color: #475569; font-size: 7px; font-weight: 700; border-bottom: 1px solid #cbd5e1;">
-                <th style="padding: 5px 8px; color: #475569; background: #f8fafc;">${translateHeader(lang, "Debit / Credit")}</th>
-                <th style="padding: 5px 8px; color: #475569; background: #f8fafc;">${translateHeader(lang, "Account Code")}</th>
-                <th style="padding: 5px 8px; color: #475569; background: #f8fafc;">${translateHeader(lang, "Account Name / Branch Location")}</th>
-                <th style="padding: 5px 8px; color: #475569; background: #f8fafc; text-align: right;">${translateHeader(lang, "Debit (Dr)")}</th>
-                <th style="padding: 5px 8px; color: #475569; background: #f8fafc; text-align: right;">${translateHeader(lang, "Credit (Cr)")}</th>
-                <th style="padding: 5px 8px; color: #475569; background: #f8fafc; text-align: center;">${translateHeader(lang, "Currency")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td style="font-weight: bold; color: #2563eb;">${translateHeader(lang, "DEBIT (DR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${printField(b.purchaseAccountNumber, "AE-AC-0001")}</td>
-                <td>
-                  <strong>${escapeHtml(b.purchaseAccountName || "—")} (DR)</strong>
-                  <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
-                </td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #2563eb;">${printFinalTotal}</td>
-                <td style="text-align: right; color: #94a3b8;">-</td>
-                <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
-              </tr>
-              <tr>
-                <td style="font-weight: bold; color: #059669;">${translateHeader(lang, "CREDIT (CR)")}</td>
-                <td style="font-family: monospace; font-weight: bold;">${printField(b.salesAccountNumber, "SA-2001")}</td>
-                <td>
-                  <strong>${escapeHtml(b.salesAccountName || "—")} (CR)</strong>
-                  <span style="font-size: 6.5px; color: #64748b; display: block;">${escapeHtml(b.branchName || "—")}</span>
-                </td>
-                <td style="text-align: right; color: #94a3b8;">-</td>
-                <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${printFinalTotal}</td>
-                <td style="text-align: center; font-weight: bold;">${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
         <!-- Payment details and due dates schedule -->
         <div class="border-box">
           <div class="box-header">💰 ${sourceBased ? translateHeader(lang, "Payment Schedule") : "Detailed Payment Terms, Schedules & Due Balances"}</div>
@@ -973,7 +858,7 @@ export function openPurchaseA4ReportWindow(input: {
                 <span>Total Invoice Amount (${sourceBased ? escapeHtml(storedFinalCurrency || DASH) : escapeHtml(items[0]?.finalCurr || "PKR")}):</span><strong style="color: #059669; font-family: monospace;">${printFinalTotal}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; padding-top: 1px;">
-                <span>${translateHeader(lang, "Payment Method Details")}:</span><strong style="color: #0f172a; max-w: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${printField(form.paymentDaysAndMethodDetails, "N/A")}</strong>
+                <span>${translateHeader(lang, "Payment Method Details")}:</span><strong style="color: #0f172a; max-w: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${printField(form.paymentDaysAndMethodDetails || form.paymentMethod || form.paymentType, "N/A")}</strong>
               </div>
             </div>
 
@@ -1033,7 +918,7 @@ export function openPurchaseA4ReportWindow(input: {
                     <strong>${escapeHtml(user)}</strong><br/>
                     <span style="color: #64748b;">${formatDate(pDate)}</span>
                   </td>
-                  <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${formatMoney(amtUsd)} ${escapeHtml(p.currency_code || "USD")}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: bold; color: #059669;">${formatMoney(amtUsd)} USD</td>
                   <td style="text-align: center; font-family: monospace; background: #f1f5f9; font-weight: bold;">${exRate}</td>
                   <td style="text-align: right; font-family: monospace; font-weight: bold; color: #1e3a8a;">${formatMoney(amtLocal)} ${escapeHtml(items[0]?.finalCurr || "PKR")}</td>
                   <td><div style="max-width: 180px; word-wrap: break-word; white-space: pre-wrap; font-size: 7px; color: #475569;">${escapeHtml(p.narration || "-")}</div></td>

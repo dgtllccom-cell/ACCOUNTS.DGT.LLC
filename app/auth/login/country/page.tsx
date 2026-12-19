@@ -4,7 +4,7 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 import { RoleLoginPortal } from "@/features/auth/components/role-login-portal";
 
 export const metadata: Metadata = {
-  title: "Country Admin Login | Damaan Business Group",
+  title: "Country Admin Login",
   description: "Country-level operations with branch-aware master data and reports.",
 };
 

@@ -8156,6 +8156,10 @@ export type UiKey =
   | "pcc.super_admin_only"
   | "support.open_button"
   | "support.modal_title"
+  | "support.page_title"
+  | "support.page_intro"
+  | "support.page_email"
+  | "support.page_video"
   | "support.guidance_only_badge"
   | "support.scoped_to_record"
   | "support.no_record_detected"
@@ -19989,6 +19993,10 @@ const en: Dict = {
   "pcc.super_admin_only": "This screen is restricted to Super Admin.",
   "support.open_button": "Support",
   "support.modal_title": "Support",
+  "support.page_title": "Support",
+  "support.page_intro": "Need help? Contact the DGT support team or watch the walkthrough video.",
+  "support.page_email": "Email support@dgt.llc",
+  "support.page_video": "Watch walkthrough video",
   "support.guidance_only_badge": "Guidance Only — no records are read",
   "support.scoped_to_record": "Access will be scoped to this record:",
   "support.no_record_detected": "No specific record detected on this page — this consent stays page-level and read-only until a record-aware screen is opened.",
@@ -52959,6 +52967,10 @@ const ur: Dict = {
   "pcc.super_admin_only": "یہ اسکرین صرف سپر ایڈمن کے لیے محدود ہے۔",
   "support.open_button": "سپورٹ",
   "support.modal_title": "سپورٹ",
+  "support.page_title": "سپورٹ",
+  "support.page_intro": "مدد چاہیے؟ DGT سپورٹ ٹیم سے رابطہ کریں یا واک تھرو ویڈیو دیکھیں۔",
+  "support.page_email": "ای میل کریں support@dgt.llc",
+  "support.page_video": "واک تھرو ویڈیو دیکھیں",
   "support.guidance_only_badge": "صرف رہنمائی — کوئی ریکارڈ نہیں پڑھا جاتا",
   "support.scoped_to_record": "رسائی صرف اس ریکارڈ تک محدود ہوگی:",
   "support.no_record_detected": "اس صفحے پر کوئی مخصوص ریکارڈ شناخت نہیں ہوا — یہ رضامندی صفحے کی سطح تک اور صرف پڑھنے تک محدود رہے گی جب تک کوئی ریکارڈ سے منسلک اسکرین نہ کھولی جائے۔",
@@ -84507,6 +84519,10 @@ const ar: Dict = {
   "pcc.super_admin_only": "هذه الشاشة مقصورة على المدير العام.",
   "support.open_button": "الدعم",
   "support.modal_title": "الدعم",
+  "support.page_title": "الدعم",
+  "support.page_intro": "هل تحتاج إلى مساعدة؟ تواصل مع فريق دعم DGT أو شاهد فيديو الشرح.",
+  "support.page_email": "راسلنا عبر support@dgt.llc",
+  "support.page_video": "شاهد فيديو الشرح",
   "support.guidance_only_badge": "إرشاد فقط — لا يتم قراءة أي سجلات",
   "support.scoped_to_record": "سيقتصر الوصول على هذا السجل:",
   "support.no_record_detected": "لم يتم اكتشاف سجل محدد في هذه الصفحة — ستبقى هذه الموافقة على مستوى الصفحة وللقراءة فقط حتى يتم فتح شاشة مرتبطة بسجل.",
@@ -116108,6 +116124,10 @@ const fa: Dict = {
   "pcc.super_admin_only": "این صفحه فقط برای مدیر ارشد محدود شده است.",
   "support.open_button": "پشتیبانی",
   "support.modal_title": "پشتیبانی",
+  "support.page_title": "پشتیبانی",
+  "support.page_intro": "کمک می‌خواهید؟ با تیم پشتیبانی DGT تماس بگیرید یا ویدیوی راهنما را ببینید.",
+  "support.page_email": "ایمیل به support@dgt.llc",
+  "support.page_video": "تماشای ویدیوی راهنما",
   "support.guidance_only_badge": "فقط راهنمایی — هیچ رکوردی خوانده نمی‌شود",
   "support.scoped_to_record": "دسترسی فقط به این رکورد محدود خواهد شد:",
   "support.no_record_detected": "هیچ رکورد مشخصی در این صفحه شناسایی نشد — این رضایت در سطح صفحه و فقط‌خواندنی باقی می‌ماند تا زمانی که یک صفحه مرتبط با رکورد باز شود.",
@@ -147706,6 +147726,10 @@ const ps: Dict = {
   "pcc.super_admin_only": "دا سکرین یوازې سوپر ایډمین ته محدود دی.",
   "support.open_button": "ملاتړ",
   "support.modal_title": "ملاتړ",
+  "support.page_title": "ملاتړ",
+  "support.page_intro": "مرسته غواړئ؟ د DGT ملاتړ ټیم سره اړیکه ونیسئ یا د لارښود ویډیو وګورئ.",
+  "support.page_email": "ایمیل کړئ support@dgt.llc",
+  "support.page_video": "د لارښود ویډیو وګورئ",
   "support.guidance_only_badge": "یوازې لارښوونه — هیڅ ریکارډ نه لوستل کیږي",
   "support.scoped_to_record": "لاسرسی به یوازې پدې ریکارډ پورې محدود وي:",
   "support.no_record_detected": "پدې مخ کې کوم ځانګړی ریکارډ ونه موندل شو — دا رضایت به د مخ په کچه او یوازې د لوستلو لپاره پاتې شي تر څو چې د ریکارډ سره تړلی سکرین ونه خلاصیږي.",

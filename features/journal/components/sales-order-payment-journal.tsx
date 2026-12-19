@@ -3592,6 +3592,16 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       }
     }
 
+    // The bill's own country decides the payment currency (an AED bill in the UAE must not
+    // fall back to the logged-in user's PKR). Only used once the bill's country is known.
+    if (selected) {
+      const billCountry = rowCountryName(selected);
+      if (billCountry && billCountry !== "Unknown Country") {
+        const billCurrency = rowOfficeCurrency(selected);
+        if (billCurrency) return billCurrency.toUpperCase();
+      }
+    }
+
     // Auto-detect from user name or roles
     const userName = (session?.user?.fullName || "").toUpperCase();
     if (userName.includes("EMIRATES") || userName.includes("DUBAI") || userName.includes("AE")) return "AED";
@@ -3612,7 +3622,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     }
 
     return "PKR";
-  }, [selectedSourceLedger, selectedForm, session]);
+  }, [selectedSourceLedger, selectedForm, selected, session]);
 
   const poCurrency = useMemo(() => {
     const form = selected?.form_data?.form || {};
