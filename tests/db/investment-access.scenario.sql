@@ -33,13 +33,13 @@ begin
     (u_deiad, 'city_branch_admin', ae, mbae, dei, true, 'business', null);
 
   insert into enterprise_accounts (id, scope, country_id, country_branch_id, city_branch_id, code, name, kind, currency, opening_balance, current_balance, status,
-      account_number, customer_number, account_serial_number, branch_code, branch_account_sequence, country_serial_number, branch_serial_number, operational_domain, category, category_id)
+      account_number, customer_number, account_serial_number, branch_code, branch_account_sequence, country_serial_number, branch_serial_number, operational_domain, category, category_id, creation_date)
   values
     (a_naj, 'city_branch', pk, mb, que, 'T753-N', 'Najeebullah Investment Account', 'equity', 'PKR', 0, 0, 'active', 'T753-ACC-1', 'T753-C1', 975300001, 'T753', 975301, 'T753-1', 'T753-1', 'business', 'AN',
-       (select id from account_categories where code = 'AN' and operational_domain = 'business' and deleted_at is null)),
+       (select id from account_categories where code = 'AN' and operational_domain = 'business' and deleted_at is null), now()),
     (a_nas, 'city_branch', pk, mb, chm, 'T753-S', 'Naseebullah Investment Account', 'equity', 'PKR', 0, 0, 'active', 'T753-ACC-2', 'T753-C2', 975300002, 'T753', 975302, 'T753-2', 'T753-2', 'shipping', 'AN',
-       (select id from account_categories where code = 'AN' and operational_domain = 'shipping' and deleted_at is null)),
-    (a_other, 'city_branch', pk, mb, que, 'T753-O', 'INV753 ordinary account', 'asset', 'PKR', 0, 0, 'active', 'T753-ACC-3', 'T753-C3', 975300003, 'T753', 975303, 'T753-3', 'T753-3', 'business', 'C', null);
+       (select id from account_categories where code = 'AN' and operational_domain = 'shipping' and deleted_at is null), now()),
+    (a_other, 'city_branch', pk, mb, que, 'T753-O', 'INV753 ordinary account', 'asset', 'PKR', 0, 0, 'active', 'T753-ACC-3', 'T753-C3', 975300003, 'T753', 975303, 'T753-3', 'T753-3', 'business', 'C', null, now());
   insert into ledgers (id, scope, country_id, country_branch_id, city_branch_id, code, name, currency, opening_balance, current_balance, debit_total, credit_total, is_active, enterprise_account_id, normal_balance) values
     (l_naj, 'city_branch', pk, mb, que, 'T753-LN', 'Najeebullah Investment Account', 'PKR', 0, 0, 0, 0, true, a_naj, 'credit'),
     (l_nas, 'city_branch', pk, mb, chm, 'T753-LS', 'Naseebullah Investment Account', 'PKR', 0, 0, 0, 0, true, a_nas, 'credit');
@@ -135,8 +135,8 @@ begin
 
   -- duplicates and zero balances
   begin
-    insert into enterprise_accounts (scope, country_id, country_branch_id, city_branch_id, code, name, kind, currency, opening_balance, current_balance, status, account_number, customer_number, account_serial_number, branch_code, branch_account_sequence, country_serial_number, branch_serial_number, operational_domain, category)
-    values ('city_branch', pk, mb, que, 'T753-D', '  NAJEEBULLAH investment account ', 'equity', 'PKR', 0, 0, 'active', 'T753-ACC-9', 'T753-C9', 975300009, 'T753', 975309, 'T753-9', 'T753-9', 'business', 'AN');
+    insert into enterprise_accounts (scope, country_id, country_branch_id, city_branch_id, code, name, kind, currency, opening_balance, current_balance, status, account_number, customer_number, account_serial_number, branch_code, branch_account_sequence, country_serial_number, branch_serial_number, operational_domain, category, creation_date)
+    values ('city_branch', pk, mb, que, 'T753-D', '  NAJEEBULLAH investment account ', 'equity', 'PKR', 0, 0, 'active', 'T753-ACC-9', 'T753-C9', 975300009, 'T753', 975309, 'T753-9', 'T753-9', 'business', 'AN', now());
     insert into chk values ('duplicate name refused', false);
   exception when unique_violation then insert into chk values ('duplicate name refused', sqlerrm like '%investment_name_uq%'); end;
   insert into chk select 'both accounts open with zero balance', (select bool_and(opening_balance = 0 and current_balance = 0) from enterprise_accounts where id in (a_naj, a_nas));
