@@ -25,6 +25,7 @@ import { autoLocalizeName } from "@/lib/i18n/transliteration";
 import { t } from "@/lib/i18n/ui";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { openGenericErpReport, type GenericReportColumn } from "@/lib/reports/open-generic-erp-report";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 /* Types */
 type AccountRow = {
@@ -901,25 +902,7 @@ export function AccountSetupReport({
                       {tr("Custom Range")}
                     </span>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="date"
-                        value={dateFrom}
-                        onChange={(e) => {
-                          setDateFrom(e.target.value);
-                          setDatePreset("custom");
-                        }}
-                        className="flex-1 h-7.5 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none"
-                      />
-                      <span className="text-slate-400">–</span>
-                      <input
-                        type="date"
-                        value={dateTo}
-                        onChange={(e) => {
-                          setDateTo(e.target.value);
-                          setDatePreset("custom");
-                        }}
-                        className="flex-1 h-7.5 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none"
-                      />
+                      <ErpDateRangeField from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); setDatePreset("custom"); }} />
                     </div>
                   </div>
 

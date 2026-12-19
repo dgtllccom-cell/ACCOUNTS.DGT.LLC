@@ -6,6 +6,7 @@ import { Loader2, RefreshCw, Route, ShieldAlert, ShieldCheck } from "lucide-reac
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 type Row = Record<string, any>;
 const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600 dark:border-slate-700 dark:bg-slate-800";
@@ -86,13 +87,9 @@ export function RouteBorderInsuranceReportView({ lang }: { lang?: string }) {
             {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">{s.t("filter_from_date", "From date")}</label>
-          <input data-testid="rbi-f-from" type="date" className={INP} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-        </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">{s.t("filter_to_date", "To date")}</label>
-          <input data-testid="rbi-f-to" type="date" className={INP} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+        <div data-testid="rbi-f-range">
+          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">{s.t("filter_from_date", "From date")} → {s.t("filter_to_date", "To date")}</label>
+          <ErpDateRangeField from={fromDate} to={toDate} onChange={(f, t) => { setFromDate(f); setToDate(t); }} />
         </div>
         <div>
           <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">{s.t("filter_clearance_type", "Clearance type")}</label>

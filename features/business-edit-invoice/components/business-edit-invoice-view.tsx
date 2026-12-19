@@ -6,7 +6,7 @@ import {
   Plus, RefreshCw, Search, Eye, Printer, X, ShieldCheck,
   Building2, FileText, Layers, Globe,
   ChevronLeft, ChevronRight, Pencil, Trash2,
-  AlertTriangle, Calendar
+  AlertTriangle
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { localizeCountryName } from "@/lib/i18n/country-names";
@@ -16,6 +16,7 @@ import { UniversalPrintActionButton } from "@/components/reports/universal-print
 import { salesInvoiceReceiptHref } from "@/lib/sales/payment-workflow";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { Th } from "@/components/ui/translated-th";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 type SessionInfo = {
   user?: { fullName?: string | null; email?: string | null };
@@ -437,20 +438,7 @@ export function BusinessEditInvoiceView({ lang: langProp, salesBill }: { lang?: 
 
             {/* Date Range Input */}
             <div className="flex items-center gap-1 text-xs text-slate-500">
-              <Calendar className="h-3.5 w-3.5 text-slate-400" />
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50/50 px-2 py-1 text-xs text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              />
-              <span>–</span>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50/50 px-2 py-1 text-xs text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              />
+              <ErpDateRangeField from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); }} />
             </div>
 
             {/* Action Buttons */}

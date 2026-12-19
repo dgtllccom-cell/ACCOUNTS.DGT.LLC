@@ -23,6 +23,7 @@ import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import type { CardTotals, StockJournalRow, StockJournalSummary } from "@/lib/services/stock-journal-service";
 import { stockJournalCountryQuantities } from "@/lib/stock-journal/country-quantities";
 import type { DestinationType, StockStage, StockStatus } from "@/lib/stock-journal/model";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 export type StockTab = "all" | "booking" | "confirmed_booking" | "transit" | "receiving" | "ready" | "available" | "sold";
 export type DashboardStageProp = StockTab;
@@ -1528,26 +1529,9 @@ export function JournalBookingStockDashboard({
               <span className="text-[12px] font-bold text-slate-700 dark:text-slate-200">
                 {s.t("from_date", "From Date")}
               </span>
-              <input
-                type="date"
-                value={f.dateFrom}
-                onChange={(e) => setF({ ...f, dateFrom: e.target.value })}
-                className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-[13px] dark:border-slate-600 dark:bg-slate-900"
-              />
+              <ErpDateRangeField from={f.dateFrom} to={f.dateTo} onChange={(from, to) => { setF({ ...f, dateFrom: from, dateTo: to }); }} />
             </label>
 
-            {/* Date To */}
-            <label className="space-y-1">
-              <span className="text-[12px] font-bold text-slate-700 dark:text-slate-200">
-                {s.t("to_date", "To Date")}
-              </span>
-              <input
-                type="date"
-                value={f.dateTo}
-                onChange={(e) => setF({ ...f, dateTo: e.target.value })}
-                className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-[13px] dark:border-slate-600 dark:bg-slate-900"
-              />
-            </label>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-700">

@@ -5,6 +5,7 @@ import { apiGet } from "@/lib/api/client";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { MobileCashShell } from "./mobile-cash-shell";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 type Line = { payment_entry_type?: string; description?: string; debit?: number | string; credit?: number | string; currency?: string; ledgers?: { name?: string } | null };
 type Entry = { id: string; entry_date?: string; voucher_no?: string; journal_no?: string; narration?: string; status?: string; roznamcha_lines?: Line[] };
@@ -41,16 +42,10 @@ export function MobileCashbookView({
   return (
     <MobileCashShell title={title} langProp={langProp} showBack>
       <div className="flex items-center gap-2">
-        <label className="flex-1 text-xs font-bold text-slate-500">
+        <div className="flex-1 text-xs font-bold text-slate-500">
           {s.t("date", "Date")}
-          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-800 dark:bg-slate-900" />
-        </label>
-        <label className="flex-1 text-xs font-bold text-slate-500">
-          &nbsp;
-          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-800 dark:bg-slate-900" />
-        </label>
+          <div className="mt-1"><ErpDateRangeField from={from} to={to} max={today} size="md" onChange={(f, t) => { setFrom(f); setTo(t); }} /></div>
+        </div>
       </div>
 
       <span className="mt-3 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-800 whitespace-nowrap">

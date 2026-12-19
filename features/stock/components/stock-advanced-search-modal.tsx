@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Calendar, ChevronDown, Lock, RotateCcw, Search, X } from "lucide-react";
+import { ChevronDown, Lock, RotateCcw, Search, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { PsFilterOptionSet } from "@/lib/services/ps-stock-journal-service";
 import type { PsAdvancedFilters, PsStockStatusFilter } from "@/lib/stock/ps-journal-model";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 interface SearchableOption {
   value: string;
@@ -515,36 +516,11 @@ export function StockAdvancedSearchModal({
             {/* 12. Date From */}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                {s.t("f_date_from", "Date From")}
+                {s.t("f_date_from", "Date From")} → {s.t("f_date_to", "Date To")}
               </label>
-              <div className="relative">
-                <Calendar className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
-                <input
-                  type="date"
-                  data-testid="adv-date-from"
-                  value={draft.dateFrom ?? ""}
-                  onChange={(e) => setDraft((d) => ({ ...d, dateFrom: e.target.value }))}
-                  className="h-9 w-full rounded-lg border border-slate-300 bg-white pe-3 ps-8 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </div>
+        <ErpDateRangeField from={draft.dateFrom ?? ""} to={draft.dateTo ?? ""} onChange={(from, to) => { setDraft((d) => ({ ...d, dateFrom: from, dateTo: to })); }} />
             </div>
 
-            {/* 13. Date To */}
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                {s.t("f_date_to", "Date To")}
-              </label>
-              <div className="relative">
-                <Calendar className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
-                <input
-                  type="date"
-                  data-testid="adv-date-to"
-                  value={draft.dateTo ?? ""}
-                  onChange={(e) => setDraft((d) => ({ ...d, dateTo: e.target.value }))}
-                  className="h-9 w-full rounded-lg border border-slate-300 bg-white pe-3 ps-8 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">

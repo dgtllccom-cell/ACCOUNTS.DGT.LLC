@@ -14,6 +14,7 @@ import { CONSIGNMENT_STATUSES } from "@/lib/consignment/types";
 import { MasterCombo } from "@/components/ui/master-combo";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 const CCY = ["USD", "AED", "PKR", "AFN", "EUR", "GBP", "INR", "CNY", "SAR", "IRR"];
 
@@ -340,10 +341,7 @@ function CreateConsignmentModal({
             <input type="date" value={form.consignmentDate} onChange={(e) => set("consignmentDate", e.target.value)} className="modal-input" />
           </Field>
           <Field label={t(lang, "cns.loading_from", "Loading Date From")}>
-            <input type="date" value={form.loadingFromDate} onChange={(e) => set("loadingFromDate", e.target.value)} className="modal-input" />
-          </Field>
-          <Field label={t(lang, "cns.loading_to", "Loading Date To")}>
-            <input type="date" value={form.loadingToDate} onChange={(e) => set("loadingToDate", e.target.value)} className="modal-input" />
+            <ErpDateRangeField from={form.loadingFromDate} to={form.loadingToDate} onChange={(from, to) => { set("loadingFromDate", from); set("loadingToDate", to); }} />
           </Field>
           <Field label={t(lang, "cns.reference_value", "Reference Value")}>
             <input type="number" value={form.referenceValue} onChange={(e) => set("referenceValue", e.target.value)} className="modal-input" />

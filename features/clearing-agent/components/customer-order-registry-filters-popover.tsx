@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { Filter, X, RotateCcw, Check } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 export interface CustomerOrderFilterValues {
   status: string;
@@ -166,30 +167,12 @@ export function CustomerOrderRegistryFiltersPopover({
           </select>
         </div>
 
-        {/* From Date */}
-        <div>
+        {/* From → To */}
+        <div className="col-span-full">
           <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">
-            {tt("from_date", "From Date")}
+            {tt("from_date", "From Date")} → {tt("to_date", "To Date")}
           </label>
-          <input
-            type="date"
-            value={values.fromDate || ""}
-            onChange={(e) => onChange({ ...values, fromDate: e.target.value })}
-            className={selectClass}
-          />
-        </div>
-
-        {/* To Date */}
-        <div>
-          <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">
-            {tt("to_date", "To Date")}
-          </label>
-          <input
-            type="date"
-            value={values.toDate || ""}
-            onChange={(e) => onChange({ ...values, toDate: e.target.value })}
-            className={selectClass}
-          />
+          <ErpDateRangeField from={values.fromDate} to={values.toDate} onChange={(fromDate, toDate) => onChange({ ...values, fromDate, toDate })} />
         </div>
       </div>
 
