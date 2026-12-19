@@ -106,7 +106,7 @@ export function LaneExpenseBillsPanel({
   async function openForm() {
     if (!kind) return;
     if ((data?.linkedBills ?? []).some((b) => b.kind === kind) && !window.confirm(s.tGlobal("ebl.kind_again", "This bill type is already added. Add another one?"))) return;
-    if (isAgent && (!countryId || !mainId || !userId)) { setErr(T("exb_pick_agent", "Choose the agent's country, branch and user first.")); return; }
+    if (isAgent && (!countryId || !mainId || !cityId || !userId)) { setErr(T("exb_pick_agent", "Choose the agent's country, branch and user first.")); return; }
     setBusy(true); setErr(null); setJustSaved(false);
     try {
       // idempotent on the server: the same Bill Expenses register row every time for this load
@@ -143,11 +143,11 @@ export function LaneExpenseBillsPanel({
         </span>
       </div>
 
-      {bills.map((b) => (
+      {bills.map((b, i) => (
         <div key={b.id} className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-2 dark:border-emerald-900 dark:bg-slate-900" data-testid="lane-expense-bill-row">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"><Check className="h-3.5 w-3.5" aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-bold">{kindLabel(b.kind || "other")}</div>
+            <div className="text-[12px] font-bold"><span className="me-1 rounded bg-violet-600 px-1.5 py-px text-[10px] font-extrabold text-white" dir="ltr">TX-{i + 1}</span>{kindLabel(b.kind || "other")}</div>
             <div className="truncate text-[11px] text-slate-600 dark:text-slate-400" dir="ltr">{b.currency} {Number(b.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
           <span className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400" dir="ltr">{b.serialNo}</span>
@@ -181,7 +181,7 @@ export function LaneExpenseBillsPanel({
             </select>
           </div>
           <div>
-            <label htmlFor="exb-city" className="mb-1 block text-[11px] font-bold">{T("city_branch", "City branch")}</label>
+            <label htmlFor="exb-city" className="mb-1 block text-[11px] font-bold">{T("city_branch", "City branch")} *</label>
             <select id="exb-city" value={cityId} onChange={(e) => setCityId(e.target.value)} className={inputCls} disabled={!mainId}>
               <option value="">—</option>
               {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -208,7 +208,7 @@ export function LaneExpenseBillsPanel({
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-[13px] font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
           data-testid="lane-expense-open-form">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
-          {T("exb_open_form", "Complete & Save this bill")}
+          {T("exb_open_form", "Complete & Save this bill")} <span dir="ltr">→ TX-{bills.length + 1}</span>
         </button>
       )}
       {justSaved && !kind && (
@@ -222,7 +222,10 @@ export function LaneExpenseBillsPanel({
             initialReferenceNo={formKind === "clearing_agent" ? agentRef : ""}
             linkedBill={{
               billExpenseId: be.id, billNo: be.billNo ?? "", kind: formKind, sourceModule: be.sourceModule,
-              countryId: be.countryId ?? null, countryBranchId: be.countryBranchId ?? null, cityBranchId: be.cityBranchId ?? null,
+              // Clearing Agent: the bill stands in the agent's branch Expenses; every other type in the load's own branch.
+              ...(formKind === "clearing_agent" && cityId
+                ? { countryId, countryBranchId: mainId || null, cityBranchId: cityId }
+                : { countryId: be.countryId ?? null, countryBranchId: be.countryBranchId ?? null, cityBranchId: be.cityBranchId ?? null }),
               debitLedgerId: data.debitAccount.ledgerId, debitLedgerName: data.debitAccount.name,
               debitLedgerCode: data.debitAccount.code ?? null, debitLedgerCurrency: data.debitAccount.currency ?? null,
               editBill: null,

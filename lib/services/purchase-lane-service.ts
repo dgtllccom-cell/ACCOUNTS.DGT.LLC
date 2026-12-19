@@ -577,6 +577,27 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
         r.pay_paid = Math.round(Math.min(p.paid, p.total) * 100) / 100; r.pay_outstanding = transferOutstanding(p.total, p.paid);
       }
     }
+    // Expense bills saved on each load's Bill Expenses row (owner 19-Dec-2026: each one is a TX in the journal).
+    // Read-only; the amount is shown only to a reader of the bill's money. A database without the link column shows none.
+    const beIds = [...new Set(rows.map((r: Record<string, any>) => r.expense_bill_id).filter((v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v as string)))];
+    const billsByBe = new Map<string, Record<string, any>[]>();
+    if (beIds.length) {
+      try {
+        const bills = await sql`
+          select b.id, b.bill_expense_id, b.serial_no, b.expense_kind, b.bill_date, b.created_at, b.base_currency, b.transferred_to_roznamcha,
+                 coalesce((select sum(bl.grand_amount) from public.expenses_bill_lines bl where bl.bill_id = b.id), 0) as total
+          from public.expenses_bills b
+          where b.bill_expense_id = any(${beIds}::uuid[]) and b.deleted_at is null
+          order by b.created_at asc, b.id asc`;
+        for (const b of bills) billsByBe.set(String(b.bill_expense_id), [...(billsByBe.get(String(b.bill_expense_id)) ?? []), b]);
+      } catch { /* expenses_bills.bill_expense_id arrives with migration 20261272 */ }
+    }
+    for (const r of rows as Record<string, any>[]) {
+      r.expense_bills = (billsByBe.get(String(r.expense_bill_id ?? "")) ?? []).map((b) => ({
+        id: b.id, serialNo: b.serial_no, kind: b.expense_kind, billDate: b.bill_date, createdAt: b.created_at, posted: !!b.transferred_to_roznamcha,
+        ...(r.payment_details_visible ? { total: Math.round(Number(b.total || 0) * 100) / 100, currency: b.base_currency } : {}),
+      }));
+    }
     const summary: Record<string, number> = {};
     for (const s of LANE_STATUSES) summary[s] = 0;
     for (const r of rows) summary[r.lane_status] = (summary[r.lane_status] ?? 0) + 1;

@@ -55,7 +55,10 @@ import { translateMasterRecord } from "@/lib/services/translation-trigger-servic
 import { NextRequest } from "next/server";
 
 /** Serial prefix of each linked expense bill type — every type numbers its own bills. */
-const LINKED_KIND_SERIAL_PREFIX: Record<string, string> = { clearing_agent: "AGT", truck: "TRK", customs: "CUS", shipping_line: "SHL", other: "OTH" };
+const LINKED_KIND_SERIAL_PREFIX: Record<string, string> = {
+  clearing_agent: "AGT", truck: "TRK", customs: "CUS", shipping_line: "SHL", other: "OTH",
+  port_terminal: "PRT", warehouse_storage: "WHS", loading_labour: "LBR", border_transit: "BRD", insurance: "INS", inspection: "INP", commission: "COM",
+};
 
 const close = (submitted: number, calculated: number) => Math.abs(submitted - calculated) <= 0.011 + Math.abs(calculated) * 0.0001;
 
