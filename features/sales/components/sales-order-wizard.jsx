@@ -1,6 +1,7 @@
 "use client";
 import { pickSalesReports } from "@/lib/sales/booking-reports";
 import { canEditTransferredPurchaseBooking } from "@/lib/services/purchase-booking-transfer-routing";
+import { PostedEditHistory } from "@/features/shared/components/posted-edit-history";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
@@ -3516,6 +3517,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   />
                 );
               })()}
+              {isTransferred && canEditPostedBill && savedOrderId && <PostedEditHistory lang={lang} kind="sales" orderId={savedOrderId} />}
             </div>
           ) : activeTab === "reports_tab" ? (
             <div className="w-full mt-4 space-y-4 animate-in fade-in duration-200">
