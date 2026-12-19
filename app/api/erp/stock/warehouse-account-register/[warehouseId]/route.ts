@@ -11,6 +11,7 @@ import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware
 import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource, warehouseRegisterRecordScope } from "@/lib/stock/warehouse-register-scope";
 import { describeWarehouseReceiptMovements } from "@/lib/stock/warehouse-account-receipt-ledger";
 import { computeWarehouseSummaryBundle } from "@/lib/services/warehouse-charges-server";
+import { listPendingInboundForWarehouse } from "@/lib/services/warehouse-inbound-server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -356,6 +357,17 @@ export async function GET(
         fallbackCurrency: warehouse.currency || "AED",
       }).catch(() => null) : null;
 
+      const pendingInbound = await listPendingInboundForWarehouse(sql, warehouseId);
+      const totalCharges = chargeBundle?.summary
+        ? Number(chargeBundle.summary.months.reduce((sum, m) => sum + Number(m.totalAmount || 0), 0).toFixed(2))
+        : null;
+      const totalPaid = chargeBundle?.summary
+        ? Number(chargeBundle.summary.months.reduce((sum, m) => sum + Number(m.paidAmount || 0), 0).toFixed(2))
+        : null;
+      const remainingPayment = chargeBundle?.summary
+        ? Number(chargeBundle.summary.allMonthsTotalDue.toFixed(2))
+        : null;
+
       return {
         warehouse: { ...warehouse, capacity: chargeBundle?.rates?.capacity ?? null },
         activeLots,
@@ -366,6 +378,15 @@ export async function GET(
         balanceSummary,
         movements: datedMovements,
         laneLoads,
+        pendingInbound,
+        financialSummary: chargeBundle?.summary
+          ? {
+              currency: chargeBundle.summary.currency || warehouse.currency || "AED",
+              totalCharges,
+              totalPaid,
+              remainingPayment,
+            }
+          : null,
         total: countRow?.total ?? 0,
         chargesSummary: chargeBundle?.summary ?? null,
         traceability: receiptProjection.traceability,
@@ -397,6 +418,9 @@ export async function GET(
         lastMovement: data.stockSummary?.last_movement ?? null,
       },
       chargesSummary: data.chargesSummary,
+      financialSummary: data.financialSummary,
+      pendingInbound: data.pendingInbound,
+      canConfirmReceipt: session.isSuperAdmin || hasRolePermission(session, "warehouses", "update"),
       traceability: data.traceability,
       stockDates: data.stockDates,
       movements: data.movements,
