@@ -4629,7 +4629,7 @@ export function CashEntryForm({
                           inputMode="tel"
                           value={typeDetails.mobileNumber || ""}
                           onChange={(e) => setTypeDetails((p) => ({ ...p, mobileNumber: e.target.value }))}
-                          placeholder="50 123 4567"
+                          placeholder={selectedCountry?.iso2 === "PK" ? "300 1234567" : "50 123 4567"}
                           className="w-full bg-transparent px-2 font-mono text-[11px] font-semibold text-slate-800 outline-none dark:text-slate-100"
                         />
                       </div>

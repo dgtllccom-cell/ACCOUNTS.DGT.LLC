@@ -270,6 +270,27 @@ const nextConfig: NextConfig = {
         destination: "/dashboard/ledger/detailed",
         permanent: false,
       },
+      // 404 fix list (19 Dec 2026): routes referenced in code/permission map that had no page.
+      { source: "/dashboard/activity-logs", destination: "/dashboard/audit-monitoring", permanent: false },
+      { source: "/dashboard/admin", destination: "/dashboard/super-admin", permanent: false },
+      { source: "/dashboard/ai-entry", destination: "/dashboard/ai-entry/messages", permanent: false },
+      { source: "/dashboard/audit", destination: "/dashboard/audit-monitoring", permanent: false },
+      { source: "/dashboard/bl-entry", destination: "/dashboard/shipping-line/bl-entry", permanent: false },
+      { source: "/dashboard/branch", destination: "/dashboard/city", permanent: false },
+      { source: "/dashboard/clearing", destination: "/dashboard/clearing-agent", permanent: false },
+      { source: "/dashboard/communication", destination: "/dashboard/communication-center", permanent: false },
+      { source: "/dashboard/customs-clearance", destination: "/dashboard/clearing-agent/clearing-workspace", permanent: false },
+      { source: "/dashboard/expenses", destination: "/dashboard/expenses/purchase", permanent: false },
+      { source: "/dashboard/general-office", destination: "/dashboard/general-office/employees", permanent: false },
+      { source: "/dashboard/manifest", destination: "/dashboard/logistics", permanent: false },
+      { source: "/dashboard/messages", destination: "/dashboard/messages/email", permanent: false },
+      { source: "/dashboard/new-entry/users", destination: "/dashboard/new-entry/users/all", permanent: false },
+      { source: "/dashboard/permissions", destination: "/dashboard/permissions/control-center", permanent: false },
+      { source: "/dashboard/roznamcha/reports", destination: "/dashboard/roznamcha/reports/all", permanent: false },
+      { source: "/dashboard/shipping-clearing", destination: "/dashboard/logistics", permanent: false },
+      { source: "/dashboard/shipping", destination: "/dashboard/logistics", permanent: false },
+      { source: "/dashboard/purchase/confirm-purchase", destination: "/dashboard/purchase/purchase-confirm", permanent: false },
+      { source: "/dashboard/tax", destination: "/dashboard/settings/tax", permanent: false },
       // /public-mail/* was an earlier, disconnected public-webmail build (no
       // password field on registration, backed by erp_public_mail_users, which
       // has 0 rows — no real accounts to migrate). The live, working

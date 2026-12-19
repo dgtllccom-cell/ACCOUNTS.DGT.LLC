@@ -6,6 +6,9 @@ import { TransferPaymentBoard } from "@/components/transfer-board/transfer-payme
 import { BoardSwitchLink } from "@/components/transfer-board/board-switch-link";
 import { SalesOrderManagementDashboard } from "@/features/sales/components/sales-order-management-dashboard";
 
+
+export const metadata = { title: "Sales — Sales Order" };
+
 export default async function SalesOrdersConsolePage({ searchParams }: { searchParams: Promise<{ transfer?: string; source?: string; templates?: string; view?: string }> }) {
   const [{ transfer, source, templates, view }, lang] = await Promise.all([searchParams, getRequestLanguage()]);
   const localTransfer = transfer === "1" && source === "local";

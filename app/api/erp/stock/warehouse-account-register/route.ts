@@ -8,6 +8,7 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { warehouseLotEndpointScope, warehouseLotMetrics } from "@/lib/stock/warehouse-register-lots";
 import { computeWarehouseSummaryBundle } from "@/lib/services/warehouse-charges-server";
+import { countPendingInboundByWarehouse } from "@/lib/services/warehouse-inbound-server";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource, warehouseRegisterRecordScope } from "@/lib/stock/warehouse-register-scope";
 
@@ -137,6 +138,11 @@ export async function GET(request: NextRequest) {
         ORDER BY c.name NULLS LAST, w.warehouse_name, w.id
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`;
 
+      const pendingCounts = await countPendingInboundByWarehouse(
+        sql,
+        rows.map((r: any) => String(r.warehouse_id)),
+      );
+
       const enrichedRows = await Promise.all(rows.map(async (r) => {
         const units = Array.isArray(r.lot_totals_by_unit) ? r.lot_totals_by_unit : [];
         const single = units.length === 1 && units[0].unit ? units[0] : null;
@@ -146,6 +152,13 @@ export async function GET(request: NextRequest) {
               dateFrom: q.dateFrom, dateTo: q.dateTo, fallbackCurrency: r.currency,
             }).catch(() => null)
           : null;
+        const totalChargesAllMonths = bundle
+          ? Number(bundle.summary.months.reduce((sum, m) => sum + Number(m.totalAmount || 0), 0).toFixed(2))
+          : null;
+        const totalPaidAllMonths = bundle
+          ? Number(bundle.summary.months.reduce((sum, m) => sum + Number(m.paidAmount || 0), 0).toFixed(2))
+          : null;
+        const remainingPayment = bundle ? Number(bundle.summary.allMonthsTotalDue.toFixed(2)) : null;
         const { inventory_remaining_stock, inventory_reserved_stock, inventory_available_stock, ...row } = r;
         return {
           ...row,
@@ -156,7 +169,11 @@ export async function GET(request: NextRequest) {
           available_stock: units.length ? single?.available ?? null : inventoryKnown ? inventory_available_stock : null,
           currency: bundle?.summary.currency ?? r.currency,
           charges_this_month: bundle?.summary.thisMonth.totalAmount ?? null,
-          due_all_months: bundle?.summary.allMonthsTotalDue ?? null,
+          due_all_months: remainingPayment,
+          total_charges_all_months: totalChargesAllMonths,
+          total_paid_all_months: totalPaidAllMonths,
+          remaining_payment: remainingPayment,
+          pending_inbound_count: pendingCounts.get(String(r.warehouse_id)) ?? 0,
         };
       }));
 
@@ -228,7 +245,17 @@ export async function GET(request: NextRequest) {
         totalChargesDue: hasSingleChargeCurrency
           ? Number(dueRows.reduce((sum, row) => sum + Number(row.due_all_months), 0).toFixed(2))
           : null,
+        totalCharges: hasSingleChargeCurrency
+          ? Number(dueRows.reduce((sum, row) => sum + Number(row.total_charges_all_months ?? 0), 0).toFixed(2))
+          : null,
+        totalPaid: hasSingleChargeCurrency
+          ? Number(dueRows.reduce((sum, row) => sum + Number(row.total_paid_all_months ?? 0), 0).toFixed(2))
+          : null,
+        remainingPayment: hasSingleChargeCurrency
+          ? Number(dueRows.reduce((sum, row) => sum + Number(row.remaining_payment ?? 0), 0).toFixed(2))
+          : null,
         chargesDueCurrency: hasSingleChargeCurrency ? dueRows[0].currency : null,
+        pendingInboundCount: data.rows.reduce((sum, row) => sum + Number(row.pending_inbound_count ?? 0), 0),
       },
       filterOptions: { countries: data.countries },
     });

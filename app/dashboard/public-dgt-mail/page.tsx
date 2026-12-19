@@ -3,7 +3,7 @@ import { getCurrentErpSession } from '@/lib/auth/session';
 import { PublicDgtMailAdminView } from '@/features/public-mail/components/public-dgt-mail-admin-view';
 
 export const metadata = {
-  title: 'PUBLIC DGT MAIL | Damaan Business Group',
+  title: 'PUBLIC DGT MAIL',
   description: 'Create and manage public DGT email accounts'
 };
 

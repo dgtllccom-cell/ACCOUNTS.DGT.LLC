@@ -293,6 +293,18 @@ export default async function BranchShippingLineDashboardPage(props: {
     }
   }
 
+  // Super Admin has no branch of their own: open the first active city branch instead of a
+  // dead-end "Branch Access Required" page (the branch can still be switched with ?branchId=).
+  if (isSuperAdmin && !cityBranchId && !countryBranchId) {
+    try {
+      const admin = createSupabaseAdminClient() as any;
+      const { data: firstCity } = await admin.from("city_branches").select("id").order("name", { ascending: true }).limit(1).maybeSingle();
+      if (firstCity?.id) cityBranchId = firstCity.id;
+    } catch {
+      /* fall through to the access message below */
+    }
+  }
+
   if (!cityBranchId && !countryBranchId) {
     return (
       <div className="p-6">

@@ -4,7 +4,7 @@ import { getCurrentErpSession } from '@/lib/auth/session';
 import { DgtMailManagementView } from '@/features/mail-management/components/dgt-mail-management-view';
 
 export const metadata = {
-  title: 'DGT Mail Management | Damaan Business Group',
+  title: 'DGT Mail Management',
   description: 'Secure mailbox administration and credential management'
 };
 

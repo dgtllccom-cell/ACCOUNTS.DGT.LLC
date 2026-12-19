@@ -414,7 +414,7 @@ export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }
                 {translateHeader(lang, "RECENT ACTIVITIES")}
               </CardTitle>
               <Link
-                href="/dashboard/activity-logs"
+                href="/dashboard/audit-monitoring"
                 className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400"
               >
                 {translateHeader(lang, "VIEW ALL")}

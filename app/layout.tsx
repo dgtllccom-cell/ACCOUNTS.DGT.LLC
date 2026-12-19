@@ -22,8 +22,8 @@ const APPLE_STARTUP_IMAGES = [
 export const metadata: Metadata = {
   applicationName: "Damaan Business Group",
   title: {
-    default: "Damaan Business Group",
-    template: "%s | Damaan Business Group"
+    default: "DGT ERP",
+    template: "%s — DGT ERP"
   },
   description: "Damaan Business Group (DGT.LLC) Multi-country ERP for accounts, ledgers, purchases, sales, roznamcha, stock, and reports.",
   manifest: "/manifest.webmanifest",
