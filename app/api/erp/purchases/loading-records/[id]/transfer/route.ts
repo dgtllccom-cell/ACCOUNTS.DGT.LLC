@@ -6,16 +6,28 @@ import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { derivePurchaseStockLifecycle, normalizePurchaseStockDestination, purchaseStockDestinationLabel } from "@/lib/services/purchase-stock-lifecycle";
+import { createWarehouseInboundTransfer } from "@/lib/services/warehouse-inbound-server";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
 
 const paramsSchema = z.object({
   id: z.string().uuid()
 });
 
+const warehouseTransferSchema = z.object({
+  warehouseId: z.string().uuid(),
+  countryId: z.string().uuid().nullable().optional(),
+  countryBranchId: z.string().uuid().nullable().optional(),
+  cityBranchId: z.string().uuid().nullable().optional(),
+  warehouseAccountNo: z.string().trim().max(120).optional().default(""),
+  dispatchDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  expectedReceivingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
 const bodySchema = z.object({
   action: z.enum(["land", "forward"]),
   destination: z.enum(["warehouse", "in-transit", "export", "re-export", "local-sale"]).optional(),
-  note: z.string().trim().max(500).optional()
+  note: z.string().trim().max(500).optional(),
+  warehouseTransfer: warehouseTransferSchema.optional(),
 });
 
 function money(value: unknown) {
@@ -192,6 +204,50 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
             updated_at = now()
           where id = ${record.purchase_order_id}::uuid;
         `;
+
+        if (body.action === "forward" && nextDestination === "warehouse" && body.warehouseTransfer) {
+          const wt = body.warehouseTransfer;
+          if (wt.expectedReceivingDate < wt.dispatchDate) {
+            throw new Error("Expected receiving date cannot be before dispatch date.");
+          }
+          const blNo = String(
+            record.bl_number ?? record.bl_no ?? payload.blNumber ?? payload.bl_no ?? purchaseForm.blNumber ?? ""
+          ).trim();
+          const containerNo = String(
+            record.container_number ?? record.container_no ?? payload.containerNo ?? payload.vehicleNumber ?? ""
+          ).trim();
+          const goodsName = String(
+            record.goods_name ?? payload.goodsName ?? purchaseForm.goodsName ?? ""
+          ).trim();
+          const qty = Number(record.loaded_quantity ?? record.quantity ?? currentLifecycle.totalLoadedQuantity ?? 0);
+          const unit = String(record.unit ?? payload.unit ?? "UNIT").trim() || "UNIT";
+          const grossKg = record.gross_weight != null ? Number(record.gross_weight) : (payload.grossWeightKg != null ? Number(payload.grossWeightKg) : null);
+          const netKg = record.net_weight != null ? Number(record.net_weight) : (payload.netWeightKg != null ? Number(payload.netWeightKg) : null);
+
+          await createWarehouseInboundTransfer(tx, {
+            sourceType: "purchase_loading",
+            sourceId: String(record.id),
+            purchaseOrderId: record.purchase_order_id ? String(record.purchase_order_id) : null,
+            warehouseId: wt.warehouseId,
+            countryId: wt.countryId ?? (record.country_id ? String(record.country_id) : null),
+            countryBranchId: wt.countryBranchId ?? (record.country_branch_id ? String(record.country_branch_id) : null),
+            cityBranchId: wt.cityBranchId ?? (record.city_branch_id ? String(record.city_branch_id) : null),
+            warehouseAccountNo: wt.warehouseAccountNo || "",
+            dispatchDate: wt.dispatchDate,
+            expectedReceivingDate: wt.expectedReceivingDate,
+            purchaseBillNo: String(record.purchase_order_no ?? purchaseForm.billNo ?? ""),
+            blNo,
+            containerNo,
+            goodsId: record.goods_id ? String(record.goods_id) : null,
+            goodsName,
+            quantity: qty > 0 ? qty : 1,
+            unit,
+            grossWeightKg: Number.isFinite(grossKg as number) ? grossKg : null,
+            netWeightKg: Number.isFinite(netKg as number) ? netKg : null,
+            notes: body.note ?? null,
+            userId: session.userId,
+          });
+        }
 
         return {
           loadingRecordId: record.id,

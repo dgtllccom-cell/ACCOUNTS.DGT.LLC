@@ -271,9 +271,25 @@ export async function computeWarehouseSummaryBundle(
     dateTo: options.dateTo,
   });
 
+  // Keep stored invoice balances live-reconciled with verified Roznamcha ledger payments
+  // without creating duplicate payment or financial postings.
+  const monthByKey = new Map(summary.months.map((m) => [m.month, m]));
+  const reconciledInvoices = invoices.map((inv: any) => {
+    const liveMonth = monthByKey.get(String(inv.billing_month || ""));
+    if (!liveMonth) return inv;
+    const total = Number(inv.total_amount ?? liveMonth.totalAmount ?? 0);
+    const paid = round2(Math.min(total, Number(liveMonth.paidAmount ?? inv.paid_amount ?? 0)));
+    const due = round2(Math.max(0, total - paid));
+    return {
+      ...inv,
+      paid_amount: paid,
+      due_amount: due,
+    };
+  });
+
   const traceability = computeReceiptAllocations(movements);
 
-  return { rates, summary, payments, invoices, movements, traceability };
+  return { rates, summary, payments, invoices: reconciledInvoices, movements, traceability };
 }
 
 export async function createOrReuseMonthlyInvoice(
@@ -374,6 +390,7 @@ export async function createOrReuseMonthlyInvoice(
       ${input.billToAccount || ""}, ${sql.json(lines)}, ${sql.json(movementsList)},
       ${input.userId}::uuid
     )
+    ON CONFLICT (warehouse_id, lot_key, billing_month) DO NOTHING
     RETURNING id::text AS id, invoice_no, warehouse_id::text AS warehouse_id, lot_key, lot_no,
               goods_name, billing_month, currency, storage_box_days, storage_amount,
               goods_in_qty, goods_in_amount, goods_out_qty, goods_out_amount,
@@ -381,5 +398,21 @@ export async function createOrReuseMonthlyInvoice(
               bill_to_name, bill_to_account, lines_json, movements_json, created_at
   `;
 
-  return { created: true, invoice: inserted };
+  if (inserted) {
+    return { created: true, invoice: inserted };
+  }
+
+  const [concurrentExisting] = await sql`
+    SELECT id::text AS id, invoice_no, warehouse_id::text AS warehouse_id, lot_key, lot_no,
+           goods_name, billing_month, currency, storage_box_days, storage_amount,
+           goods_in_qty, goods_in_amount, goods_out_qty, goods_out_amount,
+           total_amount, paid_amount, due_amount, closing_qty, unit,
+           bill_to_name, bill_to_account, lines_json, movements_json, created_at
+    FROM public.warehouse_charge_invoices
+    WHERE warehouse_id = ${input.warehouseId}::uuid
+      AND lot_key = ${normLotKey}
+      AND billing_month = ${input.billingMonth}
+    LIMIT 1
+  `;
+  return { created: false, invoice: concurrentExisting };
 }

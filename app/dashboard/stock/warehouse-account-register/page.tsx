@@ -56,6 +56,10 @@ type WarehouseRow = {
   last_movement_date: string | null;
   charges_this_month?: number | null;
   due_all_months?: number | null;
+  total_charges_all_months?: number | null;
+  total_paid_all_months?: number | null;
+  remaining_payment?: number | null;
+  pending_inbound_count?: number;
   status: string;
 };
 
@@ -65,6 +69,11 @@ type ApiResponse = {
     totalWarehouses: number;
     lotTotalsByUnit: WarehouseLotUnitTotal[];
     totalChargesDue?: number | null;
+    totalCharges?: number | null;
+    totalPaid?: number | null;
+    remainingPayment?: number | null;
+    chargesDueCurrency?: string | null;
+    pendingInboundCount?: number;
   };
   pagination: { page: number; limit: number; totalRecords: number; totalPages: number };
   filterOptions: { countries: { id: string; name: string; flag_emoji: string }[] };
@@ -433,6 +442,42 @@ export default function WarehouseAccountRegisterPage() {
         </section>
       </div>
 
+      {summary && (summary.totalCharges != null || summary.totalPaid != null || summary.remainingPayment != null || (summary.pendingInboundCount ?? 0) > 0) && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="war-financial-strip">
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 dark:border-blue-900/50 dark:bg-blue-950/30">
+            <div className="text-[10.5px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-300">
+              {s.t("fin_total_charges", "Total Warehouse Charges")}
+            </div>
+            <div className="mt-1 font-mono text-lg font-black text-blue-950 dark:text-blue-100" dir="ltr">
+              {summary.totalCharges == null ? "—" : [fmtNum(summary.totalCharges), summary.chargesDueCurrency].filter(Boolean).join(" ")}
+            </div>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+            <div className="text-[10.5px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              {s.t("fin_total_paid", "Total Paid (Verified Ledger)")}
+            </div>
+            <div className="mt-1 font-mono text-lg font-black text-emerald-950 dark:text-emerald-100" dir="ltr">
+              {summary.totalPaid == null ? "—" : [fmtNum(summary.totalPaid), summary.chargesDueCurrency].filter(Boolean).join(" ")}
+            </div>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/30">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                {s.t("fin_remaining_payment", "Remaining Payment")}
+              </span>
+              {(summary.pendingInboundCount ?? 0) > 0 && (
+                <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black text-amber-950 dark:bg-amber-900/70 dark:text-amber-200">
+                  {summary.pendingInboundCount} {s.t("pending_inbound_short", "Pending Inbound")}
+                </span>
+              )}
+            </div>
+            <div className="mt-1 font-mono text-lg font-black text-amber-950 dark:text-amber-100" dir="ltr">
+              {summary.remainingPayment == null ? "—" : [fmtNum(summary.remainingPayment), summary.chargesDueCurrency].filter(Boolean).join(" ")}
+            </div>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
           {error}
@@ -466,21 +511,22 @@ export default function WarehouseAccountRegisterPage() {
                 <th className="px-3 py-2 text-end">{s.t("col_gross_kg", "Gross (Kg)")}</th>
                 <th className="px-3 py-2 text-end">{s.t("col_net_kg", "Net (Kg)")}</th>
                 <th className="px-3 py-2 text-start">{s.t("col_last_movement", "LAST MOVEMENT")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_charges_month", "CHARGES · THIS MONTH")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_due_all", "DUE · ALL MONTHS")}</th>
+                <th className="px-3 py-2 text-end">{s.t("col_total_charges", "TOTAL CHARGES")}</th>
+                <th className="px-3 py-2 text-end">{s.t("col_total_paid", "TOTAL PAID")}</th>
+                <th className="px-3 py-2 text-end">{s.t("col_remaining_payment", "REMAINING PAYMENT")}</th>
                 <th className="w-12 px-2 py-2 text-center"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="p-10 text-center text-slate-400">
+                  <td colSpan={14} className="p-10 text-center text-slate-400">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="p-10 text-center font-medium text-slate-400">
+                  <td colSpan={14} className="p-10 text-center font-medium text-slate-400">
                     {s.t("empty", "No warehouses found.")}
                   </td>
                 </tr>
@@ -493,13 +539,20 @@ export default function WarehouseAccountRegisterPage() {
                       className="divide-x divide-slate-200 hover:bg-emerald-50/30 dark:divide-slate-800 dark:hover:bg-slate-800/40"
                     >
                       <td className="px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => setActiveWarehouseModal({ warehouseId: r.warehouse_id })}
-                          className="cursor-pointer font-black text-blue-700 underline decoration-dotted hover:text-blue-900 dark:text-blue-300"
-                        >
-                          {r.warehouse_name}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setActiveWarehouseModal({ warehouseId: r.warehouse_id })}
+                            className="cursor-pointer font-black text-blue-700 underline decoration-dotted hover:text-blue-900 dark:text-blue-300"
+                          >
+                            {r.warehouse_name}
+                          </button>
+                          {(r.pending_inbound_count ?? 0) > 0 && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                              {r.pending_inbound_count} {s.t("pending_inbound_short", "Pending Inbound")}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-300" dir="ltr">
                         {r.account_no || "—"}
@@ -524,11 +577,14 @@ export default function WarehouseAccountRegisterPage() {
                       <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-slate-500" dir="ltr">
                         {r.last_movement_date ? String(r.last_movement_date).slice(0, 10) : "—"}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono font-bold" dir="ltr">
-                        {r.charges_this_month == null ? "—" : [fmtNum(r.charges_this_month), r.currency].filter(Boolean).join(" ")}
+                      <td className="px-3 py-2 text-end font-mono font-bold text-blue-800 dark:text-blue-300" dir="ltr">
+                        {r.total_charges_all_months == null ? "—" : [fmtNum(r.total_charges_all_months), r.currency].filter(Boolean).join(" ")}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono font-black text-rose-600" dir="ltr">
-                        {r.due_all_months == null ? "—" : [fmtNum(r.due_all_months), r.currency].filter(Boolean).join(" ")}
+                      <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">
+                        {r.total_paid_all_months == null ? "—" : [fmtNum(r.total_paid_all_months), r.currency].filter(Boolean).join(" ")}
+                      </td>
+                      <td className="px-3 py-2 text-end font-mono font-black text-rose-600 dark:text-rose-400" dir="ltr">
+                        {r.remaining_payment == null ? "—" : [fmtNum(r.remaining_payment), r.currency].filter(Boolean).join(" ")}
                       </td>
                       <td className="relative px-2 py-2 text-center">
                         <button

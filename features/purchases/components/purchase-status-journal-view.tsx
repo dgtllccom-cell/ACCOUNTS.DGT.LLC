@@ -16,6 +16,7 @@ import { ChevronDown, ChevronRight, Filter, MoreVertical, RefreshCw, Search, Tru
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet } from "@/lib/api/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TransferToWarehouseModal, type TransferToWarehouseSource } from "@/components/stock/transfer-to-warehouse-modal";
 import { LANE_STATUSES, LANE_STATUS_LABEL, type LaneStatus } from "@/lib/purchases/lane-rules";
 import {
   ALERT_KEYS, actionLinks, changedBillKeys, groupBills, laneStatusOf, scopeBills, summarize, viewBills,
@@ -68,6 +69,7 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
   const [view, setView] = useState<"open" | Category>("open");
   const [alert, setAlert] = useState<AlertKey | "">("");
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [transferTarget, setTransferTarget] = useState<TransferToWarehouseSource | null>(null);
 
   // Scope dropdown (country / main / city from ERP Master Data, search, date range)
   const [scopeOpen, setScopeOpen] = useState(false);
@@ -347,6 +349,26 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
               {shown.map((b) => (
                 <BillRows key={b.key} b={b} expanded={open.has(b.key)} flash={flash.has(b.key)} T={T} stLabel={stLabel}
                   catLabel={catLabel} alertLabel={alertLabel}
+                  onTransferWarehouse={() => {
+                    const firstLoad = b.loads[0] ?? {};
+                    const srcId = String(firstLoad.id || firstLoad.loading_record_id || firstLoad.purchase_order_id || firstLoad.local_purchase_id || "");
+                    if (!srcId) return;
+                    setTransferTarget({
+                      sourceType: "purchase_journal",
+                      sourceId: srcId,
+                      purchaseOrderId: firstLoad.purchase_order_id ? String(firstLoad.purchase_order_id) : null,
+                      localPurchaseId: firstLoad.local_purchase_id ? String(firstLoad.local_purchase_id) : null,
+                      purchaseBillNo: b.billNo || "",
+                      blNo: b.blNumbers.join(", "),
+                      containerNo: String(firstLoad.container_number || firstLoad.truck_number || ""),
+                      goodsId: firstLoad.goods_id ? String(firstLoad.goods_id) : null,
+                      goodsName: b.goods || "",
+                      quantity: b.quantity > 0 ? b.quantity : 1,
+                      unit: b.unit || "UNIT",
+                      grossWeightKg: b.grossWeight || null,
+                      netWeightKg: b.netWeight || null,
+                    });
+                  }}
                   onToggle={() => setOpen((prev) => { const n = new Set(prev); if (n.has(b.key)) n.delete(b.key); else n.add(b.key); return n; })} />
               ))}
             </tbody>
@@ -367,24 +389,33 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
         {loading && rows.length === 0 && <p className="px-3 py-8 text-center text-sm text-slate-500">{T("loading", "Loading…")}</p>}
       </section>
       <p className="text-[11px] text-slate-500 dark:text-slate-400">{T("footnote", "Read-only view of the P/S General Transfer Journal. Every action opens the existing screen that does the work, so no stock, bill or ledger entry is created twice. Refreshes every minute.")}</p>
+      <TransferToWarehouseModal
+        open={Boolean(transferTarget)}
+        source={transferTarget}
+        onClose={() => setTransferTarget(null)}
+        onSubmitted={() => {
+          setTransferTarget(null);
+          void load(true);
+        }}
+      />
     </div>
   );
 }
 
-function BillRows({ b, expanded, flash, T, stLabel, catLabel, alertLabel, onToggle }: {
+function BillRows({ b, expanded, flash, T, stLabel, catLabel, alertLabel, onToggle, onTransferWarehouse }: {
   b: BillGroup; expanded: boolean; flash: boolean; T: (k: string, fb: string) => string; stLabel: (s: LaneStatus) => string;
-  catLabel: Record<"open" | Category, string>; alertLabel: Record<AlertKey, string>; onToggle: () => void;
+  catLabel: Record<"open" | Category, string>; alertLabel: Record<AlertKey, string>; onToggle: () => void; onTransferWarehouse: () => void;
 }) {
   const links = actionLinks(b);
   const done = b.category === "completed";
   const flashCls = flash ? (b.tone === "red" ? "motion-safe:[animation:pstjR_2.6s_ease-out]" : "motion-safe:[animation:pstjG_2.6s_ease-out]") : "";
   const cell = `px-3 py-2.5 align-top ${TONE_ROW[b.tone]} ${flashCls}`;
   const status = b.partial ? T("st_partial", "Partially received") : stLabel(b.status);
-  const items: { label: string; href: string; off?: boolean }[] = [
+  const items: { label: string; href?: string; onClick?: () => void; off?: boolean }[] = [
     { label: T("a_details", "View bill details"), href: links.details },
     { label: T("a_tracking", "Live tracking"), href: links.tracking },
     { label: T("a_agent", "Transfer to clearing agent"), href: links.transfer, off: done },
-    { label: T("a_warehouse", "Transfer to warehouse"), href: links.disposition, off: done },
+    { label: T("a_warehouse", "Transfer to warehouse"), onClick: onTransferWarehouse, off: done },
     { label: T("a_export", "Transfer to export"), href: links.disposition, off: done },
     { label: T("a_local", "Transfer to local market"), href: links.disposition, off: done },
     { label: T("a_branch", "Transfer to another branch"), href: links.transfer, off: done },
@@ -443,7 +474,9 @@ function BillRows({ b, expanded, flash, T, stLabel, catLabel, alertLabel, onTogg
               <div className="px-3 pb-1 pt-2 font-mono text-[11px] font-black">{b.billNo}</div>
               {items.map((it) => it.off
                 ? <span key={it.label} className="block cursor-not-allowed rounded px-3 py-2 text-xs text-slate-400">{it.label}</span>
-                : <Link key={it.label} href={it.href} className="block rounded px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">{it.label}</Link>)}
+                : it.onClick
+                  ? <button key={it.label} type="button" onClick={it.onClick} className="block w-full cursor-pointer rounded px-3 py-2 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">{it.label}</button>
+                  : <Link key={it.label} href={it.href || "#"} className="block rounded px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">{it.label}</Link>)}
             </PopoverContent>
           </Popover>
         </td>
