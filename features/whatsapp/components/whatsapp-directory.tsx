@@ -1,22 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+import { ChevronDown, ChevronUp, Download, Loader2 } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
-import { toCsv, type DirectoryRow } from "@/lib/whatsapp/directory";
+import { toCsv } from "@/lib/whatsapp/directory";
+import { accountRowText, type AccountDirectoryRow } from "@/lib/whatsapp/account-directory";
+
+/** Numbers and e-mails, one per line, always left-to-right so a "+" stays in front in Urdu / Arabic / Persian / Pashto. */
+function Lines({ values }: { values: string[] }) {
+  if (!values.length) return <span className="text-muted-foreground">—</span>;
+  return <div className="space-y-0.5">{values.map((v) => <div key={v} dir="ltr" className="whitespace-nowrap text-start" title={v}>{v}</div>)}</div>;
+}
 
 export function WhatsAppDirectory() {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
-  const [rows, setRows] = useState<DirectoryRow[] | null>(null);
+  const [rows, setRows] = useState<AccountDirectoryRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
     setFailed(false);
-    fetch(`/api/erp/whatsapp/directory?lang=${lang}`)
+    fetch(`/api/erp/whatsapp/directory/accounts?lang=${lang}`)
       .then((r) => r.json())
       .then((res) => {
         if (!current) return;
@@ -30,17 +38,29 @@ export function WhatsAppDirectory() {
   }, [lang]);
 
   const header = [
-    tt("wa.dir_number", "WhatsApp number"),
-    tt("wa.dir_name", "Name"),
+    tt("wa.dir_account", "Account"),
+    tt("wa.dir_account_whatsapp", "Account WhatsApp"),
+    tt("wa.dir_phone", "Phone"),
+    tt("wa.dir_email", "Account email"),
+    tt("wa.dir_owner", "Owner"),
+    tt("wa.dir_owner_whatsapp", "Owner WhatsApp"),
+    tt("wa.dir_owner_email", "Owner email"),
     tt("wa.dir_country", "Country"),
-    tt("wa.dir_branch", "Branch"),
+    tt("wa.dir_main_branch", "Main branch"),
+    tt("wa.dir_city_branch", "City branch"),
+    tt("wa.dir_location", "Location"),
+    tt("wa.dir_category", "Category"),
   ];
   const needle = search.trim().toLowerCase();
-  const shown = (rows ?? []).filter((r) => !needle || [...r.numbers, ...r.names, ...r.countries, ...r.branches].join(" ").toLowerCase().includes(needle));
-  const cells = (r: DirectoryRow) => [r.numbers.join(", "), r.names.join(", "), r.countries.join(", "), r.branches.join(", ")];
+  const shown = (rows ?? []).filter((r) => !needle || accountRowText(r).includes(needle));
+  // One list per column; the detail panel and the Excel file show each value on its own line.
+  const cells = (r: AccountDirectoryRow): string[][] => [
+    [[r.accountNo, r.accountName].filter(Boolean).join(" · ")], r.accountWhatsapp, r.accountPhones, r.accountEmails,
+    [r.ownerName], r.ownerWhatsapp, r.ownerEmails, [r.country], [r.mainBranch], [r.cityBranch], [r.locationFull], [r.category],
+  ].map((values) => values.filter(Boolean));
 
   function download() {
-    const url = URL.createObjectURL(new Blob([toCsv(header, shown.map(cells))], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([toCsv(header, shown.map((r) => cells(r).map((v) => v.join(", "))))], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = "whatsapp-contacts.csv";
@@ -66,27 +86,62 @@ export function WhatsAppDirectory() {
           {tt("wa.dir_download", "Download Excel")}
         </button>
       </div>
+      <p className="text-xs text-muted-foreground">{tt("wa.dir_hint", "Move the mouse over a cell, or click a row, to see everything about it.")}</p>
 
       {failed && <p className="text-sm text-destructive">{tt("wa.dir_failed", "The list could not be loaded.")}</p>}
       {!rows && !failed && <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
 
       {rows && (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm" data-testid="wa-directory-table">
             <thead className="bg-muted/50">
-              <tr>{header.map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-start font-semibold">{h}</th>)}</tr>
+              <tr>
+                <th className="w-6 px-1" />
+                {header.map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-start font-semibold">{h}</th>)}
+              </tr>
             </thead>
             <tbody>
-              {shown.map((r) => (
-                <tr key={r.numbers[0]} className="border-t border-border align-top">
-                  <td className="whitespace-nowrap px-3 py-2 font-medium">
-                    <div>{r.numbers.map((n) => <div key={n} dir="ltr">{n}</div>)}</div>
-                  </td>
-                  <td className="px-3 py-2"><div>{r.names.map((n) => <div key={n}>{n}</div>)}</div></td>
-                  <td className="px-3 py-2">{r.countries.join(", ")}</td>
-                  <td className="px-3 py-2">{r.branches.join(", ")}</td>
-                </tr>
-              ))}
+              {shown.map((r) => {
+                const isOpen = open === r.id;
+                return (
+                  <Fragment key={r.id}>
+                    <tr data-testid="wa-directory-row" onClick={() => setOpen(isOpen ? null : r.id)} className="cursor-pointer border-t border-border align-top hover:bg-muted/30">
+                      <td className="px-1 py-2 text-muted-foreground">{isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</td>
+                      <td className="max-w-[220px] px-3 py-2 font-medium" title={cells(r)[0].join("")}>
+                        {r.accountName ? <><div className="truncate">{r.accountName}</div><div className="text-[11px] text-muted-foreground" dir="ltr">{r.accountNo}</div></> : <span className="text-muted-foreground">—</span>}
+                      </td>
+                      <td className="px-3 py-2"><Lines values={r.accountWhatsapp} /></td>
+                      <td className="px-3 py-2"><Lines values={r.accountPhones} /></td>
+                      <td className="max-w-[200px] px-3 py-2"><Lines values={r.accountEmails} /></td>
+                      <td className="max-w-[180px] truncate px-3 py-2" title={r.ownerName}>{r.ownerName || <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-3 py-2"><Lines values={r.ownerWhatsapp} /></td>
+                      <td className="max-w-[200px] px-3 py-2"><Lines values={r.ownerEmails} /></td>
+                      <td className="whitespace-nowrap px-3 py-2">{r.country || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{r.mainBranch || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{r.cityBranch || "—"}</td>
+                      <td className="max-w-[240px] px-3 py-2" title={r.locationFull}>
+                        <div className="truncate">{r.locationShort || "—"}</div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">{r.category || "—"}</td>
+                    </tr>
+                    {isOpen && (
+                      <tr data-testid="wa-directory-detail" className="bg-muted/20">
+                        <td />
+                        <td colSpan={header.length} className="px-3 py-3">
+                          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                            {header.map((h, i) => (
+                              <div key={h}>
+                                <dt className="text-xs font-semibold text-muted-foreground">{h}</dt>
+                                <dd className="break-words" dir="auto">{cells(r)[i].length ? cells(r)[i].map((v) => <div key={v}>{v}</div>) : "—"}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>

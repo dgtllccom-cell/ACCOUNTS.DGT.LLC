@@ -32,6 +32,7 @@ export function changedFields(before: unknown, after: unknown) {
 export function humanizeTableName(tableName: string) {
   const moduleLabels: Record<string, string> = {
     purchase_orders: "Purchase",
+    local_purchases: "Local Purchase",
     sales_orders: "Sales",
     purchase_order_payments: "Purchase Payment",
     sales_order_payments: "Sales Payment",
@@ -69,6 +70,7 @@ export function pickFirstText(source: JsonRecord | null, keys: string[]) {
 export function extractReference(tableName: string, snapshot: JsonRecord | null, recordId: string) {
   const lookupKeys: Record<string, string[]> = {
     purchase_orders: ["purchase_order_no", "purchase_contract_no", "reference_no", "serial_no"],
+    local_purchases: ["journal_serial_no", "manual_bill_no", "contract_no", "reference_no"],
     sales_orders: ["sales_order_no", "sales_contract_no", "reference_no", "serial_no"],
     purchase_order_payments: ["reference_no", "source_reference_no", "purchase_order_no"],
     sales_order_payments: ["manual_reference_number", "customer_number", "reference_no", "sales_order_no"],
@@ -212,7 +214,10 @@ export function buildEditHistoryReport(payload: {
   assignments: Array<{ user_id: string; role: string; country_id?: string | null; country_branch_id?: string | null; city_branch_id?: string | null }>;
   rows: Array<any>;
 }) {
-  const { session, scopeLevel, scopeLabel, countryName, mainBranches, cityBranches, profiles, assignments, rows } = payload;
+  const { session, scopeLevel, scopeLabel, countryName, mainBranches, cityBranches, profiles, assignments } = payload;
+  // The database hands dates back as Date objects; sorting them as text ("Thu Dec 19 …") puts the days of the week in
+  // alphabetical order, so the newest edit was not on top. Compare real ISO timestamps instead.
+  const rows = payload.rows.map((row) => (row?.created_at instanceof Date ? { ...row, created_at: row.created_at.toISOString() } : row));
   const profileMap = new Map(profiles.map((row) => [row.id, row]));
   const mainBranchMap = new Map(mainBranches.map((row) => [row.id, row]));
   const cityBranchMap = new Map(cityBranches.map((row) => [row.id, row]));
