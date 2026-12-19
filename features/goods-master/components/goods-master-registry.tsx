@@ -322,6 +322,20 @@ export function GoodsMasterRegistry() {
     loadMasterParameters();
   }, [statusFilter, lang]);
 
+  // Side-menu link "Almond Kernel Parameters" opens this screen with ?tab=parameters:
+  // open the master parameters panel instead of the plain list.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("tab") === "parameters") setIsParamModalOpen(true);
+  }, []);
+
+  // Side-menu link "Almond Kernel Parameters" opens this screen with ?tab=parameters:
+  // open the master parameters panel instead of the plain list.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("tab") === "parameters") setIsParamModalOpen(true);
+  }, []);
+
   useEffect(() => {
     if (!openActionMenuId) return;
     function handleClickOutside() {

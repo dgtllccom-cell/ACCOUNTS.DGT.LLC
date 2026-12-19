@@ -187,6 +187,34 @@ async function resolveEffectiveScope(input: {
   };
 }
 
+
+/**
+ * List rows only carry country_id / city_branch_id; the payment-entry window reads
+ * countryName / branchName from the row, so it showed "Unknown Country" and "—"
+ * (and fell back to the wrong currency). Fill them from the master tables.
+ */
+async function attachCountryBranchNames<T extends Record<string, any>>(rows: T[]): Promise<T[]> {
+  try {
+    const countryIds = [...new Set(rows.map((r) => r.country_id).filter(Boolean))] as string[];
+    const cityIds = [...new Set(rows.map((r) => r.city_branch_id).filter(Boolean))] as string[];
+    if (!countryIds.length && !cityIds.length) return rows;
+    const admin = createSupabaseAdminClient();
+    const [countries, cities] = await Promise.all([
+      countryIds.length ? admin.from("countries").select("id, name").in("id", countryIds) : Promise.resolve({ data: [] as any[] }),
+      cityIds.length ? admin.from("city_branches").select("id, name").in("id", cityIds) : Promise.resolve({ data: [] as any[] }),
+    ]);
+    const countryName = new Map<string, string>((countries.data ?? []).map((c: any) => [c.id, c.name]));
+    const branchName = new Map<string, string>((cities.data ?? []).map((c: any) => [c.id, c.name]));
+    return rows.map((r) => ({
+      ...r,
+      countryName: r.countryName ?? countryName.get(r.country_id) ?? null,
+      branchName: r.branchName ?? branchName.get(r.city_branch_id) ?? null,
+    }));
+  } catch {
+    return rows;
+  }
+}
+
 export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("transferred") === "1") return listTransferredSalesOrders(request);
   try {
@@ -251,7 +279,7 @@ export async function GET(request: NextRequest) {
 
     if (viaPg) {
       const register = splitRegisterPage(viaPg as any[], limit, page.enabled);
-      const resolved = await localizeRecordNames(register.rows, "sales_orders", "customer_name", lang);
+      const resolved = await attachCountryBranchNames(await localizeRecordNames(register.rows, "sales_orders", "customer_name", lang));
       return apiOk({ salesOrders: redactSalesFxRows(resolved as any[], canViewSalesFx(session)), ...(page.enabled ? { nextCursor: register.nextCursor } : {}) });
     }
 
@@ -281,7 +309,7 @@ export async function GET(request: NextRequest) {
 
     const fallbackRows = await requireSupabaseData(query);
     const register = splitRegisterPage((fallbackRows ?? []) as any[], limit, page.enabled);
-    const resolvedFallback = await localizeRecordNames(register.rows, "sales_orders", "customer_name", lang);
+    const resolvedFallback = await attachCountryBranchNames(await localizeRecordNames(register.rows, "sales_orders", "customer_name", lang));
     return apiOk({ salesOrders: redactSalesFxRows(resolvedFallback as any[], canViewSalesFx(session)), ...(page.enabled ? { nextCursor: register.nextCursor } : {}) });
   } catch (error) {
     return handleApiError(error);

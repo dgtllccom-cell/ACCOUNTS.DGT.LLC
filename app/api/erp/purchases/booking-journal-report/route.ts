@@ -213,6 +213,7 @@ function normalizeOrder(row: any) {
         cityBranchId: row.city_branch_id ?? null,
         countryBranchId: row.country_branch_id ?? null,
         countryId: row.country_id ?? null,
+        createdById: row.created_by ?? null,
         createdByName: form.userName ?? "-",
         createdAt: row.created_at,
         ledger_posting_status: row.ledger_posting_status,
@@ -273,7 +274,7 @@ function normalizeOrder(row: any) {
       if (process.env.DATABASE_URL) {
         viaPgData = await withLocalPg(async (sql) => {
           const rows = await sql`
-            SELECT po.id, po.purchase_order_no, po.purchase_contract_no, po.country_id, po.country_branch_id,
+            SELECT po.id, po.created_by, po.purchase_order_no, po.purchase_contract_no, po.country_id, po.country_branch_id,
               po.city_branch_id, po.supplier_company_id, po.purchase_currency, po.payment_currency, po.currency_code,
               po.exchange_rate, po.order_total, po.payment_status, po.ledger_posting_status, po.is_edited_since_transfer,
               po.form_data, po.created_at, po.advance_paid, po.remaining_paid, po.credit_amount, po.remaining_due,
@@ -310,7 +311,7 @@ function normalizeOrder(row: any) {
         ? supabase
             .from("purchase_orders")
             .select(
-              "id, purchase_order_no, purchase_contract_no, country_id, country_branch_id, city_branch_id, supplier_company_id, companies(name), purchase_currency, payment_currency, currency_code, exchange_rate, order_total, payment_status, ledger_posting_status, is_edited_since_transfer, form_data, created_at, countries(name, iso2), country_branches(name, code), city_branches(name, code, city_name), advance_paid, remaining_paid, credit_amount, remaining_due, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number"
+              "id, created_by, purchase_order_no, purchase_contract_no, country_id, country_branch_id, city_branch_id, supplier_company_id, companies(name), purchase_currency, payment_currency, currency_code, exchange_rate, order_total, payment_status, ledger_posting_status, is_edited_since_transfer, form_data, created_at, countries(name, iso2), country_branches(name, code), city_branches(name, code, city_name), advance_paid, remaining_paid, credit_amount, remaining_due, super_admin_serial_number, country_transaction_serial_number, branch_transaction_serial_number"
             )
             .is("deleted_at", null)
             .order("created_at", { ascending: false })
@@ -642,6 +643,23 @@ function normalizeOrder(row: any) {
         } catch (dbTransErr) {
           console.warn("Non-fatal: Error querying record_translations:", dbTransErr);
         }
+      }
+
+      // The bill only stores the creator's id (form.userName is empty on most bills), so the
+      // print / bill card showed "—". Resolve the display name from the creator's profile.
+      try {
+        const missing = reports.filter((r: any) => (!r.audit?.userName || r.audit.userName === "-") && r.createdById);
+        const ids = [...new Set(missing.map((r: any) => r.createdById))] as string[];
+        if (ids.length && supabase) {
+          const { data: people } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+          const names = new Map<string, string>((people ?? []).map((p: any) => [p.id, p.full_name]));
+          for (const r of missing) {
+            const name = names.get(r.createdById);
+            if (name) { r.createdByName = name; r.audit = { ...(r.audit ?? {}), userName: name, userId: r.createdById }; }
+          }
+        }
+      } catch (nameErr) {
+        console.warn("Non-fatal: creator name lookup failed:", nameErr);
       }
 
       return apiOk({

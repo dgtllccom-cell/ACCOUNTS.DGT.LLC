@@ -398,7 +398,7 @@ function getCurrencySymbol(c: string) {
   if (!c) return "";
   const upper = c.toUpperCase();
   if (upper === "USD") return "$";
-  if (upper === "AED") return "Ã˜Â¯.Ã˜Â¥";
+  if (upper === "AED") return "Ã˜¯.Ã˜¥";
   if (upper === "PKR") return "â�a¨";
   if (upper === "AFN") return "Ã˜-¹";
   if (upper === "INR") return "â�a¹";

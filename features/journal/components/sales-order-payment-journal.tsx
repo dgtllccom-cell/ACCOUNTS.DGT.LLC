@@ -136,7 +136,7 @@ type PurchaseOrderRow = {
   paid_amount?: number | null;
   remaining_amount?: number | null;
   // The four fields below are NOT real sales_orders columns (they only exist on
-  // purchase_orders) â kept here only because older code in this file still reads them via
+  // purchase_orders) — kept here only because older code in this file still reads them via
   // fallback chains; every live call site now reads paid_amount/remaining_amount instead.
   advance_paid: number | null;
   remaining_paid: number | null;
@@ -293,7 +293,7 @@ function rowCountryName(row: PurchaseOrderRow) {
 
 function rowBranchName(row: PurchaseOrderRow) {
   const form = rowForm(row);
-  return String(form.branchName || form.purchaseAccountBranch || form.salesAccountBranch || "—");
+  return String(row.branchName || form.branchName || form.purchaseAccountBranch || form.salesAccountBranch || "—");
 }
 
 function rowCurrency(row: PurchaseOrderRow) {
@@ -495,7 +495,7 @@ function getDashboardSummaryData(rows: PurchaseOrderRow[], session: any, mode: s
     branchName,
     userName: session?.name || session?.username || session?.user?.fullName || "—",
     userId: session?.userId || session?.user?.id || "SA001",
-    role: session?.role || "â",
+    role: session?.role || "—",
     
     totalTransactions: rows.length,
     localCurrency: localCur,
@@ -1506,7 +1506,7 @@ function DashboardSummaryHeaderBody({
     const cur = currency.toUpperCase();
     const base = baseCurrency.toUpperCase();
     if (cur === base || cur === "USD") return 1.0;
-    // Use only the transaction's own frozen exchange rate â never a hard-coded placeholder.
+    // Use only the transaction's own frozen exchange rate — never a hard-coded placeholder.
     const r = Number(rowRate || 0);
     if (r > 1) return 1 / r;
     if (r > 0) return r;
@@ -1566,7 +1566,7 @@ function DashboardSummaryHeaderBody({
       const advancePercent = Number(form.advancePercent || 0);
       const requiredAdvance = finalTotal * advancePercent / 100;
       // sales_orders only has paid_amount/remaining_amount (running totals across every payment
-      // kind combined) â no advance_paid/remaining_due/remaining_paid columns exist on this
+      // kind combined) — no advance_paid/remaining_due/remaining_paid columns exist on this
       // table (those are purchase_orders fields this block was copy-pasted from).
       const totalPaidLocal = Number((row as any).paid_amount || 0) * conversionRate;
       const paidAdvance = Math.min(requiredAdvance, totalPaidLocal);
@@ -2061,9 +2061,9 @@ function DashboardSummaryHeaderBody({
     const map: Record<string, { branchCode: string; countryCode: string; finalCurrency: string; totalEntries: number; finalAmount: number; finalAdvanceAmount: number }> = {};
 
     (rows || []).forEach((r) => {
-      const bName = rowBranchName(r) || "â";
-      const cName = rowCountryName(r) || "â";
-      const bCode = (r.audit?.branchCode || r.form_data?.form?.branchCode || (bName || "â")).toUpperCase();
+      const bName = rowBranchName(r) || "—";
+      const cName = rowCountryName(r) || "—";
+      const bCode = (r.audit?.branchCode || r.form_data?.form?.branchCode || (bName || "—")).toUpperCase();
       const cCode = getCountryCode(cName) || cName.toUpperCase();
       const fCur = rowOfficeCurrency(r) || "AED";
       const calcs = resolvePurchaseCalculations(r);
@@ -2205,10 +2205,10 @@ function DashboardSummaryHeaderBody({
   };
   const th = (label: string) => translateHeader(lang, label);
 
-  const adminCountry = selectedCountryForSummary || summary.country || session?.countryName || "â";
-  const adminBranch = (summary.branchName && summary.branchName !== "All Branches") ? summary.branchName : (session?.branchName || "â");
-  const adminUserName = summary.userName || session?.name || session?.username || "â";
-  const adminRole = session?.role || summary.role || "â";
+  const adminCountry = selectedCountryForSummary || summary.country || session?.countryName || "—";
+  const adminBranch = (summary.branchName && summary.branchName !== "All Branches") ? summary.branchName : (session?.branchName || "—");
+  const adminUserName = summary.userName || session?.name || session?.username || "—";
+  const adminRole = session?.role || summary.role || "—";
 
   // Calculate Date Range from actual rows
   const dates = (rows || [])
@@ -2220,10 +2220,10 @@ function DashboardSummaryHeaderBody({
 
   const minDateStr = dates.length > 0
     ? dates[0].toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-    : "â";
+    : "—";
   const maxDateStr = dates.length > 0
     ? dates[dates.length - 1].toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-    : "â";
+    : "—";
 
   // Currency breakdown for 6 columns in Row 2 Left Panel
   const currencyTotals: Record<string, number> = {
@@ -2253,7 +2253,7 @@ function DashboardSummaryHeaderBody({
 
   return (
     <div className="flex flex-col mb-4 space-y-3">
-      {/* ââ ROW 1: 4 HEADER STATS CARDS ââ */}
+      {/* ── ROW 1: 4 HEADER STATS CARDS ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         
         {/* Card 1: Branch & User Details */}
@@ -2421,7 +2421,7 @@ function DashboardSummaryHeaderBody({
         </div>
       </div>
 
-      {/* ââ ROW 2: 2 WIDE CARDS (50% / 50%) ââ */}
+      {/* ── ROW 2: 2 WIDE CARDS (50% / 50%) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         {/* Left Card: Currency Wise Sales Total (Original Currency) - 6 cols */}
         <div className="lg:col-span-6 flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#0c1427]">
@@ -2734,9 +2734,9 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       purchaseBookingOrderNumber: row.sales_order_no,
       purchaseDate: form.purchaseDate || row.created_at || "",
       bookingDate: form.bookingDate || form.purchaseDate || row.created_at || "",
-      purchaseAccountName: form.purchaseAccountName || "â",
+      purchaseAccountName: form.purchaseAccountName || "—",
       purchaseAccountNumber: form.purchaseAccountNo || "",
-      salesAccountName: form.salesAccountName || "â",
+      salesAccountName: form.salesAccountName || "—",
       salesAccountNumber: form.salesAccountNo || "",
       supplierName: form.salesAccountName || "N/A",
       buyerName: form.purchaseAccountName || "N/A",
@@ -2751,7 +2751,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       currency: row.currency_code || "USD",
       status: row.payment_status || "Pending",
       paymentStatus: row.payment_status || "Pending",
-      branchName: rowBranchName(row) || form.purchaseAccountBranch || "â",
+      branchName: rowBranchName(row) || form.purchaseAccountBranch || "—",
       countryName: rowCountryName(row) || form.loadingCountry || "N/A",
       createdAt: row.created_at || "",
       form_data: row.form_data || {},
@@ -2802,7 +2802,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const [titleSlot, setTitleSlot] = useState<Element | null>(null);
   const [actionsSlot, setActionsSlot] = useState<Element | null>(null);
   // Follows the single, app-wide active language (top toolbar selector) instead of its
-  // own disconnected state â this page previously had its own separate, broken language
+  // own disconnected state — this page previously had its own separate, broken language
   // dropdown (corrupted-encoding option labels) that never reflected the real selection.
   const currentLanguage = useActiveLanguage() as LanguageCode;
   const erpScope = useErpScope();
@@ -3148,7 +3148,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
 
       // Extract form values for clearance calculation.
       // sales_orders has no advance_paid/remaining_due/remaining_paid columns (those are
-      // purchase_orders-only field names â this whole block was copy-pasted from the purchase
+      // purchase_orders-only field names — this whole block was copy-pasted from the purchase
       // journal without adapting to the sales schema, so every eligibility check below always
       // read undefined/0 and treated every order as if nothing had ever been paid). The real,
       // always-populated columns are paid_amount (total across every payment kind) and
@@ -3592,6 +3592,16 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       }
     }
 
+    // The bill's own country decides the payment currency (an AED bill in the UAE must not
+    // fall back to the logged-in user's PKR). Only used once the bill's country is known.
+    if (selected) {
+      const billCountry = rowCountryName(selected);
+      if (billCountry && billCountry !== "Unknown Country") {
+        const billCurrency = rowOfficeCurrency(selected);
+        if (billCurrency) return billCurrency.toUpperCase();
+      }
+    }
+
     // Auto-detect from user name or roles
     const userName = (session?.user?.fullName || "").toUpperCase();
     if (userName.includes("EMIRATES") || userName.includes("DUBAI") || userName.includes("AE")) return "AED";
@@ -3612,7 +3622,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     }
 
     return "PKR";
-  }, [selectedSourceLedger, selectedForm, session]);
+  }, [selectedSourceLedger, selectedForm, selected, session]);
 
   const poCurrency = useMemo(() => {
     const form = selected?.form_data?.form || {};
@@ -3818,29 +3828,26 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     };
     const isBooking = (activeMode as string) === "booking";
 
-    const debitCode = isBooking 
-      ? (selectedForm.purchaseAccountNo || "-") 
-      : (selectedForm.salesAccountNo || "LIABILITY-001");
-      
-    const debitName = isBooking 
-      ? (selectedForm.purchaseAccountName || "Purchase Account") 
-      : (selectedForm.salesAccountName || "Supplier Liability Ledger");
-      
-    const debitBranch = isBooking 
-      ? (selectedForm.purchaseAccountBranch || "-") 
-      : (selectedForm.salesAccountBranch || "-");
+    // Sales receipt (advance / remaining / credit): DR = receiving account (the ledger the user picks),
+    // CR = the customer. Same as the form and as the receipt-queue branch above. Until a receiving
+    // account is chosen the DR side stays empty ("—") instead of showing a made-up cash book.
+    if (!isBooking) {
+      return {
+        debitCode: selectedSourceLedger ? ledgerCode(selectedSourceLedger) : "—",
+        debitName: selectedSourceLedger ? ledgerName(selectedSourceLedger) : "—",
+        debitBranch: selectedSourceLedger?.branchName ?? "—",
+        creditCode: selectedForm.customerAccountNo || selectedForm.salesAccountNo || "—",
+        creditName: selectedForm.customerAccountName || selectedForm.salesAccountName || "—",
+        creditBranch: selectedForm.customerAccountBranch || selectedForm.salesAccountBranch || "—",
+      };
+    }
 
-    const creditCode = isBooking
-      ? (selectedForm.salesAccountNo || "-")
-      : (selectedSourceLedger ? ledgerCode(selectedSourceLedger) : "CASH-001");
-      
-    const creditName = isBooking
-      ? (selectedForm.salesAccountName || "Supplier Liability Ledger")
-      : (selectedSourceLedger ? ledgerName(selectedSourceLedger) : "Cash Book Dubai Branch");
-      
-    const creditBranch = isBooking
-      ? (selectedForm.salesAccountBranch || "-")
-      : (selectedSourceLedger ? (selectedSourceLedger.branchName || "-") : "-");
+    const debitCode = selectedForm.purchaseAccountNo || "-";
+    const debitName = selectedForm.purchaseAccountName || "Purchase Account";
+    const debitBranch = selectedForm.purchaseAccountBranch || "-";
+    const creditCode = selectedForm.salesAccountNo || "-";
+    const creditName = selectedForm.salesAccountName || "Supplier Liability Ledger";
+    const creditBranch = selectedForm.salesAccountBranch || "-";
 
     return { debitCode, debitName, debitBranch, creditCode, creditName, creditBranch };
   }, [selectedSourceLedger, selectedForm, activeMode, receiptQueue]);
@@ -4078,18 +4085,18 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
 
     const billNo = row.sales_order_no ? `S#${row.sales_order_no}` : (form.billNo || form.contractNo || `S#${index + 1}`);
     const type = form.orderType || form.type || "B";
-    const branchName = rowBranchName(row) || "â";
-    const branchCode = (row.audit?.branchCode || form.branchCode || (branchName || "â")).toUpperCase();
-    const countryName = rowCountryName(row) || "â";
+    const branchName = rowBranchName(row) || "—";
+    const branchCode = (row.audit?.branchCode || form.branchCode || (branchName || "—")).toUpperCase();
+    const countryName = rowCountryName(row) || "—";
     const countryCode = (getCountryCode(countryName) || countryName || "").toUpperCase();
 
     const rawDate = form.saleDate || form.purchaseDate || form.bookingDate || row.created_at;
     const dateStr = rawDate
       ? (formatErpDate(String(rawDate).slice(0, 10), currentLanguage) || String(rawDate).slice(0, 10))
-      : "â";
+      : "—";
 
-    const partyName = form.customerName || form.salesAccountName || form.salesCompanyName || form.partyName || "â";
-    const goodsName = goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(", ") || form.goodsName || "â";
+    const partyName = form.customerName || form.salesAccountName || form.salesCompanyName || form.partyName || "—";
+    const goodsName = goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(", ") || form.goodsName || "—";
 
     const totalQty = goods.length > 0
       ? goods.reduce((sum: number, g: any) => sum + Number(g.qtyNo || g.quantity || g.qty || 0), 0)
@@ -4712,7 +4719,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       {/* Existing payment tools for legacy records without reviewed posting data. */}
       {selected && !useReviewedReceiptForm && mayOpenPayment(selected) && (
         <SimpleModal
-          title={receiptQueueLabel ? `${translateHeader(currentLanguage, receiptQueueLabel)} - ${selected.sales_order_no}` : `Payment Entry - PO ${selected.sales_order_no}`}
+          title={receiptQueueLabel ? `${translateHeader(currentLanguage, receiptQueueLabel)} - ${selected.sales_order_no}` : `Payment Entry - SO ${selected.sales_order_no}`}
           onClose={() => setSelectedId("")}
           className="h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-[1760px] rounded-2xl shadow-2xl"
         >
@@ -5504,7 +5511,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                     
                     displayPayments = [advanceSynthetic, ...loadingRemainingPayments];
                   } else {
-                    // Exclude "booking" entries â the initial sales posting, not a payment
+                    // Exclude "booking" entries — the initial sales posting, not a payment
                     // against the balance. Matches the same fix on the purchase-side screen.
                     displayPayments = selectedOrderPayments.filter((p: any) => p.kind !== "booking");
                   }
@@ -6113,7 +6120,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                         <Th className="px-3 py-2.5 text-left">{t("account_label", currentLanguage)}</Th>
                         <Th className="px-3 py-2.5 text-right">{t("amount_label", currentLanguage)} (<CurrencyName code={poCurrency} />)</Th>
                         <Th className="px-3 py-2.5 text-right">{t("amount_label", currentLanguage)} (<CurrencyName code={baseCurrency} />)</Th>
-                        <Th className="px-2 py-2.5 text-center">â</Th>
+                        <Th className="px-2 py-2.5 text-center">✓</Th>
                       </tr>
                     </thead>
                     <tbody>
@@ -6134,10 +6141,10 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                                 </div>
                               </td>
                               <td className="px-3 py-3 text-right font-mono font-bold text-indigo-600 whitespace-nowrap">
-                                {previewUsd > 0 ? money(previewUsd, poCurrency) : "â"}
+                                {previewUsd > 0 ? money(previewUsd, poCurrency) : "—"}
                               </td>
                               <td className="px-3 py-3 text-right font-mono font-bold text-indigo-600 whitespace-nowrap">
-                                {previewAed > 0 ? money(previewAed, baseCurrency) : "â"}
+                                {previewAed > 0 ? money(previewAed, baseCurrency) : "—"}
                               </td>
                               <td className="px-2 py-3 text-center">
                                 <input
@@ -6157,10 +6164,10 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                                 </div>
                               </td>
                               <td className="px-3 py-3 text-right font-mono font-bold text-violet-600 whitespace-nowrap">
-                                {previewUsd > 0 ? money(previewUsd, poCurrency) : "â"}
+                                {previewUsd > 0 ? money(previewUsd, poCurrency) : "—"}
                               </td>
                               <td className="px-3 py-3 text-right font-mono font-bold text-violet-600 whitespace-nowrap">
-                                {previewAed > 0 ? money(previewAed, baseCurrency) : "â"}
+                                {previewAed > 0 ? money(previewAed, baseCurrency) : "—"}
                               </td>
                               <td className="px-2 py-3 text-center">
                                 <input

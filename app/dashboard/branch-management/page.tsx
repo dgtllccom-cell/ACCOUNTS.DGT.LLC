@@ -14,6 +14,9 @@ import {
 import { OrgChartLink } from "@/features/branch-management/components/org-chart-link";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
+
+export const metadata = { title: "Branch Management" };
+
 const hierarchy = [
   {
     title: "Super Admin",

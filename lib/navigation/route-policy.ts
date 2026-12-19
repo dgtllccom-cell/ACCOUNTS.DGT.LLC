@@ -281,6 +281,7 @@ export const EXTRA_ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/dashboard/shipping-line": ["shipping_records:read", "route:/dashboard/shipping-line"],
   "/dashboard/general-office/my-profile": ["dashboard:read", "profile:read", "route:/dashboard/general-office/my-profile"],
   "/dashboard/walkthrough-video": ["dashboard:read", "route:/dashboard/walkthrough-video"],
+  "/dashboard/support": ["dashboard:read", "route:/dashboard/support"],
   "/dashboard/search": ["dashboard:read", "route:/dashboard/search"]
 };
 
@@ -291,7 +292,7 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
 
 /** Pages every authenticated login may open (their own data / generic shells). */
 export const SHARED_ROUTES: readonly string[] = [
-  "/dashboard", "/dashboard/search", "/dashboard/settings/profile", "/dashboard/general-office/my-profile", "/dashboard/walkthrough-video", "/dashboard/user-tasks"
+  "/dashboard", "/dashboard/search", "/dashboard/settings/profile", "/dashboard/general-office/my-profile", "/dashboard/walkthrough-video", "/dashboard/support", "/dashboard/user-tasks"
 ];
 
 /** User-management pages (inside FINANCIAL_ROUTE_PREFIXES for ordinary strict logins). */
