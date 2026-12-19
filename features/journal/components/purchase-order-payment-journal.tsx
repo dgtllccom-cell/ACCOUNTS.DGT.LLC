@@ -290,7 +290,7 @@ function handlePrintReceipt(payment: any, orderRow: any, ledgers: any[], localCu
           </tr>
           <tr>
             <Th>${rt("payment_date")}</Th><td>${paymentDate}</td>
-            <Th>${rt("receipt_posted_by")}</Th><td>${re.profiles?.full_name ? re.profiles.full_name.toUpperCase() : "â"}</td>
+            <Th>${rt("receipt_posted_by")}</Th><td>${re.profiles?.full_name ? re.profiles.full_name.toUpperCase() : "—"}</td>
           </tr>
           <tr>
             <Th>${rt("reference_no")}</Th><td>${payment.reference_no || "-"}</td>
@@ -521,7 +521,7 @@ function getUsdExchangeRate(cur: string, row: any, liveRates: any[] = []) {
   const match = liveRates.find((r) => r.currency_code === cur);
   if (match && Number(match.exchange_rate || 0) > 0) return Number(match.exchange_rate);
 
-  // No live rate: fall back only to the transaction's own frozen exchange rate â
+  // No live rate: fall back only to the transaction's own frozen exchange rate —
   // never a hard-coded placeholder rate.
   const form = row?.form_data?.form || {};
   const rowRate = row?.exchange_rate || form.exchangeRate || 1;
@@ -681,8 +681,8 @@ function getDashboardSummaryData(rows: PurchaseOrderRow[], session: any, mode: s
   if (!rows || rows.length === 0) return null;
 
   const firstRow = rows[0];
-  const country = rowCountryName(firstRow) || session?.countryName || "â";
-  const branchName = rowBranchName(firstRow) || session?.branchName || "â";
+  const country = rowCountryName(firstRow) || session?.countryName || "—";
+  const branchName = rowBranchName(firstRow) || session?.branchName || "—";
   
   const localCur = (country.toUpperCase().includes("PAKISTAN")) ? "PKR" : 
                    (country.toUpperCase().includes("EMIRATES") || country.toUpperCase().includes("UAE") || country.toUpperCase().includes("DUBAI")) ? "AED" : 
@@ -696,7 +696,7 @@ function getDashboardSummaryData(rows: PurchaseOrderRow[], session: any, mode: s
     branchName,
     userName: session?.name || session?.username || session?.user?.fullName || "—",
     userId: session?.userId || session?.user?.id || "SA001",
-    role: session?.role || "â",
+    role: session?.role || "—",
     
     totalTransactions: rows.length,
     localCurrency: localCur,
@@ -1685,7 +1685,7 @@ function DashboardSummaryHeaderBody({
     const cur = currency.toUpperCase();
     const base = baseCurrency.toUpperCase();
     if (cur === base || cur === "USD") return 1.0;
-    // Use only the transaction's own frozen exchange rate â never a hard-coded placeholder.
+    // Use only the transaction's own frozen exchange rate — never a hard-coded placeholder.
     const r = Number(rowRate || 0);
     if (r > 1) return 1 / r;
     if (r > 0) return r;
@@ -2236,9 +2236,9 @@ function DashboardSummaryHeaderBody({
     const map: Record<string, { branchCode: string; countryCode: string; finalCurrency: string; totalEntries: number; finalAmount: number; finalAdvanceAmount: number }> = {};
 
     (rows || []).forEach((r) => {
-      const bName = rowBranchName(r) || "â";
-      const cName = rowCountryName(r) || "â";
-      const bCode = (r.audit?.branchCode || r.form_data?.form?.branchCode || (bName || "â")).toUpperCase();
+      const bName = rowBranchName(r) || "—";
+      const cName = rowCountryName(r) || "—";
+      const bCode = (r.audit?.branchCode || r.form_data?.form?.branchCode || (bName || "—")).toUpperCase();
       const cCode = getCountryCode(cName) || cName.toUpperCase();
       const fCur = rowOfficeCurrency(r) || "";
       const calcs = resolvePurchaseCalculations(r);
@@ -2379,10 +2379,10 @@ function DashboardSummaryHeaderBody({
     return '';
   };
   
-  const adminCountry = selectedCountryForSummary || summary.country || session?.countryName || "â";
-  const adminBranch = (summary.branchName && summary.branchName !== "All Branches") ? summary.branchName : (session?.branchName || "â");
-  const adminUserName = summary.userName || session?.name || session?.username || "â";
-  const adminRole = session?.role || summary.role || "â";
+  const adminCountry = selectedCountryForSummary || summary.country || session?.countryName || "—";
+  const adminBranch = (summary.branchName && summary.branchName !== "All Branches") ? summary.branchName : (session?.branchName || "—");
+  const adminUserName = summary.userName || session?.name || session?.username || "—";
+  const adminRole = session?.role || summary.role || "—";
 
   // Calculate Date Range from actual rows
   const dates = (rows || [])
@@ -2394,10 +2394,10 @@ function DashboardSummaryHeaderBody({
 
   const minDateStr = dates.length > 0
     ? dates[0].toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-    : "â";
+    : "—";
   const maxDateStr = dates.length > 0
     ? dates[dates.length - 1].toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-    : "â";
+    : "—";
 
   // Currency breakdown for 6 columns in Row 2 Left Panel
   const currencyTotals: Record<string, number> = {
@@ -2429,7 +2429,7 @@ function DashboardSummaryHeaderBody({
 
   return (
     <div className="flex flex-col mb-4 space-y-3">
-      {/* ââ ROW 1: 4 HEADER STATS CARDS ââ */}
+      {/* ── ROW 1: 4 HEADER STATS CARDS ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         
         {/* Card 1: Branch & User Details */}
@@ -2597,7 +2597,7 @@ function DashboardSummaryHeaderBody({
         </div>
       </div>
 
-      {/* ââ ROW 2: 2 WIDE CARDS (50% / 50%) ââ */}
+      {/* ── ROW 2: 2 WIDE CARDS (50% / 50%) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         {/* Left Card: Currency Wise Purchase Total (Original Currency) - 6 cols */}
         <div className="lg:col-span-6 flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#0c1427]">
@@ -2933,9 +2933,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       purchaseBookingOrderNumber: row.purchase_order_no,
       purchaseDate: form.purchaseDate || row.created_at || "",
       bookingDate: form.bookingDate || form.purchaseDate || row.created_at || "",
-      purchaseAccountName: form.purchaseAccountName || "â",
+      purchaseAccountName: form.purchaseAccountName || "—",
       purchaseAccountNumber: form.purchaseAccountNo || "",
-      salesAccountName: form.salesAccountName || "â",
+      salesAccountName: form.salesAccountName || "—",
       salesAccountNumber: form.salesAccountNo || "",
       supplierName: form.salesAccountName || "N/A",
       buyerName: form.purchaseAccountName || "N/A",
@@ -2950,8 +2950,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       currency: row.currency_code || "USD",
       status: row.payment_status || "Pending",
       paymentStatus: row.payment_status || "Pending",
-      branchName: rowBranchName(row) || form.purchaseAccountBranch || "â",
-      countryName: rowCountryName(row) || form.loadingCountry || "â",
+      branchName: rowBranchName(row) || form.purchaseAccountBranch || "—",
+      countryName: rowCountryName(row) || form.loadingCountry || "—",
       createdAt: row.created_at || "",
       form_data: row.form_data || {},
       paymentHistory,
@@ -3007,7 +3007,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [titleSlot, setTitleSlot] = useState<Element | null>(null);
   const [actionsSlot, setActionsSlot] = useState<Element | null>(null);
   // Follows the single, app-wide active language (top toolbar selector) instead of its
-  // own disconnected state â this page previously had its own separate, broken language
+  // own disconnected state — this page previously had its own separate, broken language
   // dropdown (corrupted-encoding option labels) that never reflected the real selection.
   const currentLanguage = useActiveLanguage() as LanguageCode;
   const erpScope = useErpScope();
@@ -3111,7 +3111,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const paymentIdempotencyKeyRef = React.useRef<string>("");
 
   useEffect(() => {
-    // A new order was opened for payment (or the modal was closed) â the next submission is a
+    // A new order was opened for payment (or the modal was closed) — the next submission is a
     // genuinely new attempt, not a retry of whatever was being entered before.
     paymentIdempotencyKeyRef.current = "";
     if (!selectedId) {
@@ -4240,7 +4240,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     if (activeMode !== "remaining") return filtered;
 
     // remainingLoadingRecords is only ever populated when arriving from the Loading Records
-    // module with real loading-record data attached; on direct navigation (the normal case â
+    // module with real loading-record data attached; on direct navigation (the normal case —
     // clicking the "Remaining" tab/menu item) it's empty, and there is nothing to enrich rows
     // with. Fall back to the already-correctly-filtered order list rather than silently
     // rendering zero rows.
@@ -4799,18 +4799,18 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
     const billNo = row.purchase_order_no ? `P#${row.purchase_order_no}` : (form.billNo || form.contractNo || `P#${index + 1}`);
     const type = form.orderType || form.type || "B";
-    const branchName = rowBranchName(row) || "â";
-    const branchCode = (row.audit?.branchCode || form.branchCode || (branchName || "â")).toUpperCase();
-    const countryName = rowCountryName(row) || "â";
+    const branchName = rowBranchName(row) || "—";
+    const branchCode = (row.audit?.branchCode || form.branchCode || (branchName || "—")).toUpperCase();
+    const countryName = rowCountryName(row) || "—";
     const countryCode = (getCountryCode(countryName) || countryName || "").toUpperCase();
 
     const rawDate = form.purchaseDate || form.bookingDate || row.created_at;
     const dateStr = rawDate
       ? new Date(rawDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" })
-      : "â";
+      : "—";
 
-    const partyName = form.supplierName || form.salesAccountName || form.salesCompanyName || form.partyName || "â";
-    const goodsName = goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(", ") || form.goodsName || "â";
+    const partyName = form.supplierName || form.salesAccountName || form.salesCompanyName || form.partyName || "—";
+    const goodsName = goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(", ") || form.goodsName || "—";
 
     const totalQty = goods.length > 0
       ? goods.reduce((sum: number, g: any) => sum + Number(g.qtyNo || g.quantity || g.qty || 0), 0)
@@ -5552,9 +5552,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
             const paymentMethodDisplay = typeDetails.method || typeDetails.bankName || paymentType?.toUpperCase() || "Bank";
 
-            // Real goods lines only â no demo row.
+            // Real goods lines only — no demo row.
 
-            // Real advance / endorsement (payment history) entries only â no demo rows.
+            // Real advance / endorsement (payment history) entries only — no demo rows.
 
 
             // ── The bill payment screen: three cards, goods, payment entries. One screen for Advance, Remaining, Credit and Endorsement, for

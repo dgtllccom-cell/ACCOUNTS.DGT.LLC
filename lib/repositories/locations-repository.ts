@@ -652,7 +652,7 @@ export class LocationsRepository {
         if (fbData && fbData.length > 0) {
           data = fbData;
         } else {
-          // Table has 0 cities for country ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â seed standard default cities
+          // Table has 0 cities for country ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚¢ÃƒÆ’Ã‚¢Ãƒ¢Ã¢â€š¬Ã…¡Ãƒâ€šÃ‚¬ÃƒÆ’Ã‚¢Ãƒ¢Ã¢â‚¬Å¡Ã‚¬Ãƒâ€šÃ‚ seed standard default cities
           const defaultCityNames: Record<string, Array<{ name: string; code: string }>> = {
             pakistan: [
               { name: "Quetta", code: "UET" },
