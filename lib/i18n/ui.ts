@@ -4593,6 +4593,19 @@ export type UiKey =
   | "wa.dir_search"
   | "wa.dir_download"
   | "wa.dir_failed"
+  | "wa.dir_account"
+  | "wa.dir_account_whatsapp"
+  | "wa.dir_phone"
+  | "wa.dir_email"
+  | "wa.dir_owner"
+  | "wa.dir_owner_whatsapp"
+  | "wa.dir_owner_email"
+  | "wa.dir_main_branch"
+  | "wa.dir_city_branch"
+  | "wa.dir_location"
+  | "wa.dir_category"
+  | "wa.dir_customer"
+  | "wa.dir_hint"
   | "meta.replies"
   | "meta.replies_on"
   | "meta.replies_off"
@@ -37098,6 +37111,19 @@ const en: Dict = {
   "wa.dir_search": "Search name or number",
   "wa.dir_download": "Download Excel",
   "wa.dir_failed": "The list could not be loaded.",
+  "wa.dir_account": "Account",
+  "wa.dir_account_whatsapp": "Account WhatsApp",
+  "wa.dir_phone": "Phone",
+  "wa.dir_email": "Account email",
+  "wa.dir_owner": "Owner",
+  "wa.dir_owner_whatsapp": "Owner WhatsApp",
+  "wa.dir_owner_email": "Owner email",
+  "wa.dir_main_branch": "Main branch",
+  "wa.dir_city_branch": "City branch",
+  "wa.dir_location": "Location",
+  "wa.dir_category": "Category",
+  "wa.dir_customer": "Customer",
+  "wa.dir_hint": "Move the mouse over a cell, or click a row, to see everything about it.",
   "meta.replies": "Incoming replies",
   "meta.replies_on": "On",
   "meta.replies_off": "Off",
@@ -68182,6 +68208,19 @@ const ur: Dict = {
   "wa.dir_search": "نام یا نمبر تلاش کریں",
   "wa.dir_download": "ایکسل ڈاؤن لوڈ کریں",
   "wa.dir_failed": "فہرست لوڈ نہیں ہو سکی۔",
+  "wa.dir_account": "اکاؤنٹ",
+  "wa.dir_account_whatsapp": "اکاؤنٹ واٹس ایپ",
+  "wa.dir_phone": "فون",
+  "wa.dir_email": "اکاؤنٹ ای میل",
+  "wa.dir_owner": "مالک",
+  "wa.dir_owner_whatsapp": "مالک کا واٹس ایپ",
+  "wa.dir_owner_email": "مالک کی ای میل",
+  "wa.dir_main_branch": "مین برانچ",
+  "wa.dir_city_branch": "سٹی برانچ",
+  "wa.dir_location": "مقام",
+  "wa.dir_category": "کیٹیگری",
+  "wa.dir_customer": "کسٹمر",
+  "wa.dir_hint": "کسی خانے پر ماؤس رکھیں یا قطار پر کلک کریں تاکہ پوری تفصیل نظر آئے۔",
   "meta.replies": "آنے والے جواب",
   "meta.replies_on": "چالو",
   "meta.replies_off": "بند",
@@ -99662,6 +99701,19 @@ const ar: Dict = {
   "wa.dir_search": "ابحث بالاسم أو الرقم",
   "wa.dir_download": "تنزيل Excel",
   "wa.dir_failed": "تعذر تحميل القائمة.",
+  "wa.dir_account": "الحساب",
+  "wa.dir_account_whatsapp": "واتساب الحساب",
+  "wa.dir_phone": "الهاتف",
+  "wa.dir_email": "بريد الحساب",
+  "wa.dir_owner": "المالك",
+  "wa.dir_owner_whatsapp": "واتساب المالك",
+  "wa.dir_owner_email": "بريد المالك",
+  "wa.dir_main_branch": "الفرع الرئيسي",
+  "wa.dir_city_branch": "فرع المدينة",
+  "wa.dir_location": "الموقع",
+  "wa.dir_category": "الفئة",
+  "wa.dir_customer": "العميل",
+  "wa.dir_hint": "مرّر الفأرة فوق خلية أو انقر على صف لرؤية كل التفاصيل.",
   "meta.replies": "الردود الواردة",
   "meta.replies_on": "مفعّلة",
   "meta.replies_off": "متوقفة",
@@ -131192,6 +131244,19 @@ const fa: Dict = {
   "wa.dir_search": "جستجوی نام یا شماره",
   "wa.dir_download": "دانلود اکسل",
   "wa.dir_failed": "فهرست بارگیری نشد.",
+  "wa.dir_account": "حساب",
+  "wa.dir_account_whatsapp": "واتساپ حساب",
+  "wa.dir_phone": "تلفن",
+  "wa.dir_email": "ایمیل حساب",
+  "wa.dir_owner": "مالک",
+  "wa.dir_owner_whatsapp": "واتساپ مالک",
+  "wa.dir_owner_email": "ایمیل مالک",
+  "wa.dir_main_branch": "شعبه اصلی",
+  "wa.dir_city_branch": "شعبه شهر",
+  "wa.dir_location": "موقعیت",
+  "wa.dir_category": "دسته‌بندی",
+  "wa.dir_customer": "مشتری",
+  "wa.dir_hint": "ماوس را روی یک خانه ببرید یا روی یک ردیف کلیک کنید تا همه جزئیات را ببینید.",
   "meta.replies": "پاسخ‌های دریافتی",
   "meta.replies_on": "روشن",
   "meta.replies_off": "خاموش",
@@ -162718,6 +162783,19 @@ const ps: Dict = {
   "wa.dir_search": "نوم یا شمېره ولټوئ",
   "wa.dir_download": "اکسل ښکته کړئ",
   "wa.dir_failed": "لیست پورته نه شو.",
+  "wa.dir_account": "حساب",
+  "wa.dir_account_whatsapp": "د حساب واټس اپ",
+  "wa.dir_phone": "تلیفون",
+  "wa.dir_email": "د حساب بریښنالیک",
+  "wa.dir_owner": "مالک",
+  "wa.dir_owner_whatsapp": "د مالک واټس اپ",
+  "wa.dir_owner_email": "د مالک بریښنالیک",
+  "wa.dir_main_branch": "اصلي څانګه",
+  "wa.dir_city_branch": "د ښار څانګه",
+  "wa.dir_location": "ځای",
+  "wa.dir_category": "کټګوري",
+  "wa.dir_customer": "پیرودونکی",
+  "wa.dir_hint": "ماوس په یوه خانه کې وساتئ یا پر یوې قطار کلیک وکړئ چې ټول جزئیات وګورئ.",
   "meta.replies": "راتلونکي ځوابونه",
   "meta.replies_on": "فعال",
   "meta.replies_off": "بند",
