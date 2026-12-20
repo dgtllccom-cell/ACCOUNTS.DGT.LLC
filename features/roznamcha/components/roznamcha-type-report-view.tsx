@@ -67,6 +67,11 @@ function formatStatus(status: string | null | undefined, lang: SupportedLanguage
   if (s === "draft") return t(lang, "status.draft", "Draft");
   if (s === "transferred") return t(lang, "status.transferred", "Transferred");
   if (s === "cancelled") return t(lang, "status.cancelled", "Cancelled");
+  if (/^[a-z]+(_[a-z]+)+$/.test(s)) {
+    // role / status codes such as super_admin → "Super Admin" (translated when a role.* key exists)
+    const words = s.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+    return t(lang, `role.${s}`, words);
+  }
   return status;
 }
 
@@ -775,7 +780,7 @@ export function RoznamchaTypeReportView({
           groups.set(name, (groups.get(name) ?? 0) + 1);
         }
         const cell = "bg-white px-3 py-2.5 text-start dark:bg-slate-900";
-        const lab = "flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-500";
+        const lab = "flex items-start gap-1.5 break-words text-[10px] font-extrabold uppercase leading-tight tracking-wide text-slate-500";
         const card = "flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_12px_28px_-18px_rgba(15,23,42,.35)] dark:border-slate-800 dark:bg-slate-900";
         return (
           <div className="grid gap-3 lg:grid-cols-3">
