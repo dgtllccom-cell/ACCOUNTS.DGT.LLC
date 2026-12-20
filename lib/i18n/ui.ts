@@ -17363,6 +17363,7 @@ export type UiKey =
   | "rpb.col_action"
   | "rpb.open_form"
   | "rpb.completed_sa"
+  | "rozrep.in_this_list"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -49107,6 +49108,7 @@ const en: Dict = {
   "rpb.col_action": "Action",
   "rpb.open_form": "Open payment form",
   "rpb.completed_sa": "Completed — Super Admin only",
+  "rozrep.in_this_list": "Entries in this list",
 };
 
 const ur: Dict = {
@@ -80817,6 +80819,7 @@ const ur: Dict = {
   "rpb.col_action": "عمل",
   "rpb.open_form": "ادائیگی کا فارم کھولیں",
   "rpb.completed_sa": "مکمل — صرف سپر ایڈمن",
+  "rozrep.in_this_list": "اس فہرست میں اندراجات",
 };
 
 const ar: Dict = {
@@ -112528,6 +112531,7 @@ const ar: Dict = {
   "rpb.col_action": "إجراء",
   "rpb.open_form": "فتح نموذج الدفع",
   "rpb.completed_sa": "مكتمل — للمشرف العام فقط",
+  "rozrep.in_this_list": "القيود في هذه القائمة",
 };
 
 const fa: Dict = {
@@ -144238,6 +144242,7 @@ const fa: Dict = {
   "rpb.col_action": "اقدام",
   "rpb.open_form": "باز کردن فرم پرداخت",
   "rpb.completed_sa": "تکمیل‌شده — فقط مدیر ارشد",
+  "rozrep.in_this_list": "ثبت‌ها در این فهرست",
 };
 
 const ps: Dict = {
@@ -175955,6 +175960,7 @@ const ps: Dict = {
   "rpb.col_action": "کړنه",
   "rpb.open_form": "د ورکړې فورمه پرانیزئ",
   "rpb.completed_sa": "بشپړ — یوازې سوپر اډمین",
+  "rozrep.in_this_list": "په دې لېست کې ثبتونه",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
