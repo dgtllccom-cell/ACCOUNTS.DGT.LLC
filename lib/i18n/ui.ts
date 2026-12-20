@@ -16311,6 +16311,7 @@ export type UiKey =
   | "pbk.saved"
   | "pbk.saved_draft"
   | "pbk.saving"
+  | "pbk.update"
   | "pbk.select_cargo_plane_name"
   | "pbk.select_container_name"
   | "pbk.select_container_size"
@@ -32803,6 +32804,7 @@ const en: Dict = {
   "pbk.saved": "Saved",
   "pbk.saved_draft": "Draft saved: {no}",
   "pbk.saving": "Saving…",
+  "pbk.update": "Update",
   "pbk.select_cargo_plane_name": "Select Cargo Plane Name",
   "pbk.select_container_name": "Select Container Name",
   "pbk.select_container_size": "Select Container Size",
@@ -45514,7 +45516,7 @@ const en: Dict = {
   "pbrep.history_created": "Entered",
   "pbrep.numbers_after_transfer": "The DR and CR Roznamcha numbers are made when the bill is transferred and posted.",
   "pbk.reason_needed": "Nothing was saved: write the reason for the correction, then save again.",
-  "pbk.posted_edit_yes": "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Accounts and currency stay as posted.",
+  "pbk.posted_edit_yes": "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Currency stays as posted. If you change the Purchase or Payable account and press Update, the bill and its payments move to the new account on their original dates.",
   "pbk.posted_edit_no": "This bill is already posted. Only an admin can correct it.",
   "pbk.acc_fix_open": "Correct accounts",
   "pbk.acc_fix_title": "Correct the accounts of this posted bill",
@@ -64287,6 +64289,7 @@ const ur: Dict = {
   "pbk.saved": "محفوظ شدہ",
   "pbk.saved_draft": "مسودہ محفوظ ہو گیا: {no}",
   "pbk.saving": "محفوظ ہو رہا ہے…",
+  "pbk.update": "اپڈیٹ",
   "pbk.select_cargo_plane_name": "کارگو طیارے کا نام منتخب کریں",
   "pbk.select_container_name": "کنٹینر کا نام منتخب کریں",
   "pbk.select_container_size": "کنٹینر کا سائز منتخب کریں",
@@ -76917,7 +76920,7 @@ const ur: Dict = {
   "pbrep.history_created": "اندراج ہوا",
   "pbrep.numbers_after_transfer": "DR اور CR روزنامچہ نمبر تب بنتے ہیں جب بل ٹرانسفر اور پوسٹ ہو جائے۔",
   "pbk.reason_needed": "کچھ محفوظ نہیں ہوا: تبدیلی کی وجہ لکھیں، پھر دوبارہ محفوظ کریں۔",
-  "pbk.posted_edit_yes": "یہ بل پوسٹ ہو چکا ہے۔ آپ مال، قیمت، وزن، تاریخ اور شپنگ درست کر سکتے ہیں؛ محفوظ کرتے وقت وجہ پوچھی جائے گی۔ اکاؤنٹ اور کرنسی نہیں بدلے گی۔",
+  "pbk.posted_edit_yes": "یہ بل پوسٹ ہو چکا ہے۔ آپ مال، قیمت، وزن، تاریخ اور شپنگ درست کر سکتے ہیں؛ محفوظ کرتے وقت وجہ پوچھی جائے گی۔ کرنسی نہیں بدلے گی۔ اگر آپ Purchase یا Payable اکاؤنٹ بدل کر Update دبائیں تو بل اور اس کی ادائیگیاں اپنی اصل تاریخوں پر نئے اکاؤنٹ میں منتقل ہو جاتی ہیں۔",
   "pbk.posted_edit_no": "یہ بل پوسٹ ہو چکا ہے۔ اسے صرف ایڈمن درست کر سکتا ہے۔",
   "pbk.acc_fix_open": "اکاؤنٹ درست کریں",
   "pbk.acc_fix_title": "اس پوسٹ شدہ بل کے اکاؤنٹ درست کریں",
@@ -95868,6 +95871,7 @@ const ar: Dict = {
   "pbk.saved": "محفوظ",
   "pbk.saved_draft": "تم حفظ المسودة: {no}",
   "pbk.saving": "جارٍ الحفظ…",
+  "pbk.update": "تحديث",
   "pbk.select_cargo_plane_name": "اختر اسم طائرة الشحن",
   "pbk.select_container_name": "اختر اسم الحاوية",
   "pbk.select_container_size": "اختر حجم الحاوية",
@@ -108549,7 +108553,7 @@ const ar: Dict = {
   "pbrep.history_created": "تم الإدخال",
   "pbrep.numbers_after_transfer": "تُنشأ أرقام اليومية المدينة والدائنة عند ترحيل الفاتورة.",
   "pbk.reason_needed": "لم يُحفظ شيء: اكتب سبب التصحيح ثم احفظ مرة أخرى.",
-  "pbk.posted_edit_yes": "هذه الفاتورة مُرحّلة. يمكنك تصحيح البضائع والسعر والوزن والتواريخ والشحن، ويُطلب السبب عند الحفظ. تبقى الحسابات والعملة كما هي.",
+  "pbk.posted_edit_yes": "هذه الفاتورة مُرحّلة. يمكنك تصحيح البضائع والسعر والوزن والتواريخ والشحن، ويُطلب السبب عند الحفظ. تبقى العملة كما هي. إذا غيّرت حساب المشتريات أو الدائنين وضغطت تحديث فتنتقل الفاتورة ودفعاتها إلى الحساب الجديد بتواريخها الأصلية.",
   "pbk.posted_edit_no": "هذه الفاتورة مُرحّلة. يمكن للمدير فقط تصحيحها.",
   "pbk.acc_fix_open": "تصحيح الحسابات",
   "pbk.acc_fix_title": "تصحيح حسابات هذه الفاتورة المُرحّلة",
@@ -127499,6 +127503,7 @@ const fa: Dict = {
   "pbk.saved": "ذخیره شده",
   "pbk.saved_draft": "پیش‌نویس ذخیره شد: {no}",
   "pbk.saving": "در حال ذخیره…",
+  "pbk.update": "به‌روزرسانی",
   "pbk.select_cargo_plane_name": "نام هواپیمای باری را انتخاب کنید",
   "pbk.select_container_name": "نام کانتینر را انتخاب کنید",
   "pbk.select_container_size": "اندازه کانتینر را انتخاب کنید",
@@ -140180,7 +140185,7 @@ const fa: Dict = {
   "pbrep.history_created": "ثبت شد",
   "pbrep.numbers_after_transfer": "شماره‌های بدهکار و بستانکار روزنامچه پس از انتقال و ثبت سند ساخته می‌شوند.",
   "pbk.reason_needed": "چیزی ذخیره نشد: دلیل اصلاح را بنویسید و دوباره ذخیره کنید.",
-  "pbk.posted_edit_yes": "این سند ثبت شده است. می‌توانید کالا، قیمت، وزن، تاریخ و حمل را اصلاح کنید؛ هنگام ذخیره دلیل پرسیده می‌شود. حساب‌ها و ارز تغییر نمی‌کنند.",
+  "pbk.posted_edit_yes": "این سند ثبت شده است. می‌توانید کالا، قیمت، وزن، تاریخ و حمل را اصلاح کنید؛ هنگام ذخیره دلیل پرسیده می‌شود. ارز تغییر نمی‌کند. اگر حساب خرید یا پرداختنی را عوض کنید و «به‌روزرسانی» را بزنید، سند و پرداخت‌های آن با تاریخ‌های اصلی به حساب جدید منتقل می‌شوند.",
   "pbk.posted_edit_no": "این سند ثبت شده است. فقط مدیر می‌تواند آن را اصلاح کند.",
   "pbk.acc_fix_open": "اصلاح حساب‌ها",
   "pbk.acc_fix_title": "اصلاح حساب‌های این سند ثبت‌شده",
@@ -159126,6 +159131,7 @@ const ps: Dict = {
   "pbk.saved": "خوندي شوی",
   "pbk.saved_draft": "مسوده خوندي شوه: {no}",
   "pbk.saving": "خوندي کېږي…",
+  "pbk.update": "تازه کول",
   "pbk.select_cargo_plane_name": "د بار الوتکې نوم وټاکئ",
   "pbk.select_container_name": "د کانټینر نوم وټاکئ",
   "pbk.select_container_size": "د کانټینر اندازه وټاکئ",
@@ -171816,7 +171822,7 @@ const ps: Dict = {
   "pbrep.history_created": "ثبت شو",
   "pbrep.numbers_after_transfer": "د روزنامچې DR او CR شمېرې هغه وخت جوړېږي چې بل ولېږدول شي او پوسټ شي.",
   "pbk.reason_needed": "هېڅ خوندي نه شول: د سمون دلیل ولیکئ، بیا یې خوندي کړئ.",
-  "pbk.posted_edit_yes": "دا بل پوسټ شوی دی. تاسو مال، بیه، وزن، نېټې او بار وړل سمولی شئ؛ د خوندي کولو پر مهال دلیل پوښتل کېږي. حسابونه او اسعار نه بدلېږي.",
+  "pbk.posted_edit_yes": "دا بل پوسټ شوی دی. تاسو مال، بیه، وزن، نېټې او بار وړل سمولی شئ؛ د خوندي کولو پر مهال دلیل پوښتل کېږي. اسعار نه بدلېږي. که تاسو د پېرود یا Payable حساب بدل کړئ او تازه کول (Update) کېکاږئ، بل او تادیې یې د اصلي نېټو سره نوي حساب ته لېږدول کېږي.",
   "pbk.posted_edit_no": "دا بل پوسټ شوی دی. یوازې اډمین یې سمولی شي.",
   "pbk.acc_fix_open": "حسابونه سم کړئ",
   "pbk.acc_fix_title": "د دې پوسټ شوي بل حسابونه سم کړئ",

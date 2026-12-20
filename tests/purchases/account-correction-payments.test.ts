@@ -9,7 +9,7 @@ const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const [ORDER, P0, Y0, P1, Y1, CASH, E0, EP1, EP2, USER, COUNTRY, PAY1, PAY2] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(ID);
 
 const mock = vi.hoisted(() => ({
-  state: null as any, failOnPost: 0, downstream: false, loading: 0, history: [] as any[],
+  state: null as any, failOnPost: 0, closedPeriod: false, dates: [] as string[], downstream: false, loading: 0, history: [] as any[],
 }));
 
 vi.mock("@/lib/api/scope-middleware", () => ({ authorizeApiScope: () => {} }));
@@ -34,10 +34,12 @@ vi.mock("@/lib/db/local-postgres", () => ({
       if (q.includes("from public.ledgers")) {
         return ids().map((id) => ({ id, code: `C-${id.slice(-2)}`, name: `Ledger ${id.slice(-2)}`, country_id: COUNTRY, enterprise_account_id: null }));
       }
-      if (q.includes("select id, type, country_id")) return [{ id: E0, type: "journal", country_id: COUNTRY, country_branch_id: null, city_branch_id: null, status: "posted" }];
-      if (q.includes("select id, status from public.roznamcha_entries")) return ids().map((id) => ({ id, status: "posted" }));
+      if (q.includes("select id, type, country_id")) return [{ id: E0, type: "journal", country_id: COUNTRY, country_branch_id: null, city_branch_id: null, status: "posted", entry_date: "2026-03-05" }];
+      if (q.includes("select id, status, entry_date::text as entry_date from public.roznamcha_entries where deleted_at is null and id = any")) return ids().map((id) => ({ id, status: "posted", entry_date: id === EP1 ? "2026-03-10" : "2026-03-20" }));
       if (q.includes("from public.roznamcha_lines")) return st.lines.filter((l) => ids().includes(l.roznamcha_entry_id));
       if (q.includes("select public.post_roznamcha_entry")) {
+        mock.dates.push(String(values[6]));
+        if (mock.closedPeriod) throw new Error("Financial period March 2026 is closed and cannot accept postings");
         if (++st.posts === mock.failOnPost) throw new Error("posting engine refused the entry");
         const id = ID(100 + st.posts);
         const posted = (values.find((v) => v && typeof v === "object" && "__json" in (v as object)) as { __json: any[] }).__json;
@@ -81,7 +83,7 @@ const run = (body: Record<string, unknown>, admin = true) => correctPurchaseBook
   body: { expectedUpdatedAt: "2026-12-18T10:00:00.000Z", reason: "Wrong accounts", ...body } as never });
 const net = (ledger: string) => mock.state.lines.filter((l: Line) => l.ledger_id === ledger).reduce((t: number, l: Line) => t + l.debit - l.credit, 0);
 
-beforeEach(() => { mock.state = fresh(); mock.failOnPost = 0; mock.downstream = false; mock.loading = 0; mock.history = []; });
+beforeEach(() => { mock.state = fresh(); mock.failOnPost = 0; mock.closedPeriod = false; mock.dates = []; mock.downstream = false; mock.loading = 0; mock.history = []; });
 
 describe("correcting a posted booking that has posted payments", () => {
   it("DR-only: moves the purchase ledger with one entry and leaves the payments alone", async () => {
@@ -102,6 +104,18 @@ describe("correcting a posted booking that has posted payments", () => {
     expect(mock.state.paymentUpdates).toEqual([["booking"], [PAY1, PAY2]]);
     expect(mock.state.formData.workflow.accountCorrections).toHaveLength(1);
     expect(mock.history).toHaveLength(1);
+  });
+
+  it("dates every correcting entry on the original date of the journal it corrects", async () => {
+    await run({ creditLedgerId: Y1 });
+    expect(mock.dates).toEqual(["2026-03-05", "2026-03-10", "2026-03-20"]);
+  });
+
+  it("refuses with a clear message, and posts nothing, when the original date is in a closed period", async () => {
+    mock.closedPeriod = true;
+    await expect(run({ creditLedgerId: Y1 })).rejects.toThrow(/period of 2026-03-05 is closed/);
+    expect(mock.state.posts).toBe(0);
+    expect(mock.history).toEqual([]);
   });
 
   it("both accounts: purchase and payable ledgers all move", async () => {

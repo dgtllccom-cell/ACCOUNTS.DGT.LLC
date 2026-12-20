@@ -38,6 +38,9 @@ const scopeColumns = {
   countryId: "country_id", countryBranchId: "country_branch_id", cityBranchId: "city_branch_id",
   destCountryId: "dest_country_id", destCountryBranchId: "dest_country_branch_id", destCityBranchId: "dest_city_branch_id",
 } as const;
+/** Form keys that follow the Purchase (DR) / Payable (CR) ledger: a posted edit may change them only through the account correction. */
+const ledgerBoundFields = ["purchaseAccountId", "purchaseAccountNo", "purchaseAccountName", "purchaseAccountLedgerId",
+  "salesAccountId", "salesAccountNo", "salesAccountName", "salesAccountLedgerId"];
 const postedAccountFields = ["purchaseAccountId", "purchaseAccountNo", "purchaseAccountLedgerId",
   "salesAccountId", "salesAccountNo", "salesAccountLedgerId", "supplierId", "supplierAccountId",
   "supplierAccountNo", "customerId", "paymentType"];
@@ -133,7 +136,7 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
   if (!session.userId) throw new ApiClientError("An authenticated editor is required.", { status: 403, code: "EDITOR_REQUIRED" });
   const result = await withLocalPg((sql) => sql.begin(async (tx) => {
     await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: session.userId, role: "authenticated" })}, true)`;
-    const [order] = await tx`
+    let [order] = await tx`
       select po.*, po.updated_at::text as edit_version,
         (select upper(currency_code) from public.countries where id = po.country_id) as base_currency
       from public.purchase_orders po where po.id = ${orderId}::uuid and po.deleted_at is null for update
@@ -150,9 +153,9 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
       conflict("The original booking number cannot be changed.", "BOOKING_NUMBER_IMMUTABLE");
     }
 
-    const previousData = object(order.form_data);
+    let previousData = object(order.form_data);
     const inputData = object(body.formData);
-    const previousForm = object(previousData.form);
+    let previousForm = object(previousData.form);
     const hasGoodsEdit = body.items !== undefined;
     const formPatch = object(inputData.form);
     // Report remarks and the print currency choice are display-only: editable even on a posted booking.
@@ -180,8 +183,28 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
       const saved = order[column] ?? previousForm[key] ?? null;
       if (requested && requested !== saved) conflict("The origin and destination of a saved booking require a separate correction.");
     }
+    let accountCorrection: Awaited<ReturnType<typeof applyAccountCorrection>> | null = null;
     if (posted && postedAccountFields.some((key) => String(nextForm[key] || "") !== String(previousForm[key] || ""))) {
-      conflict("Changing the accounts or terms of a posted booking requires a separate accounting correction.");
+      // Only a Purchase (DR) / Payable (CR) ledger change can be done here: it runs the account correction (booking and its
+      // payments, dated on their original dates) in this same transaction. Any other account or term still needs its own correction.
+      const debitLedgerId = String(nextForm.purchaseAccountLedgerId || "") !== String(previousForm.purchaseAccountLedgerId || "") ? String(nextForm.purchaseAccountLedgerId || "") : "";
+      const creditLedgerId = String(nextForm.salesAccountLedgerId || "") !== String(previousForm.salesAccountLedgerId || "") ? String(nextForm.salesAccountLedgerId || "") : "";
+      const otherChanged = postedAccountFields.filter((key) => !ledgerBoundFields.includes(key))
+        .some((key) => String(nextForm[key] || "") !== String(previousForm[key] || ""));
+      if (otherChanged || (!debitLedgerId && !creditLedgerId)) {
+        conflict("Changing the accounts or terms of a posted booking requires a separate accounting correction.");
+      }
+      accountCorrection = await applyAccountCorrection(tx, { session, orderId, ipAddress,
+        body: { expectedUpdatedAt: body.expectedUpdatedAt, reason: body.editReason, debitLedgerId: debitLedgerId || null, creditLedgerId: creditLedgerId || null } });
+      // Continue the edit on top of the corrected booking (new version, corrected account fields).
+      [order] = await tx`
+        select po.*, po.updated_at::text as edit_version,
+          (select upper(currency_code) from public.countries where id = po.country_id) as base_currency
+        from public.purchase_orders po where po.id = ${orderId}::uuid and po.deleted_at is null for update
+      `;
+      previousData = object(order.form_data);
+      previousForm = object(previousData.form);
+      for (const key of ledgerBoundFields) nextForm[key] = previousForm[key];
     }
     if (posted && body.supplierCompanyId && body.supplierCompanyId !== order.supplier_company_id) {
       conflict("Changing the supplier of a posted booking requires a separate accounting correction.");
@@ -374,11 +397,13 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
     `;
     return { purchaseOrderId: saved.id, purchaseOrderNo: saved.purchase_order_no,
       updatedAt: saved.version, ledgerPostingStatus: saved.ledger_posting_status, adjustment,
-      history: { before: order, after: saved } };
+      accountCorrection: accountCorrection?.correction ?? null,
+      history: { before: order, after: saved }, correctionHistory: accountCorrection?.history ?? null };
   }));
   if (!result) throw new ApiClientError("Transactional booking edits are unavailable.", { status: 503, code: "BOOKING_WRITE_UNAVAILABLE" });
   // Every saved correction also goes to the central Edit & Version History (Entry Edit & Delete Control).
-  const { history, ...publicResult } = result;
+  const { history, correctionHistory, ...publicResult } = result;
+  if (correctionHistory) await recordPurchaseHistory(session.userId, correctionHistory.before, correctionHistory.after);
   await recordPurchaseHistory(session.userId, history.before, history.after);
   return publicResult;
 }
@@ -402,16 +427,29 @@ export function currentBookingLedgers(original: Row, formData: unknown) {
  * every posted advance/remaining payment with one more correcting entry per payment (all or nothing). Allowed only while no
  * loading, stock movement, sale or stock transfer depends on the old accounts. Administrators only.
  */
-export async function correctPurchaseBookingAccounts({ session, orderId, body, ipAddress }: {
-  session: ErpSession; orderId: string; ipAddress: string | null;
-  body: { expectedUpdatedAt: string; reason: string; debitLedgerId?: string | null; creditLedgerId?: string | null };
-}) {
-  if (!session.userId) throw new ApiClientError("An authenticated editor is required.", { status: 403, code: "EDITOR_REQUIRED" });
-  if (!canEditTransferredPurchaseBooking(session)) {
-    throw new ApiClientError("Only an administrator can correct the accounts of a posted booking.", { status: 403, code: "BOOKING_EDIT_FORBIDDEN" });
+/** Posts a correcting journal on a past date through the journal's posting engine; a closed period gets a clear message. */
+async function postDatedCorrection(tx: TransactionSql, entry: Row, entryDate: string, ref: string, billNo: string, description: string, lines: Row[]) {
+  try {
+    return await tx`
+      select public.post_roznamcha_entry(${entry.type}::roznamcha_type, ${entry.country_id}::uuid,
+        ${entry.country_branch_id}::uuid, ${entry.city_branch_id}::uuid,
+        ${ref}, ${ref}, ${entryDate}::date, null, ${billNo}, ${description},
+        ${tx.json(lines)}, false) as id`;
+  } catch (error) {
+    if (/financial period/i.test(String((error as Error)?.message))) {
+      conflict(`The accounting period of ${entryDate} is closed, so the correction cannot be dated on the original date. Reopen the period first.`, "BOOKING_ACCOUNT_CORRECTION_PERIOD_CLOSED");
+    }
+    throw error;
   }
-  const result = await withLocalPg((sql) => sql.begin(async (tx) => {
-    await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: session.userId, role: "authenticated" })}, true)`;
+}
+
+type CorrectionBody = { expectedUpdatedAt: string; reason: string; debitLedgerId?: string | null; creditLedgerId?: string | null };
+
+/** The correction itself, inside the caller's transaction (also used by a posted-booking edit that changes the accounts). */
+async function applyAccountCorrection(tx: TransactionSql, { session, orderId, body, ipAddress }: {
+  session: ErpSession; orderId: string; ipAddress: string | null; body: CorrectionBody;
+}) {
+  {
     const [order] = await tx`
       select po.*, po.updated_at::text as edit_version,
         (select upper(currency_code) from public.countries where id = po.country_id) as base_currency
@@ -463,7 +501,7 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
 
     // The ledger must really carry the booking amount today: original journal + earlier adjustments/corrections reconcile.
     const journals = await tx`
-      select id, type, country_id, country_branch_id, city_branch_id, status from public.roznamcha_entries
+      select id, type, country_id, country_branch_id, city_branch_id, status, entry_date::text as entry_date from public.roznamcha_entries
       where deleted_at is null and (id = ${original.roznamcha_entry_id}::uuid
         or (source_module = 'purchase' and source_transaction_type = 'purchase_booking_adjustment' and source_reference_no = ${order.purchase_order_no}))`;
     const entry = journals.find((journal) => journal.id === original.roznamcha_entry_id);
@@ -488,11 +526,8 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
     const postingLines = plan.map((line) => ({ ledgerId: line.ledgerId, paymentEntryType: line.side, description,
       debit: line.side === "debit" ? line.amount : 0, credit: line.side === "credit" ? line.amount : 0,
       currency: order.base_currency, usdRate: sourceRate }));
-    const [posted2] = await tx`
-      select public.post_roznamcha_entry(${entry.type}::roznamcha_type, ${entry.country_id}::uuid,
-        ${entry.country_branch_id}::uuid, ${entry.city_branch_id}::uuid,
-        ${ref}, ${ref}, current_date, null, ${order.purchase_order_no}, ${description},
-        ${tx.json(postingLines)}, false) as id`;
+    // Dated on the booking journal's own date, so the old ledger is netted and the new one shows the amount on the original day.
+    const [posted2] = await postDatedCorrection(tx, entry, entry.entry_date, ref, order.purchase_order_no, description, postingLines);
     const correctionId = posted2?.id;
     if (!correctionId) throw new Error("Account correction was not posted.");
     const [correctionEntry] = await tx`
@@ -512,7 +547,7 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
       if (new Set(entryIds).size !== entryIds.length || livePayments.some((p) => p.debit_ledger_id !== current.credit)) {
         conflict("A payment of this booking is not posted on the booking's payable account. Reconcile it before correcting accounts.", "BOOKING_ACCOUNT_CORRECTION_PAYMENT_MISMATCH");
       }
-      const payEntries = entryIds.length ? await tx`select id, status from public.roznamcha_entries where deleted_at is null and id = any(${entryIds}::uuid[])` : [];
+      const payEntries = entryIds.length ? await tx`select id, status, entry_date::text as entry_date from public.roznamcha_entries where deleted_at is null and id = any(${entryIds}::uuid[])` : [];
       if (payEntries.length !== entryIds.length || payEntries.some((row) => row.status !== "posted")) {
         conflict("A payment journal of this booking is inactive. Reconcile it before correcting accounts.", "BOOKING_ACCOUNT_CORRECTION_PAYMENT_MISMATCH");
       }
@@ -525,11 +560,8 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
         const payDescription = `Purchase Booking ${order.purchase_order_no} payment ${payment.reference_no ?? payment.id} account correction: ${body.reason}`;
         const payPosting = moves.map((line) => ({ ledgerId: line.ledgerId, paymentEntryType: line.side, description: payDescription,
           debit: line.side === "debit" ? line.amount : 0, credit: line.side === "credit" ? line.amount : 0, currency: line.currency, usdRate: line.usdRate }));
-        const [payPosted] = await tx`
-          select public.post_roznamcha_entry(${entry.type}::roznamcha_type, ${entry.country_id}::uuid,
-            ${entry.country_branch_id}::uuid, ${entry.city_branch_id}::uuid,
-            ${payRef}, ${payRef}, current_date, null, ${order.purchase_order_no}, ${payDescription},
-            ${tx.json(payPosting)}, false) as id`;
+        const payDate = payEntries.find((row) => row.id === payment.roznamcha_entry_id)?.entry_date ?? entry.entry_date;
+        const [payPosted] = await postDatedCorrection(tx, entry, payDate, payRef, order.purchase_order_no, payDescription, payPosting);
         if (!payPosted?.id) throw new Error("Payment account correction was not posted.");
         const [payEntry] = await tx`
           update public.roznamcha_entries
@@ -597,6 +629,19 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
         before: { ...baseline(order), purchaseAccountLedgerId: current.debit, salesAccountLedgerId: current.credit },
         after: { ...baseline(order), purchaseAccountLedgerId: next.debit, salesAccountLedgerId: next.credit, correctionReason: body.reason, correctionAmount: amount, correctionPayments: movedPayments.length },
       } };
+  }
+}
+
+export async function correctPurchaseBookingAccounts({ session, orderId, body, ipAddress }: {
+  session: ErpSession; orderId: string; ipAddress: string | null; body: CorrectionBody;
+}) {
+  if (!session.userId) throw new ApiClientError("An authenticated editor is required.", { status: 403, code: "EDITOR_REQUIRED" });
+  if (!canEditTransferredPurchaseBooking(session)) {
+    throw new ApiClientError("Only an administrator can correct the accounts of a posted booking.", { status: 403, code: "BOOKING_EDIT_FORBIDDEN" });
+  }
+  const result = await withLocalPg((sql) => sql.begin(async (tx) => {
+    await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: session.userId, role: "authenticated" })}, true)`;
+    return applyAccountCorrection(tx, { session, orderId, body, ipAddress });
   }));
   if (!result) throw new ApiClientError("Transactional booking edits are unavailable.", { status: 503, code: "BOOKING_WRITE_UNAVAILABLE" });
   const { history, ...publicResult } = result;
