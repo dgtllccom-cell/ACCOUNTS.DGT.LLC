@@ -9,6 +9,7 @@ import { BranchScopeDropdown, type BranchScopeCountry, type BranchScopeCountryBr
 import { enterpriseRolePermissions, enterpriseRoleScopes, type EnterpriseRole } from "@/lib/permissions/enterprise-roles";
 import { ERP_MODULE_DEFINITIONS } from "@/lib/permissions/rbac-matrix-builder";
 import { Th } from "@/components/ui/translated-th";
+import { PrintHeader } from "@/components/ui/print-header";
 
 type ScopeType = "country" | "country_branch" | "city_branch";
 
@@ -281,6 +282,7 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-4">
+      <PrintHeader title={t(lang, "pcc.title", "Permission Control Center")} />
       <div>
         <h1 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-blue-600" aria-hidden />

@@ -2,6 +2,15 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.step5_title"
+  | "ds.review_checked"
+  | "ds.save_complete"
+  | "ds.back_to_form"
+  | "ds.download_pdf"
+  | "ds.user_allowed"
+  | "ds.filled_of"
+  | "ds.forms_active"
+  | "ds.actions_granted"
   | "ds.printed_on"
   | "ds.rules"
   | "ds.branch_user_details"
@@ -17278,6 +17287,15 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.step5_title": "Review & Save",
+  "ds.review_checked": "I have checked the whole report",
+  "ds.save_complete": "Save & Complete",
+  "ds.back_to_form": "Back to the form",
+  "ds.download_pdf": "Download PDF",
+  "ds.user_allowed": "This user is allowed",
+  "ds.filled_of": "filled",
+  "ds.forms_active": "Forms active",
+  "ds.actions_granted": "Actions granted",
   "ds.printed_on": "Printed on",
   "ds.rules": "Rules",
   "ds.branch_user_details": "Branch & User Details",
@@ -48931,6 +48949,15 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.step5_title": "جائزہ اور محفوظ کریں",
+  "ds.review_checked": "میں نے پوری رپورٹ دیکھ لی ہے",
+  "ds.save_complete": "محفوظ کریں اور مکمل کریں",
+  "ds.back_to_form": "فارم پر واپس",
+  "ds.download_pdf": "پی ڈی ایف ڈاؤن لوڈ کریں",
+  "ds.user_allowed": "اس صارف کو اجازت ہے",
+  "ds.filled_of": "بھرا گیا",
+  "ds.forms_active": "فعال فارم",
+  "ds.actions_granted": "دی گئی کارروائیاں",
   "ds.printed_on": "پرنٹ کی تاریخ",
   "ds.rules": "قواعد",
   "ds.branch_user_details": "برانچ اور صارف کی تفصیل",
@@ -80551,6 +80578,15 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.step5_title": "مراجعة وحفظ",
+  "ds.review_checked": "لقد راجعت التقرير بالكامل",
+  "ds.save_complete": "حفظ وإكمال",
+  "ds.back_to_form": "العودة إلى النموذج",
+  "ds.download_pdf": "تنزيل PDF",
+  "ds.user_allowed": "هذا المستخدم مسموح له",
+  "ds.filled_of": "مكتمل",
+  "ds.forms_active": "النماذج المفعلة",
+  "ds.actions_granted": "الإجراءات الممنوحة",
   "ds.printed_on": "تاريخ الطباعة",
   "ds.rules": "القواعد",
   "ds.branch_user_details": "تفاصيل الفرع والمستخدم",
@@ -112172,6 +112208,15 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.step5_title": "بازبینی و ذخیره",
+  "ds.review_checked": "کل گزارش را بررسی کرده‌ام",
+  "ds.save_complete": "ذخیره و تکمیل",
+  "ds.back_to_form": "بازگشت به فرم",
+  "ds.download_pdf": "دانلود PDF",
+  "ds.user_allowed": "این کاربر مجاز است",
+  "ds.filled_of": "پر شده",
+  "ds.forms_active": "فرم‌های فعال",
+  "ds.actions_granted": "اقدامات مجاز",
   "ds.printed_on": "تاریخ چاپ",
   "ds.rules": "قوانین",
   "ds.branch_user_details": "جزئیات شاخه و کاربر",
@@ -143792,6 +143837,15 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.step5_title": "بیاکتنه او ساتل",
+  "ds.review_checked": "ما ټوله راپور وکتل",
+  "ds.save_complete": "ساتل او بشپړول",
+  "ds.back_to_form": "فورمې ته بیرته",
+  "ds.download_pdf": "PDF ډاونلوډ",
+  "ds.user_allowed": "دا کارن اجازه لري",
+  "ds.filled_of": "ډک شوي",
+  "ds.forms_active": "فعال فورمې",
+  "ds.actions_granted": "ورکړل شوي کړنې",
   "ds.printed_on": "د چاپ نیټه",
   "ds.rules": "قواعد",
   "ds.branch_user_details": "د څانګې او کارن توضیحات",

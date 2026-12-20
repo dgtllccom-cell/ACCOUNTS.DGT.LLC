@@ -2118,9 +2118,12 @@ export function AccountGeneralReportView({
                             </span>
                           </td>
 
-                          {/* 6. Branch & Created By */}
-                          <td className="px-3 py-2 border-r border-slate-200/60 dark:border-slate-800/60 text-left align-middle">
-                            <div className="flex flex-col gap-0.5">
+                          {/* 6. Branch & Created By (hover: Country > Main Branch > City Branch > code) */}
+                          <td data-no-hover-title className="px-3 py-2 border-r border-slate-200/60 dark:border-slate-800/60 text-left align-middle">
+                            <div className="group/br relative flex flex-col gap-0.5">
+                              <div className="pointer-events-none absolute start-0 top-full z-40 mt-1 hidden w-64 rounded-xl border border-indigo-200 bg-white p-2.5 text-[11px] font-semibold text-slate-700 shadow-2xl group-hover/br:block dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                                {[localizeTerm(row.countryName, lang), row.mainBranchName ? localizeName(row.mainBranchName, lang) : "", localizeName(row.cityBranchName || row.branchName || "", lang), (row.cityCode && row.cityCode !== "-" ? row.cityCode : row.branchCode) || ""].filter(Boolean).join(" > ")}
+                              </div>
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100">
                                   {localizeName(row.cityBranchName || row.branchName || "—", lang)}

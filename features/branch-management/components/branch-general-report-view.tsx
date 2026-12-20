@@ -2,6 +2,7 @@
 
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { PageActionsMenu } from "@/components/ui/page-menus";
+import { PrintHeader } from "@/components/ui/print-header";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import Link from "next/link";
 import { Fragment, ReactNode, useEffect, useMemo, useState } from "react";
@@ -1390,66 +1391,10 @@ export function BranchGeneralReportView({
         <LoginListPanel users={data?.summary?.users ?? []} onClose={() => setExpandedUserScope(null)} />
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-        <ReportMetricCard
-          title={tt("bgr.total_countries", "Total Countries")}
-          value={visibleSummary.totalCountries}
-          subtitle={tt("bgr.operating_network", "Operating country network")}
-          icon={<Shield className="h-5 w-5" />}
-          tone="indigo"
-          tooltip={`${tt("bgr.operating_network", "Operating country network")} (${visibleSummary.totalCountries})`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.total_main_branches", "Total Main Branches")}
-          value={visibleSummary.totalMainBranches}
-          subtitle={`${tt("bgr.filter_country", "Country")}-level (${visibleSummary.totalMainBranches} of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} total)`}
-          icon={<ShieldCheck className="h-5 w-5" />}
-          tone="emerald"
-          tooltip={`${tt("bgr.total_main_branches", "Total Main Branches")}: ${visibleSummary.totalMainBranches}`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.total_city_branches", "Total City Branches")}
-          value={visibleSummary.totalCityBranches}
-          subtitle={`${tt("bgr.filter_city", "City")}-level (${visibleSummary.totalCityBranches} of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} total)`}
-          icon={<Landmark className="h-5 w-5" />}
-          tone="sky"
-          tooltip={`${tt("bgr.total_city_branches", "Total City Branches")}: ${visibleSummary.totalCityBranches}`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.total_users", "Total Users")}
-          value={visibleSummary.totalUsers}
-          subtitle={tt("bgr.active_users_sub", "Active assigned ERP users")}
-          icon={<Users className="h-5 w-5" />}
-          tone="rose"
-          tooltip={`${tt("bgr.total_users", "Total Users")}: ${visibleSummary.totalUsers}`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.total_main_accounts", "Total Main Accounts")}
-          value={visibleSummary.totalMainAccounts}
-          subtitle={tt("bgr.reg_accounts_sub", "Number of registered main accounts")}
-          icon={<BarChart3 className="h-5 w-5" />}
-          tone="amber"
-          tooltip={`${tt("bgr.total_main_accounts", "Total Main Accounts")}: ${visibleSummary.totalMainAccounts}`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.active_branches", "Active Branches")}
-          value={visibleSummary.activeBranches}
-          subtitle={`All ${visibleSummary.activeBranches} units active (${visibleSummary.totalMainBranches} Main + ${visibleSummary.totalCityBranches} City)`}
-          icon={<ShieldCheck className="h-5 w-5" />}
-          tone="emerald"
-          tooltip={`Active branches breakdown: ${visibleSummary.totalMainBranches} Main Branches + ${visibleSummary.totalCityBranches} City Branches = ${visibleSummary.activeBranches} Active of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} Total`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.inactive_branches", "Inactive Branches")}
-          value={visibleSummary.inactiveBranches}
-          subtitle={`${visibleSummary.inactiveBranches} suspended or closed units`}
-          icon={<XCircle className="h-5 w-5" />}
-          tone="slate"
-          tooltip={tt("bgr.inactive_branches", "Inactive Branches")}
-        />
-      </div>
-
-      <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-3 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.5)] ring-1 ring-slate-100">
+      <PrintHeader title={title} scope={subtitle} />
+      {/* 3 compact cards: hierarchy & scope, network totals, users / accounts / branch status */}
+      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="rounded-xl border border-t-2 border-slate-200/80 border-t-indigo-600 bg-white/95 p-3 shadow-sm ring-1 ring-slate-100">
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">
           <span className="rounded-full bg-indigo-600 px-3 py-1 text-white shadow-sm ring-1 ring-indigo-200">{tt("bgr.hierarchy_label", "Hierarchy")}</span>
           
@@ -1494,6 +1439,67 @@ export function BranchGeneralReportView({
           )}
 
           <span className="ml-auto rounded-full bg-slate-50 px-3 py-1 text-[11px] font-bold normal-case tracking-normal text-slate-500 ring-1 ring-slate-100">{tt("bgr.hint", "Use user count or Actions for details")}</span>
+        </div>
+      </div>
+        <div className="grid grid-cols-3 gap-2 rounded-xl border border-t-2 border-slate-200/80 border-t-emerald-500 bg-white/95 p-2 shadow-sm ring-1 ring-slate-100">
+        <ReportMetricCard
+          title={tt("bgr.total_countries", "Total Countries")}
+          value={visibleSummary.totalCountries}
+          subtitle={tt("bgr.operating_network", "Operating country network")}
+          icon={<Shield className="h-5 w-5" />}
+          tone="indigo"
+          tooltip={`${tt("bgr.operating_network", "Operating country network")} (${visibleSummary.totalCountries})`}
+        />
+        <ReportMetricCard
+          title={tt("bgr.total_main_branches", "Total Main Branches")}
+          value={visibleSummary.totalMainBranches}
+          subtitle={`${tt("bgr.filter_country", "Country")}-level (${visibleSummary.totalMainBranches} of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} total)`}
+          icon={<ShieldCheck className="h-5 w-5" />}
+          tone="emerald"
+          tooltip={`${tt("bgr.total_main_branches", "Total Main Branches")}: ${visibleSummary.totalMainBranches}`}
+        />
+        <ReportMetricCard
+          title={tt("bgr.total_city_branches", "Total City Branches")}
+          value={visibleSummary.totalCityBranches}
+          subtitle={`${tt("bgr.filter_city", "City")}-level (${visibleSummary.totalCityBranches} of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} total)`}
+          icon={<Landmark className="h-5 w-5" />}
+          tone="sky"
+          tooltip={`${tt("bgr.total_city_branches", "Total City Branches")}: ${visibleSummary.totalCityBranches}`}
+        />
+        </div>
+        <div className="grid grid-cols-2 gap-2 rounded-xl border border-t-2 border-slate-200/80 border-t-amber-500 bg-white/95 p-2 shadow-sm ring-1 ring-slate-100">
+        <ReportMetricCard
+          title={tt("bgr.total_users", "Total Users")}
+          value={visibleSummary.totalUsers}
+          subtitle={tt("bgr.active_users_sub", "Active assigned ERP users")}
+          icon={<Users className="h-5 w-5" />}
+          tone="rose"
+          tooltip={`${tt("bgr.total_users", "Total Users")}: ${visibleSummary.totalUsers}`}
+        />
+        <ReportMetricCard
+          title={tt("bgr.total_main_accounts", "Total Main Accounts")}
+          value={visibleSummary.totalMainAccounts}
+          subtitle={tt("bgr.reg_accounts_sub", "Number of registered main accounts")}
+          icon={<BarChart3 className="h-5 w-5" />}
+          tone="amber"
+          tooltip={`${tt("bgr.total_main_accounts", "Total Main Accounts")}: ${visibleSummary.totalMainAccounts}`}
+        />
+        <ReportMetricCard
+          title={tt("bgr.active_branches", "Active Branches")}
+          value={visibleSummary.activeBranches}
+          subtitle={`All ${visibleSummary.activeBranches} units active (${visibleSummary.totalMainBranches} Main + ${visibleSummary.totalCityBranches} City)`}
+          icon={<ShieldCheck className="h-5 w-5" />}
+          tone="emerald"
+          tooltip={`Active branches breakdown: ${visibleSummary.totalMainBranches} Main Branches + ${visibleSummary.totalCityBranches} City Branches = ${visibleSummary.activeBranches} Active of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} Total`}
+        />
+        <ReportMetricCard
+          title={tt("bgr.inactive_branches", "Inactive Branches")}
+          value={visibleSummary.inactiveBranches}
+          subtitle={`${visibleSummary.inactiveBranches} suspended or closed units`}
+          icon={<XCircle className="h-5 w-5" />}
+          tone="slate"
+          tooltip={tt("bgr.inactive_branches", "Inactive Branches")}
+        />
         </div>
       </div>
       {/* Main Report Table Container */}

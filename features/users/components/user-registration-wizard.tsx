@@ -19,6 +19,7 @@ import {
   Eye,
   EyeOff,
   Printer,
+  Download,
   Users,
   Globe2,
   CheckCircle2,
@@ -93,7 +94,7 @@ import { Th } from "@/components/ui/translated-th";
 type MainBranchRow = { id: string; name: string; code: string; local_currency: string; is_main: boolean; city_id?: string | null };
 type CityBranchRow = { id: string; name: string; code: string; city_name: string; cityName?: string; local_currency: string; country_branch_id: string };
 
-type WizardStep = 1 | 2 | 3 | 4;
+type WizardStep = 1 | 2 | 3 | 4 | 5;
 
 type Banner = { tone: "ok" | "err"; text: string } | null;
 
@@ -201,6 +202,8 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
   const [banner, setBanner] = useState<Banner>(null);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<WizardStep>(1);
+  // Design only: the new Review & Save screen's "I have checked the whole report" tick.
+  const [reviewChecked, setReviewChecked] = useState(false);
 
   // Modal for creating new employee on the fly
   const [showEmployeeModal, setShowEmployeeModal] = useState(false);
@@ -1092,7 +1095,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
       if (password && confirmPassword && password !== confirmPassword) return false;
       return true;
     }
-    if (currentStep === 4) {
+    if (currentStep === 4 || currentStep === 5) {
       return Boolean(userCode.trim());
     }
     return true;
@@ -1107,7 +1110,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
         setPersonalEmail(`${userClean}.${codeClean}@dgt.llc`);
       }
     }
-    if (step < 4) setStep((s) => (s + 1) as WizardStep);
+    if (step < 5) setStep((s) => (s + 1) as WizardStep);
   }
 
   function prev() {
@@ -1316,7 +1319,8 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
     { number: 1 as const, label: centralT(activeLang, "urw2.step1_title" as never, "Employee & Operational Section"), icon: <Users className="h-4 w-4" /> },
     { number: 2 as const, label: centralT(activeLang, "urw2.step2_title" as never, "Role & Branch Scope"), icon: <MapPin className="h-4 w-4" /> },
     { number: 3 as const, label: centralT(activeLang, "urw2.step3_title" as never, "Login & Mobile Access"), icon: <Lock className="h-4 w-4" /> },
-    { number: 4 as const, label: centralT(activeLang, "urw2.step4_title" as never, "Permissions & Confirmation"), icon: <ShieldCheck className="h-4 w-4" /> }
+    { number: 4 as const, label: centralT(activeLang, "urw2.step4_title" as never, "Permissions & Confirmation"), icon: <ShieldCheck className="h-4 w-4" /> },
+    { number: 5 as const, label: centralT(activeLang, "ds.step5_title" as never, "Review & Save"), icon: <CheckCircle2 className="h-4 w-4" /> },
   ];
 
   const handlePrintCard = () => {
@@ -1440,7 +1444,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
       </PageStrip>
 
       {/* Progress Steps Header (data-studio-steps: compact 4-across strip on phones in the Studio theme) */}
-      <div className="grid gap-2 sm:grid-cols-4" data-studio-steps>
+      <div className="grid gap-2 sm:grid-cols-5" data-studio-steps>
         {steps.map((s) => {
           const isActive = step === s.number;
           const isDone = step > s.number;
@@ -1618,7 +1622,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
       {/* Main Split-Screen Section: Authoritative Employee Summary on LEFT, Wizard Steps on RIGHT */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* LEFT COLUMN: Authoritative Read-Only Employee Summary Panel (5 Columns on desktop) */}
-        <div className="space-y-4 lg:col-span-5 order-2 lg:order-1">
+        <div className={step === 5 ? "hidden" : "space-y-4 lg:col-span-5 order-2 lg:order-1"}>
           <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4 dark:border-slate-800 dark:bg-slate-950">
             {/* Header: Title & Source Badge */}
             <div className="flex items-center justify-between border-b pb-3">
@@ -1838,7 +1842,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
         </div>
 
         {/* RIGHT COLUMN: Streamlined User Registration Wizard (7 Columns on desktop) */}
-        <div className="space-y-4 lg:col-span-7 order-1 lg:order-2">
+        <div className={step === 5 ? "space-y-4 lg:col-span-12" : "space-y-4 lg:col-span-7 order-1 lg:order-2"}>
           <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-card shadow-sm overflow-hidden">
             <CardHeader className="border-b bg-slate-900 text-white px-5 py-3 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-slate-100">
@@ -2557,7 +2561,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                       </p>
                     </div>
                   ) : (
-                    <>
+                    <div className="grid items-stretch gap-3 md:grid-cols-2 [&>*]:h-full">
                       {/* Primary Login Email Address */}
                       <div className="space-y-1.5 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 dark:border-blue-900 dark:bg-blue-950/20">
                         <div className="flex items-center justify-between">
@@ -2671,11 +2675,11 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                           </div>
                         )}
                       </div>
-                    </>
+                    </div>
                   )}
 
-                  {/* Password & Confirm Password */}
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  {/* Password & Confirm Password: one "Password" card */}
+                  <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-900/30 sm:grid-cols-2">
                     <div className="space-y-1">
                       <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">{editUserId ? th("New Password (Optional)") : th("Account Password *")}</Label>
                       <div className="relative">
@@ -3256,6 +3260,66 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                 </div>
               )}
 
+              {/* STEP 5: Review & Save (no new data: the same values as the form, shown as an A4 sheet) */}
+              {step === 5 && (() => {
+                const lines: Array<{ label: string; value: string; required?: boolean }> = [
+                  { label: th("Full Name"), value: fullName, required: true },
+                  { label: th("User Code"), value: userCode, required: true },
+                  { label: th("Username"), value: loginUsername, required: registrationMode === "create_login" },
+                  { label: th("Email"), value: personalEmail, required: registrationMode === "create_login" },
+                  { label: th("Role"), value: String(role || "").replace(/_/g, " "), required: true },
+                  { label: th("Country"), value: selectedCountry?.name || "", required: role !== "super_admin" },
+                  { label: th("Branch"), value: (branchType === "main" ? selectedMainBranch?.name : selectedCityBranch?.name) || "" },
+                  { label: th("Branch Code"), value: branchCode || "" },
+                  { label: th("Phone"), value: contactPhone || "" },
+                  { label: th("Department"), value: department || "" },
+                  { label: th("Designation"), value: designation || "" }
+                ];
+                const filled = lines.filter((l) => l.value.trim()).length;
+                return (
+                  <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+                    <div className="mx-auto w-full max-w-[794px] rounded-lg border border-slate-300 bg-white p-6 text-slate-900 shadow-md">
+                      <div className="mb-3 flex items-end justify-between border-b-2 border-blue-700 pb-2">
+                        <div className="text-sm font-black">{centralT(activeLang, "urw2.report_title" as never, "Comprehensive User Profile & Authorization Report")}</div>
+                        <div className="text-[11px] font-bold text-slate-500">{filled} / {lines.length} {centralT(activeLang, "ds.filled_of" as never, "filled")}</div>
+                      </div>
+                      <div className="divide-y divide-slate-100">
+                        {lines.map((l) => (
+                          <div key={l.label} className="grid grid-cols-[160px_1fr] gap-3 py-1.5 text-xs">
+                            <span className="font-bold text-slate-500">{l.label}{l.required ? " *" : ""}</span>
+                            <span className={l.value.trim() ? "font-semibold" : l.required ? "font-bold text-red-600" : "text-slate-400"}>{l.value.trim() || "—"}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <aside className="space-y-3 self-start rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/40">
+                      <label className="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                        <input type="checkbox" checked={reviewChecked} onChange={(e) => setReviewChecked(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                        <span>{centralT(activeLang, "ds.review_checked" as never, "I have checked the whole report")}</span>
+                      </label>
+                      <Button type="button" size="sm" onClick={finish} disabled={saving || !reviewChecked || !isStepValid(4)} className="w-full gap-1.5 bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{saving ? tr("savingText") : centralT(activeLang, "ds.save_complete" as never, "Save & Complete")}</span>
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={handlePrintCard} className="w-full gap-1.5 text-xs font-bold">
+                        <Printer className="h-3.5 w-3.5" /> {tr("printCard")}
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={handlePrintCard} className="w-full gap-1.5 text-xs font-bold">
+                        <Download className="h-3.5 w-3.5" /> {centralT(activeLang, "ds.download_pdf" as never, "Download PDF")}
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setStep(4)} className="w-full gap-1.5 text-xs font-bold">
+                        <ChevronLeft className="h-4 w-4" /> {centralT(activeLang, "ds.back_to_form" as never, "Back to the form")}
+                      </Button>
+                      <div className="border-t border-slate-200 pt-2 text-[11px] dark:border-slate-800">
+                        <div className="mb-1 font-black uppercase tracking-wide text-slate-500">{centralT(activeLang, "ds.user_allowed" as never, "This user is allowed")}</div>
+                        <div className="font-semibold text-slate-700 dark:text-slate-300">{centralT(activeLang, "ds.forms_active" as never, "Forms active")}: {allowedFormsCount}</div>
+                        <div className="font-semibold text-slate-700 dark:text-slate-300">{centralT(activeLang, "ds.actions_granted" as never, "Actions granted")}: {totalActionsCount}</div>
+                      </div>
+                    </aside>
+                  </div>
+                );
+              })()}
+
               {/* Wizard Footer Navigation Buttons */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
                 <Button
@@ -3270,7 +3334,9 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                   <span>{tr("previous")}</span>
                 </Button>
 
-                {step < 4 ? (
+                {step === 5 ? (
+                  <span />
+                ) : step < 5 ? (
                   <Button
                     type="button"
                     size="sm"

@@ -1876,18 +1876,8 @@ export function NewAccountSetup({
           onCreated={(_id, item) => selectAddressLocation(addressLocationEditor, item)}
         />
       )}
-      {/* ── Breadcrumb & Page Header ────────────────────────────────── */}
+      {/* ── Page Header (no breadcrumb) ────────────────────────────────── */}
       <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Link href="/dashboard" className="hover:text-blue-600 transition">Home</Link>
-          <span>/</span>
-          <Link href="/dashboard/accounts" className="hover:text-blue-600 transition">Accounts</Link>
-          <span>/</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">
-            {initialAccountId ? getLabel("editAccountSetup", lang) : getLabel("newAccountReport", lang)}
-          </span>
-        </div>
-
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
           <div>
             <div className="flex items-center gap-2">
@@ -2922,6 +2912,8 @@ export function NewAccountSetup({
                 </div>
               </div>
 
+              {/* Reference + Name share one row (layout only) */}
+              <div className="grid items-start gap-3 sm:grid-cols-2">
               {/* Manual Reference Number */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -2960,6 +2952,8 @@ export function NewAccountSetup({
                   placeholder={getLabel("accountNamePlaceholder", lang)}
                   className="h-9 text-xs"
                 />
+              </div>
+
               </div>
 
               {/* ── Account Address Card (Directly below Account Name) ── */}
