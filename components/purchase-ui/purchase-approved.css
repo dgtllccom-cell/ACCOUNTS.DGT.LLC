@@ -499,3 +499,36 @@ button.dgt-pa-country:hover{background:#fff;border-color:#8ae0b0;box-shadow:0 1p
 .dgt-pa-cards.is-advance td:not(:first-child){white-space:nowrap;overflow-wrap:normal}
 /* must outrank the !important wrapping of [data-fit-table] in app/globals.css */
 [data-responsive-tables] .dgt-pa-cards.is-advance table[data-fit-table] > tbody > tr > td:not(:first-child){white-space:nowrap !important;overflow-wrap:normal !important}
+
+/* ── Flat card design (owner-approved demo, Dec 2026): white cards with a coloured top line, one level only —
+   no boxes inside cards, values separated by thin dividers, nothing cut off with "…". Presentation only. ── */
+.dgt-pa-cards{gap:12px;margin:4px 0 10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.dgt-pa-card,.dgt-pa-card.gold,.dgt-pa-card.sky,.dgt-pa-card.mint{background:#fff;border:1px solid #e2e8f0;border-top:3px solid #2563eb;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.06);min-height:0}
+.dgt-pa-card.gold{border-top-color:#2563eb}.dgt-pa-card.sky{border-top-color:#ea580c}.dgt-pa-card.mint{border-top-color:#7c3aed}
+.dgt-pa-card-head,.sky .dgt-pa-card-head,.mint .dgt-pa-card-head{background:transparent;border-bottom:0;padding:10px 14px 6px;min-height:0;gap:10px}
+.dgt-pa-symbol,.sky .dgt-pa-symbol,.mint .dgt-pa-symbol{height:32px;width:32px;border-radius:9px;box-shadow:none;background:#eff6ff;color:#2563eb}
+.sky .dgt-pa-symbol{background:#fff7ed;color:#ea580c}.mint .dgt-pa-symbol{background:#f5f3ff;color:#7c3aed}
+.dgt-pa-symbol svg{width:16px;height:16px;color:currentColor;stroke:currentColor}
+.dgt-pa-headname{font-size:14px;font-weight:800;color:#0f172a;white-space:normal;overflow-wrap:anywhere}
+.dgt-pa-sub{font-size:11.5px;color:#64748b;white-space:normal;overflow-wrap:anywhere}
+.dgt-pa-bars{display:none}
+.dgt-pa-kps{gap:0;padding:4px 14px 12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.dgt-pa-kp{background:transparent;border:0;border-radius:0;box-shadow:none;padding:6px 10px;border-inline-start:1px solid #e2e8f0}
+.dgt-pa-kp:first-child{border-inline-start:0;padding-inline-start:0}
+.dgt-pa-kp-name{color:#64748b;font-size:10.5px;letter-spacing:.3px}
+.dgt-pa-cards .dgt-pa-kp-value,.dgt-pa-cards .dgt-pa-kp-value[data-len="long"],.dgt-pa-kp-value{white-space:normal;overflow-wrap:anywhere;font-size:clamp(14px,1.25vw,18px);line-height:1.2}
+.dgt-pa-kp-note{background:transparent;border:0;padding:0;font-size:10.5px}
+.dgt-pa-rows{padding:2px 14px 12px;gap:0}
+.dgt-pa-row{border:0;border-radius:0;border-top:1px solid #f1f5f9;padding:6px 0;min-height:30px}
+.dgt-pa-row:first-child{border-top:0}
+.dgt-pa-row-label,.dgt-pa-country-name{font-size:12.5px;color:#0f172a}
+.dgt-pa-row-amt,.dgt-pa-country-money{font-size:12.5px}
+.dgt-pa-country{border:0;border-top:1px solid #f1f5f9;border-radius:0;background:transparent;padding:6px 0;min-height:30px}
+.dgt-pa-country:first-child{border-top:0}
+.dgt-pa-scope-card{padding:2px 14px 12px}
+.dgt-pa-card td,.dgt-pa-card th,.dgt-pa-card .truncate{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+.dark .dgt-pa-card,.dark .dgt-pa-card.gold,.dark .dgt-pa-card.sky,.dark .dgt-pa-card.mint{background:#0f172a;border-color:#1e293b}
+.dark .dgt-pa-card.gold{border-top-color:#3b82f6}.dark .dgt-pa-card.sky{border-top-color:#f97316}.dark .dgt-pa-card.mint{border-top-color:#8b5cf6}
+.dark .dgt-pa-headname,.dark .dgt-pa-row-label,.dark .dgt-pa-country-name{color:#f1f5f9}
+.dark .dgt-pa-kp,.dark .dgt-pa-row,.dark .dgt-pa-country{border-color:#1e293b}
+@media (max-width:1023px){.dgt-pa-cards{grid-template-columns:1fr}}
