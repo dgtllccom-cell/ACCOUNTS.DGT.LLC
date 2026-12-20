@@ -4,6 +4,7 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { Pencil, Eye } from "lucide-react";
+import { PageStrip } from "@/components/ui/page-strip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1240,18 +1241,11 @@ function CountryBranchSetupContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{t(lang, "cnbs.new_entry")}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t(lang, "cnbs.title")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t(lang, "cnbs.subtitle")}
-          </p>
-        </div>
+      <PageStrip title={t(lang, "cnbs.title")} subtitle={t(lang, "cnbs.subtitle")}>
         <span className={pillClassName()}>
           <b>{t(lang, "cnbs.rule_label")}</b> {t(lang, "cnbs.rule_desc")}
         </span>
-      </div>
+      </PageStrip>
 
       <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <div className="overflow-x-auto -mx-1 px-1" aria-label={t(lang, "cnbs.wizard_sequence_aria", "Country branch wizard sequence")}>

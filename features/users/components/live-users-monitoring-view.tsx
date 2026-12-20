@@ -1,6 +1,8 @@
 "use client";
 
 import { printScreen } from "@/lib/reports/print-dom-fragment";
+import { PageActionsMenu } from "@/components/ui/page-menus";
+import { PrintHeader } from "@/components/ui/print-header";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -208,23 +210,10 @@ export function LiveUsersMonitoringView() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50/50 dark:bg-slate-950 p-4 md:p-6 lg:p-8 space-y-6">
-      {/* Top Header & Breadcrumbs */}
+      <PrintHeader title={tt("live_users_title", "LIVE USERS / CURRENT WORK")} />
+      {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-            <Link href="/dashboard" className="hover:text-blue-600 transition">
-              {tt("nav_dashboard", "Dashboard")}
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
-            <Link href="/dashboard/users" className="hover:text-blue-600 transition">
-              {tt("nav_users", "Users & Logins")}
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
-            <span className="text-slate-900 dark:text-white font-bold">
-              {tt("nav_live_users", "Live Users / Current Work")}
-            </span>
-          </div>
-
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
               <span className="p-2 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/20">
@@ -287,15 +276,8 @@ export function LiveUsersMonitoringView() {
             <span>{tt("refresh", "Refresh")}</span>
           </button>
 
-          {/* Print View */}
-          <button
-            type="button"
-            onClick={() => printScreen()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 transition cursor-pointer"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            <span>{tt("print", "Print")}</span>
-          </button>
+          {/* Print lives inside the single Actions menu */}
+          <PageActionsMenu items={[{ key: "print", label: tt("print", "Print"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => printScreen() }]} />
 
           {/* Link to Users Management Panel */}
           <Link
@@ -558,9 +540,9 @@ export function LiveUsersMonitoringView() {
           </div>
         ) : viewMode === "table" ? (
           /* ================= PROFESSIONAL HIGH-CONTRAST TABLE ================= */
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[calc(100vh-300px)] min-h-[300px]">
             <table className="w-full text-left rtl:text-right text-xs">
-              <thead className="bg-[#0b1626] text-white border-b border-slate-800 text-[11px] font-black uppercase tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-200 border-b border-t-2 border-slate-200 border-t-emerald-600 dark:border-slate-800 text-[11px] font-black uppercase tracking-wider">
                 <tr>
                   <Th className="py-3 px-4 whitespace-nowrap">{tt("th_user_id", "USER ID")}</Th>
                   <Th className="py-3 px-4 whitespace-nowrap">{tt("th_user_name", "USER NAME & ROLE")}</Th>
@@ -581,7 +563,7 @@ export function LiveUsersMonitoringView() {
                   return (
                     <tr
                       key={user.id}
-                      className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40 transition-colors group"
+                      className={`hover:bg-blue-50/40 dark:hover:bg-slate-800/40 transition-colors group ${isOnline ? "text-red-600 dark:text-red-400" : "text-black dark:text-slate-100"}`}
                     >
                       {/* USER ID */}
                       <td className="py-3 px-4 font-mono font-bold text-cyan-600 dark:text-cyan-400 whitespace-nowrap">
@@ -592,7 +574,7 @@ export function LiveUsersMonitoringView() {
 
                       {/* USER NAME & ROLE */}
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <div className={`font-bold flex items-center gap-1.5 ${isOnline ? "text-red-600 dark:text-red-400" : "text-black dark:text-white"}`}>
                           <span>{user.userName}</span>
                           {user.id === userContext?.userId && (
                             <span className="text-[11px] px-1.5 py-0.2 rounded bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-bold">

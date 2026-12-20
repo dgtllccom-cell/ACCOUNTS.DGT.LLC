@@ -411,7 +411,7 @@ export function LocationHierarchySelect({
             <SearchSelect
               label={loc("state")}
               value={value.stateProvinceId}
-              placeholder={loadingStates ? loc("loadingStates") : value.countryId ? loc("selectState") : loc("selectCountryFirst")}
+              placeholder={value.countryId ? loc("selectState") : loc("selectCountryFirst")}
               disabled={disabled || !value.countryId || loadingStates}
               loading={loadingStates}
               options={toOptions(states)}
@@ -435,7 +435,7 @@ export function LocationHierarchySelect({
             <SearchSelect
               label={loc("district")}
               value={value.districtId}
-              placeholder={loadingDistricts ? loc("loadingDistricts") : value.stateProvinceId || value.countryId ? loc("district") : loc("selectCountryFirst")}
+              placeholder={value.stateProvinceId || value.countryId ? loc("district") : loc("selectCountryFirst")}
               disabled={disabled || (!value.countryId && !value.stateProvinceId) || loadingDistricts}
               loading={loadingDistricts}
               options={toOptions(districts)}
@@ -471,7 +471,7 @@ export function LocationHierarchySelect({
             <SearchSelect
               label={loc("city")}
               value={value.cityId}
-              placeholder={loadingCities ? loc("loadingCities") : (showState && states.length > 0 && !value.stateProvinceId) ? loc("selectStateFirst") : value.countryId ? loc("selectCity") : loc("selectCountryFirst")}
+              placeholder={(showState && states.length > 0 && !value.stateProvinceId) ? loc("selectStateFirst") : value.countryId ? loc("selectCity") : loc("selectCountryFirst")}
               disabled={disabled || !value.countryId || (showState && states.length > 0 && !value.stateProvinceId) || loadingCities}
               loading={loadingCities}
               options={toOptions(cities)}
@@ -505,7 +505,7 @@ export function LocationHierarchySelect({
               <SearchSelect
                 label={loc("area")}
                 value={value.areaId ?? ""}
-                placeholder={loadingAreas ? loc("loadingAreas") : value.cityId ? loc("selectArea") : loc("selectCityFirst")}
+                placeholder={value.cityId ? loc("selectArea") : loc("selectCityFirst")}
                 disabled={disabled || !value.cityId || loadingAreas}
                 loading={loadingAreas}
                 options={toOptions(areas)}

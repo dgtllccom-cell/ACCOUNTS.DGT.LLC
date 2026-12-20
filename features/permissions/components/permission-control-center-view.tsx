@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ShieldCheck, ShieldAlert, ShieldQuestion, Lock, Globe2, Building2, MapPin, User, Save, RefreshCw, Search } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
@@ -9,6 +9,7 @@ import { BranchScopeDropdown, type BranchScopeCountry, type BranchScopeCountryBr
 import { enterpriseRolePermissions, enterpriseRoleScopes, type EnterpriseRole } from "@/lib/permissions/enterprise-roles";
 import { ERP_MODULE_DEFINITIONS } from "@/lib/permissions/rbac-matrix-builder";
 import { Th } from "@/components/ui/translated-th";
+import { PrintHeader } from "@/components/ui/print-header";
 
 type ScopeType = "country" | "country_branch" | "city_branch";
 
@@ -281,6 +282,7 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-4">
+      <PrintHeader title={t(lang, "pcc.title", "Permission Control Center")} />
       <div>
         <h1 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-blue-600" aria-hidden />
@@ -406,6 +408,44 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
             className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
           />
         </div>
+
+        {!userSearch && !selectedUser ? (
+          <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <table className="w-full min-w-[640px] text-xs text-left">
+              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <tr>
+                  <Th className="px-3 py-2">{t(lang, "common.name", "Name")}</Th>
+                  <Th className="px-3 py-2">{t(lang, "common.branch", "Branch")}</Th>
+                  <Th className="px-3 py-2">{t(lang, "common.code", "Code")}</Th>
+                  <Th className="px-3 py-2">{t(lang, "ujr.role", "Role")}</Th>
+                  <Th className="px-3 py-2 text-center">{t(lang, "common.actions", "Actions")}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from(new Set(users.map((u) => u.countryName || "—"))).sort().map((country) => (
+                  <Fragment key={country}>
+                    <tr className="bg-slate-100/80 dark:bg-slate-900/70">
+                      <td colSpan={5} className="border-t-2 border-t-blue-500 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">{country}</td>
+                    </tr>
+                    {users.filter((u) => (u.countryName || "—") === country).map((u, i) => (
+                      <tr key={u.id} className={i % 2 ? "bg-slate-50/60 dark:bg-slate-900/30" : ""}>
+                        <td className="px-3 py-1.5 font-bold text-slate-800 dark:text-slate-200">{u.name}</td>
+                        <td className="px-3 py-1.5 text-slate-600 dark:text-slate-300">{u.cityName || u.branchName || "—"}</td>
+                        <td className="px-3 py-1.5 font-mono text-slate-500">—</td>
+                        <td className="px-3 py-1.5 text-[11px] font-bold uppercase text-slate-500">{u.role}</td>
+                        <td className="px-3 py-1.5 text-center">
+                          <button type="button" onClick={() => setSelectedUser(u)} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+                            {t(lang, "ds.rules", "Rules")}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
 
         {userSearch && !selectedUser ? (
           <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-850">

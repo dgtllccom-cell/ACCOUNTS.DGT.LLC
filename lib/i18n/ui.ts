@@ -2,6 +2,32 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.step5_title"
+  | "ds.review_checked"
+  | "ds.save_complete"
+  | "ds.back_to_form"
+  | "ds.download_pdf"
+  | "ds.user_allowed"
+  | "ds.filled_of"
+  | "ds.forms_active"
+  | "ds.actions_granted"
+  | "ds.printed_on"
+  | "ds.rules"
+  | "ds.branch_user_details"
+  | "ds.user_summary"
+  | "ds.users_by_role"
+  | "ds.rows"
+  | "ds.of"
+  | "ds.sort"
+  | "ds.grid_view"
+  | "ds.list_view"
+  | "ds.accounts_by_country"
+  | "ds.accounts_by_branch"
+  | "ds.click_country"
+  | "ds.click_branch"
+  | "ds.total_accounts"
+  | "ds.active"
+  | "ds.inactive"
   | "invacc.title"
   | "invacc.subtitle"
   | "invacc.empty"
@@ -17261,6 +17287,32 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.step5_title": "Review & Save",
+  "ds.review_checked": "I have checked the whole report",
+  "ds.save_complete": "Save & Complete",
+  "ds.back_to_form": "Back to the form",
+  "ds.download_pdf": "Download PDF",
+  "ds.user_allowed": "This user is allowed",
+  "ds.filled_of": "filled",
+  "ds.forms_active": "Forms active",
+  "ds.actions_granted": "Actions granted",
+  "ds.printed_on": "Printed on",
+  "ds.rules": "Rules",
+  "ds.branch_user_details": "Branch & User Details",
+  "ds.user_summary": "User Summary",
+  "ds.users_by_role": "Users by Role",
+  "ds.rows": "Rows",
+  "ds.of": "of",
+  "ds.sort": "Sort",
+  "ds.grid_view": "Grid",
+  "ds.list_view": "List",
+  "ds.accounts_by_country": "Accounts by Country",
+  "ds.accounts_by_branch": "Accounts by Branch",
+  "ds.click_country": "Click a country for its details",
+  "ds.click_branch": "Click a branch for its details",
+  "ds.total_accounts": "Total accounts",
+  "ds.active": "Active",
+  "ds.inactive": "Inactive",
   "invacc.title": "Investment Accounts",
   "invacc.subtitle": "Business and Shipping Line: one ledger per account",
   "invacc.empty": "No Investment account is available to you.",
@@ -48897,6 +48949,32 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.step5_title": "جائزہ اور محفوظ کریں",
+  "ds.review_checked": "میں نے پوری رپورٹ دیکھ لی ہے",
+  "ds.save_complete": "محفوظ کریں اور مکمل کریں",
+  "ds.back_to_form": "فارم پر واپس",
+  "ds.download_pdf": "پی ڈی ایف ڈاؤن لوڈ کریں",
+  "ds.user_allowed": "اس صارف کو اجازت ہے",
+  "ds.filled_of": "بھرا گیا",
+  "ds.forms_active": "فعال فارم",
+  "ds.actions_granted": "دی گئی کارروائیاں",
+  "ds.printed_on": "پرنٹ کی تاریخ",
+  "ds.rules": "قواعد",
+  "ds.branch_user_details": "برانچ اور صارف کی تفصیل",
+  "ds.user_summary": "صارفین کا خلاصہ",
+  "ds.users_by_role": "کردار کے لحاظ سے صارفین",
+  "ds.rows": "قطاریں",
+  "ds.of": "از",
+  "ds.sort": "ترتیب",
+  "ds.grid_view": "گرڈ",
+  "ds.list_view": "فہرست",
+  "ds.accounts_by_country": "ملک کے لحاظ سے اکاؤنٹس",
+  "ds.accounts_by_branch": "برانچ کے لحاظ سے اکاؤنٹس",
+  "ds.click_country": "تفصیل کے لیے ملک پر کلک کریں",
+  "ds.click_branch": "تفصیل کے لیے برانچ پر کلک کریں",
+  "ds.total_accounts": "کل اکاؤنٹس",
+  "ds.active": "فعال",
+  "ds.inactive": "غیر فعال",
   "invacc.title": "انویسٹمنٹ اکاؤنٹس",
   "invacc.subtitle": "بزنس اور شپنگ لائن: ہر اکاؤنٹ کا ایک ہی کھاتہ",
   "invacc.empty": "آپ کے لیے کوئی انویسٹمنٹ اکاؤنٹ دستیاب نہیں۔",
@@ -80500,6 +80578,32 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.step5_title": "مراجعة وحفظ",
+  "ds.review_checked": "لقد راجعت التقرير بالكامل",
+  "ds.save_complete": "حفظ وإكمال",
+  "ds.back_to_form": "العودة إلى النموذج",
+  "ds.download_pdf": "تنزيل PDF",
+  "ds.user_allowed": "هذا المستخدم مسموح له",
+  "ds.filled_of": "مكتمل",
+  "ds.forms_active": "النماذج المفعلة",
+  "ds.actions_granted": "الإجراءات الممنوحة",
+  "ds.printed_on": "تاريخ الطباعة",
+  "ds.rules": "القواعد",
+  "ds.branch_user_details": "تفاصيل الفرع والمستخدم",
+  "ds.user_summary": "ملخص المستخدمين",
+  "ds.users_by_role": "المستخدمون حسب الدور",
+  "ds.rows": "الصفوف",
+  "ds.of": "من",
+  "ds.sort": "فرز",
+  "ds.grid_view": "شبكة",
+  "ds.list_view": "قائمة",
+  "ds.accounts_by_country": "الحسابات حسب الدولة",
+  "ds.accounts_by_branch": "الحسابات حسب الفرع",
+  "ds.click_country": "انقر على دولة لعرض تفاصيلها",
+  "ds.click_branch": "انقر على فرع لعرض تفاصيله",
+  "ds.total_accounts": "إجمالي الحسابات",
+  "ds.active": "نشط",
+  "ds.inactive": "غير نشط",
   "invacc.title": "حسابات الاستثمار",
   "invacc.subtitle": "الأعمال وخط الشحن: دفتر واحد لكل حساب",
   "invacc.empty": "لا يوجد حساب استثمار متاح لك.",
@@ -112104,6 +112208,32 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.step5_title": "بازبینی و ذخیره",
+  "ds.review_checked": "کل گزارش را بررسی کرده‌ام",
+  "ds.save_complete": "ذخیره و تکمیل",
+  "ds.back_to_form": "بازگشت به فرم",
+  "ds.download_pdf": "دانلود PDF",
+  "ds.user_allowed": "این کاربر مجاز است",
+  "ds.filled_of": "پر شده",
+  "ds.forms_active": "فرم‌های فعال",
+  "ds.actions_granted": "اقدامات مجاز",
+  "ds.printed_on": "تاریخ چاپ",
+  "ds.rules": "قوانین",
+  "ds.branch_user_details": "جزئیات شاخه و کاربر",
+  "ds.user_summary": "خلاصه کاربران",
+  "ds.users_by_role": "کاربران بر اساس نقش",
+  "ds.rows": "ردیف‌ها",
+  "ds.of": "از",
+  "ds.sort": "مرتب‌سازی",
+  "ds.grid_view": "شبکه",
+  "ds.list_view": "فهرست",
+  "ds.accounts_by_country": "حساب‌ها بر اساس کشور",
+  "ds.accounts_by_branch": "حساب‌ها بر اساس شاخه",
+  "ds.click_country": "برای جزئیات روی کشور کلیک کنید",
+  "ds.click_branch": "برای جزئیات روی شاخه کلیک کنید",
+  "ds.total_accounts": "کل حساب‌ها",
+  "ds.active": "فعال",
+  "ds.inactive": "غیرفعال",
   "invacc.title": "حساب‌های سرمایه‌گذاری",
   "invacc.subtitle": "تجارت و خط کشتیرانی: برای هر حساب یک دفتر",
   "invacc.empty": "هیچ حساب سرمایه‌گذاری برای شما در دسترس نیست.",
@@ -143707,6 +143837,32 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.step5_title": "بیاکتنه او ساتل",
+  "ds.review_checked": "ما ټوله راپور وکتل",
+  "ds.save_complete": "ساتل او بشپړول",
+  "ds.back_to_form": "فورمې ته بیرته",
+  "ds.download_pdf": "PDF ډاونلوډ",
+  "ds.user_allowed": "دا کارن اجازه لري",
+  "ds.filled_of": "ډک شوي",
+  "ds.forms_active": "فعال فورمې",
+  "ds.actions_granted": "ورکړل شوي کړنې",
+  "ds.printed_on": "د چاپ نیټه",
+  "ds.rules": "قواعد",
+  "ds.branch_user_details": "د څانګې او کارن توضیحات",
+  "ds.user_summary": "د کارنانو لنډیز",
+  "ds.users_by_role": "د رول له مخې کارنان",
+  "ds.rows": "کتارونه",
+  "ds.of": "له",
+  "ds.sort": "ترتیب",
+  "ds.grid_view": "گرېډ",
+  "ds.list_view": "لیست",
+  "ds.accounts_by_country": "د هیواد له مخې حسابونه",
+  "ds.accounts_by_branch": "د څانګې له مخې حسابونه",
+  "ds.click_country": "د جزئیاتو لپاره پر هیواد کلیک کړئ",
+  "ds.click_branch": "د جزئیاتو لپاره پر څانګه کلیک کړئ",
+  "ds.total_accounts": "ټول حسابونه",
+  "ds.active": "فعال",
+  "ds.inactive": "غیر فعال",
   "invacc.title": "د پانګونې حسابونه",
   "invacc.subtitle": "سوداګري او د بار وړلو لاین: د هر حساب یو دفتر",
   "invacc.empty": "تاسو ته د پانګونې هېڅ حساب نشته.",
