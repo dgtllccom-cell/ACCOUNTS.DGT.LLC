@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
 import { PageStrip } from "@/components/ui/page-strip";
+import { PrintHeader } from "@/components/ui/print-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1001,6 +1002,7 @@ function SuperAdminBranchSetupContent() {
 
   return (
     <div className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
+      <PrintHeader title={tt("sab.title", "Super Admin Branch")} />
       <PageStrip
         title={tt("sab.title", "Super Admin Branch")}
         subtitle={tt("sab.desc", "Create the root (Head Office) branch. Country Main Branch and City Branch records will be created under this hierarchy.")}

@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormE
 import { useSearchParams } from "next/navigation";
 import { Pencil, Eye } from "lucide-react";
 import { PageStrip } from "@/components/ui/page-strip";
+import { PrintHeader } from "@/components/ui/print-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1241,6 +1242,7 @@ function CountryBranchSetupContent() {
 
   return (
     <div className="space-y-6">
+      <PrintHeader title={t(lang, "cnbs.title")} />
       <PageStrip title={t(lang, "cnbs.title")} subtitle={t(lang, "cnbs.subtitle")}>
         <span className={pillClassName()}>
           <b>{t(lang, "cnbs.rule_label")}</b> {t(lang, "cnbs.rule_desc")}
