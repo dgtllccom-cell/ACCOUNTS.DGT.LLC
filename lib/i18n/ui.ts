@@ -2,6 +2,10 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.rules"
+  | "ds.branch_user_details"
+  | "ds.user_summary"
+  | "ds.users_by_role"
   | "ds.rows"
   | "ds.of"
   | "ds.sort"
@@ -17273,6 +17277,10 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.rules": "Rules",
+  "ds.branch_user_details": "Branch & User Details",
+  "ds.user_summary": "User Summary",
+  "ds.users_by_role": "Users by Role",
   "ds.rows": "Rows",
   "ds.of": "of",
   "ds.sort": "Sort",
@@ -48921,6 +48929,10 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.rules": "قواعد",
+  "ds.branch_user_details": "برانچ اور صارف کی تفصیل",
+  "ds.user_summary": "صارفین کا خلاصہ",
+  "ds.users_by_role": "کردار کے لحاظ سے صارفین",
   "ds.rows": "قطاریں",
   "ds.of": "از",
   "ds.sort": "ترتیب",
@@ -80536,6 +80548,10 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.rules": "القواعد",
+  "ds.branch_user_details": "تفاصيل الفرع والمستخدم",
+  "ds.user_summary": "ملخص المستخدمين",
+  "ds.users_by_role": "المستخدمون حسب الدور",
   "ds.rows": "الصفوف",
   "ds.of": "من",
   "ds.sort": "فرز",
@@ -112152,6 +112168,10 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.rules": "قوانین",
+  "ds.branch_user_details": "جزئیات شاخه و کاربر",
+  "ds.user_summary": "خلاصه کاربران",
+  "ds.users_by_role": "کاربران بر اساس نقش",
   "ds.rows": "ردیف‌ها",
   "ds.of": "از",
   "ds.sort": "مرتب‌سازی",
@@ -143767,6 +143787,10 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.rules": "قواعد",
+  "ds.branch_user_details": "د څانګې او کارن توضیحات",
+  "ds.user_summary": "د کارنانو لنډیز",
+  "ds.users_by_role": "د رول له مخې کارنان",
   "ds.rows": "کتارونه",
   "ds.of": "له",
   "ds.sort": "ترتیب",

@@ -47,6 +47,8 @@ import {
   AlertTriangle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageStrip } from "@/components/ui/page-strip";
+import { PageActionsMenu } from "@/components/ui/page-menus";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1404,65 +1406,38 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
 
   return (
     <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-            <Users className="h-4 w-4 text-emerald-600" />
-            <span>{tr("headerTitleNew")}</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            {editUserId ? tr("headerTitleEdit") : tr("headerTitleNew")}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tr("headerDesc")}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {savedUserData && (
-            <Button
-              size="sm"
-              onClick={() => setShowProfileModal(true)}
-              className="gap-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-sm"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span>{centralT(activeLang, "urw2.view_user_report" as never, "View User Profile Report")}</span>
-            </Button>
-          )}
-
-          {editUserId && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setEditUserId(null);
-                setFullName("");
-                setLoginUsername("");
-                setSelectedEmployeeId("");
-                setUserCode(makeAutoUserCode());
-                setStep(1);
-                setBanner(null);
-                setSavedUserData(null);
-                setEmployeeProfile({});
-              }}
-              className="gap-1.5 text-xs font-semibold"
-            >
-              <UserPlus className="h-3.5 w-3.5 text-slate-500" />
-              <span>{tr("addNewUser")}</span>
-            </Button>
-          )}
-
+      {/* Thin top strip: Back, title, add-new (edit mode) and one Actions menu (print / view card) */}
+      <PageStrip title={editUserId ? tr("headerTitleEdit") : tr("headerTitleNew")} subtitle={tr("headerDesc")}>
+        {editUserId && (
           <Button
+            variant="outline"
             size="sm"
-            onClick={handlePrintCard}
-            className="gap-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm"
+            onClick={() => {
+              setEditUserId(null);
+              setFullName("");
+              setLoginUsername("");
+              setSelectedEmployeeId("");
+              setUserCode(makeAutoUserCode());
+              setStep(1);
+              setBanner(null);
+              setSavedUserData(null);
+              setEmployeeProfile({});
+            }}
+            className="gap-1.5 text-xs font-semibold"
           >
-            <Printer className="h-3.5 w-3.5 text-emerald-400" />
-            <span>{tr("printCard")}</span>
+            <UserPlus className="h-3.5 w-3.5 text-slate-500" />
+            <span>{tr("addNewUser")}</span>
           </Button>
-        </div>
-      </div>
+        )}
+        <PageActionsMenu
+          items={[
+            ...(savedUserData
+              ? [{ key: "view", label: centralT(activeLang, "urw2.view_user_report" as never, "View User Profile Report"), icon: <Eye className="h-3.5 w-3.5" />, onClick: () => setShowProfileModal(true) }]
+              : []),
+            { key: "print", label: tr("printCard"), icon: <Printer className="h-3.5 w-3.5" />, onClick: handlePrintCard }
+          ]}
+        />
+      </PageStrip>
 
       {/* Progress Steps Header (data-studio-steps: compact 4-across strip on phones in the Studio theme) */}
       <div className="grid gap-2 sm:grid-cols-4" data-studio-steps>

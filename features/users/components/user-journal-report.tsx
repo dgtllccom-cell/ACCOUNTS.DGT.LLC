@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { t } from "@/lib/i18n/ui";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import {
   Bookmark,
@@ -172,7 +173,7 @@ export function UserJournalReport() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [openMenu, setOpenMenu] = useState<"filters" | "actions" | "fields" | "more" | null>(null);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
   const [clientGeneratedAt, setClientGeneratedAt] = useState("");
 
@@ -697,54 +698,63 @@ export function UserJournalReport() {
 
       <main className="min-w-0">
 
-        {/* Expanded Executive Management Summary Area */}
-        <section className="mb-4 rounded-xl border border-[var(--ujr-line)] bg-[var(--ujr-card)] p-5 shadow-sm">
-          <div className="border-b border-[var(--ujr-line)] pb-3 mb-4 flex justify-between items-center">
-            <h2 className="text-[11px] font-black uppercase tracking-wider text-[var(--ujr-muted)]">{thL("Executive User Management Summary")}</h2>
-            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-6">
-            <div className="space-y-1">
-              <div className="text-[11px] uppercase tracking-wide text-[var(--ujr-muted)] font-black">{thL("Admin Name")}</div>
-              <div className="text-sm font-black text-[var(--ujr-title)] flex items-center gap-2">
-                <div className="grid h-6 w-6 place-items-center rounded-full bg-blue-600 text-white font-black text-[11px] shadow-sm">
+        {/* 3 compact cards: Branch & User Details, User Summary (clickable filters), Users by Role */}
+        <section className="mb-3 grid grid-cols-1 gap-2.5 md:grid-cols-3">
+          <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-blue-600 bg-[var(--ujr-card)] p-3 shadow-sm">
+            <h2 className="mb-2 text-xs font-black text-[var(--ujr-title)]">{t(lang, "ds.branch_user_details", "Branch & User Details")}</h2>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+              <div className="col-span-2 flex items-center gap-2">
+                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-blue-600 text-[11px] font-black text-white shadow-sm">
                   {initials(sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin")}
                 </div>
-                <span>{sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin"}</span>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-black text-[var(--ujr-title)]">{sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin"}</div>
+                  <div className="font-mono text-[10px] text-[var(--ujr-muted)]">ID: {sessionInfo?.user?.id?.slice(0, 8).toUpperCase() ?? superAdminRow?.userCode ?? "SUPERADMIN"}</div>
+                </div>
               </div>
-              <div className="text-[11px] text-[var(--ujr-muted)] font-mono">
-                ID: {sessionInfo?.user?.id?.slice(0, 8).toUpperCase() ?? superAdminRow?.userCode ?? "SUPERADMIN"}
-              </div>
+              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("ERP Team / Role")}</div><div className="truncate text-[11px] font-black uppercase text-blue-700 dark:text-blue-300">{sessionInfo?.roles[0]?.replace(/_/g, " ") ?? superAdminRow?.role?.replace(/_/g, " ") ?? "Super Admin"}</div></div>
+              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Branch Name")}</div><div className="truncate text-[11px] font-black text-[var(--ujr-title)]">{superAdminRow?.branchName || "Global"}</div></div>
+              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Branch Code")}</div><div className="font-mono text-[11px] font-black text-[#1455ff]">{superAdminRow?.branchCode || "-"}</div></div>
+              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Last Login")}</div><div className="font-mono text-[10px] font-black text-[var(--ujr-title)]">{formatDateTime(superAdminRow?.lastActivity ?? "")}</div></div>
+              <div className="col-span-2"><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Current Session Time")}</div><div className="font-mono text-[10px] font-black text-[var(--ujr-title)]">{clientGeneratedAt || "-"}</div></div>
             </div>
+          </div>
 
-            <div className="space-y-1">
-              <div className="text-[11px] uppercase tracking-wide text-[var(--ujr-muted)] font-black">{thL("Branch Name")}</div>
-              <div className="text-sm font-black text-[var(--ujr-title)]">{superAdminRow?.branchName || "Global"}</div>
-              <div className="text-[11px] text-[var(--ujr-muted)] font-semibold">{superAdminRow?.branchType || "Global"}</div>
+          <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-emerald-500 bg-[var(--ujr-card)] p-3 shadow-sm">
+            <h2 className="mb-2 text-xs font-black text-[var(--ujr-title)]">{t(lang, "ds.user_summary", "User Summary")}</h2>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { key: "total", label: t(lang, "ujr.kpi_total", "Total"), value: summary.totalUsers, tone: "text-slate-800 dark:text-slate-100", on: () => { resetFilters(); setAdminOnly(false); setRecentLoginsOnly(false); } },
+                { key: "active", label: t(lang, "common.active", "Active"), value: summary.activeUsers, tone: "text-emerald-600", on: () => { setStatus(status === "active" ? "all" : "active"); setDraftStatus(status === "active" ? "all" : "active"); } },
+                { key: "country", label: t(lang, "ujr.kpi_country_users", "Country Users"), value: summary.countryUsers, tone: "text-blue-600", on: () => { setShareBy(shareBy === "country" ? "all" : "country"); setDraftShareBy(shareBy === "country" ? "all" : "country"); } },
+                { key: "branch", label: t(lang, "ujr.kpi_branch_users", "Branch Users"), value: summary.branchUsers, tone: "text-orange-600", on: () => { setShareBy(shareBy === "branch" ? "all" : "branch"); setDraftShareBy(shareBy === "branch" ? "all" : "branch"); } },
+                { key: "admins", label: t(lang, "ujr.kpi_admins", "Admins"), value: summary.adminUsers, tone: "text-violet-600", on: () => setAdminOnly(!adminOnly) },
+                { key: "recent", label: t(lang, "ujr.kpi_recent_logins", "Recent Logins"), value: summary.recentLogins, tone: "text-cyan-600", on: () => setRecentLoginsOnly(!recentLoginsOnly) }
+              ].map((tile) => (
+                <button key={tile.key} type="button" onClick={tile.on} className="rounded-lg bg-slate-50 px-1 py-1.5 text-center transition hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800">
+                  <div className={"text-base font-black leading-none " + tile.tone}>{tile.value}</div>
+                  <div className="mt-1 truncate text-[10px] font-semibold text-[var(--ujr-muted)]">{tile.label}</div>
+                </button>
+              ))}
             </div>
+          </div>
 
-            <div className="space-y-1">
-              <div className="text-[11px] uppercase tracking-wide text-[var(--ujr-muted)] font-black">{thL("Branch Code")}</div>
-              <div className="text-sm font-black text-[#1455ff] font-mono">{superAdminRow?.branchCode || "-"}</div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-[11px] uppercase tracking-wide text-[var(--ujr-muted)] font-black">{thL("ERP Team / Role")}</div>
-              <div>
-                <span className="inline-flex items-center rounded-full bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 text-[11px] font-black text-blue-700 dark:text-blue-300 uppercase tracking-wider whitespace-nowrap">
-                  {sessionInfo?.roles[0]?.replace(/_/g, " ") ?? superAdminRow?.role?.replace(/_/g, " ") ?? "Super Admin"}
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-[11px] uppercase tracking-wide text-[var(--ujr-muted)] font-black">{thL("Last Login")}</div>
-              <div className="text-xs font-black text-[var(--ujr-title)] font-mono">{formatDateTime(superAdminRow?.lastActivity ?? "")}</div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-[11px] uppercase tracking-wide text-[var(--ujr-muted)] font-black">{thL("Current Session Time")}</div>
-              <div className="text-xs font-black text-[var(--ujr-title)] font-mono">{clientGeneratedAt || "-"}</div>
+          <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-violet-500 bg-[var(--ujr-card)] p-3 shadow-sm">
+            <h2 className="mb-2 text-xs font-black text-[var(--ujr-title)]">{t(lang, "ds.users_by_role", "Users by Role")}</h2>
+            <div className="max-h-28 space-y-1.5 overflow-y-auto">
+              {(() => {
+                const byRole = new Map<string, number>();
+                filteredRows.forEach((row) => byRole.set(row.role, (byRole.get(row.role) ?? 0) + 1));
+                const entries = [...byRole.entries()].sort((a, b) => b[1] - a[1]);
+                const max = Math.max(1, ...entries.map(([, n]) => n));
+                return entries.map(([roleKey, n]) => (
+                  <div key={roleKey} className="flex items-center gap-2 text-[11px]">
+                    <span className="w-28 shrink-0 truncate font-bold capitalize text-[var(--ujr-title)]">{roleKey.replace(/_/g, " ")}</span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><span className="block h-full rounded-full bg-violet-500" style={{ width: Math.round((n / max) * 100) + "%" }} /></span>
+                    <span className="w-6 text-end font-black tabular-nums text-[var(--ujr-title)]">{n}</span>
+                  </div>
+                ));
+              })()}
             </div>
           </div>
         </section>
@@ -941,24 +951,8 @@ export function UserJournalReport() {
           </div>
 
           <div className="flex flex-col gap-2 px-4 py-2.5 text-xs font-semibold text-[var(--ujr-title)] sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              {t(lang, "ujr.showing_range", "Showing {from} to {to} of {count} entries")
-                .replace("{from}", String(filteredRows.length ? pageStart + 1 : 0))
-                .replace("{to}", String(pageEnd))
-                .replace("{count}", String(filteredRows.length))}
-            </div>
-            <div className="flex items-center gap-3">
-              <select className="ujr-page-select" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))}>
-                <option value={10}>{`10 ${thL("per page")}`}</option>
-                <option value={25}>{`25 ${thL("per page")}`}</option>
-                <option value={50}>{`50 ${thL("per page")}`}</option>
-              </select>
-              <button className="ujr-page-btn" disabled={safeCurrentPage <= 1} onClick={() => setCurrentPage(1)}>|&lt;</button>
-              <button className="ujr-page-btn" disabled={safeCurrentPage <= 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}>&lt;</button>
-              <button className="ujr-page-active">{safeCurrentPage} / {pageCount}</button>
-              <button className="ujr-page-btn" disabled={safeCurrentPage >= pageCount} onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}>&gt;</button>
-              <button className="ujr-page-btn" disabled={safeCurrentPage >= pageCount} onClick={() => setCurrentPage(pageCount)}>&gt;|</button>
-            </div>
+            <span />
+            <GmailPagination total={filteredRows.length} page={safeCurrentPage - 1} pageSize={pageSize} onPageChange={(pg) => setCurrentPage(pg + 1)} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} />
           </div>
         </section>
       </main>
@@ -1281,148 +1275,6 @@ function TopToolbar({
 
   return (
     <div className="ujr-toolbar flex-wrap items-center gap-1.5">
-      {/* Interactive Metric Filter Buttons */}
-      <button
-        type="button"
-        className={cn(
-          "ujr-metric-btn border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50",
-          isTotalUsersActive
-            ? "bg-slate-900 border-slate-900 text-white shadow-sm dark:bg-slate-800 dark:border-slate-800"
-            : "text-[var(--ujr-title)]"
-        )}
-        onClick={handleTotalUsersClick}
-        title={t(lang, "ujr.kpi_total_title", "Show all users")}
-      >
-        <Users className="h-3.5 w-3.5" />
-        <span>{t(lang, "ujr.kpi_total", "Total")}</span>
-        <span className={cn(
-          "ujr-metric-badge leading-none",
-          isTotalUsersActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700 dark:bg-slate-950 dark:text-slate-300"
-        )}>
-          {summary.totalUsers}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        className={cn(
-          "ujr-metric-btn border-emerald-200 dark:border-emerald-900/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/20",
-          status === "active"
-            ? "bg-emerald-600 border-emerald-600 text-white shadow-sm dark:bg-emerald-750 dark:border-emerald-750"
-            : "text-[var(--ujr-title)]"
-        )}
-        onClick={() => {
-          setStatus(status === "active" ? "all" : "active");
-          setDraftStatus(status === "active" ? "all" : "active");
-        }}
-        title={t(lang, "ujr.kpi_active_title", "Filter active users")}
-      >
-        <ShieldCheck className="h-3.5 w-3.5" />
-        <span>{t(lang, "common.active", "Active")}</span>
-        <span className={cn(
-          "ujr-metric-badge leading-none",
-          status === "active" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-        )}>
-          {summary.activeUsers}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        className={cn(
-          "ujr-metric-btn border-blue-200 dark:border-blue-900/40 hover:bg-blue-50 dark:hover:bg-blue-950/20",
-          shareBy === "country"
-            ? "bg-blue-600 border-blue-600 text-white shadow-sm dark:bg-blue-750 dark:border-blue-750"
-            : "text-[var(--ujr-title)]"
-        )}
-        onClick={() => {
-          setShareBy(shareBy === "country" ? "all" : "country");
-          setDraftShareBy(shareBy === "country" ? "all" : "country");
-        }}
-        title={t(lang, "ujr.kpi_country_title", "Filter country scope users")}
-      >
-        <Globe2 className="h-3.5 w-3.5" />
-        <span>{t(lang, "ujr.kpi_country_users", "Country Users")}</span>
-        <span className={cn(
-          "ujr-metric-badge leading-none",
-          shareBy === "country" ? "bg-white/20 text-white" : "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-        )}>
-          {summary.countryUsers}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        className={cn(
-          "ujr-metric-btn border-orange-200 dark:border-orange-900/40 hover:bg-orange-50 dark:hover:bg-orange-950/20",
-          shareBy === "branch"
-            ? "bg-orange-600 border-orange-600 text-white shadow-sm dark:bg-orange-750 dark:border-orange-750"
-            : "text-[var(--ujr-title)]"
-        )}
-        onClick={() => {
-          setShareBy(shareBy === "branch" ? "all" : "branch");
-          setDraftShareBy(shareBy === "branch" ? "all" : "branch");
-        }}
-        title={t(lang, "ujr.kpi_branch_title", "Filter branch scope users")}
-      >
-        <Building2 className="h-3.5 w-3.5" />
-        <span>{t(lang, "ujr.kpi_branch_users", "Branch Users")}</span>
-        <span className={cn(
-          "ujr-metric-badge leading-none",
-          shareBy === "branch" ? "bg-white/20 text-white" : "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300"
-        )}>
-          {summary.branchUsers}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        className={cn(
-          "ujr-metric-btn border-violet-200 dark:border-violet-900/40 hover:bg-violet-50 dark:hover:bg-violet-950/20",
-          adminOnly
-            ? "bg-violet-600 border-violet-600 text-white shadow-sm dark:bg-violet-750 dark:border-violet-750"
-            : "text-[var(--ujr-title)]"
-        )}
-        onClick={() => setAdminOnly(!adminOnly)}
-        title={t(lang, "ujr.kpi_admin_title", "Filter administrator users")}
-      >
-        <UserCog className="h-3.5 w-3.5" />
-        <span>{t(lang, "ujr.kpi_admins", "Admins")}</span>
-        <span className={cn(
-          "ujr-metric-badge leading-none",
-          adminOnly ? "bg-white/20 text-white" : "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-        )}>
-          {summary.adminUsers}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        className={cn(
-          "ujr-metric-btn border-cyan-200 dark:border-cyan-900/40 hover:bg-cyan-50 dark:hover:bg-cyan-950/20",
-          recentLoginsOnly
-            ? "bg-cyan-600 border-cyan-600 text-white shadow-sm dark:bg-cyan-750 dark:border-cyan-750"
-            : "text-[var(--ujr-title)]"
-        )}
-        onClick={() => setRecentLoginsOnly(!recentLoginsOnly)}
-        title={t(lang, "ujr.kpi_recent_title", "Filter users with recent logins")}
-      >
-        <DownloadActionIcon className="h-3.5 w-3.5" />
-        <span>{t(lang, "ujr.kpi_recent_logins", "Recent Logins")}</span>
-        <span className={cn(
-          "ujr-metric-badge leading-none",
-          recentLoginsOnly ? "bg-white/20 text-white" : "bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300"
-        )}>
-          {summary.recentLogins}
-        </span>
-      </button>
-
-      <div className="border-l border-[var(--ujr-line)] h-6 mx-1 my-auto hidden lg:block"></div>
-
-      <button className="ujr-primary-btn h-9 px-3 text-xs shadow-none border border-transparent" type="button" onClick={openNewUser}>
-        <UserPlus className="h-4 w-4" /> {t(lang, "ujr.new_user", "New User")}
-      </button>
-
       <div className="ujr-menu-wrap">
         <ToolbarButton active={openMenu === "filters"} icon={Filter} label={t(lang, "ujr.filters", "Filters")} onClick={() => toggle("filters")} />
         {openMenu === "filters" ? (
@@ -1517,18 +1369,6 @@ function TopToolbar({
       </div>
 
       <div className="ujr-menu-wrap">
-        <ToolbarButton active={openMenu === "actions"} icon={Settings} label={t(lang, "ujr.actions", "Actions")} onClick={() => toggle("actions")} />
-        {openMenu === "actions" ? (
-          <DropdownPanel widthClass="w-56">
-            <MenuActionButton icon={UserPlus} label={t(lang, "ujr.new_user", "New User")} onClick={openNewUser} />
-            <MenuActionButton icon={Filter} label={t(lang, "ujr.apply_filters", "Apply Filters")} onClick={applyFilters} />
-            <MenuActionButton icon={RefreshCw} label={t(lang, "ujr.reset_filters", "Reset Filters")} onClick={resetFilters} />
-            <MenuActionButton icon={Eye} label={t(lang, "ujr.focus_table", "Focus Table")} onClick={() => document.querySelector(".ujr-table-card")?.scrollIntoView({ behavior: "smooth" })} />
-          </DropdownPanel>
-        ) : null}
-      </div>
-
-      <div className="ujr-menu-wrap">
         <ToolbarButton active={openMenu === "fields"} icon={Grid2X2} label={t(lang, "ujr.fields", "Fields")} onClick={() => toggle("fields")} />
         {openMenu === "fields" ? (
           <DropdownPanel widthClass="w-[min(360px,calc(100vw-2rem))]">
@@ -1545,7 +1385,7 @@ function TopToolbar({
       </div>
 
       <div className="ujr-menu-wrap">
-        <ToolbarButton active={openMenu === "more"} icon={MoreVertical} label={t(lang, "ujr.more", "More")} onClick={() => toggle("more")} />
+        <ToolbarButton active={openMenu === "more"} icon={MoreVertical} label={t(lang, "ujr.actions", "Actions")} onClick={() => toggle("more")} />
         {openMenu === "more" ? (
           <DropdownPanel widthClass="w-60" alignRight>
             <MenuActionButton icon={Edit3} label={t(lang, "common.edit", "Edit")} onClick={editReport} />

@@ -43,6 +43,8 @@ import {
   ChevronLeft
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { PageActionsMenu } from "@/components/ui/page-menus";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -1122,7 +1124,7 @@ export default function SuperAdminAllUsersDirectoryPage() {
   // Pagination & Password Visibility State
   const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = useState(25);
 
   // Reset page when any filter changes
   useEffect(() => {
@@ -1728,17 +1730,6 @@ export default function SuperAdminAllUsersDirectoryPage() {
 
       {/* ─── 1. BREADCRUMB & HEADER SECTION ─── */}
       <div className="space-y-3 print:hidden">
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-          <Link href="/dashboard" className="hover:text-foreground transition-colors">{th("Dashboard")}</Link>
-          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />
-          <Link href="/dashboard/new-entry" className="hover:text-foreground transition-colors">{th("New Entry")}</Link>
-          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />
-          <span>User Accounts</span>
-          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />
-          <span className="font-semibold text-foreground">S Admin / All Users Directory</span>
-        </div>
-
         {/* Title & Action Buttons */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -1805,40 +1796,16 @@ export default function SuperAdminAllUsersDirectoryPage() {
               )}
             </div>
 
-            {/* Print A4 Handover Sheet Button */}
-            <Button
-              onClick={() => { setPrintModalUser(null); setShowBatchPrint(true); }}
-              className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs h-9 px-4 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>{th("Print A4 Handover Sheet")}</span>
-            </Button>
-
-            {/* Export CSV Button */}
-            <Button
-              onClick={handleExportCsv}
-              variant="outline"
-              className="border-slate-300 dark:border-slate-700 bg-background hover:bg-muted text-foreground font-bold text-xs h-9 px-3.5 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5 text-slate-500" />
-              <span>{th("Export CSV")}</span>
-            </Button>
-
-            {/* Super Admin Only: Download PDF Report */}
-            {Boolean(sess?.isSuperAdmin) && (
-              <a
-                href="/api/erp/users/credentials-pdf/download"
-                download="ACCOUNTS_DGT_LLC_USERS_CREDENTIALS.pdf"
-              >
-                <Button
-                  className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-9 px-3.5 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
-                  title="Super Admin Only: Download Full Users & Credentials PDF"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>{th("Download PDF")}</span>
-                </Button>
-              </a>
-            )}
+            {/* Print / PDF / Export live inside the single Actions menu */}
+            <PageActionsMenu
+              items={[
+                { key: "print", label: th("Print A4 Handover Sheet"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => { setPrintModalUser(null); setShowBatchPrint(true); } },
+                { key: "csv", label: th("Export CSV"), icon: <Download className="h-3.5 w-3.5 text-slate-500" />, onClick: handleExportCsv },
+                ...(sess?.isSuperAdmin
+                  ? [{ key: "pdf", label: th("Download PDF"), icon: <FileText className="h-3.5 w-3.5" />, onClick: () => { const a = document.createElement("a"); a.href = "/api/erp/users/credentials-pdf/download"; a.download = "ACCOUNTS_DGT_LLC_USERS_CREDENTIALS.pdf"; document.body.appendChild(a); a.click(); a.remove(); } }]
+                  : [])
+              ]}
+            />
 
             {/* Module Edit & Delete Access Button */}
             <Button
@@ -2093,9 +2060,7 @@ export default function SuperAdminAllUsersDirectoryPage() {
               {th("All Users")} ({filteredUsers.length})
             </h2>
           </div>
-          <span className="text-xs text-muted-foreground font-medium">
-            {th("Showing")} {filteredUsers.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, filteredUsers.length)} {th("of")} {filteredUsers.length} {th("users")}
-          </span>
+          <GmailPagination total={filteredUsers.length} page={currentPage - 1} pageSize={pageSize} onPageChange={(p) => setCurrentPage(p + 1)} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} />
         </div>
 
         {error && (
@@ -2387,50 +2352,8 @@ export default function SuperAdminAllUsersDirectoryPage() {
         </div>
 
         {/* ─── Bottom Pagination Bar Matching Reference Image ─── */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 border-t border-border bg-card print:hidden">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-            {th("Showing")} {filteredUsers.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} {th("to")} {Math.min(currentPage * pageSize, filteredUsers.length)} {th("of")} {filteredUsers.length} {th("users")}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="h-8 w-8 p-0 rounded-md border-slate-200 dark:border-slate-700 cursor-pointer disabled:opacity-40"
-              title={th("Previous Page")}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <Button
-                key={page}
-                variant={currentPage === page ? "default" : "outline"}
-                size="sm"
-                onClick={() => setCurrentPage(page)}
-                className={cn(
-                  "h-8 w-8 p-0 rounded-md text-xs font-bold cursor-pointer transition-colors",
-                  currentPage === page
-                    ? "bg-blue-600 hover:bg-blue-700 text-white shadow-xs border-blue-600"
-                    : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                )}
-              >
-                {page}
-              </Button>
-            ))}
-
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={currentPage === totalPages || totalPages === 0}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="h-8 w-8 p-0 rounded-md border-slate-200 dark:border-slate-700 cursor-pointer disabled:opacity-40"
-              title={th("Next Page")}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
+        <div className="flex items-center justify-end gap-3 px-4 py-2 border-t border-border bg-card print:hidden">
+          <GmailPagination total={filteredUsers.length} page={currentPage - 1} pageSize={pageSize} onPageChange={(p) => setCurrentPage(p + 1)} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} />
         </div>
       </div>
 

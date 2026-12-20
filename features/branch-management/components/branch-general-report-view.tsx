@@ -1,6 +1,7 @@
 "use client";
 
 import { printScreen } from "@/lib/reports/print-dom-fragment";
+import { PageActionsMenu } from "@/components/ui/page-menus";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import Link from "next/link";
 import { Fragment, ReactNode, useEffect, useMemo, useState } from "react";
@@ -1319,44 +1320,36 @@ export function BranchGeneralReportView({
             )}
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-[11px] font-bold gap-1 bg-white border-slate-300 hover:bg-slate-50 focus:ring-1 focus:ring-indigo-500 py-0 px-2"
-            onClick={() => { import("@/lib/reports/print-dom-fragment").then((m) => { if (!m.printDomFragmentViaModal("branch-general-report-shell", tt("bgr.title", "Branch General Report"), { lang })) printScreen(); }); }}
-          >
-            <Printer className="h-3 w-3" />
-            {tt("bgr.print", "Print")}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-[11px] font-bold gap-1 bg-white border-slate-300 hover:bg-slate-50 focus:ring-1 focus:ring-indigo-500 py-0 px-2"
-            onClick={() => {
-              import("@/lib/reports/print-dom-fragment").then((m) => {
-                if (!m.printDomFragmentViaModal("branch-general-report-shell", tt("bgr.title", "Branch General Report"), { lang })) {
-                  printScreen();
+          <PageActionsMenu
+            items={[
+              {
+                key: "print",
+                label: tt("bgr.print", "Print"),
+                icon: <Printer className="h-3.5 w-3.5" />,
+                onClick: () => {
+                  import("@/lib/reports/print-dom-fragment").then((m) => {
+                    if (!m.printDomFragmentViaModal("branch-general-report-shell", tt("bgr.title", "Branch General Report"), { lang })) printScreen();
+                  });
                 }
-              });
-            }}
-          >
-            <Download className="h-3 w-3 text-blue-600" />
-            {tt("bgr.pdf_btn", "PDF")}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-[11px] font-bold gap-1 bg-white border-slate-300 hover:bg-slate-50 focus:ring-1 focus:ring-indigo-500 py-0 px-2"
-            onClick={() => setExpandedView((current) => !current)}
-          >
-            {expandedView ? <Minimize2 className="h-3 w-3" /> : <Expand className="h-3 w-3" />}
-            {expandedView ? tt("bgr.shrink", "Shrink") : tt("bgr.expand", "Expand")}
-          </Button>
+              },
+              {
+                key: "pdf",
+                label: tt("bgr.pdf_btn", "PDF"),
+                icon: <Download className="h-3.5 w-3.5 text-blue-600" />,
+                onClick: () => {
+                  import("@/lib/reports/print-dom-fragment").then((m) => {
+                    if (!m.printDomFragmentViaModal("branch-general-report-shell", tt("bgr.title", "Branch General Report"), { lang })) printScreen();
+                  });
+                }
+              },
+              {
+                key: "expand",
+                label: expandedView ? tt("bgr.shrink", "Shrink") : tt("bgr.expand", "Expand"),
+                icon: expandedView ? <Minimize2 className="h-3.5 w-3.5" /> : <Expand className="h-3.5 w-3.5" />,
+                onClick: () => setExpandedView((current) => !current)
+              }
+            ]}
+          />
         </div>,
         actionsSlot
       )}
