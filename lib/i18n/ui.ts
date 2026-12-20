@@ -17256,6 +17256,49 @@ export type UiKey =
   | "printdoc.s_place"
   | "printdoc.s_text1"
   | "printdoc.s_text2"
+  | "rpb.title"
+  | "rpb.search"
+  | "rpb.refresh"
+  | "rpb.load_error"
+  | "rpb.to_receive"
+  | "rpb.to_pay"
+  | "rpb.bills"
+  | "rpb.nothing_open"
+  | "rpb.overdue"
+  | "rpb.today"
+  | "rpb.in_24h"
+  | "rpb.in_48h"
+  | "rpb.later"
+  | "rpb.no_due_date"
+  | "rpb.collect_from"
+  | "rpb.pay_to"
+  | "rpb.nothing_collect_today"
+  | "rpb.nothing_pay_today"
+  | "rpb.logged_in_branch"
+  | "rpb.user"
+  | "rpb.branch"
+  | "rpb.country"
+  | "rpb.countries"
+  | "rpb.branches"
+  | "rpb.due_today_overdue"
+  | "rpb.empty"
+  | "rpb.due_payments"
+  | "rpb.all"
+  | "rpb.receivable"
+  | "rpb.payable"
+  | "rpb.any_time"
+  | "rpb.col_due"
+  | "rpb.col_window"
+  | "rpb.col_bill"
+  | "rpb.col_bill_date"
+  | "rpb.col_type"
+  | "rpb.col_party"
+  | "rpb.col_total"
+  | "rpb.col_paid"
+  | "rpb.col_balance"
+  | "rpb.col_action"
+  | "rpb.open_form"
+  | "rpb.completed_sa"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -48893,6 +48936,49 @@ const en: Dict = {
   "setmenu.theme_colors": "Theme Colors",
   "setmenu.theme_colors_desc": "Choose one of 10 ERP colors. Your selection is saved automatically.",
   "setmenu.core_configuration_desc": "All settings modules are synced with role-based access permissions. Super Admins have full access across all countries and branch networks.",
+  "rpb.title": "Receivable & Payable",
+  "rpb.search": "Search bill, party, branch…",
+  "rpb.refresh": "Refresh",
+  "rpb.load_error": "Could not load the bills.",
+  "rpb.to_receive": "To receive (Receivable)",
+  "rpb.to_pay": "To pay (Payable)",
+  "rpb.bills": "bills",
+  "rpb.nothing_open": "Nothing open",
+  "rpb.overdue": "Overdue",
+  "rpb.today": "Today",
+  "rpb.in_24h": "24 h",
+  "rpb.in_48h": "48 h",
+  "rpb.later": "Later",
+  "rpb.no_due_date": "No due date",
+  "rpb.collect_from": "Collect from",
+  "rpb.pay_to": "Pay to",
+  "rpb.nothing_collect_today": "Nothing to collect today",
+  "rpb.nothing_pay_today": "Nothing to pay today",
+  "rpb.logged_in_branch": "Logged in from this branch",
+  "rpb.user": "User",
+  "rpb.branch": "Branch",
+  "rpb.country": "Country",
+  "rpb.countries": "Countries",
+  "rpb.branches": "Branches",
+  "rpb.due_today_overdue": "Due today and overdue",
+  "rpb.empty": "No open bills.",
+  "rpb.due_payments": "Due payments",
+  "rpb.all": "All",
+  "rpb.receivable": "To receive",
+  "rpb.payable": "To pay",
+  "rpb.any_time": "Any time",
+  "rpb.col_due": "Due",
+  "rpb.col_window": "Window",
+  "rpb.col_bill": "Bill #",
+  "rpb.col_bill_date": "Bill date",
+  "rpb.col_type": "Type",
+  "rpb.col_party": "Party",
+  "rpb.col_total": "Bill total",
+  "rpb.col_paid": "Paid",
+  "rpb.col_balance": "Balance",
+  "rpb.col_action": "Action",
+  "rpb.open_form": "Open payment form",
+  "rpb.completed_sa": "Completed — Super Admin only",
 };
 
 const ur: Dict = {
@@ -80496,6 +80582,49 @@ const ur: Dict = {
   "setmenu.theme_colors": "تھیم کے رنگ",
   "setmenu.theme_colors_desc": "10 ERP رنگوں میں سے ایک منتخب کریں۔ آپ کا انتخاب خود بخود محفوظ ہو جاتا ہے۔",
   "setmenu.core_configuration_desc": "تمام سیٹنگز ماڈیولز کردار پر مبنی رسائی کے اختیارات کے ساتھ منسلک ہیں۔ سپر ایڈمنز کو تمام ممالک اور برانچ نیٹ ورکس تک مکمل رسائی حاصل ہے۔",
+  "rpb.title": "وصولی اور ادائیگی",
+  "rpb.search": "بل، پارٹی، برانچ تلاش کریں…",
+  "rpb.refresh": "تازہ کریں",
+  "rpb.load_error": "بل لوڈ نہیں ہو سکے۔",
+  "rpb.to_receive": "وصول کرنا ہے (وصولی)",
+  "rpb.to_pay": "ادا کرنا ہے (ادائیگی)",
+  "rpb.bills": "بل",
+  "rpb.nothing_open": "کوئی بقایا نہیں",
+  "rpb.overdue": "تاریخ گزر گئی",
+  "rpb.today": "آج",
+  "rpb.in_24h": "24 گھنٹے",
+  "rpb.in_48h": "48 گھنٹے",
+  "rpb.later": "بعد میں",
+  "rpb.no_due_date": "مقررہ تاریخ نہیں",
+  "rpb.collect_from": "وصول کریں از",
+  "rpb.pay_to": "ادا کریں بنام",
+  "rpb.nothing_collect_today": "آج کچھ وصول نہیں کرنا",
+  "rpb.nothing_pay_today": "آج کچھ ادا نہیں کرنا",
+  "rpb.logged_in_branch": "اس برانچ سے لاگ اِن",
+  "rpb.user": "یوزر",
+  "rpb.branch": "برانچ",
+  "rpb.country": "ملک",
+  "rpb.countries": "ممالک",
+  "rpb.branches": "برانچیں",
+  "rpb.due_today_overdue": "آج کی اور گزری ہوئی ادائیگیاں",
+  "rpb.empty": "کوئی بقایا بل نہیں۔",
+  "rpb.due_payments": "واجب الادا ادائیگیاں",
+  "rpb.all": "سب",
+  "rpb.receivable": "وصولی",
+  "rpb.payable": "ادائیگی",
+  "rpb.any_time": "کسی بھی وقت",
+  "rpb.col_due": "مقررہ تاریخ",
+  "rpb.col_window": "مدت",
+  "rpb.col_bill": "بل نمبر",
+  "rpb.col_bill_date": "بل کی تاریخ",
+  "rpb.col_type": "قسم",
+  "rpb.col_party": "پارٹی",
+  "rpb.col_total": "بل کی کل رقم",
+  "rpb.col_paid": "ادا شدہ",
+  "rpb.col_balance": "بقایا",
+  "rpb.col_action": "عمل",
+  "rpb.open_form": "ادائیگی کا فارم کھولیں",
+  "rpb.completed_sa": "مکمل — صرف سپر ایڈمن",
 };
 
 const ar: Dict = {
@@ -112100,6 +112229,49 @@ const ar: Dict = {
   "setmenu.theme_colors": "ألوان السمة",
   "setmenu.theme_colors_desc": "اختر واحدًا من 10 ألوان للنظام. يتم حفظ اختيارك تلقائيًا.",
   "setmenu.core_configuration_desc": "جميع وحدات الإعدادات متزامنة مع صلاحيات الوصول حسب الدور. يمتلك المشرفون العامون صلاحية الوصول الكاملة عبر جميع الدول وشبكات الفروع.",
+  "rpb.title": "المستحقات والمدفوعات",
+  "rpb.search": "ابحث عن فاتورة، طرف، فرع…",
+  "rpb.refresh": "تحديث",
+  "rpb.load_error": "تعذر تحميل الفواتير.",
+  "rpb.to_receive": "للتحصيل (مستحقات)",
+  "rpb.to_pay": "للدفع (مدفوعات)",
+  "rpb.bills": "فواتير",
+  "rpb.nothing_open": "لا يوجد مستحق",
+  "rpb.overdue": "متأخر",
+  "rpb.today": "اليوم",
+  "rpb.in_24h": "24 ساعة",
+  "rpb.in_48h": "48 ساعة",
+  "rpb.later": "لاحقًا",
+  "rpb.no_due_date": "بدون تاريخ استحقاق",
+  "rpb.collect_from": "حصّل من",
+  "rpb.pay_to": "ادفع إلى",
+  "rpb.nothing_collect_today": "لا يوجد تحصيل اليوم",
+  "rpb.nothing_pay_today": "لا يوجد دفع اليوم",
+  "rpb.logged_in_branch": "تم تسجيل الدخول من هذا الفرع",
+  "rpb.user": "المستخدم",
+  "rpb.branch": "الفرع",
+  "rpb.country": "الدولة",
+  "rpb.countries": "الدول",
+  "rpb.branches": "الفروع",
+  "rpb.due_today_overdue": "المستحق اليوم والمتأخر",
+  "rpb.empty": "لا توجد فواتير مفتوحة.",
+  "rpb.due_payments": "الدفعات المستحقة",
+  "rpb.all": "الكل",
+  "rpb.receivable": "تحصيل",
+  "rpb.payable": "دفع",
+  "rpb.any_time": "أي وقت",
+  "rpb.col_due": "الاستحقاق",
+  "rpb.col_window": "المدة",
+  "rpb.col_bill": "رقم الفاتورة",
+  "rpb.col_bill_date": "تاريخ الفاتورة",
+  "rpb.col_type": "النوع",
+  "rpb.col_party": "الطرف",
+  "rpb.col_total": "إجمالي الفاتورة",
+  "rpb.col_paid": "المدفوع",
+  "rpb.col_balance": "الرصيد",
+  "rpb.col_action": "إجراء",
+  "rpb.open_form": "فتح نموذج الدفع",
+  "rpb.completed_sa": "مكتمل — للمشرف العام فقط",
 };
 
 const fa: Dict = {
@@ -143703,6 +143875,49 @@ const fa: Dict = {
   "setmenu.theme_colors": "رنگ‌های پوسته",
   "setmenu.theme_colors_desc": "یکی از 10 رنگ سیستم را انتخاب کنید. انتخاب شما به‌صورت خودکار ذخیره می‌شود.",
   "setmenu.core_configuration_desc": "همه بخش‌های تنظیمات با مجوزهای دسترسی بر اساس نقش همگام هستند. مدیران کل به تمام کشورها و شبکه‌های شعب دسترسی کامل دارند.",
+  "rpb.title": "دریافتنی و پرداختنی",
+  "rpb.search": "جستجوی صورتحساب، طرف، شعبه…",
+  "rpb.refresh": "بازخوانی",
+  "rpb.load_error": "صورتحساب‌ها بارگیری نشد.",
+  "rpb.to_receive": "دریافت کردنی (دریافتنی)",
+  "rpb.to_pay": "پرداخت کردنی (پرداختنی)",
+  "rpb.bills": "صورتحساب",
+  "rpb.nothing_open": "چیزی باز نیست",
+  "rpb.overdue": "سررسید گذشته",
+  "rpb.today": "امروز",
+  "rpb.in_24h": "۲۴ ساعت",
+  "rpb.in_48h": "۴۸ ساعت",
+  "rpb.later": "بعدا",
+  "rpb.no_due_date": "بدون تاریخ سررسید",
+  "rpb.collect_from": "دریافت از",
+  "rpb.pay_to": "پرداخت به",
+  "rpb.nothing_collect_today": "امروز دریافتی نیست",
+  "rpb.nothing_pay_today": "امروز پرداختی نیست",
+  "rpb.logged_in_branch": "ورود از این شعبه",
+  "rpb.user": "کاربر",
+  "rpb.branch": "شعبه",
+  "rpb.country": "کشور",
+  "rpb.countries": "کشورها",
+  "rpb.branches": "شعبه‌ها",
+  "rpb.due_today_overdue": "سررسید امروز و گذشته",
+  "rpb.empty": "صورتحساب بازی نیست.",
+  "rpb.due_payments": "پرداخت‌های سررسید",
+  "rpb.all": "همه",
+  "rpb.receivable": "دریافتنی",
+  "rpb.payable": "پرداختنی",
+  "rpb.any_time": "هر زمان",
+  "rpb.col_due": "سررسید",
+  "rpb.col_window": "بازه",
+  "rpb.col_bill": "شماره صورتحساب",
+  "rpb.col_bill_date": "تاریخ صورتحساب",
+  "rpb.col_type": "نوع",
+  "rpb.col_party": "طرف حساب",
+  "rpb.col_total": "جمع صورتحساب",
+  "rpb.col_paid": "پرداخت‌شده",
+  "rpb.col_balance": "مانده",
+  "rpb.col_action": "اقدام",
+  "rpb.open_form": "باز کردن فرم پرداخت",
+  "rpb.completed_sa": "تکمیل‌شده — فقط مدیر ارشد",
 };
 
 const ps: Dict = {
@@ -175313,6 +175528,49 @@ const ps: Dict = {
   "setmenu.theme_colors": "د بڼې رنګونه",
   "setmenu.theme_colors_desc": "له 10 سیسټم رنګونو څخه یو وټاکئ. ستاسو ټاکنه په اتوماتيک ډول خوندي کېږي.",
   "setmenu.core_configuration_desc": "د ترتیباتو ټولې برخې د رول پر بنسټ د لاسرسي اجازو سره همغږې دي. سوپر اډمینان ټولو هېوادونو او د څانګو شبکو ته بشپړ لاسرسی لري.",
+  "rpb.title": "ترلاسه کېدونکي او ورکړه",
+  "rpb.search": "بل، اړخ، څانګه ولټوئ…",
+  "rpb.refresh": "تازه کول",
+  "rpb.load_error": "بلونه پورته نه شول.",
+  "rpb.to_receive": "ترلاسه کول (ترلاسه کېدونکي)",
+  "rpb.to_pay": "ورکول (ورکړه)",
+  "rpb.bills": "بلونه",
+  "rpb.nothing_open": "هیڅ پاتې نه دي",
+  "rpb.overdue": "وخت تېر شوی",
+  "rpb.today": "نن",
+  "rpb.in_24h": "24 ساعته",
+  "rpb.in_48h": "48 ساعته",
+  "rpb.later": "وروسته",
+  "rpb.no_due_date": "د ورکړې نېټه نشته",
+  "rpb.collect_from": "ترلاسه کړئ له",
+  "rpb.pay_to": "ورکړئ ته",
+  "rpb.nothing_collect_today": "نن هیڅ ترلاسه کول نشته",
+  "rpb.nothing_pay_today": "نن هیڅ ورکول نشته",
+  "rpb.logged_in_branch": "له دې څانګې ننوتل",
+  "rpb.user": "کارن",
+  "rpb.branch": "څانګه",
+  "rpb.country": "هېواد",
+  "rpb.countries": "هېوادونه",
+  "rpb.branches": "څانګې",
+  "rpb.due_today_overdue": "نن او تېرې ورکړې",
+  "rpb.empty": "هیڅ خلاص بل نشته.",
+  "rpb.due_payments": "د ورکړې وړ پیسې",
+  "rpb.all": "ټول",
+  "rpb.receivable": "ترلاسه کول",
+  "rpb.payable": "ورکول",
+  "rpb.any_time": "هر وخت",
+  "rpb.col_due": "نېټه",
+  "rpb.col_window": "موده",
+  "rpb.col_bill": "د بل شمېره",
+  "rpb.col_bill_date": "د بل نېټه",
+  "rpb.col_type": "ډول",
+  "rpb.col_party": "اړخ",
+  "rpb.col_total": "د بل ټوله",
+  "rpb.col_paid": "ورکړل شوي",
+  "rpb.col_balance": "پاتې",
+  "rpb.col_action": "کړنه",
+  "rpb.open_form": "د ورکړې فورمه پرانیزئ",
+  "rpb.completed_sa": "بشپړ — یوازې سوپر اډمین",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

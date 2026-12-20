@@ -262,6 +262,12 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     ],
   },
   {
+    key: "receivable-payable",
+    label: nt("Receivable & Payable"),
+    icon: CircleDollarSign,
+    href: "/dashboard/receivable-payable",
+  },
+  {
     key: "expenses",
     label: nt("Expenses"),
     icon: Banknote,
@@ -1188,7 +1194,9 @@ function DigitalDockPremiumSidebarContent({
   const menuQuery = [transferMode ? "transfer=1" : "", templatesMode ? "templates=1" : "", localMode ? "source=local" : "", paymentOptionSource ? `source=${paymentOptionSource}` : ""].filter(Boolean).join("&");
   const menuPath = menuQuery ? `${pathname}?${menuQuery}` : pathname;
   const lang = useActiveLanguage();
-  const tr = (s: string) => s === "Sales Transfer Payment"
+  const tr = (s: string) => s === "Receivable & Payable"
+    ? tUi(lang, "rpb.title", "Receivable & Payable")
+    : s === "Sales Transfer Payment"
     ? tUi(lang, "nav.sales_transfer_payment")
     : s === "Invoice Templates" ? tUi(lang, "invtpl.invoice_templates", "Invoice Templates")
     : s === "Print Templates" ? tUi(lang, "invtpl.print_templates", "Print Templates")
