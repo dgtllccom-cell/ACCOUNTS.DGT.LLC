@@ -1865,68 +1865,19 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                         <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                         <span>{tr("selectEmployee")}</span>
                       </div>
-                      <div className="inline-flex flex-wrap rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-0.5 gap-1 shadow-2xs">
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("all")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "all"
-                              ? "bg-slate-900 text-white shadow-xs dark:bg-slate-800"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
-                          }`}
+                      {/* "Show" dropdown (All / Customers / Employees); the Gender filter is removed */}
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        <span>{th("Show")}</span>
+                        <select
+                          value={genderFilter === "customers" || genderFilter === "employees" ? genderFilter : "all"}
+                          onChange={(e) => setGenderFilter(e.target.value as typeof genderFilter)}
+                          className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-950"
                         >
-                          <Users className="h-3 w-3" />
-                          <span>{tr("genderAll")} ({combinedProfiles.length})</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("customers")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "customers"
-                              ? "bg-blue-600 text-white shadow-xs"
-                              : "text-slate-600 dark:text-slate-400 hover:text-blue-600"
-                          }`}
-                        >
-                          <Users className="h-3 w-3 text-blue-500" />
-                          <span>{tr("customersOnly")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("employees")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "employees"
-                              ? "bg-emerald-600 text-white shadow-xs"
-                              : "text-slate-600 dark:text-slate-400 hover:text-emerald-600"
-                          }`}
-                        >
-                          <Briefcase className="h-3 w-3 text-emerald-500" />
-                          <span>{tr("employeesOnly")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("male")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "male"
-                              ? "bg-slate-900 text-white shadow-xs dark:bg-slate-800"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
-                          }`}
-                        >
-                          <User className="h-3 w-3" />
-                          <span>{tr("genderMale")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("female")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "female"
-                              ? "bg-slate-900 text-white shadow-xs dark:bg-slate-800"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
-                          }`}
-                        >
-                          <UserCheck className="h-3 w-3" />
-                          <span>{tr("genderFemale")}</span>
-                        </button>
-                      </div>
+                          <option value="all">{tr("genderAll")} ({combinedProfiles.length})</option>
+                          <option value="customers">{tr("customersOnly")}</option>
+                          <option value="employees">{tr("employeesOnly")}</option>
+                        </select>
+                      </label>
                     </div>
 
                     <SearchSelect
@@ -2073,8 +2024,8 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                     </div>
                   )}
 
-                  {/* Editable Full Name & Personal Information (Direct & Override) */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-3">
+                  {/* Editable Full Name & Personal Information (Direct & Override). Hidden once an Employee is picked: the values are still filled from the Employee Master in state. */}
+                  <div className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-3 ${selectedEmployeeId && !editUserId ? "hidden" : ""}`}>
                     <Label className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <User className="h-4 w-4 text-emerald-600" />
                       <span>{editUserId ? "Edit User Profile & Identity Information" : "User Profile & Identity Details"}</span>
@@ -2190,9 +2141,10 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
 
               {/* STEP 2: Role & Branch Access Scope */}
               {step === 2 && (
-                <div className="space-y-4">
+                <div className="flex flex-col gap-4">
+                  {/* Layout only: Role is shown first (order-1), then Country, then Branch; the fine-grained system role select stays in state but is hidden */}
                   {/* 1. Country & Operational Section */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-3">
+                  <div className="order-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-3">
                     <Label className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <MapPin className="h-4 w-4 text-emerald-600" />
                       <span>{centralT(activeLang, "urw2.branch_scope_heading" as never, "1. Country & Operational Section")}</span>
@@ -2265,7 +2217,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                   </div>
 
                   {/* 2. Branch Assignment (scoped to Country and Operational Section) */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-3">
+                  <div className="order-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-3">
                     <Label className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <Shield className="h-4 w-4 text-emerald-600" />
                       <span>{`2. Assigned Branch (${operationalDomain === "shipping" ? "Shipping Line Section" : "Business Section"})`}</span>
@@ -2337,7 +2289,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                   </div>
 
                   {/* 3. User Role & Authority Tier */}
-                  <div className="rounded-xl border border-teal-200 dark:border-teal-900 bg-teal-50/50 dark:bg-teal-950/20 p-3.5 space-y-3">
+                  <div className="order-1 rounded-xl border border-teal-200 dark:border-teal-900 bg-teal-50/50 dark:bg-teal-950/20 p-3.5 space-y-3">
                     <Label className="text-xs font-bold uppercase tracking-wider text-teal-900 dark:text-teal-300 flex items-center gap-1.5">
                       <ShieldCheck className="h-4 w-4 text-teal-600" />
                       <span>{centralT(activeLang, "urw2.user_type_heading" as never, "3. User Category & Authority Tier")}</span>
@@ -2491,8 +2443,14 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                     )}
                   </div>
 
-                  {/* Collapsible Fine-Grained Role Select */}
-                  <div className="space-y-1 pt-1">
+                  {/* One green scope line: Super Admin > Country > Main > City - code and the system role */}
+                  <div className="order-5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+                    {[th("Super Admin"), selectedCountry?.name, selectedMainBranch?.name, selectedCityBranch?.name].filter(Boolean).join(" > ")}
+                    {branchCode ? ` · ${branchCode}` : ""} · {String(role || "").replace(/_/g, " ")}
+                  </div>
+
+                  {/* Collapsible Fine-Grained Role Select (hidden: the role cards above set it) */}
+                  <div className="order-4 hidden space-y-1 pt-1">
                     <Label className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
                       <span>{tr("role")} (Detailed System Privilege)</span>
                       <span className="font-mono text-emerald-600 font-bold">{role}</span>
