@@ -89,6 +89,7 @@ import { openUserA4ReportWindow } from "@/lib/reports/open-user-a4-report-window
 import { UserProfileReportModal, UserProfileData } from "./user-profile-report-modal";
 import { ClearingAgentPicker } from "@/features/shipping/components/clearing-agent-picker";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { Th } from "@/components/ui/translated-th";
 
 type MainBranchRow = { id: string; name: string; code: string; local_currency: string; is_main: boolean; city_id?: string | null };
@@ -202,6 +203,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
   const [banner, setBanner] = useState<Banner>(null);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<WizardStep>(1);
+  const { context: ctxUser } = useBranchUserContext();
   // Design only: the new Review & Save screen's "I have checked the whole report" tick.
   const [reviewChecked, setReviewChecked] = useState(false);
 
@@ -1442,6 +1444,22 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
           ]}
         />
       </PageStrip>
+
+{/* 3 compact cards (display only) */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">{centralT(activeLang, "ds.created_by" as never, "Created by")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.user_allowed" as never, "User")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.userName || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.role" as never, "Role")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.role || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "lgr.branch" as never, "Branch")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.branchName || "—"}</span></div></div>
+        </div>
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-amber-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">{centralT(activeLang, "ds.last_update" as never, "Last update")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.created_on" as never, "Created On")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{new Date().toLocaleDateString(activeLang, { day: "2-digit", month: "short", year: "numeric" })}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.updated_by" as never, "Updated by")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.userName || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.progress" as never, "Progress")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{centralT(activeLang, "ds.step_of" as never, "Step {a} of {b}").replace("{a}", String(step)).replace("{b}", "5")}</span></div></div>
+        </div>
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{centralT(activeLang, "ds.record_language" as never, "Record & language")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.language" as never, "Language")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{String(activeLang).toUpperCase()}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.draft_not_saved" as never, "New entry — not saved yet")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{savedUserData ? "✓" : "—"}</span></div></div>
+        </div>
+      </div>
 
       {/* Progress Steps Header (data-studio-steps: compact 4-across strip on phones in the Studio theme) */}
       <div className="grid gap-2 sm:grid-cols-5" data-studio-steps>
