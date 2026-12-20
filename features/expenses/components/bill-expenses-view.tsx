@@ -1034,7 +1034,8 @@ function BillExpenseDetailModal({
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const canReopen = useErpScope().isSuperAdmin; // transferred bills are locked for Country / Branch Admin
+  const erpScope = useErpScope();
+  const canReopen = Boolean(erpScope.isSuperAdmin || (erpScope.roles ?? []).some((r) => r === "super_admin" || r === "admin" || r === "country_admin")); // reopen = balanced reversal + audit; Admin roles only
   const [err, setErr] = useState<string | null>(null);
   const [form, setForm] = useState({ expenseType: "shipping", details: "", currency: "", amount: "", exchangeRate: "", taxMode: "exempt" as TaxMode, taxCode: "" });
   const formRef = useRef<HTMLDivElement>(null);

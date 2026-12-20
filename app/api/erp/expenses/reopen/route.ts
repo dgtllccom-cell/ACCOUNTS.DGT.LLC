@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
-import { authorize } from "@/lib/permissions/middleware";
+import { authorize, canAccessCityBranch } from "@/lib/permissions/middleware";
 import { assertCanReopenTransferredExpense } from "@/lib/permissions/bill-expense-domain";
 import { auditApiAction } from "@/lib/api/audit";
 import { withLocalPg } from "@/lib/db/local-postgres";
@@ -32,11 +32,12 @@ export async function POST(req: NextRequest) {
 
     return await withKeyedLock(`expense-bill-transfer:${body.billId}`, async () => {
       const bill = await withLocalPg(async (sql) => {
-        const [b] = await sql`select id, serial_no, bill_title, transferred_to_roznamcha, roznamcha_entry_id from public.expenses_bills where id = ${body.billId}::uuid and deleted_at is null limit 1`;
+        const [b] = await sql`select id, serial_no, bill_title, branch_id, transferred_to_roznamcha, roznamcha_entry_id from public.expenses_bills where id = ${body.billId}::uuid and deleted_at is null limit 1`;
         return b ?? null;
       });
       if (bill === undefined) throw new ApiClientError("Reopening a bill needs a direct database connection.", { status: 503, code: "NO_DB" });
       if (!bill) throw new ApiClientError("Bill not found.", { status: 404, code: "NOT_FOUND" });
+      if (!canAccessCityBranch(session, bill.branch_id)) throw new ApiClientError("This bill belongs to a branch outside your assigned scope.", { status: 403, code: "FORBIDDEN" });
       if (!bill.transferred_to_roznamcha || !bill.roznamcha_entry_id) throw new ApiClientError("This bill is not transferred.", { status: 409, code: "NOT_TRANSFERRED" });
 
       const admin = createSupabaseAdminClient() as any;
