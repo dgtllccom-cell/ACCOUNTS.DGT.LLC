@@ -2,6 +2,11 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.created_by"
+  | "ds.last_update"
+  | "ds.updated_by"
+  | "ds.role"
+  | "ds.draft_not_saved"
   | "ds.language"
   | "ds.acct_info"
   | "ds.audit_info"
@@ -17320,6 +17325,11 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.created_by": "Created by",
+  "ds.last_update": "Last update",
+  "ds.updated_by": "Updated by",
+  "ds.role": "Role",
+  "ds.draft_not_saved": "New entry — not saved yet",
   "ds.language": "Language",
   "ds.acct_info": "Account Information",
   "ds.audit_info": "Audit Information",
@@ -49015,6 +49025,11 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.created_by": "بنانے والا",
+  "ds.last_update": "آخری اپڈیٹ",
+  "ds.updated_by": "اپڈیٹ کرنے والا",
+  "ds.role": "کردار",
+  "ds.draft_not_saved": "نیا اندراج — ابھی محفوظ نہیں",
   "ds.language": "زبان",
   "ds.acct_info": "اکاؤنٹ کی معلومات",
   "ds.audit_info": "آڈٹ معلومات",
@@ -80677,6 +80692,11 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.created_by": "أنشأه",
+  "ds.last_update": "آخر تحديث",
+  "ds.updated_by": "حدّثه",
+  "ds.role": "الدور",
+  "ds.draft_not_saved": "إدخال جديد — لم يُحفظ بعد",
   "ds.language": "اللغة",
   "ds.acct_info": "معلومات الحساب",
   "ds.audit_info": "معلومات التدقيق",
@@ -112340,6 +112360,11 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.created_by": "ایجادکننده",
+  "ds.last_update": "آخرین به‌روزرسانی",
+  "ds.updated_by": "به‌روزرسانی توسط",
+  "ds.role": "نقش",
+  "ds.draft_not_saved": "ورودی جدید — هنوز ذخیره نشده",
   "ds.language": "زبان",
   "ds.acct_info": "اطلاعات حساب",
   "ds.audit_info": "اطلاعات حسابرسی",
@@ -144002,6 +144027,11 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.created_by": "جوړوونکی",
+  "ds.last_update": "وروستی تازه کول",
+  "ds.updated_by": "تازه کوونکی",
+  "ds.role": "رول",
+  "ds.draft_not_saved": "نوی ننوتنه — تر اوسه نه ده ساتل شوې",
   "ds.language": "ژبه",
   "ds.acct_info": "د حساب معلومات",
   "ds.audit_info": "د پلټنې معلومات",

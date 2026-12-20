@@ -15,7 +15,7 @@ export function PageStrip({ title, subtitle, children }: { title: ReactNode; sub
   const router = useRouter();
   const lang = useActiveLanguage();
   return (
-    <div className="no-print flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-s-4 border-slate-200 border-s-blue-600 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:border-s-blue-500 dark:bg-slate-950">
+    <div data-page-chrome className="no-print flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-s-4 border-slate-200 border-s-blue-600 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:border-s-blue-500 dark:bg-slate-950">
       <button
         type="button"
         onClick={() => router.back()}
