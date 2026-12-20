@@ -465,8 +465,8 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
             {generalSummaryCards.map((c) => (
               <Card key={c.label} className={`border-t-4 ${c.accent} shadow-sm opacity-90 transition-opacity hover:opacity-100`}>
-                <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
-                  <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                <CardHeader className="px-3.5 pt-3 pb-1">
+                  <CardTitle className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
                     <c.icon className="h-3.5 w-3.5" /> {c.label}
                   </CardTitle>
                 </CardHeader>
@@ -479,11 +479,11 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           </div>
         ) : (
           /* Prototype analytic header (3 cards; + Branch & User details for Country/Branch roles) */
-          <div className={`grid grid-cols-1 gap-3 ${showBranchUserCard ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+          <div className={`grid grid-cols-1 gap-3 ${showBranchUserCard ? "md:grid-cols-2 xl:grid-cols-4" : "lg:grid-cols-3"}`}>
             {/* 1. Summary */}
-            <Card className="border-t-4 border-t-blue-500 shadow-sm">
-              <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
-                <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+            <Card className="rounded-2xl border-t-[3px] border-t-blue-500 shadow-sm">
+              <CardHeader className="px-3.5 pt-3 pb-1">
+                <CardTitle className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
                   <Receipt className="h-3.5 w-3.5" /> {s.t("summary_title", "Summary")}
                 </CardTitle>
               </CardHeader>
@@ -501,9 +501,9 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
               </CardContent>
             </Card>
             {/* 2. Country-wise bills */}
-            <Card className="border-t-4 border-t-purple-500 shadow-sm">
-              <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
-                <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+            <Card className="rounded-2xl border-t-[3px] border-t-purple-500 shadow-sm">
+              <CardHeader className="px-3.5 pt-3 pb-1">
+                <CardTitle className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
                   <Building2 className="h-3.5 w-3.5" /> {s.t("country_wise_bills", "Country-wise bills")}
                 </CardTitle>
               </CardHeader>
@@ -533,9 +533,9 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
               </CardContent>
             </Card>
             {/* 3. Expense bills by type */}
-            <Card className="border-t-4 border-t-amber-500 shadow-sm">
-              <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
-                <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+            <Card className="rounded-2xl border-t-[3px] border-t-amber-500 shadow-sm">
+              <CardHeader className="px-3.5 pt-3 pb-1">
+                <CardTitle className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
                   <Calculator className="h-3.5 w-3.5" /> {s.t("exp_bills_by_type", "Expense bills by type")}
                 </CardTitle>
               </CardHeader>
@@ -566,9 +566,9 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
             </Card>
             {/* 4. Branch & User details (Country / Branch roles only — real session data, no sensitive fields) */}
             {showBranchUserCard && (
-              <Card className="border-t-4 border-t-emerald-500 shadow-sm">
-                <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
-                  <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+              <Card className="rounded-2xl border-t-[3px] border-t-emerald-500 shadow-sm">
+                <CardHeader className="px-3.5 pt-3 pb-1">
+                  <CardTitle className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
                     <Building2 className="h-3.5 w-3.5" /> {s.t("branch_user_details", "Branch & user details")}
                   </CardTitle>
                 </CardHeader>
@@ -1559,9 +1559,9 @@ function BillExpenseDetailModal({
               {be.eligibility === "active" && showLegacyAdd && (
                 <div ref={formRef}>
                 <Card className="border-t-4 border-t-amber-400 shadow-sm">
-                  <CardHeader className="border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                  <CardHeader className="px-3.5 pt-3 pb-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                      <CardTitle className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
                         <Plus className="h-3.5 w-3.5" /> {s.t("add_new_entry", "Add New Entry")}
                       </CardTitle>
                       <Link
@@ -1652,7 +1652,7 @@ function BillExpenseDetailModal({
               {/* Additional expenses table */}
               <Card className="overflow-hidden shadow-sm">
                 <CardHeader className="flex-row items-center justify-between border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
-                  <CardTitle className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                  <CardTitle className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
                     <Calculator className="h-3.5 w-3.5" /> {s.t("additional_expenses", "Additional Expenses")}
                   </CardTitle>
                   <span className="font-mono text-xs font-bold text-rose-600">{baseCurrency ? `${baseCurrency} ` : ""}{money(be.expenseTotal)}</span>
