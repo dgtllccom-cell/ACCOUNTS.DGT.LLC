@@ -9,12 +9,12 @@ import { accountRowText, type AccountDirectoryRow } from "@/lib/whatsapp/account
 
 type LinkKind = "whatsapp" | "call" | "email" | "text";
 
-/** The address a click opens: WhatsApp chat, phone call or a new e-mail to that address. */
+/** What a click opens: the ERP own WhatsApp inbox (chat with the number), a phone call, or the ERP own e-mail compose to that address. Sent from the signed-in user scoped account. */
 export function contactHref(kind: LinkKind, value: string): string | null {
-  if (kind === "email") return /^[^\s@]+@[^\s@]+$/.test(value) ? `mailto:${value}` : null;
+  if (kind === "email") return /^[^\s@]+@[^\s@]+$/.test(value) ? `/dashboard/messages/email?to=${encodeURIComponent(value)}` : null;
   const digits = value.replace(/\D/g, "");
   if (digits.length < 6) return null;
-  if (kind === "whatsapp") return `https://wa.me/${digits}`;
+  if (kind === "whatsapp") return `/dashboard/messages/whatsapp?phone=${digits}`;
   if (kind === "call") return `tel:+${digits}`;
   return null;
 }
@@ -31,8 +31,6 @@ function Lines({ values, kind }: { values: string[]; kind: LinkKind }) {
             key={v}
             href={href}
             dir="ltr"
-            target={kind === "whatsapp" ? "_blank" : undefined}
-            rel={kind === "whatsapp" ? "noopener noreferrer" : undefined}
             onClick={(e) => e.stopPropagation()}
             className="block whitespace-nowrap text-start text-primary hover:underline"
             title={v}

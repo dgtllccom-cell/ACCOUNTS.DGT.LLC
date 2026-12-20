@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { MessageSquare, RefreshCw, Settings, Plus, Users, BookUser } from "lucide-react";
 import { BroadcastDialog } from "./broadcast-dialog";
 import { AccountCardsDialog } from "./account-cards-dialog";
@@ -31,6 +31,17 @@ export function WhatsAppInbox({ session, fill }: Props) {
   const [accounts, setAccounts] = useState<WhatsAppAccount[]>([]);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);
+
+  // A click on a number in WhatsApp Contacts lands here as ?phone=...: open that chat once.
+  const phoneParamDone = useRef(false);
+  useEffect(() => {
+    if (phoneParamDone.current) return;
+    const wanted = new URLSearchParams(window.location.search).get("phone");
+    if (!wanted) return;
+    phoneParamDone.current = true;
+    void handleNewChat(`+${wanted.replace(/\D/g, "")}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     fetchWhatsAppAccounts()
