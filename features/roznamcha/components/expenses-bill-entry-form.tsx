@@ -37,7 +37,7 @@ type TaxCodeRow = {
   country: string;
 };
 
-const ExpensesBillRow = ({ b, total, countryName, currencyCode, branchName, userName, onView, onTransfer, onEdit }: any) => {
+const ExpensesBillRow = ({ b, total, countryName, currencyCode, branchName, userName, onView, onTransfer, onEdit, canReopen }: any) => {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -99,7 +99,7 @@ const ExpensesBillRow = ({ b, total, countryName, currencyCode, branchName, user
                 <button className="flex w-full px-3 py-2 text-slate-700 hover:bg-slate-50 items-center gap-2" onClick={() => { onView(); setMenuOpen(false); }}>
                   <Eye className="w-4 h-4" /> {tt("exp.view_print", "View / Print")}
                 </button>
-                {!b.transferred_to_roznamcha && (
+                {(!b.transferred_to_roznamcha || canReopen) && (
                   <>
                     <button className="flex w-full px-3 py-2 text-blue-600 hover:bg-slate-50 items-center gap-2" onClick={() => { onEdit(); setMenuOpen(false); }}>
                       <Edit className="w-4 h-4" /> {tt("common.edit", "Edit")}
@@ -656,10 +656,24 @@ export function ExpensesBillEntryForm({
     }
   };
 
-  const handleEditBill = (bill: any) => {
+  const canReopenTransferred = Boolean(sessionInfo?.scopes?.isSuperAdmin || (sessionInfo?.roles ?? []).some((r) => r === "super_admin" || r === "admin" || r === "country_admin"));
+  const handleEditBill = async (bill: any) => {
     if (bill.transferred_to_roznamcha) {
-      alert(tt("ebef.alert_cannot_edit_transferred", "Cannot edit a bill that has already been transferred to Roznamcha."));
-      return;
+      if (!canReopenTransferred) {
+        alert(tt("ebef.alert_cannot_edit_transferred", "Cannot edit a bill that has already been transferred to Roznamcha."));
+        return;
+      }
+      // Admin: reverse the posting (balanced contra entry, reason + user kept in the audit log), then correct and transfer again.
+      const reason = (window.prompt(tt("ebl.reopen_reason", "Reason for reopening (required)")) || "").trim();
+      if (reason.length < 5) return;
+      try {
+        await apiPost("/api/erp/expenses/reopen", { billId: bill.id, reason });
+        bill = { ...bill, transferred_to_roznamcha: false, roznamcha_entry_id: null };
+        void fetchRecentBills();
+      } catch (e: any) {
+        alert(e?.message || "Reopen failed");
+        return;
+      }
     }
     setEditingBillId(bill.id);
     setBillDate(bill.bill_date);
@@ -1832,6 +1846,7 @@ export function ExpensesBillEntryForm({
                         onView={() => setViewBill(b)}
                         onTransfer={() => setTransferBill(b)}
                         onEdit={() => handleEditBill(b)}
+                        canReopen={canReopenTransferred}
                       />
                     );
                   })
