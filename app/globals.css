@@ -1320,3 +1320,28 @@ button, a {
 .dark [data-field-error] { background-color: #450a0a !important; border-color: #f87171 !important; }
 [data-field-error-label], [data-field-error-label] * { color: #b91c1c !important; }
 .dark [data-field-error-label], .dark [data-field-error-label] * { color: #fca5a5 !important; }
+
+/* ── Design restyle: clean A4 print for the restyled report pages (layout/style only) ── */
+@media print {
+  /* the table scroll boxes must not clip paper output; sticky columns become normal cells */
+  .overflow-auto, .overflow-y-auto, .overflow-x-auto { overflow: visible !important; max-height: none !important; }
+  table th, table td { position: static !important; }
+  table { min-width: 0 !important; }
+  table thead th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-top: 2px solid #1d4ed8 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  table tbody tr:nth-child(even) td {
+    background: #f8fafc !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .erp-print-header { margin-bottom: 8pt; }
+  [data-print-hide],
+  [data-testid="account-registry-table"] th:last-child,
+  [data-testid="account-registry-table"] td:last-child,
+  [data-testid="coa-register-table"] th:last-child,
+  [data-testid="coa-register-table"] td:last-child { display: none !important; }
+  select, input, [role="menu"] { box-shadow: none !important; }
+}

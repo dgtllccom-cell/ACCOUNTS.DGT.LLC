@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { PrintHeader } from "@/components/ui/print-header";
 import { PageActionsMenu } from "@/components/ui/page-menus";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { getLanguageDirection } from "@/lib/i18n/languages";
@@ -1728,6 +1729,7 @@ export default function SuperAdminAllUsersDirectoryPage() {
         </div>
       )}
 
+      <PrintHeader title={th("S Admin / All Users Directory")} />
       {/* ─── 1. BREADCRUMB & HEADER SECTION ─── */}
       <div className="space-y-3 print:hidden">
         {/* Title & Action Buttons */}

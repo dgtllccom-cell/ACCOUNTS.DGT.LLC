@@ -27,6 +27,7 @@ import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { openGenericErpReport, type GenericReportColumn } from "@/lib/reports/open-generic-erp-report";
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { PrintHeader } from "@/components/ui/print-header";
 
 /* Types */
 type AccountRow = {
@@ -629,7 +630,8 @@ export function AccountSetupReport({
   }
   return (
     <div id="asr-report-shell" className="w-full space-y-4 font-sans antialiased text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
-      {/* ── BREADCRUMB & HEADER ── */}
+      <PrintHeader title={t(lang, "asr.register_title", "Chart of Accounts Register")} scope={reportContext.countryName} />
+      {/* ── HEADER ── */}
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
           <button

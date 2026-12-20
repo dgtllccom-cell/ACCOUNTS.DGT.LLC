@@ -11,6 +11,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { t } from "@/lib/i18n/ui";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { PrintHeader } from "@/components/ui/print-header";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import {
   Bookmark,
@@ -697,6 +698,7 @@ export function UserJournalReport() {
       )}
 
       <main className="min-w-0">
+        <PrintHeader title={thL("User Journal Report")} />
 
         {/* 3 compact cards: Branch & User Details, User Summary (clickable filters), Users by Role */}
         <section className="mb-3 grid grid-cols-1 gap-2.5 md:grid-cols-3">

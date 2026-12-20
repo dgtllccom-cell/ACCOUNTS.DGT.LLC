@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { Th } from "@/components/ui/translated-th";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { PrintHeader } from "@/components/ui/print-header";
 import { PageActionsMenu, PageSortMenu } from "@/components/ui/page-menus";
 import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { SavedText } from "@/components/i18n/saved-text";
@@ -1674,6 +1675,7 @@ export function AccountGeneralReportView({
   return (
     <div className={containerClassName}>
       {actionsPortal && createPortal(pageActionsContent, actionsPortal)}
+      <PrintHeader title={pageTitle} scope={`${activeReportView.label} · ${isSuperAdmin ? tr("GLOBAL ADMIN") : isCountryAdmin ? tr("COUNTRY") : tr("BRANCH")}`} />
 
       {/* Scope Subtitle Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 px-1 py-1">

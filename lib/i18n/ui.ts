@@ -2,6 +2,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.printed_on"
   | "ds.rules"
   | "ds.branch_user_details"
   | "ds.user_summary"
@@ -17277,6 +17278,7 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.printed_on": "Printed on",
   "ds.rules": "Rules",
   "ds.branch_user_details": "Branch & User Details",
   "ds.user_summary": "User Summary",
@@ -48929,6 +48931,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.printed_on": "پرنٹ کی تاریخ",
   "ds.rules": "قواعد",
   "ds.branch_user_details": "برانچ اور صارف کی تفصیل",
   "ds.user_summary": "صارفین کا خلاصہ",
@@ -80548,6 +80551,7 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.printed_on": "تاريخ الطباعة",
   "ds.rules": "القواعد",
   "ds.branch_user_details": "تفاصيل الفرع والمستخدم",
   "ds.user_summary": "ملخص المستخدمين",
@@ -112168,6 +112172,7 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.printed_on": "تاریخ چاپ",
   "ds.rules": "قوانین",
   "ds.branch_user_details": "جزئیات شاخه و کاربر",
   "ds.user_summary": "خلاصه کاربران",
@@ -143787,6 +143792,7 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.printed_on": "د چاپ نیټه",
   "ds.rules": "قواعد",
   "ds.branch_user_details": "د څانګې او کارن توضیحات",
   "ds.user_summary": "د کارنانو لنډیز",

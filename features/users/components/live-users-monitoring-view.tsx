@@ -2,6 +2,7 @@
 
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { PageActionsMenu } from "@/components/ui/page-menus";
+import { PrintHeader } from "@/components/ui/print-header";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -209,7 +210,8 @@ export function LiveUsersMonitoringView() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50/50 dark:bg-slate-950 p-4 md:p-6 lg:p-8 space-y-6">
-      {/* Top Header & Breadcrumbs */}
+      <PrintHeader title={tt("live_users_title", "LIVE USERS / CURRENT WORK")} />
+      {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
           <div className="flex flex-wrap items-center gap-3">
