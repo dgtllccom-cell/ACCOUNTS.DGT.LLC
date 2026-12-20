@@ -2141,6 +2141,8 @@ export function NewAccountSetup({
                 </div>
               </div>
 
+              {/* Entity + Linked Masters share one row (layout only) */}
+              <div className="grid items-start gap-3 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
               {/* Secondary Entity Selector when 1A is Customers & Trade Account */}
               {primaryType === "customers_trade" && (
                 <div className="rounded-xl bg-blue-50/50 dark:bg-blue-950/30 p-3 border border-blue-200/60 dark:border-blue-800/60 flex flex-wrap items-center justify-between gap-3">
@@ -2408,6 +2410,7 @@ export function NewAccountSetup({
                     )}
                   </div>
                 </div>
+              </div>
               </div>
 
               {/* ── Country & Branch Pickers ───────────────────────────────── */}
@@ -3047,6 +3050,20 @@ export function NewAccountSetup({
                   </div>
                 </div>
 
+                {/* Read-only codes from the selected Location Master (display only; no new data): State Code (00 if none), City Code, District */}
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { k: "sc", label: t(lang, "loc.state_code_col", "State Code"), value: addressStates.find((s) => s.id === addressStateId)?.code || "00" },
+                    { k: "cc", label: t(lang, "loc.city_code_col", "City Code"), value: addressCities.find((c) => c.id === addressCityId)?.code || "—" },
+                    { k: "di", label: t(lang, "lochier.district", "District"), value: "—" }
+                  ].map((cell) => (
+                    <div key={cell.k} className="space-y-1">
+                      <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">{cell.label}</Label>
+                      <div dir="ltr" className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-300">{cell.value}</div>
+                    </div>
+                  ))}
+                </div>
+
                 {/* Row 3: Full / Final Address across full width */}
                 <div className="space-y-1">
                   <Label htmlFor="fullAddress" className="text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -3352,7 +3369,7 @@ export function NewAccountSetup({
                           .catch(() => null);
                       }}
                       placeholder={getLabel("searchExistingCompanies", lang)}
-                      createButtonPlacement="both"
+                      createButtonPlacement="inside"
                     />
                   </div>
                   <Button
@@ -3571,6 +3588,7 @@ export function NewAccountSetup({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
                   <div className="flex-1">
                     <BankPicker
+                      createButtonPlacement="inside"
                       label={getLabel("bankMaster", lang)}
                       value={pickerBankId}
                       searchAll
@@ -3810,6 +3828,7 @@ export function NewAccountSetup({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
                   <div className="flex-1">
                     <WarehousePicker
+                      createButtonPlacement="inside"
                       label={getLabel("warehouse", lang)}
                       value={pickerWarehouseId}
                       onValueChange={(val) => setPickerWarehouseId(val || "")}

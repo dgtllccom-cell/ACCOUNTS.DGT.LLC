@@ -3,6 +3,7 @@
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { PageActionsMenu } from "@/components/ui/page-menus";
 import { PrintHeader } from "@/components/ui/print-header";
+import { PageStrip } from "@/components/ui/page-strip";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -212,170 +213,38 @@ export function LiveUsersMonitoringView() {
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50/50 dark:bg-slate-950 p-4 md:p-6 lg:p-8 space-y-6">
       <PrintHeader title={tt("live_users_title", "LIVE USERS / CURRENT WORK")} />
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-              <span className="p-2 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/20">
-                <Radio className="h-5 w-5 animate-pulse" />
-              </span>
-              <span>{tt("live_users_title", "LIVE USERS / CURRENT WORK")}</span>
-            </h1>
+      <PageStrip title={tt("live_users_title", "LIVE USERS / CURRENT WORK")}>
+        <button type="button" onClick={() => setAutoRefresh(!autoRefresh)} className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold ${autoRefresh ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-500"}`}>
+          <span className={`h-2 w-2 rounded-full ${autoRefresh ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
+          <span>{autoRefresh ? tt("auto_refresh_on", "Live (15s)") : tt("auto_refresh_paused", "Paused")}</span>
+        </button>
+        <button type="button" onClick={() => fetchLiveUsers()} disabled={refreshing} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-blue-500" : ""}`} />
+          <span>{tt("refresh", "Refresh")}</span>
+        </button>
+        <Link href="/dashboard/users" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+          <Users className="h-3.5 w-3.5" />
+          <span>{tt("all_users_registry", "Users Registry")}</span>
+        </Link>
+        <Link href="/dashboard/users/new" className="inline-flex h-8 items-center rounded-lg bg-blue-600 px-3 text-[11px] font-bold text-white hover:bg-blue-700">
+          + {tt("register_new_user", "Register User")}
+        </Link>
+        <PageActionsMenu items={[{ key: "print", label: tt("print", "Print"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => printScreen() }]} />
+      </PageStrip>
 
-            {/* Scope Badge */}
-            {isSuperAdmin ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800 text-xs font-black">
-                <Globe2 className="h-3.5 w-3.5 text-blue-500" />
-                <span>{tt("scope_super_admin_world", "Super Admin Scope • Global Worldwide Visibility")}</span>
-              </span>
-            ) : isCountryAdmin ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 text-xs font-black">
-                <Building2 className="h-3.5 w-3.5 text-amber-500" />
-                <span>{tt("scope_country_admin", "Country Scope")}: {userContext?.country || "Assigned Country"}</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 text-xs font-black">
-                <GitBranch className="h-3.5 w-3.5 text-emerald-500" />
-                <span>{tt("scope_branch_user", "Branch Scope")}: {userContext?.branchName || "My Branch"}</span>
-              </span>
-            )}
-          </div>
-
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {tt(
-              "live_users_subtitle",
-              "Real-time employee presence, active operational tasks, login timestamps, and branch tracking."
-            )}
-          </p>
+      {/* 3 compact cards (real counts) */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">{tt("report_by", "Report by")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between"><span className="text-slate-500">{tt("total_staff", "Total Personnel")}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.total}</span></div><div className="flex justify-between"><span className="text-slate-500">{tt("online_now", "Online Now")}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.online}</span></div><div className="flex justify-between"><span className="text-slate-500">{"Idle / Away"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.idle}</span></div></div>
         </div>
-
-        {/* Action Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Auto Refresh Toggle */}
-          <button
-            type="button"
-            onClick={() => setAutoRefresh(!autoRefresh)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition border cursor-pointer ${
-              autoRefresh
-                ? "bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                : "bg-white border-slate-200 text-slate-500 dark:bg-slate-900 dark:border-slate-800"
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${autoRefresh ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
-            <span>{autoRefresh ? tt("auto_refresh_on", "Live (15s)") : tt("auto_refresh_paused", "Paused")}</span>
-          </button>
-
-          {/* Manual Refresh */}
-          <button
-            type="button"
-            onClick={() => fetchLiveUsers()}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 shadow-xs transition cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-blue-500" : ""}`} />
-            <span>{tt("refresh", "Refresh")}</span>
-          </button>
-
-          {/* Print lives inside the single Actions menu */}
-          <PageActionsMenu items={[{ key: "print", label: tt("print", "Print"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => printScreen() }]} />
-
-          {/* Link to Users Management Panel */}
-          <Link
-            href="/dashboard/users"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 shadow-xs transition"
-          >
-            <Users className="h-3.5 w-3.5" />
-            <span>{tt("all_users_registry", "Users Registry")}</span>
-          </Link>
-
-          {/* Register New User Button */}
-          <Link
-            href="/dashboard/users/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 transition"
-          >
-            <span>+ {tt("register_new_user", "Register User")}</span>
-          </Link>
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-amber-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">{tt("report_users_by_type", "Users by type")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between"><span className="text-slate-500">{"Business"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.business}</span></div><div className="flex justify-between"><span className="text-slate-500">{"Shipping Line"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.shipping}</span></div><div className="flex justify-between"><span className="text-slate-500">{"Clearing Agent"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.clearing}</span></div></div>
         </div>
-      </div>
-
-      {/* KPI Counters */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {tt("total_staff", "Total Personnel")}
-            </span>
-            <Users className="h-4 w-4 text-blue-500" />
-          </div>
-          <div className="mt-1.5 text-2xl font-black text-slate-900 dark:text-white">
-            {stats.total}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">{tt("registered_roster", "Scoped workforce")}</p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-200/80 bg-white p-3.5 dark:border-emerald-900/50 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              {tt("online_now", "Online Now")}
-            </span>
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping" />
-          </div>
-          <div className="mt-1.5 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {stats.online}
-          </div>
-          <p className="text-[11px] text-emerald-600/80 mt-0.5">{tt("currently_active", "Actively working")}</p>
-        </div>
-
-        <div className="rounded-2xl border border-amber-200/80 bg-white p-3.5 dark:border-amber-900/50 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              {tt("idle_users", "Idle / Away")}
-            </span>
-            <Clock className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="mt-1.5 text-2xl font-black text-amber-600 dark:text-amber-400">
-            {stats.idle}
-          </div>
-          <p className="text-[11px] text-amber-600/80 mt-0.5">{tt("session_standby", "Standby / Session on")}</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-500">
-              {tt("business_staff", "Business Desk")}
-            </span>
-            <Briefcase className="h-4 w-4 text-indigo-500" />
-          </div>
-          <div className="mt-1.5 text-2xl font-black text-indigo-600 dark:text-indigo-400">
-            {stats.business}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">{tt("commercial_roles", "Trading & Accounts")}</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-500">
-              {tt("shipping_staff", "Shipping Lines")}
-            </span>
-            <Ship className="h-4 w-4 text-cyan-500" />
-          </div>
-          <div className="mt-1.5 text-2xl font-black text-cyan-600 dark:text-cyan-400">
-            {stats.shipping}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">{tt("container_freight", "Containers & Vessels")}</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-500">
-              {tt("clearing_staff", "Clearing Agents")}
-            </span>
-            <Boxes className="h-4 w-4 text-purple-500" />
-          </div>
-          <div className="mt-1.5 text-2xl font-black text-purple-600 dark:text-purple-400">
-            {stats.clearing}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">{tt("customs_transport", "Customs & Haulage")}</p>
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{tt("report_scope", "Report scope")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between"><span className="text-slate-500">{"Rows in table"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{filteredUsers.length}</span></div><div className="flex justify-between"><span className="text-slate-500">{"Offline"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.offline}</span></div><div className="flex justify-between"><span className="text-slate-500">{"Scope"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{isSuperAdmin ? "Global" : isCountryAdmin ? (userContext?.country || "Country") : (userContext?.branchName || "Branch")}</span></div></div>
         </div>
       </div>
 

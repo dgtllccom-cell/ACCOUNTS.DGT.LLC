@@ -46,6 +46,7 @@ import { Button } from "@/components/ui/button";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { PrintHeader } from "@/components/ui/print-header";
 import { PageActionsMenu } from "@/components/ui/page-menus";
+import { PageStrip } from "@/components/ui/page-strip";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -1141,6 +1142,7 @@ export default function SuperAdminAllUsersDirectoryPage() {
   // Modals
   const [printModalUser, setPrintModalUser] = useState<UserDirectoryItem | null>(null);
   const [showBatchPrint, setShowBatchPrint] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserDirectoryItem | null>(null);
   const [showModulePermModal, setShowModulePermModal] = useState(false);
   const [activeModalTab, setActiveModalTab] = useState<"permissions" | "profile" | "handover">("permissions");
@@ -1730,31 +1732,35 @@ export default function SuperAdminAllUsersDirectoryPage() {
       )}
 
       <PrintHeader title={th("S Admin / All Users Directory")} />
-      {/* ─── 1. BREADCRUMB & HEADER SECTION ─── */}
-      <div className="space-y-3 print:hidden">
-        {/* Title & Action Buttons */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0 shadow-xs border border-purple-200 dark:border-purple-800/60">
-              <UserCheck className="h-5 w-5" />
+      <PageStrip title={th("S Admin / All Users Directory")}>
+        <div className="relative w-36 sm:w-52">
+          <Search className="absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+          <input type="text" placeholder={th("Search users by name, email, role, country, branch...")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-8 w-full rounded-lg border border-border bg-muted/40 ps-8 pe-2 text-[11px] font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+        </div>
+        <div className="relative">
+          <button type="button" onClick={() => setFiltersOpen((v) => !v)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>{th("Filters")}</span>
+            {(countryFilter !== "all" || roleFilter !== "all" || branchFilter !== "all" || statusFilter !== "all") && <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />}
+          </button>
+          {filtersOpen && (
+            <div className="absolute end-0 top-full z-50 mt-1 w-64 space-y-2 rounded-xl border border-border bg-popover p-3 shadow-2xl">
+              <select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-semibold text-foreground focus:outline-none"><option value="all">{th("All Countries")}</option>{countriesList.map((c) => (<option key={c} value={c}>{c}</option>))}</select>
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-semibold text-foreground focus:outline-none"><option value="all">{th("All Roles")}</option>{rolesList.map((r) => (<option key={r} value={r}>{r}</option>))}</select>
+              <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-semibold text-foreground focus:outline-none"><option value="all">{th("All Branches / Cities")}</option>{branchesList.map((b) => (<option key={b} value={b}>{b}</option>))}</select>
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-semibold text-foreground focus:outline-none">
+                <option value="all">{th("All Statuses")}</option>
+                <option value="active">{th("Active Only")}</option>
+                <option value="inactive">{th("Inactive Only")}</option>
+              </select>
+              <button type="button" onClick={() => { setSearchQuery(""); setCountryFilter("all"); setRoleFilter("all"); setBranchFilter("all"); setStatusFilter("all"); }} className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground hover:text-foreground">
+                <RefreshCw className="h-3 w-3" />
+                <span>{th("Reset Filters")}</span>
+              </button>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
-                  {th("S Admin / All Users Directory")}
-                </h1>
-                <span className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[11px] font-black uppercase px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-800 whitespace-nowrap">
-                  {th("USER MANAGEMENT")}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground font-medium mt-0.5">
-                {th("Centralized registeor of all users by branch, country, client type, role, access credentials, and granular form permission matrix.")}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Login Portals Dropdown Button */}
+          )}
+        </div>
+        {/* Login Portals Dropdown Button */}
             <div className="relative" ref={portalsMenuRef}>
               <Button
                 variant="outline"
@@ -1798,7 +1804,16 @@ export default function SuperAdminAllUsersDirectoryPage() {
               )}
             </div>
 
-            {/* Print / PDF / Export live inside the single Actions menu */}
+            
+        <button type="button" onClick={() => setShowModulePermModal(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2.5 text-[11px] font-bold text-purple-700 hover:bg-purple-100 dark:border-purple-900 dark:bg-purple-950/40 dark:text-purple-300">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          <span>{th("Module Edit & Delete Access")}</span>
+        </button>
+        <Link href="/dashboard/new-entry/users/registration" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#00a86b] px-3 text-[11px] font-bold text-white shadow-xs hover:bg-[#00905c]">
+          <UserPlus className="h-3.5 w-3.5" />
+          <span>{th("+ New User Form")}</span>
+        </Link>
+        {/* Print / PDF / Export live inside the single Actions menu */}
             <PageActionsMenu
               items={[
                 { key: "print", label: th("Print A4 Handover Sheet"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => { setPrintModalUser(null); setShowBatchPrint(true); } },
@@ -1809,247 +1824,25 @@ export default function SuperAdminAllUsersDirectoryPage() {
               ]}
             />
 
-            {/* Module Edit & Delete Access Button */}
-            <Button
-              onClick={() => setShowModulePermModal(true)}
-              className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs h-9 px-3.5 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>{th("Module Edit & Delete Access")}</span>
-            </Button>
+            
+      </PageStrip>
 
-            {/* New User Form Button */}
-            <Link href="/dashboard/new-entry/users/registration">
-              <Button className="bg-[#00a86b] hover:bg-[#00905c] text-white font-bold text-xs h-9 px-4 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer">
-                <UserPlus className="h-3.5 w-3.5" />
-                <span>{th("+ New User Form")}</span>
-              </Button>
-            </Link>
-          </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
+        <div className="rounded-xl border border-border border-t-2 border-t-blue-500 bg-card p-3 shadow-xs">
+          <div className="mb-2 flex items-center gap-2"><Users className="h-3.5 w-3.5 text-blue-600" /><span className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">{th("BRANCH / USER DETAILS")}</span></div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Total Countries")}</span><span className="font-mono font-bold text-foreground">{stats.countries}</span></div><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Total Branches")}</span><span className="font-mono font-bold text-foreground">{stats.branches}</span></div><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Total Users")}</span><span className="font-mono font-bold text-foreground">{stats.total}</span></div><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Active Users")}</span><span className="font-mono font-bold text-foreground">{stats.active}</span></div></div>
+        </div>
+        <div className="rounded-xl border border-border border-t-2 border-t-emerald-500 bg-card p-3 shadow-xs">
+          <div className="mb-2 flex items-center gap-2"><Globe className="h-3.5 w-3.5 text-emerald-600" /><span className="text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{th("GLOBAL USER SUMMARY")}</span></div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Admin & Managers")}</span><span className="font-mono font-bold text-foreground">{stats.admins}</span></div><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Staff & Cashiers")}</span><span className="font-mono font-bold text-foreground">{stats.staff}</span></div><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Inactive Users")}</span><span className="font-mono font-bold text-foreground">{stats.inactive}</span></div></div>
+        </div>
+        <div className="rounded-xl border border-border border-t-2 border-t-purple-500 bg-card p-3 shadow-xs">
+          <div className="mb-2 flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-purple-600" /><span className="text-[11px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-400">{th("ACCESS COVERAGE")}</span></div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Countries")}</span><span className="font-mono font-bold text-foreground">{stats.countries}</span></div><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("City Branches")}</span><span className="font-mono font-bold text-foreground">{stats.branches}</span></div><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("System Roles")}</span><span className="font-mono font-bold text-foreground">{6}</span></div><div className="flex justify-between"><span className="text-muted-foreground font-medium">{th("Form Types")}</span><span className="font-mono font-bold text-foreground">{32}</span></div></div>
         </div>
       </div>
 
-      {/* ─── 2. SEARCH & MULTI-FILTER BAR ─── */}
-      <div className="bg-card p-3 rounded-2xl border border-border shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between print:hidden">
-        <div className="relative w-full md:w-[380px]">
-          <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder={th("Search users by name, email, role, country, branch...")}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full ps-9 pe-3 py-1.5 text-xs bg-muted/40 border border-border rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 text-foreground placeholder:text-muted-foreground font-medium"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-          <select
-            value={countryFilter}
-            onChange={(e) => setCountryFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-background border border-border rounded-xl focus:outline-none text-foreground font-semibold"
-          >
-            <option value="all">{th("All Countries")}</option>
-            {countriesList.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-background border border-border rounded-xl focus:outline-none text-foreground font-semibold"
-          >
-            <option value="all">{th("All Roles")}</option>
-            {rolesList.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-
-          <select
-            value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-background border border-border rounded-xl focus:outline-none text-foreground font-semibold"
-          >
-            <option value="all">{th("All Branches / Cities")}</option>
-            {branchesList.map((b) => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-background border border-border rounded-xl focus:outline-none text-foreground font-semibold"
-          >
-            <option value="all">{th("All Statuses")}</option>
-            <option value="active">{th("Active Only")}</option>
-            <option value="inactive">{th("Inactive Only")}</option>
-          </select>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSearchQuery("");
-              setCountryFilter("all");
-              setRoleFilter("all");
-              setBranchFilter("all");
-              setStatusFilter("all");
-            }}
-            className="text-xs text-muted-foreground hover:text-foreground h-8 px-2.5 rounded-xl flex items-center gap-1"
-          >
-            <RefreshCw className="h-3 w-3" />
-            <span>{th("Reset Filters")}</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* ─── 3. 4 TOP KPI CARDS ─── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 print:hidden">
-        
-        {/* CARD 1: BRANCH / USER DETAILS */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 flex items-center justify-center">
-                <Users className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                {th("BRANCH / USER DETAILS")}
-              </span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-blue-500" />
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Total Countries")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.countries}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Total Branches")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.branches}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Total Users")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.total}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Active Users")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.active}</span>
-            </div>
-          </div>
-
-          <div className="text-[11px] text-muted-foreground pt-1 border-t border-border/60">
-            {th("Last updated")}: {currentTime}
-          </div>
-        </div>
-
-        {/* CARD 2: GLOBAL USER SUMMARY */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
-                <Globe className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                {th("GLOBAL USER SUMMARY")}
-              </span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-emerald-500" />
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Total Users")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.total}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Active Users")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.active}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Admin & Managers")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.admins}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Staff & Cashiers")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.staff}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Inactive Users")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.inactive}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* CARD 3: ACCESS COVERAGE */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-300 flex items-center justify-center">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-black uppercase tracking-wider text-purple-700 dark:text-purple-400">
-                {th("ACCESS COVERAGE")}
-              </span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-purple-500" />
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Countries")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.countries}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("City Branches")}</span>
-              <span className="font-mono font-bold text-foreground">{stats.branches}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("System Roles")}</span>
-              <span className="font-mono font-bold text-foreground">6</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Form Types")}</span>
-              <span className="font-mono font-bold text-foreground">32</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground font-medium">{th("Menu Permissions")}</span>
-              <span className="font-mono font-bold text-foreground">48</span>
-            </div>
-          </div>
-        </div>
-
-        {/* CARD 4: QUICK HANDOVER TOOLS */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs flex flex-col justify-between space-y-3">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-300 flex items-center justify-center">
-                <Sparkles className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400">
-                {th("QUICK HANDOVER TOOLS")}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-              {th("Generate professional handover sheets with login credentials for individual users or filtered groups.")}
-            </p>
-          </div>
-
-          <Button
-            onClick={() => { setPrintModalUser(null); setShowBatchPrint(true); }}
-            variant="outline"
-            className="w-full border-blue-600 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 font-bold text-xs h-9 rounded-lg flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
-          >
-            <FileText className="h-3.5 w-3.5" />
-            <span>{th("Generate Handover Sheet")}</span>
-          </Button>
-        </div>
-
-      </div>
-
-      {/* ─── 4. FULL-WIDTH USERS DATA DIRECTORY TABLE ─── */}
+            {/* ─── 4. FULL-WIDTH USERS DATA DIRECTORY TABLE ─── */}
       <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden print:border-none print:shadow-none">
         
         {/* Table Title Bar */}
