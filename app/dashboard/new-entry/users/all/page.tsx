@@ -45,7 +45,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { PrintHeader } from "@/components/ui/print-header";
-import { PageActionsMenu } from "@/components/ui/page-menus";
+import { PageActionsMenu, PageSortMenu } from "@/components/ui/page-menus";
 import { PageStrip } from "@/components/ui/page-strip";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { getLanguageDirection } from "@/lib/i18n/languages";
@@ -1143,6 +1143,7 @@ export default function SuperAdminAllUsersDirectoryPage() {
   const [printModalUser, setPrintModalUser] = useState<UserDirectoryItem | null>(null);
   const [showBatchPrint, setShowBatchPrint] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [userSortMode, setUserSortMode] = useState<"default" | "name" | "role">("default");
   const [selectedUser, setSelectedUser] = useState<UserDirectoryItem | null>(null);
   const [showModulePermModal, setShowModulePermModal] = useState(false);
   const [activeModalTab, setActiveModalTab] = useState<"permissions" | "profile" | "handover">("permissions");
@@ -1276,7 +1277,7 @@ export default function SuperAdminAllUsersDirectoryPage() {
 
   // Filtered dataset
   const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
+    const list = users.filter((u) => {
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch = 
         !q ||
@@ -1300,7 +1301,10 @@ export default function SuperAdminAllUsersDirectoryPage() {
 
       return matchesSearch && matchesCountry && matchesRole && matchesBranch && matchesStatus;
     });
-  }, [users, searchQuery, countryFilter, roleFilter, branchFilter, statusFilter]);
+    if (userSortMode === "name") return [...list].sort((a, b) => a.fullName.localeCompare(b.fullName));
+    if (userSortMode === "role") return [...list].sort((a, b) => a.roleLabel.localeCompare(b.roleLabel));
+    return list;
+  }, [users, searchQuery, countryFilter, roleFilter, branchFilter, statusFilter, userSortMode]);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
   const paginatedUsers = useMemo(() => {
@@ -1741,7 +1745,7 @@ export default function SuperAdminAllUsersDirectoryPage() {
           <button type="button" onClick={() => setFiltersOpen((v) => !v)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
             <SlidersHorizontal className="h-3.5 w-3.5" />
             <span>{th("Filters")}</span>
-            {(countryFilter !== "all" || roleFilter !== "all" || branchFilter !== "all" || statusFilter !== "all") && <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />}
+            {[countryFilter, roleFilter, branchFilter, statusFilter].filter((v) => v !== "all").length > 0 && <span className="rounded-full bg-blue-600 px-1.5 text-[10px] font-black text-white">{[countryFilter, roleFilter, branchFilter, statusFilter].filter((v) => v !== "all").length}</span>}
           </button>
           {filtersOpen && (
             <div className="absolute end-0 top-full z-50 mt-1 w-64 space-y-2 rounded-xl border border-border bg-popover p-3 shadow-2xl">
@@ -1814,6 +1818,11 @@ export default function SuperAdminAllUsersDirectoryPage() {
           <span>{th("+ New User Form")}</span>
         </Link>
         {/* Print / PDF / Export live inside the single Actions menu */}
+            <PageSortMenu
+              options={[{ key: "default", label: th("Default") }, { key: "name", label: th("Name") }, { key: "role", label: th("Role") }]}
+              value={userSortMode}
+              onChange={(k) => setUserSortMode(k as "default" | "name" | "role")}
+            />
             <PageActionsMenu
               items={[
                 { key: "print", label: th("Print A4 Handover Sheet"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => { setPrintModalUser(null); setShowBatchPrint(true); } },

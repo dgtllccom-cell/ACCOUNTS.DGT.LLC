@@ -30,6 +30,7 @@ const updateSchema = scopeSchema.extend({
     z.string().trim().min(2).max(50).optional()
   ),
   manualReferenceNumber: z.string().trim().min(1).max(120).optional().nullable(),
+  accountClass: z.enum(["A", "B", "C", "D"]).optional().nullable(),
   name: z.string().trim().min(2).max(200).optional(),
   kind: z.enum(["asset", "liability", "equity", "income", "expense"]).optional(),
   currency: z.string().trim().length(3).transform((value) => value.toUpperCase()).optional(),
@@ -82,6 +83,13 @@ async function loadAccount(id: string) {
   if (!data) {
     const res = await admin.from("enterprise_accounts").select(selectFields).or(`code.eq.${id},account_number.eq.${id},manual_reference_number.eq.${id}`).maybeSingle();
     if (res.data) data = res.data;
+  }
+
+  if (data?.id) {
+    try {
+      const classRes = await admin.from("enterprise_accounts").select("account_class").eq("id", data.id).maybeSingle();
+      if (!classRes.error) data.account_class = classRes.data?.account_class ?? null;
+    } catch {}
   }
 
   let warehouses: any[] = [];
@@ -547,6 +555,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       .single();
 
     if (accountError) throw new Error(accountError.message);
+
+    // Optional Class A/B/C/D: written separately so a missing column (migration not applied yet) never blocks the normal save.
+    if (body.accountClass !== undefined) {
+      const classRes = await admin.from("enterprise_accounts").update({ account_class: body.accountClass ?? null }).eq("id", targetId);
+      if (classRes.error) console.warn("account_class not saved:", classRes.error.message);
+    }
 
     const ledgerUpdate: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.code !== undefined) ledgerUpdate.code = body.code;

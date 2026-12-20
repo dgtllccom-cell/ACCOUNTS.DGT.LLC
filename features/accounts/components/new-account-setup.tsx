@@ -60,6 +60,8 @@ import {
   listCountries,
   listStates,
   listCities,
+  listDistricts,
+  type LocationDistrict,
   type LocationCountry,
   type LocationState,
   type LocationCity
@@ -523,6 +525,7 @@ export function NewAccountSetup({
   const [accountCode, setAccountCode] = useState("");
   const [globalAccountNumber, setGlobalAccountNumber] = useState("");
   const [manualReferenceNumber, setManualReferenceNumber] = useState("");
+  const [accountClass, setAccountClass] = useState("");
   const [accountName, setAccountName] = useState("");
   const [contacts, setContacts] = useState<Array<{ type: string; value: string }>>([{ type: "Mobile", value: "" }]);
   const [journalCounter, setJournalCounter] = useState(0);
@@ -532,6 +535,7 @@ export function NewAccountSetup({
   const [addressCountries, setAddressCountries] = useState<LocationCountry[]>([]);
   const [addressStates, setAddressStates] = useState<LocationState[]>([]);
   const [addressCities, setAddressCities] = useState<LocationCity[]>([]);
+  const [addressDistricts, setAddressDistricts] = useState<LocationDistrict[]>([]);
   const [addressCountryId, setAddressCountryId] = useState("");
   const [addressStateId, setAddressStateId] = useState("");
   const [addressCityId, setAddressCityId] = useState("");
@@ -541,6 +545,12 @@ export function NewAccountSetup({
   const [addressLocationEditor, setAddressLocationEditor] = useState<"country" | "state" | "city" | null>(null);
   const [addressStatesLoading, setAddressStatesLoading] = useState(false);
   const [addressCitiesLoading, setAddressCitiesLoading] = useState(false);
+  useEffect(() => {
+    if (!addressStateId) { setAddressDistricts([]); return; }
+    let live = true;
+    listDistricts({ stateProvinceId: addressStateId, lang }).then((d) => { if (live) setAddressDistricts(d); }).catch(() => { if (live) setAddressDistricts([]); });
+    return () => { live = false; };
+  }, [addressStateId, lang]);
 
   // Authenticated, server-resolved scope — the single source of truth for which
   // country / branch this user may create accounts in. The create API enforces
@@ -867,6 +877,7 @@ export function NewAccountSetup({
             setAccountCode(acc.code || acc.account_number || "");
             setGlobalAccountNumber(acc.account_number || "");
             setManualReferenceNumber(acc.manual_reference_number || "");
+            setAccountClass(acc.account_class || "");
             // The Account Name input holds the SAVED name (raw_name), never the language view of it: Save sends this field back, so a
             // translated / transliterated display value here would overwrite the legal name the user entered.
             setAccountName(acc.raw_name ?? acc.name ?? "");
@@ -1609,6 +1620,7 @@ export function NewAccountSetup({
               : [],
           code: accountCode || undefined,  // omit code if empty so PATCH doesn't fail min(2) validation
           manualReferenceNumber: manualReferenceNumber.trim() || null,
+          accountClass: accountClass || null,
           name: accountName.trim(),
           addressCountryId: addressCountryId || null,
           addressStateId: addressStateId || null,
@@ -2941,6 +2953,15 @@ export function NewAccountSetup({
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {getLabel("manualReferenceHint", lang)}
                 </p>
+                <select
+                  aria-label={t(lang, "ds.account_class", "Class")}
+                  value={accountClass}
+                  onChange={(event) => setAccountClass(event.target.value)}
+                  className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <option value="">{t(lang, "ds.account_class", "Class")}: —</option>
+                  {["A", "B", "C", "D"].map((c) => (<option key={c} value={c}>{t(lang, "ds.account_class", "Class")} {c}</option>))}
+                </select>
               </div>
 
               {/* Account Name */}
@@ -3055,7 +3076,7 @@ export function NewAccountSetup({
                   {[
                     { k: "sc", label: t(lang, "loc.state_code_col", "State Code"), value: addressStates.find((s) => s.id === addressStateId)?.code || "00" },
                     { k: "cc", label: t(lang, "loc.city_code_col", "City Code"), value: addressCities.find((c) => c.id === addressCityId)?.code || "—" },
-                    { k: "di", label: t(lang, "lochier.district", "District"), value: "—" }
+                    { k: "di", label: t(lang, "lochier.district", "District"), value: addressDistricts.find((d) => d.id === addressCities.find((c) => c.id === addressCityId)?.district_id)?.name || "—" }
                   ].map((cell) => (
                     <div key={cell.k} className="space-y-1">
                       <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">{cell.label}</Label>

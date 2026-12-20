@@ -2,6 +2,8 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.login_id"
+  | "ds.account_class"
   | "ds.step5_title"
   | "ds.review_checked"
   | "ds.save_complete"
@@ -17287,6 +17289,8 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.login_id": "Login ID",
+  "ds.account_class": "Class",
   "ds.step5_title": "Review & Save",
   "ds.review_checked": "I have checked the whole report",
   "ds.save_complete": "Save & Complete",
@@ -48949,6 +48953,8 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.login_id": "لاگ ان آئی ڈی",
+  "ds.account_class": "کلاس",
   "ds.step5_title": "جائزہ اور محفوظ کریں",
   "ds.review_checked": "میں نے پوری رپورٹ دیکھ لی ہے",
   "ds.save_complete": "محفوظ کریں اور مکمل کریں",
@@ -80578,6 +80584,8 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.login_id": "معرّف الدخول",
+  "ds.account_class": "الفئة",
   "ds.step5_title": "مراجعة وحفظ",
   "ds.review_checked": "لقد راجعت التقرير بالكامل",
   "ds.save_complete": "حفظ وإكمال",
@@ -112208,6 +112216,8 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.login_id": "شناسه ورود",
+  "ds.account_class": "کلاس",
   "ds.step5_title": "بازبینی و ذخیره",
   "ds.review_checked": "کل گزارش را بررسی کرده‌ام",
   "ds.save_complete": "ذخیره و تکمیل",
@@ -143837,6 +143847,8 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.login_id": "د ننوتلو ID",
+  "ds.account_class": "ټولګی",
   "ds.step5_title": "بیاکتنه او ساتل",
   "ds.review_checked": "ما ټوله راپور وکتل",
   "ds.save_complete": "ساتل او بشپړول",
