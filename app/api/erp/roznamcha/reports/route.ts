@@ -122,6 +122,13 @@ export async function GET(request: NextRequest) {
                 join public.ledgers bklg on bklg.id = bkl.ledger_id
                 where bkl.roznamcha_entry_id = e.id and (bklg.name ilike '%bank%' or bklg.code ilike '%bank%' or bklg.code ilike '%bnk%')
               )
+              -- a payment that moves money through a Bank-category account (Account Master category 'B'),
+              -- e.g. a Purchase / Sales payment paid from the company's bank account
+              or exists (
+                select 1 from public.roznamcha_lines bkl2
+                join public.enterprise_accounts bkea on bkea.code = bkl2.account_number and bkea.deleted_at is null
+                where bkl2.roznamcha_entry_id = e.id and bkea.category in ('B', 'B/C')
+              )
             )
             and e.source_module is distinct from 'cash_entry'
             and e.entry_category is distinct from 'shipping'
