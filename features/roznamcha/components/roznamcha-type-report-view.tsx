@@ -765,184 +765,77 @@ export function RoznamchaTypeReportView({
         </div>
       </div>
 
-      {/* Top 4 KPI Analytics Cards (Matches exact ERP screenshot layout) */}
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Branch & User Details */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100 dark:border-slate-800 bg-blue-50/60 dark:bg-blue-900/15">
-            <div className="bg-blue-600 p-1 rounded-full text-white flex-shrink-0">
-              <Users className="h-3 w-3" />
+      {/* Owner design (release 1): three cards on one level — report summary, entry status + report type, and the role card. */}
+      {(() => {
+        const isGlobal = !!(sessionInfo?.scopes?.isSuperAdmin);
+        const isBranchUser = !isGlobal && (sessionInfo?.scopes?.cityBranchIds?.length ?? 0) > 0 && (sessionInfo?.scopes?.countryBranchIds?.length ?? 0) === 0;
+        const groups = new Map<string, number>();
+        for (const e of data?.entries ?? []) {
+          const name = isGlobal ? (e.countries?.name ?? "—") : (e.city_branches?.name ?? e.country_branches?.name ?? "—");
+          groups.set(name, (groups.get(name) ?? 0) + 1);
+        }
+        const cell = "bg-white px-3 py-2.5 text-start dark:bg-slate-900";
+        const lab = "flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-500";
+        const card = "flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_12px_28px_-18px_rgba(15,23,42,.35)] dark:border-slate-800 dark:bg-slate-900";
+        return (
+          <div className="grid gap-3 lg:grid-cols-3">
+            <div className={card} style={{ borderTop: "3px solid #2563eb" }}>
+              <h4 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">{tt("rozrep.global_financial_summary", "GLOBAL FINANCIAL SUMMARY")}</h4>
+              <div className="mb-3 flex items-baseline gap-2">
+                <span className="text-xs font-bold text-slate-500">{tt("jrn.net_balance", "Net Balance")} (AED)</span>
+                <b className="font-mono text-2xl font-extrabold text-blue-600">{fmtNumber(Math.abs(data?.netBalance ?? 0))}</b>
+                {data?.netBalance ? <span className="text-xs font-black text-slate-500">{data.netBalance > 0 ? "DR" : "CR"}</span> : null}
+              </div>
+              <div className="grid grid-cols-3 gap-px overflow-hidden border-y border-slate-100 bg-slate-100 dark:border-slate-800 dark:bg-slate-800">
+                <div className={cell}><span className={lab}>{tt("rozrep.total_global_entries", "TOTAL GLOBAL ENTRIES:")}</span><b className="block text-lg font-extrabold">{data?.totalCount ?? 0}</b></div>
+                <div className={cell}><span className={lab}><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{tt("bankroz.total_credit", "Total Credit")}</span><b className="block font-mono text-base font-extrabold text-emerald-600">{fmtNumber(data?.totalCredit ?? 0)}</b></div>
+                <div className={cell}><span className={lab}><i className="h-1.5 w-1.5 rounded-full bg-rose-500" />{tt("bankroz.total_debit", "Total Debit")}</span><b className="block font-mono text-base font-extrabold text-rose-600">{fmtNumber(data?.totalDebit ?? 0)}</b></div>
+              </div>
             </div>
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-400">
-              1. {tt("rozrep.branch_user_details", "BRANCH & USER DETAILS")}
-            </h4>
-          </div>
-          <div className="p-3 flex flex-col gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.country_label", "COUNTRY:")}</span>
-              <span className="font-black text-slate-800 dark:text-slate-200">
-                {sessionInfo?.scopes?.summary?.countryName ?? "—"}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.branch_name_label", "BRANCH NAME:")}</span>
-              <span className="font-black text-slate-800 dark:text-slate-200">
-                {sessionInfo?.scopes?.summary?.branchDisplayName ?? sessionInfo?.scopes?.summary?.branchName ?? "UNITED ARAB EMIRATES MAIN BRANCH"}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.user_id_label", "USER ID:")}</span>
-              <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                {sessionInfo?.user?.id ?? "90902409-5512-47d1-8612-3095f2285406"}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.user_name_label", "USER NAME:")}</span>
-              <span className="font-black text-slate-800 dark:text-slate-200">
-                {sessionInfo?.user?.fullName ?? "SUPER ADMIN"}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.role_label", "ROLE:")}</span>
-              <span className="font-black text-blue-600 dark:text-blue-400 uppercase">
-                {sessionInfo?.roles?.[0] ? formatStatus(sessionInfo.roles[0], currentLang) : "SUPER ADMIN"}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.datetime_label", "DATE & TIME:")}</span>
-              <span className="font-bold text-slate-700 dark:text-slate-300" suppressHydrationWarning>
-                {new Date().toLocaleDateString(currentLang === "en" ? "en-GB" : currentLang, { day: "2-digit", month: "short", year: "numeric" })},{" "}
-                {new Date().toLocaleTimeString(currentLang === "en" ? "en-US" : currentLang, { hour: "2-digit", minute: "2-digit", hour12: true })}
-              </span>
-            </div>
-            <div className="flex justify-between items-center mt-auto pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-              <span>{tt("rozrep.status_label", "STATUS:")}</span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400">{tt("rozrep.active", "ACTIVE")}</span>
-            </div>
-          </div>
-        </div>
 
-        {/* Card 2: Global Financial Summary */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100 dark:border-slate-800 bg-emerald-50/60 dark:bg-emerald-900/15">
-            <div className="bg-emerald-600 p-1 rounded-full text-white flex-shrink-0">
-              <DollarSign className="h-3 w-3" />
-            </div>
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-              2. {tt("rozrep.global_financial_summary", "GLOBAL FINANCIAL SUMMARY")}
-            </h4>
-          </div>
-          <div className="p-3 flex flex-col gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.total_global_entries", "TOTAL GLOBAL ENTRIES:")}</span>
-              <span className="font-black text-slate-800 dark:text-slate-200">{data?.totalCount ?? 0}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tt("bankroz.total_credit", "Total Credit")} (AED):</span>
-              <span className="font-black text-emerald-600 dark:text-emerald-400 font-mono">{fmtNumber(data?.totalCredit ?? 0)}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-rose-600 dark:text-rose-400">{tt("bankroz.total_debit", "Total Debit")} (AED):</span>
-              <span className="font-black text-rose-600 dark:text-rose-400 font-mono">{fmtNumber(data?.totalDebit ?? 0)}</span>
-            </div>
-            <div className="flex justify-between items-center mt-auto pt-1.5 border-t border-slate-100 dark:border-slate-800">
-              <span className="text-slate-700 dark:text-slate-300 font-bold">{tt("jrn.net_balance", "Net Balance")} (AED):</span>
-              <div className="flex items-center gap-1.5">
-                <span className="font-black text-blue-600 dark:text-blue-400 font-mono text-sm">{fmtNumber(Math.abs(data?.netBalance ?? 0))}</span>
-                {data?.netBalance ? (
-                  <span className={cn(
-                    "rounded px-1.5 py-0.2 text-[11px] font-black uppercase border tracking-wider",
-                    data.netBalance > 0
-                      ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border-rose-300/40"
-                      : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300/40"
-                  )}>
-                    {data.netBalance > 0 ? "DR" : "CR"}
-                  </span>
-                ) : (
-                  <span className="text-[11px] text-slate-400 font-mono">—</span>
-                )}
+            <div className={card} style={{ borderTop: "3px solid #7c3aed" }}>
+              <h4 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">{tt("report.bill_entries_summary", "BILL ENTRIES SUMMARY")}</h4>
+              <div className="grid grid-cols-3 gap-px overflow-hidden border-y border-slate-100 bg-slate-100 dark:border-slate-800 dark:bg-slate-800">
+                <div className={cell}><span className={lab}>{tt("rozrep.total_bill_entries", "TOTAL BILL ENTRIES:")}</span><b className="block text-lg font-extrabold">{data?.totalCount ?? 0}</b></div>
+                <div className={cell}><span className={lab}><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{tt("rozrep.cleared_entries", "CLEARED ENTRIES:")}</span><b className="block text-lg font-extrabold text-emerald-600">{data?.postedCount ?? 0}</b></div>
+                <div className={cell}><span className={lab}><i className="h-1.5 w-1.5 rounded-full bg-rose-500" />{tt("rozrep.remaining_entries", "REMAINING ENTRIES:")}</span><b className="block text-lg font-extrabold text-rose-600">{data?.pendingCount ?? 0}</b></div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {(["all", "cash", "bank", "invoice", "transfer", "business"] as (RoznamchaEntryCategory | "all")[]).map((cat) => (
+                  <button key={cat} type="button" onClick={() => { setSelectedCategory(cat); setPage(1); }}
+                    className={cn("h-8 rounded-full border px-3 text-xs font-bold transition", selectedCategory === cat ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300")}>
+                    {cat === "all" ? tt("report.all_categories", "All Categories") : getCategoryLabel(cat, currentLang)}
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Card 3: Bill Entries Summary */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100 dark:border-slate-800 bg-purple-50/60 dark:bg-purple-900/15">
-            <div className="bg-purple-600 p-1 rounded-full text-white flex-shrink-0">
-              <Receipt className="h-3 w-3" />
-            </div>
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-purple-800 dark:text-purple-400">
-              3. {tt("report.bill_entries_summary", "BILL ENTRIES SUMMARY")}
-            </h4>
-          </div>
-          <div className="p-3 flex flex-col gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.total_bill_entries", "TOTAL BILL ENTRIES:")}</span>
-              <span className="font-black text-slate-800 dark:text-slate-200">{data?.totalCount ?? 0}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tt("rozrep.cleared_entries", "CLEARED ENTRIES:")}</span>
-              <span className="font-black text-emerald-600 dark:text-emerald-400">{data?.postedCount ?? 0}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-rose-600">{tt("rozrep.remaining_entries", "REMAINING ENTRIES:")}</span>
-              <span className="font-black text-rose-600">{data?.pendingCount ?? 0}</span>
-            </div>
-            <div className="flex justify-between items-center mt-auto pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-              <span>{tt("rozrep.system_status", "SYSTEM STATUS:")}</span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400">{tt("rozrep.online_synced", "ONLINE & SYNCED")}</span>
+            <div className={card} style={{ borderTop: "3px solid #d97706" }}>
+              {isBranchUser || !groups.size ? (
+                <>
+                  <h4 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">{tt("rozrep.branch_user_details", "BRANCH & USER DETAILS")}</h4>
+                  <dl className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+                    <div className="flex justify-between py-1.5"><dt className="text-slate-500">{tt("rozrep.country_label", "COUNTRY:")}</dt><dd className="font-bold">{sessionInfo?.scopes?.summary?.countryName ?? "—"}</dd></div>
+                    <div className="flex justify-between py-1.5"><dt className="text-slate-500">{tt("rozrep.branch_name_label", "BRANCH NAME:")}</dt><dd className="font-bold">{sessionInfo?.scopes?.summary?.branchDisplayName ?? sessionInfo?.scopes?.summary?.branchName ?? "—"}</dd></div>
+                    <div className="flex justify-between py-1.5"><dt className="text-slate-500">{tt("rozrep.user_name_label", "USER NAME:")}</dt><dd className="font-bold">{sessionInfo?.user?.fullName ?? "—"}</dd></div>
+                    <div className="flex justify-between py-1.5"><dt className="text-slate-500">{tt("rozrep.role_label", "ROLE:")}</dt><dd className="font-bold text-blue-600">{sessionInfo?.roles?.[0] ? formatStatus(sessionInfo.roles[0], currentLang) : "—"}</dd></div>
+                  </dl>
+                </>
+              ) : (
+                <>
+                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">{isGlobal ? tt("rpb.countries", "Countries") : tt("rpb.branches", "Branches")}</h4>
+                  <p className="mb-2 text-xs text-slate-500">{tt("rozrep.in_this_list", "Entries in this list")}</p>
+                  <ul className="max-h-44 divide-y divide-slate-100 overflow-auto dark:divide-slate-800">
+                    {[...groups.entries()].sort((a, b) => b[1] - a[1]).map(([name, n]) => (
+                      <li key={name} className="flex items-center gap-2 py-1.5 text-sm"><span className="min-w-0 flex-1 font-bold text-slate-800 dark:text-slate-200">{name}</span><span className="rounded-full bg-indigo-50 px-2 text-[11px] font-extrabold text-indigo-600">{n}</span></li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
           </div>
-        </div>
-
-        {/* Card 4: All Categories Breakdown */}
-        <button
-          type="button"
-          onClick={() => setShowAllCategories(!showAllCategories)}
-          className={cn(
-            "flex flex-col rounded-xl border transition-all duration-200 text-start overflow-hidden h-full group cursor-pointer",
-            showAllCategories
-              ? "border-orange-500 bg-orange-50/30 shadow-md dark:border-orange-500/50 dark:bg-orange-950/20"
-              : "border-slate-200 bg-white shadow-xs hover:border-orange-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
-          )}
-        >
-          <div className={cn(
-            "flex items-center justify-between px-3 py-2 border-b w-full transition-colors",
-            showAllCategories
-              ? "border-orange-200 bg-orange-100/50 dark:border-orange-900/50 dark:bg-orange-900/30"
-              : "border-slate-100 bg-orange-50/60 dark:border-slate-800 dark:bg-orange-900/15"
-          )}>
-            <div className="flex items-center gap-2">
-              <div className="bg-orange-600 p-1 rounded-full text-white flex-shrink-0">
-                <Globe2 className="h-3 w-3" />
-              </div>
-              <h4 className="text-[11px] font-black uppercase tracking-wider text-orange-800 dark:text-orange-400">
-                4. {tt("report.all_countries_report", "ALL COUNTRIES REPORT")}
-              </h4>
-            </div>
-            <ChevronDown className={cn("h-3.5 w-3.5 text-orange-600 transition-transform duration-200", showAllCategories ? "rotate-180" : "")} />
-          </div>
-          <div className="p-3 flex flex-col justify-between h-full w-full">
-            <div className="space-y-1">
-              <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                {tt("report.active_types", "Active Types")}: <span className="font-extrabold text-orange-600">{tt("report.all_categories", "All Categories")}</span>
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                {tt("report.current_filter", "Current Filter")}: <span className="font-semibold text-slate-700 dark:text-slate-300">{selectedCategory === "all" ? tt("report.all_categories", "All Categories") : getCategoryLabel(selectedCategory, currentLang)}</span>
-              </div>
-            </div>
-            <div className="mt-2.5 flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800">
-              <span className="text-[11px] font-bold text-orange-600 group-hover:underline">
-                {showAllCategories ? tt("report.hide_details", "Hide Details") : tt("report.show_details", "Show Details")}
-              </span>
-              <span className="text-[11px] font-bold text-orange-600 bg-orange-100/80 dark:bg-orange-950/60 px-1.5 py-0.5 rounded whitespace-nowrap">
-                {tt("report.explore", "EXPLORE")} {isRtl ? "←" : "→"}
-              </span>
-            </div>
-          </div>
-        </button>
-      </div>
+        );
+      })()}
 
       {/* Expanded Breakdown Directory */}
       {showAllCategories ? (

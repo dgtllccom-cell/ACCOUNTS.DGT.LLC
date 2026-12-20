@@ -149,7 +149,7 @@ export function ReceivablePayableBoard({ scope, userName }: { scope: Scope; user
           ))}
           {items.length === 0 && <p className="text-sm font-semibold text-emerald-600">{s.t("nothing_open", "Nothing open")}</p>}
         </div>
-        <div className="grid grid-cols-4 gap-px overflow-hidden border-y border-slate-100 bg-slate-100">
+        <div className="grid grid-cols-2 gap-px overflow-hidden border-y border-slate-100 bg-slate-100 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
           {(["od", "td", "h24", "h48"] as Win[]).map((w) => {
             const n = items.filter((r) => r.win === w).length;
             const on = kind === k && win === w;

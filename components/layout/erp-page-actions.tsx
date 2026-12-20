@@ -45,6 +45,7 @@ function titleFromPath(pathname: string, lang: string) {
   // Prefer the route's own nav labelKey — a complete, guard-enforced translation.
   const cleanPath = pathname.replace(/\?.*$/, "");
   const navKey = NAV_LABEL_BY_HREF.get(cleanPath);
+  if (!navKey && cleanPath === "/dashboard/receivable-payable") return t(lang, "rpb.title", "Receivable & Payable");
   if (navKey) return t(lang, navKey, undefined);
 
   const lastSegment = pathname
