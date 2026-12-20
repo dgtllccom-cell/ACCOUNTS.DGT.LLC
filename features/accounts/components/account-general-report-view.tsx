@@ -475,6 +475,26 @@ function MiniChart({
   );
 }
 
+/** A count badge (1, 2, 3...) whose hover lists the linked names as a numbered list. Display only. */
+function CountHover({ names, tone }: { names: string[]; tone: "emerald" | "amber" | "purple" }) {
+  const toneClass = {
+    emerald: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
+    amber: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
+    purple: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800"
+  }[tone];
+  if (!names.length) return <span className="font-mono text-xs text-slate-300 dark:text-slate-600">—</span>;
+  return (
+    <span className="group/cnt relative inline-block">
+      <span className={`inline-flex min-w-[1.6rem] items-center justify-center rounded-full border px-2 py-0.5 text-[11px] font-black ${toneClass}`}>{names.length}</span>
+      <span className="pointer-events-none absolute start-1/2 top-full z-40 mt-1 hidden w-56 -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-2.5 text-start text-[11px] font-semibold text-slate-700 shadow-2xl group-hover/cnt:block dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 rtl:translate-x-1/2">
+        {names.map((name, i) => (
+          <span key={`${name}-${i}`} className="block truncate">{i + 1}. {name}</span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 function AccountRowActionsMenu({
   row,
   lang,
@@ -1908,11 +1928,32 @@ export function AccountGeneralReportView({
               <GmailPagination total={sortedRows.length} page={pageIndex} pageSize={pageSize} onPageChange={setPageIndex} onPageSizeChange={(n) => { setPageSize(n); setPageIndex(0); }} />
             </div>
 
+            {listDensity === "grid" && (
+              <div className="print:hidden grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3 max-h-[calc(100vh-340px)] overflow-auto">
+                {pagedRows.map((row) => (
+                  <button
+                    key={row.accountId}
+                    type="button"
+                    onClick={() => setDetailModalAccount(row)}
+                    className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 text-start shadow-2xs transition hover:bg-blue-50/50 dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-black text-blue-700 dark:text-blue-300">{row.accountCode}</span>
+                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", row.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>
+                        {row.status === "active" ? t(lang, "god.active", "Active") : t(lang, "god.inactive", "Inactive")}
+                      </span>
+                    </div>
+                    <div className="mt-1 truncate text-xs font-bold text-slate-900 dark:text-slate-100">{localizeName(row.accountName, lang)}</div>
+                    <div className="mt-0.5 truncate text-[11px] text-slate-500">{tr(row.accountCategory || "General")} · {localizeName(row.cityBranchName || row.branchName || "—", lang)}</div>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="no-print lg:hidden flex items-center justify-center gap-1.5 px-4 py-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800/60">
               <span aria-hidden>↔</span>
               <span>{t(lang, "acct.swipe_cols", "Swipe sideways to see all columns")}</span>
             </div>
-            <div className={cn("overflow-auto", expandedView ? "max-h-[85vh]" : "max-h-[calc(100vh-340px)] min-h-[380px]")}>
+            <div className={cn("overflow-auto", listDensity === "grid" && "hidden print:block", expandedView ? "max-h-[85vh]" : "max-h-[calc(100vh-340px)] min-h-[380px]")}>
               <table ref={registryTableRef} data-testid="account-registry-table" className="min-w-[1700px] w-full text-xs text-left border-collapse">
                 <thead className="sticky top-0 z-10 border-b border-slate-200 dark:border-slate-800 shadow-xs">
                   <tr>
@@ -2167,7 +2208,7 @@ export function AccountGeneralReportView({
                               {row.companyName && row.companyName !== "-" ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 text-[11px] font-black uppercase whitespace-nowrap hover:scale-105 transition-transform">
                                   <Building2 className="h-2.5 w-2.5 text-emerald-600" />
-                                  {t(lang, "common.yes", "Yes")}
+                                  1
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 text-[11px] font-black uppercase whitespace-nowrap">
@@ -2222,7 +2263,7 @@ export function AccountGeneralReportView({
                             {row.bankName && row.bankName !== "-" ? (
                               <button
                                 type="button"
-                                title={t(lang, "acct.agrv_open_bank_registry", "Open Bank Registry")}
+                                title={`1. ${localizeName(row.bankName, lang)}`}
                                 onClick={(e) => { e.stopPropagation(); router.push("/dashboard/settings/bank" as Route); }}
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 text-[11px] font-bold hover:border-emerald-400 dark:hover:border-emerald-600 hover:underline cursor-pointer transition-colors whitespace-nowrap"
                               >
@@ -2234,17 +2275,9 @@ export function AccountGeneralReportView({
                             )}
                           </td>
 
-                          {/* 10. Warehouse (Yes/No) */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            {row.warehouseName && row.warehouseName !== "-" ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 text-[11px] font-black uppercase whitespace-nowrap">
-                                {t(lang, "common.yes", "Yes")}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 text-[11px] font-black uppercase whitespace-nowrap">
-                                {t(lang, "common.no", "No")}
-                              </span>
-                            )}
+                          {/* 10. Warehouse: count with the list on hover */}
+                          <td data-no-hover-title className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
+                            <CountHover tone="amber" names={row.warehouseName && row.warehouseName !== "-" ? [localizeName(row.warehouseName, lang)] : []} />
                           </td>
 
                           {/* 11. Contacts */}
