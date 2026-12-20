@@ -44,6 +44,8 @@ import { ReportTd, ReportTh } from "@/components/reports/report-primitives";
 import { cn } from "@/lib/utils";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { Th } from "@/components/ui/translated-th";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { PageActionsMenu, PageSortMenu } from "@/components/ui/page-menus";
 import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { SavedText } from "@/components/i18n/saved-text";
 import { KycLinkButton } from "@/features/accounts/components/kyc-link-button";
@@ -615,6 +617,11 @@ export function AccountGeneralReportView({
   const registryTableRef = useRef<HTMLTableElement | null>(null);
   useCellHoverTitles(registryTableRef);
   const [expandedView, setExpandedView] = useState(false);
+  // Design only: Gmail-style paging + sort/view menu state. Rows, filters and totals are untouched.
+  const [pageSize, setPageSize] = useState(25);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [sortMode, setSortMode] = useState<"balance" | "name" | "code">("balance");
+  const [listDensity, setListDensity] = useState<"grid" | "list">("list");
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [data, setData] = useState<AccountGeneralReportResponse | null>(null);
   const [selectedCountryForSummary, setSelectedCountryForSummary] = useState<string | null>(null);
@@ -955,6 +962,8 @@ export function AccountGeneralReportView({
   }, [allFilteredRows, selectedUserBranchOnly, selectedCountryForSummary, userBranchRows, showCountryAccountsOnly]);
 
   const sortedRows = useMemo(() => {
+    if (sortMode === "name") return [...filteredRows].sort((a, b) => String(a.accountName).localeCompare(String(b.accountName)));
+    if (sortMode === "code") return [...filteredRows].sort((a, b) => String(a.accountCode).localeCompare(String(b.accountCode), undefined, { numeric: true }));
     return [...filteredRows].sort((a, b) => {
       const aNonZero = a.currentBalance !== 0;
       const bNonZero = b.currentBalance !== 0;
@@ -965,7 +974,18 @@ export function AccountGeneralReportView({
       // If both are non-zero or both are zero, sort by absolute currentBalance descending
       return Math.abs(b.currentBalance) - Math.abs(a.currentBalance);
     });
-  }, [filteredRows]);
+  }, [filteredRows, sortMode]);
+
+  const pagedRows = useMemo(
+    () => sortedRows.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize),
+    [sortedRows, pageIndex, pageSize]
+  );
+  useEffect(() => {
+    setPageIndex((p) => Math.min(p, Math.max(0, Math.ceil(sortedRows.length / pageSize) - 1)));
+  }, [sortedRows.length, pageSize]);
+  useEffect(() => {
+    setPageIndex(0);
+  }, [query, accountId, countryName, branchCode, selectedCountryForSummary]);
 
   const countrySummaries = useMemo(() => {
     const groups: Record<string, {
@@ -1629,35 +1649,25 @@ export function AccountGeneralReportView({
         <Plus className="h-3 w-3" /> {tr("NEW ACCOUNT")}
       </Button>
 
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => exportCsv("filtered")}
-        className="h-7 rounded-lg border-slate-200 font-bold text-[11px] px-2 shadow-2xs gap-1 cursor-pointer text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-emerald-950/40"
-      >
-        <FileSpreadsheet className="h-3 w-3 text-emerald-600" /> {tr("EXPORT EXCEL / CSV")}
-      </Button>
-
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => openPrint(true)}
-        className="h-7 rounded-lg border-slate-200 font-bold text-[11px] px-2 shadow-2xs gap-1 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-      >
-        <Printer className="h-3 w-3" /> {tr("PRINT")}
-      </Button>
-
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => openPrint(false)}
-        className="h-7 rounded-lg border-slate-200 font-bold text-[11px] px-2 shadow-2xs gap-1 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-      >
-        <Download className="h-3 w-3" /> {tr("EXPORT PDF")}
-      </Button>
+      <PageActionsMenu
+        items={[
+          { key: "csv", label: tr("EXPORT EXCEL / CSV"), icon: <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />, onClick: () => exportCsv("filtered") },
+          { key: "print", label: tr("PRINT"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => openPrint(true) },
+          { key: "pdf", label: tr("EXPORT PDF"), icon: <Download className="h-3.5 w-3.5" />, onClick: () => openPrint(false) },
+          { key: "expand", label: expandedView ? tr("COLLAPSE VIEW") : tr("EXPAND VIEW"), icon: <Expand className="h-3.5 w-3.5" />, onClick: () => setExpandedView((prev) => !prev) }
+        ]}
+      />
+      <PageSortMenu
+        options={[
+          { key: "balance", label: tr("BALANCE") },
+          { key: "name", label: tr("ACCOUNT NAME") },
+          { key: "code", label: tr("ACCOUNT NO.") }
+        ]}
+        value={sortMode}
+        onChange={(k) => setSortMode(k as "balance" | "name" | "code")}
+        view={listDensity}
+        onViewChange={setListDensity}
+      />
     </div>
   );
 
@@ -1697,7 +1707,7 @@ export function AccountGeneralReportView({
       </div>
 
       {/* 4 Unified Executive Summary Panels */}
-      <div className="summary-cards-container grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
+      <div className="summary-cards-container grid grid-cols-1 md:grid-cols-3 gap-2.5">
         {/* Panel 1: Branch & User Details */}
         <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
           <div className="flex items-center gap-2 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 bg-blue-50/60 dark:bg-blue-900/15">
@@ -1774,350 +1784,81 @@ export function AccountGeneralReportView({
           </div>
         </div>
 
-        {/* Panel 2: Accounts & Registry Summary */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 bg-emerald-50/60 dark:bg-emerald-900/15">
-            <div className="bg-emerald-600 p-1 rounded-md text-white">
-              <Building2 className="h-3 w-3" />
+        {/* Panel 2: Accounts by Country (counts come from the same rows; click filters the table) */}
+        <div className="flex flex-col overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-emerald-500 bg-white shadow-2xs dark:border-slate-800 dark:border-t-emerald-500 dark:bg-slate-900">
+          <div className="flex items-center gap-2 px-3 py-1.5">
+            <div className="rounded-md bg-emerald-50 p-1 text-emerald-600 dark:bg-emerald-950/40"><Globe className="h-3.5 w-3.5" /></div>
+            <div className="min-w-0">
+              <h4 className="truncate text-[12px] font-black text-slate-900 dark:text-slate-100">{t(lang, "ds.accounts_by_country", "Accounts by Country")}</h4>
+              <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">{t(lang, "ds.click_country", "Click a country for its details")}</p>
             </div>
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-              {isSuperAdmin
-                ? tr("2. ACCOUNTS & REGISTRY SUMMARY")
-                : isCountryAdmin
-                ? `${filteredRows[0]?.countryName?.toUpperCase() || "REGIONAL"} ACCOUNTS & REGISTRY`
-                : isShippingUser
-                ? "2. SHIPPING ACCOUNTS & REGISTRY"
-                : "2. BRANCH ACCOUNTS & REGISTRY"}
-            </h4>
           </div>
-          <div className="p-2.5 flex flex-col gap-1.5 text-[11px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            <div className="flex justify-between items-center">
-              <span>{tr("TOTAL ACCOUNTS:")}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">
-                {filteredRows.length} ({filteredRows.filter(r => r.status === "active").length} {tr("Active")})
-              </span>
+          <div className="flex flex-col gap-1.5 px-2.5 pb-2.5">
+            <div className="grid grid-cols-3 gap-1.5 text-center">
+              <div className="rounded-lg bg-slate-50 py-1 dark:bg-slate-800/60"><div className="text-base font-black text-slate-900 dark:text-slate-100">{filteredRows.length}</div><div className="text-[10px] font-semibold text-slate-500">{t(lang, "ds.total_accounts", "Total accounts")}</div></div>
+              <div className="rounded-lg bg-emerald-50 py-1 dark:bg-emerald-950/30"><div className="text-base font-black text-emerald-600">{filteredRows.filter((r) => r.status === "active").length}</div><div className="text-[10px] font-semibold text-slate-500">{t(lang, "ds.active", "Active")}</div></div>
+              <div className="rounded-lg bg-rose-50 py-1 dark:bg-rose-950/30"><div className="text-base font-black text-rose-600">{filteredRows.filter((r) => r.status !== "active").length}</div><div className="text-[10px] font-semibold text-slate-500">{t(lang, "ds.inactive", "Inactive")}</div></div>
             </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("ACTIVE ACCOUNTS:")}</span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                {filteredRows.filter(r => r.status === "active").length}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("INACTIVE / PENDING:")}</span>
-              <span className="font-bold text-slate-600 dark:text-slate-300">
-                {filteredRows.filter(r => r.status !== "active").length}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("INTER-COUNTRY ACCOUNTS:")}</span>
-              <span className="font-bold text-teal-600 dark:text-teal-400">
-                {filteredRows.filter(isCountryAccountRow).length}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("LOCAL / BRANCH ACCOUNTS:")}</span>
-              <span className="font-bold text-blue-600 dark:text-blue-400">
-                {filteredRows.filter(r => !isCountryAccountRow(r)).length}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("BASE CURRENCY:")}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">
-                {isSuperAdmin
-                  ? "AED (Global Multi-Currency Base)"
-                  : (() => {
-                      const firstCur = filteredRows.find((r) => r.currency)?.currency || "AED";
-                      const firstCountry = filteredRows.find((r) => r.countryName)?.countryName;
-                      return firstCountry ? `${firstCur} (${firstCountry})` : firstCur;
-                    })()}
-              </span>
-            </div>
-            <div className="flex justify-between items-center mt-auto pt-1.5 border-t border-slate-100 dark:border-slate-800">
-              <span className="font-bold text-slate-700 dark:text-slate-300">{tr("REGISTRY STATUS:")}</span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap">
-                {tr("VERIFIED ACTIVE")}
-              </span>
+            <div className="max-h-[7.5rem] space-y-0.5 overflow-y-auto">
+              {countrySummaries.map((c) => {
+                const isSelected = selectedCountryForSummary === c.countryName;
+                return (
+                  <button
+                    key={c.countryName}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCountryForSummary(isSelected ? null : c.countryName);
+                      setCountryName(isSelected ? "all" : c.countryName);
+                      setBranchCode("all");
+                    }}
+                    className={cn("flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-[11px] font-bold transition", isSelected ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-200" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800")}
+                  >
+                    <span className="flex items-center gap-1.5 truncate"><span>{getFlag(c.countryName)}</span><span className="truncate">{localizeCountryName(c.countryName, lang)}</span></span>
+                    <span className="rounded-full bg-indigo-50 px-2 text-[11px] font-black text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{c.totalAccounts}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Panel 3: Account Categories & Status Summary */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 bg-purple-50/60 dark:bg-purple-900/15">
-            <div className="bg-purple-600 p-1 rounded-md text-white">
-              <FileText className="h-3 w-3" />
-            </div>
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-purple-800 dark:text-purple-400">
-              {isSuperAdmin
-                ? tr("3. CATEGORIES & LEDGERS")
-                : isCountryAdmin
-                ? `${filteredRows[0]?.countryName?.toUpperCase() || "REGIONAL"} CATEGORIES & LEDGERS`
-                : isShippingUser
-                ? "3. SHIPPING CATEGORIES & LEDGERS"
-                : "3. BRANCH CATEGORIES & LEDGERS"}
-            </h4>
-          </div>
-          <div className="p-2.5 flex flex-col gap-1.5 text-[11px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            <div className="flex justify-between items-center">
-              <span>{tr("TOTAL LEDGERS:")}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">{filteredRows.reduce((sum, r) => sum + r.linkedLedgerCount, 0)}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("ASSET ACCOUNTS:")}</span>
-              <span className="font-bold text-blue-600 dark:text-blue-400">{filteredRows.filter(r => (r.accountCategory || "").toLowerCase().includes("asset")).length}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("LIABILITY ACCOUNTS:")}</span>
-              <span className="font-bold text-amber-600 dark:text-amber-400">{filteredRows.filter(r => (r.accountCategory || "").toLowerCase().includes("liability")).length}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("INCOME / EXPENSES:")}</span>
-              <span className="font-bold text-slate-700 dark:text-slate-300">
-                {filteredRows.filter(r => (r.accountCategory || "").toLowerCase().includes("income")).length} / {filteredRows.filter(r => (r.accountCategory || "").toLowerCase().includes("expense")).length}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr("CATEGORIES ACTIVE:")}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">
-                {new Set(filteredRows.map(r => r.accountCategory).filter(Boolean)).size} Types
-              </span>
-            </div>
-            <div className="flex justify-between items-center mt-auto pt-1.5 border-t border-slate-100 dark:border-slate-800">
-              <span className="font-bold text-slate-700 dark:text-slate-300">{tr("SYSTEM STATUS:")}</span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap">{tr("ALL CLEAR")}</span>
+        {/* Panel 3: Accounts by Branch (a selected country shows its own branches inside this card) */}
+        <div className="flex flex-col overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-amber-500 bg-white shadow-2xs dark:border-slate-800 dark:border-t-amber-500 dark:bg-slate-900">
+          <div className="flex items-center gap-2 px-3 py-1.5">
+            <div className="rounded-md bg-amber-50 p-1 text-amber-600 dark:bg-amber-950/40"><Building2 className="h-3.5 w-3.5" /></div>
+            <div className="min-w-0">
+              <h4 className="truncate text-[12px] font-black text-slate-900 dark:text-slate-100">{t(lang, "ds.accounts_by_branch", "Accounts by Branch")}</h4>
+              <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">{t(lang, "ds.click_branch", "Click a branch for its details")}</p>
             </div>
           </div>
-        </div>
-
-        {/* Panel 4: All Countries Report & Regional Hubs */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 bg-amber-50/60 dark:bg-amber-900/15">
-            <div className="flex items-center gap-2">
-              <div className="bg-amber-600 p-1 rounded-md text-white">
-                <Globe className="h-3 w-3" />
-              </div>
-              <h4 className="text-[11px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                {isAllAccess
-                  ? tr("4. ALL COUNTRIES REPORT")
-                  : isCountryAdmin
-                  ? `${filteredRows[0]?.countryName?.toUpperCase() || "REGIONAL"} BRANCHES & HUBS`
-                  : isShippingUser
-                  ? "4. SHIPPING PORTS & AGENTS"
-                  : isBranchAdmin
-                  ? "4. BRANCH & SUB-OFFICE REGISTRY"
-                  : "4. REGIONAL HUBS"}
-              </h4>
-            </div>
-            <button
-              onClick={() => setShowAllCountries(!showAllCountries)}
-              className="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-            >
-              {showAllCountries ? tr("Hide List") : tr("View List")}
-              <ChevronDown className={cn("h-3 w-3 transition-transform", showAllCountries ? "rotate-180" : "")} />
-            </button>
-          </div>
-          <div className="p-2.5 flex flex-col gap-1.5 text-[11px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            {isAllAccess ? (
-              <>
-                <div className="flex justify-between items-center">
-                  <span>{tr("TOTAL COUNTRIES:")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{countrySummaries.length || 1}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{tr("TOTAL BRANCHES:")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{countrySummaries.reduce((sum, c) => sum + c.branches.length, 0) || 1}</span>
-                </div>
-                
-                {/* Quick Country Pill Selector */}
-                <div className="flex flex-wrap gap-1 py-0.5">
-                  {countrySummaries.slice(0, 5).map((c) => {
-                    const isSelected = selectedCountryForSummary === c.countryName;
-                    return (
-                      <button
-                        key={c.countryName}
-                        type="button"
-                        onClick={() => {
-                          setSelectedCountryForSummary(isSelected ? null : c.countryName);
-                          setCountryName(isSelected ? "all" : c.countryName);
-                        }}
-                        className={cn(
-                          "px-1.5 py-0.5 rounded text-[11px] font-bold transition flex items-center gap-1 cursor-pointer",
-                          isSelected
-                            ? "bg-amber-600 text-white shadow-2xs"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200"
-                        )}
-                      >
-                        <span>{getFlag(c.countryName)}</span>
-                        <span>{localizeCountryName(c.countryName, lang)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex justify-between items-center">
-                  <span>{tr("AUTHORIZED REGION:")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {filteredRows[0]?.countryName || (session as any)?.countryName || t(lang, "cj.authorizedScope", "Authorized Scope")}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>{tr("ACTIVE BRANCHES:")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {countrySummaries[0]?.branches.length || 1}
-                  </span>
-                </div>
-                {/* Quick Branch Pills for Scoped Roles */}
-                <div className="flex flex-wrap gap-1 py-0.5">
-                  {(countrySummaries[0]?.branches || []).slice(0, 5).map((b) => {
-                    const isSelected = branchCode === b.branchCode;
-                    return (
-                      <button
-                        key={b.branchCode}
-                        type="button"
-                        onClick={() => {
-                          setBranchCode(isSelected ? "all" : b.branchCode);
-                        }}
-                        className={cn(
-                          "px-1.5 py-0.5 rounded text-[11px] font-bold transition flex items-center gap-1 cursor-pointer uppercase",
-                          isSelected
-                            ? "bg-amber-600 text-white shadow-2xs"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200"
-                        )}
-                      >
-                        <span>{b.branchName}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-
-            <div className="flex justify-between items-center mt-auto pt-1.5 border-t border-slate-100 dark:border-slate-800">
-              <span className="font-bold text-slate-700 dark:text-slate-300">{tr("COVERAGE:")}</span>
-              <span className="font-bold text-blue-600 dark:text-blue-400">
-                {isAllAccess
-                  ? tr("GLOBAL NETWORK")
-                  : `${filteredRows[0]?.countryName?.toUpperCase() || "REGIONAL"} NETWORK`}
-              </span>
-            </div>
+          <div className="max-h-[11.5rem] space-y-0.5 overflow-y-auto px-2.5 pb-2.5">
+            {countrySummaries
+              .filter((c) => !selectedCountryForSummary || c.countryName === selectedCountryForSummary)
+              .flatMap((c) => c.branches.map((b) => ({ ...b, countryName: c.countryName })))
+              .sort((a, b) => b.totalAccounts - a.totalAccounts)
+              .map((b) => {
+                const isSelected = branchCode === b.branchCode;
+                return (
+                  <button
+                    key={`${b.countryName}-${b.branchCode}`}
+                    type="button"
+                    onClick={() => {
+                      setBranchCode(isSelected ? "all" : b.branchCode);
+                      setSelectedCountryForSummary(isSelected ? selectedCountryForSummary : b.countryName);
+                    }}
+                    className={cn("flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-start transition", isSelected ? "bg-amber-50 ring-1 ring-amber-300 dark:bg-amber-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800")}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">{b.branchName}</span>
+                      <span className="block truncate font-mono text-[9.5px] font-semibold text-slate-400">{b.branchCode}</span>
+                    </span>
+                    <span className="rounded-full bg-indigo-50 px-2 text-[11px] font-black text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{b.totalAccounts}</span>
+                  </button>
+                );
+              })}
           </div>
         </div>
       </div>
-
-      {/* Accordion Expandable Detailed Countries Drawer */}
-      {showAllCountries && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/20 p-4 dark:border-amber-900/40 dark:bg-amber-950/10 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="flex items-center justify-between border-b border-amber-200/60 pb-2 dark:border-amber-900/60">
-            <h5 className="text-xs font-black uppercase text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-              <Globe className="h-4 w-4 text-amber-600" />
-              {isSuperAdmin
-                ? t(lang, "ledger.orlv_global_breakdown", "GLOBAL BREAKDOWN BY COUNTRY & BRANCH")
-                : `${filteredRows[0]?.countryName?.toUpperCase() || "REGIONAL"} BREAKDOWN BY BRANCH`}
-            </h5>
-            <div className="flex items-center gap-3">
-              {isSuperAdmin && selectedCountryForSummary && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedCountryForSummary(null)}
-                  className="text-[11px] font-bold text-rose-600 hover:underline uppercase cursor-pointer"
-                >
-                  Clear Selection (Show All Countries)
-                </button>
-              )}
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                {countrySummaries.length} active region(s)
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {countrySummaries.map((c) => {
-              const isSelected = selectedCountryForSummary === c.countryName;
-              return (
-                <details
-                  key={c.countryName}
-                  open={isSelected}
-                  className={cn(
-                    "group rounded-lg border bg-white p-3 shadow-xs dark:bg-slate-900 transition-all",
-                    isSelected ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-200 dark:border-slate-800"
-                  )}
-                >
-                  <summary
-                    className="flex cursor-pointer items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-                    onClick={(e) => {
-                      if ((e.target as HTMLElement).tagName !== "DETAILS") {
-                        setSelectedCountryForSummary(isSelected ? null : c.countryName);
-                      }
-                    }}
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="text-base">{getFlag(c.countryName)}</span>
-                      <span className="hover:text-blue-600 transition">{c.countryName}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400 whitespace-nowrap">
-                        {c.totalAccounts} {tr("accounts")}
-                      </span>
-                      {isSelected && (
-                        <span className="rounded bg-blue-100 text-blue-700 px-1.5 py-0.5 text-[11px] font-black uppercase whitespace-nowrap">
-                          {tr("FILTERED")}
-                        </span>
-                      )}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <span className={cn("font-mono text-xs font-bold", c.netBalance < 0 ? "text-rose-600" : "text-blue-600")}>
-                        <CurrencyName code={c.currency} /> {fmtNumber(c.netBalance)}
-                      </span>
-                      <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180 text-slate-400" />
-                    </div>
-                  </summary>
-
-                  <div className="mt-3 space-y-2 border-t border-slate-100 pt-2 text-[11px] dark:border-slate-800">
-                    <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
-                      <div className="rounded bg-rose-50 p-1.5 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
-                        {tr("DR:")} {fmtNumber(c.debitTotal)}
-                      </div>
-                      <div className="rounded bg-emerald-50 p-1.5 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">
-                        {tr("CR:")} {fmtNumber(c.creditTotal)}
-                      </div>
-                      <div className="rounded bg-blue-50 p-1.5 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300">
-                        {tr("NET:")} {fmtNumber(c.netBalance)}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1 pt-1">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr("Branches")}</div>
-                      {c.branches.map((b) => (
-                        <div
-                          key={b.branchCode}
-                          onClick={() => {
-                            setBranchCode(b.branchCode);
-                            setSelectedCountryForSummary(c.countryName);
-                          }}
-                          className={cn(
-                            "flex items-center justify-between rounded px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-700 cursor-pointer transition",
-                            branchCode === b.branchCode ? "border border-blue-400 bg-blue-50/80 text-blue-700 font-bold" : ""
-                          )}
-                        >
-                          <span className="font-semibold text-[11px] uppercase">{b.branchName} ({b.totalAccounts} accs)</span>
-                          <div className="flex items-center gap-2 font-mono text-[11px]">
-                            <span className="text-rose-600">Dr: {fmtNumber(b.debitTotal)}</span>
-                            <span className="text-emerald-600">Cr: {fmtNumber(b.creditTotal)}</span>
-                            <span className={cn("font-bold", b.netBalance < 0 ? "text-rose-600" : "text-emerald-600")}>
-                              Bal: {fmtNumber(b.netBalance)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </details>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* REPORT-3: SEARCH & TRANSACTION REPORT */}
       {/* Note: the actual Filter UI is the single canonical `SimpleModal` below
@@ -2162,18 +1903,7 @@ export function AccountGeneralReportView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setExpandedView((prev) => !prev)}
-                  className="h-7 rounded-lg border-slate-200 dark:border-slate-700 text-[11px] font-bold px-2.5 gap-1.5 shadow-2xs cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  <Expand className="h-3 w-3 text-slate-500" />
-                  <span>{expandedView ? tr("COLLAPSE VIEW") : tr("EXPAND VIEW")}</span>
-                </Button>
-              </div>
+              <GmailPagination total={sortedRows.length} page={pageIndex} pageSize={pageSize} onPageChange={setPageIndex} onPageSizeChange={(n) => { setPageSize(n); setPageIndex(0); }} />
             </div>
 
             <div className="no-print lg:hidden flex items-center justify-center gap-1.5 px-4 py-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800/60">
@@ -2185,12 +1915,12 @@ export function AccountGeneralReportView({
                 <thead className="sticky top-0 z-10 border-b border-slate-200 dark:border-slate-800 shadow-xs">
                   <tr>
                     {[
-                      { label: "MASTER REFERENCE & ACCOUNT OVERVIEW", span: 4, cls: "bg-slate-900 text-white dark:bg-slate-950 dark:text-slate-100 border-r border-slate-700 dark:border-slate-800" },
-                      { label: "BRANCH & LOCATION", span: 2, cls: "bg-indigo-900 text-white dark:bg-indigo-950 dark:text-indigo-200 border-r border-indigo-800 dark:border-indigo-800" },
-                      { label: "COMPANY & MASTER LINKS", span: 4, cls: "bg-purple-900 text-white dark:bg-purple-950 dark:text-purple-200 border-r border-purple-800 dark:border-purple-800" },
-                      { label: "CONTACT DETAILS", span: 1, cls: "bg-emerald-800 text-white dark:bg-emerald-950 dark:text-emerald-200 border-r border-emerald-700 dark:border-emerald-800" },
-                      { label: "CURRENCY & STATUS", span: 2, cls: "bg-amber-800 text-white dark:bg-amber-950 dark:text-amber-200 border-r border-amber-700 dark:border-amber-800" },
-                      { label: "ACTIONS", span: 1, cls: "bg-slate-800 text-white dark:bg-slate-900 dark:text-slate-200" },
+                      { label: "MASTER REFERENCE & ACCOUNT OVERVIEW", span: 4, cls: "bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200 border-t-2 border-t-slate-700 border-r border-slate-200 dark:border-slate-800" },
+                      { label: "BRANCH & LOCATION", span: 1, cls: "bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 border-t-2 border-t-indigo-600 border-r border-slate-200 dark:border-slate-800" },
+                      { label: "COMPANY & MASTER LINKS", span: 4, cls: "bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200 border-t-2 border-t-purple-600 border-r border-slate-200 dark:border-slate-800" },
+                      { label: "CONTACT DETAILS", span: 1, cls: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 border-t-2 border-t-emerald-600 border-r border-slate-200 dark:border-slate-800" },
+                      { label: "CURRENCY & STATUS", span: 2, cls: "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 border-t-2 border-t-amber-500 border-r border-slate-200 dark:border-slate-800" },
+                      { label: "ACTIONS", span: 1, cls: "bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200 border-t-2 border-t-slate-700 sticky end-0 z-20" },
                     ].map((group) => (
                       <Th
                         key={group.label}
@@ -2207,7 +1937,6 @@ export function AccountGeneralReportView({
                       { label: "ACCOUNT NAME", align: "text-left", width: "min-w-[210px]" },
                       { label: "CATEGORY", align: "text-center", width: "min-w-[120px]" },
                       { label: "SUB TYPE", align: "text-center", width: "min-w-[130px]" },
-                      { label: "COUNTRY", align: "text-center", width: "min-w-[130px]" },
                       { label: "BRANCH & CREATED BY", align: "text-left", width: "min-w-[190px]" },
                       { label: "COMPANY", align: "text-center", width: "min-w-[90px]" },
                       { label: "LINKED COMPANIES", align: "text-left", width: "min-w-[160px]" },
@@ -2222,6 +1951,8 @@ export function AccountGeneralReportView({
                         key={i}
                         className={cn(
                           "px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 last:border-r-0 whitespace-nowrap align-middle",
+                          i === 0 && "sticky start-0 z-20 bg-slate-100 dark:bg-slate-900",
+                          i === 12 && "sticky end-0 z-20 bg-slate-100 dark:bg-slate-900",
                           col.align,
                           col.width
                         )}
@@ -2234,13 +1965,13 @@ export function AccountGeneralReportView({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-850">
                   {loading ? (
                     <tr>
-                      <td colSpan={14} className="px-5 py-12 text-center text-sm text-slate-500 font-medium">
+                      <td colSpan={13} className="px-5 py-12 text-center text-sm text-slate-500 font-medium">
                         <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-blue-500" />
                         {t(lang, "acct.agrv_loading_accounts_registry", "Loading accounts registry...")}
                       </td>
                     </tr>
                   ) : sortedRows.length ? (
-                    sortedRows.map((row, idx) => {
+                    pagedRows.map((row, idx) => {
                       const active = row.accountId === selectedRow?.accountId;
                       const highlighted = row.accountId === highlightedAccountId;
 
@@ -2257,7 +1988,7 @@ export function AccountGeneralReportView({
                           )}
                         >
                           {/* 1. Account No. (with 4-serial speech bubble popover) */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
+                          <td className="sticky start-0 z-[5] bg-inherit px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
                             <details className="relative inline-block text-left" data-serial-popover onClick={(e) => e.stopPropagation()}>
                               <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-mono font-black text-[11px] shadow-2xs group-hover:border-blue-400 dark:group-hover:border-blue-600 transition-colors whitespace-nowrap [&::-webkit-details-marker]:hidden">
                                 <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
@@ -2383,21 +2114,6 @@ export function AccountGeneralReportView({
                             <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[10.5px] font-medium whitespace-nowrap">
                               {tr(row.subType || "Business Account")}
                             </span>
-                          </td>
-
-                          {/* 5. Country */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <div className="inline-flex flex-col items-center gap-0.5">
-                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-bold shadow-2xs whitespace-nowrap">
-                                <span>{getFlag(row.countryName)}</span>
-                                <span>{localizeTerm(row.countryName, lang)}</span>
-                              </div>
-                              {row.countryCode && row.countryCode !== "-" && (
-                                <span className="font-mono text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase">
-                                  ({row.countryCode})
-                                </span>
-                              )}
-                            </div>
                           </td>
 
                           {/* 6. Branch & Created By */}
@@ -2552,7 +2268,7 @@ export function AccountGeneralReportView({
                           </td>
 
                           {/* 14. Actions */}
-                          <td className="px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                          <td className="sticky end-0 z-[5] bg-inherit px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                             <AccountRowActionsMenu
                               row={row}
                               lang={lang}
@@ -2579,7 +2295,7 @@ export function AccountGeneralReportView({
                     })
                   ) : (
                     <tr>
-                      <td colSpan={14} className="px-5 py-12 text-center text-sm text-slate-500">
+                      <td colSpan={13} className="px-5 py-12 text-center text-sm text-slate-500">
                         {tr("NO ACCOUNTS MATCH THE SELECTED FILTERS")}
                       </td>
                     </tr>
@@ -2587,7 +2303,7 @@ export function AccountGeneralReportView({
                 </tbody>
                 <tfoot className="sticky bottom-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 border-t-2 border-slate-300 dark:border-slate-700 backdrop-blur-xs font-bold text-[11px] text-slate-800 dark:text-slate-200 shadow-md">
                   <tr>
-                    <td colSpan={14} className="px-4 py-2.5 text-left uppercase tracking-wider font-extrabold text-slate-700 dark:text-slate-300">
+                    <td colSpan={13} className="px-4 py-2.5 text-left uppercase tracking-wider font-extrabold text-slate-700 dark:text-slate-300">
                       <div className="flex items-center gap-3">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-[11px] font-black whitespace-nowrap">
                           {sortedRows.length} {sortedRows.length === 1 ? tr("ACCOUNT") : tr("TOTAL ACCOUNTS")}
@@ -2595,6 +2311,7 @@ export function AccountGeneralReportView({
                         <span className="text-[11px] text-slate-600 dark:text-slate-300 font-extrabold">
                           {tr("Debit / Credit / Balance totals are available in Ledger and Financial Reports")}
                         </span>
+                        <span className="ms-auto normal-case"><GmailPagination total={sortedRows.length} page={pageIndex} pageSize={pageSize} onPageChange={setPageIndex} onPageSizeChange={(n) => { setPageSize(n); setPageIndex(0); }} /></span>
                       </div>
                     </td>
                   </tr>

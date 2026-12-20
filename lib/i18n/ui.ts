@@ -2,6 +2,18 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.rows"
+  | "ds.of"
+  | "ds.sort"
+  | "ds.grid_view"
+  | "ds.list_view"
+  | "ds.accounts_by_country"
+  | "ds.accounts_by_branch"
+  | "ds.click_country"
+  | "ds.click_branch"
+  | "ds.total_accounts"
+  | "ds.active"
+  | "ds.inactive"
   | "invacc.title"
   | "invacc.subtitle"
   | "invacc.empty"
@@ -17261,6 +17273,18 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.rows": "Rows",
+  "ds.of": "of",
+  "ds.sort": "Sort",
+  "ds.grid_view": "Grid",
+  "ds.list_view": "List",
+  "ds.accounts_by_country": "Accounts by Country",
+  "ds.accounts_by_branch": "Accounts by Branch",
+  "ds.click_country": "Click a country for its details",
+  "ds.click_branch": "Click a branch for its details",
+  "ds.total_accounts": "Total accounts",
+  "ds.active": "Active",
+  "ds.inactive": "Inactive",
   "invacc.title": "Investment Accounts",
   "invacc.subtitle": "Business and Shipping Line: one ledger per account",
   "invacc.empty": "No Investment account is available to you.",
@@ -48897,6 +48921,18 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.rows": "قطاریں",
+  "ds.of": "از",
+  "ds.sort": "ترتیب",
+  "ds.grid_view": "گرڈ",
+  "ds.list_view": "فہرست",
+  "ds.accounts_by_country": "ملک کے لحاظ سے اکاؤنٹس",
+  "ds.accounts_by_branch": "برانچ کے لحاظ سے اکاؤنٹس",
+  "ds.click_country": "تفصیل کے لیے ملک پر کلک کریں",
+  "ds.click_branch": "تفصیل کے لیے برانچ پر کلک کریں",
+  "ds.total_accounts": "کل اکاؤنٹس",
+  "ds.active": "فعال",
+  "ds.inactive": "غیر فعال",
   "invacc.title": "انویسٹمنٹ اکاؤنٹس",
   "invacc.subtitle": "بزنس اور شپنگ لائن: ہر اکاؤنٹ کا ایک ہی کھاتہ",
   "invacc.empty": "آپ کے لیے کوئی انویسٹمنٹ اکاؤنٹ دستیاب نہیں۔",
@@ -80500,6 +80536,18 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.rows": "الصفوف",
+  "ds.of": "من",
+  "ds.sort": "فرز",
+  "ds.grid_view": "شبكة",
+  "ds.list_view": "قائمة",
+  "ds.accounts_by_country": "الحسابات حسب الدولة",
+  "ds.accounts_by_branch": "الحسابات حسب الفرع",
+  "ds.click_country": "انقر على دولة لعرض تفاصيلها",
+  "ds.click_branch": "انقر على فرع لعرض تفاصيله",
+  "ds.total_accounts": "إجمالي الحسابات",
+  "ds.active": "نشط",
+  "ds.inactive": "غير نشط",
   "invacc.title": "حسابات الاستثمار",
   "invacc.subtitle": "الأعمال وخط الشحن: دفتر واحد لكل حساب",
   "invacc.empty": "لا يوجد حساب استثمار متاح لك.",
@@ -112104,6 +112152,18 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.rows": "ردیف‌ها",
+  "ds.of": "از",
+  "ds.sort": "مرتب‌سازی",
+  "ds.grid_view": "شبکه",
+  "ds.list_view": "فهرست",
+  "ds.accounts_by_country": "حساب‌ها بر اساس کشور",
+  "ds.accounts_by_branch": "حساب‌ها بر اساس شاخه",
+  "ds.click_country": "برای جزئیات روی کشور کلیک کنید",
+  "ds.click_branch": "برای جزئیات روی شاخه کلیک کنید",
+  "ds.total_accounts": "کل حساب‌ها",
+  "ds.active": "فعال",
+  "ds.inactive": "غیرفعال",
   "invacc.title": "حساب‌های سرمایه‌گذاری",
   "invacc.subtitle": "تجارت و خط کشتیرانی: برای هر حساب یک دفتر",
   "invacc.empty": "هیچ حساب سرمایه‌گذاری برای شما در دسترس نیست.",
@@ -143707,6 +143767,18 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.rows": "کتارونه",
+  "ds.of": "له",
+  "ds.sort": "ترتیب",
+  "ds.grid_view": "گرېډ",
+  "ds.list_view": "لیست",
+  "ds.accounts_by_country": "د هیواد له مخې حسابونه",
+  "ds.accounts_by_branch": "د څانګې له مخې حسابونه",
+  "ds.click_country": "د جزئیاتو لپاره پر هیواد کلیک کړئ",
+  "ds.click_branch": "د جزئیاتو لپاره پر څانګه کلیک کړئ",
+  "ds.total_accounts": "ټول حسابونه",
+  "ds.active": "فعال",
+  "ds.inactive": "غیر فعال",
   "invacc.title": "د پانګونې حسابونه",
   "invacc.subtitle": "سوداګري او د بار وړلو لاین: د هر حساب یو دفتر",
   "invacc.empty": "تاسو ته د پانګونې هېڅ حساب نشته.",
