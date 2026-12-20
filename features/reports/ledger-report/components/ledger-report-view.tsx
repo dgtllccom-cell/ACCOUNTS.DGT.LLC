@@ -880,11 +880,23 @@ export function LedgerReportView({
 
         const columns: ReportColumn<LedgerStatementLine>[] = [
           { key: "index", header: "SR#", width: "40px", align: "center", render: (_, idx) => (page - 1) * pageSize + idx + 1 },
-          { key: "entryDate", header: t(lang, "lgr.date", "Date"), align: "center", width: "80px" },
+          { key: "entryDate", header: t(lang, "lgr.date", "Date"), align: "center", width: "80px", render: (r) => (
+            <div>
+              <div>{r.entryDate}</div>
+              {(r.entrySerialNo || r.branchSerialNo) ? <div className="font-mono text-[10px] text-slate-400">{r.entrySerialNo || r.branchSerialNo}</div> : null}
+            </div>
+          ) },
           { key: "sourceId", header: t(lang, "lgr.voucher_no", "Voucher No."), align: "center", render: (r) => r.sourceId.slice(0, 8) },
           { key: "referenceNo", header: t(lang, "lgr.manual_bill_no", "Manual Bill No."), align: "center", render: (r) => safeText(r.referenceNo) },
-          { key: "sourceTable", header: t(lang, "lgr.system_bill_no", "System Bill No."), align: "center", render: (r) => r.sourceTable === "roznamcha_entries" ? "ROZ" : "LED" },
-          { key: "createdByName", header: t(lang, "lgr.user", "User"), align: "center", render: (r) => safeText(r.createdByName || (r.createdById ? r.createdById.slice(0, 8) : "-")) },
+          { key: "sourceTable", header: t(lang, "lgdet.col_roznamcha", "Roznamcha"), align: "center", render: (r) => r.sourceTable === "ledger_posting_batches" ? "Opening" : t(lang, "ldg.business_roznamcha", "Business Roznamcha") },
+          { key: "createdByName", header: t(lang, "lgdet.col_user_name", "User Name"), align: "center", render: (r) => (
+            <div>
+              <div>{safeText(r.createdByName || (r.createdById ? r.createdById.slice(0, 8) : "-"))}</div>
+              {r.createdByCode ? <div className="font-mono text-[10px] text-slate-400">{r.createdByCode}</div> : null}
+            </div>
+          ) },
+          { key: "country", header: t(lang, "lgdet.col_country", "Country"), align: "center", render: () => safeText((header as any)?.countryName || "-") },
+          { key: "branchName", header: t(lang, "common.branch", "Branch"), align: "center", render: (r) => safeText(r.branchName || r.branchCode || "-") },
           { key: "description", header: t(lang, "lgr.narration", "Narration / Description"), render: (r) => safeText(r.description) },
           { key: "currency", header: t(lang, "lgr.currency", "Currency"), align: "center", render: (r) => r.currency || ledgerCurrency },
           { key: "debit", header: t(lang, "lgr.debit", "Debit"), align: "right", render: (r) => r.debit > 0 ? fmtNumber(r.debit) : "-" },

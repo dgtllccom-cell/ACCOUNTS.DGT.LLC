@@ -336,8 +336,8 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
     { key: "name", label: "Account Name" },
     { key: "accountType", label: "Account Type", align: "center" },
     { key: "status", label: "Status", align: "center", format: "status" },
-    { key: "credit", label: `Credit (${ccy})`, align: "right", format: "currency" },
     { key: "debit", label: `Debit (${ccy})`, align: "right", format: "currency" },
+    { key: "credit", label: `Credit (${ccy})`, align: "right", format: "currency" },
     { key: "currency", label: "Curr", align: "center" },
     { key: "lastMovementDate", label: "Last Date", align: "center", format: "text" },
     { key: "daysOutstanding", label: "Days (Diff.)", align: "center", format: "number" },
@@ -455,8 +455,8 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
         "BRANCH",
         "ACCOUNT TYPE",
         "STATUS",
-        `TOTAL CREDIT (${ccy})`,
         `TOTAL DEBIT (${ccy})`,
+        `TOTAL CREDIT (${ccy})`,
         "CURR",
         "LAST DATE",
         "DAYS (Diff.)",
@@ -477,8 +477,8 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
           x.branchName || scopeBranch,
           x.accountType || (x.outstanding > 0 ? "Receivable" : x.outstanding < 0 ? "Payable" : "General"),
           isOverdue ? "Overdue" : x.accountStatus || "Active",
-          fmt(x.creditTotal),
           fmt(x.debitTotal),
+          fmt(x.creditTotal),
           x.currency || ccy,
           lastDate,
           x.daysOutstanding != null ? String(x.daysOutstanding) : "—",
@@ -954,8 +954,8 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("BRANCH")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("TYPE")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("STATUS")}</Th>
-                <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-emerald-600">{tr("TOTAL CREDIT")} (<CurrencyName code={ccy} />)</Th>
                 <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-rose-600">{tr("TOTAL DEBIT")} (<CurrencyName code={ccy} />)</Th>
+                <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-emerald-600">{tr("TOTAL CREDIT")} (<CurrencyName code={ccy} />)</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("CURR")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("LAST DATE")}</Th>
                 <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider">{tr("DAYS")}</Th>
@@ -1036,11 +1036,11 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                           </span>
                         )}
                       </td>
-                      <td className="px-2.5 py-2 text-right font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                        {fmt(x.creditTotal)}
-                      </td>
                       <td className="px-2.5 py-2 text-right font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
                         {fmt(x.debitTotal)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                        {fmt(x.creditTotal)}
                       </td>
                       <td className="px-2.5 py-2 text-center font-mono text-xs text-slate-600 dark:text-slate-400">
                         <CurrencyName code={x.currency || ccy} />
@@ -1213,16 +1213,16 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                         <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.openingBalance ?? statementData?.openingBalance ?? 0))}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-                      <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Total Credit</div>
-                      <div className="mt-1 font-mono text-sm font-black text-emerald-600 dark:text-emerald-400">
-                        <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.credit ?? selectedLedgerAccount.creditTotal ?? 0))}
-                      </div>
-                    </div>
                     <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/40 dark:bg-rose-950/20">
                       <div className="text-[11px] font-bold uppercase text-rose-700 dark:text-rose-400">Total Debit</div>
                       <div className="mt-1 font-mono text-sm font-black text-rose-600 dark:text-rose-400">
                         <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.debit ?? selectedLedgerAccount.debitTotal ?? 0))}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                      <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Total Credit</div>
+                      <div className="mt-1 font-mono text-sm font-black text-emerald-600 dark:text-emerald-400">
+                        <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.credit ?? selectedLedgerAccount.creditTotal ?? 0))}
                       </div>
                     </div>
                     <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-900/40 dark:bg-blue-950/20">

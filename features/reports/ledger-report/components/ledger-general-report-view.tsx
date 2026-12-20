@@ -973,8 +973,8 @@ export function LedgerReportView({
         "Account Name",
         "Entries",
         "Opening Bal",
-        "Credit",
         "Debit",
+        "Credit",
         "Created Date",
         "Last Entry Date",
         "Balance"
@@ -987,8 +987,8 @@ export function LedgerReportView({
         row.accountName || row.ledgerName || "-",
         String(row.entries ?? 0),
         fmtNumber(row.openingBalance ?? 0),
-        fmtNumber(row.credit ?? 0),
         fmtNumber(row.debit ?? 0),
+        fmtNumber(row.credit ?? 0),
         formatDateString(row.createdAt),
         formatDateString(row.lastEntryDate),
         fmtNumber(row.balance ?? 0)
@@ -1611,8 +1611,8 @@ export function LedgerReportView({
                   <thead>
                     <tr className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
                       <th className="text-start font-bold pb-1.5">{isSuper ? t(effectiveLang, "lgr.country", "Country") : t(effectiveLang, "lgr.branch", "Branch")}</th>
-                      <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.credit", "Credit")}</th>
                       <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.debit", "Debit")}</th>
+                      <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.credit", "Credit")}</th>
                       <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.balance", "Balance")}</th>
                     </tr>
                   </thead>
@@ -1624,16 +1624,16 @@ export function LedgerReportView({
                           <SavedText value={r.name} lang={effectiveLang} kind="name" />
                           {r.code ? <span className="block text-[10px] font-mono text-slate-400">{r.code}</span> : null}
                         </td>
-                        <td className="py-1.5 text-end font-semibold text-emerald-600 dark:text-emerald-400">{fmtNumber(r.credit)}</td>
                         <td className="py-1.5 text-end font-semibold text-rose-500">{fmtNumber(r.debit)}</td>
+                        <td className="py-1.5 text-end font-semibold text-emerald-600 dark:text-emerald-400">{fmtNumber(r.credit)}</td>
                         <td className="py-1.5 text-end font-black text-slate-900 dark:text-slate-100">{fmtNumber(r.balance)}</td>
                       </tr>
                     ))}
                     {rowsC.length > 1 && (
                       <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-black">
                         <td className="py-1.5 pe-2 text-slate-900 dark:text-slate-100">{isSuper ? t(effectiveLang, "lgen.all_countries", "All countries") : t(effectiveLang, "lgen.all_branches", "All branches")}</td>
-                        <td className="py-1.5 text-end text-emerald-600 dark:text-emerald-400">{fmtNumber(tot.credit)}</td>
                         <td className="py-1.5 text-end text-rose-500">{fmtNumber(tot.debit)}</td>
+                        <td className="py-1.5 text-end text-emerald-600 dark:text-emerald-400">{fmtNumber(tot.credit)}</td>
                         <td className="py-1.5 text-end text-slate-900 dark:text-slate-100">{fmtNumber(tot.balance)}</td>
                       </tr>
                     )}
@@ -1729,22 +1729,22 @@ export function LedgerReportView({
                 )
               },
               {
-                key: "credit",
-                header: t(effectiveLang, "lgr.credit", "Credit"),
-                align: "right",
-                render: (r) => (
-                  <span className={cn("font-medium whitespace-nowrap", r.credit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
-                    {fmtNumber(r.credit)}
-                  </span>
-                )
-              },
-              {
                 key: "debit",
                 header: t(effectiveLang, "lgr.debit", "Debit"),
                 align: "right",
                 render: (r) => (
                   <span className={cn("font-medium whitespace-nowrap", r.debit > 0 ? "text-rose-500" : "")}>
                     {fmtNumber(r.debit)}
+                  </span>
+                )
+              },
+              {
+                key: "credit",
+                header: t(effectiveLang, "lgr.credit", "Credit"),
+                align: "right",
+                render: (r) => (
+                  <span className={cn("font-medium whitespace-nowrap", r.credit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
+                    {fmtNumber(r.credit)}
                   </span>
                 )
               },
@@ -1760,22 +1760,22 @@ export function LedgerReportView({
               },
               ...(canViewConversionColumns ? ([
                 {
-                  key: "usdCredit",
-                  header: t(effectiveLang, "lgr.credit_usd", "Credit (USD)"),
-                  align: "right",
-                  render: (r: GeneralReportRow) => (
-                    <span className={cn("font-medium whitespace-nowrap", r.usdCredit && r.usdCredit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
-                      {fmtNumber(r.usdCredit ?? 0)}
-                    </span>
-                  )
-                },
-                {
                   key: "usdDebit",
                   header: t(effectiveLang, "lgr.debit_usd", "Debit (USD)"),
                   align: "right",
                   render: (r: GeneralReportRow) => (
                     <span className={cn("font-medium whitespace-nowrap", r.usdDebit && r.usdDebit > 0 ? "text-rose-500" : "")}>
                       {fmtNumber(r.usdDebit ?? 0)}
+                    </span>
+                  )
+                },
+                {
+                  key: "usdCredit",
+                  header: t(effectiveLang, "lgr.credit_usd", "Credit (USD)"),
+                  align: "right",
+                  render: (r: GeneralReportRow) => (
+                    <span className={cn("font-medium whitespace-nowrap", r.usdCredit && r.usdCredit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
+                      {fmtNumber(r.usdCredit ?? 0)}
                     </span>
                   )
                 },

@@ -2,6 +2,18 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.language"
+  | "ds.acct_info"
+  | "ds.audit_info"
+  | "ds.record_language"
+  | "ds.auto_on_save"
+  | "ds.global_acct_no"
+  | "ds.country_acct_no"
+  | "ds.branch_acct_no"
+  | "ds.created_on"
+  | "ds.in_progress"
+  | "ds.progress"
+  | "ds.step_of"
   | "ds.login_id"
   | "ds.account_class"
   | "ds.step5_title"
@@ -17308,6 +17320,18 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.language": "Language",
+  "ds.acct_info": "Account Information",
+  "ds.audit_info": "Audit Information",
+  "ds.record_language": "Record & language",
+  "ds.auto_on_save": "Auto on save",
+  "ds.global_acct_no": "Global Account No.",
+  "ds.country_acct_no": "Country Account No.",
+  "ds.branch_acct_no": "Branch Account No.",
+  "ds.created_on": "Created On",
+  "ds.in_progress": "In Progress",
+  "ds.progress": "Progress",
+  "ds.step_of": "Step {a} of {b}",
   "ds.login_id": "Login ID",
   "ds.account_class": "Class",
   "ds.step5_title": "Review & Save",
@@ -48991,6 +49015,18 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.language": "زبان",
+  "ds.acct_info": "اکاؤنٹ کی معلومات",
+  "ds.audit_info": "آڈٹ معلومات",
+  "ds.record_language": "ریکارڈ اور زبان",
+  "ds.auto_on_save": "محفوظ کرنے پر خودکار",
+  "ds.global_acct_no": "گلوبل اکاؤنٹ نمبر",
+  "ds.country_acct_no": "ملکی اکاؤنٹ نمبر",
+  "ds.branch_acct_no": "برانچ اکاؤنٹ نمبر",
+  "ds.created_on": "بنانے کی تاریخ",
+  "ds.in_progress": "جاری",
+  "ds.progress": "پیش رفت",
+  "ds.step_of": "مرحلہ {a} از {b}",
   "ds.login_id": "لاگ ان آئی ڈی",
   "ds.account_class": "کلاس",
   "ds.step5_title": "جائزہ اور محفوظ کریں",
@@ -80641,6 +80677,18 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.language": "اللغة",
+  "ds.acct_info": "معلومات الحساب",
+  "ds.audit_info": "معلومات التدقيق",
+  "ds.record_language": "السجل واللغة",
+  "ds.auto_on_save": "تلقائي عند الحفظ",
+  "ds.global_acct_no": "رقم الحساب العام",
+  "ds.country_acct_no": "رقم حساب الدولة",
+  "ds.branch_acct_no": "رقم حساب الفرع",
+  "ds.created_on": "تاريخ الإنشاء",
+  "ds.in_progress": "قيد التنفيذ",
+  "ds.progress": "التقدم",
+  "ds.step_of": "الخطوة {a} من {b}",
   "ds.login_id": "معرّف الدخول",
   "ds.account_class": "الفئة",
   "ds.step5_title": "مراجعة وحفظ",
@@ -112292,6 +112340,18 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.language": "زبان",
+  "ds.acct_info": "اطلاعات حساب",
+  "ds.audit_info": "اطلاعات حسابرسی",
+  "ds.record_language": "رکورد و زبان",
+  "ds.auto_on_save": "خودکار هنگام ذخیره",
+  "ds.global_acct_no": "شماره حساب جهانی",
+  "ds.country_acct_no": "شماره حساب کشور",
+  "ds.branch_acct_no": "شماره حساب شعبه",
+  "ds.created_on": "تاریخ ایجاد",
+  "ds.in_progress": "در حال انجام",
+  "ds.progress": "پیشرفت",
+  "ds.step_of": "مرحله {a} از {b}",
   "ds.login_id": "شناسه ورود",
   "ds.account_class": "کلاس",
   "ds.step5_title": "بازبینی و ذخیره",
@@ -143942,6 +144002,18 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.language": "ژبه",
+  "ds.acct_info": "د حساب معلومات",
+  "ds.audit_info": "د پلټنې معلومات",
+  "ds.record_language": "ریکارډ او ژبه",
+  "ds.auto_on_save": "د ساتلو پر مهال اتومات",
+  "ds.global_acct_no": "نړیوال حساب شمیره",
+  "ds.country_acct_no": "د هیواد حساب شمیره",
+  "ds.branch_acct_no": "د څانګې حساب شمیره",
+  "ds.created_on": "د جوړیدو نېټه",
+  "ds.in_progress": "روان",
+  "ds.progress": "پرمختګ",
+  "ds.step_of": "{a} له {b} ګام",
   "ds.login_id": "د ننوتلو ID",
   "ds.account_class": "ټولګی",
   "ds.step5_title": "بیاکتنه او ساتل",
