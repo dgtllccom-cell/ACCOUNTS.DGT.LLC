@@ -28,6 +28,8 @@ import { openGenericErpReport, type GenericReportColumn } from "@/lib/reports/op
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { PrintHeader } from "@/components/ui/print-header";
+import { PageStrip } from "@/components/ui/page-strip";
+import type { ReactNode } from "react";
 
 /* Types */
 type AccountRow = {
@@ -631,36 +633,13 @@ export function AccountSetupReport({
   return (
     <div id="asr-report-shell" className="w-full space-y-4 font-sans antialiased text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
       <PrintHeader title={t(lang, "asr.register_title", "Chart of Accounts Register")} scope={reportContext.countryName} />
-      {/* ── HEADER ── */}
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="flex items-center gap-1 hover:text-blue-600 font-bold transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{t(lang, "asr.back", "Back")}</span>
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8.5 w-8.5 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
-              <Building2 className="h-4.5 w-4.5" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
-                {isSuperAdminUser
-                  ? t(lang, "asr.title", "Account Setup / New Account Entry")
-                  : `${translateCountry(reportContext.countryName, lang)} — ${t(lang, "asr.register_title", "Chart of Accounts Register")}`}
-              </h1>
-              <p className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5">
-                {t(lang, "asr.subtitle", "Create and manage chart of accounts for all companies, branches and locations.")}
-              </p>
-            </div>
-          </div>
-
+      {/* ── HEADER: one strip (Back · title · controls) ── */}
+      <PageStrip
+        title={isSuperAdminUser
+          ? t(lang, "asr.title", "Account Setup / New Account Entry")
+          : `${translateCountry(reportContext.countryName, lang)} — ${t(lang, "asr.register_title", "Chart of Accounts Register")}`}
+        subtitle={t(lang, "asr.subtitle", "Create and manage chart of accounts for all companies, branches and locations.")}
+      >
           {/* Right Header Actions: Search, Filters, Unified Date Dropdown, Refresh, + New Account */}
           <div className="flex flex-wrap items-center gap-2">
             {/* Search Input */}
@@ -954,94 +933,47 @@ export function AccountSetupReport({
               <span>{t(lang, "asr.new_account", "New Account")}</span>
             </button>
           </div>
-        </div>
-      </div>
+      </PageStrip>
 
-
-      {/* ── 4 KPI SUMMARY CARDS ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      {/* ── 3 SUMMARY CARDS ── */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {/* Card 1: Branch & User Details */}
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-          <div className="h-1 bg-gradient-to-r from-blue-600 to-indigo-600" />
-          <div className="p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5 text-blue-600" />
-                {t(lang, "asr.branch_user_details", "Branch & User Details")}
-              </span>
-            </div>
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.branch", "Branch")}:</span><span className="font-bold text-slate-800 dark:text-slate-200"><SavedText value={reportContext.branchName} lang={lang} kind="name" /></span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.country", "Country")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{translateCountry(reportContext.countryName, lang)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.user_name", "User Name")}:</span><span className="font-bold text-slate-800 dark:text-slate-200"><SavedText value={reportContext.userName} lang={lang} kind="name" /></span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.user_id", "User ID")}:</span><span className="font-mono text-[11px] font-bold text-blue-600">{reportContext.userId}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.role", "Role")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{reportContext.userRole}</span></div>
-            </div>
-          </div>
-        </div>
+        <AsrCard bar="from-blue-600 to-indigo-600" icon={<Building2 className="h-4 w-4 text-blue-600" />} title={t(lang, "asr.branch_user_details", "Branch & User Details")}>
+          <AsrRow label={t(lang, "asr.branch", "Branch")} value={<SavedText value={reportContext.branchName} lang={lang} kind="name" />} />
+          <AsrRow label={t(lang, "asr.country", "Country")} value={translateCountry(reportContext.countryName, lang)} />
+          <AsrRow label={t(lang, "asr.user_name", "User Name")} value={<SavedText value={reportContext.userName} lang={lang} kind="name" />} />
+          <AsrRow label={t(lang, "asr.user_id", "User ID")} value={<span className="font-mono text-[11px] text-blue-600">{reportContext.userId}</span>} />
+          <AsrRow label={t(lang, "asr.role", "Role")} value={roleLabel(reportContext.userRole, lang)} />
+        </AsrCard>
 
         {/* Card 2: Account Summary */}
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-          <div className="h-1 bg-gradient-to-r from-emerald-500 to-teal-600" />
-          <div className="p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                {t(lang, "asr.account_summary", "Account Summary")}
-              </span>
-            </div>
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.total_accounts", "Total Accounts")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{filtered.length}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "common.active", "Active")}:</span><span className="font-bold text-emerald-600">{activeCount}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "common.inactive", "Inactive")}:</span><span className="font-bold text-rose-600">{inactiveCount}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.new_this_month", "New This Month")}:</span><span className="font-bold text-blue-600">{newThisMonth}</span></div>
-            </div>
-          </div>
-        </div>
+        <AsrCard bar="from-emerald-500 to-teal-600" icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />} title={t(lang, "asr.account_summary", "Account Summary")}>
+          <AsrRow label={t(lang, "asr.total_accounts", "Total Accounts")} value={filtered.length} />
+          <AsrRow label={t(lang, "common.active", "Active")} value={<span className="text-emerald-600">{activeCount}</span>} />
+          <AsrRow label={t(lang, "common.inactive", "Inactive")} value={<span className="text-rose-600">{inactiveCount}</span>} />
+          <AsrRow label={t(lang, "asr.new_this_month", "New This Month")} value={<span className="text-blue-600">{newThisMonth}</span>} />
+        </AsrCard>
 
-        {/* Card 3: Account Type Summary */}
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-          <div className="h-1 bg-gradient-to-r from-amber-500 to-purple-600" />
-          <div className="p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-amber-600" />
-                {t(lang, "asr.account_type_summary", "Account Type Summary")}
-              </span>
-            </div>
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.customers", "Customers")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{customers}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.suppliers", "Suppliers")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{suppliers}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.banks", "Banks")}:</span><span className="font-bold text-amber-600">{banks}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.cash_accounts", "Cash Accounts")}:</span><span className="font-bold text-purple-600">{cashAccounts}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.expense_accounts", "Expense Accounts")}:</span><span className="font-bold text-rose-600">{expenses}</span></div>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: All Countries Account Report */}
-        {sessionInfo?.scopes?.isSuperAdmin ? (
-          <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-            <div className="h-1 bg-gradient-to-r from-amber-600 to-orange-600" />
-            <div className="p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                  <Landmark className="h-3.5 w-3.5 text-amber-600" />
-                  {t(lang, "asr.all_countries_report", "All Countries Account Report")}
-                </span>
-                <span className="px-1.5 py-0.5 text-[11px] font-black uppercase rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 whitespace-nowrap">
-                  {t(lang, "asr.super_admin_only", "Super Admin Only")}
-                </span>
+        {/* Card 3: Account Type Summary (+ all countries for Super Admin only) */}
+        <AsrCard bar="from-amber-500 to-orange-600" icon={<Layers className="h-4 w-4 text-amber-600" />} title={t(lang, "asr.account_type_summary", "Account Type Summary")}>
+          <AsrRow label={t(lang, "asr.customers", "Customers")} value={customers} />
+          <AsrRow label={t(lang, "asr.suppliers", "Suppliers")} value={suppliers} />
+          <AsrRow label={t(lang, "asr.banks", "Banks")} value={banks} />
+          <AsrRow label={t(lang, "asr.cash_accounts", "Cash Accounts")} value={cashAccounts} />
+          <AsrRow label={t(lang, "asr.expense_accounts", "Expense Accounts")} value={expenses} />
+          {sessionInfo?.scopes?.isSuperAdmin ? (
+            <>
+              <div className="mt-1 flex items-center justify-between gap-2 border-t border-amber-200 pt-2 dark:border-amber-900/50">
+                <span className="text-[11px] font-black uppercase tracking-wide text-amber-700 dark:text-amber-300">{t(lang, "asr.all_countries_report", "All Countries Account Report")}</span>
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">{t(lang, "asr.super_admin_only", "Super Admin Only")}</span>
               </div>
-              <div className="space-y-1 text-xs">
-                <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.countries", "Countries")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{uniqueCountries.length}</span></div>
-                <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "common.branch", "Branches")}:</span><span className="font-bold text-slate-800 dark:text-slate-200">{uniqueBranches.length}</span></div>
-                <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.total_debit", "Total Debit")}:</span><span className="font-mono font-bold text-blue-600">{totalDebit.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span className="text-slate-500 font-medium">{t(lang, "asr.total_credit", "Total Credit")}:</span><span className="font-mono font-bold text-emerald-600">{totalCredit.toLocaleString()}</span></div>
-              </div>
-            </div>
-          </div>
-        ) : null}
+              <AsrRow label={t(lang, "asr.countries", "Countries")} value={uniqueCountries.length} />
+              <AsrRow label={t(lang, "common.branch", "Branches")} value={uniqueBranches.length} />
+              <AsrRow label={t(lang, "asr.total_debit", "Total Debit")} value={<span className="font-mono text-blue-600">{totalDebit.toLocaleString()}</span>} />
+              <AsrRow label={t(lang, "asr.total_credit", "Total Credit")} value={<span className="font-mono text-emerald-600">{totalCredit.toLocaleString()}</span>} />
+            </>
+          ) : null}
+        </AsrCard>
       </div>
 
       {/* ── ACTIVE FILTERS BAR (Shown only if any filter active) ── */}
@@ -1300,6 +1232,37 @@ export function AccountSetupReport({
 }
 
 /* Styles */
+/** Flat summary card: one level, label/value rows with thin dividers (no inner boxes). */
+function AsrCard({ bar, icon, title, children }: { bar: string; icon: ReactNode; title: ReactNode; children: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className={cn("h-1 bg-gradient-to-r", bar)} />
+      <div className="p-3.5">
+        <div className="mb-2 flex items-center gap-2 text-sm font-black text-slate-800 dark:text-slate-100">{icon}<span className="break-words">{title}</span></div>
+        <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function AsrRow({ label, value }: { label: ReactNode; value: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className="font-medium text-slate-500">{label}</span>
+      <span className="text-end font-bold break-words text-slate-800 dark:text-slate-200">{value}</span>
+    </div>
+  );
+}
+
+/** Role code (super_admin, country_admin …) shown as words, never the raw code. */
+function roleLabel(role: string | null | undefined, lang: SupportedLanguage): string {
+  const raw = String(role ?? "").trim();
+  if (!raw || raw === "-" ) return raw || "-";
+  const key = raw.toLowerCase().replace(/[\s-]+/g, "_");
+  const fallback = key.split("_").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+  return t(lang, `role.${key}`, fallback);
+}
+
 function AsrStyles() {
   return (
     <style>{`

@@ -46,6 +46,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { Th } from "@/components/ui/translated-th";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { PrintHeader } from "@/components/ui/print-header";
+import { PageStrip } from "@/components/ui/page-strip";
 import { PageActionsMenu, PageSortMenu } from "@/components/ui/page-menus";
 import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { SavedText } from "@/components/i18n/saved-text";
@@ -1695,26 +1696,11 @@ export function AccountGeneralReportView({
 
   return (
     <div className={containerClassName}>
-      {actionsPortal && createPortal(pageActionsContent, actionsPortal)}
+      {!expandedView ? <PageStrip title={pageTitle}>{pageActionsContent}</PageStrip> : actionsPortal && createPortal(pageActionsContent, actionsPortal)}
       <PrintHeader title={pageTitle} scope={`${activeReportView.label} · ${isSuperAdmin ? tr("GLOBAL ADMIN") : isCountryAdmin ? tr("COUNTRY") : tr("BRANCH")}`} />
 
-      {/* Scope Subtitle Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 px-1 py-1">
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-black uppercase tracking-wider">
-          <span className="flex items-center gap-1.5">
-            <span className="text-slate-400 dark:text-slate-500">{tr("VIEW:")}</span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-              <activeReportView.icon className="h-3 w-3" />
-              {activeReportView.label}
-            </span>
-          </span>
-          <span className="text-slate-300 dark:text-slate-700">•</span>
-          <span>{tr("BRANCH SCOPE:")} <strong className="text-blue-600 dark:text-blue-400">{isSuperAdmin ? tr("GLOBAL ADMIN") : isCountryAdmin ? tr("COUNTRY") : isShippingUser ? tr("SHIPPING LINE") : tr("BRANCH")}</strong></span>
-          <span className="text-slate-300 dark:text-slate-700">•</span>
-          <span>{tr("SESSION ROLE:")} <strong className="text-emerald-600 dark:text-emerald-400">{isSuperAdmin ? tr("SUPER ADMIN") : isShippingUser ? tr("SHIPPING LINE USER") : ((session as any)?.roles?.[0]?.replace(/_/g, " ").toUpperCase() || "ADMIN")}</strong></span>
-          <span className="text-slate-300 dark:text-slate-700">•</span>
-          <span>{tr("TOTAL LEDGERS:")} <strong className="text-slate-800 dark:text-slate-200">{filteredRows.length}</strong></span>
-        </div>
+      {/* Scope bar: only the Super Admin "clear country" link remains (title/role now live in the strip and the cards) */}
+      <div className="flex flex-wrap items-center justify-end gap-2 px-1 empty:hidden">
         {isSuperAdmin && selectedCountryForSummary && (
           <button
             type="button"
@@ -1737,18 +1723,12 @@ export function AccountGeneralReportView({
             <div className="bg-blue-600 p-1 rounded-md text-white">
               <User className="h-3 w-3" />
             </div>
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-400">
-              {isAllAccess
-                ? tr("1. BRANCH & USER DETAILS")
-                : isCountryAdmin
-                ? `${filteredRows[0]?.countryName?.toUpperCase() || "REGIONAL"} & USER DETAILS`
-                : isShippingUser
-                ? "1. SHIPPING & USER DETAILS"
-                : tr("1. BRANCH & USER DETAILS")}
+            <h4 className="text-[12px] font-black text-slate-900 dark:text-slate-100">
+              {t(lang, "ds.branch_user_details", "Branch & User Details")}
             </h4>
           </div>
-          <div className="p-2.5 flex flex-col gap-1.5 text-[11px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
-            <div className="flex justify-between items-center">
+          <div className="px-3 py-1 flex flex-col divide-y divide-slate-100 dark:divide-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
+            <div className="flex justify-between items-start gap-3 py-1.5">
               <span>{tr("COUNTRY:")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
                 {isAllAccess
@@ -1756,9 +1736,9 @@ export function AccountGeneralReportView({
                   : (filteredRows[0]?.countryName || (session as any)?.countryName || "Authorized Country")}
               </span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-start gap-3 py-1.5">
               <span>{tr("BRANCH NAME:")}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">
+              <span className="text-end break-words font-bold text-slate-800 dark:text-slate-200 uppercase">
                 {branchCode !== "all"
                   ? branchCode
                   : isAllAccess
@@ -1768,37 +1748,37 @@ export function AccountGeneralReportView({
                   : <SavedText value={filteredRows[0]?.branchName || (session as any)?.branchDisplayName || t(lang, "acct.main_branch", "MAIN BRANCH")} lang={lang} kind="name" />}
               </span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-start gap-3 py-1.5">
               <span>{tr("USER ID:")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200 uppercase text-[11px] font-mono">
                 {(session as any)?.user?.id || (session as any)?.userId || (session as any)?.id || "—"}
               </span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-start gap-3 py-1.5">
               <span>{tr("USER NAME:")}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">
+              <span className="text-end break-words font-bold text-slate-800 dark:text-slate-200 uppercase">
                 <SavedText value={(session as any)?.user?.fullName || (session as any)?.fullName || (session as any)?.user?.email || (session as any)?.email} lang={lang} kind="name" />
               </span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-start gap-3 py-1.5">
               <span>{tr("ROLE:")}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">
+              <span className="text-end break-words font-bold text-slate-800 dark:text-slate-200 uppercase">
                 {isSuperAdmin
                   ? "GLOBAL SUPER ADMIN"
                   : isDomainSuperAdmin
                   ? "BUSINESS SUPER ADMIN"
                   : isShippingUser
                   ? "SHIPPING LINE USER"
-                  : ((session as any)?.roles?.[0]?.replace(/_/g, " ").toUpperCase() || "BRANCH ADMIN")}
+                  : (String((session as any)?.roles?.[0] ?? "branch admin").replace(/_/g, " ").toUpperCase())}
               </span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-start gap-3 py-1.5">
               <span>{tr("DATE & TIME:")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
                 <span suppressHydrationWarning>{new Date().toLocaleDateString(`${lang}-u-ca-gregory-nu-latn`, { calendar: "gregory", numberingSystem: "latn", day: "2-digit", month: "short", year: "numeric" })}, {new Date().toLocaleTimeString(`${lang}-u-nu-latn`, { numberingSystem: "latn", hour: "2-digit", minute: "2-digit", hour12: true })}</span>
               </span>
             </div>
-            <div className="flex justify-between items-center mt-auto pt-1.5 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between items-start gap-3 py-1.5">
               <span>{tr("STATUS:")}</span>
               <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap">
                 {tr("ACTIVE")}
@@ -1812,8 +1792,8 @@ export function AccountGeneralReportView({
           <div className="flex items-center gap-2 px-3 py-1.5">
             <div className="rounded-md bg-emerald-50 p-1 text-emerald-600 dark:bg-emerald-950/40"><Globe className="h-3.5 w-3.5" /></div>
             <div className="min-w-0">
-              <h4 className="truncate text-[12px] font-black text-slate-900 dark:text-slate-100">{t(lang, "ds.accounts_by_country", "Accounts by Country")}</h4>
-              <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">{t(lang, "ds.click_country", "Click a country for its details")}</p>
+              <h4 className="break-words text-[12px] font-black text-slate-900 dark:text-slate-100">{t(lang, "ds.accounts_by_country", "Accounts by Country")}</h4>
+              <p className="break-words text-[10px] font-medium text-slate-500 dark:text-slate-400">{t(lang, "ds.click_country", "Click a country for its details")}</p>
             </div>
           </div>
           <div className="flex flex-col gap-1.5 px-2.5 pb-2.5">
@@ -1850,8 +1830,8 @@ export function AccountGeneralReportView({
           <div className="flex items-center gap-2 px-3 py-1.5">
             <div className="rounded-md bg-amber-50 p-1 text-amber-600 dark:bg-amber-950/40"><Building2 className="h-3.5 w-3.5" /></div>
             <div className="min-w-0">
-              <h4 className="truncate text-[12px] font-black text-slate-900 dark:text-slate-100">{t(lang, "ds.accounts_by_branch", "Accounts by Branch")}</h4>
-              <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">{t(lang, "ds.click_branch", "Click a branch for its details")}</p>
+              <h4 className="break-words text-[12px] font-black text-slate-900 dark:text-slate-100">{t(lang, "ds.accounts_by_branch", "Accounts by Branch")}</h4>
+              <p className="break-words text-[10px] font-medium text-slate-500 dark:text-slate-400">{t(lang, "ds.click_branch", "Click a branch for its details")}</p>
             </div>
           </div>
           <div className="max-h-[11.5rem] space-y-0.5 overflow-y-auto px-2.5 pb-2.5">

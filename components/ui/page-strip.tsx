@@ -25,8 +25,8 @@ export function PageStrip({ title, subtitle, children }: { title: ReactNode; sub
         {t(lang, "common.back", "Back")}
       </button>
       <div className="min-w-0">
-        <h1 className="truncate text-base font-black tracking-tight text-slate-900 dark:text-white">{title}</h1>
-        {subtitle ? <p className="hidden truncate text-[11px] font-medium text-slate-500 md:block dark:text-slate-400">{subtitle}</p> : null}
+        <h1 className="break-words text-base font-black tracking-tight text-slate-900 dark:text-white">{title}</h1>
+        {subtitle ? <p className="hidden break-words text-[11px] font-medium text-slate-500 md:block dark:text-slate-400">{subtitle}</p> : null}
       </div>
       {children ? <div className="ms-auto flex flex-wrap items-center gap-1.5">{children}</div> : null}
     </div>
