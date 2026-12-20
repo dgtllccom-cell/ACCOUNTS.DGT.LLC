@@ -11,7 +11,7 @@ import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
 import { purchaseOrderTranslationFields } from "@/lib/i18n/purchase-order-translations";
 import { calculateBookingEditTotals, bookingAdjustmentLines, roundBookingAmount } from "@/lib/purchases/booking-edit-totals";
 import { BOOKING_REPORT_REMARK_FIELDS } from "@/lib/purchases/booking-report";
-import { accountCorrectionBlockers, accountCorrectionLines } from "@/lib/purchases/account-correction";
+import { accountCorrectionBlockers, accountCorrectionLines, paymentMoveLines } from "@/lib/purchases/account-correction";
 import { billFxOperator, effectiveFxRate } from "@/lib/purchases/fx-operator";
 import { isLedgerPosted, paymentInPurchaseCurrency, verifiedPaid } from "@/lib/purchases/loaded-payable";
 import { canEditTransferredPurchaseBooking } from "./purchase-booking-transfer-routing";
@@ -398,8 +398,9 @@ export function currentBookingLedgers(original: Row, formData: unknown) {
 /**
  * Correct the Purchase (DR) and/or Payable (CR) account of a POSTED Purchase Booking.
  * The original journal is never edited: one correcting entry moves the booking amount from the old ledger(s) to the new one(s),
- * in the same transaction that repoints the booking and its booking payment. Allowed only while nothing else depends on the
- * old accounts (no other posted payment, loading, stock movement, sale or stock transfer). Administrators only.
+ * in the same transaction that repoints the booking and its booking payment. A Payable (CR) change also moves the debit leg of
+ * every posted advance/remaining payment with one more correcting entry per payment (all or nothing). Allowed only while no
+ * loading, stock movement, sale or stock transfer depends on the old accounts. Administrators only.
  */
 export async function correctPurchaseBookingAccounts({ session, orderId, body, ipAddress }: {
   session: ErpSession; orderId: string; ipAddress: string | null;
@@ -442,7 +443,8 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
       select count(*)::int as n from public.purchase_loading_records where deleted_at is null and loading_status <> 'cancelled'
         and (purchase_order_id = ${orderId}::uuid or purchase_order_no = ${order.purchase_order_no})`;
     const blockers = accountCorrectionBlockers({
-      postedPaymentsOtherThanBooking: payments.filter((p) => p.kind !== "booking" && p.status === "posted").length,
+      unverifiedPayments: payments.filter((p) => p.kind !== "booking" && p.status === "posted" && !isLedgerPosted(p)).length,
+      creditChanges: next.credit !== current.credit,
       downstream: Boolean(dependencies.downstream), loadingRecords: Number(loading.n),
       sameAccounts: next.debit === current.debit && next.credit === current.credit, sameLedgers: next.debit === next.credit,
     });
@@ -501,6 +503,45 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
           entry_category = 'business', operational_domain = 'business'
       where id = ${correctionId}::uuid returning super_admin_serial_number`;
 
+    // A Payable change: every posted payment debits the old payable ledger, so each one is moved to the new ledger too.
+    const movedPayments: { paymentId: string; entryId: string; serial: string }[] = [];
+    const extraEntryIds: string[] = [];
+    if (next.credit !== current.credit) {
+      const livePayments = payments.filter((p) => p.kind !== "booking" && p.status === "posted");
+      const entryIds = livePayments.map((p) => String(p.roznamcha_entry_id));
+      if (new Set(entryIds).size !== entryIds.length || livePayments.some((p) => p.debit_ledger_id !== current.credit)) {
+        conflict("A payment of this booking is not posted on the booking's payable account. Reconcile it before correcting accounts.", "BOOKING_ACCOUNT_CORRECTION_PAYMENT_MISMATCH");
+      }
+      const payEntries = entryIds.length ? await tx`select id, status from public.roznamcha_entries where deleted_at is null and id = any(${entryIds}::uuid[])` : [];
+      if (payEntries.length !== entryIds.length || payEntries.some((row) => row.status !== "posted")) {
+        conflict("A payment journal of this booking is inactive. Reconcile it before correcting accounts.", "BOOKING_ACCOUNT_CORRECTION_PAYMENT_MISMATCH");
+      }
+      const payLines = entryIds.length ? await tx`select roznamcha_entry_id, ledger_id, debit, credit, currency, usd_rate from public.roznamcha_lines
+        where roznamcha_entry_id = any(${entryIds}::uuid[])` : [];
+      for (const payment of livePayments) {
+        const moves = paymentMoveLines(current.credit, next.credit, payLines.filter((line) => line.roznamcha_entry_id === payment.roznamcha_entry_id));
+        if (!moves) conflict("A payment of this booking does not debit the booking's payable account, so it cannot be moved. Reconcile it before correcting accounts.", "BOOKING_ACCOUNT_CORRECTION_PAYMENT_MISMATCH");
+        const payRef = `PB-PAYACC-${randomUUID()}`;
+        const payDescription = `Purchase Booking ${order.purchase_order_no} payment ${payment.reference_no ?? payment.id} account correction: ${body.reason}`;
+        const payPosting = moves.map((line) => ({ ledgerId: line.ledgerId, paymentEntryType: line.side, description: payDescription,
+          debit: line.side === "debit" ? line.amount : 0, credit: line.side === "credit" ? line.amount : 0, currency: line.currency, usdRate: line.usdRate }));
+        const [payPosted] = await tx`
+          select public.post_roznamcha_entry(${entry.type}::roznamcha_type, ${entry.country_id}::uuid,
+            ${entry.country_branch_id}::uuid, ${entry.city_branch_id}::uuid,
+            ${payRef}, ${payRef}, current_date, null, ${order.purchase_order_no}, ${payDescription},
+            ${tx.json(payPosting)}, false) as id`;
+        if (!payPosted?.id) throw new Error("Payment account correction was not posted.");
+        const [payEntry] = await tx`
+          update public.roznamcha_entries
+          set source_module = 'purchase', source_transaction_type = 'purchase_payment_account_correction',
+              source_transaction_id = ${payment.id}::uuid, source_reference_no = ${order.purchase_order_no},
+              entry_category = 'business', operational_domain = 'business'
+          where id = ${payPosted.id}::uuid returning super_admin_serial_number`;
+        movedPayments.push({ paymentId: payment.id, entryId: payPosted.id, serial: payEntry?.super_admin_serial_number ?? payRef });
+        extraEntryIds.push(String(payPosted.id), String(payment.roznamcha_entry_id));
+      }
+    }
+
     // Verify the result before anything is committed: the booking now sits on the new ledgers and the old ones net to zero.
     const after = await tx`select ledger_id, debit, credit from public.roznamcha_lines
       where roznamcha_entry_id = any(${[...journals.map((journal) => journal.id), correctionId]}::uuid[])`;
@@ -510,13 +551,26 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
       [current.debit, current.credit].filter((id) => id !== next.debit && id !== next.credit).some((id) => !sameMoney(netAfter(id), 0))) {
       throw new Error("Account correction failed debit and credit verification.");
     }
+    if (movedPayments.length) {
+      // The abandoned payable ledger must net to zero, per currency, across the booking, its payments and every correction.
+      const whole = await tx`select ledger_id, debit, credit, currency from public.roznamcha_lines
+        where roznamcha_entry_id = any(${[...journals.map((journal) => journal.id), correctionId, ...extraEntryIds]}::uuid[])`;
+      const perCurrency = new Map<string, number>();
+      for (const line of whole.filter((row) => String(row.ledger_id) === current.credit)) {
+        const key = String(line.currency).toUpperCase();
+        perCurrency.set(key, (perCurrency.get(key) ?? 0) + Number(line.debit) - Number(line.credit));
+      }
+      if ([...perCurrency.values()].some((value) => !sameMoney(value, 0))) {
+        throw new Error("Account correction failed: the old payable account does not net to zero for this bill.");
+      }
+    }
 
     const names = new Map(targets.map((row) => [row.id, row]));
     const form = object(data.form);
     const debitLedger = names.get(next.debit)!;
     const creditLedger = names.get(next.credit)!;
     const correction = { at: new Date().toISOString(), by: session.userId, reason: body.reason, entryId: correctionId, serial: correctionEntry?.super_admin_serial_number ?? ref,
-      amount, currency: order.base_currency, from: { debit: current.debit, credit: current.credit }, to: next };
+      amount, currency: order.base_currency, from: { debit: current.debit, credit: current.credit }, to: next, payments: movedPayments };
     const workflow = object(data.workflow);
     const formData = { ...data,
       form: { ...form,
@@ -527,6 +581,11 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
       workflow: { ...workflow, accountCorrections: [...(Array.isArray(workflow.accountCorrections) ? workflow.accountCorrections : []), correction] } };
     await tx`update public.purchase_order_payments set debit_ledger_id = ${next.debit}::uuid, credit_ledger_id = ${next.credit}::uuid
       where id = ${original.id}::uuid`;
+    if (next.credit !== current.credit) {
+      // Posted payments are repointed with the booking; unposted drafts that still point at the old payable follow too.
+      const follow = payments.filter((p) => p.kind !== "booking" && p.debit_ledger_id === current.credit).map((p) => String(p.id));
+      if (follow.length) await tx`update public.purchase_order_payments set debit_ledger_id = ${next.credit}::uuid where id = any(${follow}::uuid[])`;
+    }
     await tx`update public.purchase_orders set form_data = ${tx.json(formData as never)}, updated_at = clock_timestamp() where id = ${orderId}::uuid`;
     const [saved] = await tx`select id, purchase_order_no, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version from public.purchase_orders where id = ${orderId}::uuid`;
     await tx`
@@ -536,7 +595,7 @@ export async function correctPurchaseBookingAccounts({ session, orderId, body, i
     return { purchaseOrderId: saved.id, purchaseOrderNo: saved.purchase_order_no, updatedAt: saved.version, correction,
       history: {
         before: { ...baseline(order), purchaseAccountLedgerId: current.debit, salesAccountLedgerId: current.credit },
-        after: { ...baseline(order), purchaseAccountLedgerId: next.debit, salesAccountLedgerId: next.credit, correctionReason: body.reason, correctionAmount: amount },
+        after: { ...baseline(order), purchaseAccountLedgerId: next.debit, salesAccountLedgerId: next.credit, correctionReason: body.reason, correctionAmount: amount, correctionPayments: movedPayments.length },
       } };
   }));
   if (!result) throw new ApiClientError("Transactional booking edits are unavailable.", { status: 503, code: "BOOKING_WRITE_UNAVAILABLE" });
