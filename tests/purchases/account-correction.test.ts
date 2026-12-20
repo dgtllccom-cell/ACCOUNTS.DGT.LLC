@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { accountCorrectionBlockers, accountCorrectionLines } from "@/lib/purchases/account-correction";
+import { accountCorrectionBlockers, accountCorrectionLines, paymentMoveLines } from "@/lib/purchases/account-correction";
 import { currentBookingLedgers } from "@/lib/services/purchase-booking-edit";
 
 const cur = { debit: "purchase-A", credit: "payable-B" };
@@ -32,16 +32,37 @@ describe("account correction journal", () => {
 });
 
 describe("account correction guards", () => {
-  const ok = { postedPaymentsOtherThanBooking: 0, downstream: false, loadingRecords: 0, sameAccounts: false, sameLedgers: false };
+  const ok = { unverifiedPayments: 0, creditChanges: true, downstream: false, loadingRecords: 0, sameAccounts: false, sameLedgers: false };
   it("allows a clean posted booking", () => expect(accountCorrectionBlockers(ok)).toEqual([]));
-  it("refuses a booking that is paid, loaded, stocked or sold", () => {
-    expect(accountCorrectionBlockers({ ...ok, postedPaymentsOtherThanBooking: 1 })).toEqual(["PAID"]);
+  it("no longer refuses a booking only because it has posted payments", () => {
+    expect(accountCorrectionBlockers({ ...ok, creditChanges: false })).toEqual([]);
+  });
+  it("refuses a payable change while a posted payment is not really in the ledger", () => {
+    expect(accountCorrectionBlockers({ ...ok, unverifiedPayments: 1 })).toEqual(["PAYMENT_NOT_IN_LEDGER"]);
+    expect(accountCorrectionBlockers({ ...ok, unverifiedPayments: 1, creditChanges: false })).toEqual([]);
+  });
+  it("refuses a booking that is loaded, stocked or sold", () => {
     expect(accountCorrectionBlockers({ ...ok, downstream: true })).toEqual(["DOWNSTREAM"]);
     expect(accountCorrectionBlockers({ ...ok, loadingRecords: 2 })).toEqual(["LOADING"]);
   });
   it("refuses an unchanged or identical DR/CR pair", () => {
     expect(accountCorrectionBlockers({ ...ok, sameAccounts: true })).toEqual(["NO_CHANGE"]);
     expect(accountCorrectionBlockers({ ...ok, sameLedgers: true })).toContain("SAME_LEDGER");
+  });
+});
+
+describe("payment move lines", () => {
+  it("moves a payment's debit leg from the old payable ledger to the new one in its own currency", () => {
+    const lines = paymentMoveLines("Y0", "Y1", [
+      { ledger_id: "Y0", debit: "36750.0000", credit: "0", currency: "aed", usd_rate: "0.2723" },
+      { ledger_id: "CASH", debit: "0", credit: "36750.0000", currency: "AED", usd_rate: "0.2723" }]);
+    expect(lines).toEqual([
+      { ledgerId: "Y1", side: "debit", amount: 36750, currency: "AED", usdRate: 0.2723 },
+      { ledgerId: "Y0", side: "credit", amount: 36750, currency: "AED", usdRate: 0.2723 }]);
+  });
+  it("cannot move a payment that does not debit the old payable ledger or also credits it", () => {
+    expect(paymentMoveLines("Y0", "Y1", [{ ledger_id: "CASH", debit: 5, credit: 0, currency: "AED" }])).toBeNull();
+    expect(paymentMoveLines("Y0", "Y1", [{ ledger_id: "Y0", debit: 5, credit: 5, currency: "AED" }])).toBeNull();
   });
 });
 
