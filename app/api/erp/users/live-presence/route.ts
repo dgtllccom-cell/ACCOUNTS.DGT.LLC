@@ -24,6 +24,8 @@ export type LiveUserPresence = {
   currentWork: string;
   lastAction: string | null;
   lastActiveAgo: string;
+  loginAt: string | null;
+  lastSeenAt: string | null;
   status: "Online" | "Idle" | "Offline";
 };
 
@@ -269,6 +271,8 @@ export async function GET(req: NextRequest) {
         currentWork,
         lastAction: r.last_action ? `${r.last_action} on ${r.last_table || "record"}` : null,
         lastActiveAgo: lastTouchDate ? timeAgo(lastTouchDate, now) : "Active today",
+        loginAt: r.last_login_at ? new Date(r.last_login_at).toISOString() : null,
+        lastSeenAt: lastTouchDate ? lastTouchDate.toISOString() : null,
         status
       };
     });
@@ -294,6 +298,8 @@ export async function GET(req: NextRequest) {
         currentWork: "Global Operations & System Monitoring",
         lastAction: "Live Presence Check",
         lastActiveAgo: "Active now",
+        loginAt: now.toISOString(),
+        lastSeenAt: now.toISOString(),
         status: "Online"
       });
     }

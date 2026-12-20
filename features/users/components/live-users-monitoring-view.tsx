@@ -63,7 +63,16 @@ export interface LiveUserRecord {
   currentWork: string;
   lastAction: string | null;
   lastActiveAgo: string;
+  loginAt?: string | null;
+  lastSeenAt?: string | null;
   status: "Online" | "Idle" | "Offline";
+}
+
+function fmtStamp(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function LiveUsersMonitoringView() {
@@ -516,9 +525,11 @@ export function LiveUsersMonitoringView() {
                       </td>
 
                       {/* TIME */}
-                      <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap" title={`Login: ${fmtStamp(user.loginAt)}\nLast seen: ${fmtStamp(user.lastSeenAt)}\nStatus: ${user.status}`}>
                         <div>{user.time}</div>
                         <span className="text-[11px] text-slate-400 block">{user.lastActiveAgo}</span>
+                        <span className="text-[10px] text-slate-400 block">Login: {fmtStamp(user.loginAt)}</span>
+                        <span className="text-[10px] text-slate-400 block">Last seen: {fmtStamp(user.lastSeenAt)}</span>
                       </td>
 
                       {/* STATUS */}
