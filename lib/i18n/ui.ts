@@ -2,6 +2,51 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ds.created_by"
+  | "ds.last_update"
+  | "ds.updated_by"
+  | "ds.role"
+  | "ds.draft_not_saved"
+  | "ds.language"
+  | "ds.acct_info"
+  | "ds.audit_info"
+  | "ds.record_language"
+  | "ds.auto_on_save"
+  | "ds.global_acct_no"
+  | "ds.country_acct_no"
+  | "ds.branch_acct_no"
+  | "ds.created_on"
+  | "ds.in_progress"
+  | "ds.progress"
+  | "ds.step_of"
+  | "ds.login_id"
+  | "ds.account_class"
+  | "ds.step5_title"
+  | "ds.review_checked"
+  | "ds.save_complete"
+  | "ds.back_to_form"
+  | "ds.download_pdf"
+  | "ds.user_allowed"
+  | "ds.filled_of"
+  | "ds.forms_active"
+  | "ds.actions_granted"
+  | "ds.printed_on"
+  | "ds.rules"
+  | "ds.branch_user_details"
+  | "ds.user_summary"
+  | "ds.users_by_role"
+  | "ds.rows"
+  | "ds.of"
+  | "ds.sort"
+  | "ds.grid_view"
+  | "ds.list_view"
+  | "ds.accounts_by_country"
+  | "ds.accounts_by_branch"
+  | "ds.click_country"
+  | "ds.click_branch"
+  | "ds.total_accounts"
+  | "ds.active"
+  | "ds.inactive"
   | "invacc.title"
   | "invacc.subtitle"
   | "invacc.empty"
@@ -1321,6 +1366,21 @@ export type UiKey =
   | "lgdet.debit_only"
   | "lgdet.credit_only"
   | "lgdet.export_excel"
+  | "lgdet.ledger_view"
+  | "lgdet.view_admin"
+  | "lgdet.view_full"
+  | "lgdet.step_admin"
+  | "lgdet.step_country"
+  | "lgdet.step_branch"
+  | "lgdet.all_countries"
+  | "lgdet.all_branches"
+  | "lgdet.col_user_name"
+  | "lgdet.col_roznamcha"
+  | "lgdet.col_roznamcha_no"
+  | "lgdet.col_date_serial"
+  | "lgdet.col_country"
+  | "lgdet.col_branch"
+  | "lgdet.scope_note"
   | "roz2.password"
   | "roz2.change_password"
   | "roz2.your_login_profile"
@@ -12390,6 +12450,9 @@ export type UiKey =
   | "lprint.col_entry_no"
   | "lprint.col_rzn_no"
   | "lprint.col_rzn_name"
+  | "lprint.col_user_name"
+  | "lprint.col_country"
+  | "lprint.bill_no"
   | "lprint.col_details"
   | "lprint.grand_balance"
   | "lprint.starting_date"
@@ -16283,6 +16346,7 @@ export type UiKey =
   | "pbk.saved"
   | "pbk.saved_draft"
   | "pbk.saving"
+  | "pbk.update"
   | "pbk.select_cargo_plane_name"
   | "pbk.select_container_name"
   | "pbk.select_container_size"
@@ -17305,6 +17369,51 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ds.created_by": "Created by",
+  "ds.last_update": "Last update",
+  "ds.updated_by": "Updated by",
+  "ds.role": "Role",
+  "ds.draft_not_saved": "New entry — not saved yet",
+  "ds.language": "Language",
+  "ds.acct_info": "Account Information",
+  "ds.audit_info": "Audit Information",
+  "ds.record_language": "Record & language",
+  "ds.auto_on_save": "Auto on save",
+  "ds.global_acct_no": "Global Account No.",
+  "ds.country_acct_no": "Country Account No.",
+  "ds.branch_acct_no": "Branch Account No.",
+  "ds.created_on": "Created On",
+  "ds.in_progress": "In Progress",
+  "ds.progress": "Progress",
+  "ds.step_of": "Step {a} of {b}",
+  "ds.login_id": "Login ID",
+  "ds.account_class": "Class",
+  "ds.step5_title": "Review & Save",
+  "ds.review_checked": "I have checked the whole report",
+  "ds.save_complete": "Save & Complete",
+  "ds.back_to_form": "Back to the form",
+  "ds.download_pdf": "Download PDF",
+  "ds.user_allowed": "This user is allowed",
+  "ds.filled_of": "filled",
+  "ds.forms_active": "Forms active",
+  "ds.actions_granted": "Actions granted",
+  "ds.printed_on": "Printed on",
+  "ds.rules": "Rules",
+  "ds.branch_user_details": "Branch & User Details",
+  "ds.user_summary": "User Summary",
+  "ds.users_by_role": "Users by Role",
+  "ds.rows": "Rows",
+  "ds.of": "of",
+  "ds.sort": "Sort",
+  "ds.grid_view": "Grid",
+  "ds.list_view": "List",
+  "ds.accounts_by_country": "Accounts by Country",
+  "ds.accounts_by_branch": "Accounts by Branch",
+  "ds.click_country": "Click a country for its details",
+  "ds.click_branch": "Click a branch for its details",
+  "ds.total_accounts": "Total accounts",
+  "ds.active": "Active",
+  "ds.inactive": "Inactive",
   "invacc.title": "Investment Accounts",
   "invacc.subtitle": "Business and Shipping Line: one ledger per account",
   "invacc.empty": "No Investment account is available to you.",
@@ -24326,6 +24435,21 @@ const en: Dict = {
   "lgdet.debit_only": "Debit only",
   "lgdet.credit_only": "Credit only",
   "lgdet.export_excel": "Export Excel",
+  "lgdet.ledger_view": "Ledger",
+  "lgdet.view_admin": "Admin Ledger",
+  "lgdet.view_full": "Full Ledger",
+  "lgdet.step_admin": "Admin (Global)",
+  "lgdet.step_country": "Country",
+  "lgdet.step_branch": "Branch",
+  "lgdet.all_countries": "All Countries",
+  "lgdet.all_branches": "All Branches",
+  "lgdet.col_user_name": "User Name",
+  "lgdet.col_roznamcha": "Roznamcha",
+  "lgdet.col_roznamcha_no": "Roznamcha No.",
+  "lgdet.col_date_serial": "Date / Serial",
+  "lgdet.col_country": "Country",
+  "lgdet.col_branch": "Branch",
+  "lgdet.scope_note": "Scope",
   "roz2.password": "Password",
   "roz2.change_password": "Change Password",
   "roz2.your_login_profile": "Your login and profile",
@@ -32791,6 +32915,7 @@ const en: Dict = {
   "pbk.saved": "Saved",
   "pbk.saved_draft": "Draft saved: {no}",
   "pbk.saving": "Saving…",
+  "pbk.update": "Update",
   "pbk.select_cargo_plane_name": "Select Cargo Plane Name",
   "pbk.select_container_name": "Select Container Name",
   "pbk.select_container_size": "Select Container Size",
@@ -36521,14 +36646,14 @@ const en: Dict = {
 
 
   "bexp.posting_void": "Void posting",
-  "bexp.posting_locked_super_admin": "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.",
+  "bexp.posting_locked_super_admin": "Locked. Only an Admin can reopen, edit or remove a transferred bill.",
   "ebl.edit": "Edit",
   "ebl.transfer": "Transfer to Journal",
   "ebl.transfer_confirm": "Post this bill to the journal? Debit: the linked bill's account. Credit: the account chosen on the bill. It is locked afterwards.",
   "ebl.transferred_ok": "Bill transferred to the journal.",
   "ebl.no_accounts": "Open the bill, choose the credit account and save it first.",
   "ebl.reopen": "Reopen",
-  "ebl.reopen_title": "Reopen transferred bill (Super Admin)",
+  "ebl.reopen_title": "Reopen transferred bill (Admin)",
   "ebl.reopen_note": "The original journal entry is not deleted. A reversal entry is posted, and the reason, user, date and time are saved. Afterwards the bill can be corrected and transferred again.",
   "ebl.reopen_reason": "Reason for reopening (required)",
   "ebl.reopen_confirm": "Reverse and reopen",
@@ -42160,6 +42285,9 @@ const en: Dict = {
   "lprint.col_entry_no": "Entry No.",
   "lprint.col_rzn_no": "Rzn. No.",
   "lprint.col_rzn_name": "Rzn. Name",
+  "lprint.col_user_name": "User Name",
+  "lprint.col_country": "Country",
+  "lprint.bill_no": "Bill No",
   "lprint.col_details": "Details",
   "lprint.grand_balance": "Grand Balance",
   "lprint.starting_date": "Starting Date",
@@ -45502,11 +45630,11 @@ const en: Dict = {
   "pbrep.history_created": "Entered",
   "pbrep.numbers_after_transfer": "The DR and CR Roznamcha numbers are made when the bill is transferred and posted.",
   "pbk.reason_needed": "Nothing was saved: write the reason for the correction, then save again.",
-  "pbk.posted_edit_yes": "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Accounts and currency stay as posted.",
+  "pbk.posted_edit_yes": "This bill is already posted. You can correct goods, price, weight, dates and shipping; the reason is asked when you save. Currency stays as posted. If you change the Purchase or Payable account and press Update, the bill and its payments move to the new account on their original dates.",
   "pbk.posted_edit_no": "This bill is already posted. Only an admin can correct it.",
   "pbk.acc_fix_open": "Correct accounts",
   "pbk.acc_fix_title": "Correct the accounts of this posted bill",
-  "pbk.acc_fix_help": "The posted amount moves to the account you choose with one correcting entry; the original entry stays. Possible only while the bill has no payment, loading, stock movement or sale.",
+  "pbk.acc_fix_help": "The posted amount moves to the account you choose with one correcting entry; the original entry stays. If the bill has payments, changing the Payable account moves them too, in the same step. Possible only while the bill has no loading, stock movement or sale.",
   "pbk.acc_fix_debit": "Purchase (DR) account",
   "pbk.acc_fix_credit": "Payable / Sales (CR) account",
   "pbk.acc_fix_keep": "Keep current account",
@@ -48985,6 +49113,51 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ds.created_by": "بنانے والا",
+  "ds.last_update": "آخری اپڈیٹ",
+  "ds.updated_by": "اپڈیٹ کرنے والا",
+  "ds.role": "کردار",
+  "ds.draft_not_saved": "نیا اندراج — ابھی محفوظ نہیں",
+  "ds.language": "زبان",
+  "ds.acct_info": "اکاؤنٹ کی معلومات",
+  "ds.audit_info": "آڈٹ معلومات",
+  "ds.record_language": "ریکارڈ اور زبان",
+  "ds.auto_on_save": "محفوظ کرنے پر خودکار",
+  "ds.global_acct_no": "گلوبل اکاؤنٹ نمبر",
+  "ds.country_acct_no": "ملکی اکاؤنٹ نمبر",
+  "ds.branch_acct_no": "برانچ اکاؤنٹ نمبر",
+  "ds.created_on": "بنانے کی تاریخ",
+  "ds.in_progress": "جاری",
+  "ds.progress": "پیش رفت",
+  "ds.step_of": "مرحلہ {a} از {b}",
+  "ds.login_id": "لاگ ان آئی ڈی",
+  "ds.account_class": "کلاس",
+  "ds.step5_title": "جائزہ اور محفوظ کریں",
+  "ds.review_checked": "میں نے پوری رپورٹ دیکھ لی ہے",
+  "ds.save_complete": "محفوظ کریں اور مکمل کریں",
+  "ds.back_to_form": "فارم پر واپس",
+  "ds.download_pdf": "پی ڈی ایف ڈاؤن لوڈ کریں",
+  "ds.user_allowed": "اس صارف کو اجازت ہے",
+  "ds.filled_of": "بھرا گیا",
+  "ds.forms_active": "فعال فارم",
+  "ds.actions_granted": "دی گئی کارروائیاں",
+  "ds.printed_on": "پرنٹ کی تاریخ",
+  "ds.rules": "قواعد",
+  "ds.branch_user_details": "برانچ اور صارف کی تفصیل",
+  "ds.user_summary": "صارفین کا خلاصہ",
+  "ds.users_by_role": "کردار کے لحاظ سے صارفین",
+  "ds.rows": "قطاریں",
+  "ds.of": "از",
+  "ds.sort": "ترتیب",
+  "ds.grid_view": "گرڈ",
+  "ds.list_view": "فہرست",
+  "ds.accounts_by_country": "ملک کے لحاظ سے اکاؤنٹس",
+  "ds.accounts_by_branch": "برانچ کے لحاظ سے اکاؤنٹس",
+  "ds.click_country": "تفصیل کے لیے ملک پر کلک کریں",
+  "ds.click_branch": "تفصیل کے لیے برانچ پر کلک کریں",
+  "ds.total_accounts": "کل اکاؤنٹس",
+  "ds.active": "فعال",
+  "ds.inactive": "غیر فعال",
   "invacc.title": "انویسٹمنٹ اکاؤنٹس",
   "invacc.subtitle": "بزنس اور شپنگ لائن: ہر اکاؤنٹ کا ایک ہی کھاتہ",
   "invacc.empty": "آپ کے لیے کوئی انویسٹمنٹ اکاؤنٹ دستیاب نہیں۔",
@@ -56109,6 +56282,21 @@ const ur: Dict = {
   "lgdet.debit_only": "صرف ڈیبٹ",
   "lgdet.credit_only": "صرف کریڈٹ",
   "lgdet.export_excel": "ایکسل میں ایکسپورٹ",
+  "lgdet.ledger_view": "لیجر",
+  "lgdet.view_admin": "ایڈمن لیجر",
+  "lgdet.view_full": "مکمل لیجر",
+  "lgdet.step_admin": "ایڈمن (گلوبل)",
+  "lgdet.step_country": "ملک",
+  "lgdet.step_branch": "برانچ",
+  "lgdet.all_countries": "تمام ممالک",
+  "lgdet.all_branches": "تمام برانچیں",
+  "lgdet.col_user_name": "یوزر کا نام",
+  "lgdet.col_roznamcha": "روزنامچہ",
+  "lgdet.col_roznamcha_no": "روزنامچہ نمبر",
+  "lgdet.col_date_serial": "تاریخ / سیریل",
+  "lgdet.col_country": "ملک",
+  "lgdet.col_branch": "برانچ",
+  "lgdet.scope_note": "دائرہ",
   "roz2.password": "پاس ورڈ",
   "roz2.change_password": "پاس ورڈ تبدیل کریں",
   "roz2.your_login_profile": "آپ کا لاگ ان اور پروفائل",
@@ -64291,6 +64479,7 @@ const ur: Dict = {
   "pbk.saved": "محفوظ شدہ",
   "pbk.saved_draft": "مسودہ محفوظ ہو گیا: {no}",
   "pbk.saving": "محفوظ ہو رہا ہے…",
+  "pbk.update": "اپڈیٹ",
   "pbk.select_cargo_plane_name": "کارگو طیارے کا نام منتخب کریں",
   "pbk.select_container_name": "کنٹینر کا نام منتخب کریں",
   "pbk.select_container_size": "کنٹینر کا سائز منتخب کریں",
@@ -67722,14 +67911,14 @@ const ur: Dict = {
 
 
   "bexp.posting_void": "پوسٹنگ منسوخ کریں",
-  "bexp.posting_locked_super_admin": "مقفل۔ منتقل شدہ بل کو صرف سپر ایڈمن دوبارہ کھول، ایڈٹ یا حذف کر سکتا ہے۔",
+  "bexp.posting_locked_super_admin": "مقفل۔ منتقل شدہ بل کو صرف ایڈمن دوبارہ کھول، ایڈٹ یا حذف کر سکتا ہے۔",
   "ebl.edit": "ایڈٹ",
   "ebl.transfer": "جرنل میں منتقل کریں",
   "ebl.transfer_confirm": "یہ بل جرنل میں پوسٹ کریں؟ ڈیبٹ: لنک شدہ بل کا اکاؤنٹ۔ کریڈٹ: بل پر منتخب اکاؤنٹ۔ اس کے بعد بل مقفل ہو جائے گا۔",
   "ebl.transferred_ok": "بل جرنل میں منتقل ہو گیا۔",
   "ebl.no_accounts": "پہلے بل کھول کر کریڈٹ اکاؤنٹ چنیں اور محفوظ کریں۔",
   "ebl.reopen": "دوبارہ کھولیں",
-  "ebl.reopen_title": "منتقل شدہ بل دوبارہ کھولیں (سپر ایڈمن)",
+  "ebl.reopen_title": "منتقل شدہ بل دوبارہ کھولیں (ایڈمن)",
   "ebl.reopen_note": "اصل جرنل انٹری حذف نہیں ہوتی۔ ریورسل انٹری پوسٹ ہوتی ہے اور وجہ، یوزر، تاریخ اور وقت محفوظ ہوتے ہیں۔ اس کے بعد بل درست کر کے دوبارہ منتقل ہو سکتا ہے۔",
   "ebl.reopen_reason": "دوبارہ کھولنے کی وجہ (لازمی)",
   "ebl.reopen_confirm": "ریورس کریں اور کھولیں",
@@ -73579,6 +73768,9 @@ const ur: Dict = {
   "lprint.col_entry_no": "اندراج نمبر",
   "lprint.col_rzn_no": "روزنامچہ نمبر",
   "lprint.col_rzn_name": "روزنامچہ نام",
+  "lprint.col_user_name": "یوزر کا نام",
+  "lprint.col_country": "ملک",
+  "lprint.bill_no": "بل نمبر",
   "lprint.col_details": "تفصیلات",
   "lprint.grand_balance": "کل بیلنس",
   "lprint.starting_date": "تاریخ آغاز",
@@ -76921,11 +77113,11 @@ const ur: Dict = {
   "pbrep.history_created": "اندراج ہوا",
   "pbrep.numbers_after_transfer": "DR اور CR روزنامچہ نمبر تب بنتے ہیں جب بل ٹرانسفر اور پوسٹ ہو جائے۔",
   "pbk.reason_needed": "کچھ محفوظ نہیں ہوا: تبدیلی کی وجہ لکھیں، پھر دوبارہ محفوظ کریں۔",
-  "pbk.posted_edit_yes": "یہ بل پوسٹ ہو چکا ہے۔ آپ مال، قیمت، وزن، تاریخ اور شپنگ درست کر سکتے ہیں؛ محفوظ کرتے وقت وجہ پوچھی جائے گی۔ اکاؤنٹ اور کرنسی نہیں بدلے گی۔",
+  "pbk.posted_edit_yes": "یہ بل پوسٹ ہو چکا ہے۔ آپ مال، قیمت، وزن، تاریخ اور شپنگ درست کر سکتے ہیں؛ محفوظ کرتے وقت وجہ پوچھی جائے گی۔ کرنسی نہیں بدلے گی۔ اگر آپ Purchase یا Payable اکاؤنٹ بدل کر Update دبائیں تو بل اور اس کی ادائیگیاں اپنی اصل تاریخوں پر نئے اکاؤنٹ میں منتقل ہو جاتی ہیں۔",
   "pbk.posted_edit_no": "یہ بل پوسٹ ہو چکا ہے۔ اسے صرف ایڈمن درست کر سکتا ہے۔",
   "pbk.acc_fix_open": "اکاؤنٹ درست کریں",
   "pbk.acc_fix_title": "اس پوسٹ شدہ بل کے اکاؤنٹ درست کریں",
-  "pbk.acc_fix_help": "پوسٹ شدہ رقم ایک تصحیحی اندراج کے ذریعے آپ کے چنے ہوئے اکاؤنٹ میں منتقل ہو جاتی ہے؛ اصل اندراج برقرار رہتی ہے۔ یہ صرف تب ممکن ہے جب بل پر کوئی ادائیگی، لوڈنگ، اسٹاک کی حرکت یا فروخت نہ ہو۔",
+  "pbk.acc_fix_help": "پوسٹ شدہ رقم ایک تصحیحی اندراج کے ذریعے آپ کے چنے ہوئے اکاؤنٹ میں منتقل ہو جاتی ہے؛ اصل اندراج برقرار رہتی ہے۔ اگر بل پر ادائیگیاں ہوں تو Payable اکاؤنٹ بدلنے سے وہ بھی اسی مرحلے میں منتقل ہو جاتی ہیں۔ یہ صرف تب ممکن ہے جب بل پر کوئی لوڈنگ، اسٹاک کی حرکت یا فروخت نہ ہو۔",
   "pbk.acc_fix_debit": "خریداری (ڈیبٹ) اکاؤنٹ",
   "pbk.acc_fix_credit": "قابل ادائیگی / سیلز (کریڈٹ) اکاؤنٹ",
   "pbk.acc_fix_keep": "موجودہ اکاؤنٹ برقرار رکھیں",
@@ -80632,6 +80824,51 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ds.created_by": "أنشأه",
+  "ds.last_update": "آخر تحديث",
+  "ds.updated_by": "حدّثه",
+  "ds.role": "الدور",
+  "ds.draft_not_saved": "إدخال جديد — لم يُحفظ بعد",
+  "ds.language": "اللغة",
+  "ds.acct_info": "معلومات الحساب",
+  "ds.audit_info": "معلومات التدقيق",
+  "ds.record_language": "السجل واللغة",
+  "ds.auto_on_save": "تلقائي عند الحفظ",
+  "ds.global_acct_no": "رقم الحساب العام",
+  "ds.country_acct_no": "رقم حساب الدولة",
+  "ds.branch_acct_no": "رقم حساب الفرع",
+  "ds.created_on": "تاريخ الإنشاء",
+  "ds.in_progress": "قيد التنفيذ",
+  "ds.progress": "التقدم",
+  "ds.step_of": "الخطوة {a} من {b}",
+  "ds.login_id": "معرّف الدخول",
+  "ds.account_class": "الفئة",
+  "ds.step5_title": "مراجعة وحفظ",
+  "ds.review_checked": "لقد راجعت التقرير بالكامل",
+  "ds.save_complete": "حفظ وإكمال",
+  "ds.back_to_form": "العودة إلى النموذج",
+  "ds.download_pdf": "تنزيل PDF",
+  "ds.user_allowed": "هذا المستخدم مسموح له",
+  "ds.filled_of": "مكتمل",
+  "ds.forms_active": "النماذج المفعلة",
+  "ds.actions_granted": "الإجراءات الممنوحة",
+  "ds.printed_on": "تاريخ الطباعة",
+  "ds.rules": "القواعد",
+  "ds.branch_user_details": "تفاصيل الفرع والمستخدم",
+  "ds.user_summary": "ملخص المستخدمين",
+  "ds.users_by_role": "المستخدمون حسب الدور",
+  "ds.rows": "الصفوف",
+  "ds.of": "من",
+  "ds.sort": "فرز",
+  "ds.grid_view": "شبكة",
+  "ds.list_view": "قائمة",
+  "ds.accounts_by_country": "الحسابات حسب الدولة",
+  "ds.accounts_by_branch": "الحسابات حسب الفرع",
+  "ds.click_country": "انقر على دولة لعرض تفاصيلها",
+  "ds.click_branch": "انقر على فرع لعرض تفاصيله",
+  "ds.total_accounts": "إجمالي الحسابات",
+  "ds.active": "نشط",
+  "ds.inactive": "غير نشط",
   "invacc.title": "حسابات الاستثمار",
   "invacc.subtitle": "الأعمال وخط الشحن: دفتر واحد لكل حساب",
   "invacc.empty": "لا يوجد حساب استثمار متاح لك.",
@@ -87690,6 +87927,21 @@ const ar: Dict = {
   "lgdet.debit_only": "المدين فقط",
   "lgdet.credit_only": "الدائن فقط",
   "lgdet.export_excel": "تصدير إلى Excel",
+  "lgdet.ledger_view": "دفتر الأستاذ",
+  "lgdet.view_admin": "دفتر الإدارة",
+  "lgdet.view_full": "الدفتر الكامل",
+  "lgdet.step_admin": "الإدارة (عالمي)",
+  "lgdet.step_country": "الدولة",
+  "lgdet.step_branch": "الفرع",
+  "lgdet.all_countries": "جميع الدول",
+  "lgdet.all_branches": "جميع الفروع",
+  "lgdet.col_user_name": "اسم المستخدم",
+  "lgdet.col_roznamcha": "الروزنامجة",
+  "lgdet.col_roznamcha_no": "رقم الروزنامجة",
+  "lgdet.col_date_serial": "التاريخ / التسلسل",
+  "lgdet.col_country": "الدولة",
+  "lgdet.col_branch": "الفرع",
+  "lgdet.scope_note": "النطاق",
   "roz2.password": "كلمة المرور",
   "roz2.change_password": "تغيير كلمة المرور",
   "roz2.your_login_profile": "تسجيل الدخول والملف الشخصي",
@@ -95888,6 +96140,7 @@ const ar: Dict = {
   "pbk.saved": "محفوظ",
   "pbk.saved_draft": "تم حفظ المسودة: {no}",
   "pbk.saving": "جارٍ الحفظ…",
+  "pbk.update": "تحديث",
   "pbk.select_cargo_plane_name": "اختر اسم طائرة الشحن",
   "pbk.select_container_name": "اختر اسم الحاوية",
   "pbk.select_container_size": "اختر حجم الحاوية",
@@ -99319,14 +99572,14 @@ const ar: Dict = {
 
 
   "bexp.posting_void": "إلغاء الترحيل",
-  "bexp.posting_locked_super_admin": "مقفل. يمكن لمدير النظام الأعلى فقط إعادة فتح الفاتورة المحوّلة أو تعديلها أو حذفها.",
+  "bexp.posting_locked_super_admin": "مقفل. يمكن للمسؤول فقط إعادة فتح الفاتورة المحوّلة أو تعديلها أو حذفها.",
   "ebl.edit": "تعديل",
   "ebl.transfer": "تحويل إلى اليومية",
   "ebl.transfer_confirm": "ترحيل هذه الفاتورة إلى اليومية؟ مدين: حساب الفاتورة المرتبطة. دائن: الحساب المختار في الفاتورة. ستُقفل بعد ذلك.",
   "ebl.transferred_ok": "تم ترحيل الفاتورة إلى اليومية.",
   "ebl.no_accounts": "افتح الفاتورة واختر حساب الدائن واحفظها أولاً.",
   "ebl.reopen": "إعادة فتح",
-  "ebl.reopen_title": "إعادة فتح فاتورة محوّلة (المدير الأعلى)",
+  "ebl.reopen_title": "إعادة فتح فاتورة محوّلة (المسؤول)",
   "ebl.reopen_note": "لا يُحذف القيد الأصلي. يُرحَّل قيد عكسي ويُحفظ السبب والمستخدم والتاريخ والوقت. بعدها يمكن تصحيح الفاتورة وتحويلها مرة أخرى.",
   "ebl.reopen_reason": "سبب إعادة الفتح (مطلوب)",
   "ebl.reopen_confirm": "عكس وإعادة الفتح",
@@ -105227,6 +105480,9 @@ const ar: Dict = {
   "lprint.col_entry_no": "رقم القيد",
   "lprint.col_rzn_no": "رقم الروزنامجة",
   "lprint.col_rzn_name": "اسم الروزنامجة",
+  "lprint.col_user_name": "اسم المستخدم",
+  "lprint.col_country": "الدولة",
+  "lprint.bill_no": "رقم الفاتورة",
   "lprint.col_details": "التفاصيل",
   "lprint.grand_balance": "الرصيد الإجمالي",
   "lprint.starting_date": "تاريخ البدء",
@@ -108569,11 +108825,11 @@ const ar: Dict = {
   "pbrep.history_created": "تم الإدخال",
   "pbrep.numbers_after_transfer": "تُنشأ أرقام اليومية المدينة والدائنة عند ترحيل الفاتورة.",
   "pbk.reason_needed": "لم يُحفظ شيء: اكتب سبب التصحيح ثم احفظ مرة أخرى.",
-  "pbk.posted_edit_yes": "هذه الفاتورة مُرحّلة. يمكنك تصحيح البضائع والسعر والوزن والتواريخ والشحن، ويُطلب السبب عند الحفظ. تبقى الحسابات والعملة كما هي.",
+  "pbk.posted_edit_yes": "هذه الفاتورة مُرحّلة. يمكنك تصحيح البضائع والسعر والوزن والتواريخ والشحن، ويُطلب السبب عند الحفظ. تبقى العملة كما هي. إذا غيّرت حساب المشتريات أو الدائنين وضغطت تحديث فتنتقل الفاتورة ودفعاتها إلى الحساب الجديد بتواريخها الأصلية.",
   "pbk.posted_edit_no": "هذه الفاتورة مُرحّلة. يمكن للمدير فقط تصحيحها.",
   "pbk.acc_fix_open": "تصحيح الحسابات",
   "pbk.acc_fix_title": "تصحيح حسابات هذه الفاتورة المُرحّلة",
-  "pbk.acc_fix_help": "ينتقل المبلغ المُرحّل إلى الحساب الذي تختاره بقيد تصحيحي واحد، ويبقى القيد الأصلي كما هو. ممكن فقط ما دامت الفاتورة بلا دفعة أو تحميل أو حركة مخزون أو بيع.",
+  "pbk.acc_fix_help": "ينتقل المبلغ المُرحّل إلى الحساب الذي تختاره بقيد تصحيحي واحد، ويبقى القيد الأصلي كما هو. إذا كانت على الفاتورة دفعات فإن تغيير حساب الدائنين ينقلها أيضًا في الخطوة نفسها. ممكن فقط ما دامت الفاتورة بلا تحميل أو حركة مخزون أو بيع.",
   "pbk.acc_fix_debit": "حساب المشتريات (مدين)",
   "pbk.acc_fix_credit": "حساب الدائنين / المبيعات (دائن)",
   "pbk.acc_fix_keep": "الإبقاء على الحساب الحالي",
@@ -112280,6 +112536,51 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ds.created_by": "ایجادکننده",
+  "ds.last_update": "آخرین به‌روزرسانی",
+  "ds.updated_by": "به‌روزرسانی توسط",
+  "ds.role": "نقش",
+  "ds.draft_not_saved": "ورودی جدید — هنوز ذخیره نشده",
+  "ds.language": "زبان",
+  "ds.acct_info": "اطلاعات حساب",
+  "ds.audit_info": "اطلاعات حسابرسی",
+  "ds.record_language": "رکورد و زبان",
+  "ds.auto_on_save": "خودکار هنگام ذخیره",
+  "ds.global_acct_no": "شماره حساب جهانی",
+  "ds.country_acct_no": "شماره حساب کشور",
+  "ds.branch_acct_no": "شماره حساب شعبه",
+  "ds.created_on": "تاریخ ایجاد",
+  "ds.in_progress": "در حال انجام",
+  "ds.progress": "پیشرفت",
+  "ds.step_of": "مرحله {a} از {b}",
+  "ds.login_id": "شناسه ورود",
+  "ds.account_class": "کلاس",
+  "ds.step5_title": "بازبینی و ذخیره",
+  "ds.review_checked": "کل گزارش را بررسی کرده‌ام",
+  "ds.save_complete": "ذخیره و تکمیل",
+  "ds.back_to_form": "بازگشت به فرم",
+  "ds.download_pdf": "دانلود PDF",
+  "ds.user_allowed": "این کاربر مجاز است",
+  "ds.filled_of": "پر شده",
+  "ds.forms_active": "فرم‌های فعال",
+  "ds.actions_granted": "اقدامات مجاز",
+  "ds.printed_on": "تاریخ چاپ",
+  "ds.rules": "قوانین",
+  "ds.branch_user_details": "جزئیات شاخه و کاربر",
+  "ds.user_summary": "خلاصه کاربران",
+  "ds.users_by_role": "کاربران بر اساس نقش",
+  "ds.rows": "ردیف‌ها",
+  "ds.of": "از",
+  "ds.sort": "مرتب‌سازی",
+  "ds.grid_view": "شبکه",
+  "ds.list_view": "فهرست",
+  "ds.accounts_by_country": "حساب‌ها بر اساس کشور",
+  "ds.accounts_by_branch": "حساب‌ها بر اساس شاخه",
+  "ds.click_country": "برای جزئیات روی کشور کلیک کنید",
+  "ds.click_branch": "برای جزئیات روی شاخه کلیک کنید",
+  "ds.total_accounts": "کل حساب‌ها",
+  "ds.active": "فعال",
+  "ds.inactive": "غیرفعال",
   "invacc.title": "حساب‌های سرمایه‌گذاری",
   "invacc.subtitle": "تجارت و خط کشتیرانی: برای هر حساب یک دفتر",
   "invacc.empty": "هیچ حساب سرمایه‌گذاری برای شما در دسترس نیست.",
@@ -119261,6 +119562,21 @@ const fa: Dict = {
   "lgdet.debit_only": "فقط بدهکار",
   "lgdet.credit_only": "فقط بستانکار",
   "lgdet.export_excel": "خروجی اکسل",
+  "lgdet.ledger_view": "دفتر کل",
+  "lgdet.view_admin": "دفتر کل مدیر",
+  "lgdet.view_full": "دفتر کل کامل",
+  "lgdet.step_admin": "مدیر (سراسری)",
+  "lgdet.step_country": "کشور",
+  "lgdet.step_branch": "شعبه",
+  "lgdet.all_countries": "همه کشورها",
+  "lgdet.all_branches": "همه شعبه‌ها",
+  "lgdet.col_user_name": "نام کاربر",
+  "lgdet.col_roznamcha": "روزنامچه",
+  "lgdet.col_roznamcha_no": "شماره روزنامچه",
+  "lgdet.col_date_serial": "تاریخ / ردیف",
+  "lgdet.col_country": "کشور",
+  "lgdet.col_branch": "شعبه",
+  "lgdet.scope_note": "محدوده",
   "roz2.password": "گذرواژه",
   "roz2.change_password": "تغییر گذرواژه",
   "roz2.your_login_profile": "ورود و نمایه شما",
@@ -127535,6 +127851,7 @@ const fa: Dict = {
   "pbk.saved": "ذخیره شده",
   "pbk.saved_draft": "پیش‌نویس ذخیره شد: {no}",
   "pbk.saving": "در حال ذخیره…",
+  "pbk.update": "به‌روزرسانی",
   "pbk.select_cargo_plane_name": "نام هواپیمای باری را انتخاب کنید",
   "pbk.select_container_name": "نام کانتینر را انتخاب کنید",
   "pbk.select_container_size": "اندازه کانتینر را انتخاب کنید",
@@ -130966,14 +131283,14 @@ const fa: Dict = {
 
 
   "bexp.posting_void": "ابطال ثبت",
-  "bexp.posting_locked_super_admin": "قفل شده. فقط سوپر ادمین می‌تواند صورتحساب منتقل‌شده را دوباره باز، ویرایش یا حذف کند.",
+  "bexp.posting_locked_super_admin": "قفل شده. فقط ادمین می‌تواند صورتحساب منتقل‌شده را دوباره باز، ویرایش یا حذف کند.",
   "ebl.edit": "ویرایش",
   "ebl.transfer": "انتقال به ژورنال",
   "ebl.transfer_confirm": "این صورتحساب در ژورنال ثبت شود؟ بدهکار: حساب صورتحساب مرتبط. بستانکار: حساب انتخاب‌شده در صورتحساب. پس از آن قفل می‌شود.",
   "ebl.transferred_ok": "صورتحساب به ژورنال منتقل شد.",
   "ebl.no_accounts": "ابتدا صورتحساب را باز کنید، حساب بستانکار را انتخاب و ذخیره کنید.",
   "ebl.reopen": "بازگشایی",
-  "ebl.reopen_title": "بازگشایی صورتحساب منتقل‌شده (سوپر ادمین)",
+  "ebl.reopen_title": "بازگشایی صورتحساب منتقل‌شده (ادمین)",
   "ebl.reopen_note": "سند اصلی حذف نمی‌شود. یک سند معکوس ثبت و دلیل، کاربر، تاریخ و ساعت ذخیره می‌شود. سپس صورتحساب قابل اصلاح و انتقال دوباره است.",
   "ebl.reopen_reason": "دلیل بازگشایی (الزامی)",
   "ebl.reopen_confirm": "معکوس و بازگشایی",
@@ -136874,6 +137191,9 @@ const fa: Dict = {
   "lprint.col_entry_no": "شماره سند",
   "lprint.col_rzn_no": "شماره روزنامچه",
   "lprint.col_rzn_name": "نام روزنامچه",
+  "lprint.col_user_name": "نام کاربر",
+  "lprint.col_country": "کشور",
+  "lprint.bill_no": "شماره فاکتور",
   "lprint.col_details": "شرح",
   "lprint.grand_balance": "مانده کل",
   "lprint.starting_date": "تاریخ شروع",
@@ -140216,11 +140536,11 @@ const fa: Dict = {
   "pbrep.history_created": "ثبت شد",
   "pbrep.numbers_after_transfer": "شماره‌های بدهکار و بستانکار روزنامچه پس از انتقال و ثبت سند ساخته می‌شوند.",
   "pbk.reason_needed": "چیزی ذخیره نشد: دلیل اصلاح را بنویسید و دوباره ذخیره کنید.",
-  "pbk.posted_edit_yes": "این سند ثبت شده است. می‌توانید کالا، قیمت، وزن، تاریخ و حمل را اصلاح کنید؛ هنگام ذخیره دلیل پرسیده می‌شود. حساب‌ها و ارز تغییر نمی‌کنند.",
+  "pbk.posted_edit_yes": "این سند ثبت شده است. می‌توانید کالا، قیمت، وزن، تاریخ و حمل را اصلاح کنید؛ هنگام ذخیره دلیل پرسیده می‌شود. ارز تغییر نمی‌کند. اگر حساب خرید یا پرداختنی را عوض کنید و «به‌روزرسانی» را بزنید، سند و پرداخت‌های آن با تاریخ‌های اصلی به حساب جدید منتقل می‌شوند.",
   "pbk.posted_edit_no": "این سند ثبت شده است. فقط مدیر می‌تواند آن را اصلاح کند.",
   "pbk.acc_fix_open": "اصلاح حساب‌ها",
   "pbk.acc_fix_title": "اصلاح حساب‌های این سند ثبت‌شده",
-  "pbk.acc_fix_help": "مبلغ ثبت‌شده با یک سند اصلاحی به حسابی که انتخاب می‌کنید منتقل می‌شود؛ سند اصلی باقی می‌ماند. فقط تا زمانی ممکن است که سند پرداخت، بارگیری، حرکت موجودی یا فروش نداشته باشد.",
+  "pbk.acc_fix_help": "مبلغ ثبت‌شده با یک سند اصلاحی به حسابی که انتخاب می‌کنید منتقل می‌شود؛ سند اصلی باقی می‌ماند. اگر سند پرداخت دارد، تغییر حساب پرداختنی آن را هم در همان مرحله منتقل می‌کند. فقط تا زمانی ممکن است که سند بارگیری، حرکت موجودی یا فروش نداشته باشد.",
   "pbk.acc_fix_debit": "حساب خرید (بدهکار)",
   "pbk.acc_fix_credit": "حساب پرداختنی / فروش (بستانکار)",
   "pbk.acc_fix_keep": "حفظ حساب فعلی",
@@ -143927,6 +144247,51 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ds.created_by": "جوړوونکی",
+  "ds.last_update": "وروستی تازه کول",
+  "ds.updated_by": "تازه کوونکی",
+  "ds.role": "رول",
+  "ds.draft_not_saved": "نوی ننوتنه — تر اوسه نه ده ساتل شوې",
+  "ds.language": "ژبه",
+  "ds.acct_info": "د حساب معلومات",
+  "ds.audit_info": "د پلټنې معلومات",
+  "ds.record_language": "ریکارډ او ژبه",
+  "ds.auto_on_save": "د ساتلو پر مهال اتومات",
+  "ds.global_acct_no": "نړیوال حساب شمیره",
+  "ds.country_acct_no": "د هیواد حساب شمیره",
+  "ds.branch_acct_no": "د څانګې حساب شمیره",
+  "ds.created_on": "د جوړیدو نېټه",
+  "ds.in_progress": "روان",
+  "ds.progress": "پرمختګ",
+  "ds.step_of": "{a} له {b} ګام",
+  "ds.login_id": "د ننوتلو ID",
+  "ds.account_class": "ټولګی",
+  "ds.step5_title": "بیاکتنه او ساتل",
+  "ds.review_checked": "ما ټوله راپور وکتل",
+  "ds.save_complete": "ساتل او بشپړول",
+  "ds.back_to_form": "فورمې ته بیرته",
+  "ds.download_pdf": "PDF ډاونلوډ",
+  "ds.user_allowed": "دا کارن اجازه لري",
+  "ds.filled_of": "ډک شوي",
+  "ds.forms_active": "فعال فورمې",
+  "ds.actions_granted": "ورکړل شوي کړنې",
+  "ds.printed_on": "د چاپ نیټه",
+  "ds.rules": "قواعد",
+  "ds.branch_user_details": "د څانګې او کارن توضیحات",
+  "ds.user_summary": "د کارنانو لنډیز",
+  "ds.users_by_role": "د رول له مخې کارنان",
+  "ds.rows": "کتارونه",
+  "ds.of": "له",
+  "ds.sort": "ترتیب",
+  "ds.grid_view": "گرېډ",
+  "ds.list_view": "لیست",
+  "ds.accounts_by_country": "د هیواد له مخې حسابونه",
+  "ds.accounts_by_branch": "د څانګې له مخې حسابونه",
+  "ds.click_country": "د جزئیاتو لپاره پر هیواد کلیک کړئ",
+  "ds.click_branch": "د جزئیاتو لپاره پر څانګه کلیک کړئ",
+  "ds.total_accounts": "ټول حسابونه",
+  "ds.active": "فعال",
+  "ds.inactive": "غیر فعال",
   "invacc.title": "د پانګونې حسابونه",
   "invacc.subtitle": "سوداګري او د بار وړلو لاین: د هر حساب یو دفتر",
   "invacc.empty": "تاسو ته د پانګونې هېڅ حساب نشته.",
@@ -150870,6 +151235,21 @@ const ps: Dict = {
   "lgdet.debit_only": "یوازې ډیبټ",
   "lgdet.credit_only": "یوازې کریډټ",
   "lgdet.export_excel": "ایکسیل ته صادرول",
+  "lgdet.ledger_view": "لیجر",
+  "lgdet.view_admin": "د ادارې لیجر",
+  "lgdet.view_full": "بشپړ لیجر",
+  "lgdet.step_admin": "اډمین (نړیوال)",
+  "lgdet.step_country": "هیواد",
+  "lgdet.step_branch": "څانګه",
+  "lgdet.all_countries": "ټول هیوادونه",
+  "lgdet.all_branches": "ټولې څانګې",
+  "lgdet.col_user_name": "د کارن نوم",
+  "lgdet.col_roznamcha": "روزنامچه",
+  "lgdet.col_roznamcha_no": "د روزنامچې شمېره",
+  "lgdet.col_date_serial": "نېټه / سیریل",
+  "lgdet.col_country": "هیواد",
+  "lgdet.col_branch": "څانګه",
+  "lgdet.scope_note": "ساحه",
   "roz2.password": "پټنوم",
   "roz2.change_password": "پټنوم بدل کړئ",
   "roz2.your_login_profile": "ستاسو ننوتل او پروفایل",
@@ -159178,6 +159558,7 @@ const ps: Dict = {
   "pbk.saved": "خوندي شوی",
   "pbk.saved_draft": "مسوده خوندي شوه: {no}",
   "pbk.saving": "خوندي کېږي…",
+  "pbk.update": "تازه کول",
   "pbk.select_cargo_plane_name": "د بار الوتکې نوم وټاکئ",
   "pbk.select_container_name": "د کانټینر نوم وټاکئ",
   "pbk.select_container_size": "د کانټینر اندازه وټاکئ",
@@ -162609,14 +162990,14 @@ const ps: Dict = {
 
 
   "bexp.posting_void": "پوسټ لغوه کړئ",
-  "bexp.posting_locked_super_admin": "قفل شوی. یوازې سوپر اډمین کولی شي لیږدول شوی بل بیا خلاص، سمون یا حذف کړي.",
+  "bexp.posting_locked_super_admin": "قفل شوی. یوازې اډمین کولی شي لیږدول شوی بل بیا خلاص، سمون یا حذف کړي.",
   "ebl.edit": "سمون",
   "ebl.transfer": "ژورنال ته لیږدول",
   "ebl.transfer_confirm": "دا بل ژورنال ته واستول شي؟ ډیبیټ: د تړلي بل حساب. کریډیټ: په بل کې ټاکل شوی حساب. وروسته به بند شي.",
   "ebl.transferred_ok": "بل ژورنال ته ولیږدول شو.",
   "ebl.no_accounts": "لومړی بل خلاص کړئ، د کریډیټ حساب وټاکئ او خوندي یې کړئ.",
   "ebl.reopen": "بیا پرانیستل",
-  "ebl.reopen_title": "لیږدول شوی بل بیا پرانیستل (سوپر اډمین)",
+  "ebl.reopen_title": "لیږدول شوی بل بیا پرانیستل (اډمین)",
   "ebl.reopen_note": "اصلي ژورنال ثبت نه ړنګېږي. یو بیرته ګرځوونکی ثبت پوسټ کېږي او لامل، کاروونکی، نېټه او وخت خوندي کېږي. وروسته بل سمېدلی شي او بیا لیږدول کېږي.",
   "ebl.reopen_reason": "د بیا پرانیستلو لامل (اړین)",
   "ebl.reopen_confirm": "بیرته ګرځول او پرانیستل",
@@ -168526,6 +168907,9 @@ const ps: Dict = {
   "lprint.col_entry_no": "د ثبت شمېره",
   "lprint.col_rzn_no": "د روزنامچې شمېره",
   "lprint.col_rzn_name": "د روزنامچې نوم",
+  "lprint.col_user_name": "د کارن نوم",
+  "lprint.col_country": "هیواد",
+  "lprint.bill_no": "د بل شمېره",
   "lprint.col_details": "تفصیلات",
   "lprint.grand_balance": "ټول بیلانس",
   "lprint.starting_date": "د پیل نېټه",
@@ -171868,11 +172252,11 @@ const ps: Dict = {
   "pbrep.history_created": "ثبت شو",
   "pbrep.numbers_after_transfer": "د روزنامچې DR او CR شمېرې هغه وخت جوړېږي چې بل ولېږدول شي او پوسټ شي.",
   "pbk.reason_needed": "هېڅ خوندي نه شول: د سمون دلیل ولیکئ، بیا یې خوندي کړئ.",
-  "pbk.posted_edit_yes": "دا بل پوسټ شوی دی. تاسو مال، بیه، وزن، نېټې او بار وړل سمولی شئ؛ د خوندي کولو پر مهال دلیل پوښتل کېږي. حسابونه او اسعار نه بدلېږي.",
+  "pbk.posted_edit_yes": "دا بل پوسټ شوی دی. تاسو مال، بیه، وزن، نېټې او بار وړل سمولی شئ؛ د خوندي کولو پر مهال دلیل پوښتل کېږي. اسعار نه بدلېږي. که تاسو د پېرود یا Payable حساب بدل کړئ او تازه کول (Update) کېکاږئ، بل او تادیې یې د اصلي نېټو سره نوي حساب ته لېږدول کېږي.",
   "pbk.posted_edit_no": "دا بل پوسټ شوی دی. یوازې اډمین یې سمولی شي.",
   "pbk.acc_fix_open": "حسابونه سم کړئ",
   "pbk.acc_fix_title": "د دې پوسټ شوي بل حسابونه سم کړئ",
-  "pbk.acc_fix_help": "پوسټ شوې پیسې د یو سمونکي ثبت له لارې ستاسو ټاکل شوي حساب ته لېږدول کېږي؛ اصلي ثبت پاتې کېږي. یوازې هغه مهال ممکن دی چې بل تادیه، بارونه، د ذخیرې حرکت یا پلور ونه لري.",
+  "pbk.acc_fix_help": "پوسټ شوې پیسې د یو سمونکي ثبت له لارې ستاسو ټاکل شوي حساب ته لېږدول کېږي؛ اصلي ثبت پاتې کېږي. که بل تادیې ولري، د Payable حساب بدلول به هغه هم په همدې مرحله کې لېږدوي. یوازې هغه مهال ممکن دی چې بل بارونه، د ذخیرې حرکت یا پلور ونه لري.",
   "pbk.acc_fix_debit": "د پېرود (ډیبټ) حساب",
   "pbk.acc_fix_credit": "د تادیې وړ / پلور (کرېډټ) حساب",
   "pbk.acc_fix_keep": "اوسنی حساب وساتئ",

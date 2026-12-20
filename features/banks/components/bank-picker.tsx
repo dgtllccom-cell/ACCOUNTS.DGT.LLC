@@ -54,7 +54,10 @@ export function BankPicker({
   countryId,
   searchAll = false,
   includeDemoBanks = false,
+  createButtonPlacement = "both",
 }: {
+  /** Layout only: "inside" keeps "+ New Bank" as the last list item with no separate button. */
+  createButtonPlacement?: "modal" | "trigger" | "both" | "below" | "inside";
   label: string;
   value: string;
   onValueChange: (bankId: string) => void;
@@ -153,7 +156,7 @@ export function BankPicker({
         onSearchValueChange={searchAll ? setBankQuery : undefined}
         onOpenChange={searchAll ? (open) => { if (!open) { setBankQuery(""); setSearchResults(null); } } : undefined}
         createLabel={t(lang, "bankreg.bankreg_new_bank", "New Bank")}
-        createButtonPlacement="both"
+        createButtonPlacement={createButtonPlacement}
         onCreateNew={async () => setOpenCreate(true)}
         viewTitle={t(lang, "bankreg.bp_view_bank_details", "View Bank Details")}
         editTitle={t(lang, "bankreg.bp_edit_bank_master", "Edit Bank Master")}

@@ -19,6 +19,7 @@ import {
   Eye,
   EyeOff,
   Printer,
+  Download,
   Users,
   Globe2,
   CheckCircle2,
@@ -47,6 +48,8 @@ import {
   AlertTriangle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageStrip } from "@/components/ui/page-strip";
+import { PageActionsMenu } from "@/components/ui/page-menus";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,12 +89,13 @@ import { openUserA4ReportWindow } from "@/lib/reports/open-user-a4-report-window
 import { UserProfileReportModal, UserProfileData } from "./user-profile-report-modal";
 import { ClearingAgentPicker } from "@/features/shipping/components/clearing-agent-picker";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { Th } from "@/components/ui/translated-th";
 
 type MainBranchRow = { id: string; name: string; code: string; local_currency: string; is_main: boolean; city_id?: string | null };
 type CityBranchRow = { id: string; name: string; code: string; city_name: string; cityName?: string; local_currency: string; country_branch_id: string };
 
-type WizardStep = 1 | 2 | 3 | 4;
+type WizardStep = 1 | 2 | 3 | 4 | 5;
 
 type Banner = { tone: "ok" | "err"; text: string } | null;
 
@@ -199,6 +203,9 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
   const [banner, setBanner] = useState<Banner>(null);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<WizardStep>(1);
+  const { context: ctxUser } = useBranchUserContext();
+  // Design only: the new Review & Save screen's "I have checked the whole report" tick.
+  const [reviewChecked, setReviewChecked] = useState(false);
 
   // Modal for creating new employee on the fly
   const [showEmployeeModal, setShowEmployeeModal] = useState(false);
@@ -1090,7 +1097,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
       if (password && confirmPassword && password !== confirmPassword) return false;
       return true;
     }
-    if (currentStep === 4) {
+    if (currentStep === 4 || currentStep === 5) {
       return Boolean(userCode.trim());
     }
     return true;
@@ -1105,7 +1112,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
         setPersonalEmail(`${userClean}.${codeClean}@dgt.llc`);
       }
     }
-    if (step < 4) setStep((s) => (s + 1) as WizardStep);
+    if (step < 5) setStep((s) => (s + 1) as WizardStep);
   }
 
   function prev() {
@@ -1314,7 +1321,8 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
     { number: 1 as const, label: centralT(activeLang, "urw2.step1_title" as never, "Employee & Operational Section"), icon: <Users className="h-4 w-4" /> },
     { number: 2 as const, label: centralT(activeLang, "urw2.step2_title" as never, "Role & Branch Scope"), icon: <MapPin className="h-4 w-4" /> },
     { number: 3 as const, label: centralT(activeLang, "urw2.step3_title" as never, "Login & Mobile Access"), icon: <Lock className="h-4 w-4" /> },
-    { number: 4 as const, label: centralT(activeLang, "urw2.step4_title" as never, "Permissions & Confirmation"), icon: <ShieldCheck className="h-4 w-4" /> }
+    { number: 4 as const, label: centralT(activeLang, "urw2.step4_title" as never, "Permissions & Confirmation"), icon: <ShieldCheck className="h-4 w-4" /> },
+    { number: 5 as const, label: centralT(activeLang, "ds.step5_title" as never, "Review & Save"), icon: <CheckCircle2 className="h-4 w-4" /> },
   ];
 
   const handlePrintCard = () => {
@@ -1404,68 +1412,57 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
 
   return (
     <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-            <Users className="h-4 w-4 text-emerald-600" />
-            <span>{tr("headerTitleNew")}</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            {editUserId ? tr("headerTitleEdit") : tr("headerTitleNew")}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tr("headerDesc")}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {savedUserData && (
-            <Button
-              size="sm"
-              onClick={() => setShowProfileModal(true)}
-              className="gap-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-sm"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span>{centralT(activeLang, "urw2.view_user_report" as never, "View User Profile Report")}</span>
-            </Button>
-          )}
-
-          {editUserId && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setEditUserId(null);
-                setFullName("");
-                setLoginUsername("");
-                setSelectedEmployeeId("");
-                setUserCode(makeAutoUserCode());
-                setStep(1);
-                setBanner(null);
-                setSavedUserData(null);
-                setEmployeeProfile({});
-              }}
-              className="gap-1.5 text-xs font-semibold"
-            >
-              <UserPlus className="h-3.5 w-3.5 text-slate-500" />
-              <span>{tr("addNewUser")}</span>
-            </Button>
-          )}
-
+      {/* Thin top strip: Back, title, add-new (edit mode) and one Actions menu (print / view card) */}
+      <PageStrip title={editUserId ? tr("headerTitleEdit") : tr("headerTitleNew")} subtitle={tr("headerDesc")}>
+        {editUserId && (
           <Button
+            variant="outline"
             size="sm"
-            onClick={handlePrintCard}
-            className="gap-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm"
+            onClick={() => {
+              setEditUserId(null);
+              setFullName("");
+              setLoginUsername("");
+              setSelectedEmployeeId("");
+              setUserCode(makeAutoUserCode());
+              setStep(1);
+              setBanner(null);
+              setSavedUserData(null);
+              setEmployeeProfile({});
+            }}
+            className="gap-1.5 text-xs font-semibold"
           >
-            <Printer className="h-3.5 w-3.5 text-emerald-400" />
-            <span>{tr("printCard")}</span>
+            <UserPlus className="h-3.5 w-3.5 text-slate-500" />
+            <span>{tr("addNewUser")}</span>
           </Button>
+        )}
+        <PageActionsMenu
+          items={[
+            ...(savedUserData
+              ? [{ key: "view", label: centralT(activeLang, "urw2.view_user_report" as never, "View User Profile Report"), icon: <Eye className="h-3.5 w-3.5" />, onClick: () => setShowProfileModal(true) }]
+              : []),
+            { key: "print", label: tr("printCard"), icon: <Printer className="h-3.5 w-3.5" />, onClick: handlePrintCard }
+          ]}
+        />
+      </PageStrip>
+
+{/* 3 compact cards (display only) */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">{centralT(activeLang, "ds.created_by" as never, "Created by")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.user_allowed" as never, "User")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.userName || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.role" as never, "Role")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.role || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "lgr.branch" as never, "Branch")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.branchName || "—"}</span></div></div>
+        </div>
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-amber-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">{centralT(activeLang, "ds.last_update" as never, "Last update")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.created_on" as never, "Created On")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{new Date().toLocaleDateString(activeLang, { day: "2-digit", month: "short", year: "numeric" })}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.updated_by" as never, "Updated by")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.userName || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.progress" as never, "Progress")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{centralT(activeLang, "ds.step_of" as never, "Step {a} of {b}").replace("{a}", String(step)).replace("{b}", "5")}</span></div></div>
+        </div>
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{centralT(activeLang, "ds.record_language" as never, "Record & language")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.language" as never, "Language")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{String(activeLang).toUpperCase()}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.draft_not_saved" as never, "New entry — not saved yet")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{savedUserData ? "✓" : "—"}</span></div></div>
         </div>
       </div>
 
       {/* Progress Steps Header (data-studio-steps: compact 4-across strip on phones in the Studio theme) */}
-      <div className="grid gap-2 sm:grid-cols-4" data-studio-steps>
+      <div className="grid gap-2 sm:grid-cols-5" data-studio-steps>
         {steps.map((s) => {
           const isActive = step === s.number;
           const isDone = step > s.number;
@@ -1643,7 +1640,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
       {/* Main Split-Screen Section: Authoritative Employee Summary on LEFT, Wizard Steps on RIGHT */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* LEFT COLUMN: Authoritative Read-Only Employee Summary Panel (5 Columns on desktop) */}
-        <div className="space-y-4 lg:col-span-5 order-2 lg:order-1">
+        <div className={step === 5 ? "hidden" : "space-y-4 lg:col-span-5 order-2 lg:order-1"}>
           <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4 dark:border-slate-800 dark:bg-slate-950">
             {/* Header: Title & Source Badge */}
             <div className="flex items-center justify-between border-b pb-3">
@@ -1863,7 +1860,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
         </div>
 
         {/* RIGHT COLUMN: Streamlined User Registration Wizard (7 Columns on desktop) */}
-        <div className="space-y-4 lg:col-span-7 order-1 lg:order-2">
+        <div className={step === 5 ? "space-y-4 lg:col-span-12" : "space-y-4 lg:col-span-7 order-1 lg:order-2"}>
           <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-card shadow-sm overflow-hidden">
             <CardHeader className="border-b bg-slate-900 text-white px-5 py-3 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-slate-100">
@@ -1886,68 +1883,19 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                         <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                         <span>{tr("selectEmployee")}</span>
                       </div>
-                      <div className="inline-flex flex-wrap rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-0.5 gap-1 shadow-2xs">
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("all")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "all"
-                              ? "bg-slate-900 text-white shadow-xs dark:bg-slate-800"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
-                          }`}
+                      {/* "Show" dropdown (All / Customers / Employees); the Gender filter is removed */}
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        <span>{th("Show")}</span>
+                        <select
+                          value={genderFilter === "customers" || genderFilter === "employees" ? genderFilter : "all"}
+                          onChange={(e) => setGenderFilter(e.target.value as typeof genderFilter)}
+                          className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-950"
                         >
-                          <Users className="h-3 w-3" />
-                          <span>{tr("genderAll")} ({combinedProfiles.length})</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("customers")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "customers"
-                              ? "bg-blue-600 text-white shadow-xs"
-                              : "text-slate-600 dark:text-slate-400 hover:text-blue-600"
-                          }`}
-                        >
-                          <Users className="h-3 w-3 text-blue-500" />
-                          <span>{tr("customersOnly")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("employees")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "employees"
-                              ? "bg-emerald-600 text-white shadow-xs"
-                              : "text-slate-600 dark:text-slate-400 hover:text-emerald-600"
-                          }`}
-                        >
-                          <Briefcase className="h-3 w-3 text-emerald-500" />
-                          <span>{tr("employeesOnly")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("male")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "male"
-                              ? "bg-slate-900 text-white shadow-xs dark:bg-slate-800"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
-                          }`}
-                        >
-                          <User className="h-3 w-3" />
-                          <span>{tr("genderMale")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGenderFilter("female")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${
-                            genderFilter === "female"
-                              ? "bg-slate-900 text-white shadow-xs dark:bg-slate-800"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
-                          }`}
-                        >
-                          <UserCheck className="h-3 w-3" />
-                          <span>{tr("genderFemale")}</span>
-                        </button>
-                      </div>
+                          <option value="all">{tr("genderAll")} ({combinedProfiles.length})</option>
+                          <option value="customers">{tr("customersOnly")}</option>
+                          <option value="employees">{tr("employeesOnly")}</option>
+                        </select>
+                      </label>
                     </div>
 
                     <SearchSelect
@@ -2094,8 +2042,8 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                     </div>
                   )}
 
-                  {/* Editable Full Name & Personal Information (Direct & Override) */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-3">
+                  {/* Editable Full Name & Personal Information (Direct & Override). Hidden once an Employee is picked: the values are still filled from the Employee Master in state. */}
+                  <div className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3.5 space-y-3 ${selectedEmployeeId && !editUserId ? "hidden" : ""}`}>
                     <Label className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <User className="h-4 w-4 text-emerald-600" />
                       <span>{editUserId ? "Edit User Profile & Identity Information" : "User Profile & Identity Details"}</span>
@@ -2211,9 +2159,10 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
 
               {/* STEP 2: Role & Branch Access Scope */}
               {step === 2 && (
-                <div className="space-y-4">
+                <div className="flex flex-col gap-4">
+                  {/* Layout only: Role is shown first (order-1), then Country, then Branch; the fine-grained system role select stays in state but is hidden */}
                   {/* 1. Country & Operational Section */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-3">
+                  <div className="order-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-3">
                     <Label className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <MapPin className="h-4 w-4 text-emerald-600" />
                       <span>{centralT(activeLang, "urw2.branch_scope_heading" as never, "1. Country & Operational Section")}</span>
@@ -2286,7 +2235,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                   </div>
 
                   {/* 2. Branch Assignment (scoped to Country and Operational Section) */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-3">
+                  <div className="order-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3.5 space-y-3">
                     <Label className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <Shield className="h-4 w-4 text-emerald-600" />
                       <span>{`2. Assigned Branch (${operationalDomain === "shipping" ? "Shipping Line Section" : "Business Section"})`}</span>
@@ -2358,7 +2307,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                   </div>
 
                   {/* 3. User Role & Authority Tier */}
-                  <div className="rounded-xl border border-teal-200 dark:border-teal-900 bg-teal-50/50 dark:bg-teal-950/20 p-3.5 space-y-3">
+                  <div className="order-1 rounded-xl border border-teal-200 dark:border-teal-900 bg-teal-50/50 dark:bg-teal-950/20 p-3.5 space-y-3">
                     <Label className="text-xs font-bold uppercase tracking-wider text-teal-900 dark:text-teal-300 flex items-center gap-1.5">
                       <ShieldCheck className="h-4 w-4 text-teal-600" />
                       <span>{centralT(activeLang, "urw2.user_type_heading" as never, "3. User Category & Authority Tier")}</span>
@@ -2512,8 +2461,14 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                     )}
                   </div>
 
-                  {/* Collapsible Fine-Grained Role Select */}
-                  <div className="space-y-1 pt-1">
+                  {/* One green scope line: Super Admin > Country > Main > City - code and the system role */}
+                  <div className="order-5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+                    {[th("Super Admin"), selectedCountry?.name, selectedMainBranch?.name, selectedCityBranch?.name].filter(Boolean).join(" > ")}
+                    {branchCode ? ` · ${branchCode}` : ""} · {String(role || "").replace(/_/g, " ")}
+                  </div>
+
+                  {/* Collapsible Fine-Grained Role Select (hidden: the role cards above set it) */}
+                  <div className="order-4 hidden space-y-1 pt-1">
                     <Label className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
                       <span>{tr("role")} (Detailed System Privilege)</span>
                       <span className="font-mono text-emerald-600 font-bold">{role}</span>
@@ -2582,7 +2537,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                       </p>
                     </div>
                   ) : (
-                    <>
+                    <div className="grid items-stretch gap-3 md:grid-cols-2 [&>*]:h-full">
                       {/* Primary Login Email Address */}
                       <div className="space-y-1.5 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 dark:border-blue-900 dark:bg-blue-950/20">
                         <div className="flex items-center justify-between">
@@ -2696,11 +2651,11 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                           </div>
                         )}
                       </div>
-                    </>
+                    </div>
                   )}
 
-                  {/* Password & Confirm Password */}
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  {/* Password & Confirm Password: one "Password" card */}
+                  <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-900/30 sm:grid-cols-2">
                     <div className="space-y-1">
                       <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">{editUserId ? th("New Password (Optional)") : th("Account Password *")}</Label>
                       <div className="relative">
@@ -3281,6 +3236,66 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                 </div>
               )}
 
+              {/* STEP 5: Review & Save (no new data: the same values as the form, shown as an A4 sheet) */}
+              {step === 5 && (() => {
+                const lines: Array<{ label: string; value: string; required?: boolean }> = [
+                  { label: th("Full Name"), value: fullName, required: true },
+                  { label: th("User Code"), value: userCode, required: true },
+                  { label: th("Username"), value: loginUsername, required: registrationMode === "create_login" },
+                  { label: th("Email"), value: personalEmail, required: registrationMode === "create_login" },
+                  { label: th("Role"), value: String(role || "").replace(/_/g, " "), required: true },
+                  { label: th("Country"), value: selectedCountry?.name || "", required: role !== "super_admin" },
+                  { label: th("Branch"), value: (branchType === "main" ? selectedMainBranch?.name : selectedCityBranch?.name) || "" },
+                  { label: th("Branch Code"), value: branchCode || "" },
+                  { label: th("Phone"), value: contactPhone || "" },
+                  { label: th("Department"), value: department || "" },
+                  { label: th("Designation"), value: designation || "" }
+                ];
+                const filled = lines.filter((l) => l.value.trim()).length;
+                return (
+                  <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+                    <div className="mx-auto w-full max-w-[794px] rounded-lg border border-slate-300 bg-white p-6 text-slate-900 shadow-md">
+                      <div className="mb-3 flex items-end justify-between border-b-2 border-blue-700 pb-2">
+                        <div className="text-sm font-black">{centralT(activeLang, "urw2.report_title" as never, "Comprehensive User Profile & Authorization Report")}</div>
+                        <div className="text-[11px] font-bold text-slate-500">{filled} / {lines.length} {centralT(activeLang, "ds.filled_of" as never, "filled")}</div>
+                      </div>
+                      <div className="divide-y divide-slate-100">
+                        {lines.map((l) => (
+                          <div key={l.label} className="grid grid-cols-[160px_1fr] gap-3 py-1.5 text-xs">
+                            <span className="font-bold text-slate-500">{l.label}{l.required ? " *" : ""}</span>
+                            <span className={l.value.trim() ? "font-semibold" : l.required ? "font-bold text-red-600" : "text-slate-400"}>{l.value.trim() || "—"}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <aside className="space-y-3 self-start rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/40">
+                      <label className="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                        <input type="checkbox" checked={reviewChecked} onChange={(e) => setReviewChecked(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                        <span>{centralT(activeLang, "ds.review_checked" as never, "I have checked the whole report")}</span>
+                      </label>
+                      <Button type="button" size="sm" onClick={finish} disabled={saving || !reviewChecked || !isStepValid(4)} className="w-full gap-1.5 bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{saving ? tr("savingText") : centralT(activeLang, "ds.save_complete" as never, "Save & Complete")}</span>
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={handlePrintCard} className="w-full gap-1.5 text-xs font-bold">
+                        <Printer className="h-3.5 w-3.5" /> {tr("printCard")}
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={handlePrintCard} className="w-full gap-1.5 text-xs font-bold">
+                        <Download className="h-3.5 w-3.5" /> {centralT(activeLang, "ds.download_pdf" as never, "Download PDF")}
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setStep(4)} className="w-full gap-1.5 text-xs font-bold">
+                        <ChevronLeft className="h-4 w-4" /> {centralT(activeLang, "ds.back_to_form" as never, "Back to the form")}
+                      </Button>
+                      <div className="border-t border-slate-200 pt-2 text-[11px] dark:border-slate-800">
+                        <div className="mb-1 font-black uppercase tracking-wide text-slate-500">{centralT(activeLang, "ds.user_allowed" as never, "This user is allowed")}</div>
+                        <div className="font-semibold text-slate-700 dark:text-slate-300">{centralT(activeLang, "ds.forms_active" as never, "Forms active")}: {allowedFormsCount}</div>
+                        <div className="font-semibold text-slate-700 dark:text-slate-300">{centralT(activeLang, "ds.actions_granted" as never, "Actions granted")}: {totalActionsCount}</div>
+                      </div>
+                    </aside>
+                  </div>
+                );
+              })()}
+
               {/* Wizard Footer Navigation Buttons */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
                 <Button
@@ -3295,7 +3310,9 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                   <span>{tr("previous")}</span>
                 </Button>
 
-                {step < 4 ? (
+                {step === 5 ? (
+                  <span />
+                ) : step < 5 ? (
                   <Button
                     type="button"
                     size="sm"

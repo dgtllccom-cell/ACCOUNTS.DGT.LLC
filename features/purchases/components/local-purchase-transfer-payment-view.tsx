@@ -50,6 +50,7 @@ import {
   verifiedPaidOnBill,
 } from "@/lib/purchases/local-purchase-payment-routing";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 const DESTINATION_ACTION_KEY: Record<LocalPurchaseDestinationStage, string> = {
   loading: "lp.dest_send_loading",
@@ -1277,22 +1278,8 @@ export function LocalPurchaseTransferPaymentView({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">{tr("From Date")}</label>
-                    <input
-                      type="date"
-                      value={dateFrom}
-                      onChange={(e) => setDateFrom(e.target.value)}
-                      className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">{tr("To Date")}</label>
-                    <input
-                      type="date"
-                      value={dateTo}
-                      onChange={(e) => setDateTo(e.target.value)}
-                      className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs"
-                    />
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">{tr("From Date")} → {tr("To Date")}</label>
+                    <ErpDateRangeField from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); }} />
                   </div>
                 </div>
               </div>

@@ -1364,8 +1364,8 @@ export function SalesBookingGlobalRegisterView({
                               <button
                                 type="button"
                                 data-testid={`sales-row-edit-${r.id}`}
-                                disabled={!r.id || transferred}
-                                title={transferred ? t(lang as any, "sreg.edit_locked" as any, "Transferred bookings are locked") : undefined}
+                                disabled={!r.id || (transferred && !canEditPosted)}
+                                title={transferred ? (canEditPosted ? t(lang as any, "ls.posted_edit_hint" as any, "Posted bill: a changed amount is posted to the ledger as a correction.") : t(lang as any, "sreg.edit_locked" as any, "Transferred bookings are locked")) : undefined}
                                 onClick={() => { close(); openEditOrder(r.id); }}
                                 className="w-full px-2.5 py-1.5 rounded-lg hover:bg-amber-50 disabled:opacity-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold flex items-center gap-2 cursor-pointer"
                               >

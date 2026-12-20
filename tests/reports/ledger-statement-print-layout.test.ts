@@ -55,18 +55,19 @@ const skeleton = (html: string) =>
 
 describe("detailed ledger print — fixed columns, no overlap", () => {
   for (const orientation of ["portrait", "landscape"] as const) {
-    it(`${orientation}: table-layout fixed with 12 fixed widths summing to 100%`, () => {
+    it(`${orientation}: table-layout fixed with 13 fixed widths summing to 100%`, () => {
       const html = buildLedgerStatementPrintHtml(dataFor("country_admin"), { lang: "en", orientation });
       expect(html).toMatch(/table-layout: fixed/);
       const w = widths(html);
-      expect(w).toHaveLength(12);
+      expect(w).toHaveLength(13);
       expect(Math.round(w.reduce((a, b) => a + b, 0) * 100) / 100).toBe(100);
       expect(html).toMatch(new RegExp(`size: A4 ${orientation}`));
     });
 
     it(`${orientation}: long Entry / Rzn numbers render in wrapping monospace code cells`, () => {
       const html = buildLedgerStatementPrintHtml(dataFor("country_admin"), { lang: "en", orientation });
-      expect(html).toContain('<td class="code"><bdi dir="ltr">AREAEDU001-00000001</bdi></td>');
+      // the short entry serial sits under the date, in the same cell
+      expect(html).toContain('<span class="sub"><bdi dir="ltr">AREAEDU001-00000001</bdi></span>');
       expect(html).toContain('<td class="code"><bdi dir="ltr">LP-JRN-000000001</bdi></td>');
       const codeCss = html.match(/td\.code \{([\s\S]*?)\}/)?.[1] ?? "";
       expect(codeCss).toMatch(/monospace/);
@@ -117,7 +118,7 @@ describe("detailed ledger print — fixed columns, no overlap", () => {
         expect(html).toContain(`dir="${lang === "en" ? "ltr" : "rtl"}"`);
         expect(Number(html.match(/name="erp-page-count" content="(\d+)"/)?.[1])).toBeGreaterThan(1);
         expect(html).toContain("display: table-header-group");
-        expect(widths(html)).toHaveLength(12);
+        expect(widths(html)).toHaveLength(13);
       }
     }
   });

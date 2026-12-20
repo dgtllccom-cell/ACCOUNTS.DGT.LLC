@@ -86,12 +86,39 @@ describe("Detailed Ledger: compact posting metadata", () => {
     expect(screen.getByText("21,525 kg")).toBeTruthy();
     expect(screen.getByText("21,000 kg")).toBeTruthy();
     expect(screen.getByText("357,000.00 AED")).toBeTruthy();
-    expect(screen.queryByText("Test Finance User")).toBeNull();
+    // the User Name column shows the name; the code opens the full details
+    expect(screen.getByText("Test Finance User")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "OP-43" }));
-    expect(await screen.findByText("Test Finance User")).toBeTruthy();
+    expect(await screen.findByText("Full Name")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "ROZ-22" }));
     expect(await screen.findByText("GL-54")).toBeTruthy();
     expect(screen.getByText("CO-53")).toBeTruthy();
     expect(screen.getByText("BR-52")).toBeTruthy();
   });
+});
+
+describe("Detailed Ledger: Ledger view type + 3-step scope", () => {
+  it("shows the Ledger dropdown (Full / Admin) and the Admin > Country > Branch steps, Dr before Cr", async () => {
+    render(<UnifiedDetailedLedgerView />);
+    await screen.findByTestId("ledger-view-type", {}, WAIT);
+    const view = screen.getByTestId("ledger-view-type") as HTMLSelectElement;
+    expect(Array.from(view.options).map((o) => o.value)).toEqual(["full", "admin"]);
+    expect(screen.getByTestId("ledger-scope-country")).toBeTruthy();
+    expect(screen.getByTestId("ledger-scope-branch")).toBeTruthy();
+    const heads = screen.getAllByRole("columnheader").map((h) => h.textContent || "");
+    const dr = heads.findIndex((h) => /Debit/.test(h));
+    const cr = heads.findIndex((h) => /Credit/.test(h));
+    expect(dr).toBeGreaterThan(-1);
+    expect(dr).toBeLessThan(cr);
+    expect(heads.some((h) => /User Name/.test(h))).toBe(true);
+    expect(heads.some((h) => /Country/.test(h))).toBe(true);
+  }, 30000);
+
+  it("asks the server for the super_admin ledger scope when Admin Ledger is chosen", async () => {
+    const { listLedgerReportLedgers } = await import("@/features/reports/ledger-report/ledger-report-api");
+    render(<UnifiedDetailedLedgerView />);
+    await screen.findByTestId("ledger-view-type", {}, WAIT);
+    fireEvent.change(screen.getByTestId("ledger-view-type"), { target: { value: "admin" } });
+    await waitFor(() => expect(listLedgerReportLedgers).toHaveBeenLastCalledWith(expect.objectContaining({ scope: "super_admin" })));
+  }, 30000);
 });

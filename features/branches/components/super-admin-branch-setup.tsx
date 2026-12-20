@@ -14,6 +14,8 @@ import {
   Trash2
 } from "lucide-react";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
+import { PageStrip } from "@/components/ui/page-strip";
+import { PrintHeader } from "@/components/ui/print-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1000,29 +1002,24 @@ function SuperAdminBranchSetupContent() {
 
   return (
     <div className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{tt("nav.new_entry", "New Entry")}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{tt("sab.title", "Super Admin Branch")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tt("sab.desc", "Create the root (Head Office) branch. Country Main Branch and City Branch records will be created under this hierarchy.")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setIsReviewMode(true)}
-            className="h-8 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer"
-          >
-            Final Review & Approval →
-          </Button>
-          <span className={pillClassName()}>
-            <CheckCircle2 className="h-4 w-4 text-primary" aria-hidden />
-            <b>{tt("sab.status_lbl", "Status")}:</b> <span>{readyToSave ? tt("sab.status_ready", "Ready") : tt("sab.status_draft", "Draft")}</span>
-          </span>
-        </div>
-      </div>
+      <PrintHeader title={tt("sab.title", "Super Admin Branch")} />
+      <PageStrip
+        title={tt("sab.title", "Super Admin Branch")}
+        subtitle={tt("sab.desc", "Create the root (Head Office) branch. Country Main Branch and City Branch records will be created under this hierarchy.")}
+      >
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => setIsReviewMode(true)}
+          className="h-8 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer"
+        >
+          Final Review & Approval →
+        </Button>
+        <span className={pillClassName()}>
+          <CheckCircle2 className="h-4 w-4 text-primary" aria-hidden />
+          <b>{tt("sab.status_lbl", "Status")}:</b> <span>{readyToSave ? tt("sab.status_ready", "Ready") : tt("sab.status_draft", "Draft")}</span>
+        </span>
+      </PageStrip>
 
       <div className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
         <Card className="border-slate-200/80 shadow-sm">

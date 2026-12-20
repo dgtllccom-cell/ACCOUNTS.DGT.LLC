@@ -7,11 +7,48 @@ import { t } from "@/lib/i18n/ui";
 import { toCsv } from "@/lib/whatsapp/directory";
 import { accountRowText, type AccountDirectoryRow } from "@/lib/whatsapp/account-directory";
 
-/** Numbers and e-mails, one per line, always left-to-right so a "+" stays in front in Urdu / Arabic / Persian / Pashto. */
-function Lines({ values }: { values: string[] }) {
-  if (!values.length) return <span className="text-muted-foreground">—</span>;
-  return <div className="space-y-0.5">{values.map((v) => <div key={v} dir="ltr" className="whitespace-nowrap text-start" title={v}>{v}</div>)}</div>;
+type LinkKind = "whatsapp" | "call" | "email" | "text";
+
+/** The address a click opens: WhatsApp chat, phone call or a new e-mail to that address. */
+export function contactHref(kind: LinkKind, value: string): string | null {
+  if (kind === "email") return /^[^\s@]+@[^\s@]+$/.test(value) ? `mailto:${value}` : null;
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 6) return null;
+  if (kind === "whatsapp") return `https://wa.me/${digits}`;
+  if (kind === "call") return `tel:+${digits}`;
+  return null;
 }
+
+/** Numbers and e-mails, one per line, always left-to-right so a "+" stays in front in Urdu / Arabic / Persian / Pashto. Each one is a link. */
+function Lines({ values, kind }: { values: string[]; kind: LinkKind }) {
+  if (!values.length) return <span className="text-muted-foreground">—</span>;
+  return (
+    <div className="space-y-0.5">
+      {values.map((v) => {
+        const href = contactHref(kind, v);
+        return href ? (
+          <a
+            key={v}
+            href={href}
+            dir="ltr"
+            target={kind === "whatsapp" ? "_blank" : undefined}
+            rel={kind === "whatsapp" ? "noopener noreferrer" : undefined}
+            onClick={(e) => e.stopPropagation()}
+            className="block whitespace-nowrap text-start text-primary hover:underline"
+            title={v}
+          >
+            {v}
+          </a>
+        ) : (
+          <div key={v} dir="ltr" className="whitespace-nowrap text-start" title={v}>{v}</div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Link type of each column, in header order. */
+const LINK_KINDS: LinkKind[] = ["text", "whatsapp", "call", "email", "text", "whatsapp", "email", "text", "text", "text", "text", "text"];
 
 export function WhatsAppDirectory() {
   const lang = useActiveLanguage();
@@ -110,12 +147,12 @@ export function WhatsAppDirectory() {
                       <td className="max-w-[220px] px-3 py-2 font-medium" title={cells(r)[0].join("")}>
                         {r.accountName ? <><div className="truncate">{r.accountName}</div><div className="text-[11px] text-muted-foreground" dir="ltr">{r.accountNo}</div></> : <span className="text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-3 py-2"><Lines values={r.accountWhatsapp} /></td>
-                      <td className="px-3 py-2"><Lines values={r.accountPhones} /></td>
-                      <td className="max-w-[200px] px-3 py-2"><Lines values={r.accountEmails} /></td>
+                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.accountWhatsapp} /></td>
+                      <td className="px-3 py-2"><Lines kind="call" values={r.accountPhones} /></td>
+                      <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.accountEmails} /></td>
                       <td className="max-w-[180px] truncate px-3 py-2" title={r.ownerName}>{r.ownerName || <span className="text-muted-foreground">—</span>}</td>
-                      <td className="px-3 py-2"><Lines values={r.ownerWhatsapp} /></td>
-                      <td className="max-w-[200px] px-3 py-2"><Lines values={r.ownerEmails} /></td>
+                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.ownerWhatsapp} /></td>
+                      <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.ownerEmails} /></td>
                       <td className="whitespace-nowrap px-3 py-2">{r.country || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.mainBranch || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.cityBranch || "—"}</td>
@@ -132,7 +169,7 @@ export function WhatsAppDirectory() {
                             {header.map((h, i) => (
                               <div key={h}>
                                 <dt className="text-xs font-semibold text-muted-foreground">{h}</dt>
-                                <dd className="break-words" dir="auto">{cells(r)[i].length ? cells(r)[i].map((v) => <div key={v}>{v}</div>) : "—"}</dd>
+                                <dd className="break-words" dir="auto">{cells(r)[i].length ? (LINK_KINDS[i] === "text" ? cells(r)[i].map((v) => <div key={v}>{v}</div>) : <Lines kind={LINK_KINDS[i]} values={cells(r)[i]} />) : "—"}</dd>
                               </div>
                             ))}
                           </dl>

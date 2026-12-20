@@ -39,6 +39,7 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 export interface PurchaseLoadingPaymentStatementProps {
   records: any[];
@@ -690,24 +691,9 @@ export function PurchaseLoadingPaymentStatement({
             {/* Date From */}
             <div>
               <label className="mb-1 block font-bold text-slate-600 dark:text-slate-300">Date From</label>
-              <input
-                type="date"
-                value={draftDateFrom}
-                onChange={(e) => setDraftDateFrom(e.target.value)}
-                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
+              <ErpDateRangeField from={draftDateFrom} to={draftDateTo} onChange={(from, to) => { setDraftDateFrom(from); setDraftDateTo(to); }} />
             </div>
 
-            {/* Date To */}
-            <div>
-              <label className="mb-1 block font-bold text-slate-600 dark:text-slate-300">Date To</label>
-              <input
-                type="date"
-                value={draftDateTo}
-                onChange={(e) => setDraftDateTo(e.target.value)}
-                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
           </div>
         </div>
       )}

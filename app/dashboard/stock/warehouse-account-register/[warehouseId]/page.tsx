@@ -17,6 +17,7 @@ import {
 import { apiGet, apiPost } from "@/lib/api/client";
 import { formatWarehouseLotTotals, type WarehouseLotUnitTotal } from "@/lib/stock/warehouse-register-display";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 const fmtNum = (n: number) =>
   Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "0";
@@ -531,14 +532,8 @@ export default function WarehouseDetailPage() {
       {/* Filters */}
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/60">
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-bold text-slate-500">{s.t("filter_date_from", "From Date")}</label>
-          <input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono dark:border-slate-700 dark:bg-slate-800" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-bold text-slate-500">{s.t("filter_date_to", "To Date")}</label>
-          <input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono dark:border-slate-700 dark:bg-slate-800" />
+          <label className="text-[11px] font-bold text-slate-500">{s.t("filter_date_from", "From Date")} → {s.t("filter_date_to", "To Date")}</label>
+          <ErpDateRangeField from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }} />
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-bold text-slate-500">{s.t("filter_movement_type", "Movement Type")}</label>

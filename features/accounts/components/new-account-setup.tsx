@@ -60,6 +60,8 @@ import {
   listCountries,
   listStates,
   listCities,
+  listDistricts,
+  type LocationDistrict,
   type LocationCountry,
   type LocationState,
   type LocationCity
@@ -523,6 +525,7 @@ export function NewAccountSetup({
   const [accountCode, setAccountCode] = useState("");
   const [globalAccountNumber, setGlobalAccountNumber] = useState("");
   const [manualReferenceNumber, setManualReferenceNumber] = useState("");
+  const [accountClass, setAccountClass] = useState("");
   const [accountName, setAccountName] = useState("");
   const [contacts, setContacts] = useState<Array<{ type: string; value: string }>>([{ type: "Mobile", value: "" }]);
   const [journalCounter, setJournalCounter] = useState(0);
@@ -532,6 +535,7 @@ export function NewAccountSetup({
   const [addressCountries, setAddressCountries] = useState<LocationCountry[]>([]);
   const [addressStates, setAddressStates] = useState<LocationState[]>([]);
   const [addressCities, setAddressCities] = useState<LocationCity[]>([]);
+  const [addressDistricts, setAddressDistricts] = useState<LocationDistrict[]>([]);
   const [addressCountryId, setAddressCountryId] = useState("");
   const [addressStateId, setAddressStateId] = useState("");
   const [addressCityId, setAddressCityId] = useState("");
@@ -541,6 +545,12 @@ export function NewAccountSetup({
   const [addressLocationEditor, setAddressLocationEditor] = useState<"country" | "state" | "city" | null>(null);
   const [addressStatesLoading, setAddressStatesLoading] = useState(false);
   const [addressCitiesLoading, setAddressCitiesLoading] = useState(false);
+  useEffect(() => {
+    if (!addressStateId) { setAddressDistricts([]); return; }
+    let live = true;
+    listDistricts({ stateProvinceId: addressStateId, lang }).then((d) => { if (live) setAddressDistricts(d); }).catch(() => { if (live) setAddressDistricts([]); });
+    return () => { live = false; };
+  }, [addressStateId, lang]);
 
   // Authenticated, server-resolved scope — the single source of truth for which
   // country / branch this user may create accounts in. The create API enforces
@@ -867,6 +877,7 @@ export function NewAccountSetup({
             setAccountCode(acc.code || acc.account_number || "");
             setGlobalAccountNumber(acc.account_number || "");
             setManualReferenceNumber(acc.manual_reference_number || "");
+            setAccountClass(acc.account_class || "");
             // The Account Name input holds the SAVED name (raw_name), never the language view of it: Save sends this field back, so a
             // translated / transliterated display value here would overwrite the legal name the user entered.
             setAccountName(acc.raw_name ?? acc.name ?? "");
@@ -1609,6 +1620,7 @@ export function NewAccountSetup({
               : [],
           code: accountCode || undefined,  // omit code if empty so PATCH doesn't fail min(2) validation
           manualReferenceNumber: manualReferenceNumber.trim() || null,
+          accountClass: accountClass || null,
           name: accountName.trim(),
           addressCountryId: addressCountryId || null,
           addressStateId: addressStateId || null,
@@ -1876,18 +1888,8 @@ export function NewAccountSetup({
           onCreated={(_id, item) => selectAddressLocation(addressLocationEditor, item)}
         />
       )}
-      {/* ── Breadcrumb & Page Header ────────────────────────────────── */}
+      {/* ── Page Header (no breadcrumb) ────────────────────────────────── */}
       <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Link href="/dashboard" className="hover:text-blue-600 transition">Home</Link>
-          <span>/</span>
-          <Link href="/dashboard/accounts" className="hover:text-blue-600 transition">Accounts</Link>
-          <span>/</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">
-            {initialAccountId ? getLabel("editAccountSetup", lang) : getLabel("newAccountReport", lang)}
-          </span>
-        </div>
-
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
           <div>
             <div className="flex items-center gap-2">
@@ -1971,6 +1973,22 @@ export function NewAccountSetup({
               }}
             />
           )}
+        </div>
+      </div>
+
+{/* ── 3 compact live cards (display only) ───────────── */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">{t(lang, "ds.acct_info", "Account Information")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.global_acct_no", "Global Account No.")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.country_acct_no", "Country Account No.")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.branch_acct_no", "Branch Account No.")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{getLabel("accountName", lang)}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{accountName || "-"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{getLabel("category", lang)}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{category || "-"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "lgr.country", "Country")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{selectedCountry?.name || "-"}</span></div></div>
+        </div>
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-amber-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">{t(lang, "ds.audit_info", "Audit Information")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.created_on", "Created On")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{new Date().toLocaleDateString(lang, { day: "2-digit", month: "short", year: "numeric" })}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.progress", "Progress")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.step_of", "Step {a} of {b}").replace("{a}", String(Math.max(1, activeSteps.indexOf(currentStep) + 1))).replace("{b}", String(activeSteps.length))}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "god.active", "Status")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{saved ? t(lang, "god.active", "Active") : t(lang, "ds.in_progress", "In Progress")}</span></div></div>
+        </div>
+        <div className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{t(lang, "ds.record_language", "Record & language")}</div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.language", "Language")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{String(lang).toUpperCase()}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.progress", "Progress")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{`${Math.round(((Math.max(1, activeSteps.indexOf(currentStep) + 1)) / Math.max(1, activeSteps.length)) * 100)}%`}</span></div></div>
         </div>
       </div>
 
@@ -2151,6 +2169,8 @@ export function NewAccountSetup({
                 </div>
               </div>
 
+              {/* Entity + Linked Masters share one row (layout only) */}
+              <div className="grid items-start gap-3 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
               {/* Secondary Entity Selector when 1A is Customers & Trade Account */}
               {primaryType === "customers_trade" && (
                 <div className="rounded-xl bg-blue-50/50 dark:bg-blue-950/30 p-3 border border-blue-200/60 dark:border-blue-800/60 flex flex-wrap items-center justify-between gap-3">
@@ -2418,6 +2438,7 @@ export function NewAccountSetup({
                     )}
                   </div>
                 </div>
+              </div>
               </div>
 
               {/* ── Country & Branch Pickers ───────────────────────────────── */}
@@ -2922,6 +2943,8 @@ export function NewAccountSetup({
                 </div>
               </div>
 
+              {/* Reference + Name share one row (layout only) */}
+              <div className="grid items-start gap-3 sm:grid-cols-2">
               {/* Manual Reference Number */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -2946,6 +2969,15 @@ export function NewAccountSetup({
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {getLabel("manualReferenceHint", lang)}
                 </p>
+                <select
+                  aria-label={t(lang, "ds.account_class", "Class")}
+                  value={accountClass}
+                  onChange={(event) => setAccountClass(event.target.value)}
+                  className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <option value="">{t(lang, "ds.account_class", "Class")}: —</option>
+                  {["A", "B", "C", "D"].map((c) => (<option key={c} value={c}>{t(lang, "ds.account_class", "Class")} {c}</option>))}
+                </select>
               </div>
 
               {/* Account Name */}
@@ -2960,6 +2992,8 @@ export function NewAccountSetup({
                   placeholder={getLabel("accountNamePlaceholder", lang)}
                   className="h-9 text-xs"
                 />
+              </div>
+
               </div>
 
               {/* ── Account Address Card (Directly below Account Name) ── */}
@@ -3051,6 +3085,20 @@ export function NewAccountSetup({
                       className="h-9 text-xs font-mono text-left"
                     />
                   </div>
+                </div>
+
+                {/* Read-only codes from the selected Location Master (display only; no new data): State Code (00 if none), City Code, District */}
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { k: "sc", label: t(lang, "loc.state_code_col", "State Code"), value: addressStates.find((s) => s.id === addressStateId)?.code || "00" },
+                    { k: "cc", label: t(lang, "loc.city_code_col", "City Code"), value: addressCities.find((c) => c.id === addressCityId)?.code || "—" },
+                    { k: "di", label: t(lang, "lochier.district", "District"), value: addressDistricts.find((d) => d.id === addressCities.find((c) => c.id === addressCityId)?.district_id)?.name || "—" }
+                  ].map((cell) => (
+                    <div key={cell.k} className="space-y-1">
+                      <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">{cell.label}</Label>
+                      <div dir="ltr" className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-300">{cell.value}</div>
+                    </div>
+                  ))}
                 </div>
 
                 {/* Row 3: Full / Final Address across full width */}
@@ -3358,7 +3406,7 @@ export function NewAccountSetup({
                           .catch(() => null);
                       }}
                       placeholder={getLabel("searchExistingCompanies", lang)}
-                      createButtonPlacement="both"
+                      createButtonPlacement="inside"
                     />
                   </div>
                   <Button
@@ -3577,6 +3625,7 @@ export function NewAccountSetup({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
                   <div className="flex-1">
                     <BankPicker
+                      createButtonPlacement="inside"
                       label={getLabel("bankMaster", lang)}
                       value={pickerBankId}
                       searchAll
@@ -3816,6 +3865,7 @@ export function NewAccountSetup({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
                   <div className="flex-1">
                     <WarehousePicker
+                      createButtonPlacement="inside"
                       label={getLabel("warehouse", lang)}
                       value={pickerWarehouseId}
                       onValueChange={(val) => setPickerWarehouseId(val || "")}

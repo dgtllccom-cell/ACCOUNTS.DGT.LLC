@@ -25,6 +25,9 @@ import { autoLocalizeName } from "@/lib/i18n/transliteration";
 import { t } from "@/lib/i18n/ui";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { openGenericErpReport, type GenericReportColumn } from "@/lib/reports/open-generic-erp-report";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { PrintHeader } from "@/components/ui/print-header";
 
 /* Types */
 type AccountRow = {
@@ -461,6 +464,14 @@ export function AccountSetupReport({
     return true;
   }), [rows, searchNames, lang, accNo, searchField, accName, country, branch, accType, subType, statusFilter, currencyFilter, dateFrom, dateTo]);
 
+  // Design only: Gmail-style paging (25/50/100) over the already filtered rows.
+  const [pageSize, setPageSize] = useState(25);
+  const [pageIndex, setPageIndex] = useState(0);
+  const pagedRows = useMemo(() => filtered.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize), [filtered, pageIndex, pageSize]);
+  useEffect(() => {
+    setPageIndex((cur) => Math.min(cur, Math.max(0, Math.ceil(filtered.length / pageSize) - 1)));
+  }, [filtered.length, pageSize]);
+
   /* Counts */
   const customers = useMemo(() => filtered.filter(r => r.accountCategory.toLowerCase().includes("customer") || r.customerNumber?.startsWith("CUST")).length, [filtered]);
   const companies = useMemo(() => filtered.filter(r => r.companyName && r.companyName !== "-").length, [filtered]);
@@ -619,7 +630,8 @@ export function AccountSetupReport({
   }
   return (
     <div id="asr-report-shell" className="w-full space-y-4 font-sans antialiased text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
-      {/* ── BREADCRUMB & HEADER ── */}
+      <PrintHeader title={t(lang, "asr.register_title", "Chart of Accounts Register")} scope={reportContext.countryName} />
+      {/* ── HEADER ── */}
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
           <button
@@ -630,14 +642,6 @@ export function AccountSetupReport({
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{t(lang, "asr.back", "Back")}</span>
           </button>
-          <span>/</span>
-          <span className="hover:text-blue-600 cursor-pointer">{t(lang, "asr.dashboard", "Dashboard")}</span>
-          <ChevronRight className="h-3 w-3 text-slate-400" />
-          <span className="hover:text-blue-600 cursor-pointer">{t(lang, "asr.finance", "Finance")}</span>
-          <ChevronRight className="h-3 w-3 text-slate-400" />
-          <span className="hover:text-blue-600 cursor-pointer">{t(lang, "asr.account_setup", "Account Setup")}</span>
-          <ChevronRight className="h-3 w-3 text-slate-400" />
-          <span className="text-slate-800 dark:text-slate-200 font-bold">{t(lang, "asr.new_account_entry", "New Account Entry")}</span>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -901,25 +905,7 @@ export function AccountSetupReport({
                       {tr("Custom Range")}
                     </span>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="date"
-                        value={dateFrom}
-                        onChange={(e) => {
-                          setDateFrom(e.target.value);
-                          setDatePreset("custom");
-                        }}
-                        className="flex-1 h-7.5 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none"
-                      />
-                      <span className="text-slate-400">–</span>
-                      <input
-                        type="date"
-                        value={dateTo}
-                        onChange={(e) => {
-                          setDateTo(e.target.value);
-                          setDatePreset("custom");
-                        }}
-                        className="flex-1 h-7.5 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none"
-                      />
+                      <ErpDateRangeField from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); setDatePreset("custom"); }} />
                     </div>
                   </div>
 
@@ -1170,10 +1156,10 @@ export function AccountSetupReport({
         </div>
 
         {/* Table Content */}
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[calc(100vh-320px)] min-h-[320px]">
           <table ref={coaTableRef} data-testid="coa-register-table" className="w-full text-left border-collapse text-xs min-w-[1250px]">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+            <thead className="sticky top-0 z-10">
+              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                 <Th className="p-3 w-10 text-center">
                   <input
                     type="checkbox"
@@ -1211,7 +1197,7 @@ export function AccountSetupReport({
                   </td>
                 </tr>
               ) : (
-                filtered.map((row) => {
+                pagedRows.map((row) => {
                   const isActive = (row.status || "active").toLowerCase() === "active";
                   const isSelected = !!selectedIds[row.accountId];
                   return (
@@ -1305,6 +1291,7 @@ export function AccountSetupReport({
         {/* Table Footer */}
         <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between text-xs text-slate-500 font-medium">
           <span>{t(lang, "asr.showing", "Showing")} <strong>{filtered.length}</strong> {t(lang, "asr.of", "of")} <strong>{rows.length}</strong> {t(lang, "asr.accounts", "accounts")}</span>
+          <GmailPagination total={filtered.length} page={pageIndex} pageSize={pageSize} onPageChange={setPageIndex} onPageSizeChange={(n) => { setPageSize(n); setPageIndex(0); }} />
           <span>{t(lang, "asr.generated_on", "Generated on")} {reportContext.date} {reportContext.time}</span>
         </div>
       </div>

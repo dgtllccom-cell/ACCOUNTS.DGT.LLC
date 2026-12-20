@@ -40,7 +40,7 @@ it("keeps reports and filters in the curtain and search sends one search word", 
   expect(screen.queryByTestId("sbr-lang-ur")).toBeNull();
   fireEvent.click(screen.getByTestId("sbr-curtain-toggle"));
   for (const k of ["bills", "sales", "stock", "payments", "treatments"]) expect(screen.getByTestId(`sbr-tab-${k}`)).toBeTruthy();
-  expect(screen.getByTestId("sbr-curtain").querySelectorAll("select, input")).toHaveLength(12);
+  expect(screen.getByTestId("sbr-curtain").querySelectorAll("select, input")).toHaveLength(10);
   fireEvent.click(screen.getByTestId("sbr-tab-sales"));
   await waitFor(() => expect(urls.some((u) => u.includes("view=sales"))).toBe(true));
   expect(screen.queryByTestId("sbr-curtain")).toBeNull();

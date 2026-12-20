@@ -5680,7 +5680,7 @@ export function PurchaseOrderWizard({
                           
                           onSave={isTransferred && !canEditPosted ? undefined : () => handleStepSave("booking")}
                           onNext={handleStepNext}
-                          saveLabel={stepSaving ? pbkT("saving", "Saving…") : pbkT("save", "Save")}
+                          saveLabel={stepSaving ? pbkT("saving", "Saving…") : ((isTransferred || loadedBillSerials?.posted) && canEditPosted ? pbkT("update", "Update") : pbkT("save", "Save"))}
                           saveTestId="pbk-step1-save" nextTestId="pbk-step1-next" />
                       )}
 

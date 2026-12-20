@@ -1,6 +1,7 @@
 import { sqlInvestmentAccountVisible, filterInvestmentRows } from "@/lib/investment/access";
 import { isShippingDomainOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { ownBranchOnly } from "@/lib/accounts/register-scope";
+import { attachAccountClass } from "@/lib/accounts/account-class";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { ApiClientError, apiError, apiOk, handleApiError } from "@/lib/api/response";
@@ -1549,6 +1550,8 @@ export async function GET(request: NextRequest) {
       journalActivityTotal: filtered.reduce((sum, row) => sum + row.journalActivityCount, 0),
       recentUpdates: filtered.filter((row) => row.latestActivityAt && new Date(row.latestActivityAt).getTime() >= Date.now() - 1000 * 60 * 60 * 24 * 7).length
     };
+
+    await attachAccountClass(filtered as any[]);
 
     return apiOk({
       summary,

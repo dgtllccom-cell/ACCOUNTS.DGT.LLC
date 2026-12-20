@@ -15,6 +15,8 @@ export type WarehousePickerProps = {
   label?: string;
   placeholder?: string;
   disabled?: boolean;
+  /** Layout only: "inside" keeps "+ New Warehouse" as the last list item with no separate button. */
+  createButtonPlacement?: "modal" | "trigger" | "both" | "below" | "inside";
 };
 
 export function WarehousePicker({
@@ -23,7 +25,8 @@ export function WarehousePicker({
   onSelectRecord,
   label,
   placeholder,
-  disabled
+  disabled,
+  createButtonPlacement = "both"
 }: WarehousePickerProps) {
   const lang = useActiveLanguage();
   const resolvedLabel = label ?? t(lang, "whf.warehouse_word", "Warehouse");
@@ -70,7 +73,7 @@ export function WarehousePicker({
           onSelectRecord?.(found);
         }}
         createLabel={t(lang, "wh.new_warehouse", "New Warehouse")}
-        createButtonPlacement="both"
+        createButtonPlacement={createButtonPlacement}
         onCreateNew={async () => setOpenCreate(true)}
         viewTitle={t(lang, "wh.wp_view_warehouse_details", "View Warehouse Details")}
         editTitle={t(lang, "wh.wp_edit_warehouse_master", "Edit Warehouse Master")}

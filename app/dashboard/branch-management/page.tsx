@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   Users
 } from "lucide-react";
+import { PageStrip } from "@/components/ui/page-strip";
+import { PrintHeader } from "@/components/ui/print-header";
 import { OrgChartLink } from "@/features/branch-management/components/org-chart-link";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
@@ -77,26 +79,21 @@ export default async function BranchManagementPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{th("Administration")}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{th("Multi-Country Branch Management")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {th("Super Admin, country main branch, city branch, role access, and USD reporting foundation.")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <OrgChartLink />
-          <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 className="h-4 w-4" aria-hidden />
-            {th("Foundation designed")}
-          </span>
-        </div>
-      </div>
+      <PageStrip
+        title={th("Multi-Country Branch Management")}
+        subtitle={th("Super Admin, country main branch, city branch, role access, and USD reporting foundation.")}
+      >
+        <OrgChartLink />
+        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+          <CheckCircle2 className="h-4 w-4" aria-hidden />
+          {th("Foundation designed")}
+        </span>
+      </PageStrip>
+      <PrintHeader title={th("Multi-Country Branch Management")} />
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {hierarchy.map((item) => (
-          <article key={item.title} className="rounded-lg border bg-card p-5">
+          <article key={item.title} className="rounded-xl border border-t-2 border-t-blue-600 bg-card p-3.5 shadow-sm">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <item.icon className="h-5 w-5" aria-hidden />
             </div>

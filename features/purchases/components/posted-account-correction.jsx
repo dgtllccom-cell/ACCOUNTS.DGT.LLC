@@ -44,7 +44,7 @@ function LedgerPicker({ lang, label, countryId, current, value, onChange, testId
 
 /**
  * Administrators correct the Purchase (DR) / Payable (CR) account of a POSTED Purchase Booking.
- * Calls POST /api/erp/purchases/orders/[id]/account-correction; the server refuses it when the bill is paid, loaded, stocked or sold.
+ * Calls POST /api/erp/purchases/orders/[id]/account-correction; payments move with a Payable change; the server refuses it when the bill is loaded, stocked or sold.
  */
 export function PostedAccountCorrection({ lang = "en", orderId, version, countryId, debitName, creditName, onDone }) {
   const [open, setOpen] = useState(false);
@@ -78,7 +78,7 @@ export function PostedAccountCorrection({ lang = "en", orderId, version, country
       <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) setOpen(false); }}>
         <DialogContent aria-describedby={undefined} dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="max-w-xl space-y-3">
           <DialogTitle>{t(lang, "pbk.acc_fix_title", "Correct the accounts of this posted bill")}</DialogTitle>
-          <p className="text-sm text-muted-foreground">{t(lang, "pbk.acc_fix_help", "The posted amount moves to the account you choose with one correcting entry; the original entry stays. Possible only while the bill has no payment, loading, stock movement or sale.")}</p>
+          <p className="text-sm text-muted-foreground">{t(lang, "pbk.acc_fix_help", "The posted amount moves to the account you choose with one correcting entry; the original entry stays. If the bill has payments, changing the Payable account moves them too, in the same step. Possible only while the bill has no loading, stock movement or sale.")}</p>
           {done ? <p role="status" data-testid="acc-fix-done" className="rounded-md bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">{t(lang, "pbk.acc_fix_done", "Accounts corrected. The correcting entry is posted.")}</p> : <>
             <LedgerPicker lang={lang} countryId={countryId} label={t(lang, "pbk.acc_fix_debit", "Purchase (DR) account")} current={debitName} value={debit} onChange={setDebit} testId="acc-fix-debit" />
             <LedgerPicker lang={lang} countryId={countryId} label={t(lang, "pbk.acc_fix_credit", "Payable / Sales (CR) account")} current={creditName} value={credit} onChange={setCredit} testId="acc-fix-credit" />
