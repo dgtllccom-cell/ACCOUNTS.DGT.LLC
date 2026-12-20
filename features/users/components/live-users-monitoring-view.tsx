@@ -1,7 +1,7 @@
 "use client";
 
 import { printScreen } from "@/lib/reports/print-dom-fragment";
-import { PageActionsMenu } from "@/components/ui/page-menus";
+import { PageActionsMenu, PageSortMenu } from "@/components/ui/page-menus";
 import { PrintHeader } from "@/components/ui/print-header";
 import { PageStrip } from "@/components/ui/page-strip";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
@@ -63,7 +63,16 @@ export interface LiveUserRecord {
   currentWork: string;
   lastAction: string | null;
   lastActiveAgo: string;
+  loginAt?: string | null;
+  lastSeenAt?: string | null;
   status: "Online" | "Idle" | "Offline";
+}
+
+function fmtStamp(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function LiveUsersMonitoringView() {
@@ -78,6 +87,7 @@ export function LiveUsersMonitoringView() {
   const [refreshing, setRefreshing] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [sortMode, setSortMode] = useState<"default" | "name" | "status">("default");
 
   // Filtering states
   const [searchQuery, setSearchQuery] = useState("");
@@ -181,7 +191,7 @@ export function LiveUsersMonitoringView() {
 
   // Filtered users for display
   const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
+    const list = users.filter((u) => {
       if (countryFilter !== "all" && u.countryId !== countryFilter) return false;
       if (branchFilter !== "all" && u.branchId !== branchFilter) return false;
       if (domainFilter !== "all" && u.userType !== domainFilter) return false;
@@ -207,7 +217,10 @@ export function LiveUsersMonitoringView() {
       }
       return true;
     });
-  }, [users, countryFilter, branchFilter, domainFilter, statusFilter, roleFilter, searchQuery]);
+    if (sortMode === "name") return [...list].sort((a, b) => String(a.userName ?? "").localeCompare(String(b.userName ?? "")));
+    if (sortMode === "status") return [...list].sort((a, b) => String(a.status ?? "").localeCompare(String(b.status ?? "")));
+    return list;
+  }, [users, countryFilter, branchFilter, domainFilter, statusFilter, roleFilter, searchQuery, sortMode]);
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50/50 dark:bg-slate-950 p-4 md:p-6 lg:p-8 space-y-6">
@@ -229,6 +242,13 @@ export function LiveUsersMonitoringView() {
         <Link href="/dashboard/users/new" className="inline-flex h-8 items-center rounded-lg bg-blue-600 px-3 text-[11px] font-bold text-white hover:bg-blue-700">
           + {tt("register_new_user", "Register User")}
         </Link>
+        <PageSortMenu
+          options={[{ key: "default", label: tt("sort_default", "Default") }, { key: "name", label: tt("th_name", "Name") }, { key: "status", label: tt("th_status", "Status") }]}
+          value={sortMode}
+          onChange={(k) => setSortMode(k as "default" | "name" | "status")}
+          view={viewMode === "cards" ? "grid" : "list"}
+          onViewChange={(v) => setViewMode(v === "grid" ? "cards" : "table")}
+        />
         <PageActionsMenu items={[{ key: "print", label: tt("print", "Print"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => printScreen() }]} />
       </PageStrip>
 
@@ -505,9 +525,11 @@ export function LiveUsersMonitoringView() {
                       </td>
 
                       {/* TIME */}
-                      <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap" title={`Login: ${fmtStamp(user.loginAt)}\nLast seen: ${fmtStamp(user.lastSeenAt)}\nStatus: ${user.status}`}>
                         <div>{user.time}</div>
                         <span className="text-[11px] text-slate-400 block">{user.lastActiveAgo}</span>
+                        <span className="text-[10px] text-slate-400 block">Login: {fmtStamp(user.loginAt)}</span>
+                        <span className="text-[10px] text-slate-400 block">Last seen: {fmtStamp(user.lastSeenAt)}</span>
                       </td>
 
                       {/* STATUS */}

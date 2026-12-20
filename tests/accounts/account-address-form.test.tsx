@@ -23,6 +23,7 @@ vi.mock("@/features/locations/location-api", () => ({
   invalidateLocationCache: vi.fn(),
   listCountries: vi.fn(async (params?: { all?: boolean }) => params?.all ? [uae, india] : [uae]),
   listStates: vi.fn(async ({ countryId }: { countryId: string }) => countryId === "in" ? [state] : []),
+  listDistricts: vi.fn(async () => []),
   listCities: vi.fn(async ({ countryId }: { countryId: string }) => countryId === "in" ? [city] : []),
 }));
 

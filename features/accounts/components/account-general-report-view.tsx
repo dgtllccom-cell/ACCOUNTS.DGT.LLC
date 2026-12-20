@@ -111,6 +111,7 @@ type AccountGeneralReportRow = {
   recentActivityLabel: string | null;
   recentActivityAt: string | null;
   accountSerialNumber?: number;
+  accountClass?: string | null;
   serialLevels?: Array<{ level: number; key: "account" | "branch" | "country" | "super_admin"; value: string }>;
   branchAccountSequence?: number;
   recentMovements: Array<{
@@ -2062,6 +2063,10 @@ export function AccountGeneralReportView({
                                     <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300">4. {tr("ACCOUNT NO.") || "Account No"}:</span>
                                     <span className="font-mono font-black text-blue-900 dark:text-blue-200 text-[11px]">{row.accountCode} {row.manualReferenceNumber ? `[${row.manualReferenceNumber}]` : ""}</span>
                                   </div>
+                                  <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">5. {t(lang, "ds.account_class", "Class")}:</span>
+                                    <span className="font-mono font-black text-slate-900 dark:text-slate-100 text-[11px]">{row.accountClass || "—"}</span>
+                                  </div>
                                 </div>
                               </div>
                             </details>
@@ -2144,6 +2149,7 @@ export function AccountGeneralReportView({
                               )}>
                                 {tr(row.accountCategory || "General")}
                               </span>
+                              <span className="text-[9.5px] font-semibold text-slate-400 dark:text-slate-500">{t(lang, "ds.account_class", "Class")}: {row.accountClass || "—"}</span>
                               {row.categoryCode && row.categoryCode !== "-" && (
                                 <span className="font-mono text-[9.5px] font-bold text-slate-400 dark:text-slate-500 uppercase">
                                   {row.categoryCode}
