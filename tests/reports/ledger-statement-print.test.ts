@@ -75,16 +75,21 @@ const data = (normal: "debit" | "credit"): LedgerPrintData => ({
 const cols = (html: string) => (html.match(/<tr class="cols">([\s\S]*?)<\/tr>/)?.[1].match(/<th/g) ?? []).length;
 
 describe("ledger statement print layouts", () => {
-  it("renders 12 columns in both Landscape (Reference Image 1) and Portrait (Reference Image 2)", () => {
+  it("renders 13 columns in both Landscape (Reference Image 1) and Portrait (Reference Image 2)", () => {
     const landscapeHtml = buildLedgerStatementPrintHtml(data("debit"), { lang: "en", orientation: "landscape" });
     const portraitHtml = buildLedgerStatementPrintHtml(data("debit"), { lang: "en", orientation: "portrait" });
 
-    expect(cols(landscapeHtml)).toBe(12);
-    expect(cols(portraitHtml)).toBe(12);
+    expect(cols(landscapeHtml)).toBe(13);
+    expect(cols(portraitHtml)).toBe(13);
 
     const landscapeHeader = landscapeHtml.match(/<tr class="cols">([\s\S]*?)<\/tr>/)?.[1] ?? "";
     expect(landscapeHeader).toContain(">Date<");
-    expect(landscapeHeader).toContain(">Entry No.<");
+    expect(landscapeHeader).not.toContain(">Entry No.<");
+    expect(landscapeHeader).toContain(">User Name<");
+    expect(landscapeHeader).toContain(">Country<");
+    // Roznamcha name comes before its number, and Dr before Cr
+    expect(landscapeHeader.indexOf(">Rzn. Name<")).toBeLessThan(landscapeHeader.indexOf(">Rzn. No.<"));
+    expect(landscapeHeader.indexOf(">DR<")).toBeLessThan(landscapeHeader.indexOf(">CR<"));
     expect(landscapeHeader).toContain(">Rzn. No.<");
     expect(landscapeHeader).toContain(">Rzn. Name<");
     expect(landscapeHeader).toContain(">Details<");

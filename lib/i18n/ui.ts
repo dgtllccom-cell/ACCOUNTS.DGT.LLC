@@ -1349,6 +1349,21 @@ export type UiKey =
   | "lgdet.debit_only"
   | "lgdet.credit_only"
   | "lgdet.export_excel"
+  | "lgdet.ledger_view"
+  | "lgdet.view_admin"
+  | "lgdet.view_full"
+  | "lgdet.step_admin"
+  | "lgdet.step_country"
+  | "lgdet.step_branch"
+  | "lgdet.all_countries"
+  | "lgdet.all_branches"
+  | "lgdet.col_user_name"
+  | "lgdet.col_roznamcha"
+  | "lgdet.col_roznamcha_no"
+  | "lgdet.col_date_serial"
+  | "lgdet.col_country"
+  | "lgdet.col_branch"
+  | "lgdet.scope_note"
   | "roz2.password"
   | "roz2.change_password"
   | "roz2.your_login_profile"
@@ -12418,6 +12433,9 @@ export type UiKey =
   | "lprint.col_entry_no"
   | "lprint.col_rzn_no"
   | "lprint.col_rzn_name"
+  | "lprint.col_user_name"
+  | "lprint.col_country"
+  | "lprint.bill_no"
   | "lprint.col_details"
   | "lprint.grand_balance"
   | "lprint.starting_date"
@@ -24338,6 +24356,21 @@ const en: Dict = {
   "lgdet.debit_only": "Debit only",
   "lgdet.credit_only": "Credit only",
   "lgdet.export_excel": "Export Excel",
+  "lgdet.ledger_view": "Ledger",
+  "lgdet.view_admin": "Admin Ledger",
+  "lgdet.view_full": "Full Ledger",
+  "lgdet.step_admin": "Admin (Global)",
+  "lgdet.step_country": "Country",
+  "lgdet.step_branch": "Branch",
+  "lgdet.all_countries": "All Countries",
+  "lgdet.all_branches": "All Branches",
+  "lgdet.col_user_name": "User Name",
+  "lgdet.col_roznamcha": "Roznamcha",
+  "lgdet.col_roznamcha_no": "Roznamcha No.",
+  "lgdet.col_date_serial": "Date / Serial",
+  "lgdet.col_country": "Country",
+  "lgdet.col_branch": "Branch",
+  "lgdet.scope_note": "Scope",
   "roz2.password": "Password",
   "roz2.change_password": "Change Password",
   "roz2.your_login_profile": "Your login and profile",
@@ -42172,6 +42205,9 @@ const en: Dict = {
   "lprint.col_entry_no": "Entry No.",
   "lprint.col_rzn_no": "Rzn. No.",
   "lprint.col_rzn_name": "Rzn. Name",
+  "lprint.col_user_name": "User Name",
+  "lprint.col_country": "Country",
+  "lprint.bill_no": "Bill No",
   "lprint.col_details": "Details",
   "lprint.grand_balance": "Grand Balance",
   "lprint.starting_date": "Starting Date",
@@ -56105,6 +56141,21 @@ const ur: Dict = {
   "lgdet.debit_only": "صرف ڈیبٹ",
   "lgdet.credit_only": "صرف کریڈٹ",
   "lgdet.export_excel": "ایکسل میں ایکسپورٹ",
+  "lgdet.ledger_view": "لیجر",
+  "lgdet.view_admin": "ایڈمن لیجر",
+  "lgdet.view_full": "مکمل لیجر",
+  "lgdet.step_admin": "ایڈمن (گلوبل)",
+  "lgdet.step_country": "ملک",
+  "lgdet.step_branch": "برانچ",
+  "lgdet.all_countries": "تمام ممالک",
+  "lgdet.all_branches": "تمام برانچیں",
+  "lgdet.col_user_name": "یوزر کا نام",
+  "lgdet.col_roznamcha": "روزنامچہ",
+  "lgdet.col_roznamcha_no": "روزنامچہ نمبر",
+  "lgdet.col_date_serial": "تاریخ / سیریل",
+  "lgdet.col_country": "ملک",
+  "lgdet.col_branch": "برانچ",
+  "lgdet.scope_note": "دائرہ",
   "roz2.password": "پاس ورڈ",
   "roz2.change_password": "پاس ورڈ تبدیل کریں",
   "roz2.your_login_profile": "آپ کا لاگ ان اور پروفائل",
@@ -73575,6 +73626,9 @@ const ur: Dict = {
   "lprint.col_entry_no": "اندراج نمبر",
   "lprint.col_rzn_no": "روزنامچہ نمبر",
   "lprint.col_rzn_name": "روزنامچہ نام",
+  "lprint.col_user_name": "یوزر کا نام",
+  "lprint.col_country": "ملک",
+  "lprint.bill_no": "بل نمبر",
   "lprint.col_details": "تفصیلات",
   "lprint.grand_balance": "کل بیلنس",
   "lprint.starting_date": "تاریخ آغاز",
@@ -87670,6 +87724,21 @@ const ar: Dict = {
   "lgdet.debit_only": "المدين فقط",
   "lgdet.credit_only": "الدائن فقط",
   "lgdet.export_excel": "تصدير إلى Excel",
+  "lgdet.ledger_view": "دفتر الأستاذ",
+  "lgdet.view_admin": "دفتر الإدارة",
+  "lgdet.view_full": "الدفتر الكامل",
+  "lgdet.step_admin": "الإدارة (عالمي)",
+  "lgdet.step_country": "الدولة",
+  "lgdet.step_branch": "الفرع",
+  "lgdet.all_countries": "جميع الدول",
+  "lgdet.all_branches": "جميع الفروع",
+  "lgdet.col_user_name": "اسم المستخدم",
+  "lgdet.col_roznamcha": "الروزنامجة",
+  "lgdet.col_roznamcha_no": "رقم الروزنامجة",
+  "lgdet.col_date_serial": "التاريخ / التسلسل",
+  "lgdet.col_country": "الدولة",
+  "lgdet.col_branch": "الفرع",
+  "lgdet.scope_note": "النطاق",
   "roz2.password": "كلمة المرور",
   "roz2.change_password": "تغيير كلمة المرور",
   "roz2.your_login_profile": "تسجيل الدخول والملف الشخصي",
@@ -105207,6 +105276,9 @@ const ar: Dict = {
   "lprint.col_entry_no": "رقم القيد",
   "lprint.col_rzn_no": "رقم الروزنامجة",
   "lprint.col_rzn_name": "اسم الروزنامجة",
+  "lprint.col_user_name": "اسم المستخدم",
+  "lprint.col_country": "الدولة",
+  "lprint.bill_no": "رقم الفاتورة",
   "lprint.col_details": "التفاصيل",
   "lprint.grand_balance": "الرصيد الإجمالي",
   "lprint.starting_date": "تاريخ البدء",
@@ -119225,6 +119297,21 @@ const fa: Dict = {
   "lgdet.debit_only": "فقط بدهکار",
   "lgdet.credit_only": "فقط بستانکار",
   "lgdet.export_excel": "خروجی اکسل",
+  "lgdet.ledger_view": "دفتر کل",
+  "lgdet.view_admin": "دفتر کل مدیر",
+  "lgdet.view_full": "دفتر کل کامل",
+  "lgdet.step_admin": "مدیر (سراسری)",
+  "lgdet.step_country": "کشور",
+  "lgdet.step_branch": "شعبه",
+  "lgdet.all_countries": "همه کشورها",
+  "lgdet.all_branches": "همه شعبه‌ها",
+  "lgdet.col_user_name": "نام کاربر",
+  "lgdet.col_roznamcha": "روزنامچه",
+  "lgdet.col_roznamcha_no": "شماره روزنامچه",
+  "lgdet.col_date_serial": "تاریخ / ردیف",
+  "lgdet.col_country": "کشور",
+  "lgdet.col_branch": "شعبه",
+  "lgdet.scope_note": "محدوده",
   "roz2.password": "گذرواژه",
   "roz2.change_password": "تغییر گذرواژه",
   "roz2.your_login_profile": "ورود و نمایه شما",
@@ -136838,6 +136925,9 @@ const fa: Dict = {
   "lprint.col_entry_no": "شماره سند",
   "lprint.col_rzn_no": "شماره روزنامچه",
   "lprint.col_rzn_name": "نام روزنامچه",
+  "lprint.col_user_name": "نام کاربر",
+  "lprint.col_country": "کشور",
+  "lprint.bill_no": "شماره فاکتور",
   "lprint.col_details": "شرح",
   "lprint.grand_balance": "مانده کل",
   "lprint.starting_date": "تاریخ شروع",
@@ -150818,6 +150908,21 @@ const ps: Dict = {
   "lgdet.debit_only": "یوازې ډیبټ",
   "lgdet.credit_only": "یوازې کریډټ",
   "lgdet.export_excel": "ایکسیل ته صادرول",
+  "lgdet.ledger_view": "لیجر",
+  "lgdet.view_admin": "د ادارې لیجر",
+  "lgdet.view_full": "بشپړ لیجر",
+  "lgdet.step_admin": "اډمین (نړیوال)",
+  "lgdet.step_country": "هیواد",
+  "lgdet.step_branch": "څانګه",
+  "lgdet.all_countries": "ټول هیوادونه",
+  "lgdet.all_branches": "ټولې څانګې",
+  "lgdet.col_user_name": "د کارن نوم",
+  "lgdet.col_roznamcha": "روزنامچه",
+  "lgdet.col_roznamcha_no": "د روزنامچې شمېره",
+  "lgdet.col_date_serial": "نېټه / سیریل",
+  "lgdet.col_country": "هیواد",
+  "lgdet.col_branch": "څانګه",
+  "lgdet.scope_note": "ساحه",
   "roz2.password": "پټنوم",
   "roz2.change_password": "پټنوم بدل کړئ",
   "roz2.your_login_profile": "ستاسو ننوتل او پروفایل",
@@ -168474,6 +168579,9 @@ const ps: Dict = {
   "lprint.col_entry_no": "د ثبت شمېره",
   "lprint.col_rzn_no": "د روزنامچې شمېره",
   "lprint.col_rzn_name": "د روزنامچې نوم",
+  "lprint.col_user_name": "د کارن نوم",
+  "lprint.col_country": "هیواد",
+  "lprint.bill_no": "د بل شمېره",
   "lprint.col_details": "تفصیلات",
   "lprint.grand_balance": "ټول بیلانس",
   "lprint.starting_date": "د پیل نېټه",

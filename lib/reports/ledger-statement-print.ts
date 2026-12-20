@@ -61,6 +61,8 @@ export type LedgerPrintLine = {
   rznName?: string | null;
   userCode?: string | null;
   branchCode?: string | null;
+  /** the account's country, shown in its own column */
+  country?: string | null;
 };
 
 export type LedgerPrintData = {
@@ -337,33 +339,35 @@ export function buildLedgerStatementPrintHtml(
   // their own cell (class "code") instead of running into the neighbouring column.
   // The layout depends ONLY on the requested orientation — never on the viewer's role.
   const landscapeCols: Col[] = [
-    { key: "date", label: L("col_date", "Date"), w: 7.0, cls: "nw date" },
-    { key: "entryNo", label: L("col_entry_no", "Entry No."), w: 10.0, cls: "code" },
-    { key: "rznNo", label: L("col_rzn_no", "Rzn. No."), w: 9.0, cls: "code" },
-    { key: "rznName", label: L("col_rzn_name", "Rzn. Name"), w: 7.0, cls: "txt" },
-    { key: "details", label: L("col_details", "Details"), w: 17.0, cls: "txt" },
+    { key: "date", label: L("col_date", "Date"), w: 7.5, cls: "nw date" },
+    { key: "rznName", label: L("col_rzn_name", "Rzn. Name"), w: 8.0, cls: "txt" },
+    { key: "rznNo", label: L("col_rzn_no", "Rzn. No."), w: 5.5, cls: "code" },
+    { key: "user", label: L("col_user_name", "User Name"), w: 9.0, cls: "txt" },
+    { key: "country", label: L("col_country", "Country"), w: 7.0, cls: "txt" },
+    { key: "details", label: L("col_details", "Details"), w: 14.0, cls: "txt" },
     { key: "debit", label: L("col_dr", "DR"), w: 7.5, cls: "num" },
     { key: "credit", label: L("col_cr", "CR"), w: 7.5, cls: "num" },
     { key: "balance", label: L("col_balance", "Balance"), w: 8.5, cls: "num" },
     { key: "exRate", label: L("col_ex_rate", "Ex. Rate"), w: 5.0, cls: "num rate" },
-    { key: "drUsd", label: L("col_dr_usd", "DR USD"), w: 7.0, cls: "num" },
-    { key: "crUsd", label: L("col_cr_usd", "CR USD"), w: 7.0, cls: "num" },
+    { key: "drUsd", label: L("col_dr_usd", "DR USD"), w: 6.5, cls: "num" },
+    { key: "crUsd", label: L("col_cr_usd", "CR USD"), w: 6.5, cls: "num" },
     { key: "balUsd", label: L("col_bal_usd", "Balance USD"), w: 7.5, cls: "num" },
   ];
 
   const portraitCols: Col[] = [
-    { key: "date", label: L("col_date", "Date"), w: 6.5, cls: "nw date" },
-    { key: "entryNo", label: L("col_entry_no", "Entry No."), w: 9.5, cls: "code" },
-    { key: "rznNo", label: L("col_rzn_no", "Rzn. No."), w: 9.0, cls: "code" },
+    { key: "date", label: L("col_date", "Date"), w: 7.0, cls: "nw date" },
     { key: "rznName", label: L("col_rzn_name", "Rzn. Name"), w: 8.0, cls: "txt" },
-    { key: "details", label: L("col_details", "Details"), w: 12.0, cls: "txt" },
-    { key: "debit", label: L("col_dr", "DR"), w: 8.5, cls: "num" },
-    { key: "credit", label: L("col_cr", "CR"), w: 8.5, cls: "num" },
-    { key: "balance", label: L("col_balance", "Balance"), w: 9.5, cls: "num" },
+    { key: "rznNo", label: L("col_rzn_no", "Rzn. No."), w: 5.0, cls: "code" },
+    { key: "user", label: L("col_user_name", "User Name"), w: 8.5, cls: "txt" },
+    { key: "country", label: L("col_country", "Country"), w: 6.5, cls: "txt" },
+    { key: "details", label: L("col_details", "Details"), w: 12.5, cls: "txt" },
+    { key: "debit", label: L("col_dr", "DR"), w: 8.0, cls: "num" },
+    { key: "credit", label: L("col_cr", "CR"), w: 8.0, cls: "num" },
+    { key: "balance", label: L("col_balance", "Balance"), w: 9.0, cls: "num" },
     { key: "exRate", label: L("col_ex_rate_short", "Ex.Rate"), w: 5.5, cls: "num rate" },
-    { key: "drUsd", label: L("col_dr_usd", "DR USD"), w: 7.5, cls: "num" },
+    { key: "drUsd", label: L("col_dr_usd", "DR USD"), w: 7.0, cls: "num" },
     { key: "crUsd", label: L("col_cr_usd", "CR USD"), w: 7.0, cls: "num" },
-    { key: "balUsd", label: L("col_bal_usd_short", "Bal. USD"), w: 8.5, cls: "num" },
+    { key: "balUsd", label: L("col_bal_usd_short", "Bal. USD"), w: 8.0, cls: "num" },
   ];
 
   const USD_COL_KEYS = new Set(["exRate", "drUsd", "crUsd", "balUsd"]);
@@ -450,12 +454,21 @@ export function buildLedgerStatementPrintHtml(
   const renderCell = (cl: ComputedLine, key: string): string => {
     const l = cl.raw;
     switch (key) {
-      case "date":
-        return formatRowDate(l.date, portrait);
+      case "date": {
+        // date on top, the short entry serial under it (same cell)
+        const serial = l.serial || l.entryNo;
+        return formatRowDate(l.date, portrait) + (serial ? `<span class="sub">${ltr(serial)}</span>` : "");
+      }
       case "entryNo":
         return ltr(l.entryNo || l.serial || "—");
       case "rznNo":
-        return ltr(l.rznNo || l.manualRef || "—");
+        return ltr(l.rznNo || l.serial || l.entryNo || "—");
+      case "user":
+        return l.user || l.userCode
+          ? `<span class="desc">${esc(l.user || l.userCode || "")}</span>${l.user && l.userCode ? `<span class="sub">${ltr(l.userCode)}</span>` : ""}`
+          : `<span class="dash">—</span>`;
+      case "country":
+        return l.country ? esc(l.country) : `<span class="dash">—</span>`;
       case "rznName": {
         // The source type is a label (translated), not business data.
         const known =
@@ -472,7 +485,8 @@ export function buildLedgerStatementPrintHtml(
           showUsd && foreign(l) && l.usdRate
             ? ` <span class="fx-meta">(${esc(l.currency)} @ ${ltr(l.usdRate)})</span>`
             : "";
-        return main + fxTag;
+        const bill = l.manualRef ? `<span class="sub">${esc(L("bill_no", "Bill No"))}: ${ltr(l.manualRef)}</span>` : "";
+        return main + fxTag + bill;
       }
       case "debit":
         return amtCell(l.debit);
@@ -1121,6 +1135,12 @@ export function buildLedgerStatementPrintHtml(
   }
   td .desc {
     color: #0f172a;
+  }
+  td .sub {
+    display: block;
+    color: #64748b;
+    font-size: ${portrait ? "5.4pt" : "6.2pt"};
+    line-height: 1.25;
   }
   td .fx-meta {
     color: #64748b;
