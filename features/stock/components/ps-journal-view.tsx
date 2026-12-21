@@ -1957,36 +1957,28 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
 
       {/* Compact Upper Summary Cards: Green Purchase | Red Sales | Blue Balance | Clickable Country/Branch Stock Card */}
       <div
-        className={`grid grid-cols-1 gap-2.5 ${showPlaceCard ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}
+        className={`grid grid-cols-1 gap-3 ${showPlaceCard ? "md:grid-cols-3" : "md:grid-cols-2"}`}
         data-testid="psj-summary-cards"
       >
-        {/* Card 1: Total Purchase Bills (Green) · Card 2: Total Sales Bills (Red) · Card 3: Remaining Stock (Blue) */}
-        <StockSummaryCard
-          tone="emerald"
-          icon={ShoppingCart}
-          title={s.t("card_purchase_bills", "Total Purchase Bills")}
-          badge={`${s.t("lbl_bills", "Bills")}: ${cards?.purchase.bills ?? 0}`}
-          qtyLabel={s.t("lbl_qty", "Qty")}
-          qty={<UnitQtyChips tone="emerald" qtyByUnit={cards?.purchase.qtyByUnit} unitLabel={unitLabel} />}
-          lines={[
-            { label: s.t("lbl_gross_wt_kg", "Gross Wt (Kg)"), value: fmtNum(cards?.purchase.grossKg ?? 0) },
-            { label: s.t("lbl_net_wt_kg", "Net Wt (Kg)"), value: fmtNum(cards?.purchase.netKg ?? 0) },
-          ]}
-          testId="psj-card-purchase"
-        />
-        <StockSummaryCard
-          tone="rose"
-          icon={ShoppingCart}
-          title={s.t("card_sales_bills", "Total Sales Bills")}
-          badge={`${s.t("lbl_bills", "Bills")}: ${cards?.sales.bills ?? 0}`}
-          qtyLabel={s.t("lbl_qty", "Qty")}
-          qty={<UnitQtyChips tone="rose" qtyByUnit={cards?.sales.qtyByUnit} unitLabel={unitLabel} />}
-          lines={[
-            { label: s.t("lbl_gross_wt_kg", "Gross Wt (Kg)"), value: fmtNum(cards?.sales.grossKg ?? 0) },
-            { label: s.t("lbl_net_wt_kg", "Net Wt (Kg)"), value: fmtNum(cards?.sales.netKg ?? 0) },
-          ]}
-          testId="psj-card-sales"
-        />
+        {/* Card 1 (owner-approved design): Purchase and Sales bills side by side in ONE flat card — same figures as before */}
+        <section className="flex min-w-0 flex-col rounded-2xl border border-t-[3px] border-slate-200 border-t-emerald-500 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900" data-testid="psj-card-purchase-sales">
+          <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">{s.t("card_purchase_bills", "Total Purchase Bills")} · {s.t("card_sales_bills", "Total Sales Bills")}</h2>
+          <div className="mt-2 grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 rtl:divide-x-reverse">
+            {([
+              ["purchase", "emerald", s.t("card_purchase_bills", "Total Purchase Bills"), cards?.purchase, "psj-card-purchase", "text-emerald-700 dark:text-emerald-300"],
+              ["sales", "rose", s.t("card_sales_bills", "Total Sales Bills"), cards?.sales, "psj-card-sales", "text-rose-700 dark:text-rose-300"],
+            ] as const).map(([key, tone, label, c, testId, color], i) => (
+              <div key={key} data-testid={testId} className={i === 0 ? "pe-3" : "ps-3"}>
+                <span className={`block text-[10.5px] font-black uppercase ${color}`}>{label}</span>
+                <span className="block font-mono text-lg font-black text-slate-900 dark:text-slate-100">{s.t("lbl_bills", "Bills")}: {c?.bills ?? 0}</span>
+                <span className="mt-1 block text-[10px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
+                <UnitQtyChips tone={tone} qtyByUnit={c?.qtyByUnit} unitLabel={unitLabel} />
+                <span className="mt-1.5 block text-[10.5px] text-slate-500">{s.t("lbl_gross_wt_kg", "Gross Wt (Kg)")}: <b className="font-mono text-slate-800 dark:text-slate-200" dir="ltr">{fmtNum(c?.grossKg ?? 0)}</b></span>
+                <span className="block text-[10.5px] text-slate-500">{s.t("lbl_net_wt_kg", "Net Wt (Kg)")}: <b className="font-mono text-slate-800 dark:text-slate-200" dir="ltr">{fmtNum(c?.netKg ?? 0)}</b></span>
+              </div>
+            ))}
+          </div>
+        </section>
         <StockSummaryCard
           tone="blue"
           icon={Boxes}
@@ -2004,7 +1996,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
         {/* Card 4: Clickable Country Stock Report (Super Admin) / Branch Stock Report (Country Admin) */}
         {showPlaceCard && (
           <section
-            className="flex flex-col rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-slate-50/60 p-2.5 shadow-xs dark:border-indigo-900/60 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900"
+            className="flex flex-col rounded-2xl border border-t-[3px] border-slate-200 border-t-indigo-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
             data-testid="psj-country-stock-card"
           >
             <div className="flex items-center justify-between gap-1.5 border-b border-indigo-200/70 pb-1.5 dark:border-indigo-900/50">
@@ -2014,7 +2006,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
                 ) : (
                   <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 )}
-                <h2 className="text-xs font-black">
+                <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
                   {isCountryCard
                     ? s.t("btn_country_wise", "Country Wise")
                     : s.t("btn_branch_wise", "Branch Wise")}

@@ -307,7 +307,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
       {/* Three Upper Summary Cards: Green Purchase Booking | Red Sales Booking | Blue Remaining Stock */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="jbs-summary-cards">
         {/* Card 1: Purchase Booking (Green) */}
-        <section className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/50 p-3.5 shadow-xs dark:border-emerald-900/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900">
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 border-t-emerald-500 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-2 border-b border-emerald-200/70 pb-2 dark:border-emerald-900/50">
             <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
               <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden />
@@ -317,7 +317,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
               {s.t("lbl_bills", "Bills")}: {cards?.purchase.bills ?? 0}
             </span>
           </div>
-          <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 text-center dark:divide-slate-800 rtl:divide-x-reverse">
             <div>
               <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
               <span className="mt-0.5 block font-mono text-sm font-black text-emerald-700 sm:text-base dark:text-emerald-300" dir="ltr">
@@ -344,7 +344,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
         </section>
 
         {/* Card 2: Sales Booking (Red) */}
-        <section className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50/90 via-white to-rose-50/50 p-3.5 shadow-xs dark:border-rose-900/60 dark:from-rose-950/30 dark:via-slate-900 dark:to-slate-900">
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 border-t-rose-500 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-2 border-b border-rose-200/70 pb-2 dark:border-rose-900/50">
             <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300">
               <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden />
@@ -354,7 +354,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
               {s.t("lbl_bills", "Bills")}: {cards?.sales.bills ?? 0}
             </span>
           </div>
-          <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 text-center dark:divide-slate-800 rtl:divide-x-reverse">
             <div>
               <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
               <span className="mt-0.5 block font-mono text-sm font-black text-rose-700 sm:text-base dark:text-rose-300" dir="ltr">
@@ -381,7 +381,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
         </section>
 
         {/* Card 3: Remaining Stock (Blue) */}
-        <section className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/50 p-3.5 shadow-xs dark:border-blue-900/60 dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900">
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 border-t-blue-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-2 border-b border-blue-200/70 pb-2 dark:border-blue-900/50">
             <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300">
               <Boxes className="h-4 w-4 shrink-0" aria-hidden />
@@ -391,7 +391,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
               {s.t("lbl_lots", "Lots")}: {cards?.remaining.lots ?? 0}
             </span>
           </div>
-          <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 text-center dark:divide-slate-800 rtl:divide-x-reverse">
             <div>
               <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
               <span
@@ -705,7 +705,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
       {/* LP Summary Cards */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {/* Card 1: Local Purchase (Indigo) */}
-        <section className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/50 p-3.5 shadow-xs dark:border-indigo-900/60 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900">
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 border-t-indigo-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-2 border-b border-indigo-200/70 pb-2 dark:border-indigo-900/50">
             <div className="flex items-center gap-2 text-indigo-800 dark:text-indigo-300">
               <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden />
@@ -715,7 +715,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
               {s.t("lbl_bills", "Bills")}: {lpCards?.purchase.bills ?? 0}
             </span>
           </div>
-          <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 text-center dark:divide-slate-800 rtl:divide-x-reverse">
             <div>
               <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
               <span className="mt-0.5 block font-mono text-sm font-black text-indigo-700 sm:text-base dark:text-indigo-300" dir="ltr">
@@ -738,7 +738,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
         </section>
 
         {/* Card 2: Sales Booking (Rose) */}
-        <section className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50/90 via-white to-rose-50/50 p-3.5 shadow-xs dark:border-rose-900/60 dark:from-rose-950/30 dark:via-slate-900 dark:to-slate-900">
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 border-t-rose-500 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-2 border-b border-rose-200/70 pb-2 dark:border-rose-900/50">
             <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300">
               <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden />
@@ -748,7 +748,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
               {s.t("lbl_bills", "Bills")}: {lpCards?.sales.bills ?? 0}
             </span>
           </div>
-          <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 text-center dark:divide-slate-800 rtl:divide-x-reverse">
             <div>
               <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
               <span className="mt-0.5 block font-mono text-sm font-black text-rose-700 sm:text-base dark:text-rose-300" dir="ltr">
@@ -771,7 +771,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
         </section>
 
         {/* Card 3: Remaining Stock (Blue) */}
-        <section className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/50 p-3.5 shadow-xs dark:border-blue-900/60 dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900">
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 border-t-blue-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-2 border-b border-blue-200/70 pb-2 dark:border-blue-900/50">
             <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300">
               <Boxes className="h-4 w-4 shrink-0" aria-hidden />
@@ -781,7 +781,7 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
               {s.t("lbl_lots", "Lots")}: {lpCards?.remaining.lots ?? 0}
             </span>
           </div>
-          <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 text-center dark:divide-slate-800 rtl:divide-x-reverse">
             <div>
               <span className="block text-[10px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
               <span
