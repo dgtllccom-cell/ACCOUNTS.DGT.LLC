@@ -4982,21 +4982,21 @@ export function CashEntryForm({
           4. Exchange Rate (USD Base) (Connected to Daily Exchange Rate module)
       ============================================================ */}
       {showFormSection && isSuperAdmin && (
-        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
 
           {/* ════════ CARD 1: SUPER ADMIN – USD POSITION ════════ */}
-          <div className="flex flex-col justify-between rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+          <div className="flex flex-col justify-between rounded-2xl border border-t-[3px] border-slate-200 border-t-orange-500 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-3 mb-3.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-lg shrink-0 dark:bg-blue-950 dark:text-blue-400">
                 $
               </span>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white break-words">
                   {canViewUsd
                     ? tr("cj.superAdminUsdPosition", "Super Admin – USD Position")
                     : `${userRoleLabel} – ${branchCurrency} Position`}
                 </h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">
                   {isSuperAdmin && topCountryFilter === "all"
                     ? tr("cj.allCountries", "All Countries")
                     : (countries.find((c) => c.id === (isSuperAdmin ? topCountryFilter : countryId))?.name || selectedCountry?.name || tr("cj.allCountries", "All Countries"))}
@@ -5008,56 +5008,35 @@ export function CashEntryForm({
               </div>
             </div>
 
-            {/* 3 Vertical Inner Boxes: Total Credit | Total Debit | Net Balance */}
-            <div className="grid grid-cols-3 gap-2.5 flex-1 items-stretch">
-              {/* Total Credit */}
-              <div className="flex flex-col items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50/60 px-2 py-3.5 text-center dark:border-emerald-900/50 dark:bg-emerald-950/25">
-                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100/80 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-400">
-                  <ArrowUp className="h-3.5 w-3.5 stroke-[2.5]" />
-                </span>
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  {tr("cj.totalCredit", "Total Credit")}
-                </span>
-                <span className="mt-1 font-mono text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 tracking-tight" dir="ltr">
-                  {fmtAmount(canViewUsd ? usdCardPosition.credit : recentEntriesSummary.totalCredit)}
-                </span>
-                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">
-                  {canViewUsd ? "USD" : branchCurrency}
-                </span>
-              </div>
-
-              {/* Total Debit */}
-              <div className="flex flex-col items-center justify-center rounded-xl border border-rose-100 bg-rose-50/60 px-2 py-3.5 text-center dark:border-rose-900/50 dark:bg-rose-950/25">
-                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-100/80 text-rose-600 dark:bg-rose-900/60 dark:text-rose-400">
-                  <ArrowDown className="h-3.5 w-3.5 stroke-[2.5]" />
-                </span>
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  {tr("cj.totalDebit", "Total Debit")}
-                </span>
-                <span className="mt-1 font-mono text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 tracking-tight" dir="ltr">
-                  {fmtAmount(canViewUsd ? usdCardPosition.debit : recentEntriesSummary.totalDebit)}
-                </span>
-                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">
-                  {canViewUsd ? "USD" : branchCurrency}
-                </span>
-              </div>
-
-              {/* Net Balance */}
-              <div className="flex flex-col items-center justify-center rounded-xl border border-blue-100 bg-blue-50/60 px-2 py-3.5 text-center dark:border-blue-900/50 dark:bg-blue-950/25">
-                <span className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-100/80 text-blue-600 dark:bg-blue-900/60 dark:text-blue-400">
-                  <Equal className="h-3.5 w-3.5 stroke-[2.5]" />
-                </span>
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  {tr("cj.colNetBalance", "Net Balance")}
-                </span>
-                <span className="mt-1 font-mono text-sm sm:text-base font-black text-blue-600 dark:text-blue-400 tracking-tight" dir="ltr">
-                  {fmtAmount(canViewUsd ? usdCardPosition.balance : (recentEntriesSummary.totalCredit - recentEntriesSummary.totalDebit))}
-                </span>
-                <span className="mt-0.5 text-[10px] font-bold uppercase text-slate-400">
-                  {canViewUsd ? "USD" : branchCurrency}
-                </span>
-              </div>
-            </div>
+            {/* Flat USD position (owner-approved design): net balance first, credit | debit side by side, share bar — no boxes inside the card */}
+            {(() => {
+              const cr = canViewUsd ? usdCardPosition.credit : recentEntriesSummary.totalCredit;
+              const dr = canViewUsd ? usdCardPosition.debit : recentEntriesSummary.totalDebit;
+              const bal = canViewUsd ? usdCardPosition.balance : (recentEntriesSummary.totalCredit - recentEntriesSummary.totalDebit);
+              const cur = canViewUsd ? "USD" : branchCurrency;
+              const tot = Math.abs(cr) + Math.abs(dr);
+              const crPct = tot ? Math.round((Math.abs(cr) / tot) * 100) : 0;
+              return (
+                <div className="flex flex-1 flex-col">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">{tr("cj.colNetBalance", "Net Balance")}</span>
+                  <span className={cn("font-mono text-2xl font-black tracking-tight", bal < 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400")} dir="ltr">{cur} {fmtAmount(bal)}</span>
+                  <div className="mt-3 grid grid-cols-2 divide-x divide-slate-200 border-t border-slate-100 pt-3 text-center dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
+                    <div>
+                      <span className="block text-[11px] font-extrabold uppercase text-slate-500">{tr("cj.totalCredit", "Total Credit")}</span>
+                      <span className="block font-mono text-base font-black text-emerald-600 dark:text-emerald-400" dir="ltr">{fmtAmount(cr)}</span>
+                      <span className="block text-[10px] font-bold text-slate-400">{cur}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-extrabold uppercase text-slate-500">{tr("cj.totalDebit", "Total Debit")}</span>
+                      <span className="block font-mono text-base font-black text-rose-600 dark:text-rose-400" dir="ltr">{fmtAmount(dr)}</span>
+                      <span className="block text-[10px] font-bold text-slate-400">{cur}</span>
+                    </div>
+                  </div>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-rose-100 dark:bg-rose-950/40"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${crPct}%` }} /></div>
+                  <div className="mt-1 flex justify-between text-[10px] font-bold text-slate-500"><span>{tr("cj.totalCredit", "Total Credit")} {crPct}%</span><span>{tr("cj.totalDebit", "Total Debit")} {tot ? 100 - crPct : 0}%</span></div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* ════════ CARD 2: COUNTRY POSITION (OWN CURRENCY) ════════ */}
@@ -5172,6 +5151,9 @@ export function CashEntryForm({
             </div>
           </div>
 
+          {/* Serial & Date information is shown by the "Serial Info" button in the toolbar (same numbers) */}
+          {false && (
+          <>
           {/* ════════ CARD 3: SERIAL & DATE INFORMATION ════════ */}
           <div className="flex flex-col justify-between rounded-2xl border border-orange-200/80 bg-gradient-to-b from-orange-50/45 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
             <div>
@@ -5273,6 +5255,8 @@ export function CashEntryForm({
             </div>
           </div>
 
+          </>
+          )}
           {/* ════════ CARD 4: EXCHANGE RATE (USD BASE) — CONNECTED TO DAILY EXCHANGE MODULE ════════ */}
           <div className="flex flex-col justify-between rounded-2xl border border-emerald-200/80 bg-gradient-to-b from-emerald-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
             <div>
