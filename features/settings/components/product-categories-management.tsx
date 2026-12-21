@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Pencil, Trash2, Search, Loader2, X } from "lucide-react";
+import { ListBar } from "@/components/ui/list-bar";
+import { Plus, Pencil, Trash2, Loader2, X } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLanguageDirection } from "@/lib/i18n/languages";
@@ -43,11 +44,17 @@ export function ProductCategoriesManagementView({ lang }: { lang: SupportedLangu
   }
   useEffect(() => { load(); }, []);
 
+  const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive">("all");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const categoriesAll = rows;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((c) => (c.categoryName || "").toLowerCase().includes(q) || (c.categoryCode || "").toLowerCase().includes(q));
-  }, [rows, query]);
+    const byStatus = activeFilter === "all" ? rows : rows.filter((c) => (activeFilter === "active") === Boolean(c.isActive));
+    if (!q) return byStatus;
+    return byStatus.filter((c) => (c.categoryName || "").toLowerCase().includes(q) || (c.categoryCode || "").toLowerCase().includes(q));
+  }, [rows, query, activeFilter]);
+  const shown = filtered.slice(page * pageSize, page * pageSize + pageSize);
 
   function startAdd() { setForm(empty); setEditing(true); }
   function startEdit(c: Category) {
@@ -99,20 +106,24 @@ export function ProductCategoriesManagementView({ lang }: { lang: SupportedLangu
         </div>
       </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(lang, "pc.search")}
-          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 ps-9 pe-3 text-sm dark:border-slate-800 dark:bg-slate-950" />
-      </div>
-
       {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{error}</div> : null}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <ListBar
+          title={t(lang, "pc.report_title", "Product Categories Report")}
+          count={filtered.length}
+          chips={([["all", t(lang, "common.all", "All"), "bg-slate-400"], ["active", t(lang, "pc.active", "Active"), "bg-emerald-500"], ["inactive", t(lang, "pc.inactive", "Inactive"), "bg-slate-400"]] as const).map(([k, label, dot]) => ({
+            key: k, label, dot: k === "all" ? undefined : dot, on: activeFilter === k, onClick: () => { setActiveFilter(k); setPage(0); },
+            count: k === "all" ? categoriesAll.length : categoriesAll.filter((c) => (k === "active") === Boolean(c.isActive)).length,
+          }))}
+          search={query} onSearch={(v) => { setQuery(v); setPage(0); }} searchPlaceholder={t(lang, "pc.search")}
+          pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(0); } }}
+        />
+        <div className="overflow-x-auto">
         <table className="w-full text-start text-sm">
           <thead className="bg-slate-50 text-[11px] font-black uppercase tracking-wide text-slate-500 dark:bg-slate-950/60">
             <tr>
-              <Th className="px-4 py-3 text-start">{t(lang, "pc.code")}</Th>
-              <Th className="px-4 py-3 text-start">{t(lang, "pc.name")}</Th>
+              <Th className="px-4 py-3 text-start">{t(lang, "pc.code")}<span className="block text-[10px] font-medium normal-case">{t(lang, "pc.name")}</span></Th>
               <Th className="px-4 py-3 text-start">{t(lang, "pc.description")}</Th>
               <Th className="px-4 py-3 text-start">{t(lang, "pc.active")}</Th>
               <Th className="px-4 py-3 text-end"></Th>
@@ -120,13 +131,12 @@ export function ProductCategoriesManagementView({ lang }: { lang: SupportedLangu
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-400"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
+              <tr><td colSpan={4} className="px-4 py-10 text-center text-slate-400"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-400">{t(lang, "pc.empty")}</td></tr>
-            ) : filtered.map((c) => (
+              <tr><td colSpan={4} className="px-4 py-10 text-center text-slate-400">{t(lang, "pc.empty")}</td></tr>
+            ) : shown.map((c) => (
               <tr key={c.id} className="border-t border-slate-100 dark:border-slate-800">
-                <td className="px-4 py-3 font-bold">{c.categoryCode || "-"}</td>
-                <td className="px-4 py-3">{c.categoryName}</td>
+                <td className="px-4 py-3"><b className="block font-mono">{c.categoryCode || "-"}</b><span className="block text-[12px] text-slate-600 dark:text-slate-300">{c.categoryName}</span></td>
                 <td className="px-4 py-3 text-slate-500">{c.description || "-"}</td>
                 <td className="px-4 py-3">
                   <span className={c.isActive ? "rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-500 dark:bg-slate-800"}>
@@ -143,6 +153,7 @@ export function ProductCategoriesManagementView({ lang }: { lang: SupportedLangu
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {editing ? (
