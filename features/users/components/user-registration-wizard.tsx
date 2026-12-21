@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, Suspense } from "react";
+import { useEffect, useMemo, useState, Suspense, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Check,
@@ -89,7 +89,7 @@ import { openUserA4ReportWindow } from "@/lib/reports/open-user-a4-report-window
 import { UserProfileReportModal, UserProfileData } from "./user-profile-report-modal";
 import { ClearingAgentPicker } from "@/features/shipping/components/clearing-agent-picker";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
-import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
+import { useBranchUserContext, roleLabel } from "@/lib/hooks/use-branch-user-context";
 import { Th } from "@/components/ui/translated-th";
 
 type MainBranchRow = { id: string; name: string; code: string; local_currency: string; is_main: boolean; city_id?: string | null };
@@ -1445,60 +1445,39 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
         />
       </PageStrip>
 
-{/* 3 compact cards (display only) */}
+{/* 3 flat cards (display only); the wizard steps live in card 3 */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
-        <div className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">{centralT(activeLang, "ds.created_by" as never, "Created by")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.user_allowed" as never, "User")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.userName || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.role" as never, "Role")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.role || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "lgr.branch" as never, "Branch")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.branchName || "—"}</span></div></div>
-        </div>
-        <div className="rounded-xl border border-slate-200 border-t-2 border-t-amber-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">{centralT(activeLang, "ds.last_update" as never, "Last update")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.created_on" as never, "Created On")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{new Date().toLocaleDateString(activeLang, { day: "2-digit", month: "short", year: "numeric" })}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.updated_by" as never, "Updated by")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{ctxUser?.userName || "—"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.progress" as never, "Progress")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{centralT(activeLang, "ds.step_of" as never, "Step {a} of {b}").replace("{a}", String(step)).replace("{b}", "5")}</span></div></div>
-        </div>
-        <div className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{centralT(activeLang, "ds.record_language" as never, "Record & language")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.language" as never, "Language")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{String(activeLang).toUpperCase()}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{centralT(activeLang, "ds.draft_not_saved" as never, "New entry — not saved yet")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{savedUserData ? "✓" : "—"}</span></div></div>
-        </div>
+        <UrwCard bar="border-t-blue-600" icon={<User className="h-4 w-4 text-blue-600" />} title={centralT(activeLang, "ds.created_by" as never, "Created by")}>
+          <UrwRow label={centralT(activeLang, "ds.user_allowed" as never, "User")} value={ctxUser?.userName || "—"} />
+          <UrwRow label={centralT(activeLang, "ds.role" as never, "Role")} value={roleLabel(ctxUser?.role)} />
+          <UrwRow label={centralT(activeLang, "lgr.branch" as never, "Branch")} value={ctxUser?.branchName || "—"} />
+          <UrwRow label={centralT(activeLang, "ds.created_on" as never, "Created On")} value={new Date().toLocaleDateString(activeLang, { day: "2-digit", month: "short", year: "numeric" })} />
+        </UrwCard>
+        <UrwCard bar="border-t-orange-500" icon={<Clock className="h-4 w-4 text-orange-600" />} title={centralT(activeLang, "ds.last_update" as never, "Last update")}>
+          <UrwRow label={centralT(activeLang, "ds.updated_by" as never, "Updated by")} value={ctxUser?.userName || "—"} />
+          <UrwRow label={centralT(activeLang, "ds.draft_not_saved" as never, "New entry — not saved yet")} value={savedUserData ? "✓" : "—"} />
+          <UrwRow label={centralT(activeLang, "ds.language" as never, "Language")} value={String(activeLang).toUpperCase()} />
+        </UrwCard>
+        <UrwCard bar="border-t-emerald-600" icon={<Globe2 className="h-4 w-4 text-emerald-600" />} title={centralT(activeLang, "ds.record_language" as never, "Record & language")}>
+          <UrwRow label={centralT(activeLang, "ds.progress" as never, "Progress")} value={centralT(activeLang, "ds.step_of" as never, "Step {a} of {b}").replace("{a}", String(step)).replace("{b}", String(steps.length))} />
+          <div className="py-2" data-studio-steps>
+            <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${Math.round((step / steps.length) * 100)}%` }} /></div>
+            <div className="space-y-0.5">
+              {steps.map((s) => {
+                const isActive = step === s.number;
+                const isDone = step > s.number;
+                return (
+                  <button key={s.number} type="button" onClick={() => setStep(s.number)} className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-start text-xs transition ${isActive ? "bg-indigo-50 font-bold text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200" : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"}`}>
+                    <span className={`grid h-5 w-5 flex-none place-items-center rounded-full text-[10px] font-black ${isActive ? "bg-indigo-600 text-white" : isDone ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"}`}>{isDone ? <Check className="h-3 w-3" /> : s.number}</span>
+                    <span className="break-words">{s.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </UrwCard>
       </div>
 
-      {/* Progress Steps Header (data-studio-steps: compact 4-across strip on phones in the Studio theme) */}
-      <div className="grid gap-2 sm:grid-cols-5" data-studio-steps>
-        {steps.map((s) => {
-          const isActive = step === s.number;
-          const isDone = step > s.number;
-
-          return (
-            <button
-              key={s.number}
-              type="button"
-              onClick={() => setStep(s.number)}
-              className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
-                isActive
-                  ? "border-[#0F172A] bg-slate-900/5 text-slate-900 dark:border-sky-500 dark:bg-sky-950/30 dark:text-sky-300 shadow-sm ring-1 ring-slate-900/20"
-                  : isDone
-                  ? "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300"
-                  : "border-slate-200 dark:border-slate-800 bg-card text-slate-500 hover:border-slate-300"
-              }`}
-            >
-              <div
-                className={`grid h-8 w-8 place-items-center rounded-lg text-xs font-bold transition-colors ${
-                  isActive
-                    ? "bg-[#0F172A] text-white dark:bg-sky-600 shadow-xs"
-                    : isDone
-                    ? "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                }`}
-              >
-                {isDone ? <Check className="h-4 w-4" /> : s.number}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{centralT(activeLang, "urw2.step_label" as never, "Step")} {s.number}</div>
-                <div className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">{s.label}</div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
 
       {/* Banner Notification */}
       {banner && (
@@ -3418,6 +3397,27 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
           }}
         />
       )}
+    </div>
+  );
+}
+
+function UrwCard({ bar, icon, title, children }: { bar: string; icon: ReactNode; title: ReactNode; children: ReactNode }) {
+  return (
+    <div className={`rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 ${bar}`}>
+      <div className="mb-1.5 flex items-center gap-2.5">
+        <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-slate-50 dark:bg-slate-800">{icon}</span>
+        <b className="break-words text-sm font-black text-slate-900 dark:text-slate-100">{title}</b>
+      </div>
+      <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
+    </div>
+  );
+}
+
+function UrwRow({ label, value }: { label: ReactNode; value: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className="text-slate-500">{label}</span>
+      <span className="break-words text-end font-bold text-slate-900 dark:text-slate-100">{value}</span>
     </div>
   );
 }

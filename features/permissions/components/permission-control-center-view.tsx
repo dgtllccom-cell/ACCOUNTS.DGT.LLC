@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ShieldCheck, ShieldAlert, ShieldQuestion, Lock, Globe2, Building2, MapPin, User, Save, RefreshCw, Search } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
@@ -10,6 +10,8 @@ import { enterpriseRolePermissions, enterpriseRoleScopes, type EnterpriseRole } 
 import { ERP_MODULE_DEFINITIONS } from "@/lib/permissions/rbac-matrix-builder";
 import { Th } from "@/components/ui/translated-th";
 import { PrintHeader } from "@/components/ui/print-header";
+import { PageStrip } from "@/components/ui/page-strip";
+import { useBranchUserContext, roleLabel } from "@/lib/hooks/use-branch-user-context";
 
 type ScopeType = "country" | "country_branch" | "city_branch";
 
@@ -123,6 +125,8 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [selectedUser, setSelectedUser] = useState<DirectoryUser | null>(null);
+  const { context: ctxUser } = useBranchUserContext();
+  const [generatedAt] = useState(() => new Date());
 
   useEffect(() => {
     (async () => {
@@ -285,14 +289,26 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-4">
       <PrintHeader title={t(lang, "pcc.title", "Permission Control Center")} />
-      <div>
-        <h1 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-blue-600" aria-hidden />
-          {t(lang, "pcc.title", "Permission Control Center")}
-        </h1>
-        <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
-          {t(lang, "pcc.subtitle", "Super Admin → Country → Main Branch → City Branch → User → Effective Permissions")}
-        </p>
+      <PageStrip title={t(lang, "pcc.title", "Permission Control Center")} subtitle={t(lang, "pcc.subtitle", "Super Admin → Country → Main Branch → City Branch → User → Effective Permissions")} />
+
+      {/* 3 flat cards: who is viewing · last update · what this page shows */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
+        <PccCard bar="border-t-blue-600" icon={<User className="h-4 w-4 text-blue-600" />} title={t(lang, "pcc.report_by", "Report by")} sub={t(lang, "pcc.report_by_sub", "User viewing this page")}>
+          <PccRow label={t(lang, "ds.user_allowed", "User")} value={ctxUser?.userName || "—"} />
+          <PccRow label={t(lang, "ds.role", "Role")} value={roleLabel(ctxUser?.role)} />
+          <PccRow label={t(lang, "common.branch", "Branch")} value={ctxUser?.branchName || ctxUser?.scopeLabel || "—"} />
+        </PccCard>
+        <PccCard bar="border-t-orange-500" icon={<RefreshCw className="h-4 w-4 text-orange-600" />} title={t(lang, "ds.last_update", "Last update")} sub={t(lang, "pcc.last_update_sub", "Latest change in user records")}>
+          <PccRow label={t(lang, "pcc.generated_on", "Generated on")} value={generatedAt.toLocaleString(lang, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} />
+          <PccRow label={t(lang, "ds.updated_by", "Updated by")} value={ctxUser?.userName || "—"} />
+          <PccRow label={t(lang, "pcc.refresh", "Refresh")} value={<span className="text-emerald-600">{t(lang, "pcc.live", "Live")}</span>} />
+        </PccCard>
+        <PccCard bar="border-t-emerald-600" icon={<Globe2 className="h-4 w-4 text-emerald-600" />} title={t(lang, "ds.record_language", "Record & language")} sub={t(lang, "pcc.report_lang_sub", "What this page shows")}>
+          <PccRow label={t(lang, "pcc.report_type", "Report type")} value={t(lang, "pcc.title", "Permission Control Center")} />
+          <PccRow label={t(lang, "pcc.users_total", "Users")} value={users.length} />
+          <PccRow label={t(lang, "pcc.countries_total", "Countries")} value={new Set(users.map((u) => u.countryName).filter(Boolean)).size} />
+          <PccRow label={t(lang, "ds.language", "Language")} value={String(lang).toUpperCase()} />
+        </PccCard>
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 p-4 space-y-4">
@@ -395,11 +411,16 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 p-4 space-y-3">
-        <h2 className="text-xs font-black uppercase tracking-widest text-slate-700 dark:text-slate-300 flex items-center gap-2">
-          <User className="h-4 w-4 text-blue-600" aria-hidden />
-          {t(lang, "pcc.user_rules_title", "User Rules & Effective Permissions")}
-        </h2>
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-slate-900 to-blue-900 px-4 py-3 text-white">
+          <h2 className="flex items-center gap-2 text-sm font-black">
+            <User className="h-4 w-4" aria-hidden />
+            {t(lang, "pcc.users_rules", "Users & their rules")}
+          </h2>
+          <span className="text-xs font-bold text-blue-100">{users.length} {t(lang, "pcc.users_total", "Users")} · {new Set(users.map((u) => u.countryName).filter(Boolean)).size} {t(lang, "pcc.countries_total", "Countries")}</span>
+        </div>
+        <p className="border-b border-blue-100 bg-blue-50 px-4 py-2 text-xs leading-relaxed text-blue-900 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200">{t(lang, "pcc.users_rules_note", "This page sets what each user is allowed to do. The order is Super Admin → Country → Main Branch → City Branch → User. Click Rules on a user to see or change the forms and actions they can use.")}</p>
+        <div className="space-y-3 p-4">
 
         <div className="relative max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
@@ -427,16 +448,16 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
               <tbody>
                 {Array.from(new Set(users.map((u) => u.countryName || "—"))).sort().map((country) => (
                   <Fragment key={country}>
-                    <tr className="bg-slate-100/80 dark:bg-slate-900/70">
-                      <td colSpan={6} className="border-t-2 border-t-blue-500 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">{country}</td>
+                    <tr className="bg-white dark:bg-slate-950">
+                      <td colSpan={6} className="px-3 pb-1 pt-3 text-sm font-black text-slate-900 dark:text-slate-100">{country} <span className="ms-1 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-black text-blue-700 dark:bg-blue-950 dark:text-blue-300">{users.filter((u) => (u.countryName || "—") === country).length}</span></td>
                     </tr>
                     {users.filter((u) => (u.countryName || "—") === country).map((u, i) => (
-                      <tr key={u.id} className={i % 2 ? "bg-slate-50/60 dark:bg-slate-900/30" : ""}>
-                        <td className="px-3 py-1.5 font-bold text-slate-800 dark:text-slate-200">{u.name}</td>
+                      <tr key={u.id} className="border-t border-slate-100 dark:border-slate-800">
+                        <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-200"><span className="flex items-center gap-2"><span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-indigo-600 text-[10px] font-black text-white">{(u.name || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span><span className="break-words">{u.name}</span></span></td>
                         <td className="px-3 py-1.5 font-mono text-blue-700 dark:text-blue-300">{u.loginId || "—"}</td>
                         <td className="px-3 py-1.5 text-slate-600 dark:text-slate-300">{u.cityName || u.branchName || "—"}</td>
                         <td className="px-3 py-1.5 font-mono text-slate-500">{u.branchCode || "—"}</td>
-                        <td className="px-3 py-1.5 text-[11px] font-bold uppercase text-slate-500">{u.role}</td>
+                        <td className="px-3 py-2"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{roleLabel(u.role)}</span></td>
                         <td className="px-3 py-1.5 text-center">
                           <button type="button" onClick={() => setSelectedUser(u)} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
                             {t(lang, "ds.rules", "Rules")}
@@ -506,7 +527,29 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
             </p>
           </div>
         ) : null}
+        </div>
       </section>
+    </div>
+  );
+}
+
+function PccCard({ bar, icon, title, sub, children }: { bar: string; icon: ReactNode; title: ReactNode; sub: ReactNode; children: ReactNode }) {
+  return (
+    <div className={`rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 ${bar}`}>
+      <div className="mb-2 flex items-center gap-2.5">
+        <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-slate-50 dark:bg-slate-800">{icon}</span>
+        <span className="min-w-0"><b className="block break-words text-sm font-black text-slate-900 dark:text-slate-100">{title}</b><small className="block break-words text-[11px] text-slate-500">{sub}</small></span>
+      </div>
+      <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
+    </div>
+  );
+}
+
+function PccRow({ label, value }: { label: ReactNode; value: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className="text-slate-500">{label}</span>
+      <span className="break-words text-end font-bold text-slate-900 dark:text-slate-100">{value}</span>
     </div>
   );
 }
