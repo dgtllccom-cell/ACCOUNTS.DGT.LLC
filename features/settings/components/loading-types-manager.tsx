@@ -7,6 +7,7 @@ import { Loader2, Ship, Trash2 } from "lucide-react";
 import { MODE_WORD, ShipTypeForm } from "@/components/forms/ship-type-form";
 import { useShipTypes } from "@/components/forms/use-ship-types";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { ListBar } from "@/components/ui/list-bar";
 import { SHIP_ROUTES, sameRoute, type ShipRoute } from "@/lib/purchases/booking-steps";
 
 export function LoadingTypesManager() {
@@ -37,15 +38,18 @@ export function LoadingTypesManager() {
           <h2 className="px-2 pt-2 text-sm font-bold text-slate-900 dark:text-slate-100">{s.t("ship_new", "New ship type")}</h2>
           <ShipTypeForm key={formKey} busy={busy} error={error} onSave={save} />
         </div>
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full"><thead className="bg-slate-100 dark:bg-slate-800"><tr>
-            <th className={cell}>{s.t("ship_type", "Ship Type")}</th><th className={cell}>{s.t("ship_new_modes", "How the goods travel")}</th><th className={cell}>{s.t("ltypes_by", "Added by")}</th><th className="w-14" />
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <ListBar title={s.t("ltypes_title", "Loading Types")} count={SHIP_ROUTES.length + entries.length} />
+          <div className="overflow-x-auto">
+          <table className="w-full"><thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-800"><tr>
+            <th className={cell}>{s.t("ship_type", "Ship Type")}<span className="block text-[10px] font-medium normal-case">{s.t("ship_new_modes", "How the goods travel")}</span></th><th className={cell}>{s.t("ltypes_by", "Added by")}</th><th className="w-14" />
           </tr></thead><tbody>
-            {SHIP_ROUTES.map((r) => <tr key={r.name} className="border-t border-slate-200 dark:border-slate-700"><td className={`${cell} font-bold`}>{s.t(r.key!, r.name)}</td><td className={cell}>{ways(r)}</td><td className={cell}>{s.t("ltypes_builtin", "Built in")}</td><td /></tr>)}
-            {entries.map((r) => <tr key={r.id} data-testid="loading-type-row" className="border-t border-slate-200 dark:border-slate-700"><td className={`${cell} font-bold`}><bdi>{r.name}</bdi></td><td className={cell}>{ways(r)}</td><td className={cell}><bdi>{r.createdByName || "—"}</bdi></td>
+            {SHIP_ROUTES.map((r) => <tr key={r.name} className="border-t border-slate-200 dark:border-slate-700"><td className={cell}><b>{s.t(r.key!, r.name)}</b><span className="block text-[11.5px] text-slate-500">{ways(r)}</span></td><td className={cell}>{s.t("ltypes_builtin", "Built in")}</td><td /></tr>)}
+            {entries.map((r) => <tr key={r.id} data-testid="loading-type-row" className="border-t border-slate-200 dark:border-slate-700"><td className={cell}><b><bdi>{r.name}</bdi></b><span className="block text-[11.5px] text-slate-500">{ways(r)}</span></td><td className={cell}><bdi>{r.createdByName || "—"}</bdi></td>
               <td><button type="button" disabled={busy} aria-label={`${s.t("ltypes_remove", "Remove")} ${r.name}`} onClick={() => { if (window.confirm(s.t("ltypes_confirm", "Remove this type from the list? Saved bills keep it."))) void run(() => remove(r.id)); }}
                 className="grid h-10 w-10 place-items-center rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300"><Trash2 className="h-4 w-4" /></button></td></tr>)}
           </tbody></table>
+          </div>
           {loading && <p className="flex justify-center p-4"><Loader2 className="h-5 w-5 animate-spin text-slate-500" /></p>}
         </div>
       </div>
