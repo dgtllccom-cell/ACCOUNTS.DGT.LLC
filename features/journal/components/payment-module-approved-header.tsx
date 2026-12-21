@@ -246,6 +246,8 @@ export function PaymentModuleHeader({
       { key: "local", label: translateLabel("Local Purchase"), ...summaryBillCounts.local },
     ] : undefined;
 
+    const showTables = false;
+    const isGlobalViewer = !branchScopeInfo || /SUPER/i.test(String(branchScopeInfo.role ?? "")) || branchScopeInfo.countryCode === "ALL";
     return (
       <PurchaseApprovedHeader
         page="payment-module"
@@ -260,11 +262,14 @@ export function PaymentModuleHeader({
             { label: isPurchase ? s.t("totalPaid", "Total Paid Payments") : s.t("totalReceived", "Total Received"), value: f(m.paid), note: fmtPct(m.paid, m.total) ? `${fmtPct(m.paid, m.total)} ${s.t("paid", "Paid Payment")}` : undefined, tone: "green" },
             { label: isPurchase ? s.t("remainingBalance", "Remaining Balance") : s.t("receivableBalance", "Receivable Balance"), value: f(m.due), note: fmtPct(m.due, m.total) ? `${fmtPct(m.due, m.total)} ${s.t("outstanding", "Outstanding")}` : undefined, tone: "red" },
           ],
-          summaryRows,
+          // Owner-approved flat design (Dec 2026): the summary card shows the three totals only — no table inside the card.
+          summaryRows: showTables ? summaryRows : undefined,
         }}
-        stages={{ title: `${s.t("paymentType", "Payment Type")} (${scope})`, subtitle: s.t("currentPeriod", "Current period"), rows: stageRows, twoCurrencyRows }}
-        countries={{ title: `${s.t("countries", "Countries")} (${countryRows.length})`, subtitle: scope, rows: countryRows, emptyLabel: "—", branchScopeInfo }}
-        advanceCards={advanceCards}
+        // Payment Type = one flat row per payment page with its real total and count (no nested two-currency table).
+        stages={{ title: `${s.t("paymentType", "Payment Type")} (${scope})`, subtitle: s.t("currentPeriod", "Current period"), rows: stageRows, twoCurrencyRows: showTables ? twoCurrencyRows : undefined }}
+        // Third card follows the role: Super Admin sees the countries list, everyone else sees their own branch / user.
+        countries={{ title: `${s.t("countries", "Countries")} (${countryRows.length})`, subtitle: scope, rows: countryRows, emptyLabel: "—", branchScopeInfo: isGlobalViewer ? undefined : branchScopeInfo }}
+        advanceCards={showTables ? advanceCards : undefined}
       />
     );
 }
