@@ -43,6 +43,7 @@ import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
+import { useBranchUserContext, roleLabel } from "@/lib/hooks/use-branch-user-context";
 import { BranchRulesDrawer, type BranchRulesScope } from "./branch-rules-drawer";
 
 type CityBranchNode = {
@@ -693,6 +694,8 @@ export function BranchGeneralReportView({
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
+  const { context: ctxUser } = useBranchUserContext();
+  const [generatedAt] = useState(() => new Date());
 
   const [loading, setLoading] = useState(true);
   const [expandedView, setExpandedView] = useState(false);
@@ -1392,9 +1395,30 @@ export function BranchGeneralReportView({
       ) : null}
 
       <PrintHeader title={title} scope={subtitle} />
-      {/* 3 compact cards: hierarchy & scope, network totals, users / accounts / branch status */}
-      <div className="grid gap-3 lg:grid-cols-3">
-      <div className="rounded-xl border border-t-2 border-slate-200/80 border-t-indigo-600 bg-white/95 p-3 shadow-sm ring-1 ring-slate-100">
+      {/* 3 flat cards (owner-approved demo): who made the report · last update · record & language — same figures as before */}
+      <div className="grid gap-3 md:grid-cols-3">
+        <BgrCard bar="border-t-blue-600" icon={<Users className="h-4 w-4 text-blue-600" />} title={t(lang, "pcc.report_by", "Report by")} sub={t(lang, "pcc.report_by_sub", "User viewing this page")}>
+          <BgrRow label={t(lang, "ds.user_allowed", "User")} value={ctxUser?.userName || "—"} />
+          <BgrRow label={t(lang, "ds.role", "Role")} value={roleLabel(ctxUser?.role)} />
+          <BgrRow label={tt("bgr.total_countries", "Total Countries")} value={visibleSummary.totalCountries} />
+          <BgrRow label={tt("bgr.total_main_branches", "Total Main Branches")} value={visibleSummary.totalMainBranches} />
+          <BgrRow label={tt("bgr.total_city_branches", "Total City Branches")} value={visibleSummary.totalCityBranches} />
+          <BgrRow label={tt("bgr.total_users", "Total Users")} value={visibleSummary.totalUsers} />
+        </BgrCard>
+        <BgrCard bar="border-t-orange-500" icon={<BarChart3 className="h-4 w-4 text-orange-600" />} title={t(lang, "ds.last_update", "Last update")} sub={t(lang, "pcc.last_update_sub", "Latest change in user records")}>
+          <BgrRow label={t(lang, "pcc.generated_on", "Generated on")} value={generatedAt.toLocaleString(lang, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} />
+          <BgrRow label={t(lang, "ds.updated_by", "Updated by")} value={ctxUser?.userName || "—"} />
+          <BgrRow label={tt("bgr.total_main_accounts", "Total Main Accounts")} value={visibleSummary.totalMainAccounts} />
+          <BgrRow label={tt("bgr.active_branches", "Active Branches")} value={<span className="text-emerald-600">{visibleSummary.activeBranches}</span>} />
+          <BgrRow label={tt("bgr.inactive_branches", "Inactive Branches")} value={<span className="text-rose-600">{visibleSummary.inactiveBranches}</span>} />
+        </BgrCard>
+        <BgrCard bar="border-t-emerald-600" icon={<Shield className="h-4 w-4 text-emerald-600" />} title={t(lang, "ds.record_language", "Record & language")} sub={t(lang, "pcc.report_lang_sub", "What this page shows")}>
+          <BgrRow label={t(lang, "pcc.report_type", "Report type")} value={title} />
+          <BgrRow label={t(lang, "pcc.rows_in_table", "Rows in table")} value={visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} />
+          <BgrRow label={t(lang, "ds.language", "Language")} value={String(lang).toUpperCase()} />
+        </BgrCard>
+      </div>
+      <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">
           <span className="rounded-full bg-indigo-600 px-3 py-1 text-white shadow-sm ring-1 ring-indigo-200">{tt("bgr.hierarchy_label", "Hierarchy")}</span>
           
@@ -1441,67 +1465,7 @@ export function BranchGeneralReportView({
           <span className="ml-auto rounded-full bg-slate-50 px-3 py-1 text-[11px] font-bold normal-case tracking-normal text-slate-500 ring-1 ring-slate-100">{tt("bgr.hint", "Use user count or Actions for details")}</span>
         </div>
       </div>
-        <div className="grid grid-cols-3 gap-2 rounded-xl border border-t-2 border-slate-200/80 border-t-emerald-500 bg-white/95 p-2 shadow-sm ring-1 ring-slate-100">
-        <ReportMetricCard
-          title={tt("bgr.total_countries", "Total Countries")}
-          value={visibleSummary.totalCountries}
-          subtitle={tt("bgr.operating_network", "Operating country network")}
-          icon={<Shield className="h-5 w-5" />}
-          tone="indigo"
-          tooltip={`${tt("bgr.operating_network", "Operating country network")} (${visibleSummary.totalCountries})`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.total_main_branches", "Total Main Branches")}
-          value={visibleSummary.totalMainBranches}
-          subtitle={`${tt("bgr.filter_country", "Country")}-level (${visibleSummary.totalMainBranches} of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} total)`}
-          icon={<ShieldCheck className="h-5 w-5" />}
-          tone="emerald"
-          tooltip={`${tt("bgr.total_main_branches", "Total Main Branches")}: ${visibleSummary.totalMainBranches}`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.total_city_branches", "Total City Branches")}
-          value={visibleSummary.totalCityBranches}
-          subtitle={`${tt("bgr.filter_city", "City")}-level (${visibleSummary.totalCityBranches} of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} total)`}
-          icon={<Landmark className="h-5 w-5" />}
-          tone="sky"
-          tooltip={`${tt("bgr.total_city_branches", "Total City Branches")}: ${visibleSummary.totalCityBranches}`}
-        />
-        </div>
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-t-2 border-slate-200/80 border-t-amber-500 bg-white/95 p-2 shadow-sm ring-1 ring-slate-100">
-        <ReportMetricCard
-          title={tt("bgr.total_users", "Total Users")}
-          value={visibleSummary.totalUsers}
-          subtitle={tt("bgr.active_users_sub", "Active assigned ERP users")}
-          icon={<Users className="h-5 w-5" />}
-          tone="rose"
-          tooltip={`${tt("bgr.total_users", "Total Users")}: ${visibleSummary.totalUsers}`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.total_main_accounts", "Total Main Accounts")}
-          value={visibleSummary.totalMainAccounts}
-          subtitle={tt("bgr.reg_accounts_sub", "Number of registered main accounts")}
-          icon={<BarChart3 className="h-5 w-5" />}
-          tone="amber"
-          tooltip={`${tt("bgr.total_main_accounts", "Total Main Accounts")}: ${visibleSummary.totalMainAccounts}`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.active_branches", "Active Branches")}
-          value={visibleSummary.activeBranches}
-          subtitle={`All ${visibleSummary.activeBranches} units active (${visibleSummary.totalMainBranches} Main + ${visibleSummary.totalCityBranches} City)`}
-          icon={<ShieldCheck className="h-5 w-5" />}
-          tone="emerald"
-          tooltip={`Active branches breakdown: ${visibleSummary.totalMainBranches} Main Branches + ${visibleSummary.totalCityBranches} City Branches = ${visibleSummary.activeBranches} Active of ${visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} Total`}
-        />
-        <ReportMetricCard
-          title={tt("bgr.inactive_branches", "Inactive Branches")}
-          value={visibleSummary.inactiveBranches}
-          subtitle={`${visibleSummary.inactiveBranches} suspended or closed units`}
-          icon={<XCircle className="h-5 w-5" />}
-          tone="slate"
-          tooltip={tt("bgr.inactive_branches", "Inactive Branches")}
-        />
-        </div>
-      </div>
+
       {/* Main Report Table Container */}
       <div className="rounded-3xl border border-slate-200/80 bg-white overflow-hidden shadow-[0_24px_60px_-40px_rgba(15,23,42,0.55)] ring-1 ring-slate-100">
         
@@ -2247,6 +2211,27 @@ export function BranchGeneralReportView({
           }}
         />
       )}
+    </div>
+  );
+}
+
+function BgrCard({ bar, icon, title, sub, children }: { bar: string; icon: ReactNode; title: ReactNode; sub: ReactNode; children: ReactNode }) {
+  return (
+    <div className={`rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 ${bar}`}>
+      <div className="mb-2 flex items-center gap-2.5">
+        <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-slate-50 dark:bg-slate-800">{icon}</span>
+        <span className="min-w-0"><b className="block break-words text-sm font-black text-slate-900 dark:text-slate-100">{title}</b><small className="block break-words text-[11px] text-slate-500">{sub}</small></span>
+      </div>
+      <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
+    </div>
+  );
+}
+
+function BgrRow({ label, value }: { label: ReactNode; value: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className="text-slate-500">{label}</span>
+      <span className="break-words text-end font-bold text-slate-900 dark:text-slate-100">{value}</span>
     </div>
   );
 }
