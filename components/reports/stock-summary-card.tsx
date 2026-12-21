@@ -14,42 +14,42 @@ export type StockCardTone = "emerald" | "rose" | "blue" | "indigo" | "amber" | "
 
 const TONES: Record<StockCardTone, { card: string; head: string; badge: string; value: string; icon: string }> = {
   emerald: {
-    card: "border-emerald-200 bg-white dark:border-emerald-900/60 dark:bg-slate-900",
+    card: "border-slate-200 border-t-[3px] border-t-emerald-500 bg-white dark:border-emerald-900/60 dark:bg-slate-900",
     head: "text-emerald-800 dark:text-emerald-300",
     badge: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-200",
     value: "text-emerald-700 dark:text-emerald-300",
     icon: "bg-emerald-600 text-white",
   },
   rose: {
-    card: "border-rose-200 bg-white dark:border-rose-900/60 dark:bg-slate-900",
+    card: "border-slate-200 border-t-[3px] border-t-rose-500 bg-white dark:border-rose-900/60 dark:bg-slate-900",
     head: "text-rose-700 dark:text-rose-300",
     badge: "bg-rose-100 text-rose-900 dark:bg-rose-900/60 dark:text-rose-200",
     value: "text-rose-700 dark:text-rose-300",
     icon: "bg-rose-600 text-white",
   },
   blue: {
-    card: "border-blue-200 bg-white dark:border-blue-900/60 dark:bg-slate-900",
+    card: "border-slate-200 border-t-[3px] border-t-blue-600 bg-white dark:border-blue-900/60 dark:bg-slate-900",
     head: "text-blue-800 dark:text-blue-300",
     badge: "bg-blue-100 text-blue-900 dark:bg-blue-900/60 dark:text-blue-200",
     value: "text-blue-800 dark:text-blue-300",
     icon: "bg-blue-600 text-white",
   },
   indigo: {
-    card: "border-indigo-200 bg-white dark:border-indigo-900/60 dark:bg-slate-900",
+    card: "border-slate-200 border-t-[3px] border-t-indigo-600 bg-white dark:border-indigo-900/60 dark:bg-slate-900",
     head: "text-indigo-900 dark:text-indigo-300",
     badge: "bg-indigo-100 text-indigo-900 dark:bg-indigo-900/60 dark:text-indigo-200",
     value: "text-indigo-800 dark:text-indigo-300",
     icon: "bg-indigo-600 text-white",
   },
   amber: {
-    card: "border-amber-200 bg-white dark:border-amber-900/60 dark:bg-slate-900",
+    card: "border-slate-200 border-t-[3px] border-t-amber-500 bg-white dark:border-amber-900/60 dark:bg-slate-900",
     head: "text-amber-800 dark:text-amber-300",
     badge: "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200",
     value: "text-amber-800 dark:text-amber-300",
     icon: "bg-amber-500 text-white",
   },
   slate: {
-    card: "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900",
+    card: "border-slate-200 border-t-[3px] border-t-slate-400 bg-white dark:border-slate-700 dark:bg-slate-900",
     head: "text-slate-800 dark:text-slate-200",
     badge: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
     value: "text-slate-900 dark:text-slate-100",
@@ -129,14 +129,14 @@ export function StockSummaryCard({
   return (
     <section
       data-testid={testId}
-      className={cn("flex min-w-0 flex-col rounded-xl border p-3 shadow-xs", t.card, className)}
+      className={cn("flex min-w-0 flex-col rounded-2xl border p-3.5 shadow-2xs", t.card, className)}
     >
       <div className="flex items-start justify-between gap-2">
         <div className={cn("flex min-w-0 items-center gap-2", t.head)}>
           <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", t.icon)}>
             <Icon className="h-3.5 w-3.5" />
           </span>
-          <h2 className="min-w-0 text-xs font-black leading-tight [overflow-wrap:anywhere]">{title}</h2>
+          <h2 className="min-w-0 text-sm font-black leading-tight text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100">{title}</h2>
         </div>
         {badge ? (
           <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-black", t.badge)}>{badge}</span>

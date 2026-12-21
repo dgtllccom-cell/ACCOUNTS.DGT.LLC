@@ -369,114 +369,48 @@ export default function WarehouseAccountRegisterPage() {
         </div>
       </div>
 
-      {/* 3 Top Cards: 1 WAREHOUSE ACCOUNTS | 2 WAREHOUSE NAMES AND GOODS (separate!) | 3 TOTAL STOCK */}
+      {/* 3 flat cards (owner-approved design): accounts & names · charges & payments · goods, lots and quantities — same figures */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="war-3-cards">
-        <section className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
-            1 · {s.t("card_wh_accounts", "WAREHOUSE ACCOUNTS")}
-          </div>
-          <dl className="space-y-1">
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("kpi_warehouses", "Warehouses")}</dt>
-              <dd className="font-mono font-black" dir="ltr">{summary?.totalWarehouses ?? rows.length}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("lbl_branches", "Branches")}</dt>
-              <dd className="font-bold text-end">{uniqueBranches.join(" · ") || "—"}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("lbl_countries", "Countries")}</dt>
-              <dd className="font-bold text-end">{uniqueCountries.join(" · ") || "—"}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("lbl_accounts_active", "Accounts active")}</dt>
-              <dd className="font-mono font-black text-emerald-700" dir="ltr">{activeAccountsCount}</dd>
-            </div>
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 text-xs shadow-2xs dark:border-slate-800 dark:bg-slate-900 border-t-blue-600">
+          <h2 className="mb-1 text-sm font-black text-slate-900 dark:text-slate-100">{s.t("card_wh_accounts", "WAREHOUSE ACCOUNTS")}</h2>
+          <dl className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("kpi_warehouses", "Warehouses")}</dt><dd className="font-mono font-black" dir="ltr">{summary?.totalWarehouses ?? rows.length}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("lbl_accounts_active", "Accounts active")}</dt><dd className="font-mono font-black text-emerald-700" dir="ltr">{activeAccountsCount}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("lbl_countries", "Countries")}</dt><dd className="break-words text-end font-bold">{uniqueCountries.join(" · ") || "—"}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("lbl_branches", "Branches")}</dt><dd className="break-words text-end font-bold">{uniqueBranches.join(" · ") || "—"}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("lbl_wh_names", "Warehouse names")}</dt><dd className="break-words text-end font-bold">{uniqueWarehouseNames.join(" · ") || "—"}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("lbl_goods_names", "Goods names")}</dt><dd className="break-words text-end font-bold">{localizeGoods(uniqueGoodsNames.join(" · "), s.lang) || "—"}</dd></div>
           </dl>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
-            2 · {s.t("card_wh_and_goods", "WAREHOUSE NAMES AND GOODS")}
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 text-xs shadow-2xs dark:border-slate-800 dark:bg-slate-900 border-t-rose-500" data-testid="war-financial-strip">
+          <h2 className="mb-1 text-sm font-black text-slate-900 dark:text-slate-100">{s.t("fin_total_charges", "Total Warehouse Charges")}</h2>
+          <div className="font-mono text-xl font-black text-slate-900 dark:text-slate-100" dir="ltr">
+            {summary?.totalCharges == null ? "—" : [fmtNum(summary.totalCharges), summary.chargesDueCurrency].filter(Boolean).join(" ")}
           </div>
-          <dl className="space-y-1">
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("lbl_wh_names", "Warehouse names")}</dt>
-              <dd className="font-bold text-end">{uniqueWarehouseNames.join(" · ") || "—"}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("lbl_goods_names", "Goods names")}</dt>
-              <dd className="font-bold text-end">{localizeGoods(uniqueGoodsNames.join(" · "), s.lang) || "—"}</dd>
-            </div>
+          {summary?.totalCharges ? (
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-amber-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.max(0, ((summary.totalPaid ?? 0) / summary.totalCharges) * 100))}%` }} /></div>
+          ) : null}
+          <dl className="mt-1 divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("fin_total_paid", "Total Paid (Verified Ledger)")}</dt><dd className="font-mono font-black text-emerald-700" dir="ltr">{summary?.totalPaid == null ? "—" : [fmtNum(summary.totalPaid), summary.chargesDueCurrency].filter(Boolean).join(" ")}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("fin_remaining_payment", "Remaining Payment")}</dt><dd className="font-mono font-black text-amber-700" dir="ltr">{summary?.remainingPayment == null ? "—" : [fmtNum(summary.remainingPayment), summary.chargesDueCurrency].filter(Boolean).join(" ")}</dd></div>
+            {(summary?.pendingInboundCount ?? 0) > 0 && (
+              <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("pending_inbound_short", "Pending Inbound")}</dt><dd className="font-mono font-black text-amber-800" dir="ltr">{summary?.pendingInboundCount}</dd></div>
+            )}
           </dl>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
-            3 · {s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")}
-          </div>
-          <dl className="space-y-1">
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("wh_total_in", "Total received (in)")}</dt>
-              <dd className="font-mono font-black text-emerald-700" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "received")}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("wh_total_out", "Total gone out")}</dt>
-              <dd className="font-mono font-black text-rose-700" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "dispatched")}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("col_balance", "Balance")}</dt>
-              <dd className="font-mono font-black text-slate-950 dark:text-white" dir="ltr">
-                {formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "remaining")}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.t("col_available", "Available")}</dt>
-              <dd className="font-mono font-black" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "available")}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">{s.tGlobal("gtj.state_in_transit", "In Transit")}</dt>
-              <dd className="font-mono font-black" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "transit")}</dd>
-            </div>
+        <section className="rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 text-xs shadow-2xs dark:border-slate-800 dark:bg-slate-900 border-t-violet-600">
+          <h2 className="mb-1 text-sm font-black text-slate-900 dark:text-slate-100">{s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")}</h2>
+          <dl className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("wh_total_in", "Total received (in)")}</dt><dd className="font-mono font-black text-emerald-700" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "received")}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("wh_total_out", "Total gone out")}</dt><dd className="font-mono font-black text-rose-700" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "dispatched")}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("col_balance", "Balance")}</dt><dd className="font-mono font-black text-slate-950 dark:text-white" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "remaining")}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.t("col_available", "Available")}</dt><dd className="font-mono font-black" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "available")}</dd></div>
+            <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{s.tGlobal("gtj.state_in_transit", "In Transit")}</dt><dd className="font-mono font-black" dir="ltr">{formatWarehouseLotTotals(summary?.lotTotalsByUnit ?? [], "transit")}</dd></div>
           </dl>
         </section>
       </div>
-
-      {summary && (summary.totalCharges != null || summary.totalPaid != null || summary.remainingPayment != null || (summary.pendingInboundCount ?? 0) > 0) && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="war-financial-strip">
-          <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 dark:border-blue-900/50 dark:bg-blue-950/30">
-            <div className="text-[10.5px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-300">
-              {s.t("fin_total_charges", "Total Warehouse Charges")}
-            </div>
-            <div className="mt-1 font-mono text-lg font-black text-blue-950 dark:text-blue-100" dir="ltr">
-              {summary.totalCharges == null ? "—" : [fmtNum(summary.totalCharges), summary.chargesDueCurrency].filter(Boolean).join(" ")}
-            </div>
-          </div>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-            <div className="text-[10.5px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              {s.t("fin_total_paid", "Total Paid (Verified Ledger)")}
-            </div>
-            <div className="mt-1 font-mono text-lg font-black text-emerald-950 dark:text-emerald-100" dir="ltr">
-              {summary.totalPaid == null ? "—" : [fmtNum(summary.totalPaid), summary.chargesDueCurrency].filter(Boolean).join(" ")}
-            </div>
-          </div>
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/30">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                {s.t("fin_remaining_payment", "Remaining Payment")}
-              </span>
-              {(summary.pendingInboundCount ?? 0) > 0 && (
-                <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black text-amber-950 dark:bg-amber-900/70 dark:text-amber-200">
-                  {summary.pendingInboundCount} {s.t("pending_inbound_short", "Pending Inbound")}
-                </span>
-              )}
-            </div>
-            <div className="mt-1 font-mono text-lg font-black text-amber-950 dark:text-amber-100" dir="ltr">
-              {summary.remainingPayment == null ? "—" : [fmtNum(summary.remainingPayment), summary.chargesDueCurrency].filter(Boolean).join(" ")}
-            </div>
-          </div>
-        </div>
-      )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">

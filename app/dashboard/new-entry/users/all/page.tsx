@@ -1319,8 +1319,16 @@ export default function SuperAdminAllUsersDirectoryPage() {
     const admins = filteredUsers.filter((u) => u.role.toLowerCase().includes("super") || u.role === "super_admin").length;
     const staff = total - admins;
     const inactive = total - active;
-    const branches = 18; // Standard branches across network
-    const countries = 4;
+    const branches = new Set(
+      filteredUsers
+        .map((u) => u.branchId || (u.branchName && u.branchName !== "-" ? u.branchName : ""))
+        .filter(Boolean)
+    ).size;
+    const countries = new Set(
+      filteredUsers
+        .map((u) => u.countryId || (u.countryName && u.countryName !== "-" ? u.countryName : ""))
+        .filter(Boolean)
+    ).size;
     return { total, active, admins, staff, inactive, branches, countries };
   }, [filteredUsers]);
 
