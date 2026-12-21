@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { ListBar } from "@/components/ui/list-bar";
 import { Plus, RefreshCcw, Trash2, X as XIcon, Route as RouteIcon, GripVertical } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { Th } from "@/components/ui/translated-th";
@@ -60,6 +61,8 @@ export function RouteTemplatesView({ lang: langProp }: { lang?: string }) {
   const s = useErpScreen("rtpl", langProp);
 
   const [rows, setRows] = useState<TemplateRow[]>([]);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [countries, setCountries] = useState<LocationCountry[]>([]);
@@ -211,12 +214,14 @@ export function RouteTemplatesView({ lang: langProp }: { lang?: string }) {
           <div className="rounded-md border border-rose-300 bg-rose-50 p-2 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300">{error}</div>
         ) : null}
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full min-w-[720px] border-separate border-spacing-0 text-xs">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <ListBar title={s.t("title", "Reusable Route Templates")} count={rows.length}
+            pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(0); } }} />
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] border-separate border-spacing-0 text-xs">
             <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("col_name", "Name")}</Th>
-                <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("col_route", "Route")}</Th>
+                <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("col_name", "Name")}<span className="block text-[10px] font-medium normal-case">{s.t("col_route", "Route")}</span></Th>
                 <Th className={`px-3 py-2 text-end`}>{s.t("col_legs", "Legs")}</Th>
                 <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("col_status", "Status")}</Th>
                 <Th className={`px-3 py-2 text-end`}>{s.t("col_actions", "Actions")}</Th>
@@ -224,14 +229,14 @@ export function RouteTemplatesView({ lang: langProp }: { lang?: string }) {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>
+                <tr><td colSpan={4} className="px-3 py-6 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-400">{s.t("empty", "No route templates saved yet.")}</td></tr>
+                <tr><td colSpan={4} className="px-3 py-6 text-center text-slate-400">{s.t("empty", "No route templates saved yet.")}</td></tr>
               ) : (
-                rows.map((row) => (
+                rows.slice(page * pageSize, page * pageSize + pageSize).map((row) => (
                   <tr key={row.id} className="border-t border-slate-100 dark:border-slate-800">
-                    <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-200">{row.name}</td>
                     <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                      <b className="block text-slate-800 dark:text-slate-200">{row.name}</b>
                       {(row.legs || []).map((l: any) => countryName(l.fromCountryId)).filter(Boolean).concat(
                         row.legs?.length ? [countryName(row.legs[row.legs.length - 1]?.toCountryId)] : []
                       ).join(" → ")}
@@ -252,6 +257,7 @@ export function RouteTemplatesView({ lang: langProp }: { lang?: string }) {
               )}
             </tbody>
           </table>
+          </div>
         </div>
 
         {editing && (
