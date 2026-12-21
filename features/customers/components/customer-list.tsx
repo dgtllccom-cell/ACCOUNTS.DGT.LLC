@@ -1508,7 +1508,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                           const primaryName = c.nameView.primary;
                           const subName = bilingualNames ? c.nameView.secondary : null;
                           return (
-                            <div className="flex items-center gap-2.5 truncate">
+                            <div className="flex items-center gap-2.5">
                               <span
                                 className={cn(
                                   "grid h-7 w-7 place-items-center rounded-full text-[11px] font-black shrink-0 border",
@@ -1517,9 +1517,9 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                               >
                                 {initials}
                               </span>
-                              <div className="truncate">
+                              <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate max-w-[180px]">
+                                  <span className="font-bold text-slate-900 dark:text-slate-100 text-xs break-words max-w-[220px]">
                                     {/* the saved legal name unless an approved variant exists; marked when it is not in the viewer's language */}
                                     <SavedText value={primaryName} lang={lang} kind="name" />
                                   </span>
@@ -1540,7 +1540,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                                   )}
                                 </div>
                                 {subName && (
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[180px]" dir="auto">
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium break-words max-w-[220px]" dir="auto">
                                     {subName}
                                   </div>
                                 )}

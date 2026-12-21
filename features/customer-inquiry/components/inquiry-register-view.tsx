@@ -1,5 +1,6 @@
 "use client";
 
+import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -25,6 +26,8 @@ export function InquiryRegisterView({ scope = "all", lang: langProp }: { scope?:
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [statusFilter, setStatusFilter] = useState<"all" | InquiryStatus>("all");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
   const [sourceFilter, setSourceFilter] = useState<"all" | string>("all");
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -140,48 +143,64 @@ export function InquiryRegisterView({ scope = "all", lang: langProp }: { scope?:
             </select>
           </div>
 
-          {/* table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          {/* table — owner-approved design: status chips + Gmail-style paging on one bar, two related columns per cell */}
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+              <span className="text-sm font-black text-slate-900 dark:text-slate-100">{s.t("register_title", "Customer Inquiry Register")}</span>
+              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{rows.length}</span>
+              <div className="flex flex-wrap gap-1">
+                {(["all", "new", "follow_up", "converted", "lost"] as const).map((k) => (
+                  <button key={k} type="button" onClick={() => { setStatusFilter(k as any); setPage(0); }}
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${statusFilter === k ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"}`}>
+                    {k === "all" ? s.t("all", "All") : s.t(`status_${k}`, k)}
+                  </button>
+                ))}
+              </div>
+              <GmailPagination className="ms-auto" total={rows.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(0); }} />
+            </div>
+            <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase text-[11px]">
                 <tr>
-                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("col_no", "Inquiry #")}</Th>
-                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("f_customer_name", "Customer")}</Th>
-                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("f_business_type", "Business Type")}</Th>
-                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("f_source", "Source")}</Th>
+                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("col_no", "Inquiry #")}<span className="block text-[10px] font-medium normal-case">{s.t("f_customer_name", "Customer")}</span></Th>
+                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("f_business_type", "Business Type")}<span className="block text-[10px] font-medium normal-case">{s.t("f_source", "Source")}</span></Th>
                   <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("col_status", "Status")}</Th>
-                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("f_follow_up", "Follow-up")}</Th>
-                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("f_assigned_to", "Assigned")}</Th>
+                  <Th className={`px-3 py-2 ${s.textStart}`}>{s.t("f_follow_up", "Follow-up")}<span className="block text-[10px] font-medium normal-case">{s.t("f_assigned_to", "Assigned")}</span></Th>
                   <Th className="px-3 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {loading && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>}
-                {!loading && rows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">{s.t("empty", "No inquiries found.")}</td></tr>}
-                {rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 cursor-pointer" onClick={() => setOpenId(r.id)}>
-                    <td className="px-3 py-2 font-mono text-[11px] text-slate-500">{r.inquiry_no}</td>
+                {loading && <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>}
+                {!loading && rows.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-400">{s.t("empty", "No inquiries found.")}</td></tr>}
+                {rows.slice(page * pageSize, page * pageSize + pageSize).map((r) => (
+                  <tr key={r.id} className={`cursor-pointer hover:bg-slate-50/60 dark:hover:bg-slate-800/40 ${r.follow_up_overdue ? "bg-rose-50/60 dark:bg-rose-950/20" : ""}`} onClick={() => setOpenId(r.id)}>
                     <td className="px-3 py-2">
-                      <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1">
+                      <div className="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200">{r.inquiry_no}</div>
+                      <div className="flex items-center gap-1 text-[11.5px] text-slate-600 dark:text-slate-300">
                         {r.entry_mode === "ai_voice" && <Mic className="h-3 w-3 text-violet-500" />}
                         {r.entry_mode === "ai_text" && <Sparkles className="h-3 w-3 text-violet-500" />}
-                        {r.customer_name}
+                        <span className="break-words">{r.customer_name}</span>
                         {r.customer_id && <Link2 className="h-3 w-3 text-emerald-500" />}
                       </div>
                       {r.company_name && <div className="text-[11px] text-slate-400">{r.company_name}</div>}
                     </td>
-                    <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{r.business_type || "—"}</td>
-                    <td className="px-3 py-2 text-slate-500">{s.t(`source_${r.source}`, r.source)}</td>
-                    <td className="px-3 py-2"><span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${statusTone(r.status)}`}>{s.t(`status_${r.status}`, r.status)}</span></td>
-                    <td className={`px-3 py-2 ${r.follow_up_overdue ? "text-rose-600 font-bold" : "text-slate-500"}`}>
-                      {r.follow_up_date ? <span className="flex items-center gap-1"><CalendarClock className="h-3 w-3" />{fmtDate(r.follow_up_date)}</span> : "—"}
+                    <td className="px-3 py-2">
+                      <div className="font-bold text-slate-800 dark:text-slate-100">{r.business_type || "—"}</div>
+                      <div className="text-[11px] text-slate-500">{s.t(`source_${r.source}`, r.source)}</div>
                     </td>
-                    <td className="px-3 py-2 text-slate-500">{r.assignee_name || "—"}</td>
-                    <td className="px-3 py-2 text-end"><Eye className="inline h-3.5 w-3.5 text-slate-400" /></td>
+                    <td className="px-3 py-2"><span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${statusTone(r.status)}`}>{s.t(`status_${r.status}`, r.status)}</span></td>
+                    <td className="px-3 py-2">
+                      <div className={r.follow_up_overdue ? "font-bold text-rose-600" : "font-bold text-slate-700 dark:text-slate-200"}>
+                        {r.follow_up_date ? <span className="flex items-center gap-1"><CalendarClock className="h-3 w-3" />{fmtDate(r.follow_up_date)}</span> : "—"}
+                      </div>
+                      <div className="text-[11px] text-slate-500">{r.assignee_name || "—"}</div>
+                    </td>
+                    <td className="px-3 py-2 text-end"><span className="inline-grid h-7 w-7 place-items-center rounded-lg border border-slate-200 dark:border-slate-700"><Eye className="h-3.5 w-3.5 text-slate-500" /></span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       )}
