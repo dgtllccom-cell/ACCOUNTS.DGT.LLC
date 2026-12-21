@@ -947,7 +947,7 @@ export function PurchaseBookingGlobalRegisterView({
               <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-extrabold text-[11px] uppercase border-b border-slate-200 dark:border-slate-700 whitespace-nowrap">
                 {[
                   ["#", ""], ["Purchase Booking", "Bill No. / Date"], ["Location", "Branch"],
-                  ["User Name", ""], ["Purchase Account", "DR"], ["Sales Account", "CR"],
+                  ["User Name", ""], ["Purchase Account", "Sales Account"],
                   ["Goods Name", "Brand / Size"], ["Lot Name", ""], ["Qty (Unit)", ""],
                   ["Gross Wt", "Net Wt (Kg)"], ["Exchange Rate", ""], ["Amount", "Purchase / Final"],
                   ["Payment / Status", ""], ["Loading", "Country / Port"], ["Receiving", "Country / Port"],
@@ -959,8 +959,8 @@ export function PurchaseBookingGlobalRegisterView({
                     index === 14 && "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100",
                     index === 15 && "bg-violet-100 text-violet-950 dark:bg-violet-950 dark:text-violet-100",
                   )}>
-                    {tr(label)}
-                    {detail && <span className="block text-[10px] font-medium normal-case">{tr(detail)}</span>}
+                    {tr(label)}{label === "Purchase Account" ? " DR" : ""}
+                    {detail && <span className="block text-[10px] font-medium normal-case">{tr(detail)}{label === "Purchase Account" ? " CR" : ""}</span>}
                   </th>
                 ))}
               </tr>
@@ -968,14 +968,14 @@ export function PurchaseBookingGlobalRegisterView({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
               {loading ? (
                 <tr>
-                  <td colSpan={17} className="py-12 text-center text-slate-400">
+                  <td colSpan={16} className="py-12 text-center text-slate-400">
                     <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-blue-600" />
                     <span>{tr("Loading purchase booking orders...")}</span>
                   </td>
                 </tr>
               ) : sortedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={17} className="py-12 text-center text-slate-400">
+                  <td colSpan={16} className="py-12 text-center text-slate-400">
                     {tr("No purchase booking records found.")}
                   </td>
                 </tr>
@@ -1105,15 +1105,21 @@ export function PurchaseBookingGlobalRegisterView({
                         {r.createdByName || r.audit?.userName || form.userName || "—"}
                       </td>
 
-                      {[
-                        [r.purchaseAccountNumber, form.purchaseAccountNo, purchaseAcc],
-                        [r.salesAccountNumber, form.salesAccountNo, salesAcc],
-                      ].map(([number, fallbackNumber, name], index) => (
-                        <td key={index} className="border-e border-slate-100 px-2 py-1.5 dark:border-slate-800">
-                          <div className="font-mono font-bold text-blue-700 dark:text-blue-300">{number && number !== "-" ? number : fallbackNumber || "—"}</div>
-                          <div className="text-[10px] leading-tight text-slate-700 dark:text-slate-300">{name}</div>
-                        </td>
-                      ))}
+                      {/* DR on top, CR below — one cell (owner-approved) */}
+                      <td className="border-e border-slate-100 px-2 py-1.5 dark:border-slate-800">
+                        {[
+                          ["DR", r.purchaseAccountNumber, form.purchaseAccountNo, purchaseAcc],
+                          ["CR", r.salesAccountNumber, form.salesAccountNo, salesAcc],
+                        ].map(([side, number, fallbackNumber, name], index) => (
+                          <div key={index} className={cn("flex items-start gap-1.5", index === 1 && "mt-1 border-t border-dashed border-slate-200 pt-1 dark:border-slate-700")}>
+                            <span className={cn("mt-0.5 rounded px-1 text-[9.5px] font-black text-white", side === "DR" ? "bg-emerald-600" : "bg-rose-600")}>{side}</span>
+                            <div>
+                              <div className="font-mono font-bold text-blue-700 dark:text-blue-300">{number && number !== "-" ? number : fallbackNumber || "—"}</div>
+                              <div className="text-[10px] leading-tight text-slate-700 dark:text-slate-300">{name}</div>
+                            </div>
+                          </div>
+                        ))}
+                      </td>
 
                       {/* 5. Goods Name (Brand / Size) */}
                       <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
