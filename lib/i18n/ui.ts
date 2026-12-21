@@ -17363,6 +17363,19 @@ export type UiKey =
   | "rpb.col_action"
   | "rpb.open_form"
   | "rpb.completed_sa"
+  | "pcc.report_by"
+  | "pcc.report_by_sub"
+  | "pcc.last_update_sub"
+  | "pcc.generated_on"
+  | "pcc.users_total"
+  | "pcc.countries_total"
+  | "pcc.refresh"
+  | "pcc.live"
+  | "pcc.report_lang_sub"
+  | "pcc.report_type"
+  | "pcc.rows_in_table"
+  | "pcc.users_rules"
+  | "pcc.users_rules_note"
   | "rozrep.in_this_list"
   | (string & {});
 
@@ -49108,6 +49121,19 @@ const en: Dict = {
   "rpb.col_action": "Action",
   "rpb.open_form": "Open payment form",
   "rpb.completed_sa": "Completed — Super Admin only",
+  "pcc.report_by": "Report by",
+  "pcc.report_by_sub": "User viewing this page",
+  "pcc.last_update_sub": "Latest change in user records",
+  "pcc.generated_on": "Generated on",
+  "pcc.users_total": "Users",
+  "pcc.countries_total": "Countries",
+  "pcc.refresh": "Refresh",
+  "pcc.live": "Live",
+  "pcc.report_lang_sub": "What this page shows",
+  "pcc.report_type": "Report type",
+  "pcc.rows_in_table": "Rows in table",
+  "pcc.users_rules": "Users & their rules",
+  "pcc.users_rules_note": "This page sets what each user is allowed to do. The order is Super Admin → Country → Main Branch → City Branch → User. Click Rules on a user to see or change the forms and actions they can use.",
   "rozrep.in_this_list": "Entries in this list",
 };
 
@@ -80819,6 +80845,19 @@ const ur: Dict = {
   "rpb.col_action": "عمل",
   "rpb.open_form": "ادائیگی کا فارم کھولیں",
   "rpb.completed_sa": "مکمل — صرف سپر ایڈمن",
+  "pcc.report_by": "رپورٹ بنانے والا",
+  "pcc.report_by_sub": "یہ صفحہ دیکھنے والا صارف",
+  "pcc.last_update_sub": "صارفین کے ریکارڈ میں آخری تبدیلی",
+  "pcc.generated_on": "تیار ہونے کی تاریخ",
+  "pcc.users_total": "صارفین",
+  "pcc.countries_total": "ممالک",
+  "pcc.refresh": "تازہ کاری",
+  "pcc.live": "براہ راست",
+  "pcc.report_lang_sub": "یہ صفحہ کیا دکھاتا ہے",
+  "pcc.report_type": "رپورٹ کی قسم",
+  "pcc.rows_in_table": "ٹیبل میں قطاریں",
+  "pcc.users_rules": "صارفین اور ان کے اصول",
+  "pcc.users_rules_note": "یہ صفحہ طے کرتا ہے کہ ہر صارف کیا کر سکتا ہے۔ ترتیب یہ ہے: سپر ایڈمن ← ملک ← مین برانچ ← سٹی برانچ ← صارف۔ کسی صارف کے فارم اور کام دیکھنے یا بدلنے کے لیے Rules پر کلک کریں۔",
   "rozrep.in_this_list": "اس فہرست میں اندراجات",
 };
 
@@ -112531,6 +112570,19 @@ const ar: Dict = {
   "rpb.col_action": "إجراء",
   "rpb.open_form": "فتح نموذج الدفع",
   "rpb.completed_sa": "مكتمل — للمشرف العام فقط",
+  "pcc.report_by": "بواسطة",
+  "pcc.report_by_sub": "المستخدم الذي يعرض هذه الصفحة",
+  "pcc.last_update_sub": "آخر تغيير في سجلات المستخدمين",
+  "pcc.generated_on": "تاريخ الإنشاء",
+  "pcc.users_total": "المستخدمون",
+  "pcc.countries_total": "الدول",
+  "pcc.refresh": "التحديث",
+  "pcc.live": "مباشر",
+  "pcc.report_lang_sub": "ما تعرضه هذه الصفحة",
+  "pcc.report_type": "نوع التقرير",
+  "pcc.rows_in_table": "الصفوف في الجدول",
+  "pcc.users_rules": "المستخدمون وقواعدهم",
+  "pcc.users_rules_note": "تحدد هذه الصفحة ما يُسمح لكل مستخدم بفعله. الترتيب: المشرف العام ← الدولة ← الفرع الرئيسي ← فرع المدينة ← المستخدم. انقر على القواعد لعرض أو تغيير النماذج والإجراءات المتاحة له.",
   "rozrep.in_this_list": "القيود في هذه القائمة",
 };
 
@@ -144242,6 +144294,19 @@ const fa: Dict = {
   "rpb.col_action": "اقدام",
   "rpb.open_form": "باز کردن فرم پرداخت",
   "rpb.completed_sa": "تکمیل‌شده — فقط مدیر ارشد",
+  "pcc.report_by": "گزارش توسط",
+  "pcc.report_by_sub": "کاربری که این صفحه را می‌بیند",
+  "pcc.last_update_sub": "آخرین تغییر در سوابق کاربران",
+  "pcc.generated_on": "تاریخ تهیه",
+  "pcc.users_total": "کاربران",
+  "pcc.countries_total": "کشورها",
+  "pcc.refresh": "به‌روزرسانی",
+  "pcc.live": "زنده",
+  "pcc.report_lang_sub": "این صفحه چه نشان می‌دهد",
+  "pcc.report_type": "نوع گزارش",
+  "pcc.rows_in_table": "ردیف‌های جدول",
+  "pcc.users_rules": "کاربران و قوانین آن‌ها",
+  "pcc.users_rules_note": "این صفحه تعیین می‌کند هر کاربر چه کاری مجاز است. ترتیب: مدیر ارشد ← کشور ← شعبه اصلی ← شعبه شهر ← کاربر. برای دیدن یا تغییر فرم‌ها و اقدامات یک کاربر روی قوانین کلیک کنید.",
   "rozrep.in_this_list": "ثبت‌ها در این فهرست",
 };
 
@@ -175960,6 +176025,19 @@ const ps: Dict = {
   "rpb.col_action": "کړنه",
   "rpb.open_form": "د ورکړې فورمه پرانیزئ",
   "rpb.completed_sa": "بشپړ — یوازې سوپر اډمین",
+  "pcc.report_by": "راپور جوړونکی",
+  "pcc.report_by_sub": "هغه کارن چې دا پاڼه ګوري",
+  "pcc.last_update_sub": "د کارنانو په ریکارډونو کې وروستی بدلون",
+  "pcc.generated_on": "د جوړېدو نېټه",
+  "pcc.users_total": "کارنان",
+  "pcc.countries_total": "هېوادونه",
+  "pcc.refresh": "تازه کول",
+  "pcc.live": "ژوندی",
+  "pcc.report_lang_sub": "دا پاڼه څه ښيي",
+  "pcc.report_type": "د راپور ډول",
+  "pcc.rows_in_table": "په جدول کې کرښې",
+  "pcc.users_rules": "کارنان او د هغوی قواعد",
+  "pcc.users_rules_note": "دا پاڼه ټاکي چې هر کارن څه کولی شي. ترتیب: سوپر اډمین ← هېواد ← اصلي څانګه ← د ښار څانګه ← کارن. د یو کارن د فورمو او کړنو د لیدو یا بدلولو لپاره په قواعدو کلیک وکړئ.",
   "rozrep.in_this_list": "په دې لېست کې ثبتونه",
 };
 

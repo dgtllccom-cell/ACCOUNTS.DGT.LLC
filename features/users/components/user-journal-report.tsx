@@ -703,19 +703,19 @@ export function UserJournalReport() {
         {/* 3 compact cards: Branch & User Details, User Summary (clickable filters), Users by Role */}
         <section className="mb-3 grid grid-cols-1 gap-2.5 md:grid-cols-3">
           <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-blue-600 bg-[var(--ujr-card)] p-3 shadow-sm">
-            <h2 className="mb-2 text-xs font-black text-[var(--ujr-title)]">{t(lang, "ds.branch_user_details", "Branch & User Details")}</h2>
+            <h2 className="mb-2 text-sm font-black text-[var(--ujr-title)]">{t(lang, "ds.branch_user_details", "Branch & User Details")}</h2>
             <div className="grid grid-cols-2 gap-x-3 gap-y-2">
               <div className="col-span-2 flex items-center gap-2">
                 <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-blue-600 text-[11px] font-black text-white shadow-sm">
                   {initials(sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin")}
                 </div>
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-black text-[var(--ujr-title)]">{sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin"}</div>
+                  <div className="break-words text-xs font-black text-[var(--ujr-title)]">{sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin"}</div>
                   <div className="font-mono text-[10px] text-[var(--ujr-muted)]">ID: {sessionInfo?.user?.id?.slice(0, 8).toUpperCase() ?? superAdminRow?.userCode ?? "SUPERADMIN"}</div>
                 </div>
               </div>
-              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("ERP Team / Role")}</div><div className="truncate text-[11px] font-black uppercase text-blue-700 dark:text-blue-300">{sessionInfo?.roles[0]?.replace(/_/g, " ") ?? superAdminRow?.role?.replace(/_/g, " ") ?? "Super Admin"}</div></div>
-              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Branch Name")}</div><div className="truncate text-[11px] font-black text-[var(--ujr-title)]">{superAdminRow?.branchName || "Global"}</div></div>
+              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("ERP Team / Role")}</div><div className="break-words text-[11px] font-black uppercase text-blue-700 dark:text-blue-300">{sessionInfo?.roles[0]?.replace(/_/g, " ") ?? superAdminRow?.role?.replace(/_/g, " ") ?? "Super Admin"}</div></div>
+              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Branch Name")}</div><div className="break-words text-[11px] font-black text-[var(--ujr-title)]">{superAdminRow?.branchName || "Global"}</div></div>
               <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Branch Code")}</div><div className="font-mono text-[11px] font-black text-[#1455ff]">{superAdminRow?.branchCode || "-"}</div></div>
               <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Last Login")}</div><div className="font-mono text-[10px] font-black text-[var(--ujr-title)]">{formatDateTime(superAdminRow?.lastActivity ?? "")}</div></div>
               <div className="col-span-2"><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Current Session Time")}</div><div className="font-mono text-[10px] font-black text-[var(--ujr-title)]">{clientGeneratedAt || "-"}</div></div>
@@ -723,7 +723,7 @@ export function UserJournalReport() {
           </div>
 
           <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-emerald-500 bg-[var(--ujr-card)] p-3 shadow-sm">
-            <h2 className="mb-2 text-xs font-black text-[var(--ujr-title)]">{t(lang, "ds.user_summary", "User Summary")}</h2>
+            <h2 className="mb-2 text-sm font-black text-[var(--ujr-title)]">{t(lang, "ds.user_summary", "User Summary")}</h2>
             <div className="grid grid-cols-3 gap-1.5">
               {[
                 { key: "total", label: t(lang, "ujr.kpi_total", "Total"), value: summary.totalUsers, tone: "text-slate-800 dark:text-slate-100", on: () => { resetFilters(); setAdminOnly(false); setRecentLoginsOnly(false); } },
@@ -735,14 +735,14 @@ export function UserJournalReport() {
               ].map((tile) => (
                 <button key={tile.key} type="button" onClick={tile.on} className="rounded-lg bg-slate-50 px-1 py-1.5 text-center transition hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800">
                   <div className={"text-base font-black leading-none " + tile.tone}>{tile.value}</div>
-                  <div className="mt-1 truncate text-[10px] font-semibold text-[var(--ujr-muted)]">{tile.label}</div>
+                  <div className="mt-1 break-words text-[10px] font-semibold text-[var(--ujr-muted)]">{tile.label}</div>
                 </button>
               ))}
             </div>
           </div>
 
           <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-violet-500 bg-[var(--ujr-card)] p-3 shadow-sm">
-            <h2 className="mb-2 text-xs font-black text-[var(--ujr-title)]">{t(lang, "ds.users_by_role", "Users by Role")}</h2>
+            <h2 className="mb-2 text-sm font-black text-[var(--ujr-title)]">{t(lang, "ds.users_by_role", "Users by Role")}</h2>
             <div className="max-h-28 space-y-1.5 overflow-y-auto">
               {(() => {
                 const byRole = new Map<string, number>();
@@ -751,7 +751,7 @@ export function UserJournalReport() {
                 const max = Math.max(1, ...entries.map(([, n]) => n));
                 return entries.map(([roleKey, n]) => (
                   <div key={roleKey} className="flex items-center gap-2 text-[11px]">
-                    <span className="w-28 shrink-0 truncate font-bold capitalize text-[var(--ujr-title)]">{roleKey.replace(/_/g, " ")}</span>
+                    <span className="w-28 shrink-0 break-words font-bold capitalize text-[var(--ujr-title)]">{roleKey.replace(/_/g, " ")}</span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><span className="block h-full rounded-full bg-violet-500" style={{ width: Math.round((n / max) * 100) + "%" }} /></span>
                     <span className="w-6 text-end font-black tabular-nums text-[var(--ujr-title)]">{n}</span>
                   </div>
