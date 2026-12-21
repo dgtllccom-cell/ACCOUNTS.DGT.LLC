@@ -100,8 +100,8 @@ function Kpi({ label, value, unit, tone }: { label: string; value: string; unit:
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-      <h2 className="bg-teal-800 px-3 py-1.5 text-[11px] font-black uppercase text-white tracking-wide">{title}</h2>
+    <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-t-[3px] border-slate-200 border-t-teal-700 bg-white shadow-2xs [&_thead]:bg-transparent [&_thead]:text-slate-500">
+      <h2 className="px-3 pt-3 pb-1.5 text-sm font-black text-slate-900">{title}</h2>
       <div className="overflow-x-auto">{children}</div>
     </section>
   );
