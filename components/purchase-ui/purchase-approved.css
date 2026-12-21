@@ -532,3 +532,4 @@ button.dgt-pa-country:hover{background:#fff;border-color:#8ae0b0;box-shadow:0 1p
 .dark .dgt-pa-headname,.dark .dgt-pa-row-label,.dark .dgt-pa-country-name{color:#f1f5f9}
 .dark .dgt-pa-kp,.dark .dgt-pa-row,.dark .dgt-pa-country{border-color:#1e293b}
 @media (max-width:1023px){.dgt-pa-cards{grid-template-columns:1fr}}
+.dgt-pa-scope-card{gap:0}.dgt-pa-scope-item{border-top:1px solid #f1f5f9;padding:6px 0;font-size:12.5px;gap:10px;align-items:flex-start}.dgt-pa-scope-item:first-child{border-top:0}.dgt-pa-scope-val{text-align:end;overflow-wrap:anywhere}.dark .dgt-pa-scope-item{border-color:#1e293b}
