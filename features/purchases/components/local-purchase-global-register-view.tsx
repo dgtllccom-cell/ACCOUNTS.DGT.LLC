@@ -43,7 +43,7 @@ import { cn } from "@/lib/utils";
 import {
   RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
   registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, regTabClass, useRegisterScope,
-  usdTotals, useUsdRates, type RegLine,
+  usdSummary, useUsdRates, type RegLine,
 } from "@/components/registers/register-chrome";
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
@@ -531,8 +531,7 @@ export function LocalPurchaseGlobalRegisterView({
   const summaryLines = useMemo(() => {
     const lines = registerMoney(regLines);
     if (viewLevel !== "super") return { lines, missing: [] as string[] };
-    const usd = usdTotals(lines, regUsdRates);
-    return { lines: usd.line ? [usd.line] : [], missing: usd.missing };
+    return usdSummary(lines, regUsdRates);
   }, [regLines, viewLevel, regUsdRates]);
   const billStatus = useMemo(() => registerStatus(regLines), [regLines]);
   const breakdownRows = useMemo(() => registerBreakdown(regLines, viewLevel), [regLines, viewLevel]);
@@ -987,7 +986,7 @@ export function LocalPurchaseGlobalRegisterView({
           missing={summaryLines.missing}
           testId="lp-reg-summary"
         />
-        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} extra={{ pending: statusMetrics.pending, partial: statusMetrics.partial, completed: statusMetrics.paid }} onPick={(k) => setFilterStatus(k === "all" ? "all" : k === "pending" ? "Pending" : k === "partial" ? "Partial" : "Paid")} testId="lp-reg-status" />
+        <RegisterStatusCard lang={lang} view={viewLevel} title={t(lang as any, "reg.lp_status_title", "Local Purchase Status")} {...billStatus} extra={{ pending: statusMetrics.pending, partial: statusMetrics.partial, completed: statusMetrics.paid }} onPick={(k) => setFilterStatus(k === "all" ? "all" : k === "pending" ? "Pending" : k === "partial" ? "Partial" : "Paid")} testId="lp-reg-status" />
         <RegisterBreakdownCard
           lang={lang}
           view={viewLevel}
