@@ -1,5 +1,6 @@
 "use client";
 
+import { ListBar } from "@/components/ui/list-bar";
 import { BranchCodeCard } from "@/features/roznamcha/components/branch-code-card";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -188,6 +189,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSizeSel, setPageSizeSel] = useState(PAGE_SIZE);
   const [showCustomize, setShowCustomize] = useState(false);
   const [showSaveView, setShowSaveView] = useState(false);
   const [showEmail, setShowEmail] = useState(false);
@@ -256,7 +258,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       setLoading(true);
       setError(null);
       try {
-        const res = await apiGet<JournalApiResponse>(`/api/erp/reports/journal?${buildQuery(f, pageArg, PAGE_SIZE)}`);
+        const res = await apiGet<JournalApiResponse>(`/api/erp/reports/journal?${buildQuery(f, pageArg, pageSizeSel)}`);
         setData(res);
       } catch (e) {
         setError(e instanceof Error ? e.message : s.t("error_loading", "Failed to load journal report data."));
@@ -264,13 +266,13 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
         setLoading(false);
       }
     },
-    [buildQuery, s]
+    [buildQuery, s, pageSizeSel]
   );
 
   useEffect(() => {
     load(appliedFilters, page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedFilters, page]);
+  }, [appliedFilters, page, pageSizeSel]);
 
   function applyFilters() {
     setPage(1);
@@ -453,7 +455,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
         );
       case "description":
         return (
-          <span className="line-clamp-2 min-w-[180px] max-w-[260px] whitespace-normal" title={columnValue(row, key)}>
+          <span className="min-w-[180px] max-w-[320px] whitespace-normal break-words" title={columnValue(row, key)}>
             {columnValue(row, key)}
           </span>
         );
@@ -497,7 +499,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
         );
       case "description":
         return (
-          <div className="max-w-[200px] truncate text-slate-600 dark:text-slate-400" title={row.description || ""}>
+          <div className="max-w-[320px] whitespace-normal break-words text-slate-600 dark:text-slate-400" title={row.description || ""}>
             {row.description || "—"}
           </div>
         );
@@ -666,7 +668,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
     return () => clearTimeout(t);
   }, [statusMsg]);
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.table.totalCount / PAGE_SIZE)) : 1;
+  const totalPages = data ? Math.max(1, Math.ceil(data.table.totalCount / pageSizeSel)) : 1;
 
   return (
     <div dir={s.dir} className="w-full max-w-none px-4 sm:px-6 space-y-3 pb-12">
@@ -923,10 +925,12 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
 
       {/* Register table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{s.t("register_title", "Journal Register")}</h2>
-          {loading && <span className="text-xs text-slate-400">{s.t("loading", "Loading journal register…")}</span>}
-        </div>
+        <ListBar
+          title={<>{s.t("register_title", "Journal Register")}{loading && <span className="ms-2 text-xs font-medium normal-case text-slate-400">{s.t("loading", "Loading journal register…")}</span>}</>}
+          count={data?.table.totalCount ?? 0}
+          countLabel={s.t("entries_label", "entries")}
+          pager={{ page: page - 1, pageSize: pageSizeSel, onPageChange: (p) => setPage(p + 1), onPageSizeChange: (n) => { setPageSizeSel(n); setPage(1); } }}
+        />
         <table className="w-full min-w-[1100px] text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800">
             <tr>
@@ -1029,26 +1033,6 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           )}
         </table>
       </div>
-
-      {/* Pagination */}
-      {data && data.table.totalCount > PAGE_SIZE && (
-        <div className="flex items-center justify-between text-sm text-slate-500">
-          <span>
-            {data.table.rows.length} / {data.table.totalCount} {s.t("entries_label", "entries")}
-          </span>
-          <div className="flex gap-2">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded border border-slate-300 px-2 py-1 disabled:opacity-40 dark:border-slate-700">
-              ‹
-            </button>
-            <span>
-              {page} / {totalPages}
-            </span>
-            <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="rounded border border-slate-300 px-2 py-1 disabled:opacity-40 dark:border-slate-700">
-              ›
-            </button>
-          </div>
-        </div>
-      )}
 
       {showCustomize && (
         <JournalReportingCustomize
